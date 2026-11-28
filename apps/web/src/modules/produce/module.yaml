@@ -2,6 +2,7 @@
   "name": "produce",
   "owns": [
     "mindmap import",
+    "filtered copy and export workbench",
     "AI split UI"
   ],
   "forbids": [
