@@ -62,7 +62,7 @@ def build_document_tree(
             for index, child in enumerate(children_iterable)
             if isinstance(child, dict)
         ]
-        node = {
+        node: dict[str, Any] = {
             "uid": uid,
             "parent_uid": parent_uid,
             "children": children,

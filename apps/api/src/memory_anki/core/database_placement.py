@@ -9,6 +9,7 @@ supported startup path.
 """
 from __future__ import annotations
 
+import importlib
 import os
 import sqlite3
 from collections.abc import Iterator
@@ -87,7 +88,9 @@ def exclusive_file(path: Path) -> Iterator[None]:
                 handle.seek(0)
                 msvcrt.locking(handle.fileno(), msvcrt.LK_NBLCK, 1)
             else:
-                import fcntl
+                # Loaded dynamically: typeshed exposes fcntl only on POSIX, while
+                # mypy on Windows type-checks this branch too.
+                fcntl = importlib.import_module("fcntl")
 
                 fcntl.flock(handle.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
         except OSError as exc:

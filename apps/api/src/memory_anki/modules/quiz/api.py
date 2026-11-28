@@ -1,6 +1,10 @@
 """Public Palace Quiz read contracts."""
 
 from .application.auto_mark import apply_attempt_effect
+from .application.export_questions import (
+    list_export_palace_ids_with_wrong_questions,
+    read_export_questions,
+)
 from .application.freestyle_projection import (
     list_mastery_profiles_for_palaces,
     list_node_bindings_for_palaces,
@@ -20,6 +24,8 @@ from .application.question_schema import serialize_question
 from .application.questions.commands import set_question_marked
 
 __all__ = [
+    "list_export_palace_ids_with_wrong_questions",
+    "read_export_questions",
     "read_learning_progress_quiz",
     "apply_attempt_effect",
     "build_mastery_profile",

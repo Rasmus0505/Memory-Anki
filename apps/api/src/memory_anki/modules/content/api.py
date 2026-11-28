@@ -1,6 +1,7 @@
 """Public palace context facade for cross-context composition."""
 
 from .application.chapter_binding_commands import update_palace_chapter_binding
+from .application.export_documents import read_export_documents
 from .application.import_export_service import (
     export_json,
     export_markdown,
@@ -32,6 +33,7 @@ from .application.tree_structure import (
 )
 
 __all__ = [
+    "read_export_documents",
     "read_learning_progress_catalog",
     "ancestor_path",
     "build_review_preview_payload",

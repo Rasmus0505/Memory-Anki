@@ -54,7 +54,7 @@ from memory_anki.modules.memory.application.unit_reconcile_scheduler import (
 )
 from memory_anki.modules.memory.presentation import router as review_router
 from memory_anki.modules.practice.presentation import router as freestyle_router
-from memory_anki.modules.produce.presentation import import_router
+from memory_anki.modules.produce.presentation import export_router, import_router
 from memory_anki.modules.quiz.presentation import router as palace_quiz_router
 from memory_anki.modules.reminders.application.reminder_loop import (
     start_reminder_loop,
@@ -238,6 +238,7 @@ app.include_router(review_router.router, prefix="/api/v1")
 app.include_router(sessions_router.router, prefix="/api/v1")
 app.include_router(settings_router.router, prefix="/api/v1")
 app.include_router(import_router.router, prefix="/api/v1")
+app.include_router(export_router.router, prefix="/api/v1")
 app.include_router(knowledge_router.router, prefix="/api/v1")
 app.include_router(english_router.router, prefix="/api/v1")
 app.include_router(english_lookup_router, prefix="/api/v1")

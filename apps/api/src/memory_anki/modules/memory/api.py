@@ -1,5 +1,6 @@
 """Public facade for permanent-mark review units."""
 
+from .application.export_units import read_export_units
 from .application.learning_progress_evidence import read_learning_progress_evidence
 from .application.subject_memory_ladder import get_subject_memory_ladder
 from .application.unit_favorites import list_unit_favorites, set_unit_favorite
@@ -84,6 +85,7 @@ def domain_error_detail(exc: Exception) -> str | dict:
 
 
 __all__ = [
+    "read_export_units",
     "LaterAttemptExistsError",
     "domain_error_detail",
     "read_learning_progress_evidence",
