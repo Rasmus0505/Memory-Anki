@@ -346,7 +346,8 @@ export default function PalaceEdit() {
   }
   const fileTransferActions = mindMapFileTransfer.toolbarActions.flatMap((action) =>
     action.label === '复制导图' ? [action, textToMindMapAction] : [action],
-  )
+  ).concat([{ label: '前往高级复制导出中心 →', separatorBefore: true, disabled: false,
+    onClick: () => navigate(`/export${page.palaceId ? `?palace_ids=${page.palaceId}` : ''}`) }])
   const handleOpenQuizPage = () => {
     if (!page.palaceId) return
     openQuizLauncher({

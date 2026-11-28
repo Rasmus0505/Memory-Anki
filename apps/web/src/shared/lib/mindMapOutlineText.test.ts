@@ -73,6 +73,28 @@ describe('buildMindMapOutlineText', () => {
     expect(buildMindMapOutlineText({ root: { data: {}, children: [] } })).toBe('- 未命名导图')
   })
 
+  it('includes real IDs and preserves empty cards and their depth only when requested', () => {
+    const doc = { root: { data: { uid: 'root-id', memoryAnkiId: 'ignored', text: '根' }, children: [
+      { data: { uid: '', memoryAnkiId: 'empty-id', text: '' }, children: [
+        { data: { uid: 'child-id', text: '子', note: '备注内容' } },
+      ] },
+    ] } }
+    expect(buildMindMapOutlineText(JSON.stringify(doc), { includeNodeIds: true })).toBe(
+      '- 根 [node_id: root-id]\n  -  [node_id: empty-id]\n    - 子 [node_id: child-id]\n      备注：备注内容',
+    )
+    expect(buildMindMapOutlineText(doc)).toBe('- 根\n  - 子\n    备注：备注内容')
+    expect(buildMindMapOutlineText({ root: { data: { uid: 'empty-root' } } }, { includeNodeIds: true }))
+      .toBe('-  [node_id: empty-root]')
+  })
+
+  it('rejects missing real IDs anywhere in an ID-enabled outline', () => {
+    expect(() => buildMindMapOutlineText(palaceDoc, { includeNodeIds: true })).toThrow('缺少真实节点 ID')
+    expect(() => buildMindMapOutlineText({ root: { data: { uid: 'root', text: '根' }, children: [
+      { data: { text: '' } },
+    ] } }, { includeNodeIds: true })).toThrow('空标题')
+    expect(() => buildMindMapOutlineText(null, { includeNodeIds: true })).toThrow('缺少完整导图')
+  })
+
   it('returns an empty string when there is no mind map', () => {
     expect(buildMindMapOutlineText(null)).toBe('')
     expect(buildMindMapOutlineText('not json')).toBe('')

@@ -13,6 +13,7 @@ import {
   type QueueEditState,
 } from '@/modules/practice/domain/queueEditOverlay'
 import { useLocation } from 'react-router-dom'
+import { useRouteResidency } from '@/shared/routing/RouteResidency'
 import {
   applyFreestyleRoundActionApi,
   buildFreestyleQueueApi,
@@ -444,6 +445,7 @@ function waitingFromMeta(rawMeta: unknown): { count: number; next_ready_at: stri
 export function useImmersiveQueue(
   entryPalaceId: number | readonly number[] | null = null,
   workspace: FreestyleWorkspaceId | PalaceReviewWorkspaceId = FREESTYLE_WORKSPACE_PRIMARY,
+  existingRoundOnly = false,
 ) {
   const slot = isPalaceReviewWorkspace(workspace) ? workspace : normalizeFreestyleWorkspaceId(workspace)
   const slotRef = useRef(slot)
@@ -453,6 +455,7 @@ export function useImmersiveQueue(
   const entryScopeIdsRef = useRef<number[]>([])
   entryScopeIdsRef.current = normalizeFreestyleEntryPalaceIds(lockedPalaceId ?? entryPalaceId)
   const location = useLocation()
+  const { isActive: residentActive } = useRouteResidency()
   const unlockedEntryPalaceIdRef = useRef<string | null>(null)
   const scopeEntryConfig = useCallback(
     (next: FreestyleFeedConfig) => applyFreestyleEntryScopeUnlessSaved(
@@ -1383,8 +1386,8 @@ export function useImmersiveQueue(
     resetStaleRecovery()
     configRef.current = next
     setConfig(next)
-    rebuildKeepingProgress(next, 'entry_scope_changed')
-  }, [entryScopeKey, rebuildKeepingProgress, resetStaleRecovery, scopeEntryConfig, slot, syncPendingRestudyIds])
+    if (!existingRoundOnly) rebuildKeepingProgress(next, 'entry_scope_changed')
+  }, [entryScopeKey, existingRoundOnly, rebuildKeepingProgress, resetStaleRecovery, scopeEntryConfig, slot, syncPendingRestudyIds])
 
   // Backend preference bootstrap / cross-client updates can arrive after mount.
   // A palace review must not rebuild when the global 随心 selection changes.
@@ -1406,9 +1409,9 @@ export function useImmersiveQueue(
         syncPendingRestudyIds()
         staleCardKeysRef.current.clear()
       }
-      rebuildKeepingProgress(next, scopeChanged ? 'palace_scope_changed' : 'config_event')
+      if (!existingRoundOnly) rebuildKeepingProgress(next, scopeChanged ? 'palace_scope_changed' : 'config_event')
     })
-  }, [lockedPalaceId, entryScopeKey, rebuildKeepingProgress, scopeEntryConfig, slot, syncPendingRestudyIds])
+  }, [lockedPalaceId, entryScopeKey, existingRoundOnly, rebuildKeepingProgress, scopeEntryConfig, slot, syncPendingRestudyIds])
 
   const setConfigAndPersist = useCallback(
     (
@@ -1456,12 +1459,12 @@ export function useImmersiveQueue(
         syncPendingRestudyIds()
         staleCardKeysRef.current.clear()
       }
-      rebuildKeepingProgress(next, scopeChanged ? 'palace_scope_changed' : 'settings_save', {
+      if (!existingRoundOnly) rebuildKeepingProgress(next, scopeChanged ? 'palace_scope_changed' : 'settings_save', {
         silent: options?.silent,
         preferCardId: options?.preferCardId ?? null,
       })
     },
-    [lockedPalaceId, entryScopeKey, rebuildKeepingProgress, resetStaleRecovery, scopeEntryConfig, slot, syncPendingRestudyIds],
+    [lockedPalaceId, entryScopeKey, existingRoundOnly, rebuildKeepingProgress, resetStaleRecovery, scopeEntryConfig, slot, syncPendingRestudyIds],
   )
 
   /** Stale recovery and feed-error retry. Keeps the frozen round and local scores. */
@@ -1640,7 +1643,7 @@ export function useImmersiveQueue(
       }
       if (operationIdRef.current === operationId) setLoading(false)
     }
-  }, [applyCurrentIndex, notifyPeerRound, persistQueueState, slot])
+  }, [adoptRoundProjection, applyCurrentIndex, notifyPeerRound, persistQueueState, slot])
 
   /**
    * Settlement 「再来一轮」: persist config, clear local progress (keep mute),
@@ -3023,7 +3026,7 @@ export function useImmersiveQueue(
     }
     if (!orderChanged && ratedPlan === localPlan && completedIds.length === localCompleted.length) return
     persistQueueState({ ...queueStateRef.current, completedIds, roundPlan: orderedPlan })
-  }, [applyCurrentIndex, persistQueueState, planWithQueueEdits])
+  }, [adoptRoundProjection, applyCurrentIndex, persistQueueState, planWithQueueEdits])
 
   const reshuffleQueueWithRestudyClear = useCallback(() => {
     pendingRestudyByIdRef.current.clear()
@@ -3053,7 +3056,7 @@ export function useImmersiveQueue(
           if (!isMissingActiveRound(error)) return
         }
       }
-      if (!round?.plan && hasLoadedClientPreferences()) {
+      if (!round?.plan && !existingRoundOnly && hasLoadedClientPreferences()) {
         round = await getOrCreateFreestyleRoundApi({
           operation_id: createOperationId(),
           scope_key: freestylePalaceScopeSignature(configRef.current),
@@ -3153,7 +3156,7 @@ export function useImmersiveQueue(
         )
         if (openFeedIndex != null && openFeedIndex < nextCards.length) {
           applyCurrentIndex(openFeedIndex, nextCards)
-          commitRoundCursor(nextCards[openFeedIndex]?.id)
+          if (!existingRoundOnly) commitRoundCursor(nextCards[openFeedIndex]?.id)
           setStartupVisualIndex(null)
         } else {
           setStartupVisualIndex(openFeedIndex)
@@ -3163,10 +3166,10 @@ export function useImmersiveQueue(
         const idx = nextId ? nextCards.findIndex((card) => card.id === nextId) : -1
         if (idx >= 0) applyCurrentIndex(idx, nextCards)
       }
-    } catch {
-      // Offline: keep the local draft.
+    } catch (error) {
+      if (existingRoundOnly) setError(error instanceof Error ? error.message : '无法读取随心轮次。')
     }
-  }, [applyCurrentIndex, commitRoundCursor, persistQueueState, planWithQueueEdits, slot])
+  }, [adoptRoundProjection, applyCurrentIndex, commitRoundCursor, existingRoundOnly, persistQueueState, planWithQueueEdits, slot])
 
   /**
    * Hydrate a peer's round without touching the active-round or action APIs.
@@ -3339,7 +3342,7 @@ export function useImmersiveQueue(
       if (liveHydrationRef.current === entry) liveHydrationRef.current = null
     })
     return promise
-  }, [applyCurrentIndex, persistQueueState, planWithQueueEdits, slot])
+  }, [adoptRoundProjection, applyCurrentIndex, persistQueueState, planWithQueueEdits, slot])
 
   useEffect(() => {
     let cancelled = false
@@ -3358,6 +3361,14 @@ export function useImmersiveQueue(
       }
       void (async () => {
         const roundId = queueStateRef.current.roundId
+        if (existingRoundOnly) {
+          try {
+            await hydrateFromServerRound(false)
+          } finally {
+            if (!cancelled) setLoading(false)
+          }
+          return
+        }
         let painted = false
         if (roundId) {
           await hydrateFromServerRound(true)
@@ -3443,9 +3454,9 @@ export function useImmersiveQueue(
   const workspacePath = lockedPalaceId != null
     ? `/palaces/${lockedPalaceId}/review`
     : freestyleWorkspacePath(normalizeFreestyleWorkspaceId(slot))
-  const isActiveRoute = lockedPalaceId != null
+  const isActiveRoute = residentActive && (lockedPalaceId != null
     ? location.pathname === workspacePath
-    : location.pathname === workspacePath || location.pathname.startsWith(`${workspacePath}/`)
+    : location.pathname === workspacePath || location.pathname.startsWith(`${workspacePath}/`))
   const skipInitialRouteHydrateRef = useRef(true)
   useEffect(() => {
     if (!isActiveRoute) return
@@ -3455,8 +3466,8 @@ export function useImmersiveQueue(
       skipInitialRouteHydrateRef.current = false
       return
     }
-    void hydrateFromServerRound(true)
-  }, [hydrateFromServerRound, isActiveRoute])
+    void hydrateFromServerRound(!existingRoundOnly)
+  }, [existingRoundOnly, hydrateFromServerRound, isActiveRoute])
 
   return {
     config,

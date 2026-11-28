@@ -277,6 +277,7 @@ export function rateFreestyleRoundUnitApi(
     {
       method: 'POST',
       body: JSON.stringify(payload),
+      headers: { 'X-Memory-Anki-Mutation-ID': payload.operation_id },
       persistence: false,
       timeoutMs: FREESTYLE_RATING_TRANSPORT_TIMEOUT_MS,
     },

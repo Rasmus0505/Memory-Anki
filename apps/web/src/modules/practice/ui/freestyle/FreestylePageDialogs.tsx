@@ -33,7 +33,13 @@ export function FreestylePageDialogs({
   historyOpen,
   onHistoryOpenChange,
   currentCard,
+  quizOnly = false,
+  ratingCards,
+  onSyncRatings,
 }: {
+  quizOnly?: boolean
+  ratingCards?: ScopeQuizProps['ratingCards']
+  onSyncRatings?: ScopeQuizProps['onSyncRatings']
   queueState: Pick<ImmersiveQueue['queueState'], 'roundId'>
   roundPlan: ImmersiveQueue['roundPlan']
   configOpen: boolean
@@ -58,7 +64,7 @@ export function FreestylePageDialogs({
 }) {
   return (
     <>
-      <FreestyleRoundConfigDialog
+      {!quizOnly && <FreestyleRoundConfigDialog
         open={configOpen}
         config={config}
         mode={configIntent}
@@ -67,9 +73,12 @@ export function FreestylePageDialogs({
         scopeLocked={reviewPalaceId != null}
         settlementCount={settlementCount}
         onSettleCompleted={onSettleCompleted}
-      />
+      />}
       <FreestyleScopeQuizDialog
         open={scopeQuizOpen}
+        presentation={quizOnly ? 'page' : 'dialog'}
+        ratingCards={ratingCards}
+        onSyncRatings={onSyncRatings}
         onOpenChange={onScopeQuizOpenChange}
         roundId={queueState.roundId}
         planVersion={planVersion}
@@ -106,7 +115,7 @@ export function FreestylePageDialogs({
         }}
         onRoundSync={onRoundSync}
       />
-      <FreestyleHistoryDialog
+      {!quizOnly && <FreestyleHistoryDialog
         open={historyOpen}
         currentCard={currentCard}
         currentPalaceId={
@@ -118,7 +127,7 @@ export function FreestylePageDialogs({
         }
         mode="free"
         onOpenChange={onHistoryOpenChange}
-      />
+      />}
     </>
   )
 }

@@ -143,6 +143,22 @@ describe('useFreestyleRatingOutbox', () => {
     expect(handlers.ratingSettled).not.toHaveBeenCalled()
   })
 
+  it('waits for all quiz ratings to be acknowledged and does not resubmit saved ratings', async () => {
+    const { view } = setup()
+    let saving: Promise<void>
+    act(() => { saving = view.result.current.syncRatings([{ cardId: 'a', rating: 3 }, { cardId: 'b', rating: 1 }]) })
+    await act(async () => { await saving })
+    expect(mocks.rateFreestyleRoundUnitApi).toHaveBeenCalledTimes(2)
+    await act(async () => { await view.result.current.syncRatings([{ cardId: 'a', rating: 3 }, { cardId: 'b', rating: 1 }]) })
+    expect(mocks.rateFreestyleRoundUnitApi).toHaveBeenCalledTimes(2)
+  })
+
+  it('rejects a removed quiz rating target without writing any unit', async () => {
+    const { view } = setup()
+    await expect(view.result.current.syncRatings([{ cardId: 'gone', rating: 3 }])).rejects.toThrow('本轮复习单元已变化')
+    expect(mocks.rateFreestyleRoundUnitApi).not.toHaveBeenCalled()
+  })
+
   it('rates a row in the background without touching the viewport', async () => {
     const { view, handlers } = setup('a')
     act(() => {

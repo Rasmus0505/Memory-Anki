@@ -5,7 +5,9 @@ import {
   useRef,
   useState,
 } from 'react'
-import { useLocation, useNavigate, useSearchParams } from 'react-router-dom'
+import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
+import { EmptyState, ErrorState, LoadingState } from '@/shared/components/state-placeholders'
+import { Button } from '@/shared/components/ui/button'
 import { buildFreestyleProgressSummary } from '@/modules/practice/ui/freestyle/model/freestyleProgressSegments'
 import { applyServerRoundProgress } from '@/modules/practice/ui/freestyle/model/freestyleProgressFromServer'
 import { useFreestyleFlowFeedback } from '@/modules/practice/ui/freestyle/hooks/useFreestyleFlowFeedback'
@@ -124,7 +126,9 @@ const startOverviewDateFormatter = new Intl.DateTimeFormat('zh-CN', {
 export default function ImmersiveFreestylePage({
   workspace = FREESTYLE_WORKSPACE_PRIMARY,
   lockedPalaceId = null,
+  quizOnly = false,
 }: {
+  quizOnly?: boolean
   workspace?: FreestyleWorkspaceId | PalaceReviewWorkspaceId
   /** Shelf review locks this page to one palace and must not enter /freestyle. */
   lockedPalaceId?: number | null
@@ -156,7 +160,7 @@ export default function ImmersiveFreestylePage({
   const startFocusReturnRef = useRef<HTMLElement | null>(null)
   const flipCardRevealSettings = useFlipCardRevealSettings()
   const [partialSettlement, setPartialSettlement] = useState<FreestylePartialSettlementSnapshot | null>(null)
-  const [startOverviewOpen, setStartOverviewOpen] = useState(true)
+  const [startOverviewOpen, setStartOverviewOpen] = useState(!quizOnly)
 
   useEffect(() => {
     if (!isActive || !startOverviewOpen || partialSettlement) return
@@ -280,7 +284,7 @@ export default function ImmersiveFreestylePage({
     roundSave,
     roundSummary,
     retryRoundSave,
-  } = useImmersiveQueue(entryPalaceId, slot)
+  } = useImmersiveQueue(entryPalaceId, slot, quizOnly)
   const freestyleOverview = useFreestyleOverview(queueState.roundId)
   const [previewSummary, setPreviewSummary] = useState<FreestyleRoundSummary | null>(null)
   const configPreviewPendingRef = useRef(false)
@@ -380,13 +384,13 @@ export default function ImmersiveFreestylePage({
     queueRef,
     queueState,
     roundPlan,
-    isActive,
+    isActive: isActive && !quizOnly,
     becameActiveAt,
     loading,
     queueFrozen,
     startupVisualIndex,
     onStartupVisualApplied: clearStartupVisualIndex,
-    onPageTurn: isActive ? signalPageTurnWithDust : undefined,
+    onPageTurn: isActive && !quizOnly ? signalPageTurnWithDust : undefined,
   })
   /**
    * 翻卡设置 → 评分后自动翻页: after a rating settles on the card under the viewport,
@@ -401,7 +405,7 @@ export default function ImmersiveFreestylePage({
   )
   const { scheduleAutoAdvance, cancelAutoAdvance } = useFreestyleAutoAdvance({
     // Leaving the route must not let a pending turn move the queue underneath the learner.
-    enabled: isActive && flipCardRevealSettings.settings.autoAdvanceOnRate === true,
+    enabled: isActive && !quizOnly && flipCardRevealSettings.settings.autoAdvanceOnRate === true,
     viewingCardId,
     resolveTargetIndex: resolveAutoAdvanceTarget,
     navigateToIndex,
@@ -497,7 +501,7 @@ export default function ImmersiveFreestylePage({
     fullPath,
     // Live mirror is keyed by one palace. Multi-palace entry stays local.
     entryPalaceId: typeof entryPalaceId === 'number' ? entryPalaceId : null,
-    isActive,
+    isActive: isActive && !quizOnly,
     cards,
     currentIndex,
     currentCard,
@@ -629,6 +633,7 @@ export default function ImmersiveFreestylePage({
   // for cards that are not mounted. Queue ratings never advance the visible card.
   const {
     rateCards: rateQueueCards,
+    syncRatings: syncQuizRatings,
     failedCount: unsavedRatingCount,
     retryUnsaved: retryUnsavedRatings,
   } = useFreestyleRatingOutbox({
@@ -1002,6 +1007,54 @@ export default function ImmersiveFreestylePage({
     if (next.show) setNewUnitsBannerVisible(true)
   }, [newUnitsBannerTracker, pendingNewUnits, roundIdForBanner])
 
+  const pageDialogs = (
+    <FreestylePageDialogs
+      quizOnly={quizOnly}
+      ratingCards={cards}
+      onSyncRatings={syncQuizRatings}
+      queueState={queueState}
+      roundPlan={roundPlan}
+      settlementCount={settlementIds.length}
+      onSettleCompleted={openSettlementFromConfig}
+      configOpen={configOpen}
+      onConfigOpenChange={handleConfigOpenChange}
+      config={config}
+      configIntent={configIntent}
+      onSaveConfig={saveFreestyleConfig}
+      reviewPalaceId={reviewPalaceId}
+      scopeQuizOpen={isActive && (quizOnly || scopeQuizOpen)}
+      onScopeQuizOpenChange={setScopeQuizOpen}
+      planVersion={planVersion}
+      wrongUnitIds={wrongUnitIds}
+      slot={slot}
+      onSetConfigAndPersist={setConfigAndPersist}
+      onRoundSync={adoptRoundVersion}
+      historyOpen={historyOpen}
+      onHistoryOpenChange={setHistoryOpen}
+      currentCard={currentCard}
+    />
+  )
+
+  if (quizOnly) {
+    const configureAction = <Button asChild variant="outline"><Link to="/freestyle">前往随心配置</Link></Button>
+    return (
+      <TooltipProvider>
+        <div className="flex h-full min-h-0 flex-1 flex-col" data-keyboard-shortcuts-suspended={isActive ? 'true' : undefined}>
+          {loading ? <LoadingState text="正在加载随心轮次…" /> : error ? (
+            <ErrorState title="随心轮次加载失败" description={error} action={(
+              <div className="flex justify-center gap-2">
+                <Button onClick={refreshQueue}>重试</Button>
+                {configureAction}
+              </div>
+            )} />
+          ) : !queueState.roundId ? (
+            <EmptyState title="还没有随心轮次" action={configureAction} />
+          ) : pageDialogs}
+        </div>
+      </TooltipProvider>
+    )
+  }
+
   return (
     <TooltipProvider>
       <FreestylePalaceDirectoryPanel
@@ -1025,28 +1078,7 @@ export default function ImmersiveFreestylePage({
         onKeyDown={handleKeyDown}
         tabIndex={-1}
       >
-        <FreestylePageDialogs
-          queueState={queueState}
-          roundPlan={roundPlan}
-          settlementCount={settlementIds.length}
-          onSettleCompleted={openSettlementFromConfig}
-          configOpen={configOpen}
-          onConfigOpenChange={handleConfigOpenChange}
-          config={config}
-          configIntent={configIntent}
-          onSaveConfig={saveFreestyleConfig}
-          reviewPalaceId={reviewPalaceId}
-          scopeQuizOpen={scopeQuizOpen}
-          onScopeQuizOpenChange={setScopeQuizOpen}
-          planVersion={planVersion}
-          wrongUnitIds={wrongUnitIds}
-          slot={slot}
-          onSetConfigAndPersist={setConfigAndPersist}
-          onRoundSync={adoptRoundVersion}
-          historyOpen={historyOpen}
-          onHistoryOpenChange={setHistoryOpen}
-          currentCard={currentCard}
-        />
+        {pageDialogs}
 
         <FreestyleHud
           examOverview={examOverview}

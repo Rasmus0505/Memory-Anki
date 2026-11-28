@@ -3,6 +3,7 @@ import { stripMindMapHtml } from './mindmapRichText'
 export interface MindMapOutlineOptions {
   /** Palace title; shown above the tree when it is not already the root card. */
   title?: string | null
+  includeNodeIds?: boolean
 }
 
 interface RawMindMapNode {
@@ -49,9 +50,12 @@ export function buildMindMapOutlineText(
   options: MindMapOutlineOptions = {},
 ): string {
   const root = readRootNode(document)
-  if (!root) return ''
+  if (!root) {
+    if (options.includeNodeIds) throw new Error('宫殿缺少完整导图，未复制。')
+    return ''
+  }
   const title = singleLine(options.title)
-  const rootText = singleLine(root.data?.text) || title || '未命名导图'
+  const rootText = singleLine(root.data?.text) || (options.includeNodeIds ? '' : title || '未命名导图')
   const lines: string[] = []
   if (title && title !== rootText) lines.push(`记忆宫殿：${title}`, '')
 
@@ -61,11 +65,15 @@ export function buildMindMapOutlineText(
       ? node.children.filter((child): child is RawMindMapNode => Boolean(child) && typeof child === 'object')
       : []
     const text = singleLine(node.data?.text) || fallbackText
-    if (!text) {
+    if (!text && !options.includeNodeIds) {
       children.forEach((child) => walk(child, depth, ''))
       return
     }
-    lines.push(`${'  '.repeat(depth)}- ${text}`)
+    const nodeId = node.data?.uid || node.data?.memoryAnkiId
+    if (options.includeNodeIds && (typeof nodeId !== 'string' || !nodeId.trim())) {
+      throw new Error(`导图节点「${text || '空标题'}」缺少真实节点 ID，未复制。`)
+    }
+    lines.push(`${'  '.repeat(depth)}- ${text}${options.includeNodeIds ? ` [node_id: ${nodeId}]` : ''}`)
     splitNoteLines(node.data?.note).forEach((line, index) => {
       lines.push(`${'  '.repeat(depth + 1)}${index === 0 ? '备注：' : ''}${line}`)
     })

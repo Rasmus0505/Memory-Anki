@@ -1,4 +1,5 @@
 import { useCallback, useState, type Dispatch, type MutableRefObject, type SetStateAction } from 'react'
+import { Link } from 'react-router-dom'
 import { copyMindMapToClipboard, getPalaceEditorApi, type MindMapSelection } from '@/modules/content/public'
 import { buildQuizQuestionsCopyText, getPalaceQuizQuestionsApi } from '@/modules/quiz/public'
 import { Button } from '@/shared/components/ui/button'
@@ -134,6 +135,7 @@ export function useFreestyleTextToMindMap({
           <div className="flex flex-col gap-2 p-4">
             <Button disabled={copying} onClick={() => void copyMap(false)}>导出导图</Button>
             <Button variant="outline" disabled={copying} onClick={() => void copyMap(true)}>导图 + 本宫殿全部题</Button>
+            <Button variant="link" asChild><Link to={`/export?palace_ids=${palaceId}`}>前往高级复制导出中心 →</Link></Button>
           </div>
         </DialogContent>
       </Dialog>

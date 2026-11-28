@@ -41,7 +41,9 @@ import { LIVE_BRIEF_ID } from './sessionRecorderTypes'
 import { DIAGNOSIS_WINDOW_OPTIONS_MINUTES } from './sessionRecorderBrief'
 import { useSessionRecorderState } from './useSessionRecorderState'
 
-export const SESSION_RECORDER_LAYER_ZCLASS = 'z-[20000]'
+// Above the app shell but below modal dialogs (`z-50`), so an open quiz or
+// config window keeps its own controls clickable on phones.
+export const SESSION_RECORDER_LAYER_ZCLASS = 'z-[45]'
 export const SESSION_RECORDER_FLOATING_POSITION_KEY = 'memory-anki.session-recorder.floating-position.v1'
 
 type FloatingPosition = { left: number; top: number }

@@ -183,7 +183,41 @@ export function useFreestyleRatingOutbox(input: {
     return result
   }, [])
 
+  const syncRatings = useCallback((items: readonly { cardId: string; rating: 1 | 2 | 3 }[]): Promise<void> => {
+    const roundId = latest.current.roundId
+    const store = freestyleRatingSaves()
+    const selected = [...new Map(items.map((item) => [item.cardId, item])).values()]
+    if (!roundId || selected.some(({ cardId }) => latest.current.excludedIds.has(cardId)
+      || !latest.current.cards.some((card) => card.id === cardId && isMindMapBranchCard(card)))) {
+      return Promise.reject(new Error('本轮复习单元已变化，请重新预览。'))
+    }
+    return new Promise((resolve, reject) => {
+      let submitted = false
+      const operations = new Map<string, string>()
+      const check = () => {
+        if (!submitted) return
+        const entries = selected.map((item) => ({ item, entry: store.getEntry(roundId, item.cardId) }))
+        const failed = entries.find(({ item, entry }) => !entry || entry.status === 'failed'
+          || entry.operationId !== operations.get(item.cardId))
+        if (failed) {
+          unsubscribe()
+          reject(new Error(failed.entry?.detail || '部分评分未保存，请重试；已保存的单元不会重复评分。'))
+        } else if (entries.every(({ item, entry }) => entry?.status === 'saved' && entry.ackedRating === item.rating)) {
+          unsubscribe()
+          resolve()
+        }
+      }
+      const unsubscribe = store.subscribe(check)
+      for (const item of selected) {
+        rateCards([item.cardId], item.rating)
+        operations.set(item.cardId, store.getEntry(roundId, item.cardId)?.operationId ?? '')
+      }
+      submitted = true
+      check()
+    })
+  }, [rateCards])
+
   const retryUnsaved = useCallback(() => freestyleRatingSaves().retryFailed(latest.current.roundId), [])
 
-  return { rateCards, failedCount, retryUnsaved }
+  return { rateCards, syncRatings, failedCount, retryUnsaved }
 }
