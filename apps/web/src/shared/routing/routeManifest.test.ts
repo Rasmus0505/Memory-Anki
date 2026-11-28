@@ -63,6 +63,7 @@ describe('routeManifest 行为快照（与统一前的四处实现对拍）', ()
     ['/progress', 'progress', 'progress', 'progress'],
     ['/exam', 'progress', 'dashboard', 'exam:war-room'],
     ['/freestyle', 'freestyle', 'freestyle', 'freestyle'],
+    ['/freestyle/quiz', 'freestyle-quiz', 'freestyle', 'freestyle:quiz'],
     ['/freestyle-2', 'freestyle', 'freestyle', 'freestyle'],
     ['/palaces', 'palaces', 'palaces', 'palace:shelf'],
     ['/palaces/list', 'palaces', 'palaces', 'palace:list'],

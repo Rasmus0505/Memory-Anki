@@ -41,7 +41,9 @@ import {
 } from './navigationSection'
 
 const SECTION_LABELS: Record<NavigationSectionKey, string> = {
+  export: '复制导出',
   freestyle: '随心',
+  'freestyle-quiz': '随心做题',
   palaces: '知识',
   english: '英语',
   knowledge: '创建',

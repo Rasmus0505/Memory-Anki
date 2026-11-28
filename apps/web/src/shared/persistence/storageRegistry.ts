@@ -55,6 +55,13 @@ export function defineStorageRegistry<const Entries extends ReadonlyArray<Regist
 
 export const REGISTERED_STORAGE_KEYS = defineStorageRegistry([
   {
+    id: 'produce.exportPrompt',
+    key: 'memory-anki.export-prompt',
+    area: 'localStorage',
+    owner: 'modules/produce',
+    purpose: 'Last custom prompt for copy and export.',
+  },
+  {
     id: 'theme.preference',
     key: 'memory-anki-theme',
     area: 'localStorage',

@@ -13,7 +13,6 @@ import {
   resolveSectionHierarchicalParent,
 } from './sectionRouteHierarchy'
 import {
-  applySectionNavigationTransition,
   canSectionNavigateBack,
   createSectionNavigationHistoryState,
   getActiveSectionRootPath,

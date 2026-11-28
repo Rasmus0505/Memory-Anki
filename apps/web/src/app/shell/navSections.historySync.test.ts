@@ -7,7 +7,9 @@ import { navSections } from './navSections'
 
 /** Guard against drift between shell matchers and section-scoped history. */
 const SAMPLE_PATHS = [
+  '/export',
   '/freestyle',
+  '/freestyle/quiz',
   '/palaces',
   '/palaces/list',
   '/palaces/42',
@@ -45,6 +47,16 @@ describe('navSections ↔ navigationSection sync', () => {
       expect(resolveNavigationSection(pathname)).toBe('progress')
     }
     expect(resolveNavigationSection('/growth')).toBeNull()
+  })
+
+  it('places the quiz page directly after freestyle as an independent section', () => {
+    const freestyleIndex = navSections.findIndex((section) => section.key === 'freestyle')
+    expect(navSections[freestyleIndex + 1]).toMatchObject({
+      key: 'freestyle-quiz', to: '/freestyle/quiz', label: '随心做题',
+    })
+    expect(navSections.filter((section) => section.matches('/freestyle/quiz')).map((section) => section.key))
+      .toEqual(['freestyle-quiz'])
+    expect(resolveNavigationSection('/freestyle/quiz')).toBe('freestyle-quiz')
   })
 
   it('keeps section home paths aligned with navSections[].to', () => {

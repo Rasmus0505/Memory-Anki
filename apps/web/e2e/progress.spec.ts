@@ -8,7 +8,7 @@ async function mockProgress(page: Page, body = progressFixture) {
 test('progress hierarchy, views, scopes and leaf details survive reload', async ({ page }) => {
   await mockProgress(page)
   await page.goto('/progress')
-  await expect(page.getByRole('heading', { name: '进度', exact: true })).toBeVisible()
+  await expect(page.getByRole('heading', { name: '学习进度', exact: true })).toBeVisible()
   await expect(page.getByRole('img', { name: '复习覆盖率 56%' })).toBeVisible()
   const overview = page.getByRole('region', { name: '当前范围学习概览' })
   await expect(overview).toContainText('已复习 5')

@@ -3,6 +3,8 @@ import { resolveRouteFallbackTarget, resolveStartupRedirectTarget } from '@/app/
 
 describe('resolveRouteFallbackTarget', () => {
   it('normalizes trailing slashes back to registered routes', () => {
+    expect(resolveRouteFallbackTarget('/freestyle/quiz')).toBe('/freestyle/quiz')
+    expect(resolveRouteFallbackTarget('/freestyle/quiz/')).toBe('/freestyle/quiz')
     expect(resolveRouteFallbackTarget('/knowledge/')).toBe('/knowledge')
     expect(resolveRouteFallbackTarget('/profile/ai/')).toBe('/profile/ai')
     expect(resolveRouteFallbackTarget('/palaces/42/edit/')).toBe('/palaces/42/edit')

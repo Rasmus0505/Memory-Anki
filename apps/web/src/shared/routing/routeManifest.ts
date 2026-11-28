@@ -11,14 +11,16 @@
  * appRoutes.manifest.test 与本文件对账。
  *
  * 两套分区键空间刻意不同：
- * - NavSectionKey：侧栏/底栏 5 个导航分区（'knowledge' 是“创建”分区的
+ * - NavSectionKey：侧栏/底栏 6 个导航分区（'knowledge' 是“创建”分区的
  *   历史遗留键名，与 /knowledge 路由无关；重命名列为后续任务）。
  * - PageHistorySectionKey：页面历史的 10 键空间（见 page-history 模块）。
  */
 import type { PageHistorySectionKey } from '@/shared/page-history/pageHistoryTypes'
 
 export type NavSectionKey =
+  | 'export'
   | 'freestyle'
+  | 'freestyle-quiz'
   | 'palaces'
   | 'english'
   | 'knowledge'
@@ -52,11 +54,13 @@ export interface PrefixRule {
 }
 
 export const EXACT_ROUTES: ExactRouteEntry[] = [
+  { path: '/export', nav: 'export', history: 'export', historyKey: 'export', commandLabel: '复制导出' },
   { path: '/', nav: 'progress', history: 'dashboard' },
   { path: '/dashboard', nav: 'progress', history: 'dashboard', historyKey: 'dashboard', commandLabel: '今日学案' },
   { path: '/progress', nav: 'progress', history: 'progress', historyKey: 'progress', commandLabel: '学习进度' },
   { path: '/exam', nav: 'progress', history: 'dashboard', historyKey: 'exam:war-room', commandLabel: '考试作战室' },
   { path: '/freestyle', nav: 'freestyle', history: 'freestyle', historyKey: 'freestyle' },
+  { path: '/freestyle/quiz', nav: 'freestyle-quiz', history: 'freestyle', historyKey: 'freestyle:quiz', commandLabel: '随心做题' },
   // Retired 随心 2 bookmark: redirects to /freestyle, so it resolves to the same section.
   { path: '/freestyle-2', nav: 'freestyle', history: 'freestyle', historyKey: 'freestyle' },
   { path: '/palaces', nav: 'palaces', history: 'palaces', historyKey: 'palace:shelf' },
@@ -144,7 +148,9 @@ export const PREFIX_RULES: PrefixRule[] = [
 
 /** 导航分区根路径（侧栏第二次点击的目标），与 navSections[].to 对齐。 */
 export const NAV_SECTION_ROOTS: Record<NavSectionKey, string> = {
+  export: '/export',
   freestyle: '/freestyle',
+  'freestyle-quiz': '/freestyle/quiz',
   palaces: '/palaces',
   english: '/english/listening',
   knowledge: '/palaces/new',

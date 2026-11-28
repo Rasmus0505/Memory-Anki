@@ -148,7 +148,7 @@ export default function CommandPaletteSurface({
               </CommandItem>
             )
           })}
-          {COMMAND_PAGES.map((page) => (
+          {COMMAND_PAGES.filter(page => !navSections.some(section => section.to === page.path)).map((page) => (
             <CommandItem
               key={page.path}
               value={`page ${page.label} ${page.path}`}

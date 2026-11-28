@@ -13,6 +13,14 @@ function walk(dir: string): string[] {
 }
 
 describe('lazy module barrel exports', () => {
+  it('wraps the shared freestyle feature in a plain quiz route component', () => {
+    const source = readFileSync(join(SRC, 'pages/today/FreestyleQuizPage.tsx'), 'utf8')
+    expect(source).toContain('export default function FreestyleQuizPage()')
+    expect(source).toContain('<FeaturePage quizOnly />')
+    const routes = readFileSync(join(SRC, 'app/router/appRoutes.tsx'), 'utf8')
+    expect(routes).toContain('<Route path="/freestyle/quiz" element={<FreestyleQuizPage />} />')
+  })
+
   // A barrel export that is `lazy(...)` is already a lazy element. A page that re-exports it as its default
   // export is then wrapped by lazyWithRetry a second time, which React rejects at render ("wrapped in React.lazy() more than once").
   it('are never re-exported as a page default export', () => {

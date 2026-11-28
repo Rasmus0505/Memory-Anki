@@ -21,7 +21,7 @@ test('loads the app shell and primary navigation', async ({ page }) => {
     )
     await expect(page.getByRole('link', { name: '进度', exact: true }).first()).toHaveAttribute(
       'href',
-      '/progress',
+      '/dashboard',
     )
     await expect(page.getByRole('button', { name: '更多', exact: true })).toBeVisible()
     return
@@ -30,7 +30,7 @@ test('loads the app shell and primary navigation', async ({ page }) => {
     'href',
     '/palaces/new',
   )
-  await expect(page.getByRole('link', { name: '洞察', exact: true }).first()).toHaveAttribute(
+  await expect(page.getByRole('link', { name: '进度', exact: true }).first()).toHaveAttribute(
     'href',
     '/dashboard',
   )
@@ -49,8 +49,8 @@ test('redirects the retired /freestyle-2 bookmark to 随心', async ({ page }) =
 
 test('command palette opens 随心 even when insights are offline', async ({ page }) => {
   await page.goto('/dashboard')
-  // 未 mock 的 API 固定返回 503；洞察显示错误态，但全局命令面板仍须可用。
-  await expect(page.getByRole('heading', { name: '洞察加载失败', exact: true })).toBeVisible()
+  // 未 mock 的 API 固定返回 503；今日学案显示错误态，但全局命令面板仍须可用。
+  await expect(page.getByRole('heading', { name: '今日学案加载失败', exact: true })).toBeVisible()
   await page.locator('body').click()
   await page.keyboard.press('Control+k')
   const palette = page.getByRole('dialog', { name: '命令面板' })

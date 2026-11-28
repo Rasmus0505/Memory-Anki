@@ -1,15 +1,19 @@
 import {
   BookOpen,
+  ListChecks,
   ChartNoAxesCombined,
   FolderTree,
+  FileOutput,
   Languages,
   LayoutDashboard,
   Shuffle,
 } from 'lucide-react'
 import {
   preloadEnglishWorkspacePage,
+  preloadExportPage,
   preloadExamPage,
   preloadFreestylePage,
+  preloadFreestyleQuizPage,
   preloadKnowledgePage,
   preloadDashboardPage,
   preloadPalaceListPage,
@@ -52,6 +56,17 @@ export const navSections: NavSectionDefinition[] = [
     warmup: () => {
       void preloadFreestylePage()
       preloadPracticeRoutes()
+    },
+  },
+  {
+    key: 'freestyle-quiz',
+    to: '/freestyle/quiz',
+    label: '随心做题',
+    icon: ListChecks,
+    rememberLastVisited: false,
+    matches: createNavSectionMatcher('freestyle-quiz'),
+    warmup: () => {
+      void preloadFreestyleQuizPage()
     },
   },
   {
@@ -103,5 +118,15 @@ export const navSections: NavSectionDefinition[] = [
       void preloadProgressPage()
       void preloadExamPage()
     },
+  },
+  {
+    // Utility destination: kept below the study spine, still a first-level entry.
+    key: 'export',
+    to: '/export',
+    label: '复制导出',
+    icon: FileOutput,
+    rememberLastVisited: false,
+    matches: createNavSectionMatcher('export'),
+    warmup: () => { void preloadExportPage() },
   },
 ]
