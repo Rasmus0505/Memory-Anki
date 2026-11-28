@@ -1,6 +1,7 @@
 # ===== Build output =====
 /output/
 /apps/web/dist/
+/apps/web/dist-validation-quiz/
 /apps/web/node_modules/
 /node_modules/
 /apps/web/.vite/
