@@ -1,4 +1,5 @@
 import { render } from '@testing-library/react'
+import { MemoryRouter } from 'react-router-dom'
 import { vi } from 'vitest'
 import { DEFAULT_FREESTYLE_FEED_CONFIG } from '@/modules/practice/domain/feedConfig'
 import { FreestyleScopeQuizDialog } from './FreestyleScopeQuizDialog'
@@ -21,5 +22,9 @@ export function buildScopeQuizProps(overrides: Partial<DialogProps> = {}): Dialo
 }
 
 export function renderScopeQuizDialog(overrides: Partial<DialogProps> = {}) {
-  return render(<FreestyleScopeQuizDialog {...buildScopeQuizProps(overrides)} />)
+  return render(
+    <MemoryRouter>
+      <FreestyleScopeQuizDialog {...buildScopeQuizProps(overrides)} />
+    </MemoryRouter>,
+  )
 }

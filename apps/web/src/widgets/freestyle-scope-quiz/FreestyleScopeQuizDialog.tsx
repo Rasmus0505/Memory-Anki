@@ -14,6 +14,9 @@ import {
 } from '@/modules/practice/ui/freestyle/model/overlayQuizRange'
 import { OverlayQuizSetupPanel, type OverlayQuizSetupChoice } from './OverlayQuizSetupPanel'
 import { FreestyleScopeQuizHeaderActions } from './FreestyleScopeQuizHeaderActions'
+import { QuizWindowFrame } from './QuizWindowFrame'
+import { QuizUnitRatingDialog } from './QuizUnitRatingDialog'
+import type { QuizUnitRating } from './quizUnitRatings'
 import { OverlayQuizScopeLeftNotice } from './OverlayQuizScopeList'
 import { QuizQuestionRoundRatingBadge } from '@/widgets/quiz-round-rating'
 import { useOverlayProgressPersistence } from './useOverlayProgressPersistence'
@@ -63,6 +66,7 @@ import { useQuestionLookupFocus } from '@/widgets/palace-memory-lookup'
 import { useAiRunConfigDialog } from '@/modules/settings/public'
 import { getQuestionTypeLabel } from '@/modules/quiz/ui/palace-quiz/model/palaceQuizPage'
 import type {
+  FreestyleCard,
   FreestyleFeedConfig,
   FreestyleOverlayQuizState,
   FreestyleRoundStatePayload,
@@ -71,8 +75,6 @@ import type {
 import { Badge } from '@/shared/components/ui/badge'
 import { Button } from '@/shared/components/ui/button'
 import {
-  Dialog,
-  DialogContent,
   DialogDescription,
   DialogHeader,
   DialogTitle,
@@ -120,10 +122,17 @@ export type FreestyleScopeQuizDialogProps = {
     options?: { announceOrder?: boolean },
   ) => void
   questionSet?: FreestyleScopeQuizQuestionSet
+  presentation?: 'dialog' | 'page'
+  ratingCards?: readonly FreestyleCard[]
+  onSyncRatings?: (items: readonly { cardId: string; rating: QuizUnitRating }[]) => Promise<void>
 }
 
 export function FreestyleScopeQuizDialog(props: FreestyleScopeQuizDialogProps) {
   const { open, onOpenChange } = props
+  const presentation = props.presentation ?? 'dialog'
+  const Title = presentation === 'page' ? 'h1' : DialogTitle
+  const Description = presentation === 'page' ? 'p' : DialogDescription
+  const [ratingSyncOpen, setRatingSyncOpen] = useState(false)
   const noop = useCallback(() => {}, [])
   const questionSet = props.source === 'questions' ? props.questionSet : null
   const isDirect = questionSet != null
@@ -305,8 +314,10 @@ export function FreestyleScopeQuizDialog(props: FreestyleScopeQuizDialogProps) {
     }
   }, [])
 
+  const ensuringSessionRef = useRef(false)
   const ensureSession = useCallback(async () => {
-    if (isDirect || !roundId) return
+    if (isDirect || !roundId || ensuringSessionRef.current) return
+    ensuringSessionRef.current = true
     setLoading(true)
     setLoadError('')
     try {
@@ -333,6 +344,7 @@ export function FreestyleScopeQuizDialog(props: FreestyleScopeQuizDialogProps) {
       setLoadError(message)
       if (!busy) toast.error(message)
     } finally {
+      ensuringSessionRef.current = false
       setLoading(false)
     }
   }, [adoptRound, isDirect, loadQuestions, roundId, setLoadError, setLoading])
@@ -726,17 +738,7 @@ export function FreestyleScopeQuizDialog(props: FreestyleScopeQuizDialogProps) {
 
   return (
     <>
-      <Dialog open={open} onOpenChange={onOpenChange}>
-        <DialogContent
-          ref={fontScale.contentRef}
-          floatingId="freestyle-scope-quiz"
-          showCloseButton
-          expandOnOpen
-          dismissOnInteractOutside={false}
-          className={QUIZ_ANSWERING_DIALOG_CLASS}
-          data-keyboard-shortcuts-suspended="true"
-          data-testid="freestyle-scope-quiz-dialog"
-        >
+      <QuizWindowFrame open={open} onOpenChange={onOpenChange} presentation={presentation} className={QUIZ_ANSWERING_DIALOG_CLASS} ref={fontScale.contentRef}>
           <QuizFontScaleHint percent={fontScale.percent} visible={fontScale.hintVisible} />
           <DialogHeader>
             <div className="flex flex-wrap items-center justify-between gap-3">
@@ -754,7 +756,8 @@ export function FreestyleScopeQuizDialog(props: FreestyleScopeQuizDialogProps) {
                   <span className="hidden min-[480px]:inline">配置</span>
                 </Button>
                 {/* Phone: the title is redundant with the sheet and costs a header slot. */}
-                <DialogTitle className="sr-only text-base sm:not-sr-only">做题</DialogTitle>
+                <Title className="text-base font-semibold">{presentation === 'page' ? '随心做题' : '做题'}</Title>
+                {!isDirect && props.onSyncRatings ? <Button type="button" size="sm" variant="outline" disabled={editingQuestion || showConfig || !questions.some((question) => questionStates[question.id]?.resolved)} onClick={() => setRatingSyncOpen(true)}>同步评分到单元</Button> : null}
               </div>
               <FreestyleScopeQuizHeaderActions
                   copyPalaceId={isDirect ? directPalaceId : questionPalaceId ?? lookupPalaceId}
@@ -808,7 +811,7 @@ export function FreestyleScopeQuizDialog(props: FreestyleScopeQuizDialogProps) {
                 />
             </div>
             {singleQuestionLabel || headerDetail ? (
-              <DialogDescription className="text-xs leading-relaxed text-muted-foreground">
+              <Description className="text-xs leading-relaxed text-muted-foreground">
                 {singleQuestionLabel ? (
                   <span className={current?.marked ? 'font-medium text-rose-700 dark:text-rose-300' : undefined}>
                     {singleQuestionLabel}
@@ -817,7 +820,7 @@ export function FreestyleScopeQuizDialog(props: FreestyleScopeQuizDialogProps) {
                 ) : null}
                 {singleQuestionLabel && headerDetail ? ' · ' : null}
                 {headerDetail}
-              </DialogDescription>
+              </Description>
             ) : null}
             <OverlayQuizScopeLeftNotice
               notice={scopeNotice}
@@ -1034,8 +1037,8 @@ export function FreestyleScopeQuizDialog(props: FreestyleScopeQuizDialogProps) {
               onFinish={() => onOpenChange(false)}
             />
           ) : null}
-        </DialogContent>
-      </Dialog>
+      </QuizWindowFrame>
+      {!isDirect && props.onSyncRatings && props.ratingCards ? <QuizUnitRatingDialog open={ratingSyncOpen} onOpenChange={setRatingSyncOpen} questions={questions} states={questionStates} cards={props.ratingCards} onSync={props.onSyncRatings} /> : null}
       {trashConfirmDialog}
       <QuizProgressClearDialog
         open={clearProgressOpen}

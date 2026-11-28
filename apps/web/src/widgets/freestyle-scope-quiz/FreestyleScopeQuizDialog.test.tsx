@@ -9,6 +9,7 @@ import {
   progressFreestyleOverlayQuizApiMock,
 } from './FreestyleScopeQuizDialog.mocks'
 import { act, fireEvent, screen, waitFor } from '@testing-library/react'
+import { MemoryRouter } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { clearQuizSessionProgress, readQuizSessionState } from '@/modules/quiz/public'
 import { FreestyleScopeQuizDialog } from './FreestyleScopeQuizDialog'
@@ -633,7 +634,11 @@ describe('FreestyleScopeQuizDialog', () => {
     })
     expect(errorSpy).not.toHaveBeenCalled()
 
-    view.rerender(<FreestyleScopeQuizDialog {...buildScopeQuizProps({ roundId: 'round-2', planVersion: 2 })} />)
+    view.rerender(
+      <MemoryRouter>
+        <FreestyleScopeQuizDialog {...buildScopeQuizProps({ roundId: 'round-2', planVersion: 2 })} />
+      </MemoryRouter>,
+    )
     await waitFor(() => {
       expect(screen.getByText('第 43 题干')).toBeTruthy()
     })

@@ -16,7 +16,7 @@ import {
   renderPage,
   resetPalaceQuizQuestionAttemptsApiMock,
   setupPalaceQuizPageTest,
-} from '@/modules/quiz/ui/palace-quiz/PalaceQuizPage.test-utils'
+} from '@/modules/quiz/ui/palace-quiz/PalaceQuizPage.test-support'
 
 describe('PalaceQuizPage core flows', () => {
   beforeEach(setupPalaceQuizPageTest)

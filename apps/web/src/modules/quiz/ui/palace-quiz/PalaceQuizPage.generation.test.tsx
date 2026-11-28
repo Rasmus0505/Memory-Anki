@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it } from 'vitest'
 import {
   renderPage,
   setupPalaceQuizPageTest,
-} from '@/modules/quiz/ui/palace-quiz/PalaceQuizPage.test-utils'
+} from '@/modules/quiz/ui/palace-quiz/PalaceQuizPage.test-support'
 
 describe('PalaceQuizPage generation entry', () => {
   beforeEach(setupPalaceQuizPageTest)

@@ -1,13 +1,10 @@
 import type {
-  PalaceQuizQuestion,
   PalaceQuizQuestionDraft,
   PalaceQuizSourceMeta,
 } from '@/shared/api/contracts'
 import { Badge } from '@/shared/components/ui/badge'
 import { cn } from '@/shared/lib/utils'
-import { Button } from '@/shared/components/ui/button'
 import { getQuestionSourceLabel } from '@/modules/quiz/ui/palace-quiz/model/palaceQuizPage'
-import { Card, CardContent } from '@/shared/components/ui/card'
 
 export function PreviewQuestionAnswerSummary({ question }: { question: PalaceQuizQuestionDraft }) {
   if (question.question_type === 'multiple_choice') {

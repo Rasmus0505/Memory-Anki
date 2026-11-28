@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { Link } from 'react-router-dom'
 import { FileText, LoaderCircle } from 'lucide-react'
 import { getPalaceEditorApi } from '@/modules/content/public'
 import { buildQuizQuestionCopyBlock, type QuizRuntimeState } from '@/modules/quiz/public'
@@ -63,6 +64,11 @@ export function QuizCopyQuestionsMenu({ questions, currentQuestion, wrongQuestio
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end">
+        <DropdownMenuItem disabled={actionsDisabled || !currentQuestion || copying || exporting != null} onSelect={() => {
+          const selected = wrongQuestions.length ? wrongQuestions : currentQuestion ? [currentQuestion] : []
+          if (!wrongQuestions.length && currentQuestion) toast.info('当前窗口没有错题，将复制本题的攻坚包。')
+          void exportWrongQuestions(selected, 'attack-pack', questionStates, fallbackPalaceId)
+        }}>复制错题攻坚包（给外部 AI）</DropdownMenuItem>
         <DropdownMenuItem disabled={actionsDisabled || !currentQuestion} onSelect={() => { if (currentQuestion) void copy([currentQuestion]) }}>导出本题</DropdownMenuItem>
         <DropdownMenuItem disabled={actionsDisabled || !questions.length} onSelect={() => void copy(questions)}>导出全部题</DropdownMenuItem>
         <DropdownMenuItem disabled={actionsDisabled || !wrongQuestions.length} onSelect={() => void copy(wrongQuestions)}>导出全部错题</DropdownMenuItem>
@@ -74,6 +80,8 @@ export function QuizCopyQuestionsMenu({ questions, currentQuestion, wrongQuestio
         <DropdownMenuItem role="menuitemcheckbox" aria-checked={includeAnswerInfo} onSelect={(event) => { event.preventDefault(); setIncludeAnswerInfo((value) => !value) }}>
           <span aria-hidden="true" className="mr-2 w-4">{includeAnswerInfo ? '✓' : ''}</span>答题信息
         </DropdownMenuItem>
+        <DropdownMenuSeparator />
+        <DropdownMenuItem asChild><Link to={`/export${currentQuestion?.palace_id || fallbackPalaceId ? `?palace_ids=${currentQuestion?.palace_id || fallbackPalaceId}` : ''}`}>前往高级复制导出中心 →</Link></DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>
   )

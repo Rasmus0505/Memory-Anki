@@ -84,7 +84,8 @@ export default function PalaceQuizPage({ AnswerWindow }: { AnswerWindow?: Compon
   })
   const quizSession = useQuizSessionProgress()
   const practiceQuestions = browser.filteredQuestions
-  const selectQuestion = useCallback(browser.navigateToQuestion, [browser.navigateToQuestion])
+  const { navigateToQuestion } = browser
+  const selectQuestion = useCallback((questionId: number) => navigateToQuestion(questionId), [navigateToQuestion])
   const launchAnswers = useCallback((questionId?: number) => {
     setAnswerLaunch({ questionId })
   }, [])
