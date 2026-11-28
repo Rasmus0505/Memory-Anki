@@ -1,4 +1,5 @@
 import json
+import os
 import sqlite3
 import subprocess
 import sys
@@ -44,6 +45,9 @@ def test_verify_backup_pass_on_valid_backup(tmp_path, monkeypatch):
         [sys.executable, str(SCRIPT), str(backup_dir)],
         capture_output=True,
         text=True,
+        encoding="utf-8",
+        errors="replace",
+        env={**os.environ, "PYTHONIOENCODING": "utf-8"},
         check=False,
     )
     reports = list((app_home / "日志缓存" / "backup-verify-reports").glob("verify-*.json"))
@@ -61,6 +65,9 @@ def test_verify_backup_fails_without_db(tmp_path, monkeypatch):
         [sys.executable, str(SCRIPT), str(empty_dir)],
         capture_output=True,
         text=True,
+        encoding="utf-8",
+        errors="replace",
+        env={**os.environ, "PYTHONIOENCODING": "utf-8"},
         check=False,
     )
 
@@ -94,6 +101,9 @@ def test_verify_backup_reports_corrupt_database(tmp_path, monkeypatch):
         [sys.executable, str(SCRIPT), str(backup_dir)],
         capture_output=True,
         text=True,
+        encoding="utf-8",
+        errors="replace",
+        env={**os.environ, "PYTHONIOENCODING": "utf-8"},
         check=False,
     )
     reports = list((app_home / "日志缓存" / "backup-verify-reports").glob("verify-*.json"))
@@ -111,6 +121,9 @@ def test_verify_backup_auto_selects_latest_manifest_database(tmp_path, monkeypat
         [sys.executable, str(SCRIPT)],
         capture_output=True,
         text=True,
+        encoding="utf-8",
+        errors="replace",
+        env={**os.environ, "PYTHONIOENCODING": "utf-8"},
         check=False,
     )
 

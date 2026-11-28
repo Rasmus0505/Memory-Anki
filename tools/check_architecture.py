@@ -294,6 +294,9 @@ HISTORICAL_DESTRUCTIVE_UPGRADE_EXCEPTIONS = {
     "0056_remove_legacy_ai_prompt_storage.py": (
         "Removes complete-prompt versioning and evaluation tables replaced by modular prompt blocks and scene versions."
     ),
+    "0085_remove_review_unit_fsrs_shadow.py": (
+        "Drops disposable FSRS shadow projections only; the rating operation log that owns the evidence is retained."
+    ),
 }
 REQUIRED_STORAGE_KEYS = {
     "database",
@@ -5246,7 +5249,6 @@ def check_quiz_question_marks(errors: list[str]) -> None:
         )
     hosts = (
         WEB_SRC / "widgets" / "freestyle-scope-quiz" / "FreestyleScopeQuizDialog.tsx",
-        WEB_SRC / "modules" / "quiz" / "ui" / "palace-quiz" / "components" / "palaceQuizCards.tsx",
     )
     for host in hosts:
         if not host.exists():
@@ -5900,7 +5902,7 @@ def check_prompt_catalog_boundaries(errors: list[str]) -> None:
 def check_unified_training_evidence(errors: list[str]) -> None:
     nav_path = WEB_SRC / "app" / "shell" / "navSections.ts"
     nav_content = nav_path.read_text(encoding="utf-8", errors="ignore") if nav_path.exists() else ""
-    expected_labels = ("随心", "知识", "英语", "创建", "进度", "洞察")
+    expected_labels = ("随心", "随心做题", "知识", "英语", "创建", "进度", "复制导出")
     labels = re.findall(r"label: '([^']+)'", nav_content)
     if labels != list(expected_labels):
         errors.append(

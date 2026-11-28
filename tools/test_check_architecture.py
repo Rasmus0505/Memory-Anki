@@ -23,7 +23,7 @@ def write_file(path: Path, content: str) -> None:
 
 
 SIX_NAV_LABELS = ("随心", "随心 2", "知识", "英语", "创建", "洞察")
-PROGRESS_NAV_LABELS = ("随心", "知识", "英语", "创建", "进度", "洞察")
+PROGRESS_NAV_LABELS = ("随心", "随心做题", "知识", "英语", "创建", "进度", "复制导出")
 
 
 def write_unified_training_fixture(root: Path, *, labels: tuple[str, ...]) -> tuple[Path, Path]:
@@ -2595,11 +2595,7 @@ def test_quiz_question_marks_reject_the_removed_rating_schedule(
     )
     write_file(
         web_src / "widgets" / "freestyle-scope-quiz" / "FreestyleScopeQuizDialog.tsx",
-        "export function FreestyleScopeQuizDialog() { return null }\n",
-    )
-    write_file(
-        web_src / "modules" / "quiz" / "ui" / "palace-quiz" / "components" / "palaceQuizCards.tsx",
-        "export function QuizQuestionCard() { return 'submitQuizQuestionRating' }\n",
+        "export function FreestyleScopeQuizDialog() { return 'submitQuizQuestionRating' }\n",
     )
     write_file(
         api_src / "modules" / "quiz" / "presentation" / "router.py",
