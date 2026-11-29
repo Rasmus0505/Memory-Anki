@@ -62,6 +62,8 @@ import { useFreestyleQuestionTrash } from './useFreestyleQuestionTrash'
 import { useFreestyleQuestionEdit } from './useFreestyleQuestionEdit'
 import { useFreestylePalaceSkip } from './useFreestylePalaceSkip'
 import { FreestyleScopeQuizFooter } from './FreestyleScopeQuizFooter'
+import { PwaFreestyleQuizDeck } from './pwa-feed/PwaFreestyleQuizDeck'
+import { useIsPwaQuizFlow } from './pwa-feed/useIsPwaQuizFlow'
 import { useQuestionLookupFocus } from '@/widgets/palace-memory-lookup'
 import { useAiRunConfigDialog } from '@/modules/settings/public'
 import { getQuestionTypeLabel } from '@/modules/quiz/ui/palace-quiz/model/palaceQuizPage'
@@ -129,6 +131,7 @@ export type FreestyleScopeQuizDialogProps = {
 
 export function FreestyleScopeQuizDialog(props: FreestyleScopeQuizDialogProps) {
   const { open, onOpenChange } = props
+  const isPwaQuiz = useIsPwaQuizFlow()
   const presentation = props.presentation ?? 'dialog'
   const Title = presentation === 'page' ? 'h1' : DialogTitle
   const Description = presentation === 'page' ? 'p' : DialogDescription
@@ -735,10 +738,175 @@ export function FreestyleScopeQuizDialog(props: FreestyleScopeQuizDialogProps) {
   const singleQuestionLabel = !showConfig && !loading && questions.length === 1
     ? `已完成 ${answeredCount} / ${questions.length} 题`
     : null
+  const handlePrioritizeWrongChange = isDirect
+    ? undefined
+    : (enabled: boolean) => {
+        setPrioritizeWrong(enabled)
+        prioritizeWrongRef.current = enabled
+        void saveClientPreference('freestyle_wrong_priority', enabled).then((result) => {
+          if (!result.persisted) toast.error('错题优先开关未保存，请稍后重试。')
+        })
+        // Only reorder once the overlay is loaded: an empty local
+        // state must never overwrite the round's saved answers.
+        if (!enabled) return
+        if (wrongUnitIds.length === 0) {
+          toast.info('错题优先已开启：本轮还没有答错的题，答错后会把对应复习单元提前')
+          return
+        }
+        if (!overlay) {
+          toast.info('错题优先已开启')
+          return
+        }
+        // Say what changed. Turning the switch on used to reorder
+        // silently, so there was no way to tell whether it took
+        // effect. The server counts the units it hoisted and the
+        // palaces they live in; only those units move now, not the
+        // whole palace.
+        void prioritizeNow().then((round) => {
+          const summary = round?.wrong_priority
+          if (!summary) return
+          if (summary.unit_count === 0) {
+            toast.info('错题优先已开启：答错的复习单元已完成，没有需要提前的')
+            return
+          }
+          const palaces = summary.palace_count > 0
+            ? `，涉及 ${summary.palace_count} 个宫殿`
+            : ''
+          toast.success(`错题优先：已把 ${summary.unit_count} 个复习单元提前${palaces}`)
+        })
+      }
+
+  const currentComboScopeKey = isDirect
+    ? `quiz-direct:${directPalaceId ?? 'unknown'}:${directNodeUid ?? 'all'}`
+    : `freestyle-overlay:${roundId}`
+  const currentScopeLabel = isDirect
+    ? '关联题目'
+    : overlayQuizScopeLabel(storedConfig.streams.quiz.quiz_scope)
+
+  const currentRatingBadge = current ? (
+    isDirect ? (
+      directRoundId ? (
+        <QuizQuestionRoundRating
+          roundId={directRoundId}
+          questionId={current.id}
+          palaceId={current.palace_id ?? directPalaceId ?? null}
+          open={open}
+          onOpenSource={() => setPalaceLookupOpen(true)}
+        />
+      ) : null
+    ) : (
+      <QuizQuestionRoundRatingBadge
+        rating={currentRating}
+        pending={currentPending}
+        palaceId={current.palace_id ?? null}
+        onOpenSource={() => setRatingLookupOpen(true)}
+      />
+    )
+  ) : null
+
+  const setupPanelElement = (
+    <OverlayQuizSetupPanel
+      roundId={roundId}
+      planVersion={planVersion}
+      storedConfig={storedConfig}
+      setupDone={setupDone}
+      scopePalaces={scopePalaces}
+      palaceCount={roundReviewPalaceCount}
+      // adoptRound, not raw onRoundSync: the setup panel's ensure is
+      // what first populates `scope_palaces` on a fresh open, and the
+      // list beside it renders that state.
+      onRoundSync={adoptRound}
+      directMode={isDirect}
+      directQuestionCount={questions.length}
+      onClose={() => setConfigOpen(false)}
+      onConfirm={(choice) => {
+        onConfirmSetup(choice)
+        setConfigOpen(false)
+      }}
+    />
+  )
 
   return (
     <>
-      <QuizWindowFrame open={open} onOpenChange={onOpenChange} presentation={presentation} className={QUIZ_ANSWERING_DIALOG_CLASS} ref={fontScale.contentRef}>
+      <QuizWindowFrame open={open} onOpenChange={onOpenChange} presentation={presentation} immersivePwa={isPwaQuiz} className={QUIZ_ANSWERING_DIALOG_CLASS} ref={fontScale.contentRef}>
+        {isPwaQuiz ? (
+          <PwaFreestyleQuizDeck
+            presentation={presentation}
+            isDirect={isDirect}
+            showConfig={showConfig}
+            setupDone={setupDone}
+            loading={loading}
+            loadError={loadError}
+            questions={questions}
+            questionStates={questionStates}
+            wrongQuestions={wrongQuestions}
+            index={index}
+            answeredCount={answeredCount}
+            current={current}
+            currentState={currentState}
+            currentPalaceTitle={currentPalaceTitle}
+            scopeLabel={currentScopeLabel}
+            limitReachedText={!isDirect && overlay?.limit_reached
+              ? `已达本轮上限 ${questions.length} 题（候选 ${overlay.candidate_count}）。`
+              : null}
+            canEditCurrent={canEditCurrent}
+            editingQuestion={editingQuestion}
+            savingEdit={questionEdit.saving}
+            prioritizeWrong={prioritizeWrong}
+            hasSyncRatings={!isDirect && Boolean(props.onSyncRatings)}
+            canSyncRatings={questions.some((question) => questionStates[question.id]?.resolved)}
+            lookupPalaceId={lookupPalaceId}
+            copyPalaceId={isDirect ? directPalaceId : questionPalaceId ?? lookupPalaceId}
+            copyingOutline={copyingOutline}
+            fontScalePercent={fontScale.percent}
+            interactionRef={questionInteractionRef}
+            comboScopeKey={currentComboScopeKey}
+            ratingBadge={currentRatingBadge}
+            scopeNoticeSlot={(
+              <OverlayQuizScopeLeftNotice
+                notice={scopeNotice}
+                onDismiss={() => setScopeNotice('')}
+              />
+            )}
+            mutationStripSlot={!showConfig && !loading && questions.length > 0 ? (
+              <QuizMutationWorkflowStrip
+                questions={questions}
+                onImported={handleImportedQuestions}
+              />
+            ) : null}
+            setupPanelSlot={setupPanelElement}
+            palaceSkipDialogSlot={!isDirect ? palaceSkip.confirmDialog : null}
+            onClose={() => onOpenChange(false)}
+            onToggleConfig={() => setConfigOpen((value) => !value)}
+            onReload={() => (isDirect ? direct.reload() : void ensureSession())}
+            onGoToIndex={goToIndex}
+            onSaveEdit={questionEdit.save}
+            onCancelEdit={closeQuestionEditor}
+            onToggleEdit={editingQuestion ? closeQuestionEditor : questionEdit.openEditor}
+            onQuestionUpdated={(question) => adapter.applyUpdatedQuestion(question)}
+            onResetAnswer={resetLocalAnswer}
+            onStateChange={(updater) => {
+              if (!current) return
+              updateLocalState(current.id, updater)
+            }}
+            onChoiceResolve={handleChoiceResolve}
+            onShortAnswerSubmit={() => {
+              if (!current) return
+              orchestration.handleShortAnswerSubmit(current.id)
+              if (isDirect) questionSet?.onQuestionCompleted?.(current.id)
+            }}
+            getDurationMs={dwell.elapsedMs}
+            onToggleMark={(marked) => void handleToggleMark(marked)}
+            onOpenPalace={() => setPalaceLookupOpen(true)}
+            onCopyOutline={(palaceId) => void copyOutline(palaceId)}
+            onPrioritizeWrongChange={handlePrioritizeWrongChange}
+            onOpenSyncRatings={() => setRatingSyncOpen(true)}
+            onOpenPalaceSkip={palaceSkip.openSkipConfirm}
+            onOpenClearProgress={() => setClearProgressOpen(true)}
+            onOpenDeleteConfirm={openDeleteConfirm}
+          />
+        ) : (
+          <>
           <QuizFontScaleHint percent={fontScale.percent} visible={fontScale.hintVisible} />
           <DialogHeader>
             <div className="flex flex-wrap items-center justify-between gap-3">
@@ -773,41 +941,7 @@ export function FreestyleScopeQuizDialog(props: FreestyleScopeQuizDialogProps) {
                   onOpenClearProgress={() => setClearProgressOpen(true)}
                   roundActionsAvailable={!isDirect}
                   prioritizeWrong={prioritizeWrong}
-                  onPrioritizeWrongChange={isDirect ? undefined : (enabled) => {
-                    setPrioritizeWrong(enabled)
-                    prioritizeWrongRef.current = enabled
-                    void saveClientPreference('freestyle_wrong_priority', enabled).then((result) => {
-                      if (!result.persisted) toast.error('错题优先开关未保存，请稍后重试。')
-                    })
-                    // Only reorder once the overlay is loaded: an empty local
-                    // state must never overwrite the round's saved answers.
-                    if (!enabled) return
-                    if (wrongUnitIds.length === 0) {
-                      toast.info('错题优先已开启：本轮还没有答错的题，答错后会把对应复习单元提前')
-                      return
-                    }
-                    if (!overlay) {
-                      toast.info('错题优先已开启')
-                      return
-                    }
-                    // Say what changed. Turning the switch on used to reorder
-                    // silently, so there was no way to tell whether it took
-                    // effect. The server counts the units it hoisted and the
-                    // palaces they live in; only those units move now, not the
-                    // whole palace.
-                    void prioritizeNow().then((round) => {
-                      const summary = round?.wrong_priority
-                      if (!summary) return
-                      if (summary.unit_count === 0) {
-                        toast.info('错题优先已开启：答错的复习单元已完成，没有需要提前的')
-                        return
-                      }
-                      const palaces = summary.palace_count > 0
-                        ? `，涉及 ${summary.palace_count} 个宫殿`
-                        : ''
-                      toast.success(`错题优先：已把 ${summary.unit_count} 个复习单元提前${palaces}`)
-                    })
-                  }}
+                  onPrioritizeWrongChange={handlePrioritizeWrongChange}
                 />
             </div>
             {singleQuestionLabel || headerDetail ? (
@@ -1031,12 +1165,14 @@ export function FreestyleScopeQuizDialog(props: FreestyleScopeQuizDialogProps) {
               answeredCount={answeredCount}
               index={index}
               currentState={currentState}
-              scopeLabel={isDirect ? '关联题目' : overlayQuizScopeLabel(storedConfig.streams.quiz.quiz_scope)}
+              scopeLabel={currentScopeLabel}
               navigationLocked={editingQuestion}
               goToIndex={goToIndex}
               onFinish={() => onOpenChange(false)}
             />
           ) : null}
+          </>
+        )}
       </QuizWindowFrame>
       {!isDirect && props.onSyncRatings && props.ratingCards ? <QuizUnitRatingDialog open={ratingSyncOpen} onOpenChange={setRatingSyncOpen} questions={questions} states={questionStates} cards={props.ratingCards} onSync={props.onSyncRatings} /> : null}
       {trashConfirmDialog}

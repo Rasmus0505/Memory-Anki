@@ -110,6 +110,36 @@
   --color-paper-ink-soft: hsl(40 8% 30%);
   --color-paper-muted: hsl(40 6% 44%);
 
+  /* PWA vertical quiz feed (StepFlow-inspired dark neon jelly palette). */
+  --color-qf-bg: #09090b;
+  --color-qf-surface-top: #18181d;
+  --color-qf-surface-bottom: #121216;
+  --color-qf-elevated: #1a1a1f;
+  --color-qf-sheet: #131317;
+  --color-qf-ink: #f4f4f5;
+  --color-qf-ink-strong: #fafafa;
+  --color-qf-ink-soft: #d4d4d8;
+  --color-qf-muted: #a1a1aa;
+  --color-qf-faint: #71717a;
+  --color-qf-ink-on-accent: #09090b;
+  --color-qf-border: rgb(255 255 255 / 0.08);
+  --color-qf-border-strong: rgb(255 255 255 / 0.18);
+  --color-qf-glass: rgb(255 255 255 / 0.04);
+  --color-qf-glass-hover: rgb(255 255 255 / 0.08);
+  --color-qf-highlight: rgb(255 255 255 / 0.07);
+  --color-qf-dot: rgb(255 255 255 / 0.06);
+  --color-qf-shimmer: rgb(255 255 255 / 0.85);
+  --color-qf-scrim: rgb(0 0 0 / 0.65);
+  --color-qf-shadow: rgb(0 0 0 / 0.72);
+  --color-qf-inset-dark: rgb(0 0 0 / 0.24);
+  --color-qf-sky: #5cc8ff;
+  --color-qf-violet: #a78bfa;
+  --color-qf-amber: #fbbf24;
+  --color-qf-ok: #34d399;
+  --color-qf-bad: #ff8a65;
+  --color-qf-variant: #f0abfc;
+  --color-qf-rose: #fb7185;
+
   /* App shell geometry: md rail, lg sidebar and its collapsed rail, the floating inset, and the content gutter. */
   --spacing-shell-rail: 5.5rem;
   --spacing-shell-sidebar: 15.5rem;
@@ -513,4 +543,17 @@ select:focus-visible,
   [role="button"]:active {
     transform: none;
   }
+}
+
+/* iOS Safari/PWA trusted-tap switch overlay (ios-haptics). */
+[data-haptic-trigger] {
+  z-index: 1;
+  border-radius: inherit;
+  cursor: inherit;
+}
+
+:root[data-haptics="off"] [data-haptic-trigger],
+:disabled > [data-haptic-trigger],
+[aria-disabled="true"] > [data-haptic-trigger] {
+  pointer-events: none;
 }

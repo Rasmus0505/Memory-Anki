@@ -1,0 +1,414 @@
+/* PWA vertical swipe quiz feed: dark neon jelly surface, snap card transitions, charge bar burst. */
+
+.qf-shell {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  overflow: hidden;
+  overscroll-behavior: none;
+  background-color: var(--color-qf-bg);
+  color: var(--color-qf-ink);
+  -webkit-tap-highlight-color: transparent;
+}
+
+.qf-ambient-glow {
+  position: absolute;
+  left: 50%;
+  top: -28%;
+  width: min(760px, 130vw);
+  height: 68vh;
+  transform: translateX(-50%);
+  border-radius: 9999px;
+  background-color: var(--qf-accent, var(--color-qf-sky));
+  opacity: 0.16;
+  filter: blur(110px);
+  pointer-events: none;
+  transition: background-color 700ms ease;
+}
+
+.qf-dots {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background-image: radial-gradient(var(--color-qf-dot) 1px, transparent 1px);
+  background-size: 22px 22px;
+  -webkit-mask-image: radial-gradient(ellipse 74% 64% at 50% 34%, var(--color-qf-bg) 25%, transparent 82%);
+  mask-image: radial-gradient(ellipse 74% 64% at 50% 34%, var(--color-qf-bg) 25%, transparent 82%);
+}
+
+.qf-top-pill {
+  border: 1px solid var(--color-qf-border);
+  background-color: var(--color-qf-glass);
+  color: var(--color-qf-ink);
+}
+
+.qf-top-pill:active {
+  background-color: var(--color-qf-glass-hover);
+}
+
+.qf-icon-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 9999px;
+  border: 1px solid var(--color-qf-border);
+  background-color: var(--color-qf-glass);
+  color: var(--color-qf-muted);
+  transition: background-color 160ms ease, color 160ms ease, transform 160ms cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+.qf-icon-btn:active:not(:disabled) {
+  transform: scaleX(1.06) scaleY(0.92);
+  background-color: var(--color-qf-glass-hover);
+  color: var(--color-qf-ink-strong);
+}
+
+.qf-icon-btn:disabled {
+  opacity: 0.3;
+  pointer-events: none;
+}
+
+.qf-card-surface {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 0%;
+  width: 100%;
+  min-height: 0;
+  overflow: hidden;
+  border-radius: 28px;
+  background: linear-gradient(180deg, var(--color-qf-surface-top) 0%, var(--color-qf-surface-bottom) 100%);
+  border: 1px solid var(--color-qf-border);
+  box-shadow:
+    inset 0 1px 0 var(--color-qf-highlight),
+    0 24px 54px -22px var(--color-qf-shadow);
+}
+
+/* Dedicated inner scroller inside rounded cards and bottom sheets (never overridden by card overflow:hidden). */
+.qf-scroll-panel {
+  overflow-y: auto;
+  overflow-x: hidden;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
+  -webkit-overflow-scrolling: touch;
+}
+
+.qf-card-glow {
+  position: absolute;
+  inset: 0 0 auto 0;
+  height: 11rem;
+  pointer-events: none;
+  background: radial-gradient(
+    90% 100% at 50% 0%,
+    color-mix(in srgb, var(--qf-accent, var(--color-qf-sky)) 18%, transparent),
+    transparent 74%
+  );
+  transition: background 420ms ease;
+}
+
+.qf-card-hairline {
+  position: absolute;
+  inset: 0 2.25rem auto 2.25rem;
+  height: 1px;
+  pointer-events: none;
+  background: linear-gradient(
+    90deg,
+    transparent,
+    color-mix(in srgb, var(--qf-accent, var(--color-qf-sky)) 72%, transparent),
+    transparent
+  );
+}
+
+.qf-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  border-radius: 9999px;
+  border: 1px solid color-mix(in srgb, var(--qf-chip-color, var(--color-qf-sky)) 34%, transparent);
+  background-color: color-mix(in srgb, var(--qf-chip-color, var(--color-qf-sky)) 13%, transparent);
+  color: var(--qf-chip-color, var(--color-qf-sky));
+}
+
+/* Vertical TikTok card transition animations */
+@keyframes qf-enter-next {
+  from {
+    transform: translate3d(0, 96%, 0) scale(0.985);
+    opacity: 0.92;
+  }
+  to {
+    transform: translate3d(0, 0, 0) scale(1);
+    opacity: 1;
+  }
+}
+
+@keyframes qf-enter-prev {
+  from {
+    transform: translate3d(0, -18%, 0) scale(0.94);
+    opacity: 0.15;
+  }
+  to {
+    transform: translate3d(0, 0, 0) scale(1);
+    opacity: 1;
+  }
+}
+
+@keyframes qf-enter-fade {
+  from {
+    transform: scale(0.98);
+    opacity: 0;
+  }
+  to {
+    transform: scale(1);
+    opacity: 1;
+  }
+}
+
+.qf-anim-next {
+  animation: qf-enter-next 360ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.qf-anim-prev {
+  animation: qf-enter-prev 320ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.qf-anim-fade {
+  animation: qf-enter-fade 220ms ease-out both;
+}
+
+/* Jelly tactile option & CTA feedback inside the PWA dark quiz stage */
+@keyframes qf-jelly-correct {
+  0% { transform: scaleX(1) scaleY(1) translateY(0); }
+  32% { transform: scaleX(0.985) scaleY(1.05) translateY(-3px); }
+  66% { transform: scaleX(1.012) scaleY(0.98) translateY(0); }
+  100% { transform: scaleX(1) scaleY(1) translateY(0); }
+}
+
+@keyframes qf-jelly-wrong {
+  0%, 100% { transform: translateX(0); }
+  20% { transform: translateX(-7px); }
+  42% { transform: translateX(6px); }
+  64% { transform: translateX(-4px); }
+  84% { transform: translateX(2px); }
+}
+
+@keyframes qf-shimmer-sweep {
+  0% { transform: translateX(-130%) skewX(-18deg); }
+  100% { transform: translateX(280%) skewX(-18deg); }
+}
+
+@keyframes qf-spark-burst {
+  0% {
+    transform: translate3d(-50%, -50%, 0) scale(1);
+    opacity: 1;
+  }
+  100% {
+    transform: translate3d(calc(-50% + var(--qf-sx, 0px)), calc(-50% + var(--qf-sy, 0px)), 0) scale(0);
+    opacity: 0;
+  }
+}
+
+@keyframes qf-pill-pop {
+  0% {
+    transform: scale(0.8);
+    opacity: 0;
+  }
+  65% {
+    transform: scale(1.06);
+    opacity: 1;
+  }
+  100% {
+    transform: scale(1);
+    opacity: 1;
+  }
+}
+
+@keyframes qf-nudge-down {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(3px); }
+}
+
+.qf-shimmer-sweep {
+  animation: qf-shimmer-sweep 950ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.qf-spark {
+  animation: qf-spark-burst 760ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.qf-pill-pop {
+  animation: qf-pill-pop 320ms cubic-bezier(0.34, 1.56, 0.64, 1) both;
+}
+
+.qf-nudge {
+  animation: qf-nudge-down 1.4s ease-in-out infinite;
+}
+
+/* Primary jelly CTA button inside card footer */
+.qf-cta {
+  border-radius: 16px;
+  font-weight: 600;
+  background-color: var(--color-qf-ink-strong);
+  color: var(--color-qf-ink-on-accent);
+  box-shadow:
+    inset 0 -3px 0 var(--color-qf-inset-dark),
+    0 10px 28px -12px color-mix(in srgb, var(--color-qf-ink-strong) 38%, transparent);
+  transition: transform 220ms cubic-bezier(0.34, 1.56, 0.64, 1), filter 160ms ease;
+}
+
+.qf-cta[data-tone='ok'] {
+  background-color: var(--color-qf-ok);
+  box-shadow:
+    inset 0 -3px 0 var(--color-qf-inset-dark),
+    0 10px 28px -10px color-mix(in srgb, var(--color-qf-ok) 55%, transparent);
+}
+
+.qf-cta[data-tone='bad'] {
+  background-color: var(--color-qf-bad);
+  box-shadow:
+    inset 0 -3px 0 var(--color-qf-inset-dark),
+    0 10px 28px -10px color-mix(in srgb, var(--color-qf-bad) 55%, transparent);
+}
+
+.qf-cta:active {
+  transform: scaleX(1.02) scaleY(0.95) translateY(2px);
+  transition-duration: 70ms;
+}
+
+/* Restyle shared QuizQuestionAnswerSurface inside the dark neon jelly card */
+.qf-answer-theme {
+  --color-background: var(--color-qf-elevated);
+  --color-foreground: var(--color-qf-ink);
+  --color-card: var(--color-qf-elevated);
+  --color-card-foreground: var(--color-qf-ink);
+  --color-muted: var(--color-qf-glass);
+  --color-muted-foreground: var(--color-qf-muted);
+  --color-border: var(--color-qf-border);
+  --color-input: var(--color-qf-border-strong);
+  --color-primary: var(--color-qf-sky);
+  --color-primary-foreground: var(--color-qf-ink-on-accent);
+  --color-secondary: var(--color-qf-glass-hover);
+  --color-secondary-foreground: var(--color-qf-ink);
+  --color-success: var(--color-qf-ok);
+  --color-destructive: var(--color-qf-bad);
+  --color-warning: var(--color-qf-amber);
+  --color-info: var(--color-qf-sky);
+  color: var(--color-qf-ink);
+}
+
+.qf-answer-theme [data-quiz-question-answer-surface] > div > div:first-child {
+  font-size: 1.125rem;
+  line-height: 1.58;
+  letter-spacing: -0.005em;
+  color: var(--color-qf-ink-strong);
+}
+
+.qf-answer-theme [data-quiz-option-index] {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.65rem;
+  width: 100%;
+  border-radius: 16px;
+  border-width: 1px;
+  border-color: var(--color-qf-border);
+  background-color: var(--color-qf-glass);
+  color: var(--color-qf-ink);
+  padding: 0.875rem 0.95rem;
+  font-size: 0.9375rem;
+  line-height: 1.48;
+  box-shadow: inset 0 -2px 0 var(--color-qf-inset-dark);
+  transition:
+    transform 240ms cubic-bezier(0.34, 1.56, 0.64, 1),
+    background-color 180ms ease,
+    border-color 180ms ease,
+    box-shadow 220ms ease,
+    opacity 180ms ease;
+}
+
+.qf-answer-theme [data-quiz-option-index]:active:not(:disabled) {
+  transform: scaleX(1.018) scaleY(0.955) translateY(2px);
+  border-color: var(--color-qf-border-strong);
+  background-color: var(--color-qf-glass-hover);
+  transition-duration: 70ms;
+}
+
+.qf-answer-theme [data-quiz-option-index].border-success\/30 {
+  border-color: color-mix(in srgb, var(--color-qf-ok) 65%, transparent);
+  background-color: color-mix(in srgb, var(--color-qf-ok) 12%, transparent);
+  color: var(--color-qf-ink-strong);
+  box-shadow: 0 0 24px -8px color-mix(in srgb, var(--color-qf-ok) 48%, transparent);
+  animation: qf-jelly-correct 450ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.qf-answer-theme [data-quiz-option-index].border-destructive\/30 {
+  border-color: color-mix(in srgb, var(--color-qf-bad) 65%, transparent);
+  background-color: color-mix(in srgb, var(--color-qf-bad) 13%, transparent);
+  color: var(--color-qf-ink-strong);
+  animation: qf-jelly-wrong 420ms ease-in-out both;
+}
+
+.qf-answer-theme [data-quiz-option-index]:disabled:not(.border-success\/30):not(.border-destructive\/30) {
+  opacity: 0.48;
+}
+
+.qf-answer-theme [data-quiz-question-interaction] > div:last-child {
+  border-radius: 16px;
+  border-color: var(--color-qf-border);
+  background-color: var(--color-qf-glass);
+}
+
+/* Charge bar & bottom sheet */
+.qf-charge-track {
+  background-color: var(--color-qf-glass-hover);
+}
+
+.qf-charge-fill {
+  background-image: linear-gradient(90deg, var(--color-qf-sky), var(--color-qf-violet), var(--color-qf-amber));
+}
+
+.qf-charge-burst-glow {
+  box-shadow: 0 0 22px 2px color-mix(in srgb, var(--color-qf-amber) 45%, transparent);
+}
+
+.qf-sheet-scrim {
+  background-color: var(--color-qf-scrim);
+  backdrop-filter: blur(4px);
+}
+
+.qf-sheet-panel {
+  border-top: 1px solid var(--color-qf-border-strong);
+  background-color: var(--color-qf-sheet);
+  color: var(--color-qf-ink);
+  box-shadow: 0 -20px 56px -12px var(--color-qf-shadow);
+}
+
+.qf-no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+.qf-no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .qf-anim-next,
+  .qf-anim-prev,
+  .qf-anim-fade,
+  .qf-shimmer-sweep,
+  .qf-spark,
+  .qf-pill-pop,
+  .qf-nudge,
+  .qf-answer-theme [data-quiz-option-index].border-success\/30,
+  .qf-answer-theme [data-quiz-option-index].border-destructive\/30 {
+    animation: none !important;
+  }
+
+  .qf-cta:active,
+  .qf-icon-btn:active:not(:disabled),
+  .qf-answer-theme [data-quiz-option-index]:active:not(:disabled) {
+    transform: none !important;
+  }
+}

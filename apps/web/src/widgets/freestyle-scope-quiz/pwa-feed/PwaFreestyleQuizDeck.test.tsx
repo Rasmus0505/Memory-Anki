@@ -1,0 +1,174 @@
+import {
+  ensureFreestyleOverlayQuizApiMock,
+  getPalaceQuizQuestionsByIdsApiMock,
+  progressFreestyleOverlayQuizApiMock,
+} from '../FreestyleScopeQuizDialog.mocks'
+import { fireEvent, screen, waitFor } from '@testing-library/react'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { clearQuizSessionProgress } from '@/modules/quiz/public'
+import { renderScopeQuizDialog } from '../FreestyleScopeQuizDialog.testHelpers'
+import type { PalaceQuizQuestion } from '@/shared/api/contracts'
+
+const QUESTIONS: PalaceQuizQuestion[] = [
+  {
+    id: 501,
+    palace_id: 1,
+    question_type: 'multiple_choice',
+    stem: '第一题：工作记忆容量大约是多少？',
+    options: [
+      { id: 'A', text: '7±2 组块' },
+      { id: 'B', text: '100 组块' },
+    ],
+    answer_payload: { correct_option_id: 'A' },
+    analysis: '米勒定律指出短时记忆容量约为 7±2 个组块。',
+    marked: false,
+    attempt_count: 0,
+    correct_count: 0,
+  } as PalaceQuizQuestion,
+  {
+    id: 502,
+    palace_id: 1,
+    question_type: 'multiple_choice',
+    stem: '第二题：哪一个脑区与长时记忆巩固密切相关？',
+    options: [
+      { id: 'A', text: '海马体' },
+      { id: 'B', text: '小脑蚓部' },
+    ],
+    answer_payload: { correct_option_id: 'A' },
+    analysis: '海马体负责将短时记忆巩固为陈述性长时记忆。',
+    marked: false,
+    attempt_count: 1,
+    correct_count: 1,
+  } as PalaceQuizQuestion,
+]
+
+function mockStandalonePwa(enabled: boolean) {
+  Object.defineProperty(window, 'matchMedia', {
+    writable: true,
+    configurable: true,
+    value: vi.fn().mockImplementation((query: string) => ({
+      matches: enabled && query === '(display-mode: standalone)',
+      media: query,
+      onchange: null,
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+      addListener: vi.fn(),
+      removeListener: vi.fn(),
+      dispatchEvent: vi.fn(),
+    })),
+  })
+}
+
+describe('PWA vertical swipe freestyle quiz deck', () => {
+  const originalMatchMedia = window.matchMedia
+
+  beforeEach(() => {
+    clearQuizSessionProgress()
+    window.sessionStorage.clear()
+    vi.clearAllMocks()
+    progressFreestyleOverlayQuizApiMock.mockResolvedValue({} as never)
+    ensureFreestyleOverlayQuizApiMock.mockResolvedValue({
+      round_id: 'round-pwa',
+      plan_version: 2,
+      plan: {
+        overlay_quiz: {
+          question_ids: [501, 502],
+          current_index: 0,
+          completed_ids: [],
+          states: {},
+          quiz_scope: 'cross_palace_random',
+          seed: 1,
+          scope_signature: 'sig',
+          limit_reached: false,
+          candidate_count: 2,
+          kind_counts: { objective: 2, subjective: 0 },
+          scope_palaces: {
+            palaces: [{ palace_id: 1, title: '认知心理学', question_count: 2 }],
+            total_palaces: 1,
+            total_questions: 2,
+          },
+        },
+      },
+    } as never)
+    getPalaceQuizQuestionsByIdsApiMock.mockResolvedValue({ items: QUESTIONS } as never)
+  })
+
+  afterEach(() => {
+    Object.defineProperty(window, 'matchMedia', {
+      writable: true,
+      configurable: true,
+      value: originalMatchMedia,
+    })
+  })
+
+  it('renders the TikTok-style vertical swipe deck on PWA with charge bar and next preview', async () => {
+    mockStandalonePwa(true)
+    renderScopeQuizDialog({ presentation: 'page', setupDone: true })
+
+    expect(await screen.findByTestId('pwa-freestyle-quiz-deck')).toBeTruthy()
+    expect(screen.getByTestId('pwa-quiz-charge-bar')).toBeTruthy()
+    expect(screen.getByText(/第一题：工作记忆容量大约是多少/)).toBeTruthy()
+    expect(screen.getByTestId('pwa-quiz-stage-footer').textContent).toContain('接下来')
+    expect(screen.getByTestId('pwa-quiz-stage-footer').textContent).toContain('第二题')
+
+    // Swipe up from bottom -> moves to question #2
+    const stage = screen.getByTestId('pwa-quiz-swipe-stage')
+    fireEvent.touchStart(stage, { touches: [{ clientX: 180, clientY: 500 }] })
+    fireEvent.touchMove(stage, { touches: [{ clientX: 182, clientY: 380 }] })
+    fireEvent.touchEnd(stage, { changedTouches: [{ clientX: 182, clientY: 360 }] })
+
+    await waitFor(() => {
+      expect(screen.getByText(/第二题：哪一个脑区与长时记忆巩固密切相关/)).toBeTruthy()
+    })
+
+    // Swipe down -> returns to question #1
+    fireEvent.touchStart(stage, { touches: [{ clientX: 180, clientY: 220 }] })
+    fireEvent.touchMove(stage, { touches: [{ clientX: 180, clientY: 360 }] })
+    fireEvent.touchEnd(stage, { changedTouches: [{ clientX: 180, clientY: 380 }] })
+
+    await waitFor(() => {
+      expect(screen.getByText(/第一题：工作记忆容量大约是多少/)).toBeTruthy()
+    })
+  })
+
+  it('advances charge bar and shows jelly next CTA after answering without auto-jumping', async () => {
+    mockStandalonePwa(true)
+    renderScopeQuizDialog({ presentation: 'dialog', setupDone: true })
+
+    expect(await screen.findByTestId('pwa-freestyle-quiz-deck')).toBeTruthy()
+    const optionA = await screen.findByRole('button', { name: /7±2 组块/ })
+    fireEvent.click(optionA)
+
+    expect(await screen.findByTestId('pwa-quiz-result-pill')).toBeTruthy()
+    expect(screen.getByTestId('pwa-quiz-charge-bar').textContent).toMatch(/1\/[456]/)
+    // Stays on question 1 until the user swipes or taps 下一题
+    expect(screen.getByText(/第一题：工作记忆容量大约是多少/)).toBeTruthy()
+
+    const nextCta = screen.getAllByRole('button', { name: '下一题' })[0]
+    fireEvent.click(nextCta)
+    await waitFor(() => {
+      expect(screen.getByText(/第二题：哪一个脑区与长时记忆巩固密切相关/)).toBeTruthy()
+    })
+  })
+
+  it('keeps the classic desktop layout when not in PWA mode', async () => {
+    mockStandalonePwa(false)
+    renderScopeQuizDialog({ presentation: 'dialog', setupDone: true })
+
+    expect(await screen.findByText(/第一题：工作记忆容量大约是多少/)).toBeTruthy()
+    expect(screen.queryByTestId('pwa-freestyle-quiz-deck')).toBeNull()
+  })
+
+  it('uses an isolated vertical scroll container for the config panel instead of the swipe stage', async () => {
+    mockStandalonePwa(true)
+    renderScopeQuizDialog({ presentation: 'dialog', setupDone: true })
+
+    expect(await screen.findByTestId('pwa-freestyle-quiz-deck')).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: '做题配置' }))
+
+    const scroller = await screen.findByTestId('pwa-quiz-config-scroller')
+    expect(scroller.className).toContain('qf-scroll-panel')
+    expect(scroller.className).not.toContain('qf-card-surface')
+    expect(screen.queryByTestId('pwa-quiz-swipe-stage')).toBeNull()
+  })
+})
