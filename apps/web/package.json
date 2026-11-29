@@ -47,6 +47,7 @@
     "cmdk": "^1.1.1",
     "dompurify": "^3.4.16",
     "fflate": "^0.8.3",
+    "ios-haptics": "^3.3.0",
     "katex": "^0.18.10",
     "lucide-react": "^1.14.0",
     "marked": "^18.1.0",
