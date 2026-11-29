@@ -145,6 +145,10 @@ components:
 | `--color-info` | `#2e5c8a` | 靛蓝 |
 | `--color-border` | `#d8d3cb` | 发丝线 |
 | `--color-input` | `#bcb6a9` | 输入框边 |
+| `--color-ai-surface` | `hsl(204 38% 96%)` | 外部 AI 补漏题纸面淡底 |
+| `--color-ai-border` | `hsl(210 42% 66%)` | 外部 AI 补漏题边框 |
+| `--color-ai-accent` | `hsl(222 52% 44%)` | 外部 AI 补漏题徽章与强调 |
+| `--color-ai-accent-soft` | `hsl(220 46% 92%)` | 外部 AI 补漏题徽章底 |
 
 ### Dark — 灯
 
@@ -160,6 +164,10 @@ components:
 | `--color-success` | `#69bf9f` | 苔绿（提亮） |
 | `--color-warning` | `#d8aa5a` | 灯光琥珀 |
 | `--color-border` | `#2a2e32` | 深色发丝线 |
+| `--color-ai-surface` | `hsl(220 20% 12%)` | 外部 AI 补漏题深色纸底 |
+| `--color-ai-border` | `hsl(220 42% 44%)` | 外部 AI 补漏题深色边框 |
+| `--color-ai-accent` | `hsl(220 75% 74%)` | 外部 AI 补漏题深色徽章与强调 |
+| `--color-ai-accent-soft` | `hsl(222 36% 18%)` | 外部 AI 补漏题深色徽章底 |
 
 ### Stage — 不跟随主题
 
