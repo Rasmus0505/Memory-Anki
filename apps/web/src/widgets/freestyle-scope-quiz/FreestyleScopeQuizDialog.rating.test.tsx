@@ -14,15 +14,19 @@ vi.mock('@/modules/practice/ui/freestyle/api', () => ({
   progressFreestyleOverlayQuizApi: vi.fn(),
 }))
 
-vi.mock('@/modules/quiz/domain/quiz-entity/api', () => ({
-  getPalaceQuizQuestionsByIdsApi: vi.fn(),
-  getPalaceQuizQuestionsApi: vi.fn(async () => ({ items: [] })),
-  listQuestionNodeBindingsApi: vi.fn(),
-  deletePalaceQuizQuestionApi: vi.fn(async () => ({ ok: true })),
-  setPalaceQuizQuestionMarkedApi: vi.fn(async (id: number, marked: boolean) => ({
-    item: { id, marked },
-  })),
-}))
+vi.mock('@/modules/quiz/domain/quiz-entity/api', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/modules/quiz/domain/quiz-entity/api')>()
+  return {
+    ...actual,
+    getPalaceQuizQuestionsByIdsApi: vi.fn(),
+    getPalaceQuizQuestionsApi: vi.fn(async () => ({ items: [] })),
+    listQuestionNodeBindingsApi: vi.fn(),
+    deletePalaceQuizQuestionApi: vi.fn(async () => ({ ok: true })),
+    setPalaceQuizQuestionMarkedApi: vi.fn(async (id: number, marked: boolean) => ({
+      item: { id, marked },
+    })),
+  }
+})
 
 vi.mock('@/modules/settings/public', () => ({
   useAiRunConfigDialog: () => ({ promptForAiOptions: vi.fn(), aiRunConfigDialog: null }),

@@ -104,3 +104,61 @@ for (const stateKind of ['answered', 'empty'] as const) {
     await expect(sync).toBeEnabled()
   })
 }
+
+test('quiz page auto rating toggle syncs eligible units automatically', async ({ page }) => {
+  const states = Object.fromEntries([1, 2, 3].map((id) => [
+    String(id),
+    { resolved: true, correct: id !== 1, selectedOptionId: id === 1 ? 'B' : 'A', selectedOptionIds: [id === 1 ? 'B' : 'A'] },
+  ]))
+  const config = { ...DEFAULT_FREESTYLE_FEED_CONFIG, overlay_quiz_setup_done: true }
+  const round = {
+    round_id: 'quiz-auto-test', workspace: 'primary', scope_key: 'test', status: 'active',
+    version: 1, plan_version: 1, config, current_card_id: cards[0].id,
+    plan: {
+      original_cards: cards.map((card) => ({ ...card, card_id: card.id, kind: 'mindmap_branch', label: card.context_path[1].text })),
+      presented_ids: cards.map((card) => card.id), current_card_id: cards[0].id, current_index: 0,
+      completed_ids: [] as string[], excluded_ids: [], compressed_ids: [], occurrences: [], encounters: {}, wrong_unit_ids: [],
+      overlay_quiz: { question_ids: questions.map((question) => question.id), current_index: 0, completed_ids: [1, 2, 3], states, quiz_scope: 'cross_palace_random', seed: 1, scope_signature: 'test', limit_reached: false, candidate_count: 7, kind_counts: { objective: 7, subjective: 0 }, question_palace_ids: Object.fromEntries(questions.map((question) => [String(question.id), 1])) },
+    },
+  }
+  const ratings: Record<string, unknown>[] = []
+  let savedPrefs: Record<string, unknown> = {}
+  await page.addInitScript(({ config }) => {
+    localStorage.setItem('memory-anki.freestyle.feed-config.v2', JSON.stringify(config))
+  }, { config })
+  await page.route('**/api/**', async (route) => {
+    const path = new URL(route.request().url()).pathname
+    const method = route.request().method()
+    const body = method === 'GET' ? {} : route.request().postDataJSON() ?? {}
+    let json: unknown = { items: [] }
+    if (path.endsWith('/profile/client-preferences')) {
+      if (method === 'PUT') savedPrefs = { ...savedPrefs, ...body }
+      json = { items: savedPrefs }
+    } else if (path.endsWith('/freestyle/overview')) json = { round: null, today: {}, yesterday: {}, next_reviews: [] }
+    else if (path.endsWith('/editor')) json = { palace: { id: 1, title: '测试宫殿' }, editor_doc: editorDoc }
+    else if (path.endsWith('/quiz-node-bindings') || path.endsWith('/node-bindings')) json = { items: bindings }
+    else if (path.endsWith('/unit-pass-states')) json = { items: cards.map((card) => ({ unit_id: card.unit_id, node_uids: card.node_uids, anchor_uid: card.anchor_uid, unit_kind: 'marked', passed: false })) }
+    else if (path.endsWith('/palace-quiz-questions/by-ids')) json = { items: questions, item_count: questions.length }
+    else if (path.endsWith('/freestyle/queue/build')) json = { cards, config, round_id: round.round_id, round_meta: {}, phase_stats: {}, counts: {} }
+    else if (path.endsWith('/ratings')) {
+      ratings.push(body)
+      round.version += 1
+      round.plan_version = round.version
+      round.plan.completed_ids.push(body.card_id)
+      json = { round, item: { operation_id: body.operation_id, study_session_id: 'session-auto', encounter_id: body.encounter_id, unit: { id: body.unit_id, revision: 1 }, rating: body.rating, passed: body.rating >= 2, retry_after_cards: 0, encounter: { id: body.encounter_id, round_id: round.round_id, status: 'open', selected_rating: body.rating, effective_operation_id: body.operation_id, passed: body.rating >= 2 } } }
+    } else if (path.includes('/freestyle/rounds/')) {
+      if (path.endsWith('/overlay-quiz/progress')) Object.assign(round.plan.overlay_quiz, body)
+      json = round
+    }
+    await route.fulfill({ json })
+  })
+  await page.goto('/freestyle/quiz')
+  const autoToggle = page.getByRole('button', { name: '自动评分', exact: true })
+  await expect(autoToggle).toHaveAttribute('aria-pressed', 'false')
+  await autoToggle.click()
+  await expect(autoToggle).toHaveAttribute('aria-pressed', 'true')
+  await expect.poll(() => ratings.length).toBe(1)
+  expect(ratings[0].unit_id).toBe('a')
+  expect(ratings[0].rating).toBe(2)
+  expect(savedPrefs.freestyle_quiz_rating_settings).toEqual({ auto_sync: true, strict: false })
+})

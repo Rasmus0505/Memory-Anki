@@ -1,5 +1,6 @@
+import { AttackPackSessionContext } from '@/widgets/quiz-wrong-export/AttackPackSessionContext'
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import { LoaderCircle, Pencil, Settings2, Trash2 } from 'lucide-react'
+import { CheckCircle2, History, LoaderCircle, Pencil, Settings2, Sparkles, Trash2, Zap } from 'lucide-react'
 import { createOperationId } from '@/modules/practice/application/feedPersistence'
 import { freestylePalaceScopeSignature } from '@/modules/practice/domain/feedConfig'
 import {
@@ -15,8 +16,10 @@ import {
 import { OverlayQuizSetupPanel, type OverlayQuizSetupChoice } from './OverlayQuizSetupPanel'
 import { FreestyleScopeQuizHeaderActions } from './FreestyleScopeQuizHeaderActions'
 import { QuizWindowFrame } from './QuizWindowFrame'
+import { QuizEmptyStateActions } from './QuizEmptyStateActions'
 import { QuizUnitRatingDialog } from './QuizUnitRatingDialog'
-import type { QuizUnitRating } from './quizUnitRatings'
+import type { QuizUnitSyncHandler } from './quizUnitRatings'
+import { useQuizAutoUnitRating } from './useQuizAutoUnitRating'
 import { OverlayQuizScopeLeftNotice } from './OverlayQuizScopeList'
 import { QuizQuestionRoundRatingBadge } from '@/widgets/quiz-round-rating'
 import { useOverlayProgressPersistence } from './useOverlayProgressPersistence'
@@ -27,6 +30,8 @@ import {
   beginQuizQuestionMarkRequest,
   canManuallyEditQuestion,
   commitQuizQuestionMark,
+  getQuizChoiceShortcutOptionCount,
+  isAiRemediationQuestion,
   isCurrentQuizQuestionMarkRequest,
   isQuizChoiceAttemptClosed,
   isQuizChoiceShortcutActive,
@@ -88,6 +93,25 @@ import {
   useCopyPalaceMindMapOutline,
 } from '@/widgets/palace-memory-lookup'
 import { QuizProgressClearDialog } from '@/widgets/quiz-progress-clear/QuizProgressClearDialog'
+import { useExportWrongQuestions } from '@/widgets/quiz-wrong-export/useExportWrongQuestions'
+import { AttackPackConfigDialog } from '@/widgets/quiz-wrong-export/AttackPackConfigDialog'
+import { buildAttackPackText } from './remediation/buildAutomaticAttackPack'
+import { useAutomaticRemediation } from './remediation/useAutomaticRemediation'
+import { readAttackPackConfig, saveAttackPackConfig } from '@/widgets/quiz-wrong-export/attackPackConfig'
+import type { AiRuntimeOptions } from '@/shared/api/contracts'
+import type { AttackPackConfig } from '@/widgets/quiz-wrong-export/attackPackConfig'
+import { ClearAiQuestionsDialog } from './remediation/ClearAiQuestionsDialog'
+import { QuizAiCardFrame, QuizAiMetaHeader, QuizAiTrapNote } from './remediation/QuizAiCardChrome'
+import { QuizCausalReceiptStrip } from './remediation/QuizCausalReceiptStrip'
+import { QuizHistoryArchiveDialog } from './remediation/QuizHistoryArchiveDialog'
+import { useQuizHistorySnapshot } from './remediation/QuizHistoryRoundView'
+import type { QuizRoundArchiveRecord } from './remediation/quizRoundArchiveStore'
+import { QuizPalaceLedgerRail } from './remediation/QuizPalaceLedgerRail'
+import { QuizSettlementReceiptDialog } from './remediation/QuizSettlementReceiptDialog'
+import { RemediationWorkbench } from './remediation/RemediationWorkbench'
+import { archiveSettledRound, countPendingArchiveWrongs } from './remediation/quizRoundArchiveStore'
+import { useFreestyleQuizTelemetry } from './remediation/useFreestyleQuizTelemetry'
+import { useRemediationSession } from './remediation/useRemediationSession'
 
 /** A question set known outside a 随心 round: node badge, mind-map review, unit card. */
 export interface FreestyleScopeQuizQuestionSet {
@@ -124,25 +148,105 @@ export type FreestyleScopeQuizDialogProps = {
   questionSet?: FreestyleScopeQuizQuestionSet
   presentation?: 'dialog' | 'page'
   ratingCards?: readonly FreestyleCard[]
-  onSyncRatings?: (items: readonly { cardId: string; rating: QuizUnitRating }[]) => Promise<void>
+  onSyncRatings?: QuizUnitSyncHandler
+  onSettleAndStartNextRound?: () => void
+  onOpenPalaceRangeConfig?: () => void
 }
 
 export function FreestyleScopeQuizDialog(props: FreestyleScopeQuizDialogProps) {
-  const { open, onOpenChange } = props
+  const [historyRecord, setHistoryRecord] = useState<QuizRoundArchiveRecord | null>(null)
+  const [historyPickerOpen, setHistoryPickerOpen] = useState(false)
+  useEffect(() => {
+    if (!props.open) {
+      setHistoryRecord(null)
+      setHistoryPickerOpen(false)
+    }
+  }, [props.open])
+  const [pendingArchiveCount, setPendingArchiveCount] = useState(() => countPendingArchiveWrongs())
+  const refreshPendingArchiveCount = useCallback(() => {
+    setPendingArchiveCount(countPendingArchiveWrongs())
+  }, [])
+  const historyProps = { ...props, source: 'round' as const, questionSet: undefined,
+    onRoundSync: undefined, onSyncRatings: undefined, onConfirmSetup: undefined,
+    onSettleAndStartNextRound: undefined, onOpenPalaceRangeConfig: undefined }
+  const returnToCurrent = () => {
+    setHistoryRecord(null)
+    setHistoryPickerOpen(false)
+  }
+  return (
+    <>
+      <FreestyleScopeQuizLiveView
+        {...props}
+        suspended={historyRecord != null}
+        historyPickerOpen={historyPickerOpen}
+        pendingArchiveCount={pendingArchiveCount}
+        onArchiveCountChange={refreshPendingArchiveCount}
+        onOpenHistoryPicker={() => setHistoryPickerOpen(true)}
+      />
+      {props.open && historyRecord ? (
+        <FreestyleScopeQuizLiveView
+          {...historyProps}
+          key={historyRecord.id}
+          roundId={historyRecord.roundId}
+          setupDone
+          suspended={false}
+          historyRecord={historyRecord}
+          historyPickerOpen={historyPickerOpen}
+          pendingArchiveCount={pendingArchiveCount}
+          onArchiveCountChange={refreshPendingArchiveCount}
+          onOpenChange={(next) => { if (!next) returnToCurrent() }}
+          onOpenHistoryPicker={() => setHistoryPickerOpen(true)}
+        />
+      ) : null}
+      <QuizHistoryArchiveDialog
+        open={historyPickerOpen && props.open}
+        onOpenChange={setHistoryPickerOpen}
+        onSelectRecord={setHistoryRecord}
+        onReturnToCurrent={historyRecord ? returnToCurrent : undefined}
+        onArchiveChange={refreshPendingArchiveCount}
+      />
+    </>
+  )
+}
+
+function FreestyleScopeQuizLiveView(props: FreestyleScopeQuizDialogProps & {
+  suspended: boolean
+  historyRecord?: QuizRoundArchiveRecord
+  historyPickerOpen: boolean
+  pendingArchiveCount: number
+  onArchiveCountChange: () => void
+  onOpenHistoryPicker: () => void
+}) {
+  const { open, onOpenChange, pendingArchiveCount, onArchiveCountChange } = props
+  const activeOpen = open && !props.suspended
+  const isHistory = props.historyRecord != null
+  const history = useQuizHistorySnapshot(props.historyRecord)
+  const snapshot = history.snapshot
+  const ratingCards = useMemo(() => isHistory ? snapshot?.ratingCards ?? [] : props.ratingCards ?? [], [isHistory, snapshot?.ratingCards, props.ratingCards])
+  const saveHistorySnapshot = history.saveSnapshot
+  const openHistory = props.onOpenHistoryPicker
   const isPwaQuiz = useIsPwaQuizFlow()
   const presentation = props.presentation ?? 'dialog'
   const Title = presentation === 'page' ? 'h1' : DialogTitle
   const Description = presentation === 'page' ? 'p' : DialogDescription
   const [ratingSyncOpen, setRatingSyncOpen] = useState(false)
+  const [clearAiOpen, setClearAiOpen] = useState(false)
+  const [receiptOpen, setReceiptOpen] = useState(false)
+  const [attackPackDialog, setAttackPackDialog] = useState<{
+    open: boolean
+    unitIds?: string[]
+    roundNum?: number
+  }>({ open: false })
   const noop = useCallback(() => {}, [])
   const questionSet = props.source === 'questions' ? props.questionSet : null
   const isDirect = questionSet != null
-  const roundId = isDirect ? '' : props.roundId ?? ''
+  const roundId = isDirect ? '' : props.historyRecord?.roundId ?? props.roundId ?? ''
+  const remediationRoundId = isHistory ? `archive:${props.historyRecord!.id}` : roundId
   const planVersion = isDirect ? 0 : props.planVersion ?? 0
   const wrongUnitIds = isDirect ? [] : props.wrongUnitIds ?? []
   const storedConfig = isDirect
     ? DEFAULT_FREESTYLE_FEED_CONFIG
-    : props.storedConfig ?? DEFAULT_FREESTYLE_FEED_CONFIG
+    : (isHistory ? snapshot?.config : props.storedConfig) ?? DEFAULT_FREESTYLE_FEED_CONFIG
   const setupDone = isDirect ? true : props.setupDone ?? true
   const roundReviewPalaceCount = isDirect ? 0 : props.roundReviewPalaceCount ?? 0
   const onConfirmSetup = isDirect ? noop : props.onConfirmSetup ?? noop
@@ -157,7 +261,8 @@ export function FreestyleScopeQuizDialog(props: FreestyleScopeQuizDialogProps) {
   const [configOpen, setConfigOpen] = useState(!setupDone)
   const [roundLoading, setRoundLoading] = useState(false)
   const [roundLoadError, setRoundLoadError] = useState('')
-  const [overlay, setOverlay] = useState<FreestyleOverlayQuizState | null>(null)
+  const [liveOverlay, setOverlay] = useState<FreestyleOverlayQuizState | null>(null)
+  const overlay = isHistory ? snapshot?.overlay ?? null : liveOverlay
   const scopePalaces = overlay?.scope_palaces ?? null
   /** Notice after a config change removed palaces from 做题. */
   const [scopeNotice, setScopeNotice] = useState('')
@@ -224,14 +329,37 @@ export function FreestyleScopeQuizDialog(props: FreestyleScopeQuizDialogProps) {
     directQuestionIdRef.current = questionId
     directNavigateCallbackRef.current?.(questionId)
   }, [direct.index, direct.questions, isDirect, open])
-  const questions = isDirect ? direct.questions : roundQuestions
-  const setQuestions = isDirect ? direct.setQuestions : setRoundQuestions
-  const index = isDirect ? direct.index : roundIndex
-  const setIndex = isDirect ? direct.setIndex : setRoundIndex
-  const questionStates = isDirect ? direct.questionStates : roundQuestionStates
-  const setQuestionStates = isDirect ? direct.setQuestionStates : setRoundQuestionStates
-  const loading = isDirect ? direct.loading : roundLoading
-  const loadError = isDirect ? direct.loadError : roundLoadError
+  const historyRef = useRef(snapshot)
+  historyRef.current = snapshot
+  const setHistoryQuestions = useCallback((next: React.SetStateAction<PalaceQuizQuestion[]>) => {
+    const current = historyRef.current
+    if (!current) return
+    const updated = { ...current, questions: typeof next === 'function' ? next(current.questions) : next }
+    historyRef.current = updated
+    saveHistorySnapshot(updated)
+  }, [saveHistorySnapshot])
+  const setHistoryIndex = useCallback((next: React.SetStateAction<number>) => {
+    const current = historyRef.current
+    if (!current) return
+    const updated = { ...current, currentIndex: typeof next === 'function' ? next(current.currentIndex) : next }
+    historyRef.current = updated
+    saveHistorySnapshot(updated)
+  }, [saveHistorySnapshot])
+  const setHistoryStates = useCallback((next: React.SetStateAction<Record<number, QuizRuntimeState>>) => {
+    const current = historyRef.current
+    if (!current) return
+    const updated = { ...current, questionStates: typeof next === 'function' ? next(current.questionStates) : next }
+    historyRef.current = updated
+    saveHistorySnapshot(updated)
+  }, [saveHistorySnapshot])
+  const questions = useMemo(() => isHistory ? snapshot?.questions ?? [] : isDirect ? direct.questions : roundQuestions, [isHistory, snapshot?.questions, isDirect, direct.questions, roundQuestions])
+  const setQuestions = isHistory ? setHistoryQuestions : isDirect ? direct.setQuestions : setRoundQuestions
+  const index = isHistory ? snapshot?.currentIndex ?? 0 : isDirect ? direct.index : roundIndex
+  const setIndex = isHistory ? setHistoryIndex : isDirect ? direct.setIndex : setRoundIndex
+  const questionStates = useMemo(() => isHistory ? snapshot?.questionStates ?? {} : isDirect ? direct.questionStates : roundQuestionStates, [isHistory, snapshot?.questionStates, isDirect, direct.questionStates, roundQuestionStates])
+  const setQuestionStates = isHistory ? setHistoryStates : isDirect ? direct.setQuestionStates : setRoundQuestionStates
+  const loading = isHistory ? history.loading : isDirect ? direct.loading : roundLoading
+  const loadError = isHistory ? (!snapshot?.questions.length ? history.warning : '') : isDirect ? direct.loadError : roundLoadError
   const setLoading = setRoundLoading
   const setLoadError = setRoundLoadError
 
@@ -317,7 +445,7 @@ export function FreestyleScopeQuizDialog(props: FreestyleScopeQuizDialogProps) {
 
   const ensuringSessionRef = useRef(false)
   const ensureSession = useCallback(async () => {
-    if (isDirect || !roundId || ensuringSessionRef.current) return
+    if (isHistory || isDirect || !roundId || ensuringSessionRef.current) return
     ensuringSessionRef.current = true
     setLoading(true)
     setLoadError('')
@@ -348,7 +476,7 @@ export function FreestyleScopeQuizDialog(props: FreestyleScopeQuizDialogProps) {
       ensuringSessionRef.current = false
       setLoading(false)
     }
-  }, [adoptRound, isDirect, loadQuestions, roundId, setLoadError, setLoading])
+  }, [adoptRound, isDirect, isHistory, loadQuestions, roundId, setLoadError, setLoading])
 
   useEffect(() => {
     if (open) return
@@ -385,11 +513,11 @@ export function FreestyleScopeQuizDialog(props: FreestyleScopeQuizDialogProps) {
     prioritizeNow,
   } = useOverlayProgressPersistence({
     prioritizeWrongRef,
-    roundIdRef,
+    roundIdRef: isHistory ? noRoundIdRef : roundIdRef,
     planVersionRef,
     indexRef: roundIndexRef,
     questionStatesRef: roundQuestionStatesRef,
-    open,
+    open: activeOpen && !isHistory,
     onRoundSync,
     setOverlay,
   })
@@ -397,10 +525,10 @@ export function FreestyleScopeQuizDialog(props: FreestyleScopeQuizDialogProps) {
   // already persisted the answer inside `updateLocalState`.
   const persistProgress = useCallback(
     (nextIndex: number, nextStates: Record<number, QuizRuntimeState>) => {
-      if (isDirect) return
+      if (isDirect || isHistory) return
       persistRoundProgress(nextIndex, nextStates)
     },
-    [isDirect, persistRoundProgress],
+    [isDirect, isHistory, persistRoundProgress],
   )
 
   const current = questions[index] ?? null
@@ -410,16 +538,16 @@ export function FreestyleScopeQuizDialog(props: FreestyleScopeQuizDialogProps) {
   // Each visit starts a fresh clock: leaving the question and coming back is a
   // new look, not a continuation of the first one.
   useEffect(() => {
-    if (!open || currentId == null) return
+    if (!activeOpen || currentId == null) return
     restart(currentId)
-  }, [open, currentId, restart])
+  }, [activeOpen, currentId, restart])
   useLayoutEffect(() => {
     const node = answerScrollRef.current
     if (node) node.scrollTop = 0
   }, [current?.id])
   const currentState = current ? questionStates[current.id] ?? {} : {}
   /** Only 选择题 / 简答题 have editable content; other kinds stay read-only. */
-  const canEditCurrent = current != null && canManuallyEditQuestion(current.question_type)
+  const canEditCurrent = !isHistory && current != null && canManuallyEditQuestion(current.question_type)
   const answeredCount = questions.filter((item) => questionStates[item.id]?.resolved).length
   // 导出错题 follows the red dots on the pager: a question that was retried
   // correctly is no longer wrong.
@@ -445,7 +573,7 @@ export function FreestyleScopeQuizDialog(props: FreestyleScopeQuizDialogProps) {
     setQuestionStates,
     persistProgress,
   })
-  const handleClearChoice = isDirect ? direct.handleClearChoice : handleRoundClearChoice
+  const handleClearChoice = isHistory ? noop : isDirect ? direct.handleClearChoice : handleRoundClearChoice
   const questionPalaceId = current?.palace_id ?? null
   // Only this round's 随心 pool changes: the palace's questions leave 做题, the
   // review units and their ratings stay exactly as scheduled.
@@ -455,7 +583,7 @@ export function FreestyleScopeQuizDialog(props: FreestyleScopeQuizDialogProps) {
     : ''
   // Only this round's 随心 pool changes; see useFreestylePalaceSkip.
   const palaceSkip = useFreestylePalaceSkip({
-    roundId,
+    roundId: isHistory ? '' : roundId,
     planVersionRef,
     palaceId: questionPalaceId,
     palaceTitle: skipPalaceTitle,
@@ -472,10 +600,136 @@ export function FreestyleScopeQuizDialog(props: FreestyleScopeQuizDialogProps) {
     ? (directPalaceId ?? questionPalaceId)
     : (lookupPalaceIdOverride ?? questionPalaceId)
 
-  useOverlayRatingRefresh({ open, roundId, roundIdRef, setOverlay })
+  useOverlayRatingRefresh({ open: activeOpen && !isHistory, roundId, roundIdRef, setOverlay })
+
+  // Remediation session + live 5-state telemetry
+  const remediationBindingRef = useRef<ReturnType<typeof useQuizAutoUnitRating>['bindingData']>(null)
+  const remediation = useRemediationSession({
+    roundId: isDirect ? `direct:${questions.map((q) => q.id).sort((a, b) => a - b).join(',')}` : remediationRoundId,
+    cards: ratingCards,
+    bindingData: isHistory ? snapshot?.bindingData ?? null : remediationBindingRef.current,
+    mainQuestions: questions,
+    fallbackPalaceId: isDirect ? directPalaceId : questionPalaceId ?? lookupPalaceId,
+  })
+
+  const autoUnitRating = useQuizAutoUnitRating({
+    enabled: !isDirect && !isHistory && activeOpen,
+    roundId,
+    questions,
+    states: questionStates,
+    cards: ratingCards,
+    onSync: props.onSyncRatings,
+    remediatedPassedUnitIds: remediation.remediatedPassedUnitIds,
+    loadBindingsAlways: !isHistory && ratingCards.length > 0,
+  })
+  const bindingData = isHistory ? snapshot?.bindingData ?? null : autoUnitRating.bindingData
+  remediationBindingRef.current = bindingData
+
+  const remediationActiveUnitId = remediation.activeTrack === 'remediation'
+    ? remediation.currentRound?.items[remediation.activeIndex]?.remediationMeta.unitId ?? null
+    : null
+
+  const quizTelemetry = useFreestyleQuizTelemetry({
+    enabled: !isDirect && activeOpen,
+    roundId,
+    questions,
+    states: questionStates,
+    cards: ratingCards,
+    bindingData,
+    remediationItems: remediation.allItemSummaries,
+    remediationStates: remediation.allStates,
+    strict: autoUnitRating.strict,
+    scopePalaces,
+    activeQuestionId: current?.id ?? null,
+    activeUnitIdOverride: remediationActiveUnitId,
+    unitDispositions: remediation.unitDispositions,
+  })
+
+  const automaticRemediation = useAutomaticRemediation(remediationRoundId)
+  const [automaticAiOptions, setAutomaticAiOptions] = useState<AiRuntimeOptions | null>(null)
+  const [automaticEffort, setAutomaticEffort] = useState<'default' | 'low' | 'medium' | 'high'>('default')
+  const [automaticPromptConfig, setAutomaticPromptConfig] = useState(false)
+  const configureAutomatic = async () => {
+    const options = await promptForAiOptions({ scenarioKey: 'quiz_remediation', entrypointKey: 'freestyle-automatic-remediation', title: '自动补漏模型与思考' })
+    if (options) setAutomaticAiOptions(options)
+    return options
+  }
+  const { exporting: exportingRemediation, exportWrongQuestions } = useExportWrongQuestions()
+  const resolveAttackPackSelection = useCallback(
+    (selectedUnitIds?: string[]) => {
+      const targetUnits =
+        selectedUnitIds && selectedUnitIds.length > 0
+          ? quizTelemetry.telemetry.weakUnits.filter((u) => selectedUnitIds.includes(u.unitId))
+          : quizTelemetry.telemetry.weakUnits.filter((u) => u.disposition !== 'deferred_later')
+      const effectiveUnits =
+        targetUnits.length > 0 ? targetUnits : quizTelemetry.telemetry.weakUnits
+      const targetQIds = new Set(effectiveUnits.flatMap((u) => u.wrongQuestionIds))
+      const selectedQuestions =
+        targetQIds.size > 0
+          ? questions.filter((q) => targetQIds.has(q.id))
+          : wrongQuestions
+      return { effectiveUnits, selectedQuestions }
+    },
+    [questions, quizTelemetry.telemetry.weakUnits, wrongQuestions],
+  )
+
+  const handleCopyAttackPack = useCallback((selectedUnitIds?: string[], roundNum?: number) => {
+    setAutomaticPromptConfig(false)
+    setAttackPackDialog({ open: true, unitIds: selectedUnitIds, roundNum })
+  }, [])
+
+  const executeCopyAttackPack = useCallback(
+    async (packConfig: AttackPackConfig) => {
+      if (automaticPromptConfig) {
+        saveAttackPackConfig(packConfig)
+        remediation.setPromptStrategy(packConfig.strategy)
+        setAutomaticPromptConfig(false)
+        setAttackPackDialog((prev) => ({ ...prev, open: false }))
+        return Promise.resolve()
+      }
+      const { effectiveUnits, selectedQuestions } = resolveAttackPackSelection(
+        attackPackDialog.unitIds,
+      )
+      remediation.setPromptStrategy(packConfig.strategy)
+      const batch = remediation.prepareAttackBatch(selectedQuestions, packConfig)
+      if (!batch) return false
+      const success = await exportWrongQuestions(
+        batch.questions,
+        'attack-pack',
+        { ...questionStates, ...remediation.allStates },
+        lookupPalaceId,
+        {
+          strategy: packConfig.strategy,
+          roundNumber: attackPackDialog.roundNum ?? remediation.nextCopyRoundNumber,
+          unitDiagnoses: effectiveUnits.map((u) => ({
+            unitId: u.unitId,
+            unitTitle: u.title,
+            palaceId: u.palaceId,
+            rating: u.effectiveRating === 2 ? 2 : 1,
+            wrongCount: u.mainWrong,
+            questionIds: u.wrongQuestionIds,
+          })),
+          priorRoundWrongs: remediation.priorRoundWrongs,
+          packConfig,
+        },
+      )
+      if (success) batch.commit()
+      return success
+    },
+    [
+      automaticPromptConfig,
+      attackPackDialog.roundNum,
+      attackPackDialog.unitIds,
+      exportWrongQuestions,
+      lookupPalaceId,
+      questionStates,
+      remediation,
+      resolveAttackPackSelection,
+    ],
+  )
 
   useEffect(() => {
-    if (!open) return
+    if (!activeOpen || isHistory) return
     return subscribeQuizSessionProgress(() => {
       setQuestionStates((current) => {
         let changed = false
@@ -490,25 +744,28 @@ export function FreestyleScopeQuizDialog(props: FreestyleScopeQuizDialogProps) {
         return changed ? next : current
       })
     })
-  }, [open, questions, setQuestionStates])
+  }, [activeOpen, isHistory, questions, setQuestionStates])
 
   const updateRoundLocalState = useCallback(
     (questionId: number, updater: (current: QuizRuntimeState) => QuizRuntimeState) => {
-      const currentStates = roundQuestionStatesRef.current
+      const currentStates = isHistory ? historyRef.current?.questionStates ?? {} : roundQuestionStatesRef.current
       const nextState = updater(currentStates[questionId] ?? {})
       const next = { ...currentStates, [questionId]: nextState }
-      roundQuestionStatesRef.current = next
       setQuestionStates(next)
-      writeQuizSessionState(questionId, nextState)
-      persistProgress(index, next)
+      if (!isHistory) writeQuizSessionState(questionId, nextState)
+      if (!roundIdRef.current) {
+        roundQuestionStatesRef.current = next
+      } else {
+        persistProgress(index, next)
+      }
     },
-    [index, persistProgress, setQuestionStates],
+    [index, isHistory, persistProgress, setQuestionStates],
   )
   const updateLocalState = isDirect ? direct.updateLocalState : updateRoundLocalState
 
   const resetRoundLocalAnswer = useCallback(
     (questionId: number) => {
-      removeQuizSessionQuestions([questionId])
+      if (!isHistory) removeQuizSessionQuestions([questionId])
       setQuestionStates((currentStates) => {
         if (currentStates[questionId] == null) return currentStates
         const next = { ...currentStates }
@@ -517,7 +774,7 @@ export function FreestyleScopeQuizDialog(props: FreestyleScopeQuizDialogProps) {
         return next
       })
     },
-    [index, persistProgress, setQuestionStates],
+    [index, isHistory, persistProgress, setQuestionStates],
   )
   const resetLocalAnswer = isDirect ? direct.resetLocalAnswer : resetRoundLocalAnswer
 
@@ -588,13 +845,17 @@ export function FreestyleScopeQuizDialog(props: FreestyleScopeQuizDialogProps) {
   const handleChoiceResolve = useCallback(
     (optionId: string | string[], isCorrect: boolean) => {
       if (!current) return
+      if (isHistory) {
+        updateLocalState(current.id, (state) => ({ ...state, ...(Array.isArray(optionId) ? { selectedOptionIds: optionId } : { selectedOptionId: optionId }), resolved: true, correct: isCorrect }))
+        return
+      }
       orchestration.handleChoiceSelect(current, optionId, isCorrect)
     },
-    [current, orchestration],
+    [current, isHistory, orchestration, updateLocalState],
   )
 
   const handleToggleMark = useCallback(async (marked: boolean) => {
-    if (!current) return
+    if (!current || isHistory) return
     const questionId = current.id
     const previousMarked = Boolean(current.marked)
     const token = beginQuizQuestionMarkRequest(questionId)
@@ -621,7 +882,7 @@ export function FreestyleScopeQuizDialog(props: FreestyleScopeQuizDialogProps) {
       if (!stillCurrent()) return
       toast.error(error instanceof Error ? error.message : '保存标记失败。')
     }
-  }, [current, isQuestionRemoved, setQuestions])
+  }, [current, isHistory, isQuestionRemoved, setQuestions])
 
   const { confirmDialog: trashConfirmDialog, openDeleteConfirm } = useFreestyleQuestionTrash({
     current,
@@ -644,39 +905,85 @@ export function FreestyleScopeQuizDialog(props: FreestyleScopeQuizDialogProps) {
     removedQuestionIdsRef: isDirect ? direct.removedQuestionIdsRef : roundRemovedQuestionIdsRef,
   })
 
+  const remediationInteractionRef = useRef<HTMLDivElement | null>(null)
+  const [remediationImportOpen, setRemediationImportOpen] = useState(false)
+  const isRemediationTrack = !isDirect && remediation.activeTrack === 'remediation'
+  const remediationItems = remediation.currentRound?.items ?? []
+  const remediationCurrentItem = remediationItems[remediation.activeIndex] ?? remediationItems[0] ?? null
+  const remediationCurrentState = remediationCurrentItem
+    ? (remediation.currentRound?.states[remediationCurrentItem.id] ?? {})
+    : {}
+  const activeShortcutQuestion = isRemediationTrack ? remediationCurrentItem : current
+  const activeShortcutState = isRemediationTrack ? remediationCurrentState : currentState
+  const activeShortcutCount = isRemediationTrack ? remediationItems.length : questions.length
+  const activeShortcutIndex = isRemediationTrack ? remediation.activeIndex : index
+  const anySubDialogOpen =
+    ratingSyncOpen
+    || clearAiOpen
+    || receiptOpen
+    || props.historyPickerOpen
+    || attackPackDialog.open
+    || palaceLookupOpen
+    || ratingLookupOpen
+    || clearProgressOpen
+
   useEffect(() => {
     setKeyboardOptionIndex(0)
-  }, [current?.id])
+  }, [activeShortcutQuestion?.id])
 
-  const showConfig = isDirect ? configOpen : !setupDone || configOpen
+  const showConfig = isHistory ? false : isDirect ? configOpen : !setupDone || configOpen
 
   useQuizAnsweringShortcuts({
-    // The open editor owns the keyboard: arrows and answer keys would otherwise
-    // page or answer the question underneath the text being rewritten.
-    enabled: open && !showConfig && current != null && !editingQuestion,
-    questionCount: questions.length,
-    optionCount: current?.options.length ?? 0,
-    choiceShortcutsActive: current != null && isQuizChoiceShortcutActive(current.question_type, answerMode),
-    attemptClosed: isQuizChoiceAttemptClosed(currentState),
-    answerRevealed: Boolean(currentState.resolved),
-    hasNextQuestion: index < questions.length - 1,
+    // The open editor or sub-dialog owns the keyboard; route arrows and digit/letter
+    // shortcuts to whichever track (main vs remediation) is currently visible.
+    enabled:
+      open
+      && !props.suspended
+      && !showConfig
+      && !editingQuestion
+      && !anySubDialogOpen
+      && activeShortcutQuestion != null
+      && !(isRemediationTrack && remediationImportOpen),
+    questionCount: activeShortcutCount,
+    optionCount: getQuizChoiceShortcutOptionCount(activeShortcutQuestion),
+    choiceShortcutsActive:
+      activeShortcutQuestion != null
+      && isQuizChoiceShortcutActive(activeShortcutQuestion.question_type, answerMode),
+    attemptClosed: isQuizChoiceAttemptClosed(activeShortcutState),
+    answerRevealed: Boolean(activeShortcutState.resolved),
+    hasNextQuestion: activeShortcutIndex < activeShortcutCount - 1,
     keyboardOptionIndex,
     setKeyboardOptionIndex,
-    interactionRootRef: questionInteractionRef,
-    onPreviousQuestion: () => goToIndex(Math.max(0, index - 1)),
+    interactionRootRef: isRemediationTrack ? remediationInteractionRef : questionInteractionRef,
+    onPreviousQuestion: () => {
+      if (isRemediationTrack) {
+        remediation.setActiveIndex(Math.max(0, remediation.activeIndex - 1))
+        return
+      }
+      goToIndex(Math.max(0, index - 1))
+    },
     onNextQuestion: () => {
+      if (isRemediationTrack) {
+        remediation.setActiveIndex(Math.min(Math.max(remediationItems.length - 1, 0), remediation.activeIndex + 1))
+        return
+      }
       const nextIndex = Math.min(Math.max(questions.length - 1, 0), index + 1)
       goToIndex(nextIndex)
-      if (isDirect) direct.setIndex(nextIndex)
     },
     // Visible option buttons own selection and feedback.
     onSelectOption: noop,
     onToggleMark: () => {
-      if (!current) return
+      if (isRemediationTrack || !current) return
       void handleToggleMark(!current.marked)
     },
-    onDeleteQuestion: openDeleteConfirm,
+    onDeleteQuestion: isHistory || isRemediationTrack ? noop : openDeleteConfirm,
     onResetAnswer: () => {
+      if (isRemediationTrack) {
+        if (!remediationCurrentItem) return
+        remediation.updateRemediationState(remediationCurrentItem.id, () => ({}))
+        setKeyboardOptionIndex(0)
+        return
+      }
       if (!current) return
       orchestration.invalidateQuestion(current.id)
       resetLocalAnswer(current.id)
@@ -714,7 +1021,7 @@ export function FreestyleScopeQuizDialog(props: FreestyleScopeQuizDialogProps) {
   const singleQuestionLabel = !showConfig && !loading && questions.length === 1
     ? `已完成 ${answeredCount} / ${questions.length} 题`
     : null
-  const handlePrioritizeWrongChange = isDirect
+  const handlePrioritizeWrongChange = isDirect || isHistory
     ? undefined
     : (enabled: boolean) => {
         setPrioritizeWrong(enabled)
@@ -757,7 +1064,7 @@ export function FreestyleScopeQuizDialog(props: FreestyleScopeQuizDialogProps) {
     : `freestyle-overlay:${roundId}`
   const currentScopeLabel = isDirect
     ? '关联题目'
-    : overlayQuizScopeLabel(storedConfig.streams.quiz.quiz_scope)
+    : isHistory ? '历史题目' : overlayQuizScopeLabel(storedConfig.streams.quiz.quiz_scope)
 
   const currentRatingBadge = current ? (
     isDirect ? (
@@ -780,6 +1087,70 @@ export function FreestyleScopeQuizDialog(props: FreestyleScopeQuizDialogProps) {
     )
   ) : null
 
+  const handleSettleAndStartNextRound = useCallback(async () => {
+    if (!props.onSettleAndStartNextRound) return
+    const titleMap = new Map<number, string>()
+    for (const sp of scopePalaces?.palaces ?? []) {
+      if (sp.title) titleMap.set(sp.palace_id, sp.title)
+    }
+    for (const card of props.ratingCards ?? []) {
+      if (card.type === 'mindmap_branch' && card.palace_id && card.palace_title) {
+        titleMap.set(card.palace_id, card.palace_title)
+      }
+    }
+    const archived = archiveSettledRound({
+      roundId,
+      questions,
+      questionStates,
+      wrongQuestions,
+      telemetry: quizTelemetry.telemetry,
+      aiRemediationRoundsDone: remediation.rounds.length,
+      palaceTitleById: titleMap,
+      currentIndex: index,
+      config: storedConfig,
+      overlay: overlay ?? undefined,
+      ratingCards: [...ratingCards],
+      bindingData: bindingData ?? undefined,
+    })
+    onArchiveCountChange()
+    if (archived) {
+      const pendingWrongs = archived.wrongItems.filter((w) => !w.resolvedLater).length
+      if (pendingWrongs > 0) {
+        toast.info(`已归档本轮战绩，${pendingWrongs} 道待攻坚错题可在「历史」重练`)
+      } else {
+        toast.success('本轮已归档至「历史战绩」')
+      }
+    }
+    remediation.clearTempRemediation()
+    setReceiptOpen(false)
+    onOpenChange(false)
+    props.onSettleAndStartNextRound()
+  }, [
+    onArchiveCountChange,
+    onOpenChange,
+    props,
+    questionStates,
+    questions,
+    quizTelemetry.telemetry,
+    remediation,
+    roundId,
+    scopePalaces?.palaces,
+    storedConfig,
+    overlay,
+    ratingCards,
+    bindingData,
+    index,
+    wrongQuestions,
+  ])
+
+  const handleSetUnitDisposition = useCallback(
+    (unitId: string, disposition: Parameters<typeof remediation.setUnitDisposition>[1]) => {
+      const unit = quizTelemetry.telemetry.units.find((u) => u.unitId === unitId)
+      remediation.setUnitDisposition(unitId, disposition, unit?.wrongQuestionIds)
+    },
+    [quizTelemetry.telemetry.units, remediation],
+  )
+
   const setupPanelElement = (
     <OverlayQuizSetupPanel
       roundId={roundId}
@@ -794,6 +1165,9 @@ export function FreestyleScopeQuizDialog(props: FreestyleScopeQuizDialogProps) {
       onRoundSync={adoptRound}
       directMode={isDirect}
       directQuestionCount={questions.length}
+      aiQuestionCount={overlay?.ai_question_count ?? 0}
+      onOpenClearAi={!isDirect ? () => setClearAiOpen(true) : undefined}
+      onOpenPalaceRangeConfig={!isDirect ? props.onOpenPalaceRangeConfig : undefined}
       onClose={() => setConfigOpen(false)}
       onConfirm={(choice) => {
         onConfirmSetup(choice)
@@ -802,13 +1176,78 @@ export function FreestyleScopeQuizDialog(props: FreestyleScopeQuizDialogProps) {
     />
   )
 
+  const remediationWorkbenchElement = (
+    <RemediationWorkbench
+      automatic={automaticRemediation.status}
+      automaticModel={automaticAiOptions?.model}
+      automaticProtocol={automaticAiOptions?.protocol}
+      automaticEffort={automaticEffort}
+      onSelectEffort={setAutomaticEffort}
+      onConfigureAutomatic={() => { void configureAutomatic() }}
+      onConfigurePrompt={(unitIds, roundNum) => { setAutomaticPromptConfig(true); setAttackPackDialog({ open: true, unitIds, roundNum }) }}
+      onResetAutomatic={automaticRemediation.reset}
+      onGenerate={(unitIds, roundNum) => { void (async () => {
+        const options = automaticAiOptions ?? await configureAutomatic()
+        if (!options) return
+        const { effectiveUnits, selectedQuestions } = resolveAttackPackSelection(unitIds)
+        const config = readAttackPackConfig()
+        const batch = remediation.prepareAttackBatch(selectedQuestions, config)
+        if (!batch) return
+        const batchQuestions = batch.questions
+        await automaticRemediation.generate(async () => {
+          const palaceIds = [...new Set(batchQuestions.map((question) => question.palace_id ?? lookupPalaceId).filter((id): id is number => id != null))]
+          return Promise.all(palaceIds.map(async (palaceId) => {
+            const units = effectiveUnits.filter((unit) => unit.palaceId === palaceId)
+            const selected = batchQuestions.filter((q) => (q.palace_id ?? lookupPalaceId) === palaceId)
+            const ids = new Set(selected.map((q) => q.id))
+            return { palaceId, sourceQuestionIds: [...ids], prompt: await buildAttackPackText(selected, { ...questionStates, ...remediation.allStates }, palaceId, {
+              strategy: config.strategy, roundNumber: roundNum, packConfig: config,
+              unitDiagnoses: units.map((unit) => ({ unitId: unit.unitId, unitTitle: unit.title, palaceId, rating: unit.effectiveRating === 2 ? 2 : 1, wrongCount: unit.mainWrong, questionIds: unit.wrongQuestionIds })),
+              priorRoundWrongs: remediation.priorRoundWrongs.filter((entry) => entry.derivedFromQuestionId != null ? ids.has(entry.derivedFromQuestionId) : units.some((unit) => unit.title === entry.unitTitle)).slice(-20),
+            }) }
+          }))
+        }, options, (text) => remediation.parseDraftText(text, roundNum, bindingData), automaticEffort === 'default' ? undefined : automaticEffort, batch.commit)
+      })() }}
+      telemetry={quizTelemetry.telemetry}
+      rounds={remediation.rounds}
+      currentRound={remediation.currentRound}
+      activeRoundNumber={remediation.activeRoundNumber}
+      activeIndex={remediation.activeIndex}
+      promptStrategy={remediation.promptStrategy}
+      nextCopyRoundNumber={remediation.nextCopyRoundNumber}
+      priorRoundWrongs={remediation.priorRoundWrongs}
+      exporting={exportingRemediation != null}
+      collectingId={remediation.collectingId}
+      latestReceipt={quizTelemetry.activeReceipt}
+      fontScalePercent={fontScale.percent}
+      comboScopeKey={currentComboScopeKey}
+      onSelectStrategy={remediation.setPromptStrategy}
+      onCopyAttackPack={(unitIds, roundNum) => handleCopyAttackPack(unitIds, roundNum)}
+      onParseDraft={(rawText, roundNum) => remediation.parseDraftText(rawText, roundNum, bindingData)}
+      onImportItems={remediation.importParsedItems}
+      onSelectRound={remediation.setActiveRoundNumber}
+      onSelectIndex={remediation.setActiveIndex}
+      onUpdateState={remediation.updateRemediationState}
+      onCollectItem={(item) => void remediation.collectItemToBank(item)}
+      onStartNextRound={() => { remediation.prepareNextRound() }}
+      onBackToMain={() => remediation.setActiveTrack('main')}
+      batchLocked={remediation.batchLocked}
+      activeBatchSummary={remediation.activeBatchSummary}
+      onResolveBatch={remediation.resolveActiveBatch}
+      onOpenNextBatch={() => handleCopyAttackPack()}
+      interactionRef={remediationInteractionRef}
+      onImportOpenChange={setRemediationImportOpen}
+    />
+  )
+
   return (
-    <>
-      <QuizWindowFrame open={open} onOpenChange={onOpenChange} presentation={presentation} immersivePwa={isPwaQuiz} className={QUIZ_ANSWERING_DIALOG_CLASS} ref={fontScale.contentRef}>
+    <AttackPackSessionContext.Provider value={() => handleCopyAttackPack()}>
+      <QuizWindowFrame open={open && !props.suspended} onOpenChange={onOpenChange} presentation={presentation} immersivePwa={isPwaQuiz} className={QUIZ_ANSWERING_DIALOG_CLASS} ref={fontScale.contentRef}>
         {isPwaQuiz ? (
           <PwaFreestyleQuizDeck
             presentation={presentation}
             isDirect={isDirect}
+            historyMode={isHistory}
             showConfig={showConfig}
             setupDone={setupDone}
             loading={loading}
@@ -831,6 +1270,8 @@ export function FreestyleScopeQuizDialog(props: FreestyleScopeQuizDialogProps) {
             prioritizeWrong={prioritizeWrong}
             hasSyncRatings={!isDirect && Boolean(props.onSyncRatings)}
             canSyncRatings={questions.some((question) => questionStates[question.id]?.resolved)}
+            autoSyncRatings={autoUnitRating.autoSync}
+            autoSyncingRatings={autoUnitRating.autoSyncing}
             lookupPalaceId={lookupPalaceId}
             copyPalaceId={isDirect ? directPalaceId : questionPalaceId ?? lookupPalaceId}
             copyingOutline={copyingOutline}
@@ -840,14 +1281,14 @@ export function FreestyleScopeQuizDialog(props: FreestyleScopeQuizDialogProps) {
             ratingBadge={currentRatingBadge}
             scopeNoticeSlot={(
               <OverlayQuizScopeLeftNotice
-                notice={scopeNotice}
+                notice={isHistory ? history.warning : scopeNotice}
                 onDismiss={() => setScopeNotice('')}
               />
             )}
             setupPanelSlot={setupPanelElement}
             palaceSkipDialogSlot={!isDirect ? palaceSkip.confirmDialog : null}
             onClose={() => onOpenChange(false)}
-            onToggleConfig={() => setConfigOpen((value) => !value)}
+            onToggleConfig={isHistory ? noop : () => setConfigOpen((value) => !value)}
             onReload={() => (isDirect ? direct.reload() : void ensureSession())}
             onGoToIndex={goToIndex}
             onSaveEdit={questionEdit.save}
@@ -868,10 +1309,37 @@ export function FreestyleScopeQuizDialog(props: FreestyleScopeQuizDialogProps) {
             onOpenPalace={() => setPalaceLookupOpen(true)}
             onCopyOutline={(palaceId) => void copyOutline(palaceId)}
             onPrioritizeWrongChange={handlePrioritizeWrongChange}
+            onAutoSyncRatingsChange={autoUnitRating.setAutoSync}
             onOpenSyncRatings={() => setRatingSyncOpen(true)}
-            onOpenPalaceSkip={palaceSkip.openSkipConfirm}
-            onOpenClearProgress={() => setClearProgressOpen(true)}
-            onOpenDeleteConfirm={openDeleteConfirm}
+            onOpenPalaceSkip={isHistory ? noop : palaceSkip.openSkipConfirm}
+            onOpenClearProgress={isHistory ? noop : () => setClearProgressOpen(true)}
+            onOpenDeleteConfirm={isHistory ? noop : openDeleteConfirm}
+            activeTrack={remediation.activeTrack}
+            onToggleTrack={!isDirect ? () => remediation.setActiveTrack((t) => (t === 'main' ? 'remediation' : 'main')) : undefined}
+            telemetry={!isDirect ? quizTelemetry.telemetry : undefined}
+            activeUnit={quizTelemetry.activeUnit}
+            activeReceipt={quizTelemetry.activeReceipt}
+            recentEvents={quizTelemetry.recentEvents}
+            remediationRound={remediation.nextCopyRoundNumber}
+            remediationSlot={remediationWorkbenchElement}
+            onCopyAttackPack={() => handleCopyAttackPack()}
+            onOpenReceipt={() => setReceiptOpen(true)}
+            onOpenClearAi={() => setClearAiOpen(true)}
+            pendingArchiveCount={pendingArchiveCount}
+            onOpenHistory={!isDirect ? openHistory : undefined}
+            historyLabel={isHistory ? '切换历史' : undefined}
+            onFinish={
+              !isDirect && props.onSettleAndStartNextRound
+                ? () => setReceiptOpen(true)
+                : undefined
+            }
+            onSettleAndStartNextRound={
+              !isDirect && props.onSettleAndStartNextRound
+                ? () => void handleSettleAndStartNextRound()
+                : undefined
+            }
+            onOpenPalaceRangeConfig={!isDirect ? props.onOpenPalaceRangeConfig : undefined}
+            onSetUnitDisposition={!isDirect ? handleSetUnitDisposition : undefined}
           />
         ) : (
           <>
@@ -885,15 +1353,72 @@ export function FreestyleScopeQuizDialog(props: FreestyleScopeQuizDialogProps) {
                   variant={showConfig ? 'default' : 'outline'}
                   aria-label="做题配置"
                   title="做题配置"
-                  disabled={!setupDone && showConfig}
+                  disabled={isHistory || (!setupDone && showConfig)}
                   onClick={() => setConfigOpen((value) => !value)}
                 >
                   <Settings2 className="size-4" />
                   <span className="hidden min-[480px]:inline">配置</span>
                 </Button>
                 {/* Phone: the title is redundant with the sheet and costs a header slot. */}
-                <Title className="text-base font-semibold">{presentation === 'page' ? '随心做题' : '做题'}</Title>
-                {!isDirect && props.onSyncRatings ? <Button type="button" size="sm" variant="outline" disabled={editingQuestion || showConfig || !questions.some((question) => questionStates[question.id]?.resolved)} onClick={() => setRatingSyncOpen(true)}>同步评分到单元</Button> : null}
+                <Title className="text-base font-semibold">{isHistory ? '历史题目' : presentation === 'page' ? '随心做题' : '做题'}</Title>
+                {isHistory ? <>
+                  <Button size="sm" variant={remediation.activeTrack === 'main' ? 'default' : 'outline'} aria-pressed={remediation.activeTrack === 'main'} onClick={() => remediation.setActiveTrack('main')}>历史题目</Button>
+                  <Button size="sm" variant={remediation.activeTrack === 'remediation' ? 'default' : 'outline'} aria-pressed={remediation.activeTrack === 'remediation'} onClick={() => remediation.setActiveTrack('remediation')}>AI攻坚</Button>
+                </> : null}
+                {!isHistory && (wrongQuestions.length > 0 || quizTelemetry.telemetry.weakUnits.length > 0 || remediation.tempQuestionCount > 0 || remediation.activeTrack === 'remediation') ? (
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant={remediation.activeTrack === 'remediation' ? 'default' : 'outline'}
+                    data-testid="desktop-remediation-toggle"
+                    disabled={editingQuestion || showConfig}
+                    onClick={() => remediation.setActiveTrack((t) => (t === 'main' ? 'remediation' : 'main'))}
+                  >
+                    <Sparkles className="size-3.5" />
+                    <span>
+                      {remediation.activeTrack === 'remediation'
+                        ? '返回主线'
+                        : `补漏 · ${quizTelemetry.telemetry.weakUnits.length}`}
+                    </span>
+                  </Button>
+                ) : null}
+                {!isDirect ? (
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    disabled={editingQuestion || showConfig}
+                    onClick={openHistory}
+                  >
+                    <History className="size-3.5" />
+                    <span>{isHistory ? '切换历史' : pendingArchiveCount > 0 ? `历史 · ${pendingArchiveCount}` : '历史'}</span>
+                  </Button>
+                ) : null}
+                {!isDirect && props.onSyncRatings ? (
+                  <>
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant={autoUnitRating.autoSync ? 'default' : 'outline'}
+                      aria-label="自动评分"
+                      aria-pressed={autoUnitRating.autoSync}
+                      disabled={editingQuestion || showConfig}
+                      onClick={() => autoUnitRating.setAutoSync(!autoUnitRating.autoSync)}
+                    >
+                      {autoUnitRating.autoSyncing ? <LoaderCircle className="size-4 animate-spin" /> : <Zap className="size-4" />}
+                      <span>自动评分</span>
+                    </Button>
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      disabled={editingQuestion || showConfig || !questions.some((question) => questionStates[question.id]?.resolved)}
+                      onClick={() => setRatingSyncOpen(true)}
+                    >
+                      同步评分到单元
+                    </Button>
+                  </>
+                ) : null}
               </div>
               <FreestyleScopeQuizHeaderActions
                   copyPalaceId={isDirect ? directPalaceId : questionPalaceId ?? lookupPalaceId}
@@ -906,8 +1431,8 @@ export function FreestyleScopeQuizDialog(props: FreestyleScopeQuizDialogProps) {
                   onCopyOutline={(palaceId) => void copyOutline(palaceId)}
                   onOpenPalace={() => setPalaceLookupOpen(true)}
                   actionsDisabled={editingQuestion || showConfig}
-                  onOpenClearProgress={() => setClearProgressOpen(true)}
-                  roundActionsAvailable={!isDirect}
+                  onOpenClearProgress={isHistory ? noop : () => setClearProgressOpen(true)}
+                  roundActionsAvailable={!isDirect && !isHistory}
                   prioritizeWrong={prioritizeWrong}
                   onPrioritizeWrongChange={handlePrioritizeWrongChange}
                 />
@@ -925,12 +1450,28 @@ export function FreestyleScopeQuizDialog(props: FreestyleScopeQuizDialogProps) {
               </Description>
             ) : null}
             <OverlayQuizScopeLeftNotice
-              notice={scopeNotice}
+              notice={isHistory ? history.warning : scopeNotice}
               onDismiss={() => setScopeNotice('')}
             />
           </DialogHeader>
 
-          <div className="flex min-h-0 flex-1 flex-col">
+          <div className="flex min-h-0 min-w-0 flex-1 gap-3 overflow-hidden">
+          <div className="flex min-w-0 min-h-0 flex-1 flex-col">
+            {quizTelemetry.palaceClearedNotice ? (
+              <div
+                data-testid="palace-cleared-banner"
+                className="ma-stamp-pop mb-2 flex items-center justify-between gap-2 rounded-lg border border-success/40 bg-success-soft px-3 py-1.5 text-xs font-medium text-success-strong"
+              >
+                <span className="flex items-center gap-1.5">
+                  <CheckCircle2 className="size-3.5" />
+                  {quizTelemetry.palaceClearedNotice.summary}
+                </span>
+              </div>
+            ) : null}
+            {remediation.activeTrack === 'remediation' && !showConfig ? (
+              remediationWorkbenchElement
+            ) : (
+            <>
             {!showConfig && current ? (
               <QuizQuestionIndexPager
                 pinned
@@ -955,25 +1496,7 @@ export function FreestyleScopeQuizDialog(props: FreestyleScopeQuizDialogProps) {
             ) : null}
             <div ref={answerScrollRef} className={QUIZ_ANSWERING_SCROLL_CLASS}>
             {showConfig ? (
-              <OverlayQuizSetupPanel
-                roundId={roundId}
-                planVersion={planVersion}
-                storedConfig={storedConfig}
-                setupDone={setupDone}
-                scopePalaces={scopePalaces}
-                palaceCount={roundReviewPalaceCount}
-                // adoptRound, not raw onRoundSync: the setup panel's ensure is
-                // what first populates `scope_palaces` on a fresh open, and the
-                // list beside it renders that state.
-                onRoundSync={adoptRound}
-                directMode={isDirect}
-                directQuestionCount={questions.length}
-                onClose={() => setConfigOpen(false)}
-                onConfirm={(choice) => {
-                  onConfirmSetup(choice)
-                  setConfigOpen(false)
-                }}
-              />
+              setupPanelElement
             ) : loading ? (
               <div className="flex items-center justify-center gap-2 py-12 text-sm text-muted-foreground">
                 <LoaderCircle className="size-4 animate-spin" />
@@ -993,8 +1516,18 @@ export function FreestyleScopeQuizDialog(props: FreestyleScopeQuizDialogProps) {
                 </Button>
               </div>
             ) : !current ? (
-              <div className="py-12 text-center text-sm text-muted-foreground">
-                {isDirect ? '当前没有关联题目' : '当前做题范围内没有题目'}
+              <div className="flex flex-col items-center justify-center gap-3 py-12 text-center text-sm text-muted-foreground">
+                <span>{isDirect ? '当前没有关联题目' : '当前做题范围内没有题目'}</span>
+                {!isDirect ? (
+                  <QuizEmptyStateActions
+                    onOpenHistory={openHistory}
+                    onOpenConfig={isHistory ? noop : () => setConfigOpen(true)}
+                    onSettleAndStartNextRound={props.onSettleAndStartNextRound
+                      ? () => void handleSettleAndStartNextRound()
+                      : undefined}
+                    onOpenPalaceRangeConfig={props.onOpenPalaceRangeConfig}
+                  />
+                ) : null}
               </div>
             ) : (
               <>
@@ -1059,7 +1592,7 @@ export function FreestyleScopeQuizDialog(props: FreestyleScopeQuizDialogProps) {
                       variant="ghost"
                       aria-label="移除本宫殿本轮题目"
                       title={isDirect ? '仅随心轮次可用' : '只从本轮随心做题移除这座宫殿的题，不影响复习评分'}
-                      disabled={isDirect || editingQuestion}
+                      disabled={isHistory || isDirect || editingQuestion}
                       className={canEditCurrent ? 'text-muted-foreground' : 'ml-auto text-muted-foreground'}
                       onClick={palaceSkip.openSkipConfirm}
                     >
@@ -1072,6 +1605,7 @@ export function FreestyleScopeQuizDialog(props: FreestyleScopeQuizDialogProps) {
                       aria-label="删除本题"
                       title="移入回收站"
                       className="text-muted-foreground hover:text-destructive"
+                      disabled={isHistory}
                       onClick={openDeleteConfirm}
                     >
                       <Trash2 className="size-4" />
@@ -1088,33 +1622,65 @@ export function FreestyleScopeQuizDialog(props: FreestyleScopeQuizDialogProps) {
                     onCancel={closeQuestionEditor}
                   />
                 ) : (
-                  <QuizQuestionAnswerSurface
-                    question={current}
-                    state={currentState}
-                    fontScalePercent={fontScale.percent}
-                    interactionRef={questionInteractionRef}
-                    onStateChange={(updater) => updateLocalState(current.id, updater)}
-                    onChoiceResolve={handleChoiceResolve}
-                    onShortAnswerSubmit={() => {
-                      orchestration.handleShortAnswerSubmit(current.id)
-                      if (isDirect) questionSet?.onQuestionCompleted?.(current.id)
-                    }}
-                    getDurationMs={dwell.elapsedMs}
-                    comboScopeKey={isDirect
-                      ? `quiz-direct:${directPalaceId ?? 'unknown'}:${directNodeUid ?? 'all'}`
-                      : `freestyle-overlay:${roundId}`}
-                    mark={{
-                      marked: Boolean(current.marked),
-                      onToggle: (marked) => void handleToggleMark(marked),
-                    }}
-                  />
+                  <QuizAiCardFrame isAi={isAiRemediationQuestion(current)}>
+                    <QuizAiMetaHeader question={current} />
+                    <QuizQuestionAnswerSurface
+                      question={current}
+                      state={currentState}
+                      fontScalePercent={fontScale.percent}
+                      interactionRef={questionInteractionRef}
+                      onStateChange={(updater) => updateLocalState(current.id, updater)}
+                      onChoiceResolve={handleChoiceResolve}
+                      onShortAnswerSubmit={() => {
+                        orchestration.handleShortAnswerSubmit(current.id)
+                        if (isDirect) questionSet?.onQuestionCompleted?.(current.id)
+                      }}
+                      getDurationMs={dwell.elapsedMs}
+                      comboScopeKey={isDirect
+                        ? `quiz-direct:${directPalaceId ?? 'unknown'}:${directNodeUid ?? 'all'}`
+                        : `freestyle-overlay:${roundId}`}
+                      mark={{
+                        marked: Boolean(current.marked),
+                        onToggle: (marked) => void handleToggleMark(marked),
+                      }}
+                    />
+                    <QuizAiTrapNote question={current} answered={Boolean(currentState.resolved)} />
+                    {!isDirect ? (
+                      <QuizCausalReceiptStrip
+                        event={quizTelemetry.activeReceipt}
+                        onGoToRemediation={() => remediation.setActiveTrack('remediation')}
+                      />
+                    ) : null}
+                  </QuizAiCardFrame>
                 )}
               </>
             )}
             </div>
+            </>
+            )}
           </div>
 
-          {!showConfig && current ? (
+          {!isDirect && !showConfig ? (
+            <QuizPalaceLedgerRail
+              telemetry={quizTelemetry.telemetry}
+              activeUnitId={quizTelemetry.activeUnit?.unitId}
+              flashedUnitIds={quizTelemetry.flashedUnitIds}
+              recentEvents={quizTelemetry.recentEvents}
+              remediationRound={remediation.nextCopyRoundNumber}
+              hasTempAi={remediation.tempQuestionCount > 0}
+              onCopyAttackPack={() => handleCopyAttackPack()}
+              onOpenRemediation={() => remediation.setActiveTrack('remediation')}
+              onOpenReceipt={() => setReceiptOpen(true)}
+              onOpenClearAi={() => setClearAiOpen(true)}
+              pendingArchiveCount={pendingArchiveCount}
+              onOpenHistory={openHistory}
+              historyLabel={isHistory ? '切换历史' : undefined}
+              onSetUnitDisposition={handleSetUnitDisposition}
+            />
+          ) : null}
+          </div>
+
+          {!showConfig && remediation.activeTrack === 'main' && current ? (
             <FreestyleScopeQuizFooter
               questionCount={questions.length}
               answeredCount={answeredCount}
@@ -1123,13 +1689,67 @@ export function FreestyleScopeQuizDialog(props: FreestyleScopeQuizDialogProps) {
               scopeLabel={currentScopeLabel}
               navigationLocked={editingQuestion}
               goToIndex={goToIndex}
-              onFinish={() => onOpenChange(false)}
+              onFinish={
+                !isDirect && props.onSettleAndStartNextRound
+                  ? () => setReceiptOpen(true)
+                  : () => onOpenChange(false)
+              }
             />
           ) : null}
           </>
         )}
       </QuizWindowFrame>
-      {!isDirect && props.onSyncRatings && props.ratingCards ? <QuizUnitRatingDialog open={ratingSyncOpen} onOpenChange={setRatingSyncOpen} questions={questions} states={questionStates} cards={props.ratingCards} onSync={props.onSyncRatings} /> : null}
+      {!isDirect && props.onSyncRatings && props.ratingCards ? (
+        <QuizUnitRatingDialog
+          open={ratingSyncOpen}
+          onOpenChange={setRatingSyncOpen}
+          questions={questions}
+          states={questionStates}
+          cards={props.ratingCards}
+          onSync={props.onSyncRatings}
+          strict={autoUnitRating.strict}
+          onStrictChange={autoUnitRating.setStrict}
+          initialBindingData={autoUnitRating.bindingData}
+          onSynced={autoUnitRating.markManualSynced}
+          remediatedPassedUnitIds={remediation.remediatedPassedUnitIds}
+        />
+      ) : null}
+      {!isDirect ? (
+        <>
+          <ClearAiQuestionsDialog
+            open={clearAiOpen}
+            onOpenChange={setClearAiOpen}
+            palaceIds={!isHistory ? [...new Set(questions.map((q) => q.palace_id).filter((id): id is number => id != null))] : []}
+            tempCount={remediation.tempQuestionCount}
+            onClearTemp={remediation.clearTempRemediation}
+            onClearedSaved={(deletedIds) => {
+              if (deletedIds.length === 0) return
+              const deletedSet = new Set(deletedIds)
+              setRoundQuestions((prev) => prev.filter((q) => !deletedSet.has(q.id)))
+            }}
+          />
+          <QuizSettlementReceiptDialog
+            open={receiptOpen}
+            onOpenChange={setReceiptOpen}
+            telemetry={quizTelemetry.telemetry}
+            onCopyNextRound={() => handleCopyAttackPack()}
+            onGoToRemediation={() => remediation.setActiveTrack('remediation')}
+            onSettleAndStartNextRound={
+              props.onSettleAndStartNextRound
+                ? () => void handleSettleAndStartNextRound()
+                : undefined
+            }
+            onOpenPalaceRangeConfig={
+              props.onOpenPalaceRangeConfig
+                ? () => {
+                    setReceiptOpen(false)
+                    props.onOpenPalaceRangeConfig?.()
+                  }
+                : undefined
+            }
+          />
+        </>
+      ) : null}
       {trashConfirmDialog}
       <QuizProgressClearDialog
         open={clearProgressOpen}
@@ -1158,7 +1778,32 @@ export function FreestyleScopeQuizDialog(props: FreestyleScopeQuizDialogProps) {
           ratingMode
         />
       ) : null}
+          <AttackPackConfigDialog
+            title={automaticPromptConfig ? '出题参数' : undefined}
+            confirmLabel={automaticPromptConfig ? '保存出题参数' : undefined}
+            open={attackPackDialog.open}
+            onOpenChange={(next) => setAttackPackDialog((prev) => ({ ...prev, open: next }))}
+            originalTotalCount={remediation.attackBatch?.questionIds.length}
+            remainingCount={remediation.attackBatch ? remediation.attackBatch.questionIds.length - remediation.attackBatch.exportedIds.length : undefined}
+            batchLocked={remediation.batchLocked}
+            onReselectBatch={remediation.canReselectAttackBatch ? remediation.reselectAttackBatch : undefined}
+            questionCount={resolveAttackPackSelection(attackPackDialog.unitIds).selectedQuestions.length}
+            unitCount={resolveAttackPackSelection(attackPackDialog.unitIds).effectiveUnits.length}
+            roundNumber={attackPackDialog.roundNum ?? remediation.nextCopyRoundNumber}
+            unitDiagnoses={resolveAttackPackSelection(attackPackDialog.unitIds).effectiveUnits.map((u) => ({
+              unitId: u.unitId,
+              unitTitle: u.title,
+              palaceId: u.palaceId,
+              rating: u.effectiveRating === 2 ? 2 : 1,
+              wrongCount: u.mainWrong,
+              questionIds: u.wrongQuestionIds,
+            }))}
+            priorRoundWrongs={remediation.priorRoundWrongs}
+            initialStrategy={remediation.promptStrategy}
+            copying={exportingRemediation != null}
+            onConfirmCopy={executeCopyAttackPack}
+          />
       {aiRunConfigDialog}
-    </>
+    </AttackPackSessionContext.Provider>
   )
 }

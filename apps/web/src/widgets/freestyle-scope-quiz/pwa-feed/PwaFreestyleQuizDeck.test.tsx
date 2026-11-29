@@ -42,12 +42,15 @@ const QUESTIONS: PalaceQuizQuestion[] = [
   } as PalaceQuizQuestion,
 ]
 
-function mockStandalonePwa(enabled: boolean) {
+function mockStandalonePwa(enabled: boolean, wideDesktop = false) {
   Object.defineProperty(window, 'matchMedia', {
     writable: true,
     configurable: true,
     value: vi.fn().mockImplementation((query: string) => ({
-      matches: enabled && query === '(display-mode: standalone)',
+      matches:
+        enabled &&
+        (query === '(display-mode: standalone)' ||
+          (wideDesktop ? query === '(min-width: 1024px)' : query === '(max-width: 900px)')),
       media: query,
       onchange: null,
       addEventListener: vi.fn(),
@@ -151,12 +154,43 @@ describe('PWA vertical swipe freestyle quiz deck', () => {
     })
   })
 
+  it('keeps history, settings and round actions available when the mobile round is empty', async () => {
+    mockStandalonePwa(true)
+    getPalaceQuizQuestionsByIdsApiMock.mockResolvedValue({ items: [] } as never)
+    const onOpenPalaceRangeConfig = vi.fn()
+    renderScopeQuizDialog({
+      presentation: 'page',
+      onSettleAndStartNextRound: vi.fn(),
+      onOpenPalaceRangeConfig,
+    })
+    await screen.findByText('当前做题范围内没有题目')
+    expect(screen.getByRole('button', { name: '结算并开下一轮' })).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: '调整宫殿与章节范围' }))
+    expect(onOpenPalaceRangeConfig).toHaveBeenCalledTimes(1)
+    fireEvent.click(screen.getByRole('button', { name: '历史记录与错题' }))
+    expect(await screen.findByText('历史战绩与错题')).toBeTruthy()
+    fireEvent.keyDown(document, { key: 'Escape' })
+    await waitFor(() => expect(screen.queryByText('历史战绩与错题')).toBeNull())
+    fireEvent.click(screen.getByRole('button', { name: '调整做题设置' }))
+    expect(await screen.findByTestId('pwa-quiz-config-scroller')).toBeTruthy()
+  })
+
   it('keeps the classic desktop layout when not in PWA mode', async () => {
     mockStandalonePwa(false)
     renderScopeQuizDialog({ presentation: 'dialog', setupDone: true })
 
     expect(await screen.findByText(/第一题：工作记忆容量大约是多少/)).toBeTruthy()
     expect(screen.queryByTestId('pwa-freestyle-quiz-deck')).toBeNull()
+  })
+
+  it('keeps the classic desktop layout for wide-screen desktop installed PWAs', async () => {
+    mockStandalonePwa(true, true)
+    renderScopeQuizDialog({ presentation: 'dialog', setupDone: true })
+
+    expect(await screen.findByText(/第一题：工作记忆容量大约是多少/)).toBeTruthy()
+    expect(screen.queryByTestId('pwa-freestyle-quiz-deck')).toBeNull()
+    expect(screen.getByRole('button', { name: '做题配置' })).toBeTruthy()
+    expect(screen.getByRole('button', { name: '清除进度' })).toBeTruthy()
   })
 
   it('uses an isolated vertical scroll container for the config panel instead of the swipe stage', async () => {

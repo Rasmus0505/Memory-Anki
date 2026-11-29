@@ -24,7 +24,9 @@ export function useOverlayRatingRefresh({
 }) {
   useEffect(() => {
     if (!open || !roundId) return
-    return onAppEvent(APP_EVENT_NAMES.reviewStateChanged, () => {
+    let timer: number | null = null
+    const refresh = () => {
+      timer = null
       const requestedRoundId = roundId
       void getFreestyleRoundApi(requestedRoundId)
         .then((round) => {
@@ -44,6 +46,14 @@ export function useOverlayRatingRefresh({
         .catch(() => {
           // Keep the chip as it was; a failed re-read is not a rating change.
         })
+    }
+    const stop = onAppEvent(APP_EVENT_NAMES.reviewStateChanged, () => {
+      if (timer != null) window.clearTimeout(timer)
+      timer = window.setTimeout(refresh, 150)
     })
+    return () => {
+      stop()
+      if (timer != null) window.clearTimeout(timer)
+    }
   }, [open, roundId, roundIdRef, setOverlay])
 }

@@ -17,9 +17,9 @@ export const QuizWindowFrame = forwardRef<HTMLDivElement, {
         hidden={!open}
         data-keyboard-shortcuts-suspended={open ? 'true' : undefined}
         data-testid="freestyle-quiz-page"
-        className={immersivePwa
-          ? 'flex h-full min-h-0 flex-1 flex-col overflow-hidden p-0'
-          : 'flex h-full min-h-0 flex-1 flex-col overflow-hidden bg-background p-4 sm:p-6'}
+        className={!open ? 'hidden' : immersivePwa
+          ? 'flex h-full min-h-0 min-w-0 w-full flex-1 flex-col overflow-hidden p-0'
+          : 'flex h-full min-h-0 min-w-0 w-full flex-1 flex-col overflow-hidden bg-background p-4 sm:p-6'}
       >
         {children}
       </section>

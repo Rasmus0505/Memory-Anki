@@ -3,13 +3,19 @@ import {
   ArrowUpToLine,
   BookOpen,
   Copy,
+  History,
   ListChecks,
+  LoaderCircle,
   Pencil,
+  Receipt,
   RotateCcw,
   SkipForward,
+  Sparkles,
   Trash2,
   X,
+  Zap,
 } from 'lucide-react'
+import { Link } from 'react-router-dom'
 import type { PalaceQuizQuestion } from '@/shared/api/contracts'
 import type { QuizRuntimeState } from '@/modules/quiz/public'
 import { QuizCopyQuestionsMenu } from '@/widgets/quiz-wrong-export/QuizCopyQuestionsMenu'
@@ -183,6 +189,9 @@ export function PwaQuizMoreSheet({
   onPrioritizeWrongChange,
   hasSyncRatings,
   canSyncRatings,
+  autoSyncRatings = false,
+  autoSyncingRatings = false,
+  onAutoSyncRatingsChange,
   onOpenSyncRatings,
   lookupPalaceId,
   copyPalaceId,
@@ -193,10 +202,17 @@ export function PwaQuizMoreSheet({
   onOpenPalaceSkip,
   onOpenClearProgress,
   onOpenDeleteConfirm,
+  onOpenStatusSheet,
+  onOpenReceipt,
+  onOpenClearAi,
+  pendingArchiveCount = 0,
+  historyLabel,
+  onOpenHistory,
   questions,
   currentQuestion,
   wrongQuestions,
   questionStates,
+  presentation = 'embedded',
 }: {
   open: boolean
   onClose: () => void
@@ -208,6 +224,9 @@ export function PwaQuizMoreSheet({
   onPrioritizeWrongChange?: (enabled: boolean) => void
   hasSyncRatings: boolean
   canSyncRatings: boolean
+  autoSyncRatings?: boolean
+  autoSyncingRatings?: boolean
+  onAutoSyncRatingsChange?: (enabled: boolean) => void
   onOpenSyncRatings: () => void
   lookupPalaceId: number | null
   copyPalaceId: number | null
@@ -218,14 +237,30 @@ export function PwaQuizMoreSheet({
   onOpenPalaceSkip: () => void
   onOpenClearProgress: () => void
   onOpenDeleteConfirm: () => void
+  onOpenStatusSheet?: () => void
+  onOpenReceipt?: () => void
+  onOpenClearAi?: () => void
+  pendingArchiveCount?: number
+  historyLabel?: string
+  onOpenHistory?: () => void
   questions: readonly PalaceQuizQuestion[]
   currentQuestion: PalaceQuizQuestion | null
   wrongQuestions: readonly PalaceQuizQuestion[]
   questionStates: Readonly<Record<number, QuizRuntimeState>>
+  presentation?: 'page' | 'dialog' | 'embedded'
 }) {
   return (
     <PwaQuizBottomSheet open={open} title="更多" onClose={onClose}>
       <div className="flex flex-col gap-1">
+        {presentation === 'page' ? (
+          <div className="mb-1 grid grid-cols-2 gap-1 border-b border-[var(--color-qf-border)] pb-2">
+            <Link to="/freestyle/quiz" onClick={onClose} aria-current="page" className="qf-action-tile justify-center text-center">随心做题</Link>
+            <Link to="/freestyle" onClick={onClose} className="qf-action-tile justify-center text-center">随心</Link>
+            <Link to="/palaces" onClick={onClose} className="qf-action-tile justify-center text-center">知识</Link>
+            <Link to="/english" onClick={onClose} className="qf-action-tile justify-center text-center">英语</Link>
+            <Link to="/dashboard" onClick={onClose} className="qf-action-tile justify-center text-center">进度</Link>
+          </div>
+        ) : null}
         {!isDirect && onPrioritizeWrongChange ? (
           <SheetActionRow
             icon={<ArrowUpToLine className="size-4" />}
@@ -248,6 +283,28 @@ export function PwaQuizMoreSheet({
           />
         ) : null}
 
+        {hasSyncRatings && onAutoSyncRatingsChange ? (
+          <SheetActionRow
+            icon={autoSyncingRatings ? <LoaderCircle className="size-4 animate-spin" /> : <Zap className="size-4" />}
+            label="自动评分"
+            disabled={actionsDisabled}
+            trailing={
+              <span
+                className="rounded-full px-2.5 py-0.5 text-[11.5px] font-semibold"
+                style={{
+                  backgroundColor: autoSyncRatings
+                    ? 'color-mix(in srgb, var(--color-qf-sky) 22%, transparent)'
+                    : 'var(--color-qf-glass)',
+                  color: autoSyncRatings ? 'var(--color-qf-sky)' : 'var(--color-qf-muted)',
+                }}
+              >
+                {autoSyncRatings ? '已开' : '未开'}
+              </span>
+            }
+            onClick={() => onAutoSyncRatingsChange(!autoSyncRatings)}
+          />
+        ) : null}
+
         {hasSyncRatings ? (
           <SheetActionRow
             icon={<ListChecks className="size-4" />}
@@ -256,6 +313,42 @@ export function PwaQuizMoreSheet({
             onClick={() => {
               onClose()
               onOpenSyncRatings()
+            }}
+          />
+        ) : null}
+
+        {onOpenStatusSheet ? (
+          <SheetActionRow
+            icon={<Sparkles className="size-4" />}
+            label="本轮宫殿战况"
+            disabled={actionsDisabled}
+            onClick={() => {
+              onClose()
+              onOpenStatusSheet()
+            }}
+          />
+        ) : null}
+
+        {onOpenReceipt ? (
+          <SheetActionRow
+            icon={<Receipt className="size-4" />}
+            label="本轮终评收据"
+            disabled={actionsDisabled}
+            onClick={() => {
+              onClose()
+              onOpenReceipt()
+            }}
+          />
+        ) : null}
+
+        {onOpenClearAi ? (
+          <SheetActionRow
+            icon={<Trash2 className="size-4" />}
+            label="一键清除 AI 题"
+            disabled={actionsDisabled}
+            onClick={() => {
+              onClose()
+              onOpenClearAi()
             }}
           />
         ) : null}
@@ -310,6 +403,17 @@ export function PwaQuizMoreSheet({
             onCopyOutline(copyPalaceId)
           }}
         />
+
+        {!isDirect && onOpenHistory ? (
+          <SheetActionRow
+            icon={<History className="size-4" />}
+            label={historyLabel ?? (pendingArchiveCount > 0 ? `历史战绩与错题（待攻坚 ${pendingArchiveCount}）` : '历史战绩与错题')}
+            onClick={() => {
+              onClose()
+              onOpenHistory()
+            }}
+          />
+        ) : null}
 
         {!isDirect ? (
           <SheetActionRow

@@ -44,6 +44,46 @@ describe('FreestyleScopeQuizDialog', () => {
     } as never)
   })
 
+  it('returns from history without reloading or replacing the current setup', async () => {
+    localStorage.setItem('memory_anki.freestyle_quiz_archive.v1', JSON.stringify([{
+      id: 'historic', roundId: 'old-round', settledAt: 1000,
+      palaceTitles: ['历史教育'], mainTotal: 0, mainAnswered: 0, mainWrongInitial: 0,
+      aiRemediationRoundsDone: 0, unitSummary: { directPassed: 0, remediatedPassed: 0, stillWeak: 0, pending: 0 },
+      wrongItems: [], status: 'incomplete', snapshot: { questions: [], questionStates: {}, currentIndex: 0 },
+    }]))
+    const onRoundSync = vi.fn()
+    renderScopeQuizDialog({ presentation: 'page', onRoundSync })
+    await waitFor(() => expect(ensureFreestyleOverlayQuizApiMock).toHaveBeenCalledTimes(1))
+    fireEvent.click(screen.getByRole('button', { name: '历史' }))
+    fireEvent.click(await screen.findByRole('button', { name: '历史教育' }))
+    expect(await screen.findByRole('button', { name: '历史题目' })).toBeTruthy()
+    expect(screen.queryByRole('button', { name: '返回当前练习' })).toBeNull()
+    const rail = screen.getAllByTestId('quiz-palace-ledger-rail').at(-1)!
+    expect(rail).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'AI攻坚' }))
+    expect(screen.getByRole('button', { name: 'AI攻坚' }).getAttribute('aria-pressed')).toBe('true')
+    expect(screen.getAllByTestId('quiz-palace-ledger-rail').at(-1)).toBe(rail)
+    fireEvent.click(screen.getByRole('button', { name: '历史题目' }))
+    fireEvent.click(screen.getAllByRole('button', { name: '切换历史' }).at(-1)!)
+    fireEvent.click(await screen.findByRole('button', { name: /返回当前练习/ }))
+    expect(screen.getByRole('button', { name: '做题配置' })).toBeTruthy()
+    expect(ensureFreestyleOverlayQuizApiMock).toHaveBeenCalledTimes(1)
+    expect(onRoundSync).toHaveBeenCalledTimes(1)
+    localStorage.removeItem('memory_anki.freestyle_quiz_archive.v1')
+  })
+
+  it('opens history and settings from the empty round without requiring settlement actions', async () => {
+    renderScopeQuizDialog({ presentation: 'page' })
+    await screen.findByText('当前做题范围内没有题目')
+    fireEvent.click(screen.getByRole('button', { name: '历史记录与错题' }))
+    expect(await screen.findByRole('heading', { name: '历史战绩与错题' })).toBeTruthy()
+    fireEvent.keyDown(document, { key: 'Escape' })
+    await waitFor(() => expect(screen.queryByRole('heading', { name: '历史战绩与错题' })).toBeNull())
+    expect(ensureFreestyleOverlayQuizApiMock).toHaveBeenCalledTimes(1)
+    fireEvent.click(screen.getByRole('button', { name: '调整做题设置' }))
+    expect(await screen.findByRole('radio', { name: /跨宫殿乱序/ })).toBeTruthy()
+  })
+
   it('toggles wrong-answer priority from the quiz header', async () => {
     renderScopeQuizDialog()
     const toggle = await screen.findByRole('button', { name: '错题优先' })
@@ -90,6 +130,7 @@ describe('FreestyleScopeQuizDialog', () => {
       overlayTypeOrder: 'interleave',
       overlayTypePalaceNesting: 'palace_then_type',
       overlayRatingInherit: 'lowest_reviewed',
+      overlayIncludeAiQuestions: false,
     })
   })
   it('switches the 做题 range between round units and the whole palace', async () => {
@@ -156,6 +197,7 @@ describe('FreestyleScopeQuizDialog', () => {
       overlayTypeOrder: 'objective_then_subjective',
       overlayTypePalaceNesting: 'type_then_palace',
       overlayRatingInherit: 'lowest_reviewed',
+      overlayIncludeAiQuestions: false,
     })
   })
   it('opens palace lookup centered on the current question binding', async () => {

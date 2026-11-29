@@ -12,12 +12,16 @@ import {
 import { ArrowDown, Bookmark, Check, X } from 'lucide-react'
 import type { PalaceQuizQuestion } from '@/shared/api/contracts'
 import {
+  isAiRemediationQuestion,
   QuizAttemptStatsBadge,
   QuizQuestionAnswerSurface,
   QuizQuestionEditForm,
   type QuizRuntimeState,
 } from '@/modules/quiz/public'
 import { getQuestionTypeLabel } from '@/modules/quiz/ui/palace-quiz/model/palaceQuizPage'
+import { formatAiBadgeLabel, QuizAiTrapNote } from '../remediation/QuizAiCardChrome'
+import { QuizCausalReceiptStrip } from '../remediation/QuizCausalReceiptStrip'
+import type { CausalEvent } from '../remediation/unitStatusModel'
 import { playPwaJellyPress } from './pwaQuizJellyAudio'
 
 export function resolvePwaQuestionAccent(
@@ -33,7 +37,15 @@ export function resolvePwaQuestionAccent(
     const multi = (question.answer_payload.correct_option_ids?.length ?? 0) > 1
     return multi ? 'var(--color-qf-violet)' : 'var(--color-qf-sky)'
   }
-  if (question.question_type === 'true_false') return 'var(--color-qf-variant)'
+  if (question.question_type === 'true_false' || question.question_type === 'statement_set') {
+    return 'var(--color-qf-variant)'
+  }
+  if (question.question_type === 'matching' || question.question_type === 'categorization') {
+    return 'var(--color-qf-sky)'
+  }
+  if (question.question_type === 'ordering' || question.question_type === 'cloze_choice') {
+    return 'var(--color-qf-amber)'
+  }
   if (question.question_type === 'short_answer') return 'var(--color-qf-amber)'
   return 'var(--color-qf-violet)'
 }
@@ -73,6 +85,13 @@ export function PwaQuizSwipeStage({
   onSwipeNext,
   onSwipePrev,
   onFinish,
+  latestReceipt = null,
+  onGoToRemediation,
+  onStartNextRound,
+  isTempAi = false,
+  isCollectedAi = false,
+  collectingAi = false,
+  onCollectAi,
 }: {
   question: PalaceQuizQuestion
   state: QuizRuntimeState
@@ -96,6 +115,13 @@ export function PwaQuizSwipeStage({
   onSwipeNext: () => void
   onSwipePrev: () => void
   onFinish: () => void
+  latestReceipt?: CausalEvent | null
+  onGoToRemediation?: () => void
+  onStartNextRound?: () => void
+  isTempAi?: boolean
+  isCollectedAi?: boolean
+  collectingAi?: boolean
+  onCollectAi?: () => void
 }) {
   const scrollBodyRef = useRef<HTMLDivElement | null>(null)
   const touchRef = useRef<TouchTrack | null>(null)
@@ -112,7 +138,8 @@ export function PwaQuizSwipeStage({
   const hasNext = index < questionCount - 1
   const hasPrev = index > 0
   const answered = Boolean(state.resolved)
-  const accent = resolvePwaQuestionAccent(question, state)
+  const isAiCard = isTempAi || isAiRemediationQuestion(question)
+  const accent = isAiCard && !answered ? 'var(--color-qf-variant)' : resolvePwaQuestionAccent(question, state)
   const typeLabel = getQuestionTypeLabel(question.question_type)
 
   const readScrollEdges = useCallback((target: EventTarget | null) => {
@@ -241,7 +268,7 @@ export function PwaQuizSwipeStage({
       <div
         key={question.id}
         style={{ ...dragStyle, '--qf-accent': accent } as CSSProperties}
-        className={`qf-card-surface ${dragOffsetY === 0 ? animClass : ''}`}
+        className={`qf-card-surface ${isAiCard ? 'qf-card-ai' : ''} ${dragOffsetY === 0 ? animClass : ''}`}
       >
         <div className="qf-card-glow" aria-hidden="true" />
         <div className="qf-card-hairline" aria-hidden="true" />
@@ -256,6 +283,26 @@ export function PwaQuizSwipeStage({
               <span className="size-1.5 rounded-full" style={{ backgroundColor: accent }} />
               {typeLabel}
             </span>
+            {isAiCard ? (
+              <span
+                data-testid="pwa-ai-remediation-chip"
+                className="qf-chip h-6 px-2 text-[11px] font-semibold"
+                style={{ '--qf-chip-color': 'var(--color-qf-variant)' } as CSSProperties}
+              >
+                {formatAiBadgeLabel(question)}
+              </span>
+            ) : null}
+            {isTempAi && onCollectAi ? (
+              <button
+                type="button"
+                disabled={isCollectedAi || collectingAi}
+                onClick={onCollectAi}
+                className="qf-chip h-6 px-2 text-[11px] font-semibold disabled:opacity-60"
+                style={{ '--qf-chip-color': isCollectedAi ? 'var(--color-qf-ok)' : 'var(--color-qf-amber)' } as CSSProperties}
+              >
+                {isCollectedAi ? '已收录' : collectingAi ? '收录中' : '收录'}
+              </button>
+            ) : null}
             <span className="qf-answer-theme inline-flex items-center gap-1">
               <QuizAttemptStatsBadge
                 correctCount={question.correct_count}
@@ -355,6 +402,13 @@ export function PwaQuizSwipeStage({
                     marked: Boolean(question.marked),
                     onToggle: onToggleMark,
                   }}
+                />
+                <QuizAiTrapNote question={question} answered={answered} />
+                <QuizCausalReceiptStrip
+                  compact
+                  event={latestReceipt}
+                  onGoToRemediation={onGoToRemediation}
+                  onStartNextRound={onStartNextRound}
                 />
               </div>
             )}

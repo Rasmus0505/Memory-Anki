@@ -70,6 +70,12 @@
   --color-memory-new: hsl(210 50% 36%);
   --color-memory-untrained: hsl(40 6% 55%);
 
+  /* External AI remediation question distinction (cool indigo-teal tint over paper). */
+  --color-ai-surface: hsl(204 38% 96%);
+  --color-ai-border: hsl(210 42% 66%);
+  --color-ai-accent: hsl(222 52% 44%);
+  --color-ai-accent-soft: hsl(220 46% 92%);
+
   /* Subject hues, cycled by subject index so one subject keeps one colour across screens. */
   --color-subject-1: hsl(220 40% 42%);
   --color-subject-2: hsl(174 40% 32%);
@@ -250,6 +256,11 @@
 
   --color-memory-new: hsl(210 45% 62%);
   --color-memory-untrained: hsl(44 5% 40%);
+
+  --color-ai-surface: hsl(220 20% 12%);
+  --color-ai-border: hsl(220 42% 44%);
+  --color-ai-accent: hsl(220 75% 74%);
+  --color-ai-accent-soft: hsl(222 36% 18%);
 
   --color-subject-1: hsl(220 45% 64%);
   --color-subject-2: hsl(172 34% 52%);
@@ -556,4 +567,111 @@ select:focus-visible,
 :disabled > [data-haptic-trigger],
 [aria-disabled="true"] > [data-haptic-trigger] {
   pointer-events: none;
+}
+
+/* === QUIZ REMEDIATION & CAUSAL TELEMETRY === */
+.ma-ai-quiz-card {
+  position: relative;
+  border-color: color-mix(in oklab, var(--color-ai-border) 55%, var(--color-border));
+  background: linear-gradient(180deg, var(--color-ai-surface) 0%, var(--color-card) 38%);
+}
+
+.ma-ai-quiz-card::before {
+  content: '';
+  position: absolute;
+  inset: 0 0 auto 0;
+  height: 3px;
+  border-radius: var(--radius-xl) var(--radius-xl) 0 0;
+  background: repeating-linear-gradient(
+    90deg,
+    var(--color-ai-accent) 0 10px,
+    transparent 10px 15px,
+    var(--color-warning) 15px 25px,
+    transparent 25px 30px
+  );
+  opacity: 0.78;
+  pointer-events: none;
+}
+
+@keyframes ma-stamp-pop {
+  0% { transform: scale(1.06); opacity: 0.4; }
+  60% { transform: scale(0.985); opacity: 1; }
+  100% { transform: scale(1); opacity: 1; }
+}
+
+@keyframes ma-ledger-flash {
+  0% { background-color: color-mix(in oklab, var(--color-primary) 22%, transparent); }
+  100% { background-color: transparent; }
+}
+
+@keyframes ma-receipt-in {
+  from { opacity: 0; transform: translateY(4px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.ma-stamp-pop {
+  animation: ma-stamp-pop 280ms var(--ease-spring-soft) both;
+}
+
+.ma-ledger-flash {
+  animation: ma-ledger-flash 650ms ease-out both;
+}
+
+.ma-receipt-in {
+  animation: ma-receipt-in 200ms var(--ease-out-expo) both;
+}
+
+@keyframes ma-jelly-pop {
+  0% { transform: scale(0.94); }
+  45% { transform: scaleX(1.03) scaleY(0.97); }
+  75% { transform: scaleX(0.99) scaleY(1.02); }
+  100% { transform: scale(1); }
+}
+
+@keyframes ma-jelly-shake {
+  0%, 100% { transform: translateX(0); }
+  20% { transform: translateX(-5px); }
+  45% { transform: translateX(5px); }
+  70% { transform: translateX(-3px); }
+  88% { transform: translateX(2px); }
+}
+
+.ma-jelly-chip {
+  transition:
+    transform 160ms var(--ease-spring-soft),
+    border-color 160ms ease,
+    background-color 160ms ease,
+    color 160ms ease;
+}
+
+.ma-jelly-chip:active:not(:disabled) {
+  transform: scaleX(1.025) scaleY(0.96);
+}
+
+.ma-jelly-pop {
+  animation: ma-jelly-pop 240ms var(--ease-spring-soft) both;
+}
+
+.ma-jelly-shake {
+  animation: ma-jelly-shake 280ms ease-out both;
+}
+
+.ma-pair-tone-0 { border-color: color-mix(in oklab, var(--color-subject-1) 55%, transparent); background-color: color-mix(in oklab, var(--color-subject-1) 12%, transparent); color: var(--color-subject-1); }
+.ma-pair-tone-1 { border-color: color-mix(in oklab, var(--color-subject-2) 55%, transparent); background-color: color-mix(in oklab, var(--color-subject-2) 12%, transparent); color: var(--color-subject-2); }
+.ma-pair-tone-2 { border-color: color-mix(in oklab, var(--color-subject-3) 55%, transparent); background-color: color-mix(in oklab, var(--color-subject-3) 12%, transparent); color: var(--color-subject-3); }
+.ma-pair-tone-3 { border-color: color-mix(in oklab, var(--color-subject-4) 55%, transparent); background-color: color-mix(in oklab, var(--color-subject-4) 12%, transparent); color: var(--color-subject-4); }
+.ma-pair-tone-4 { border-color: color-mix(in oklab, var(--color-subject-5) 55%, transparent); background-color: color-mix(in oklab, var(--color-subject-5) 12%, transparent); color: var(--color-subject-5); }
+.ma-pair-tone-5 { border-color: color-mix(in oklab, var(--color-subject-6) 55%, transparent); background-color: color-mix(in oklab, var(--color-subject-6) 12%, transparent); color: var(--color-subject-6); }
+
+@media (prefers-reduced-motion: reduce) {
+  .ma-stamp-pop,
+  .ma-ledger-flash,
+  .ma-receipt-in,
+  .ma-jelly-pop,
+  .ma-jelly-shake {
+    animation: none;
+  }
+  .ma-jelly-chip:active:not(:disabled) {
+    transform: none;
+  }
 }

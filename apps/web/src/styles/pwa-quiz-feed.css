@@ -393,7 +393,67 @@
   scrollbar-width: none;
 }
 
+/* External AI remediation card visual distinction */
+.qf-card-ai {
+  border-color: color-mix(in srgb, var(--color-qf-variant) 42%, var(--color-qf-border));
+  background:
+    radial-gradient(120% 45% at 50% 0%, color-mix(in srgb, var(--color-qf-variant) 12%, transparent), transparent 65%),
+    linear-gradient(180deg, var(--color-qf-surface-top) 0%, var(--color-qf-surface-bottom) 100%);
+}
+
+.qf-card-ai .qf-card-hairline {
+  height: 2px;
+  background: linear-gradient(
+    90deg,
+    transparent,
+    var(--color-qf-variant) 28%,
+    var(--color-qf-amber) 72%,
+    transparent
+  );
+}
+
+/* 24px live unit pulse strip under the charge bar */
+.qf-pulse-bar {
+  border: 1px solid var(--color-qf-border);
+  background-color: var(--color-qf-glass);
+  color: var(--color-qf-ink);
+  transition: background-color 240ms ease, border-color 240ms ease, color 240ms ease;
+}
+
+.qf-pulse-bar[data-tone='final'] {
+  border-color: color-mix(in srgb, var(--color-qf-ok) 58%, transparent);
+  background-color: color-mix(in srgb, var(--color-qf-ok) 20%, transparent);
+  color: var(--color-qf-ok);
+}
+
+.qf-pulse-bar[data-tone='weak'] {
+  border-color: color-mix(in srgb, var(--color-qf-bad) 52%, transparent);
+  background-color: color-mix(in srgb, var(--color-qf-bad) 16%, transparent);
+  color: var(--color-qf-bad);
+}
+
+.qf-pulse-bar[data-tone='flip'] {
+  border-color: color-mix(in srgb, var(--color-qf-amber) 60%, transparent);
+  background: linear-gradient(
+    90deg,
+    color-mix(in srgb, var(--color-qf-amber) 22%, transparent),
+    color-mix(in srgb, var(--color-qf-ok) 24%, transparent)
+  );
+  color: var(--color-qf-ok);
+}
+
+@keyframes qf-pulse-flip {
+  0% { transform: scaleY(0.82); opacity: 0.55; }
+  55% { transform: scaleY(1.04); opacity: 1; }
+  100% { transform: scaleY(1); opacity: 1; }
+}
+
+.qf-pulse-flip {
+  animation: qf-pulse-flip 320ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
 @media (prefers-reduced-motion: reduce) {
+  .qf-pulse-flip,
   .qf-anim-next,
   .qf-anim-prev,
   .qf-anim-fade,

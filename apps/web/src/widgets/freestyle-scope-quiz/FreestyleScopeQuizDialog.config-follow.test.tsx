@@ -29,15 +29,19 @@ vi.mock('@/modules/practice/ui/freestyle/api', () => ({
   progressFreestyleOverlayQuizApi: vi.fn(),
 }))
 
-vi.mock('@/modules/quiz/domain/quiz-entity/api', () => ({
-  getPalaceQuizQuestionsByIdsApi: vi.fn(async () => ({ items: [], item_count: 0 })),
-  getPalaceQuizQuestionsApi: vi.fn(async () => ({ items: [] })),
-  listQuestionNodeBindingsApi: vi.fn(async () => ({ items: [], item_count: 0 })),
-  deletePalaceQuizQuestionApi: vi.fn(async () => ({ ok: true })),
-  setPalaceQuizQuestionMarkedApi: vi.fn(async (id: number, marked: boolean) => ({
-    item: { id, marked },
-  })),
-}))
+vi.mock('@/modules/quiz/domain/quiz-entity/api', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/modules/quiz/domain/quiz-entity/api')>()
+  return {
+    ...actual,
+    getPalaceQuizQuestionsByIdsApi: vi.fn(async () => ({ items: [], item_count: 0 })),
+    getPalaceQuizQuestionsApi: vi.fn(async () => ({ items: [] })),
+    listQuestionNodeBindingsApi: vi.fn(async () => ({ items: [], item_count: 0 })),
+    deletePalaceQuizQuestionApi: vi.fn(async () => ({ ok: true })),
+    setPalaceQuizQuestionMarkedApi: vi.fn(async (id: number, marked: boolean) => ({
+      item: { id, marked },
+    })),
+  }
+})
 
 vi.mock('@/modules/settings/public', () => ({
   useAiRunConfigDialog: () => ({ promptForAiOptions: vi.fn(), aiRunConfigDialog: null }),

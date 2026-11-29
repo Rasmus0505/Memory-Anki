@@ -2,6 +2,13 @@ import type { QuizRuntimeState } from '@/modules/quiz/public'
 import type { FreestyleCard, PalaceQuizQuestion, QuizNodeBindingEdge } from '@/shared/api/contracts'
 
 export type QuizUnitRating = 1 | 2 | 3
+export interface QuizUnitSyncOptions {
+  onProgress?: (done: number, total: number) => void
+}
+export type QuizUnitSyncHandler = (
+  items: readonly { cardId: string; rating: QuizUnitRating }[],
+  options?: QuizUnitSyncOptions,
+) => Promise<void>
 export interface QuizUnitResult {
   unitId: string
   cardId: string
@@ -13,13 +20,14 @@ export interface QuizUnitResult {
   selected: boolean
 }
 
-export function summarizeQuizUnitRatings({ questions, states, cards, bindings, rootUids, strict = false }: {
+export function summarizeQuizUnitRatings({ questions, states, cards, bindings, rootUids, strict = false, remediatedPassedUnitIds }: {
   questions: readonly PalaceQuizQuestion[]
   states: Readonly<Record<number, QuizRuntimeState>>
   cards: readonly FreestyleCard[]
   bindings: readonly QuizNodeBindingEdge[]
   rootUids: Readonly<Record<number, string>>
   strict?: boolean
+  remediatedPassedUnitIds?: ReadonlySet<string>
 }): QuizUnitResult[] {
   const result: QuizUnitResult[] = []
   const seen = new Set<string>()
@@ -42,6 +50,7 @@ export function summarizeQuizUnitRatings({ questions, states, cards, bindings, r
     const total = pool.length
     const accuracy = (answered.length - wrong) / answered.length
     const light = wrong === 1 && total >= 3 && accuracy >= 0.6
+    const remediated = Boolean(remediatedPassedUnitIds?.has(card.unit_id))
     result.push({
       unitId: card.unit_id,
       cardId: card.id,
@@ -50,8 +59,8 @@ export function summarizeQuizUnitRatings({ questions, states, cards, bindings, r
       answered: answered.length,
       total,
       wrong,
-      rating: wrong === 0 ? 3 : light && !strict ? 2 : 1,
-      selected: wrong > 0 || answered.length === total,
+      rating: remediated || wrong === 0 ? 3 : light && !strict ? 2 : 1,
+      selected: remediated || wrong > 0 || answered.length === total,
     })
   }
   return result

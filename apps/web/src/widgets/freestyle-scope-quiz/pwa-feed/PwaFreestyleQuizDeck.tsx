@@ -16,6 +16,7 @@ import {
   LoaderCircle,
   MoreHorizontal,
   Settings2,
+  Sparkles,
   X,
 } from 'lucide-react'
 import type { PalaceQuizQuestion } from '@/shared/api/contracts'
@@ -23,6 +24,7 @@ import type { QuizRuntimeState } from '@/modules/quiz/public'
 import { Button } from '@/shared/components/ui/button'
 import { getQuestionTypeLabel } from '@/modules/quiz/ui/palace-quiz/model/palaceQuizPage'
 import { PwaQuizChargeBar } from './PwaQuizChargeBar'
+import { QuizEmptyStateActions } from '../QuizEmptyStateActions'
 import {
   advanceChargeState,
   readStoredChargeState,
@@ -31,8 +33,16 @@ import {
   type PwaQuizChargeState,
 } from './pwaQuizChargeModel'
 import { playPwaChargeBurst, playPwaSwipeTick } from './pwaQuizJellyAudio'
+import { PwaPalaceStatusSheet } from './PwaPalaceStatusSheet'
 import { PwaQuizJumpSheet, PwaQuizMoreSheet } from './PwaQuizSheets'
 import { PwaQuizSwipeStage, resolvePwaQuestionAccent } from './PwaQuizSwipeStage'
+import { PwaUnitPulseBar } from './PwaUnitPulseBar'
+import type {
+  CausalEvent,
+  LiveQuizTelemetry,
+  UnitLiveSnapshot,
+  UnitRemediationDisposition,
+} from '../remediation/unitStatusModel'
 
 function compactPreviewText(question: PalaceQuizQuestion): string {
   const plain = (question.stem || '')
@@ -44,6 +54,8 @@ function compactPreviewText(question: PalaceQuizQuestion): string {
 
 export function PwaFreestyleQuizDeck({
   presentation,
+  historyMode = false,
+  historyLabel,
   isDirect,
   showConfig,
   setupDone,
@@ -65,6 +77,8 @@ export function PwaFreestyleQuizDeck({
   prioritizeWrong,
   hasSyncRatings,
   canSyncRatings,
+  autoSyncRatings = false,
+  autoSyncingRatings = false,
   lookupPalaceId,
   copyPalaceId,
   copyingOutline,
@@ -90,12 +104,32 @@ export function PwaFreestyleQuizDeck({
   onOpenPalace,
   onCopyOutline,
   onPrioritizeWrongChange,
+  onAutoSyncRatingsChange,
   onOpenSyncRatings,
   onOpenPalaceSkip,
   onOpenClearProgress,
   onOpenDeleteConfirm,
+  activeTrack = 'main',
+  onToggleTrack,
+  telemetry,
+  activeUnit = null,
+  activeReceipt = null,
+  recentEvents = [],
+  remediationRound = 1,
+  remediationSlot,
+  onCopyAttackPack,
+  onOpenReceipt,
+  onOpenClearAi,
+  pendingArchiveCount = 0,
+  onOpenHistory,
+  onFinish,
+  onSettleAndStartNextRound,
+  onOpenPalaceRangeConfig,
+  onSetUnitDisposition,
 }: {
   presentation: 'dialog' | 'page'
+  historyMode?: boolean
+  historyLabel?: string
   isDirect: boolean
   showConfig: boolean
   setupDone: boolean
@@ -117,6 +151,8 @@ export function PwaFreestyleQuizDeck({
   prioritizeWrong: boolean
   hasSyncRatings: boolean
   canSyncRatings: boolean
+  autoSyncRatings?: boolean
+  autoSyncingRatings?: boolean
   lookupPalaceId: number | null
   copyPalaceId: number | null
   copyingOutline: boolean
@@ -142,14 +178,33 @@ export function PwaFreestyleQuizDeck({
   onOpenPalace: () => void
   onCopyOutline: (palaceId: number) => void
   onPrioritizeWrongChange?: (enabled: boolean) => void
+  onAutoSyncRatingsChange?: (enabled: boolean) => void
   onOpenSyncRatings: () => void
   onOpenPalaceSkip: () => void
   onOpenClearProgress: () => void
   onOpenDeleteConfirm: () => void
+  activeTrack?: 'main' | 'remediation'
+  onToggleTrack?: () => void
+  telemetry?: LiveQuizTelemetry
+  activeUnit?: UnitLiveSnapshot | null
+  activeReceipt?: CausalEvent | null
+  recentEvents?: readonly CausalEvent[]
+  remediationRound?: number
+  remediationSlot?: ReactNode
+  onCopyAttackPack?: () => void
+  onOpenReceipt?: () => void
+  onOpenClearAi?: () => void
+  pendingArchiveCount?: number
+  onOpenHistory?: () => void
+  onFinish?: () => void
+  onSettleAndStartNextRound?: () => void
+  onOpenPalaceRangeConfig?: () => void
+  onSetUnitDisposition?: (unitId: string, disposition: UnitRemediationDisposition | null) => void
 }) {
   const [direction, setDirection] = useState<1 | -1 | 0>(0)
   const [jumpSheetOpen, setJumpSheetOpen] = useState(false)
   const [moreSheetOpen, setMoreSheetOpen] = useState(false)
+  const [statusSheetOpen, setStatusSheetOpen] = useState(false)
   const [charge, setCharge] = useState<PwaQuizChargeState>(() => readStoredChargeState())
   const [burst, setBurst] = useState<PwaQuizBurstEvent | null>(null)
   const burstTimerRef = useRef<number | null>(null)
@@ -257,6 +312,20 @@ export function PwaFreestyleQuizDeck({
           </div>
 
           <div className="flex shrink-0 items-center gap-1">
+            {!isDirect && onToggleTrack && (historyMode || (telemetry?.weakUnits.length ?? 0) > 0 || activeTrack === 'remediation') ? (
+              <button
+                type="button"
+                data-testid="pwa-remediation-toggle"
+                onClick={onToggleTrack}
+                className="qf-chip h-8 shrink-0 px-2.5 text-[11.5px] font-semibold"
+                style={{
+                  '--qf-chip-color': activeTrack === 'remediation' ? 'var(--color-qf-variant)' : 'var(--color-qf-bad)',
+                } as CSSProperties}
+              >
+                <Sparkles className="size-3.5" />
+                {historyMode ? (activeTrack === 'remediation' ? '历史题目' : 'AI 攻坚') : activeTrack === 'remediation' ? '主线' : `补漏·${telemetry?.weakUnits.length ?? 0}`}
+              </button>
+            ) : null}
             <button
               type="button"
               aria-label="查看宫殿"
@@ -270,7 +339,7 @@ export function PwaFreestyleQuizDeck({
               type="button"
               aria-label="做题配置"
               aria-pressed={showConfig}
-              disabled={!setupDone && showConfig}
+              disabled={historyMode || (!setupDone && showConfig)}
               onClick={onToggleConfig}
               className="qf-icon-btn size-9"
               style={showConfig ? {
@@ -301,10 +370,20 @@ export function PwaFreestyleQuizDeck({
           </div>
         </div>
 
-        {/* VR 4-6 Charge Bar + Combo Flame */}
-        {!showConfig && questions.length > 0 ? (
+        {/* VR 4-6 Charge Bar + Combo Flame + 24px Unit Pulse Bar */}
+        {!showConfig && questions.length > 0 && activeTrack === 'main' ? (
           <div className="mb-2 shrink-0">
             <PwaQuizChargeBar charge={charge} burst={burst} />
+            {!isDirect ? (
+              <div className="mt-1.5">
+                <PwaUnitPulseBar
+                  unit={activeUnit}
+                  latestReceipt={activeReceipt}
+                  weakCount={telemetry?.weakUnits.length ?? 0}
+                  onOpenSheet={() => setStatusSheetOpen(true)}
+                />
+              </div>
+            ) : null}
           </div>
         ) : null}
 
@@ -316,7 +395,15 @@ export function PwaFreestyleQuizDeck({
         ) : null}
 
         {/* Main stage */}
-        {showConfig ? (
+        {activeTrack === 'remediation' && remediationSlot ? (
+          <div className="qf-card-surface min-h-0 flex-1">
+            <div className="qf-scroll-panel min-h-0 flex-1 p-3 text-foreground">
+              <div className="rounded-2xl bg-background p-3.5 text-foreground">
+                {remediationSlot}
+              </div>
+            </div>
+          </div>
+        ) : showConfig ? (
           <div data-testid="pwa-quiz-config-surface" className="qf-card-surface min-h-0 flex-1">
             <div
               data-testid="pwa-quiz-config-scroller"
@@ -340,8 +427,16 @@ export function PwaFreestyleQuizDeck({
             </Button>
           </div>
         ) : !current ? (
-          <div className="qf-card-surface flex flex-1 items-center justify-center p-6 text-sm text-[var(--color-qf-muted)]">
-            {isDirect ? '当前没有关联题目' : '当前做题范围内没有题目'}
+          <div className="qf-card-surface flex flex-1 flex-col items-center justify-center gap-3 p-6 text-center text-sm text-[var(--color-qf-muted)]">
+            <span>{isDirect ? '当前没有关联题目' : '当前做题范围内没有题目'}</span>
+            {!isDirect ? (
+              <QuizEmptyStateActions
+                onOpenHistory={onOpenHistory}
+                onOpenConfig={onToggleConfig}
+                onSettleAndStartNextRound={onSettleAndStartNextRound}
+                onOpenPalaceRangeConfig={onOpenPalaceRangeConfig}
+              />
+            ) : null}
           </div>
         ) : (
           <PwaQuizSwipeStage
@@ -366,12 +461,14 @@ export function PwaFreestyleQuizDeck({
             onToggleMark={onToggleMark}
             onSwipeNext={() => moveBy(1)}
             onSwipePrev={() => moveBy(-1)}
-            onFinish={onClose}
+            onFinish={onFinish ?? onClose}
+            latestReceipt={activeReceipt}
+            onGoToRemediation={onToggleTrack}
           />
         )}
 
         {/* Bottom stage footer: next card preview + #index + thumb arrows */}
-        {!showConfig && current ? (
+        {!showConfig && activeTrack === 'main' && current ? (
           <div
             data-testid="pwa-quiz-stage-footer"
             className="mt-2 flex h-8 shrink-0 items-center justify-between gap-2 px-0.5"
@@ -444,13 +541,17 @@ export function PwaFreestyleQuizDeck({
         open={moreSheetOpen}
         onClose={() => setMoreSheetOpen(false)}
         isDirect={isDirect}
-        actionsDisabled={editingQuestion || showConfig}
+        actionsDisabled={historyMode || editingQuestion || showConfig}
+        historyLabel={historyLabel}
         canEditCurrent={canEditCurrent}
         editingQuestion={editingQuestion}
         prioritizeWrong={prioritizeWrong}
         onPrioritizeWrongChange={onPrioritizeWrongChange}
         hasSyncRatings={hasSyncRatings}
         canSyncRatings={canSyncRatings}
+        autoSyncRatings={autoSyncRatings}
+        autoSyncingRatings={autoSyncingRatings}
+        onAutoSyncRatingsChange={onAutoSyncRatingsChange}
         onOpenSyncRatings={onOpenSyncRatings}
         lookupPalaceId={lookupPalaceId}
         copyPalaceId={copyPalaceId}
@@ -461,11 +562,34 @@ export function PwaFreestyleQuizDeck({
         onOpenPalaceSkip={onOpenPalaceSkip}
         onOpenClearProgress={onOpenClearProgress}
         onOpenDeleteConfirm={onOpenDeleteConfirm}
+        onOpenStatusSheet={!isDirect ? () => setStatusSheetOpen(true) : undefined}
+        onOpenReceipt={!isDirect ? onOpenReceipt : undefined}
+        onOpenClearAi={!isDirect ? onOpenClearAi : undefined}
+        pendingArchiveCount={pendingArchiveCount}
+        onOpenHistory={!isDirect ? onOpenHistory : undefined}
         questions={questions}
         currentQuestion={current}
         wrongQuestions={wrongQuestions}
         questionStates={questionStates}
+        presentation={presentation}
       />
+
+      {!isDirect && telemetry ? (
+        <PwaPalaceStatusSheet
+          open={statusSheetOpen}
+          onClose={() => setStatusSheetOpen(false)}
+          telemetry={telemetry}
+          recentEvents={recentEvents}
+          remediationRound={remediationRound}
+          onCopyAttackPack={onCopyAttackPack ?? (() => undefined)}
+          onOpenRemediation={() => {
+            if (activeTrack !== 'remediation') onToggleTrack?.()
+          }}
+          onOpenReceipt={onOpenReceipt ?? (() => undefined)}
+          onOpenClearAi={onOpenClearAi ?? (() => undefined)}
+          onSetUnitDisposition={onSetUnitDisposition}
+        />
+      ) : null}
     </div>
   )
 }

@@ -29,6 +29,7 @@ export type OverlayQuizSetupChoice = {
   overlayTypeOrder: FreestyleOverlayTypeOrder
   overlayTypePalaceNesting: FreestyleOverlayTypePalaceNesting
   overlayRatingInherit: FreestyleOverlayRatingInherit
+  overlayIncludeAiQuestions: boolean
 }
 
 const OPTION_CLASS = 'rounded-xl border px-3.5 py-3 text-left transition-colors'
@@ -107,6 +108,9 @@ export function OverlayQuizSetupPanel({
   onConfirm,
   directMode = false,
   directQuestionCount = 0,
+  aiQuestionCount = 0,
+  onOpenClearAi,
+  onOpenPalaceRangeConfig,
   onClose,
 }: {
   roundId: string
@@ -121,6 +125,9 @@ export function OverlayQuizSetupPanel({
   onConfirm: (choice: OverlayQuizSetupChoice) => void
   directMode?: boolean
   directQuestionCount?: number
+  aiQuestionCount?: number
+  onOpenClearAi?: () => void
+  onOpenPalaceRangeConfig?: () => void
   onClose?: () => void
 }) {
   const [draftRange, setDraftRange] = useState<FreestyleOverlayQuestionRange>(
@@ -133,6 +140,7 @@ export function OverlayQuizSetupPanel({
   const [draftInherit, setDraftInherit] = useState<FreestyleOverlayRatingInherit>(
     storedConfig.overlay_rating_inherit === 'blank' ? 'blank' : 'lowest_reviewed',
   )
+  const [draftIncludeAi, setDraftIncludeAi] = useState(Boolean(storedConfig.overlay_include_ai_questions))
   const [kindCounts, setKindCounts] = useState({ objective: 0, subjective: 0 })
   const [countsReady, setCountsReady] = useState(false)
   const configRef = useRef(storedConfig)
@@ -147,13 +155,14 @@ export function OverlayQuizSetupPanel({
     storedConfig.overlay_type_order,
     storedConfig.overlay_type_palace_nesting,
     draftRange,
+    draftIncludeAi ? '1' : '0',
   ].join('|')
 
   // The active range changes which kinds exist; do not let a stale count keep
   // the save button live with a kind that the new pool does not contain.
   useEffect(() => {
     setCountsReady(false)
-  }, [draftRange])
+  }, [draftRange, draftIncludeAi])
 
   useEffect(() => {
     let cancelled = false
@@ -167,6 +176,7 @@ export function OverlayQuizSetupPanel({
         const previewConfig = {
           ...base,
           overlay_question_range: draftRange,
+          overlay_include_ai_questions: draftIncludeAi,
           streams: {
             ...base.streams,
             quiz: { ...base.streams.quiz, overlay_question_range: draftRange },
@@ -196,7 +206,7 @@ export function OverlayQuizSetupPanel({
     return () => {
       cancelled = true
     }
-  }, [countKey, draftRange, onRoundSync, roundId])
+  }, [countKey, draftIncludeAi, draftRange, onRoundSync, roundId])
 
   const availableKinds = (['objective', 'subjective'] as const).filter((kind) => (kindCounts[kind] ?? 0) > 0)
   const selectedAvailable = availableKinds.filter((kind) => draftKinds.includes(kind))
@@ -228,6 +238,7 @@ export function OverlayQuizSetupPanel({
     overlayTypeOrder: draftTypeOrder,
     overlayTypePalaceNesting: draftNesting,
     overlayRatingInherit: draftInherit,
+    overlayIncludeAiQuestions: draftIncludeAi,
   })
   // Deleting or restoring palaces is a server write: the returned round carries
   // the rebuilt scope report, so the list re-renders from the backend's answer.
@@ -267,6 +278,36 @@ export function OverlayQuizSetupPanel({
             </div>
             <OverlayQuizScopeSummary scopePalaces={scopePalaces} range={draftRange} />
             <OverlayQuizScopeList scopePalaces={scopePalaces} onSetSkipped={setPalacesSkipped} />
+            {onOpenPalaceRangeConfig ? (
+              <Button type="button" size="sm" variant="outline" className="w-full" onClick={onOpenPalaceRangeConfig}>
+                调整宫殿与章节范围
+              </Button>
+            ) : null}
+            <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+              <label
+                className={cn(
+                  'flex flex-1 cursor-pointer items-center gap-3 rounded-xl border px-3.5 py-2.5 text-sm',
+                  draftIncludeAi ? 'border-primary bg-primary/10' : 'border-border/60 bg-background/80',
+                )}
+              >
+                <input
+                  type="checkbox"
+                  className="size-4 accent-primary"
+                  checked={draftIncludeAi}
+                  aria-label="包含已收录 AI 题"
+                  onChange={(event) => setDraftIncludeAi(event.target.checked)}
+                />
+                <span className="font-semibold">包含已收录 AI 题</span>
+                {aiQuestionCount > 0 ? (
+                  <span className="text-xs text-muted-foreground">{aiQuestionCount} 题</span>
+                ) : null}
+              </label>
+              {onOpenClearAi ? (
+                <Button type="button" size="sm" variant="outline" onClick={onOpenClearAi}>
+                  清除 AI 题
+                </Button>
+              ) : null}
+            </div>
           </Section>
 
           <Section title="出题顺序">
