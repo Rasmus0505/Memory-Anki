@@ -7,12 +7,26 @@ import { buildMindMapOutlineText } from '@/shared/lib/mindMapOutlineText'
 import {
   buildWrongQuestionsText,
   buildWrongQuestionsWithPalacesText,
-  buildWrongQuestionsAttackText,
+  buildTieredRemediationPackText,
   resolveAttackBindings,
   type PalaceExportSection,
 } from './exportWrongQuestionsText'
+import type { AttackPackConfig } from './attackPackConfig'
+import type {
+  PriorRoundWrongRecord,
+  RemediationPromptStrategy,
+  UnitDiagnosisContext,
+} from './remediationPrompts'
 
 export type WrongQuestionsExportMode = 'wrong-only' | 'with-palaces' | 'attack-pack'
+
+export interface TieredRemediationExportOptions {
+  strategy: RemediationPromptStrategy
+  roundNumber: number
+  unitDiagnoses?: readonly UnitDiagnosisContext[]
+  priorRoundWrongs?: readonly PriorRoundWrongRecord[]
+  packConfig?: Partial<AttackPackConfig>
+}
 
 /**
  * Copy this round's wrong questions. 「完整宫殿」 additionally reads each
@@ -55,14 +69,15 @@ export function useExportWrongQuestions() {
     mode: WrongQuestionsExportMode,
     questionStates?: Readonly<Record<number, QuizRuntimeState>>,
     fallbackPalaceId?: number | null,
+    remediationOptions?: TieredRemediationExportOptions,
   ) => {
     if (wrongQuestions.length === 0) {
       toast.info('本轮还没有答错的题。')
-      return
+      return false
     }
     if (typeof navigator === 'undefined' || !navigator.clipboard?.writeText) {
       toast.error('当前环境不支持写入剪贴板。')
-      return
+      return false
     }
 
     const requestId = requestRef.current + 1
@@ -72,13 +87,43 @@ export function useExportWrongQuestions() {
       let text = buildWrongQuestionsText(wrongQuestions)
       let missingPalaces = 0
       if (mode === 'attack-pack') {
-        const responses = await Promise.all(wrongQuestions.map((question) => listQuestionNodeBindingsApi(question.id)))
-        const bindings = responses.flatMap((response) => response.items)
-        const palaceIds = [...new Set(wrongQuestions.flatMap((question) => (
-          resolveAttackBindings(question, bindings, fallbackPalaceId).map((binding) => binding.palaceId)
-        )))].sort((a, b) => a - b)
-        const { palaces } = await loadPalaceSections(palaceIds, true)
-        text = buildWrongQuestionsAttackText({ questions: wrongQuestions, palaces, bindings, questionStates: questionStates ?? {}, fallbackPalaceId })
+        const materialScope = remediationOptions?.packConfig?.materialScope ?? 'wrong_with_mindmap'
+        if (materialScope === 'wrong_only') {
+          text = buildTieredRemediationPackText({
+            strategy: remediationOptions?.strategy ?? 'adaptive_tiered',
+            roundNumber: remediationOptions?.roundNumber ?? 1,
+            unitDiagnoses: remediationOptions?.unitDiagnoses,
+            priorRoundWrongs: remediationOptions?.priorRoundWrongs,
+            questions: wrongQuestions,
+            palaces: [],
+            bindings: [],
+            questionStates: questionStates ?? {},
+            fallbackPalaceId,
+            packConfig: remediationOptions?.packConfig,
+          })
+        } else {
+          const responses = await Promise.all(wrongQuestions.filter((question) => question.id > 0).map((question) => listQuestionNodeBindingsApi(question.id)))
+          const bindings = responses.flatMap((response) => response.items)
+          const palaceIds = [...new Set(wrongQuestions.flatMap((question) => (
+            resolveAttackBindings(question, bindings, fallbackPalaceId).map((binding) => binding.palaceId)
+          )))].sort((a, b) => a - b)
+          const { palaces } = await loadPalaceSections(
+            palaceIds,
+            materialScope !== 'wrong_with_full_palace',
+          )
+          text = buildTieredRemediationPackText({
+            strategy: remediationOptions?.strategy ?? 'adaptive_tiered',
+            roundNumber: remediationOptions?.roundNumber ?? 1,
+            unitDiagnoses: remediationOptions?.unitDiagnoses,
+            priorRoundWrongs: remediationOptions?.priorRoundWrongs,
+            questions: wrongQuestions,
+            palaces,
+            bindings,
+            questionStates: questionStates ?? {},
+            fallbackPalaceId,
+            packConfig: remediationOptions?.packConfig,
+          })
+        }
       } else if (mode === 'with-palaces') {
         const palaceIds = [...new Set(wrongQuestions.map((question) => question.palace_id)
           .filter((id): id is number => Number.isInteger(id) && id! > 0))]
@@ -86,9 +131,9 @@ export function useExportWrongQuestions() {
         missingPalaces = missing
         text = buildWrongQuestionsWithPalacesText({ wrongQuestions, palaces, questionStates })
       }
-      if (requestRef.current !== requestId) return
+      if (requestRef.current !== requestId) return false
       await navigator.clipboard.writeText(text)
-      if (requestRef.current !== requestId) return
+      if (requestRef.current !== requestId) return false
       if (missingPalaces > 0) {
         toast.warning(
           `已复制 ${wrongQuestions.length} 道错题；有 ${missingPalaces} 个宫殿的资料没取到。`,
@@ -100,9 +145,11 @@ export function useExportWrongQuestions() {
       } else {
         toast.success(`已复制 ${wrongQuestions.length} 道错题，含题干、答案与解析。`)
       }
+      return true
     } catch (error) {
-      if (requestRef.current !== requestId) return
+      if (requestRef.current !== requestId) return false
       toast.error(error instanceof Error ? error.message : '导出错题失败。')
+      return false
     } finally {
       if (requestRef.current === requestId) setExporting(null)
     }

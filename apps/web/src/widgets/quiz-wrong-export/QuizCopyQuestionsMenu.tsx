@@ -1,4 +1,5 @@
-import { useState } from 'react'
+import { useContext, useState } from 'react'
+import { AttackPackSessionContext } from './AttackPackSessionContext'
 import { Link } from 'react-router-dom'
 import { FileText, LoaderCircle } from 'lucide-react'
 import { getPalaceEditorApi } from '@/modules/content/public'
@@ -10,6 +11,8 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSepara
 import { toast } from '@/shared/feedback/toast'
 import { buildMindMapOutlineText } from '@/shared/lib/mindMapOutlineText'
 import { useExportWrongQuestions } from './useExportWrongQuestions'
+import { AttackPackConfigDialog } from './AttackPackConfigDialog'
+import { REMEDIATION_PROMPT_STRATEGIES, type RemediationPromptStrategy } from './remediationPrompts'
 
 export function QuizCopyQuestionsMenu({ questions, currentQuestion, wrongQuestions, questionStates, fallbackPalaceId, actionsDisabled = false }: {
   questions: readonly PalaceQuizQuestion[]
@@ -19,8 +22,11 @@ export function QuizCopyQuestionsMenu({ questions, currentQuestion, wrongQuestio
   fallbackPalaceId: number | null
   actionsDisabled?: boolean
 }) {
+  const openSessionPack = useContext(AttackPackSessionContext)
   const [includeOutline, setIncludeOutline] = useState(false)
   const [includeAnswerInfo, setIncludeAnswerInfo] = useState(false)
+  const [strategy, setStrategy] = useState<RemediationPromptStrategy>('adaptive_tiered')
+  const [packConfigOpen, setPackConfigOpen] = useState(false)
   const [copying, setCopying] = useState(false)
   const { exporting, exportWrongQuestions } = useExportWrongQuestions()
   const copy = async (selected: readonly PalaceQuizQuestion[]) => {
@@ -65,10 +71,39 @@ export function QuizCopyQuestionsMenu({ questions, currentQuestion, wrongQuestio
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end">
         <DropdownMenuItem disabled={actionsDisabled || !currentQuestion || copying || exporting != null} onSelect={() => {
+          if (openSessionPack) { openSessionPack(); return }
           const selected = wrongQuestions.length ? wrongQuestions : currentQuestion ? [currentQuestion] : []
           if (!wrongQuestions.length && currentQuestion) toast.info('当前窗口没有错题，将复制本题的攻坚包。')
-          void exportWrongQuestions(selected, 'attack-pack', questionStates, fallbackPalaceId)
+          void exportWrongQuestions(
+            selected,
+            'attack-pack',
+            questionStates,
+            fallbackPalaceId,
+            { strategy, roundNumber: 1 },
+          )
         }}>复制错题攻坚包（给外部 AI）</DropdownMenuItem>
+        <DropdownMenuItem
+          disabled={actionsDisabled || !currentQuestion || copying || exporting != null}
+          onSelect={() => openSessionPack ? openSessionPack() : setPackConfigOpen(true)}
+        >
+          配置并复制攻坚包…
+        </DropdownMenuItem>
+        <DropdownMenuSeparator />
+        {REMEDIATION_PROMPT_STRATEGIES.map((item) => (
+          <DropdownMenuItem
+            key={item.id}
+            role="menuitemradio"
+            aria-checked={strategy === item.id}
+            onSelect={(event) => {
+              event.preventDefault()
+              setStrategy(item.id)
+            }}
+          >
+            <span aria-hidden="true" className="mr-2 w-4">{strategy === item.id ? '●' : ''}</span>
+            策略：{item.label}
+          </DropdownMenuItem>
+        ))}
+        <DropdownMenuSeparator />
         <DropdownMenuItem disabled={actionsDisabled || !currentQuestion} onSelect={() => { if (currentQuestion) void copy([currentQuestion]) }}>导出本题</DropdownMenuItem>
         <DropdownMenuItem disabled={actionsDisabled || !questions.length} onSelect={() => void copy(questions)}>导出全部题</DropdownMenuItem>
         <DropdownMenuItem disabled={actionsDisabled || !wrongQuestions.length} onSelect={() => void copy(wrongQuestions)}>导出全部错题</DropdownMenuItem>
@@ -83,6 +118,22 @@ export function QuizCopyQuestionsMenu({ questions, currentQuestion, wrongQuestio
         <DropdownMenuSeparator />
         <DropdownMenuItem asChild><Link to={`/export${currentQuestion?.palace_id || fallbackPalaceId ? `?palace_ids=${currentQuestion?.palace_id || fallbackPalaceId}` : ''}`}>前往高级复制导出中心 →</Link></DropdownMenuItem>
       </DropdownMenuContent>
+      <AttackPackConfigDialog
+        open={packConfigOpen}
+        onOpenChange={setPackConfigOpen}
+        questionCount={wrongQuestions.length ? wrongQuestions.length : currentQuestion ? 1 : 0}
+        initialStrategy={strategy}
+        copying={exporting != null}
+        onConfirmCopy={(cfg) => {
+          const selected = wrongQuestions.length ? wrongQuestions : currentQuestion ? [currentQuestion] : []
+          setStrategy(cfg.strategy)
+          return exportWrongQuestions(selected, 'attack-pack', questionStates, fallbackPalaceId, {
+            strategy: cfg.strategy,
+            roundNumber: 1,
+            packConfig: cfg,
+          })
+        }}
+      />
     </DropdownMenu>
   )
 }

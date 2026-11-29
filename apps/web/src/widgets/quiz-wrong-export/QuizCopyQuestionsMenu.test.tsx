@@ -7,7 +7,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { QuizCopyQuestionsMenu } from './QuizCopyQuestionsMenu'
 import type { PalaceQuizQuestion } from '@/shared/api/contracts'
 import { toast } from '@/shared/feedback/toast'
-import { WRONG_QUESTIONS_ATTACK_PROMPT, resolveAttackBindings } from './exportWrongQuestionsText'
+import { resolveAttackBindings } from './exportWrongQuestionsText'
+import { buildRemediationPromptHeader } from './remediationPrompts'
 
 const { getBindings, getQuestions } = vi.hoisted(() => ({ getBindings: vi.fn(), getQuestions: vi.fn() }))
 vi.mock('@/modules/quiz/public', async (importOriginal) => ({
@@ -39,38 +40,11 @@ describe('题目复制菜单', () => {
     getQuestions.mockResolvedValue({ items: [question(999, 1)] })
   })
 
-  it('固定 prompt 逐字保留段落和 JSON 示例', () => {
-    expect(WRONG_QUESTIONS_ATTACK_PROMPT).toBe([
-      '你是一位拥有 15 年命题经验的中国教育学考研（333 教育综合 / 311 教育学专业基础）核心命题专家。',
-      '下方提供了我当前正在复习的一座「完整知识思维导图」以及我刚刚做错的「错题与错选记录」。',
-      '',
-      '请你针对我的每一道错题，生成 1~2 道高质量的【攻坚变式选择题】（以单选为主，必要时可出多选），帮我彻底打穿薄弱点。',
-      '',
-      '【严苛命题铁律】',
-      '1. 严禁出低智送分题：禁止直接照抄导图原文抠字填空（如“XXX 的定义是什么”）。',
-      '2. 锚定整图制造高混淆干扰项：必须通读下方完整思维导图，刻意抽取同一导图中的【兄弟节点、相近人物、易混流派或对立观点】作为错误干扰项，精准复现考研真题的挖坑方式。',
-      '3. 强制考研真题题型变形：优先采用【教育教学情境案例应用题】、【古文/原著经典引文理解题】、【因果/历史背景反向推理题】或【双概念对比辨析题】。',
-      '4. 精准狙击我的错因：重点看我“刚才选错的选项”，专门针对我混淆的两个知识点进行区分命题，并在解析里用一句话点破“为什么选错的那个不是正确答案”。',
-      '5. 严格遵守输出格式：只输出一个合法的 JSON 数组（可用 ```json 包裹），不要输出任何额外寒暄文字。`target_node_id` 和 `derived_from_question_id` 必须原样抄自下方错题数据，绝不可篡改或编造。',
-      '',
-      '【目标 JSON 数组格式】',
-      '[',
-      '  {',
-      '    "target_node_id": "原错题绑定的 node_id（原样抄写）",',
-      '    "derived_from_question_id": "原错题的 original_question_id（原样抄写）",',
-      '    "question_type": "single_choice",',
-      '    "stem": "题干正文（清晰完整，不带冗余出处前缀）",',
-      '    "options": [',
-      '      { "key": "A", "text": "选项 A 内容" },',
-      '      { "key": "B", "text": "选项 B 内容" },',
-      '      { "key": "C", "text": "选项 C 内容" },',
-      '      { "key": "D", "text": "选项 D 内容" }',
-      '    ],',
-      '    "answer": ["B"],',
-      '    "explanation": "【考点定位】... 【错因拆解】... 【干扰项排除】..."',
-      '  }',
-      ']',
-    ].join('\n'))
+  it('默认攻坚包使用紧凑 JSON 协议且不要求输出宫殿和节点 ID', () => {
+    const header = buildRemediationPromptHeader({ strategy: 'adaptive_tiered', roundNumber: 1 })
+    expect(header).toContain('【紧凑 JSON 协议')
+    expect(header).toContain('`src` 填原题 `original_question_id`')
+    expect(header).not.toContain('derived_from_question_id')
   })
 
   it('多绑定选择按宫殿和真实节点 ID 稳定排序，缺少宫殿时明确失败', () => {
@@ -128,15 +102,17 @@ describe('题目复制菜单', () => {
     fireEvent.click(screen.getByRole('menuitem', { name: '复制错题攻坚包（给外部 AI）' }))
     await waitFor(() => expect(writeText).toHaveBeenCalledTimes(1))
     const text = writeText.mock.calls[0][0] as string
-    expect(text.startsWith(`${WRONG_QUESTIONS_ATTACK_PROMPT}\n\n【完整知识思维导图】`)).toBe(true)
-    expect(text).toContain('original_question_id: 1\ntarget_node_id: node-1\ntarget_node_name: "知识点1"')
+    expect(text).toContain('【紧凑 JSON 协议')
+    expect(text).toContain('\n\n【完整知识思维导图】')
+    expect(text).toContain('original_question_id: 1\n知识点：知识点1；知识点2')
     expect(text).not.toContain('original_question_id: 88')
-    expect(text).toContain('"palace_id":2,"node_id":"node-2","node_name":"知识点2"')
+    expect(text).not.toContain('全部绑定节点')
     expect(text).toContain('作答情况：答错\n   我的答案：B. 当次错选')
     expect(text).toContain('答案：A')
     expect(text).toContain('解析：解析')
     expect(text).toContain('C. 历史干扰')
-    expect(text).toContain('  -  [node_id: empty-2]\n    - 兄弟节点 [node_id: sibling-2]')
+    expect(text).not.toContain('[node_id:')
+    expect(text).not.toContain('target_node_id')
     expect(text).toContain('完整备注')
     expect(text).not.toContain('题目2')
     expect(text).not.toContain('题目999')
