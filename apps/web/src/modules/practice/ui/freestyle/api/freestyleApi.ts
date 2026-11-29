@@ -357,3 +357,42 @@ export function getFreestyleRoundQuizHistoryApi(limit = 30, workspace = 'primary
     `/freestyle/rounds/history?${params.toString()}`,
   )
 }
+
+export interface FreestyleRemediationSessionResponse {
+  round_id: string
+  exists: boolean
+  version: number
+  payload: Record<string, unknown>
+  updated_at: string | null
+}
+
+export function getFreestyleRemediationSessionApi(
+  roundId: string,
+  options?: Pick<RequestInit, 'signal'>,
+) {
+  return request<FreestyleRemediationSessionResponse>(
+    `/freestyle/rounds/${encodeURIComponent(roundId)}/remediation`,
+    {
+      ...options,
+      persistence: false,
+    },
+  )
+}
+
+export function saveFreestyleRemediationSessionApi(
+  roundId: string,
+  payload: Record<string, unknown>,
+) {
+  return request<FreestyleRemediationSessionResponse>(
+    `/freestyle/rounds/${encodeURIComponent(roundId)}/remediation`,
+    {
+      method: 'PUT',
+      body: JSON.stringify({ payload }),
+      persistence: {
+        resourceKey: `freestyle-remediation:${roundId}`,
+        description: '同步 AI 攻坚进度',
+        replayMode: 'auto',
+      },
+    },
+  )
+}

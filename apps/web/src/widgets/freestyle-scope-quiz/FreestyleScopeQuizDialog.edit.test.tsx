@@ -15,6 +15,8 @@ vi.mock('@/modules/practice/public', () => ({
 vi.mock('@/modules/practice/ui/freestyle/api', () => ({
   ensureFreestyleOverlayQuizApi: vi.fn(),
   progressFreestyleOverlayQuizApi: vi.fn(),
+  getFreestyleRemediationSessionApi: vi.fn(async () => ({ round_id: '', exists: false, version: 0, payload: {}, updated_at: null })),
+  saveFreestyleRemediationSessionApi: vi.fn(async () => ({ round_id: '', exists: true, version: 1, payload: {}, updated_at: null })),
 }))
 
 vi.mock('@/modules/quiz/domain/quiz-entity/api', async (importOriginal) => {

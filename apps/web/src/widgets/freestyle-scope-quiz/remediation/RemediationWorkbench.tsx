@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type RefObject } from 'react'
+import { useEffect, useMemo, useRef, useState, type RefObject } from 'react'
 import { ArrowLeft, CheckCircle2, ClipboardPaste, Copy, LoaderCircle, PlusCircle, Sparkles, TriangleAlert } from 'lucide-react'
 import {
   QuizQuestionAnswerSurface,
@@ -106,7 +106,15 @@ export function RemediationWorkbench({
   interactionRef?: RefObject<HTMLDivElement | null>
   onImportOpenChange?: (open: boolean) => void
 }) {
-  const [importOpen, setImportOpen] = useState(!currentRound || currentRound.items.length === 0)
+  const hasCurrentRoundItems = Boolean(currentRound && currentRound.items.length > 0)
+  const prevHasCurrentRoundItemsRef = useRef(hasCurrentRoundItems)
+  const [importOpen, setImportOpen] = useState(!hasCurrentRoundItems)
+  useEffect(() => {
+    if (!prevHasCurrentRoundItemsRef.current && hasCurrentRoundItems) {
+      setImportOpen(false)
+    }
+    prevHasCurrentRoundItemsRef.current = hasCurrentRoundItems
+  }, [hasCurrentRoundItems])
   useEffect(() => {
     onImportOpenChange?.(importOpen)
   }, [importOpen, onImportOpenChange])

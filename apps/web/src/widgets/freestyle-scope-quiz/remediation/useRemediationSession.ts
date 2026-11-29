@@ -1,4 +1,8 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import {
+  getFreestyleRemediationSessionApi,
+  saveFreestyleRemediationSessionApi,
+} from '@/modules/practice/ui/freestyle/api'
 import {
   createPalaceQuizQuestionApi,
   mutatePalaceQuizNodeBindingsApi,
@@ -48,6 +52,27 @@ interface StoredRemediationPayload {
 
 const SESSION_STORAGE_PREFIX = 'memory_anki.freestyle_remediation.v1:'
 const LEGACY_STRATEGY_STORAGE_KEY = 'memory_anki.freestyle_remediation_strategy.v1'
+const REMOTE_SAVE_DEBOUNCE_MS = 350
+
+function normalizeStoredPayload(parsed: Partial<StoredRemediationPayload> | null | undefined): StoredRemediationPayload {
+  const rounds = Array.isArray(parsed?.rounds) ? parsed.rounds : []
+  const activeRoundNumber = Number(parsed?.activeRoundNumber) || (rounds.at(-1)?.roundNumber ?? 1)
+  const activeIndex = Math.max(0, Number(parsed?.activeIndex) || 0)
+  return {
+    rounds,
+    activeRoundNumber,
+    activeIndex,
+    unitDispositions: parsed?.unitDispositions,
+    attackBatch: parsed?.attackBatch,
+  }
+}
+
+function hasStoredRemediationData(payload: StoredRemediationPayload): boolean {
+  if (payload.rounds.length > 0) return true
+  if (payload.attackBatch != null) return true
+  if (payload.unitDispositions && Object.keys(payload.unitDispositions).length > 0) return true
+  return false
+}
 
 function readStoredSession(roundId: string): StoredRemediationPayload {
   if (!roundId || typeof window === 'undefined') {
@@ -57,10 +82,7 @@ function readStoredSession(roundId: string): StoredRemediationPayload {
     const raw = window.localStorage.getItem(`${SESSION_STORAGE_PREFIX}${roundId}`)
     if (!raw) return { rounds: [], activeRoundNumber: 1, activeIndex: 0 }
     const parsed = JSON.parse(raw) as Partial<StoredRemediationPayload>
-    const rounds = Array.isArray(parsed.rounds) ? parsed.rounds : []
-    const activeRoundNumber = Number(parsed.activeRoundNumber) || (rounds.at(-1)?.roundNumber ?? 1)
-    const activeIndex = Math.max(0, Number(parsed.activeIndex) || 0)
-    return { rounds, activeRoundNumber, activeIndex, unitDispositions: parsed.unitDispositions, attackBatch: parsed.attackBatch }
+    return normalizeStoredPayload(parsed)
   } catch {
     return { rounds: [], activeRoundNumber: 1, activeIndex: 0 }
   }
@@ -112,18 +134,135 @@ export function useRemediationSession({
   const [promptStrategy, setPromptStrategyState] = useState<RemediationPromptStrategy>(readStoredStrategy)
   const [collectingId, setCollectingId] = useState<number | null>(null)
 
+  const roundIdRef = useRef(roundId)
+  const storedRef = useRef(stored)
+  storedRef.current = stored
+  const serverVersionRef = useRef(0)
+  const dirtyRef = useRef(false)
+  const writeGenerationRef = useRef(0)
+  const saveTimerRef = useRef<number | null>(null)
+  const pendingSaveRef = useRef<{ roundId: string; payload: StoredRemediationPayload; generation: number } | null>(null)
+
+  const pushToServer = useCallback((targetRoundId: string, payload: StoredRemediationPayload, generation: number) => {
+    if (!targetRoundId || typeof window === 'undefined' || typeof saveFreestyleRemediationSessionApi !== 'function') return
+    void Promise.resolve(saveFreestyleRemediationSessionApi(targetRoundId, payload as unknown as Record<string, unknown>))
+      .then((res) => {
+        if (roundIdRef.current !== targetRoundId) return
+        if (typeof res?.version === 'number' && res.version > serverVersionRef.current) {
+          serverVersionRef.current = res.version
+        }
+        if (writeGenerationRef.current === generation) {
+          dirtyRef.current = false
+        }
+      })
+      .catch(() => {
+        // Keep localStorage intact; offline mutation queue will replay if network was down.
+      })
+  }, [])
+
+  const flushPendingSave = useCallback(() => {
+    if (saveTimerRef.current != null && typeof window !== 'undefined') {
+      window.clearTimeout(saveTimerRef.current)
+      saveTimerRef.current = null
+    }
+    const pending = pendingSaveRef.current
+    if (!pending) return
+    pendingSaveRef.current = null
+    pushToServer(pending.roundId, pending.payload, pending.generation)
+  }, [pushToServer])
+
+  const scheduleRemoteSave = useCallback((targetRoundId: string, payload: StoredRemediationPayload) => {
+    if (!targetRoundId || typeof window === 'undefined') return
+    dirtyRef.current = true
+    writeGenerationRef.current += 1
+    const generation = writeGenerationRef.current
+    pendingSaveRef.current = { roundId: targetRoundId, payload, generation }
+    if (saveTimerRef.current != null) {
+      window.clearTimeout(saveTimerRef.current)
+    }
+    saveTimerRef.current = window.setTimeout(() => {
+      saveTimerRef.current = null
+      const pending = pendingSaveRef.current
+      if (!pending) return
+      pendingSaveRef.current = null
+      pushToServer(pending.roundId, pending.payload, pending.generation)
+    }, REMOTE_SAVE_DEBOUNCE_MS)
+  }, [pushToServer])
+
   useEffect(() => {
-    setStored(readStoredSession(roundId))
+    roundIdRef.current = roundId
+    serverVersionRef.current = 0
+    dirtyRef.current = false
+    const localInitial = readStoredSession(roundId)
+    storedRef.current = localInitial
+    setStored(localInitial)
     setActiveTrack('main')
-  }, [roundId])
+
+    if (!roundId || typeof window === 'undefined') return undefined
+
+    let cancelled = false
+    const controller = typeof AbortController !== 'undefined' ? new AbortController() : null
+
+    const syncFromServer = () => {
+      if (cancelled || !roundId || dirtyRef.current || typeof getFreestyleRemediationSessionApi !== 'function') return
+      void Promise.resolve(getFreestyleRemediationSessionApi(roundId, controller ? { signal: controller.signal } : undefined))
+        .then((res) => {
+          if (cancelled || roundIdRef.current !== roundId || dirtyRef.current) return
+          if (!res) return
+          if (res.exists) {
+            const remotePayload = normalizeStoredPayload(res.payload as Partial<StoredRemediationPayload>)
+            const incomingVersion = Number(res.version) || 0
+            if (incomingVersion > serverVersionRef.current) {
+              serverVersionRef.current = incomingVersion
+              writeStoredSession(roundId, remotePayload)
+              storedRef.current = remotePayload
+              setStored(remotePayload)
+            }
+          } else if (hasStoredRemediationData(storedRef.current)) {
+            // Migrate existing local-only remediation session (e.g. desktop R1) up to the server.
+            writeGenerationRef.current += 1
+            pushToServer(roundId, storedRef.current, writeGenerationRef.current)
+          }
+        })
+        .catch(() => {
+          // Offline or backend unavailable: stay on localStorage seamlessly.
+        })
+    }
+
+    syncFromServer()
+
+    const handleVisibilityChange = () => {
+      if (document.visibilityState === 'hidden') {
+        flushPendingSave()
+      } else if (document.visibilityState === 'visible') {
+        syncFromServer()
+      }
+    }
+    const handlePageHide = () => {
+      flushPendingSave()
+    }
+
+    document.addEventListener('visibilitychange', handleVisibilityChange)
+    window.addEventListener('pagehide', handlePageHide)
+
+    return () => {
+      cancelled = true
+      controller?.abort()
+      document.removeEventListener('visibilitychange', handleVisibilityChange)
+      window.removeEventListener('pagehide', handlePageHide)
+      flushPendingSave()
+    }
+  }, [flushPendingSave, pushToServer, roundId])
 
   const updateStored = useCallback((updater: (prev: StoredRemediationPayload) => StoredRemediationPayload) => {
     setStored((prev) => {
       const next = updater(prev)
+      storedRef.current = next
       writeStoredSession(roundId, next)
+      scheduleRemoteSave(roundId, next)
       return next
     })
-  }, [roundId])
+  }, [roundId, scheduleRemoteSave])
 
   const setPromptStrategy = useCallback((strategy: RemediationPromptStrategy) => {
     setPromptStrategyState(strategy)

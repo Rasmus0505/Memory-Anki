@@ -1,14 +1,43 @@
-import { act, renderHook } from '@testing-library/react'
-import { beforeEach, describe, expect, it } from 'vitest'
+import { act, renderHook, waitFor } from '@testing-library/react'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { PalaceQuizQuestion } from '@/shared/api/contracts'
 import { DEFAULT_ATTACK_PACK_CONFIG } from '@/widgets/quiz-wrong-export/attackPackConfig'
 import { useRemediationSession } from './useRemediationSession'
 import type { RemediationQuestionItem } from './remediationJsonParser'
+
+const remoteMocks = vi.hoisted(() => ({
+  get: vi.fn(),
+  save: vi.fn(),
+}))
+
+vi.mock('@/modules/practice/ui/freestyle/api', () => ({
+  getFreestyleRemediationSessionApi: remoteMocks.get,
+  saveFreestyleRemediationSessionApi: remoteMocks.save,
+}))
+
 const questions = [1,2,3].map(id => ({ id, palace_id: 1 }) as PalaceQuizQuestion)
 const config = { ...DEFAULT_ATTACK_PACK_CONFIG, sourceCountMode: 'count' as const, sourceCount: 1 }
 const args = { roundId: 'batch-test', cards: [], bindingData: null, mainQuestions: questions, fallbackPalaceId: 1 }
 const child = (id: number, parent: number) => ({ id, answer_payload: {}, remediationMeta: { round: 1, derivedFromQuestionId: parent, unitId: 'u', palaceId: 1 } }) as RemediationQuestionItem
-beforeEach(() => localStorage.clear())
+beforeEach(() => {
+  localStorage.clear()
+  remoteMocks.get.mockReset()
+  remoteMocks.save.mockReset()
+  remoteMocks.get.mockResolvedValue({
+    round_id: 'batch-test',
+    exists: false,
+    version: 0,
+    payload: { rounds: [], activeRoundNumber: 1, activeIndex: 0 },
+    updated_at: null,
+  })
+  remoteMocks.save.mockResolvedValue({
+    round_id: 'batch-test',
+    exists: true,
+    version: 1,
+    payload: { rounds: [], activeRoundNumber: 1, activeIndex: 0 },
+    updated_at: null,
+  })
+})
 describe('persistent attack batches', () => {
   it('does not progress until committed and all descendants pass; survives reload', () => {
     const { result, unmount } = renderHook(() => useRemediationSession(args))
@@ -109,5 +138,72 @@ describe('safe current batch reselection', () => {
     act(() => result.current.clearTempRemediation())
     expect(result.current.canReselectAttackBatch).toBe(false)
     expect(result.current.attackBatch?.hasImportedQuestions).toBe(true)
+  })
+})
+
+describe('cross-device backend sync', () => {
+  it('hydrates remote R1 questions onto a fresh device (e.g. mobile)', async () => {
+    remoteMocks.get.mockResolvedValue({
+      round_id: 'batch-test',
+      exists: true,
+      version: 3,
+      payload: {
+        rounds: [
+          {
+            roundNumber: 1,
+            items: [child(-1, 1)],
+            states: { '-1': { resolved: true, correct: true } },
+            createdAt: 1700000000000,
+          },
+        ],
+        activeRoundNumber: 1,
+        activeIndex: 0,
+      },
+      updated_at: '2026-11-29T15:00:00Z',
+    })
+
+    const { result } = renderHook(() => useRemediationSession(args))
+    await waitFor(() => {
+      expect(result.current.rounds).toHaveLength(1)
+    })
+    expect(result.current.currentRound?.items.map((item) => item.id)).toEqual([-1])
+    expect(result.current.allStates[-1]).toEqual({ resolved: true, correct: true })
+    expect(JSON.parse(localStorage.getItem('memory_anki.freestyle_remediation.v1:batch-test') || '{}').rounds).toHaveLength(1)
+  })
+
+  it('migrates existing local-only R1 questions to server when server has none', async () => {
+    localStorage.setItem(
+      'memory_anki.freestyle_remediation.v1:batch-test',
+      JSON.stringify({
+        rounds: [{ roundNumber: 1, items: [child(-1, 1)], states: {}, createdAt: 1700000000000 }],
+        activeRoundNumber: 1,
+        activeIndex: 0,
+      }),
+    )
+
+    renderHook(() => useRemediationSession(args))
+    await waitFor(() => {
+      expect(remoteMocks.save).toHaveBeenCalledWith(
+        'batch-test',
+        expect.objectContaining({
+          activeRoundNumber: 1,
+          rounds: [expect.objectContaining({ roundNumber: 1 })],
+        }),
+      )
+    })
+  })
+
+  it('flushes local remediation updates to server on unmount', async () => {
+    const { result, unmount } = renderHook(() => useRemediationSession(args))
+    act(() => result.current.importParsedItems([child(-1, 1)]))
+    unmount()
+    await waitFor(() => {
+      expect(remoteMocks.save).toHaveBeenCalledWith(
+        'batch-test',
+        expect.objectContaining({
+          rounds: [expect.objectContaining({ roundNumber: 1, items: [expect.objectContaining({ id: -1 })] })],
+        }),
+      )
+    })
   })
 })

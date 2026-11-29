@@ -241,7 +241,9 @@ function FreestyleScopeQuizLiveView(props: FreestyleScopeQuizDialogProps & {
   const questionSet = props.source === 'questions' ? props.questionSet : null
   const isDirect = questionSet != null
   const roundId = isDirect ? '' : props.historyRecord?.roundId ?? props.roundId ?? ''
-  const remediationRoundId = isHistory ? `archive:${props.historyRecord!.id}` : roundId
+  const remediationRoundId = isHistory
+    ? `archive:${props.historyRecord!.roundId || props.historyRecord!.id}`
+    : roundId
   const planVersion = isDirect ? 0 : props.planVersion ?? 0
   const wrongUnitIds = isDirect ? [] : props.wrongUnitIds ?? []
   const storedConfig = isDirect
