@@ -5,7 +5,7 @@ from typing import Any, Literal
 
 from memory_anki.platform.application import AiRuntimeOptions as AiRuntimeOptions
 
-AiProviderKey = Literal["dashscope", "qwen", "zhipu", "siliconflow", "deepseek"]
+AiProviderKey = str
 AiModelType = Literal["llm", "vl", "translation", "asr"]
 
 
@@ -51,6 +51,7 @@ class AiSceneDefinition:
     default_model: str
     source_location: str
     allow_visual_llm: bool = False
+    allow_gemini: bool = False
     legacy_config_keys: tuple[str, ...] = ()
     legacy_thinking_config_keys: tuple[str, ...] = ()
 
@@ -81,6 +82,8 @@ class ResolvedAiModelRuntime:
     api_key: str
     base_url: str
     extra_payload: dict[str, Any] | None
+    protocol: str = "openai"
+    provider_label: str = ""
     prompt_override: str | None = None
     prompt_options: dict[str, Any] | None = None
 

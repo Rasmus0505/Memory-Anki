@@ -44,6 +44,7 @@ class ResolvedAiRuntime:
     extra_payload: dict[str, Any] | None
     prompt_override: str | None
     public_metadata: dict[str, Any]
+    protocol: str = "openai"
     prompt_options: dict[str, Any] | None = None
 
 

@@ -29,6 +29,7 @@
         "quiz"
       ],
       "new_placement": "new_first",
+      "overlay_include_ai_questions": false,
       "overlay_question_kinds": [
         "objective",
         "subjective"
@@ -127,6 +128,7 @@
         "memory_palace"
       ],
       "new_placement": "new_first",
+      "overlay_include_ai_questions": false,
       "overlay_question_kinds": [
         "objective",
         "subjective"
@@ -252,6 +254,7 @@
         "memory_palace"
       ],
       "new_placement": "new_first",
+      "overlay_include_ai_questions": false,
       "overlay_question_kinds": [
         "objective",
         "subjective"
@@ -377,6 +380,7 @@
         "memory_palace"
       ],
       "new_placement": "new_first",
+      "overlay_include_ai_questions": false,
       "overlay_question_kinds": [
         "objective",
         "subjective"
@@ -511,6 +515,7 @@
         "memory_palace"
       ],
       "new_placement": "new_first",
+      "overlay_include_ai_questions": false,
       "overlay_question_kinds": [
         "objective",
         "subjective"
@@ -630,6 +635,7 @@
         "quiz"
       ],
       "new_placement": "new_first",
+      "overlay_include_ai_questions": false,
       "overlay_question_kinds": [
         "objective",
         "subjective"
@@ -722,5 +728,107 @@
       "weak_quiz_priority": false
     },
     "name": "legacy-v1"
+  },
+  {
+    "expected": {
+      "bound_quiz_placement": "into_mix",
+      "content": {
+        "anki_card": false,
+        "mindmap_branch": true,
+        "quiz_question": true
+      },
+      "learn_scope": [
+        "new",
+        "review"
+      ],
+      "mix": {
+        "ratios": {
+          "english": 1,
+          "memory_palace": 2,
+          "quiz": 1
+        },
+        "strategy": "ratio"
+      },
+      "mix_mode": "ratio",
+      "mix_ratio": {
+        "mindmap": 2,
+        "quiz": 1
+      },
+      "mixed_modes": [
+        "memory_palace",
+        "quiz"
+      ],
+      "new_placement": "new_first",
+      "overlay_include_ai_questions": true,
+      "overlay_question_kinds": [
+        "objective",
+        "subjective"
+      ],
+      "overlay_question_range": "round_units",
+      "overlay_quiz_setup_done": false,
+      "overlay_rating_inherit": "lowest_reviewed",
+      "overlay_type_order": "interleave",
+      "overlay_type_palace_nesting": "palace_then_type",
+      "palace_order": "finish_palace_then_next",
+      "question_type": "all",
+      "quiz_mastery_buckets": [
+        "unseen",
+        "weak",
+        "reinforce"
+      ],
+      "quiz_order": "new_first",
+      "quiz_scope": "cross_palace_random",
+      "review_new_ratio": 4,
+      "seed": 17,
+      "specific_palace_ids": [],
+      "streams": {
+        "english": {
+          "extra_palace_ids": [],
+          "palace_order": "finish_palace_then_next",
+          "specific_palace_ids": [],
+          "subject_ids": [],
+          "subject_scope": "english",
+          "unit_order": "structured"
+        },
+        "memory_palace": {
+          "extra_palace_ids": [],
+          "palace_order": "finish_palace_then_next",
+          "specific_palace_ids": [],
+          "subject_ids": [],
+          "subject_scope": "all",
+          "unit_order": "structured"
+        },
+        "quiz": {
+          "extra_palace_ids": [],
+          "mastery_buckets": [
+            "unseen",
+            "weak",
+            "reinforce"
+          ],
+          "order": "new_first",
+          "overlay_question_range": "round_units",
+          "question_type": "all",
+          "quiz_scope": "cross_palace_random",
+          "specific_palace_ids": [],
+          "subject_ids": [],
+          "subject_scope": "all",
+          "weak_priority": true
+        }
+      },
+      "subject_ids": [],
+      "subject_scope": "all",
+      "training_mode": "mixed",
+      "unit_order": "structured",
+      "weak_quiz_priority": true,
+      "weights": {
+        "anki_card": 0,
+        "mindmap_branch": 2,
+        "quiz_question": 1
+      }
+    },
+    "input": {
+      "overlay_include_ai_questions": true
+    },
+    "name": "overlay_include_ai_questions_true"
   }
 ]

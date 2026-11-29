@@ -93,7 +93,7 @@ class SettingsAiRouteTests(RouterTestCase):
         scene_keys = {item["scene_key"] for item in scenes}
         self.assertEqual(
             scene_keys,
-            {"peg_association_suggestions", "translation_course_batch", "asr_course_transcription"},
+            {"quiz_remediation", "peg_association_suggestions", "translation_course_batch", "asr_course_transcription"},
         )
         peg_scene = next(item for item in scenes if item["scene_key"] == "peg_association_suggestions")
         self.assertIn("role.strict_json", peg_scene["block_keys"])

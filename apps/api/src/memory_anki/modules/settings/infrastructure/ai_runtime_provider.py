@@ -5,6 +5,7 @@ from typing import Any
 
 from sqlalchemy.orm import Session
 
+from memory_anki.modules.settings.application.ai_custom_providers import provider_protocol
 from memory_anki.modules.settings.application.ai_model_registry import (
     is_dashscope_compatible_provider,
     normalize_ai_runtime_options,
@@ -62,6 +63,7 @@ class SettingsAiRuntimeProvider:
             model_label=runtime.model_label,
             model=runtime.model,
             provider=runtime.provider,
+            protocol=runtime.protocol,
             model_type=runtime.model_type,
             has_vision=runtime.has_vision,
             thinking_enabled=runtime.thinking_enabled,
@@ -103,12 +105,15 @@ class SettingsAiRuntimeProvider:
                 "dashscope",
                 kind="api_key",
             )
+        elif provider.startswith("custom_"):
+            api_key = resolve_provider_setting(self._session, provider, kind="api_key")
         else:
             api_key = resolved.api_key
         return replace(
             resolved,
             model=snapshot.model,
             provider=snapshot.provider,
+            protocol=provider_protocol(self._session, provider),
             api_key=api_key,
             base_url=snapshot.base_url,
             extra_payload=snapshot.extra_payload,

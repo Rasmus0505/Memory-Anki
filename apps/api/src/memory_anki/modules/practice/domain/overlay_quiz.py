@@ -174,6 +174,7 @@ def empty_overlay_quiz() -> OverlayQuiz:
         "scope_palaces": empty_scope_palaces(),
         "question_node_ratings": {},
         "question_pending_ids": [],
+        "ai_question_count": 0,
         "parked": empty_parked_overlay(),
         "excluded_ids": [],
         "skipped_palace_ids": [],
@@ -202,6 +203,7 @@ def overlay_quiz_scope_signature(
     overlay_question_kinds: Sequence[str] = (),
     overlay_type_order: str = OVERLAY_TYPE_ORDER_INTERLEAVE,
     overlay_type_palace_nesting: str = OVERLAY_NESTING_PALACE_THEN_TYPE,
+    overlay_include_ai_questions: bool = False,
 ) -> str:
     # Feed question_type, mastery buckets, weak priority, and due/all range
     # no longer change overlay membership. Overlay kinds and type order do.
@@ -226,6 +228,7 @@ def overlay_quiz_scope_signature(
             "overlay_question_kinds": kinds,
             "overlay_type_order": type_order,
             "overlay_type_palace_nesting": nesting,
+            "overlay_include_ai_questions": bool(overlay_include_ai_questions),
         },
         ensure_ascii=False,
         separators=(",", ":"),
@@ -353,6 +356,7 @@ def normalize_overlay_quiz(raw: Mapping[str, Any] | None) -> OverlayQuiz:
         "scope_palaces": normalize_scope_palaces(data.get("scope_palaces")),
         "question_node_ratings": question_node_ratings,
         "question_pending_ids": question_pending_ids,
+        "ai_question_count": max(0, _as_int(data.get("ai_question_count"), 0)),
         "parked": parked,
         "excluded_ids": excluded_ids,
         "skipped_palace_ids": _unique_positive_ids(data.get("skipped_palace_ids")),
@@ -373,6 +377,7 @@ def merge_overlay_quiz(
     scope_palaces: Mapping[str, Any] | None = None,
     question_node_ratings: Mapping[str, Any] | None = None,
     question_pending_ids: Sequence[Any] | None = None,
+    ai_question_count: int | None = None,
 ) -> OverlayQuiz:
     previous = normalize_overlay_quiz(existing)
     excluded = set(previous["excluded_ids"])
@@ -405,6 +410,11 @@ def merge_overlay_quiz(
         if question_pending_ids is not None
         else previous["question_pending_ids"]
     )
+    ai_count = (
+        max(0, int(ai_question_count))
+        if ai_question_count is not None
+        else previous["ai_question_count"]
+    )
     same_scope = (
         previous["scope_signature"] == str(scope_signature or "")
         and previous["quiz_scope"] == (quiz_scope if quiz_scope in QUIZ_SCOPES else QUIZ_SCOPE_CROSS)
@@ -427,6 +437,7 @@ def merge_overlay_quiz(
                 "scope_palaces": scopes,
                 "question_node_ratings": badge_ratings,
                 "question_pending_ids": badge_pending,
+                "ai_question_count": ai_count,
             }
         )
 
@@ -481,6 +492,7 @@ def merge_overlay_quiz(
             "scope_palaces": scopes,
             "question_node_ratings": badge_ratings,
             "question_pending_ids": badge_pending,
+            "ai_question_count": ai_count,
             "parked": {
                 "question_ids": parked_ids,
                 "completed_ids": parked_completed,

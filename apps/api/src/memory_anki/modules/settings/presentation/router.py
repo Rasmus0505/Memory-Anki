@@ -66,6 +66,7 @@ FSRS_SETTINGS_KEYS = {
 
 CLIENT_PREFERENCE_GROUPS = {
     "freestyle_wrong_priority",
+    "freestyle_quiz_rating_settings",
     "memory_anki_shortcuts",
     "review_feedback_settings",
     "english_practice_settings",
@@ -90,6 +91,8 @@ CLIENT_PREFERENCE_KEY_PREFIX = "client_preferences."
 _SETTINGS_EXCLUDED_PREFIXES = (
     "api_mutation.",
     CLIENT_PREFERENCE_KEY_PREFIX,
+    "ai_provider_private.",
+    "ai_model_private.",
 )
 
 
@@ -395,13 +398,16 @@ def api_ai_model_scenarios_update(data: dict, s: Session = Depends(session_dep))
             else:
                 normalized_legacy_updates[scenario_key] = {"default_model": str(value)}
         scene_updates = normalized_legacy_updates
-    return save_ai_model_settings(
-        s,
-        scene_updates=scene_updates or scenario_updates,
-        category_updates=category_updates,
-        provider_updates=provider_updates,
-        clear_all_api_keys=clear_all_api_keys,
-    )
+    try:
+        return save_ai_model_settings(
+            s,
+            scene_updates=scene_updates or scenario_updates,
+            category_updates=category_updates,
+            provider_updates=provider_updates,
+            clear_all_api_keys=clear_all_api_keys,
+        )
+    except AiModelRegistryError as exc:
+        raise HTTPException(status_code=400, detail={"message": str(exc), "code": exc.code}) from exc
 
 
 @router.post("/settings/ai-models/models")
@@ -429,6 +435,18 @@ def api_ai_model_catalog_test(model_key: str, s: Session = Depends(session_dep))
             status_code=400,
             detail={"message": str(exc), "code": exc.code, **(exc.details or {})},
         ) from exc
+
+
+@router.post("/settings/ai-models/providers/{provider_key}/models/discover")
+def api_ai_provider_models_discover(provider_key: str, s: Session = Depends(session_dep)):
+    from memory_anki.modules.settings.application.ai_custom_providers import (
+        discover_provider_models,
+    )
+
+    try:
+        return {"items": discover_provider_models(s, provider_key)}
+    except AiModelRegistryError as exc:
+        raise HTTPException(status_code=400, detail={"message": str(exc), "code": exc.code}) from exc
 
 
 @router.post("/settings/ai-models/providers/{provider_key}/test")

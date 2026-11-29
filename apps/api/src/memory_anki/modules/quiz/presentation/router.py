@@ -4,6 +4,12 @@ from fastapi import APIRouter, Body, Depends, HTTPException, Query, Request
 from sqlalchemy.orm import Session
 
 from memory_anki.infrastructure.db.deps import session_dep
+from memory_anki.infrastructure.llm import GeminiUpstreamError, OpenAICompatibleError
+from memory_anki.modules.quiz.application.ai_remediation_cleanup import (
+    clear_ai_remediation_questions,
+    summarize_ai_remediation_questions,
+)
+from memory_anki.modules.quiz.application.ai_remediation_generation import generate_remediation
 from memory_anki.modules.quiz.application.learning_loop import (
     build_mastery_profile,
     record_attempt_event,
@@ -51,6 +57,7 @@ from memory_anki.modules.quiz.application.service import (
 from memory_anki.modules.quiz.application.wrong_questions_service import (
     get_wrong_questions,
 )
+from memory_anki.modules.settings.api import SettingsAiRuntimeProvider
 from memory_anki.platform.application import open_mutation_replay
 from memory_anki.platform.persistence import (
     SqlAlchemyMutationResponseStore,
@@ -286,6 +293,42 @@ def api_batch_delete_palace_quiz_questions(data: dict, s: Session = Depends(sess
             question_ids if isinstance(question_ids, list) else [],
         )
         return {"ok": True, "deleted_count": deleted_count}
+    except Exception as exc:  # pragma: no cover - centralized HTTP mapping
+        _raise_http_error(exc)
+
+
+@router.get("/palace-quiz-questions/ai-remediation/summary")
+def api_ai_remediation_summary(
+    palace_ids: str | None = Query(default=None),
+    s: Session = Depends(session_dep),
+):
+    parsed_ids: list[int] = []
+    if palace_ids:
+        for part in palace_ids.split(","):
+            part = part.strip()
+            if part.isdigit() and int(part) > 0:
+                parsed_ids.append(int(part))
+    try:
+        return summarize_ai_remediation_questions(s, palace_ids=parsed_ids or None)
+    except Exception as exc:  # pragma: no cover - centralized HTTP mapping
+        _raise_http_error(exc)
+
+
+@router.post("/palace-quiz-questions/ai-remediation/clear")
+def api_clear_ai_remediation_questions(
+    data: dict | None = Body(default=None),
+    s: Session = Depends(session_dep),
+):
+    payload = data if isinstance(data, dict) else {}
+    scope = str(payload.get("scope") or "all")
+    raw_ids = payload.get("palace_ids")
+    parsed_ids = (
+        [int(item) for item in raw_ids if isinstance(item, int) and item > 0]
+        if isinstance(raw_ids, list)
+        else None
+    )
+    try:
+        return clear_ai_remediation_questions(s, scope=scope, palace_ids=parsed_ids)
     except Exception as exc:  # pragma: no cover - centralized HTTP mapping
         _raise_http_error(exc)
 
@@ -545,3 +588,20 @@ def api_mutate_palace_quiz_node_bindings(
         )
     except Exception as exc:  # pragma: no cover - centralized HTTP mapping
         _raise_http_error(exc)
+
+
+@router.post("/quiz-remediation/generate")
+def api_generate_remediation(data: dict = Body(...), s: Session = Depends(session_dep)):
+    try:
+        text = generate_remediation(
+            SettingsAiRuntimeProvider(s), prompt=str(data.get("prompt") or ""),
+            ai_options=data.get("ai_options"), reasoning_effort=data.get("reasoning_effort"),
+        )
+        return {"text": text}
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    except GeminiUpstreamError as exc:
+        raise HTTPException(status_code=502, detail=str(exc)) from exc
+    except OpenAICompatibleError as exc:
+        # Never surface provider response bodies or credentials to the browser.
+        raise HTTPException(status_code=502, detail="AI 生成失败，请检查模型配置后重试。") from exc

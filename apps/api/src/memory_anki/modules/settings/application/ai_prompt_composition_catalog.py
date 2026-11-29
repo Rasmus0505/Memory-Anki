@@ -1,10 +1,8 @@
 from __future__ import annotations
 
-from collections.abc import Mapping
 from dataclasses import dataclass
-from typing import Any
 
-from .ai_prompt_split_seeds import AI_SPLIT_BLOCK_SEEDS, AI_SPLIT_SCENE_SEEDS
+from .ai_prompt_split_seeds import AI_SPLIT_BLOCK_SEEDS
 from .ai_prompts import PROMPT_DEFINITIONS
 
 LAYER_ORDER = {
@@ -46,19 +44,6 @@ class PromptSceneSeed:
     label: str | None = None
     description: str | None = None
     category: str = "其他"
-
-
-def _scene_seed_from_mapping(seed: Mapping[str, Any]) -> PromptSceneSeed:
-    return PromptSceneSeed(
-        scene_key=str(seed["scene_key"]),
-        prompt_key=str(seed["prompt_key"]),
-        block_keys=tuple(seed["block_keys"]),
-        scene_instruction=str(seed["scene_instruction"]),
-        recommended_block_keys=tuple(seed.get("recommended_block_keys") or ()),
-        label=str(seed["label"]) if seed.get("label") else None,
-        description=str(seed["description"]) if seed.get("description") else None,
-        category=str(seed.get("category") or "其他"),
-    )
 
 
 def _scene_display_label(seed: PromptSceneSeed) -> str:
@@ -255,92 +240,18 @@ SCENE_CATEGORY_BY_KEY: dict[str, str] = {
 
 SCENE_PROMPT_BINDINGS = {scene: prompt for prompt, scene in PROMPT_SCENE_BINDINGS.items()}
 
-
-def _mindmap_scene_instruction(task: str) -> str:
-    return (
-        f"任务：{task}\n"
-        "根据输入中实际出现的标题、编号、段落、缩进和并列关系建立层级；"
-        "单段连续文字不要硬拆成空树；多节点才拆树。"
-        "只输出简单 JSON（title/text/children），不要输出编辑器内部字段。"
-    )
-
+_TRANSLATION_BATCH_DEF = PROMPT_DEFINITIONS.get("ai_prompt_english_translation_batch")
 
 BUILTIN_SCENES: dict[str, PromptSceneSeed] = {
-    **{seed["scene_key"]: _scene_seed_from_mapping(seed) for seed in AI_SPLIT_SCENE_SEEDS},
-    "vision_image_mindmap": PromptSceneSeed(
-        scene_key="vision_image_mindmap",
-        prompt_key="ai_prompt_import_image_mindmap",
-        block_keys=(
-            "role.strict_json",
-            "content.fidelity",
-            "content.knowledge_emphasis",
-            "output.mindmap_json",
-            "quality.json_integrity",
-        ),
-        scene_instruction=_mindmap_scene_instruction(
-            "识别单张现成脑图截图或文字卡，尽量一比一还原图中的层级和顺序。"
-        ),
-        recommended_block_keys=(
-            "role.strict_json",
-            "content.fidelity",
-            "content.knowledge_emphasis",
-            "output.mindmap_json",
-            "quality.json_integrity",
-        ),
-        label="图片转脑图",
-        description="识别单张脑图截图并还原层级。",
-        category="脑图导入",
-    ),
-    "vision_batch_mindmap": PromptSceneSeed(
-        scene_key="vision_batch_mindmap",
-        prompt_key="ai_prompt_import_image_text",
-        block_keys=(),
-        scene_instruction="识别全部上传页的文字内容，尽量完整，不要总结。",
-        recommended_block_keys=(),
-        label="PDF/多图全文识别",
-        description="阶段 A：识别上传页全部文字（再进入整理阶段）。",
-        category="脑图导入",
-    ),
-    "mindmap_ocr_formatter": PromptSceneSeed(
-        scene_key="mindmap_ocr_formatter",
-        prompt_key="ai_prompt_import_ocr_mindmap_format",
-        block_keys=(
-            "role.strict_json",
-            "content.fidelity",
-            "content.knowledge_emphasis",
-            "boundary.document_chapter",
-            "boundary.noise_filter",
-            "output.mindmap_json",
-            "quality.json_integrity",
-        ),
-        scene_instruction=(
-            "任务：把已识别全文按范围整理为脑图 JSON。\n"
-            "结构保真与合理分卡：单段连续文字用 title + 空 children；"
-            "多节点才拆树；并列要点并列，有从属再父子。\n"
-            "目标章节标题：{{target_title}}\n\n已识别全文：\n{{ocr_text}}"
-        ),
-        recommended_block_keys=(
-            "role.strict_json",
-            "content.fidelity",
-            "content.knowledge_emphasis",
-            "boundary.document_chapter",
-            "boundary.noise_filter",
-            "output.mindmap_json",
-            "quality.json_integrity",
-        ),
-        label="识别原文整理脑图",
-        description="阶段 B：按范围删多余内容并输出脑图 JSON。",
-        category="OCR 与整理",
-    ),
-    "vision_image_text": PromptSceneSeed(
-        scene_key="vision_image_text",
-        prompt_key="ai_prompt_import_image_text",
-        block_keys=("role.source_extractor", "content.literal_ocr", "boundary.noise_filter"),
-        scene_instruction="任务：识别上传页面中的全部文字，尽量完整，不要总结。",
-        recommended_block_keys=("role.source_extractor", "content.literal_ocr", "boundary.noise_filter"),
-        label="图片/PDF 转文字",
-        description="阶段 A：识别页面全部文字。",
-        category="OCR 与整理",
+    "quiz_remediation": PromptSceneSeed(
+        scene_key="quiz_remediation",
+        prompt_key="ai_prompt_quiz_remediation",
+        block_keys=("quality.source_grounding",),
+        scene_instruction="严格依据本次错题与知识素材生成补漏题，只输出合法 JSON 数组。题量、题型与输出字段以用户提供的攻坚包为准。",
+        recommended_block_keys=("quality.source_grounding",),
+        label="错题自动补漏",
+        description="按宫殿生成临时补漏题。",
+        category="做题",
     ),
     "peg_association_suggestions": PromptSceneSeed(
         scene_key="peg_association_suggestions",
@@ -352,76 +263,23 @@ BUILTIN_SCENES: dict[str, PromptSceneSeed] = {
         description="为知识点生成可挂载到记忆桩的联想建议。",
         category="记忆与复习",
     ),
-    "review_ai_learning": PromptSceneSeed(
-        scene_key="review_ai_learning",
-        prompt_key="ai_prompt_ai_learning_workbench",
-        block_keys=("content.semantic_preservation", "quality.source_grounding"),
-        scene_instruction=(
-            "任务：在复习 AI 学习工作台中处理冻结的学习上下文。"
-            "优先依据上下文，明确区分事实、推断和待核实内容；不要声称已经修改或发布学习内容。"
-        ),
-        recommended_block_keys=("content.semantic_preservation",),
-        label="复习 AI 学习工作台",
-        description="在复习场景中基于冻结上下文进行问答或建议。",
-        category="记忆与复习",
+    **(
+        {
+            "translation_course_batch": PromptSceneSeed(
+                scene_key="translation_course_batch",
+                prompt_key="ai_prompt_english_translation_batch",
+                block_keys=(),
+                scene_instruction=_TRANSLATION_BATCH_DEF.default_template,
+                recommended_block_keys=(),
+                label=_TRANSLATION_BATCH_DEF.label,
+                description=_TRANSLATION_BATCH_DEF.description,
+                category="英语",
+            )
+        }
+        if _TRANSLATION_BATCH_DEF is not None
+        else {}
     ),
-    "batch_palace_generation": PromptSceneSeed(
-        scene_key="batch_palace_generation",
-        prompt_key="ai_prompt_batch_palace_generation",
-        block_keys=("content.fidelity", "boundary.document_chapter", "boundary.noise_filter", "quality.source_grounding"),
-        scene_instruction="已退役的批量宫殿草稿提示词；活动目录不再发布此场景。",
-        recommended_block_keys=("content.fidelity", "boundary.document_chapter"),
-        label="批量生成宫殿草稿",
-        description="将本节教材转换为可编辑的记忆宫殿草稿。",
-        category="批量生成",
-    ),
-    "batch_quiz_generation": PromptSceneSeed(
-        scene_key="batch_quiz_generation",
-        prompt_key="ai_prompt_batch_quiz_generation",
-        block_keys=("quality.source_grounding",),
-        scene_instruction="已退役的批量题目草稿提示词；活动目录不再发布此场景。",
-        recommended_block_keys=("quality.source_grounding",),
-        label="批量生成题目草稿",
-        description="基于教材与题库证据生成可审阅题目草稿。",
-        category="批量生成",
-    ),
-}
-
-
-_ACTIVE_BUILTIN_SCENE_KEYS = {
-    "peg_association_suggestions",
-    "translation_course_batch",
-    "asr_course_transcription",
-}
-
-
-for _prompt_key, _scene_key in PROMPT_SCENE_BINDINGS.items():
-    if _scene_key in BUILTIN_SCENES:
-        continue
-    _definition = PROMPT_DEFINITIONS.get(_prompt_key)
-    if _definition is None:
-        continue
-    _blocks = ("quality.source_grounding",) if "quiz" in _scene_key else ()
-    _category = SCENE_CATEGORY_BY_KEY.get(_scene_key, "其他")
-    if "quiz" in _scene_key:
-        _category = "做题"
-    elif "english" in _scene_key or "translation" in _scene_key:
-        _category = "英语"
-    BUILTIN_SCENES[_scene_key] = PromptSceneSeed(
-        scene_key=_scene_key,
-        prompt_key=_prompt_key,
-        block_keys=_blocks,
-        scene_instruction=_definition.default_template,
-        recommended_block_keys=_blocks,
-        label=_definition.label,
-        description=_definition.description,
-        category=_category,
-    )
-
-for _retired_scene_key in [key for key in BUILTIN_SCENES if key not in _ACTIVE_BUILTIN_SCENE_KEYS]:
-    del BUILTIN_SCENES[_retired_scene_key]
-if "asr_course_transcription" not in BUILTIN_SCENES:
-    BUILTIN_SCENES["asr_course_transcription"] = PromptSceneSeed(
+    "asr_course_transcription": PromptSceneSeed(
         scene_key="asr_course_transcription",
         prompt_key="ai_prompt_asr_course_transcription",
         block_keys=(),
@@ -429,7 +287,8 @@ if "asr_course_transcription" not in BUILTIN_SCENES:
         label="英语课程音频转写",
         description="把课程音视频转成带时间轴的英文句子。",
         category="英语",
-    )
+    ),
+}
 
 
 def block_applicable_scene_keys(block_key: str) -> list[str]:

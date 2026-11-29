@@ -60,6 +60,13 @@ from ..domain.overlay_scope import (
 from ..domain.queue_builder import QuizCandidate, sort_quiz_candidates
 
 
+def _is_external_ai_question(question: dict[str, Any]) -> bool:
+    meta = question.get("source_meta")
+    if not isinstance(meta, dict):
+        return False
+    return str(meta.get("source_kind") or "").strip() == "external_ai_remediation"
+
+
 def _positive_ids(value: Any) -> list[int]:
     if not isinstance(value, list):
         return []
@@ -449,11 +456,18 @@ def build_overlay_question_pack(
         if int(question.get("id") or 0) > 0
     }
     allowed_palace_ids = set(ordered_palace_ids)
-    questions = [
+    include_ai = bool(config.get("overlay_include_ai_questions", False))
+    eligible_questions = [
         question
         for question in available_questions
         if int(question.get("palace_id") or 0) in allowed_palace_ids
         and eligibility_by_question.get(int(question.get("id") or 0), False)
+    ]
+    ai_question_count = sum(1 for q in eligible_questions if _is_external_ai_question(q))
+    questions = [
+        question
+        for question in eligible_questions
+        if include_ai or not _is_external_ai_question(question)
     ]
     quizzes: list[QuizCandidate] = []
     for question in questions:
@@ -478,6 +492,8 @@ def build_overlay_question_pack(
     per_palace: dict[int, dict[str, int]] = {}
     all_per_palace: dict[int, dict[str, int]] = {}
     for question in available_questions:
+        if not include_ai and _is_external_ai_question(question):
+            continue
         palace_id = int(question.get("palace_id") or 0)
         qid = int(question.get("id") or 0)
         if palace_id <= 0:
@@ -558,11 +574,13 @@ def build_overlay_question_pack(
             overlay_question_kinds=list(selected_kinds),
             overlay_type_order=type_order,
             overlay_type_palace_nesting=nesting,
+            overlay_include_ai_questions=include_ai,
         ),
         "limit_reached": False,
         "candidate_count": len(question_ids),
         "question_palace_ids": question_palace_ids,
         "kind_counts": kind_counts,
+        "ai_question_count": ai_question_count,
         "scope_palaces": scope_palaces,
         "question_node_ratings": question_node_ratings,
         "question_pending_ids": question_pending_ids,

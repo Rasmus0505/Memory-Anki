@@ -117,6 +117,18 @@ class TestClientPreferences:
                 "freestyle_wrong_priority"
             ] is enabled
 
+    def test_quiz_rating_settings_roundtrip(self, client):
+        payload = {"auto_sync": True, "strict": True}
+        response = client.put(
+            "/api/v1/profile/client-preferences",
+            json={"freestyle_quiz_rating_settings": payload},
+        )
+        assert response.status_code == 200
+        assert response.json()["items"]["freestyle_quiz_rating_settings"] == payload
+        assert client.get("/api/v1/profile/client-preferences").json()["items"][
+            "freestyle_quiz_rating_settings"
+        ] == payload
+
     def test_freestyle_display_settings_roundtrip(self, client):
         response = client.put(
             "/api/v1/profile/client-preferences",

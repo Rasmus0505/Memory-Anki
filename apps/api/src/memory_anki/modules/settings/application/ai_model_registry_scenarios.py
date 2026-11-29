@@ -6,6 +6,8 @@ from sqlalchemy.orm import Session
 
 from memory_anki.infrastructure.db._tables.misc import AiModelCatalog
 
+from .ai_custom_providers import config_key as custom_config_key
+from .ai_custom_providers import custom_providers, model_api_ids
 from .ai_model_registry_catalog import (
     CATEGORIES,
     CATEGORY_BY_KEY,
@@ -87,11 +89,27 @@ def list_provider_settings(
                 "last_model": provider_activity.get("last_model"),
             }
         )
+    for key, metadata in custom_providers(session).items():
+        api_key = resolve_provider_setting(session, key, kind="api_key")
+        providers.append({
+            "key": key, "label": metadata.get("label", key), "is_custom": True,
+            "protocol": metadata.get("protocol", "openai"),
+            "api_key_masked": mask_secret(api_key), "has_api_key": bool(api_key),
+            "base_url": resolve_provider_setting(session, key, kind="base_url"),
+            "api_key_config_key": custom_config_key(key, "api_key"),
+            "base_url_config_key": custom_config_key(key, "base_url"),
+            "api_key_source": "db", "base_url_source": "db",
+            "model_count": provider_model_counts.get(key, 0),
+            **provider_insights.get(key, {}),
+        })
     return providers
 
 
 def _query_scene_candidate_rows(
-    session: Session, scene: AiSceneDefinition
+    session: Session,
+    scene: AiSceneDefinition,
+    *,
+    custom_providers_map: dict[str, dict[str, Any]] | None = None,
 ) -> list[AiModelCatalog]:
     query = session.query(AiModelCatalog).filter(AiModelCatalog.is_active.is_(True))
     if scene.category_key == "vl" and scene.allow_visual_llm:
@@ -104,13 +122,20 @@ def _query_scene_candidate_rows(
         )
     else:
         query = query.filter(AiModelCatalog.model_type == scene.category_key)
-    return query.order_by(
+    rows = query.order_by(
         AiModelCatalog.is_builtin.desc(), AiModelCatalog.display_name.asc()
     ).all()
+    if scene.allow_gemini:
+        return rows
+    providers_map = custom_providers_map if custom_providers_map is not None else custom_providers(session)
+    return [row for row in rows if str(providers_map.get(row.provider, {}).get("protocol") or "openai") != "gemini"]
 
 
 def _query_category_candidate_rows(
-    session: Session, category_key: AiModelType
+    session: Session,
+    category_key: AiModelType,
+    *,
+    custom_providers_map: dict[str, dict[str, Any]] | None = None,
 ) -> list[AiModelCatalog]:
     query = session.query(AiModelCatalog).filter(AiModelCatalog.is_active.is_(True))
     if category_key == "vl":
@@ -123,13 +148,18 @@ def _query_category_candidate_rows(
         )
     else:
         query = query.filter(AiModelCatalog.model_type == category_key)
-    return query.order_by(
+    rows = query.order_by(
         AiModelCatalog.is_builtin.desc(), AiModelCatalog.display_name.asc()
     ).all()
+    # Shared category defaults apply to multiple callers, not all support native Gemini.
+    providers_map = custom_providers_map if custom_providers_map is not None else custom_providers(session)
+    return [row for row in rows if str(providers_map.get(row.provider, {}).get("protocol") or "openai") != "gemini"]
 
 
 def list_model_scenarios(session: Session) -> dict[str, Any]:
     ensure_ai_model_catalog_seed(session)
+    custom_providers_map = custom_providers(session)
+    api_model_map = model_api_ids(session)
     active_models = (
         session.query(AiModelCatalog)
         .filter(AiModelCatalog.is_active.is_(True))
@@ -172,7 +202,15 @@ def list_model_scenarios(session: Session) -> dict[str, Any]:
         )
         scene_activity = latest_scene_activity.get(scene.key, {})
         available_models = [
-            serialize_model_row(row) for row in _query_scene_candidate_rows(session, scene)
+            serialize_model_row(
+                row,
+                session,
+                custom_providers_map=custom_providers_map,
+                api_model_map=api_model_map,
+            )
+            for row in _query_scene_candidate_rows(
+                session, scene, custom_providers_map=custom_providers_map
+            )
         ]
         if scene_model and not any(item["key"] == scene_model for item in available_models):
             available_models.append(
@@ -222,8 +260,15 @@ def list_model_scenarios(session: Session) -> dict[str, Any]:
             "shared_thinking_enabled": category_configs[category.key].thinking_enabled,
             "has_shared_config": category_configs[category.key].has_shared_config,
             "available_models": [
-                serialize_model_row(row)
-                for row in _query_category_candidate_rows(session, category.key)
+                serialize_model_row(
+                    row,
+                    session,
+                    custom_providers_map=custom_providers_map,
+                    api_model_map=api_model_map,
+                )
+                for row in _query_category_candidate_rows(
+                    session, category.key, custom_providers_map=custom_providers_map
+                )
             ],
             "scene_keys": [
                 scene.key for scene in SCENES if scene.category_key == category.key
@@ -252,7 +297,12 @@ def list_model_scenarios(session: Session) -> dict[str, Any]:
     model_activity = dict(ai_log_insights.get("models") or {})
     serialized_models: list[dict[str, Any]] = []
     for row in active_models:
-        serialized = serialize_model_row(row)
+        serialized = serialize_model_row(
+            row,
+            session,
+            custom_providers_map=custom_providers_map,
+            api_model_map=api_model_map,
+        )
         usage_labels = scene_usage_by_model.get(row.key, [])
         latest_activity = model_activity.get(row.key, {})
         serialized.update(

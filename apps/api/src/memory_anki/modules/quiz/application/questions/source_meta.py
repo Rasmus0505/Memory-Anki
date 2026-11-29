@@ -4,6 +4,14 @@ from typing import Any
 
 from memory_anki.core.time import utc_now_naive
 
+EXTERNAL_AI_REMEDIATION_SOURCE_KIND = "external_ai_remediation"
+
+
+def is_external_ai_remediation_source_meta(source_meta: Any) -> bool:
+    if not isinstance(source_meta, dict):
+        return False
+    return str(source_meta.get("source_kind") or "").strip() == EXTERNAL_AI_REMEDIATION_SOURCE_KIND
+
 
 def normalize_optional_int(raw_value: Any) -> int | None:
     try:
@@ -93,6 +101,11 @@ def normalize_source_meta(raw_source_meta: Any) -> dict[str, Any]:
             if "approved_supplemental_from_ocr_source" in source_meta
             else None
         ),
+        "remediation_tier": normalize_optional_string(source_meta.get("remediation_tier")),
+        "remediation_round": normalize_optional_int(source_meta.get("remediation_round")),
+        "derived_from_question_id": normalize_optional_int(source_meta.get("derived_from_question_id")),
+        "trap_note": normalize_optional_string(source_meta.get("trap_note")),
+        "prompt_strategy": normalize_optional_string(source_meta.get("prompt_strategy")),
         **normalize_review_source_meta(source_meta),
     }
 
@@ -129,8 +142,10 @@ def finalize_generation_source_meta(
 
 
 __all__ = [
+    "EXTERNAL_AI_REMEDIATION_SOURCE_KIND",
     "build_generation_source_meta",
     "finalize_generation_source_meta",
+    "is_external_ai_remediation_source_meta",
     "normalize_non_empty_string_list",
     "normalize_optional_int",
     "normalize_optional_string",

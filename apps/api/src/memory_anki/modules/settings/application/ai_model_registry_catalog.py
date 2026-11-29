@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass, field
 
 from sqlalchemy.orm import Session
@@ -159,7 +160,7 @@ CONFIGURABLE_PROVIDER_KEYS: tuple[AiProviderKey, ...] = tuple(_provider_scope_to
 
 def normalize_provider_key(provider: str | None) -> AiProviderKey | None:
     normalized_provider = str(provider or "").strip().lower()
-    if normalized_provider not in PROVIDER_SPEC_BY_KEY:
+    if normalized_provider not in PROVIDER_SPEC_BY_KEY and not re.fullmatch(r"custom_[a-z0-9_-]{1,64}", normalized_provider):
         return None
     return normalized_provider  # type: ignore[return-value]
 
@@ -168,7 +169,7 @@ def canonicalize_provider_config_scope(provider: str | None) -> AiProviderKey | 
     normalized_provider = normalize_provider_key(provider)
     if normalized_provider is None:
         return None
-    return PROVIDER_CONFIG_CANONICAL_KEYS[normalized_provider]
+    return PROVIDER_CONFIG_CANONICAL_KEYS.get(normalized_provider, normalized_provider)
 
 MODEL_SEEDS: tuple[AiModelSeed, ...] = (
     AiModelSeed("qwen3-vl-flash", "Qwen3 VL Flash", "qwen", "vl", True, False, True),
@@ -206,6 +207,15 @@ CATEGORIES: tuple[AiModelCategoryDefinition, ...] = (
 )
 
 SCENES: tuple[AiSceneDefinition, ...] = (
+    AiSceneDefinition(
+        key="quiz_remediation", label="错题自动补漏",
+        description="按学习轮次和宫殿生成临时补漏题。", category_key="llm",
+        config_key="scene_model_quiz_remediation",
+        thinking_config_key="scene_model_quiz_remediation_thinking_enabled",
+        default_model=DASHSCOPE_TEXT_MODEL,
+        source_location="apps/api/src/memory_anki/modules/quiz/application/ai_remediation_generation.py",
+        allow_gemini=True,
+    ),
     AiSceneDefinition(
                 key="peg_association_suggestions",
                 label="记忆桩联想建议",

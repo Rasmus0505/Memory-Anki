@@ -111,6 +111,8 @@ QUESTION_TYPES = {
     "matching",
     "ordering",
     "categorization",
+    "statement_set",
+    "cloze_choice",
     "short_answer",
 }
 
@@ -670,6 +672,9 @@ def sanitize_feed_config(raw: Any) -> dict[str, Any]:
         # Display only. Must stay out of queue_construction_signature: changing
         # how a blank score is shown must not rebuild the card queue.
         "overlay_rating_inherit": _as_overlay_rating_inherit(data.get("overlay_rating_inherit")),
+        # Overlay pool filter for collected external AI remediation questions.
+        # Kept out of queue_construction_signature so toggling does not rebuild card order.
+        "overlay_include_ai_questions": _as_bool(data.get("overlay_include_ai_questions"), False),
         "new_placement": _as_new_placement(data.get("new_placement")),
         "review_new_ratio": _as_review_new_ratio(data.get("review_new_ratio")),
         "learn_scope": _as_learn_scope(data.get("learn_scope")),

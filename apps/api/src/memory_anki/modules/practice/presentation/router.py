@@ -27,6 +27,9 @@ from memory_anki.modules.practice.application.rating_intents import (
     list_rating_intents,
     put_rating_intent,
 )
+from memory_anki.modules.practice.application.round_history_service import (
+    list_freestyle_round_quiz_history,
+)
 from memory_anki.modules.practice.application.round_overlay_service import (
     drop_overlay_quiz_for_palaces,
     ensure_overlay_quiz,
@@ -179,6 +182,15 @@ def api_freestyle_active_overlay_wrong_questions(
     if payload is None:
         raise HTTPException(status_code=404, detail="freestyle round not found")
     return payload
+
+
+@router.get("/freestyle/rounds/history")
+def api_freestyle_round_quiz_history(
+    workspace: str = Query(default="primary", min_length=1, max_length=64),
+    limit: int = Query(default=30, ge=1, le=60),
+    session: Session = Depends(session_dep),
+):
+    return list_freestyle_round_quiz_history(session, workspace=workspace, limit=limit)
 
 
 @router.get("/freestyle/rounds/{round_id}")

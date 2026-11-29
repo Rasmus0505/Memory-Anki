@@ -11,11 +11,13 @@ from memory_anki.infrastructure.db._tables.palaces import PalaceSegment
 
 from ..question_contracts import (
     QUESTION_TYPE_CATEGORIZATION,
+    QUESTION_TYPE_CLOZE_CHOICE,
     QUESTION_TYPE_FILL_BLANK,
     QUESTION_TYPE_MATCHING,
     QUESTION_TYPE_MULTIPLE_CHOICE,
     QUESTION_TYPE_ORDERING,
     QUESTION_TYPE_SHORT_ANSWER,
+    QUESTION_TYPE_STATEMENT_SET,
     QUESTION_TYPE_TRUE_FALSE,
     QUESTION_TYPES,
     PalaceQuizNotFoundError,
@@ -42,6 +44,9 @@ _LEGACY_ANSWER_PAYLOAD_KEYS = (
     "correct_order_ids",
     "correct_order",
     "categories",
+    "statements",
+    "template",
+    "word_bank",
 )
 
 
@@ -225,16 +230,84 @@ def normalize_categorization_answer(payload: dict[str, Any]) -> dict[str, Any]:
         category_ids.add(category_id)
         categories.append({"id": category_id, "name": name})
     items: list[dict[str, str]] = []
+    seen_item_ids: set[str] = set()
     for index, item in enumerate(items_raw):
         if not isinstance(item, dict):
             raise PalaceQuizValidationError("归类题项目格式不正确。")
         item_id = str(item.get("id") or f"item_{index + 1}").strip()
         text = str(item.get("text") or "").strip()
         category_id = str(item.get("category_id") or "").strip()
-        if not item_id or not text or category_id not in category_ids:
-            raise PalaceQuizValidationError("归类题每个项目都必须指向已有分类。")
+        if not item_id or item_id in seen_item_ids or not text or category_id not in category_ids:
+            raise PalaceQuizValidationError("归类题每个项目都必须有唯一 id 并指向已有分类。")
+        seen_item_ids.add(item_id)
         items.append({"id": item_id, "text": text, "category_id": category_id})
     return {"categories": categories, "items": items}
+
+
+def normalize_statement_set_answer(payload: dict[str, Any]) -> dict[str, Any]:
+    raw_statements = payload.get("statements")
+    if not isinstance(raw_statements, list) or len(raw_statements) < 2:
+        raise PalaceQuizValidationError("连判组至少需要 2 条陈述。")
+    if len(raw_statements) > 8:
+        raise PalaceQuizValidationError("连判组最多支持 8 条陈述。")
+    statements: list[dict[str, Any]] = []
+    seen_ids: set[str] = set()
+    for index, item in enumerate(raw_statements):
+        if not isinstance(item, dict):
+            raise PalaceQuizValidationError("连判组 statements 格式不正确。")
+        stmt_id = str(item.get("id") or f"stmt_{index + 1}").strip()
+        text = str(item.get("text") or "").strip()
+        is_true = item.get("is_true")
+        if not stmt_id or stmt_id in seen_ids or not text:
+            raise PalaceQuizValidationError("连判组每条陈述都必须有唯一 id 和文本。")
+        if not isinstance(is_true, bool):
+            raise PalaceQuizValidationError("连判组每条陈述的 is_true 必须是布尔值。")
+        correction = str(item.get("correction") or "").strip()
+        seen_ids.add(stmt_id)
+        statements.append({
+            "id": stmt_id,
+            "text": text,
+            "is_true": is_true,
+            "correction": correction,
+        })
+    return {"statements": statements}
+
+
+def normalize_cloze_choice_answer(payload: dict[str, Any]) -> dict[str, Any]:
+    template = str(payload.get("template") or "").strip()
+    if not template:
+        raise PalaceQuizValidationError("词卡填空必须提供 template。")
+    blanks_raw = payload.get("blanks")
+    if not isinstance(blanks_raw, list) or len(blanks_raw) == 0:
+        raise PalaceQuizValidationError("词卡填空至少需要 1 个空。")
+    if len(blanks_raw) > 5:
+        raise PalaceQuizValidationError("词卡填空最多支持 5 个空。")
+    blanks: list[dict[str, str]] = []
+    seen_ids: set[str] = set()
+    for index, item in enumerate(blanks_raw):
+        if not isinstance(item, dict):
+            raise PalaceQuizValidationError("词卡填空 blanks 格式不正确。")
+        blank_id = str(item.get("id") or f"blank_{index + 1}").strip()
+        answer = str(item.get("answer") or "").strip()
+        if not blank_id or blank_id in seen_ids or not answer:
+            raise PalaceQuizValidationError("词卡填空每个空都必须有唯一 id 和答案。")
+        seen_ids.add(blank_id)
+        blanks.append({"id": blank_id, "answer": answer})
+    raw_bank = payload.get("word_bank")
+    bank_items = (
+        [str(item).strip() for item in raw_bank if str(item).strip()]
+        if isinstance(raw_bank, list)
+        else []
+    )
+    deduped_bank: list[str] = []
+    seen_words: set[str] = set()
+    for word in [*(b["answer"] for b in blanks), *bank_items]:
+        if word not in seen_words:
+            seen_words.add(word)
+            deduped_bank.append(word)
+    if len(deduped_bank) < len(blanks):
+        raise PalaceQuizValidationError("词卡填空词库至少需要包含全部空位答案。")
+    return {"template": template, "blanks": blanks, "word_bank": deduped_bank}
 
 
 def normalize_answer_payload(
@@ -256,6 +329,10 @@ def normalize_answer_payload(
         return normalize_matching_answer(payload)
     if question_type == QUESTION_TYPE_ORDERING:
         return normalize_ordering_answer(payload)
+    if question_type == QUESTION_TYPE_STATEMENT_SET:
+        return normalize_statement_set_answer(payload)
+    if question_type == QUESTION_TYPE_CLOZE_CHOICE:
+        return normalize_cloze_choice_answer(payload)
     return normalize_categorization_answer(payload)
 
 
@@ -263,7 +340,7 @@ def normalize_question_type(value: Any) -> str:
     normalized = str(value or "").strip()
     if normalized not in QUESTION_TYPES:
         raise PalaceQuizValidationError(
-            "题型必须是 multiple_choice、short_answer、true_false、fill_blank、matching、ordering 或 categorization。"
+            "题型必须是 multiple_choice、short_answer、true_false、fill_blank、matching、ordering、categorization、statement_set 或 cloze_choice。"
         )
     return normalized
 
@@ -362,7 +439,7 @@ def normalize_segment_ids(
         return []
     if not isinstance(value, list):
         raise PalaceQuizValidationError("segment_ids 必须是数组。")
-    ids = sorted({int(item) for item in value if isinstance(item, int) and item > 0})
+    ids = sorted({int(item) for item in value if isinstance(item, int) and not isinstance(item, bool) and item > 0})
     if not ids:
         return []
     if session is None or palace_id is None:

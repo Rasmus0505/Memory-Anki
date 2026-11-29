@@ -931,12 +931,27 @@ class PalaceQuizRouteTests(RouterTestCase):
         self.assertEqual(item["schedule_due_on"], "2026-09-20")
         self.assertTrue(item["schedule_passed"])
 
+        # Reopening the quiz uses a new request/session, not the mark response.
+        reopened = self.client.post(
+            "/api/v1/palace-quiz-questions/by-ids",
+            json={"question_ids": [1]},
+        )
+        self.assertEqual(reopened.status_code, 200)
+        self.assertTrue(reopened.json()["items"][0]["marked"])
+        with self.SessionLocal() as session:
+            self.assertTrue(session.get(PalaceQuizQuestion, 1).marked)
+
         cleared = self.client.post(
             "/api/v1/palace-quiz-questions/1/mark",
             json={"marked": False},
         )
         self.assertEqual(cleared.status_code, 200)
         self.assertFalse(cleared.json()["item"]["marked"])
+        reopened = self.client.post(
+            "/api/v1/palace-quiz-questions/by-ids",
+            json={"question_ids": [1]},
+        )
+        self.assertFalse(reopened.json()["items"][0]["marked"])
 
         rejected = self.client.post(
             "/api/v1/palace-quiz-questions/1/mark",

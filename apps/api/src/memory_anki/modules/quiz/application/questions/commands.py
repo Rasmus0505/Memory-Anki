@@ -28,7 +28,6 @@ from .validation import (
     QUESTION_TYPE_MULTIPLE_CHOICE,
     PalaceQuizValidationError,
     get_chapter_or_raise,
-    json_load,
     normalize_question_payload,
 )
 from .writes import (

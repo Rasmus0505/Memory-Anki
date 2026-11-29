@@ -7,6 +7,8 @@ from sqlalchemy.orm import Session
 
 from memory_anki.infrastructure.db._tables.misc import AiModelCatalog, Config
 
+from .ai_custom_providers import config_key as custom_config_key
+from .ai_custom_providers import custom_providers, model_api_id, provider_protocol, read_value
 from .ai_model_registry_catalog import (
     MODEL_TYPE_LABELS,
     PROVIDER_API_KEY_CONFIG_KEYS,
@@ -55,18 +57,31 @@ OCR_EXTRACTION_MODEL_KEYS = {"qwen3.5-ocr", "qwen-vl-ocr"}
 def vision_processing_role(model_key: str) -> str:
     return "ocr_extraction" if str(model_key or "").strip() in OCR_EXTRACTION_MODEL_KEYS else "direct_generation"
 
-def serialize_model_row(row: AiModelCatalog) -> dict[str, Any]:
+def serialize_model_row(
+    row: AiModelCatalog,
+    session: Session | None = None,
+    *,
+    custom_providers_map: dict[str, dict[str, Any]] | None = None,
+    api_model_map: dict[str, str] | None = None,
+) -> dict[str, Any]:
     label = row.display_name
     if row.model_type == "llm":
         label = f"{label}（{'有视觉' if row.has_vision else '无视觉'}）"
+    providers_map = custom_providers_map if custom_providers_map is not None else custom_providers(session)
+    provider_meta = providers_map.get(row.provider, {})
+    api_model = (
+        api_model_map.get(row.key) or row.key
+        if api_model_map is not None
+        else model_api_id(session, row.key)
+    )
     return {
         "key": row.key,
+        "api_model": api_model,
+        "protocol": str(provider_meta.get("protocol") or "openai"),
         "label": label,
         "display_name": row.display_name,
         "provider": row.provider,
-        "provider_label": PROVIDER_LABELS.get(
-            normalize_provider_key(row.provider) or "dashscope", row.provider
-        ),
+        "provider_label": str(provider_meta.get("label") or PROVIDER_LABELS.get(row.provider, row.provider)),
         "model_type": row.model_type,
         "model_type_label": (
             MODEL_TYPE_LABELS[cast(AiModelType, row.model_type)]
@@ -83,9 +98,7 @@ def serialize_model_row(row: AiModelCatalog) -> dict[str, Any]:
         "cached_input_price_per_million": row.cached_input_price_per_million,
         "is_builtin": bool(row.is_builtin),
         "is_active": bool(row.is_active),
-        "default_base_url": PROVIDER_ENV_DEFAULTS[
-            normalize_provider_key(row.provider) or "dashscope"
-        ]["base_url"],
+        "default_base_url": PROVIDER_ENV_DEFAULTS.get(row.provider, {}).get("base_url", ""),
     }
 
 
@@ -233,6 +246,8 @@ def resolve_provider_setting(
     *,
     kind: Literal["api_key", "base_url"],
 ) -> str:
+    if provider.startswith("custom_"):
+        return read_value(session, custom_config_key(provider, kind))
     config_key = (
         PROVIDER_API_KEY_CONFIG_KEYS[provider]
         if kind == "api_key"
@@ -254,6 +269,8 @@ def resolve_provider_setting_source(
     *,
     kind: Literal["api_key", "base_url"],
 ) -> Literal["db", "env", "default"]:
+    if provider.startswith("custom_"):
+        return "db"
     config_key = (
         PROVIDER_API_KEY_CONFIG_KEYS[provider]
         if kind == "api_key"
@@ -308,7 +325,7 @@ def _build_thinking_payload(
     supports_thinking: bool,
     thinking_enabled: bool,
 ) -> dict[str, Any] | None:
-    if not supports_thinking:
+    if not supports_thinking or provider.startswith("custom_"):
         return None
     enabled_value, disabled_value = THINKING_PAYLOADS[provider]
     return {
@@ -373,7 +390,7 @@ def resolve_scenario_runtime(
             has_vision=(scene.category_key == "vl"),
         )
     else:
-        model_meta = serialize_model_row(row)
+        model_meta = serialize_model_row(row, session)
     scene_has_explicit_thinking = _snapshot_has_key(config_values, scene_thinking_keys)
     scene_default_thinking_enabled = _snapshot_bool(config_values, scene_thinking_keys, default=False)
     default_thinking_enabled = (
@@ -397,30 +414,19 @@ def resolve_scenario_runtime(
     model_type = cast(AiModelType, raw_model_type)
     supports_thinking = bool(model_meta["supports_thinking"])
     effective_thinking_enabled = bool(requested_thinking_enabled and supports_thinking)
-    provider_config_values = _load_config_snapshot(
-        session,
-        (
-            PROVIDER_API_KEY_CONFIG_KEYS[resolved_provider],
-            PROVIDER_BASE_URL_CONFIG_KEYS[resolved_provider],
-        ),
-    )
-    api_key_config_key = PROVIDER_API_KEY_CONFIG_KEYS[resolved_provider]
-    api_key = (
-        str(provider_config_values[api_key_config_key] or "").strip()
-        if api_key_config_key in provider_config_values
-        else str(PROVIDER_ENV_DEFAULTS[resolved_provider]["api_key"] or "").strip()
-    )
-    base_url = (
-        _first_snapshot_value(provider_config_values, (PROVIDER_BASE_URL_CONFIG_KEYS[resolved_provider],))
-        or str(PROVIDER_ENV_DEFAULTS[resolved_provider]["base_url"] or "").strip()
-        or str(model_meta["default_base_url"] or "")
-    )
+    api_key = resolve_provider_setting(session, resolved_provider, kind="api_key")
+    base_url = resolve_provider_setting(session, resolved_provider, kind="base_url") or str(model_meta["default_base_url"] or "")
+    protocol = provider_protocol(session, resolved_provider)
+    if protocol == "gemini" and not scene.allow_gemini:
+        raise ValueError("此场景尚不支持 Gemini 原生协议，请使用 OpenAI 兼容服务商。")
     return ResolvedAiModelRuntime(
         scene=scene,
         model_key=str(model_meta["key"]),
         model_label=str(model_meta["label"]),
-        api_model=resolve_provider_model_id(resolved_provider, str(model_meta["key"])),
+        api_model=resolve_provider_model_id(resolved_provider, model_api_id(session, str(model_meta["key"]))),
+        protocol=protocol,
         provider=resolved_provider,
+        provider_label=str(model_meta.get("provider_label") or PROVIDER_LABELS.get(resolved_provider, resolved_provider)),
         model_type=model_type,
         has_vision=bool(model_meta["has_vision"]),
         thinking_enabled=effective_thinking_enabled,
@@ -438,7 +444,7 @@ def resolve_scenario_runtime(
             thinking_enabled=effective_thinking_enabled,
         ),
         prompt_override=runtime_options.prompt_override,
-        prompt_options=runtime_options.prompt_options,
+        prompt_options={**(runtime_options.prompt_options or {}), "protocol": protocol},
     )
 
 
@@ -450,7 +456,8 @@ def serialize_resolved_ai_runtime(runtime: ResolvedAiModelRuntime) -> dict[str, 
         "model_label": runtime.model_label,
         "api_model": runtime.api_model,
         "provider": runtime.provider,
-        "provider_label": PROVIDER_LABELS.get(runtime.provider, runtime.provider),
+        "protocol": runtime.protocol,
+        "provider_label": runtime.provider_label or PROVIDER_LABELS.get(runtime.provider, runtime.provider),
         "model_type": runtime.model_type,
         "model_type_label": MODEL_TYPE_LABELS.get(runtime.model_type, runtime.model_type),
         "has_vision": runtime.has_vision,
