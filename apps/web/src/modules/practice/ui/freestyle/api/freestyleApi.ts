@@ -19,6 +19,7 @@ import type {
   ActiveFreestyleOverlayWrongQuestionsResponse,
   FreestyleRoundQuestionRatingsResponse,
   FreestyleRoundStatePayload,
+  PalaceQuizQuestion,
 } from '@/shared/api/contracts'
 
 export function buildFreestyleQueueApi(
@@ -327,5 +328,32 @@ export function clearFreestyleRatingIntentApi(roundId: string, cardId: string, o
   return request<{ cleared: boolean }>(
     `/freestyle/rounds/${encodeURIComponent(roundId)}/rating-intents/${encodeURIComponent(cardId)}?operation_id=${encodeURIComponent(operationId)}`,
     { method: 'DELETE', persistence: false },
+  )
+}
+
+export interface FreestyleRoundQuizHistoryWrongItem {
+  question: PalaceQuizQuestion
+  palace_id: number | null
+  palace_title: string
+  selected_answer_text: string
+}
+
+export interface FreestyleRoundQuizHistoryItem {
+  round_id: string
+  status: string
+  settled_at: string
+  palace_titles: string[]
+  main_total: number
+  main_answered: number
+  wrong_items: FreestyleRoundQuizHistoryWrongItem[]
+}
+
+export function getFreestyleRoundQuizHistoryApi(limit = 30, workspace = 'primary') {
+  const params = new URLSearchParams({
+    limit: String(Math.max(1, Math.min(60, Math.round(limit)))),
+    workspace,
+  })
+  return request<{ items: FreestyleRoundQuizHistoryItem[] }>(
+    `/freestyle/rounds/history?${params.toString()}`,
   )
 }

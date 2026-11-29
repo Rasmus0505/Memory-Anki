@@ -54,6 +54,12 @@ export function AiWorkspacePage({ activeTab }: { activeTab?: Exclude<AiTab, 'blo
             workspace.setProviderDrafts((current) => ({ ...current, [providerKey]: draft }))
           }
           onProviderSave={workspace.handleProviderSave}
+          discoveredModels={workspace.discoveredModels}
+          discoveryErrors={workspace.discoveryErrors}
+          onDiscoverModels={workspace.handleDiscoverModels}
+          onRegisterDiscoveredModel={workspace.handleRegisterDiscoveredModel}
+          onCreateProvider={workspace.handleCreateProvider}
+          onDeleteProvider={workspace.handleDeleteProvider}
           onProviderTest={workspace.handleProviderTest}
           onClearAllApiKeys={workspace.handleClearAllApiKeys}
           onJumpToObservability={workspace.jumpToObservability}
@@ -62,6 +68,9 @@ export function AiWorkspacePage({ activeTab }: { activeTab?: Exclude<AiTab, 'blo
 
       {selectedTab === 'models' ? (
         <AiWorkspaceModelsTab
+          providers={workspace.providers}
+          modelEditorOpen={workspace.modelEditorOpen}
+          onModelEditorOpenChange={workspace.setModelEditorOpen}
           modelSearch={workspace.modelSearch}
           modelProviderFilter={workspace.modelProviderFilter}
           modelTypeFilter={workspace.modelTypeFilter}
@@ -92,6 +101,7 @@ export function AiWorkspacePage({ activeTab }: { activeTab?: Exclude<AiTab, 'blo
         <div className="space-y-6">
           <AiSceneMergeOverview modelScenes={workspace.scenes} />
           <AiWorkspaceScenesTab
+           providers={workspace.providers}
           categories={workspace.categories}
           currentCategory={workspace.currentCategory}
           currentCategoryKey={workspace.currentCategoryKey}

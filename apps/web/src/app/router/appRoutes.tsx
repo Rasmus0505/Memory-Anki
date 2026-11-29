@@ -79,7 +79,7 @@ function RouteNotFound({ pathname }: { pathname: string }) {
 
 export function resolveStartupRedirectTarget(lastWorkspacePath: string | null) {
   const pathname = lastWorkspacePath?.split(/[?#]/, 1)[0]
-  return pathname && pathname !== '/' ? lastWorkspacePath : '/freestyle'
+  return pathname && pathname !== '/' ? lastWorkspacePath : '/freestyle/quiz'
 }
 
 function StartupRedirect() {

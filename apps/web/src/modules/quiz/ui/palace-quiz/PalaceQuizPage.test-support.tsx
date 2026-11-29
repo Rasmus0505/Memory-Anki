@@ -101,31 +101,35 @@ vi.mock('@/modules/settings/domain/ai-runtime-entity', () => ({
   }),
 }))
 
-vi.mock('@/modules/quiz/domain/quiz-entity/api', () => ({
-  getPalaceQuizQuestionsApi: (...args: unknown[]) => getPalaceQuizQuestionsApiMock(...args),
-  getPalaceQuizQuestionsByIdsApi: (...args: unknown[]) => getPalaceQuizQuestionsByIdsApiMock(...args),
-  createPalaceQuizQuestionApi: vi.fn(),
-  batchCreateChapterQuizQuestionsApi: (...args: unknown[]) =>
-    batchCreateChapterQuizQuestionsApiMock(...args),
-  batchCreatePalaceQuizQuestionsApi: (...args: unknown[]) =>
-    batchCreatePalaceQuizQuestionsApiMock(...args),
-  batchDeletePalaceQuizQuestionsApi: (...args: unknown[]) =>
-    batchDeletePalaceQuizQuestionsApiMock(...args),
-  updatePalaceQuizQuestionApi: vi.fn(),
-  deletePalaceQuizQuestionApi: (...args: unknown[]) => deletePalaceQuizQuestionApiMock(...args),
-  recordPalaceQuizChoiceAttemptApi: (...args: unknown[]) =>
-    recordPalaceQuizChoiceAttemptApiMock(...args),
-  setPalaceQuizQuestionMarkedApi: (...args: unknown[]) =>
-    setPalaceQuizQuestionMarkedApiMock(...args),
-  resetPalaceQuizQuestionAttemptsApi: (...args: unknown[]) =>
-    resetPalaceQuizQuestionAttemptsApiMock(...args),
-  listQuestionNodeBindingsApi: (...args: unknown[]) =>
-    listQuestionNodeBindingsApiMock(...args),
-  listPalaceQuizNodeBindingsApi: vi.fn(async () => ({ items: [] })),
-  listPalaceUnitPassStatesApi: vi.fn(async () => ({ items: [] })),
-  requestPalaceShortAnswerFeedbackApi: (...args: unknown[]) =>
-    requestPalaceShortAnswerFeedbackApiMock(...args),
-}))
+vi.mock('@/modules/quiz/domain/quiz-entity/api', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/modules/quiz/domain/quiz-entity/api')>()
+  return {
+    ...actual,
+    getPalaceQuizQuestionsApi: (...args: unknown[]) => getPalaceQuizQuestionsApiMock(...args),
+    getPalaceQuizQuestionsByIdsApi: (...args: unknown[]) => getPalaceQuizQuestionsByIdsApiMock(...args),
+    createPalaceQuizQuestionApi: vi.fn(),
+    batchCreateChapterQuizQuestionsApi: (...args: unknown[]) =>
+      batchCreateChapterQuizQuestionsApiMock(...args),
+    batchCreatePalaceQuizQuestionsApi: (...args: unknown[]) =>
+      batchCreatePalaceQuizQuestionsApiMock(...args),
+    batchDeletePalaceQuizQuestionsApi: (...args: unknown[]) =>
+      batchDeletePalaceQuizQuestionsApiMock(...args),
+    updatePalaceQuizQuestionApi: vi.fn(),
+    deletePalaceQuizQuestionApi: (...args: unknown[]) => deletePalaceQuizQuestionApiMock(...args),
+    recordPalaceQuizChoiceAttemptApi: (...args: unknown[]) =>
+      recordPalaceQuizChoiceAttemptApiMock(...args),
+    setPalaceQuizQuestionMarkedApi: (...args: unknown[]) =>
+      setPalaceQuizQuestionMarkedApiMock(...args),
+    resetPalaceQuizQuestionAttemptsApi: (...args: unknown[]) =>
+      resetPalaceQuizQuestionAttemptsApiMock(...args),
+    listQuestionNodeBindingsApi: (...args: unknown[]) =>
+      listQuestionNodeBindingsApiMock(...args),
+    listPalaceQuizNodeBindingsApi: vi.fn(async () => ({ items: [] })),
+    listPalaceUnitPassStatesApi: vi.fn(async () => ({ items: [] })),
+    requestPalaceShortAnswerFeedbackApi: (...args: unknown[]) =>
+      requestPalaceShortAnswerFeedbackApiMock(...args),
+  }
+})
 
 vi.mock('@/modules/content/domain/knowledge-entity/api', () => ({
   getSubjectsApi: (...args: unknown[]) => getSubjectsApiMock(...args),

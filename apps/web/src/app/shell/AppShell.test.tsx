@@ -252,11 +252,12 @@ describe('AppShell', () => {
 
     const mobileNav = screen.getByRole('navigation', { name: '移动端主导航' })
     expect(mobileNav.className).toContain('md:hidden')
-    // Four study destinations plus 更多 keep the phone targets comfortably tappable.
-    expect(mobileNav.querySelectorAll('a')).toHaveLength(4)
+    // Five study destinations plus 更多 fit the phone tab bar.
+    expect(mobileNav.querySelectorAll('a')).toHaveLength(5)
     expect(mobileNav.querySelector('a[href="/dashboard"]')?.textContent).toBe('进度')
     expect(mobileNav.querySelector('a[href="/palaces"]')?.className).toContain('bg-primary')
     expect(mobileNav.querySelector('a[href="/freestyle"]')).toBeTruthy()
+    expect(mobileNav.querySelector('a[href="/freestyle/quiz"]')?.textContent).toBe('随心做题')
     expect(mobileNav.querySelector('a[href="/freestyle-2"]')).toBeNull()
     expect(mobileNav.querySelector('a[href="/english/listening"]')).toBeTruthy()
     expect(mobileNav.querySelector('a[href="/progress"]')).toBeNull()

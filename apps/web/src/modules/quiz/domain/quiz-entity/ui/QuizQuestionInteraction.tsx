@@ -1,9 +1,19 @@
-import { useCallback, useLayoutEffect, useRef } from 'react'
+import { useCallback, useLayoutEffect, useRef, type ComponentType } from 'react'
 import type { PalaceQuizQuestion, PalaceQuizQuestionDraft } from '@/shared/api/contracts'
-import { Badge } from '@/shared/components/ui/badge'
 import { Button } from '@/shared/components/ui/button'
 import { Input } from '@/shared/components/ui/input'
+import { Badge } from '@/shared/components/ui/badge'
 import { cn } from '@/shared/lib/utils'
+import {
+  ClozeChoiceJellyBlock,
+  StatementSetJellyBlock,
+} from '@/modules/quiz/domain/quiz-entity/ui/QuizJellyAdvancedTypes'
+import {
+  CategorizationJellyBlock,
+  MatchingJellyBlock,
+  OrderingJellyBlock,
+  type JellyBlockProps,
+} from '@/modules/quiz/domain/quiz-entity/ui/QuizJellyStructuredTypes'
 import {
   canSwitchQuizAnswerMode,
   isQuizChoiceAttemptClosed,
@@ -30,19 +40,6 @@ function normalizeText(value: string) {
 function answerMatches(input: string, answer: string, aliases: string[] = []) {
   const normalizedInput = normalizeText(input)
   return [answer, ...aliases].some((candidate) => normalizeText(candidate) === normalizedInput)
-}
-function moveItem(ids: string[], index: number, direction: -1 | 1) {
-  const next = [...ids]
-  const targetIndex = index + direction
-  if (targetIndex < 0 || targetIndex >= next.length) return next
-  const [item] = next.splice(index, 1)
-  next.splice(targetIndex, 0, item)
-  return next
-}
-function buildInitialOrderingIds(question: PalaceQuizQuestion | PalaceQuizQuestionDraft) {
-  const ids = (question.answer_payload.items || []).map((item) => item.id)
-  if (ids.length <= 2) return [...ids].reverse()
-  return [ids[1], ids[0], ...ids.slice(2)]
 }
 function renderResolvedFeedback(correct: boolean | undefined, analysis: string, compact: boolean) {
   if (correct === undefined) return null
@@ -304,10 +301,11 @@ export function QuizQuestionInteraction({
     return (
       <div className="space-y-3">
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-          {[true, false].map((value) => (
+          {[true, false].map((value, index) => (
             <button
               key={String(value)}
               type="button"
+              data-quiz-option-index={index}
               disabled={resolved}
               onClick={(event) => {
                 const correct = value === correctAnswer
@@ -413,290 +411,25 @@ export function QuizQuestionInteraction({
     )
   }
 
-  if (question.question_type === 'matching') {
-    const pairs = question.answer_payload.pairs || []
-    const selectedLeftId = currentState.selectedLeftId || null
-    const matchingPairs = currentState.matchingPairs || {}
-    const rightItems = [...pairs].reverse()
-    return (
-      <div className="space-y-4">
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-          <div className="space-y-2">
-            {pairs.map((pair) => (
-              <button
-                key={pair.left_id}
-                type="button"
-                onClick={() => onStateChange((current) => ({ ...current, selectedLeftId: pair.left_id }))}
-                className={cn(
-                  'w-full rounded-lg border px-3 py-3 text-left',
-                  selectedLeftId === pair.left_id && 'border-info/50 bg-info/5',
-                  matchingPairs[pair.left_id] && 'bg-muted',
-                  currentState.resolved &&
-                    matchingPairs[pair.left_id] === pair.right_id &&
-                    'border-success/30 bg-success/5',
-                  currentState.resolved &&
-                    matchingPairs[pair.left_id] !== pair.right_id &&
-                    'border-destructive/30 bg-destructive/5',
-                )}
-              >
-                {pair.left}
-              </button>
-            ))}
-          </div>
-          <div className="space-y-2">
-            {rightItems.map((pair) => (
-              <button
-                key={pair.right_id}
-                type="button"
-                onClick={() => {
-                  if (!selectedLeftId || currentState.resolved) return
-                  onStateChange((current) => ({
-                    ...current,
-                    matchingPairs: {
-                      ...(current.matchingPairs || {}),
-                      [selectedLeftId]: pair.right_id,
-                    },
-                    selectedLeftId: null,
-                  }))
-                }}
-                className={cn(
-                  'w-full rounded-lg border px-3 py-3 text-left hover:bg-muted',
-                  Object.values(matchingPairs).includes(pair.right_id) && 'border-info/20 bg-info/5',
-                )}
-              >
-                {pair.right}
-              </button>
-            ))}
-          </div>
-        </div>
-        <Button
-          type="button"
-          onClick={(event) => {
-            const correct = pairs.every(
-              (pair) => (matchingPairs[pair.left_id] || null) === pair.right_id,
-            )
-            onStateChange((current) => ({
-              ...current,
-              resolved: true,
-              correct,
-            }))
-            showDuration(event.currentTarget, answerFeedback(correct, 'above'))
-          }}
-        >
-          提交连线
-        </Button>
-        {renderResolvedFeedback(currentState.resolved ? currentState.correct : undefined, question.analysis, compact)}
-      </div>
-    )
+  const JELLY_BLOCK_BY_TYPE: Record<string, ComponentType<JellyBlockProps>> = {
+    matching: MatchingJellyBlock,
+    ordering: OrderingJellyBlock,
+    categorization: CategorizationJellyBlock,
+    statement_set: StatementSetJellyBlock,
+    cloze_choice: ClozeChoiceJellyBlock,
   }
-
-  if (question.question_type === 'ordering') {
-    const items = question.answer_payload.items || []
-    const orderIds = currentState.orderingIds || buildInitialOrderingIds(question)
-    const itemById = Object.fromEntries(items.map((item) => [item.id, item]))
+  const JellyBlock = JELLY_BLOCK_BY_TYPE[question.question_type]
+  if (JellyBlock) {
     return (
-      <div className="space-y-3">
-        {orderIds.map((id, index) => (
-          <div
-            key={id}
-            draggable={!currentState.resolved}
-            onDragStart={(event) => event.dataTransfer.setData('text/plain', id)}
-            onDragOver={(event) => event.preventDefault()}
-            onDrop={(event) => {
-              const draggedId = event.dataTransfer.getData('text/plain')
-              const fromIndex = orderIds.indexOf(draggedId)
-              if (fromIndex < 0 || currentState.resolved) return
-              const next = [...orderIds]
-              next.splice(fromIndex, 1)
-              next.splice(index, 0, draggedId)
-              onStateChange((current) => ({ ...current, orderingIds: next }))
-            }}
-            className="flex items-center justify-between gap-3 rounded-lg border border-border/70 px-4 py-3"
-          >
-            <span>
-              <span className="mr-2 text-muted-foreground">{index + 1}.</span>
-              {itemById[id]?.text || id}
-            </span>
-            <span className="flex gap-1">
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                disabled={currentState.resolved}
-                onClick={() =>
-                  onStateChange((current) => ({
-                    ...current,
-                    orderingIds: moveItem(orderIds, index, -1),
-                  }))
-                }
-              >
-                上移
-              </Button>
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                disabled={currentState.resolved}
-                onClick={() =>
-                  onStateChange((current) => ({
-                    ...current,
-                    orderingIds: moveItem(orderIds, index, 1),
-                  }))
-                }
-              >
-                下移
-              </Button>
-            </span>
-          </div>
-        ))}
-        <Button
-          type="button"
-          onClick={(event) => {
-            const correct =
-              JSON.stringify(orderIds) ===
-              JSON.stringify(question.answer_payload.correct_order_ids || [])
-            onStateChange((current) => ({
-              ...current,
-              resolved: true,
-              correct,
-            }))
-            showDuration(event.currentTarget, answerFeedback(correct, 'above'))
-          }}
-        >
-          提交排序
-        </Button>
-        {currentState.resolved ? (
-          <div className="rounded-lg border border-border/70 bg-muted/40 px-4 py-3 text-sm">
-            正确顺序：
-            {(question.answer_payload.correct_order_ids || [])
-              .map((id) => itemById[id]?.text || id)
-              .join(' → ')}
-          </div>
-        ) : null}
-        {renderResolvedFeedback(currentState.resolved ? currentState.correct : undefined, question.analysis, compact)}
-      </div>
-    )
-  }
-
-  if (question.question_type === 'categorization') {
-    const categories = question.answer_payload.categories || []
-    const items = question.answer_payload.items || []
-    const assignments = currentState.categorizationAssignments || {}
-    const selectedItemId = currentState.selectedCategorizationItemId || null
-    return (
-      <div className="space-y-4">
-        <div className="flex flex-wrap gap-2 rounded-lg border border-border/70 bg-muted/30 p-3">
-          {items.map((item) => (
-            <button
-              key={item.id}
-              type="button"
-              draggable={!currentState.resolved}
-              onDragStart={(event) => event.dataTransfer.setData('text/plain', item.id)}
-              onClick={() =>
-                onStateChange((current) => ({
-                  ...current,
-                  selectedCategorizationItemId: item.id,
-                }))
-              }
-              className={cn(
-                'rounded-full border px-3 py-1.5 text-sm',
-                selectedItemId === item.id && 'border-info/50 bg-info/5',
-                assignments[item.id] && 'bg-muted',
-                currentState.resolved &&
-                  assignments[item.id] !== item.category_id &&
-                  'border-destructive/30 bg-destructive/5 text-destructive',
-              )}
-            >
-              {item.text}
-            </button>
-          ))}
-        </div>
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-          {categories.map((category) => (
-            <div
-              key={category.id}
-              onDragOver={(event) => event.preventDefault()}
-              onDrop={(event) => {
-                const itemId = event.dataTransfer.getData('text/plain')
-                if (!itemId || currentState.resolved) return
-                onStateChange((current) => ({
-                  ...current,
-                  categorizationAssignments: {
-                    ...(current.categorizationAssignments || {}),
-                    [itemId]: category.id,
-                  },
-                }))
-              }}
-              className="min-h-28 rounded-lg border border-border/70 p-3"
-            >
-              <button
-                type="button"
-                className="mb-2 w-full rounded-xl bg-primary px-3 py-2 text-sm font-semibold text-primary-foreground"
-                onClick={() => {
-                  if (!selectedItemId || currentState.resolved) return
-                  onStateChange((current) => ({
-                    ...current,
-                    categorizationAssignments: {
-                      ...(current.categorizationAssignments || {}),
-                      [selectedItemId]: category.id,
-                    },
-                    selectedCategorizationItemId: null,
-                  }))
-                }}
-              >
-                {category.name}
-              </button>
-              <div className="flex flex-wrap gap-2">
-                {items
-                  .filter((item) => assignments[item.id] === category.id)
-                  .map((item) => (
-                    <Badge
-                      key={item.id}
-                      variant={
-                        currentState.resolved && item.category_id !== category.id
-                          ? 'destructive'
-                          : 'outline'
-                      }
-                    >
-                      {item.text}
-                    </Badge>
-                  ))}
-              </div>
-            </div>
-          ))}
-        </div>
-        <Button
-          type="button"
-          onClick={(event) => {
-            const correct = items.every(
-              (item) => assignments[item.id] === item.category_id,
-            )
-            onStateChange((current) => ({
-              ...current,
-              resolved: true,
-              correct,
-            }))
-            showDuration(event.currentTarget, answerFeedback(correct, 'above'))
-          }}
-        >
-          提交归类
-        </Button>
-        {currentState.resolved ? (
-          <div className="rounded-lg border border-border/70 bg-muted/40 px-4 py-3 text-sm">
-            正确归类：
-            {items
-              .map(
-                (item) =>
-                  `${item.text} → ${
-                    categories.find((category) => category.id === item.category_id)?.name ||
-                    item.category_id
-                  }`,
-              )
-              .join('；')}
-          </div>
-        ) : null}
-        {renderResolvedFeedback(currentState.resolved ? currentState.correct : undefined, question.analysis, compact)}
-      </div>
+      <JellyBlock
+        question={question}
+        currentState={currentState}
+        compact={compact}
+        onStateChange={onStateChange}
+        showDuration={showDuration}
+        answerFeedback={answerFeedback}
+        renderResolvedFeedback={renderResolvedFeedback}
+      />
     )
   }
 

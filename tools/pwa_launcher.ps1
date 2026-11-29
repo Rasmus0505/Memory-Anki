@@ -1,6 +1,6 @@
 param(
   [Parameter(Position = 0)]
-  [ValidateSet("Start", "Stop", "Update", "ConfigureServe", "InstallAutostart", "UninstallAutostart")]
+  [ValidateSet("Start", "Stop", "Update", "OpenWeb", "ConfigureServe", "InstallAutostart", "UninstallAutostart")]
   [string]$Action = "Start",
 
   [switch]$Hidden,
@@ -128,6 +128,10 @@ try {
     }
     "Update" {
       Invoke-PwaServer -ServerArgs @("--prepare")
+      exit $script:PwaServerExitCode
+    }
+    "OpenWeb" {
+      Invoke-PwaServer -ServerArgs @("--open-web")
       exit $script:PwaServerExitCode
     }
     "ConfigureServe" {

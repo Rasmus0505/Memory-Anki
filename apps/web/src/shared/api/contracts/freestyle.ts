@@ -221,6 +221,8 @@ export interface FreestyleFeedConfig {
   overlay_type_palace_nesting: FreestyleOverlayTypePalaceNesting
   /** Blank-score display. Default lowest_reviewed. Not a queue-construction field. */
   overlay_rating_inherit: FreestyleOverlayRatingInherit
+  /** Toolbar 做题 overlay: include collected external AI remediation questions. Default false. */
+  overlay_include_ai_questions: boolean
 }
 
 export * from './freestyle-cards'

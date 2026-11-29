@@ -1,3 +1,4 @@
+import { useAiProviderActions } from "./useAiProviderActions";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { toast } from "@/shared/feedback/toast";
@@ -18,6 +19,7 @@ import type {
 import {
   createOrUpdateAiModelApi,
   deleteAiModelApi,
+  type DiscoveredAiModel,
   getAiModelImpactApi,
   getAiModelScenariosApi,
   testAiModelApi,
@@ -73,6 +75,7 @@ export function useAiWorkspaceController() {
   const [modelCapabilityFilter, setModelCapabilityFilter] =
     useState<AiWorkspaceModelCapabilityFilter>("all");
   const [newModelType, setNewModelType] = useState<AiModelType>("llm");
+  const [modelEditorOpen, setModelEditorOpen] = useState(false);
   const [modelDraft, setModelDraft] = useState<ModelDraft>(buildEmptyModelDraft("llm"));
   const [currentCategoryKey, setCurrentCategoryKey] = useState<AiModelType>("llm");
   const [sceneSearch, setSceneSearch] = useState("");
@@ -158,7 +161,7 @@ export function useAiWorkspaceController() {
       Object.fromEntries(
         (response.providers ?? []).map((item) => [
           item.key,
-          { baseUrl: item.base_url, apiKeyInput: "", clearApiKey: false },
+          { label: item.label, protocol: item.protocol ?? "openai", baseUrl: item.base_url, apiKeyInput: "", clearApiKey: false },
         ]),
       ),
     );
@@ -220,8 +223,8 @@ export function useAiWorkspaceController() {
         (provider, index, items) =>
           items.findIndex(
             (item) =>
-              item.api_key_config_key === provider.api_key_config_key &&
-              item.base_url_config_key === provider.base_url_config_key,
+              item.key === provider.key || (!item.is_custom && !provider.is_custom && item.api_key_config_key === provider.api_key_config_key &&
+              item.base_url_config_key === provider.base_url_config_key),
           ) === index,
       ),
     [providers],
@@ -320,36 +323,16 @@ export function useAiWorkspaceController() {
     void loadLogs(nextFilters);
   };
 
-  const handleProviderSave = async (providerKey: string) => {
-    setSavingKeys((current) => ({ ...current, [`provider:${providerKey}`]: true }));
-    try {
-      const draft = providerDrafts[providerKey];
-      const provider = configurableProviders.find((item) => item.key === providerKey);
-      if (!draft || !provider) return;
-      if (
-        draft.clearApiKey &&
-        !(await appConfirm(
-          `确定清空 ${provider.label} 的 API Key 吗？保存后该 Provider 会立即停止工作。`,
-          { title: "清空 Provider 密钥", confirmText: "保存并清空", tone: "danger" },
-        ))
-      ) {
-        return;
-      }
-      const providerPayload: Record<string, string> = { base_url: draft.baseUrl.trim() };
-      if (draft.clearApiKey) providerPayload.api_key = "";
-      else if (draft.apiKeyInput.trim()) providerPayload.api_key = draft.apiKeyInput.trim();
-      hydrateState(
-        await updateAiModelScenariosApi({
-          provider_updates: { [providerKey]: providerPayload },
-        }),
-      );
-      toast.success(`${provider.label} 配置已更新`);
-    } catch (err) {
-      toast.error(err instanceof Error ? err.message : "保存 Provider 配置失败。");
-    } finally {
-      setSavingKeys((current) => ({ ...current, [`provider:${providerKey}`]: false }));
-    }
+  const handleRegisterDiscoveredModel = (provider: AiProviderSettings, model: DiscoveredAiModel) => {
+    setNewModelType("llm");
+    setModelDraft({ ...buildEmptyModelDraft("llm"), provider: provider.key, key: `${provider.key}::${model.id}`, apiModel: model.id, displayName: model.display_name || model.id });
+    setModelEditorOpen(true);
+    setWorkspaceTab("models");
   };
+
+  const { discoveredModels, discoveryErrors, handleDiscoverModels, handleProviderSave, handleCreateProvider, handleDeleteProvider } = useAiProviderActions({
+    providerDrafts, configurableProviders, setSavingKeys, hydrateState,
+  });
 
   const handleClearAllApiKeys = async () => {
     const configuredCount = configurableProviders.filter((provider) => provider.has_api_key).length;
@@ -396,6 +379,7 @@ export function useAiWorkspaceController() {
       hydrateState(
         await createOrUpdateAiModelApi({
           key: modelDraft.key.trim(),
+          api_model: modelDraft.apiModel?.trim() || undefined,
           display_name: modelDraft.displayName.trim() || modelDraft.key.trim(),
           provider: modelDraft.provider,
           model_type: newModelType,
@@ -697,6 +681,7 @@ export function useAiWorkspaceController() {
     logDetailOpen,
     logDetailLoading,
     logDetail,
+    providers,
     configurableProviders,
     filteredProviders,
     filteredModels,
@@ -730,7 +715,15 @@ export function useAiWorkspaceController() {
     jumpToObservability,
     loadSettings,
     loadLogs,
+    modelEditorOpen,
+    setModelEditorOpen,
+    discoveredModels,
+    discoveryErrors,
+    handleDiscoverModels,
+    handleRegisterDiscoveredModel,
     handleProviderSave,
+    handleCreateProvider,
+    handleDeleteProvider,
     handleClearAllApiKeys,
     handleProviderTest,
     handleCreateModel,

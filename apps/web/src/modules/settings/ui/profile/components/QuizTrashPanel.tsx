@@ -5,6 +5,7 @@ import { composeMenu, menuItem } from '@/shared/ui/row-context-menu/compose'
 import {
   PreviewQuestionAnswerSummary,
   QuizQuestionStem,
+  QuizStemText,
   getQuestionTypeLabel,
   getQuizTrashApi,
   permanentDeletePalaceQuizQuestionApi,
@@ -152,7 +153,7 @@ export function QuizTrashPanel() {
                 >
                   <div className="flex flex-wrap items-start justify-between gap-3">
                     <div className="min-w-0 flex-1">
-                      <div className="line-clamp-2 font-medium">{item.stem}</div>
+                      <div className="line-clamp-2 font-medium"><QuizStemText stem={item.stem} /></div>
                       <div className="mt-1 flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
                         <Badge variant="outline">{getQuestionTypeLabel(item.question_type)}</Badge>
                         <span>{item.palace_title || '章节题'}</span>

@@ -1,8 +1,8 @@
 {
   "name": "Memory Anki",
   "short_name": "Memory Anki",
-  "description": "完整桌面端学习入口，默认进入随心模式。",
-  "start_url": "/freestyle",
+  "description": "完整桌面端学习入口，默认进入随心做题。",
+  "start_url": "/freestyle/quiz",
   "scope": "/",
   "display": "standalone",
   "background_color": "#f8f9fb",

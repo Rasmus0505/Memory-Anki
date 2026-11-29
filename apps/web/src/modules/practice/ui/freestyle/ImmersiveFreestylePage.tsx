@@ -1007,10 +1007,15 @@ export default function ImmersiveFreestylePage({
     if (next.show) setNewUnitsBannerVisible(true)
   }, [newUnitsBannerTracker, pendingNewUnits, roundIdForBanner])
 
+  const ratingCards = useMemo(
+    () => cards.filter((card) => !excludedPlanIds.has(card.id)),
+    [cards, excludedPlanIds],
+  )
+
   const pageDialogs = (
     <FreestylePageDialogs
       quizOnly={quizOnly}
-      ratingCards={cards}
+      ratingCards={ratingCards}
       onSyncRatings={syncQuizRatings}
       queueState={queueState}
       roundPlan={roundPlan}
@@ -1029,6 +1034,11 @@ export default function ImmersiveFreestylePage({
       slot={slot}
       onSetConfigAndPersist={setConfigAndPersist}
       onRoundSync={adoptRoundVersion}
+      onSettleAndStartNextRound={settleAndGoOn}
+      onOpenPalaceRangeConfig={() => {
+        setConfigIntent('replan')
+        setConfigOpen(true)
+      }}
       historyOpen={historyOpen}
       onHistoryOpenChange={setHistoryOpen}
       currentCard={currentCard}
@@ -1048,7 +1058,26 @@ export default function ImmersiveFreestylePage({
               </div>
             )} />
           ) : !queueState.roundId ? (
-            <EmptyState title="还没有随心轮次" action={configureAction} />
+            <>
+              <EmptyState
+                title="还没有随心轮次"
+                action={(
+                  <div className="flex flex-wrap justify-center gap-2">
+                    <Button
+                      type="button"
+                      onClick={() => {
+                        setConfigIntent('replan')
+                        setConfigOpen(true)
+                      }}
+                    >
+                      调整宫殿与章节范围
+                    </Button>
+                    {configureAction}
+                  </div>
+                )}
+              />
+              {pageDialogs}
+            </>
           ) : pageDialogs}
         </div>
       </TooltipProvider>

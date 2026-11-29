@@ -211,7 +211,7 @@ class _Hang:
 
 platform._wmi = _Hang()
 import memory_anki
-assert platform._wmi is None
+assert not isinstance(platform._wmi, _Hang)
 import sqlalchemy
 print(platform.machine())
 """
@@ -249,7 +249,7 @@ class _Hang:
 
 platform._wmi = _Hang()
 import pwa_server
-assert platform._wmi is None
+assert not isinstance(platform._wmi, _Hang)
 print("ok")
 """
     env = os.environ.copy()
@@ -467,14 +467,28 @@ def test_desktop_reuses_healthy_service():
     start_backend.assert_not_called()
 
 
-def test_desktop_waits_for_text_before_opening_the_window():
+def test_desktop_triggers_background_text_warmup_by_default():
+    with (
+        patch.object(pwa_server, "service_lock", return_value=nullcontext()),
+        patch.object(pwa_server, "_shared_service_healthy", return_value=True),
+        patch.object(pwa_server, "_pwa_dist_ready", return_value=True),
+        patch.object(pwa_server, "_prepare_study_text_library_background") as prepare_bg,
+        patch.object(pwa_server, "_prepare_study_text_library") as prepare_sync,
+    ):
+        assert pwa_server.restart_for_desktop() == 0
+
+    prepare_bg.assert_called_once_with()
+    prepare_sync.assert_not_called()
+
+
+def test_desktop_can_still_wait_for_text_when_requested():
     with (
         patch.object(pwa_server, "service_lock", return_value=nullcontext()),
         patch.object(pwa_server, "_shared_service_healthy", return_value=True),
         patch.object(pwa_server, "_pwa_dist_ready", return_value=True),
         patch.object(pwa_server, "_prepare_study_text_library", return_value=True) as prepare_text,
     ):
-        assert pwa_server.restart_for_desktop() == 0
+        assert pwa_server.restart_for_desktop(wait_for_text=True) == 0
 
     prepare_text.assert_called_once_with()
 
@@ -814,19 +828,33 @@ def test_all_batch_entrypoints_use_diagnostic_runner():
         assert "run_with_diagnostics.ps1" in path.read_text(encoding="utf-8"), path
 
 
-def test_start_entrypoints_prepare_before_launching():
+def test_start_entrypoints_fast_default_and_explicit_update():
     launcher = (ROOT / "start-all.bat").read_text(encoding="utf-8-sig")
 
-    # Double-click defaults to both: shared update, then PWA + Desktop.
+    # Double-click defaults to fast browser app window + shared service launch; --update rebuilds first.
+    assert 'pwa_launcher.ps1" OpenWeb' in launcher
     assert 'pwa_launcher.ps1" Update' in launcher
-    assert 'pwa_launcher.ps1" Start' in launcher
     assert 'desktop_launcher.ps1" -ChildSta Start' in launcher
+    assert "--update" in launcher
+    assert "--desktop" in launcher
     assert "choice" not in launcher.lower()
     assert "Select mode" not in launcher
-    assert launcher.index('pwa_launcher.ps1" Update') < launcher.index('pwa_launcher.ps1" Start')
-    assert launcher.index('pwa_launcher.ps1" Update') < launcher.index('desktop_launcher.ps1" -ChildSta Start')
-    assert launcher.index('pwa_launcher.ps1" Start') < launcher.index('desktop_launcher.ps1" -ChildSta Start')
     assert not (ROOT / "update.bat").exists()
+
+
+def test_open_web_app_launches_standalone_browser_window():
+    with (
+        patch.object(pwa_server, "restart_for_desktop", return_value=0) as ensure_service,
+        patch.object(pwa_server, "_ensure_shared_tray") as ensure_tray,
+        patch.object(pwa_server, "_find_app_window_browser", return_value=r"C:\Browser\chrome.exe"),
+        patch.object(pwa_server.dev_server, "hidden_console_kwargs", return_value={}),
+        patch.object(pwa_server.subprocess, "Popen") as popen,
+    ):
+        assert pwa_server.open_web_app("http://127.0.0.1:8012/") == 0
+
+    ensure_service.assert_called_once_with(wait_for_text=False)
+    ensure_tray.assert_called_once_with()
+    assert popen.call_args.args[0] == [r"C:\Browser\chrome.exe", "--app=http://127.0.0.1:8012/"]
 
 def test_diagnostic_runner_writes_fixed_ai_debug_artifacts():
     runner = (TOOLS_DIR / "run_with_diagnostics.ps1").read_text(encoding="utf-8")
@@ -868,8 +896,6 @@ def test_manual_batch_start_keeps_launcher_console_visible():
     launcher = (TOOLS_DIR / "pwa_launcher.ps1").read_text(encoding="utf-8")
 
     assert "-WindowStyle Hidden" not in batch
-    # PWA is detached so Desktop can continue in the same console.
-    assert batch.lower().count('start "memory anki pwa"') == 1
     assert "pwa_launcher.ps1" in batch
     assert "desktop_launcher.ps1" in batch
     assert 'MEMORY_ANKI_VISIBLE_BACKEND = "1"' in launcher

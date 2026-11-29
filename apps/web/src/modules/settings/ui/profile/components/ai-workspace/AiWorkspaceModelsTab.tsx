@@ -1,8 +1,8 @@
-import { useState } from "react";
 import { Eye, Pencil, Play, Plus, Save, Search, Trash2 } from "lucide-react";
 import type {
   AiModelCatalogItem,
   AiModelType,
+  AiProviderSettings,
   AiProviderKey,
 } from "@/shared/api/contracts";
 import { Badge } from "@/shared/components/ui/badge";
@@ -22,7 +22,6 @@ import {
   MODEL_TYPE_HINTS,
   buildEmptyModelDraft,
   MODEL_TYPE_OPTIONS,
-  PROVIDER_SELECT_OPTIONS,
   formatDateTime,
   renderModelCapabilityBadges,
   type AiWorkspaceModelCapabilityFilter,
@@ -32,6 +31,9 @@ import {
 } from "@/modules/settings/ui/profile/model/ai-workspace";
 
 export function AiWorkspaceModelsTab({
+  providers,
+  modelEditorOpen,
+  onModelEditorOpenChange,
   modelSearch,
   modelProviderFilter,
   modelTypeFilter,
@@ -53,6 +55,9 @@ export function AiWorkspaceModelsTab({
   onOpenImpact,
   onJumpToObservability,
 }: {
+  providers: AiProviderSettings[];
+  modelEditorOpen: boolean;
+  onModelEditorOpenChange: (open: boolean) => void;
   modelSearch: string;
   modelProviderFilter: AiWorkspaceProviderFilter;
   modelTypeFilter: "all" | AiModelType;
@@ -81,18 +86,18 @@ export function AiWorkspaceModelsTab({
     status?: string;
   }) => void;
 }) {
-  const [modelEditorOpen, setModelEditorOpen] = useState(false);
 
   const openNewModel = () => {
     onNewModelTypeChange("llm");
-    onModelDraftChange(buildEmptyModelDraft("llm"));
-    setModelEditorOpen(true);
+    onModelDraftChange({ ...buildEmptyModelDraft("llm"), provider: providers[0]?.key ?? "" });
+    onModelEditorOpenChange(true);
   };
 
   const openModelEdit = (model: AiModelCatalogItem) => {
     onNewModelTypeChange(model.model_type);
     onModelDraftChange({
       key: model.key,
+      apiModel: model.api_model ?? model.key,
       displayName: model.display_name,
       provider: model.provider,
       hasVision: model.has_vision,
@@ -103,7 +108,7 @@ export function AiWorkspaceModelsTab({
       outputPrice: model.output_price_per_million?.toString() ?? "",
       cachedInputPrice: model.cached_input_price_per_million?.toString() ?? "",
     });
-    setModelEditorOpen(true);
+    onModelEditorOpenChange(true);
   };
 
   return (
@@ -129,7 +134,7 @@ export function AiWorkspaceModelsTab({
             className="flex h-10 rounded-md border border-input bg-background px-3 py-2 text-sm"
           >
             <option value="all">全部 Provider</option>
-            {PROVIDER_SELECT_OPTIONS.map((item) => (
+            {providers.map((item) => (
               <option key={item.key} value={item.key}>
                 {item.label}
               </option>
@@ -190,14 +195,14 @@ export function AiWorkspaceModelsTab({
         </CardContent>
       </Card>
 
-      <Dialog open={modelEditorOpen} onOpenChange={setModelEditorOpen}>
+      <Dialog open={modelEditorOpen} onOpenChange={onModelEditorOpenChange}>
         <DialogContent className="max-w-3xl">
           <DialogHeader>
             <DialogTitle>{modelDraft.key ? "编辑模型目录" : "新增模型"}</DialogTitle>
             <DialogDescription>
               模型 key 相同时会覆盖目录元数据，不会修改场景绑定。
             </DialogDescription>
-            <DialogClose onClick={() => setModelEditorOpen(false)} />
+            <DialogClose onClick={() => onModelEditorOpenChange(false)} />
           </DialogHeader>
           <div className="space-y-4">
             <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
@@ -205,9 +210,10 @@ export function AiWorkspaceModelsTab({
                 {MODEL_TYPE_OPTIONS.map((item) => <option key={item.key} value={item.key}>{item.label}</option>)}
               </select>
               <select value={modelDraft.provider} onChange={(event) => onModelDraftChange({ ...modelDraft, provider: event.target.value as AiProviderKey })} className="flex h-10 rounded-md border border-input bg-background px-3 py-2 text-sm">
-                {PROVIDER_SELECT_OPTIONS.map((item) => <option key={item.key} value={item.key}>{item.label}</option>)}
+                {providers.map((item) => <option key={item.key} value={item.key}>{item.label}</option>)}
               </select>
-              <Input value={modelDraft.key} onChange={(event) => onModelDraftChange({ ...modelDraft, key: event.target.value })} placeholder="模型 key" />
+              <Input value={modelDraft.key} onChange={(event) => onModelDraftChange({ ...modelDraft, key: event.target.value })} aria-label="本地模型 ID" placeholder="本地模型 ID" />
+              <Input aria-label="上游模型 ID" value={modelDraft.apiModel ?? ""} onChange={(event) => onModelDraftChange({ ...modelDraft, apiModel: event.target.value })} placeholder="上游模型 ID（默认与本地相同）" />
               <Input value={modelDraft.displayName} onChange={(event) => onModelDraftChange({ ...modelDraft, displayName: event.target.value })} placeholder="显示名称（可选）" />
             </div>
             <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-4">
@@ -228,7 +234,7 @@ export function AiWorkspaceModelsTab({
             <div className="text-sm text-muted-foreground">{MODEL_TYPE_HINTS[newModelType]}</div>
           </div>
           <DialogFooter>
-            <Button type="button" variant="outline" onClick={() => setModelEditorOpen(false)}>取消</Button>
+            <Button type="button" variant="outline" onClick={() => onModelEditorOpenChange(false)}>取消</Button>
             <Button type="button" onClick={() => void onCreateModel()} disabled={Boolean(savingKeys["model:create"])}>
               <Save className="mr-2 size-4" />
               {savingKeys["model:create"] ? "保存中..." : "保存模型目录"}

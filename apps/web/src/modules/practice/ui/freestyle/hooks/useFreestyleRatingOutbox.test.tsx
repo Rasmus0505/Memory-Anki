@@ -153,6 +153,56 @@ describe('useFreestyleRatingOutbox', () => {
     expect(mocks.rateFreestyleRoundUnitApi).toHaveBeenCalledTimes(2)
   })
 
+  it('syncs multiple quiz ratings strictly sequentially without calling loadSessionWithTimeout', async () => {
+    const { view } = setup()
+    let active = 0
+    let maxActive = 0
+    mocks.rateFreestyleRoundUnitApi.mockImplementation(async (_roundId: string, payload: { card_id: string; rating: number; operation_id: string }) => {
+      active += 1
+      maxActive = Math.max(maxActive, active)
+      await new Promise((resolve) => setTimeout(resolve, 15))
+      active -= 1
+      return ack(payload.card_id, payload.rating, payload.operation_id)
+    })
+    const progress: Array<[number, number]> = []
+    await act(async () => {
+      await view.result.current.syncRatings(
+        [{ cardId: 'a', rating: 3 }, { cardId: 'b', rating: 2 }, { cardId: 'c', rating: 1 }],
+        { onProgress: (done, total) => progress.push([done, total]) },
+      )
+    })
+    expect(maxActive).toBe(1)
+    expect(mocks.loadSessionWithTimeout).not.toHaveBeenCalled()
+    expect(mocks.rateFreestyleRoundUnitApi).toHaveBeenCalledTimes(3)
+    expect(progress).toEqual([[0, 3], [1, 3], [2, 3], [3, 3]])
+  })
+
+  it('continues syncing remaining units if one unit fails and reports partial progress', async () => {
+    resetFreestyleRatingSavesForTests({ autoRetry: { maxAttempts: 1 } })
+    const { view } = setup()
+    const called: string[] = []
+    mocks.rateFreestyleRoundUnitApi.mockImplementation(async (_roundId: string, payload: { card_id: string; rating: number; operation_id: string }) => {
+      called.push(payload.card_id)
+      if (payload.card_id === 'b') throw new Error('unit b failed')
+      return ack(payload.card_id, payload.rating, payload.operation_id)
+    })
+    let caught = ''
+    await act(async () => {
+      try {
+        await view.result.current.syncRatings([
+          { cardId: 'a', rating: 3 },
+          { cardId: 'b', rating: 1 },
+          { cardId: 'c', rating: 2 },
+        ])
+      } catch (err) {
+        caught = err instanceof Error ? err.message : String(err)
+      }
+    })
+    expect(caught).toContain('已同步 2/3 个单元，1 个未保存')
+    // Cards a and c both landed despite b failing.
+    expect(called).toEqual(['a', 'b', 'c'])
+  })
+
   it('rejects a removed quiz rating target without writing any unit', async () => {
     const { view } = setup()
     await expect(view.result.current.syncRatings([{ cardId: 'gone', rating: 3 }])).rejects.toThrow('本轮复习单元已变化')

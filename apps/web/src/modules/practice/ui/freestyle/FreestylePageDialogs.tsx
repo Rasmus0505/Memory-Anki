@@ -30,6 +30,8 @@ export function FreestylePageDialogs({
   slot,
   onSetConfigAndPersist,
   onRoundSync,
+  onSettleAndStartNextRound,
+  onOpenPalaceRangeConfig,
   historyOpen,
   onHistoryOpenChange,
   currentCard,
@@ -58,13 +60,15 @@ export function FreestylePageDialogs({
   slot: FreestyleWorkspaceId | PalaceReviewWorkspaceId
   onSetConfigAndPersist: ImmersiveQueue['setConfigAndPersist']
   onRoundSync: ScopeQuizProps['onRoundSync']
+  onSettleAndStartNextRound?: () => void
+  onOpenPalaceRangeConfig?: () => void
   historyOpen: boolean
   onHistoryOpenChange: HistoryProps['onOpenChange']
   currentCard: HistoryProps['currentCard']
 }) {
   return (
     <>
-      {!quizOnly && <FreestyleRoundConfigDialog
+      <FreestyleRoundConfigDialog
         open={configOpen}
         config={config}
         mode={configIntent}
@@ -73,7 +77,7 @@ export function FreestylePageDialogs({
         scopeLocked={reviewPalaceId != null}
         settlementCount={settlementCount}
         onSettleCompleted={onSettleCompleted}
-      />}
+      />
       <FreestyleScopeQuizDialog
         open={scopeQuizOpen}
         presentation={quizOnly ? 'page' : 'dialog'}
@@ -86,6 +90,8 @@ export function FreestylePageDialogs({
         storedConfig={readFreestyleFeedConfig(slot)}
         setupDone={Boolean(readFreestyleFeedConfig(slot).overlay_quiz_setup_done)}
         roundReviewPalaceCount={overlayRoundReviewPalaceIds(roundPlan).length}
+        onSettleAndStartNextRound={onSettleAndStartNextRound}
+        onOpenPalaceRangeConfig={onOpenPalaceRangeConfig}
         onConfirmSetup={({
           quizScope,
           overlayQuestionRange,
@@ -93,6 +99,7 @@ export function FreestylePageDialogs({
           overlayTypeOrder,
           overlayTypePalaceNesting,
           overlayRatingInherit,
+          overlayIncludeAiQuestions,
         }) => {
           onSetConfigAndPersist((current) => ({
             ...current,
@@ -103,6 +110,7 @@ export function FreestylePageDialogs({
             overlay_type_order: overlayTypeOrder,
             overlay_type_palace_nesting: overlayTypePalaceNesting,
             overlay_rating_inherit: overlayRatingInherit,
+            overlay_include_ai_questions: overlayIncludeAiQuestions,
             streams: {
               ...current.streams,
               quiz: {

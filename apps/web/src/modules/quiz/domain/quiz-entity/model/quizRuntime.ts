@@ -13,6 +13,9 @@ export interface QuizRuntimeState {
   orderingIds?: string[]
   categorizationAssignments?: Record<string, string>
   selectedCategorizationItemId?: string | null
+  statementAnswers?: Record<string, boolean>
+  clozeChoices?: Record<string, string>
+  activeClozeBlankId?: string | null
   shortAnswerText?: string
   shortAnswerSubmitted?: boolean
   shortAnswerFeedback?: PalaceShortAnswerFeedback | null

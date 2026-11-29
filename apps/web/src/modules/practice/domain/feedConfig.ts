@@ -168,6 +168,7 @@ export const DEFAULT_FREESTYLE_FEED_CONFIG: FreestyleFeedConfig = {
   overlay_type_order: 'interleave',
   overlay_type_palace_nesting: 'palace_then_type',
   overlay_rating_inherit: 'lowest_reviewed',
+  overlay_include_ai_questions: false,
 }
 
 function asBoolean(value: unknown, fallback: boolean) {
@@ -207,6 +208,8 @@ function asQuestionType(value: unknown): FreestyleQuestionTypeFilter {
     'matching',
     'ordering',
     'categorization',
+    'statement_set',
+    'cloze_choice',
     'short_answer',
   ]
   return allowed.includes(value as FreestyleQuestionTypeFilter)
@@ -709,6 +712,7 @@ export function sanitizeFreestyleFeedConfig(value: unknown): FreestyleFeedConfig
     overlay_type_order: asOverlayTypeOrder(raw.overlay_type_order),
     overlay_type_palace_nesting: asOverlayTypePalaceNesting(raw.overlay_type_palace_nesting),
     overlay_rating_inherit: asOverlayRatingInherit(raw.overlay_rating_inherit),
+    overlay_include_ai_questions: asBoolean(raw.overlay_include_ai_questions, false),
   }
 }
 

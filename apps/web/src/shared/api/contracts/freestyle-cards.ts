@@ -228,6 +228,8 @@ export interface FreestyleOverlayQuizState {
   question_palace_ids?: Record<string, number>
   /** Unfiltered 客观/主观 counts for the current round palace set. */
   kind_counts?: Record<FreestyleOverlayQuestionKind, number>
+  /** Count of collected external AI remediation questions in the active scope. */
+  ai_question_count?: number
   /** Per-palace scope report. See `FreestyleOverlayScopePalaces`. */
   scope_palaces?: FreestyleOverlayScopePalaces
   /**

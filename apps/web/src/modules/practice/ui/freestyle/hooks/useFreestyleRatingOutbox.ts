@@ -21,6 +21,11 @@ import { SUPERSEDED_RATING_TOAST_COPY } from '@/modules/practice/ui/freestyle/mo
 import { recordSessionRecorderUiAction } from '@/shared/debug/session-recorder'
 
 export const RATING_NOT_SAVED_COPY = '这一次没有保存成功'
+const BATCH_SYNC_TIMEOUT_MS = 10_000
+
+export interface SyncRatingsOptions {
+  onProgress?: (done: number, total: number) => void
+}
 
 export interface BackgroundRatingResult {
   /** Sent to the outbox (保存中 until acknowledged). */
@@ -183,39 +188,131 @@ export function useFreestyleRatingOutbox(input: {
     return result
   }, [])
 
-  const syncRatings = useCallback((items: readonly { cardId: string; rating: 1 | 2 | 3 }[]): Promise<void> => {
-    const roundId = latest.current.roundId
-    const store = freestyleRatingSaves()
+  const syncQueueRef = useRef<Promise<void>>(Promise.resolve())
+
+  const syncRatings = useCallback((
+    items: readonly { cardId: string; rating: 1 | 2 | 3 }[],
+    options?: SyncRatingsOptions,
+  ): Promise<void> => {
+    const initial = latest.current
+    const roundId = initial.roundId
     const selected = [...new Map(items.map((item) => [item.cardId, item])).values()]
-    if (!roundId || selected.some(({ cardId }) => latest.current.excludedIds.has(cardId)
-      || !latest.current.cards.some((card) => card.id === cardId && isMindMapBranchCard(card)))) {
+    if (!roundId || selected.some(({ cardId }) => {
+      if (initial.excludedIds.has(cardId)) return true
+      const card = initial.cards.find((candidate) => candidate.id === cardId)
+      return !card || !isMindMapBranchCard(card) || !card.unit_id || card.unit_revision == null
+    })) {
       return Promise.reject(new Error('本轮复习单元已变化，请重新预览。'))
     }
-    return new Promise((resolve, reject) => {
-      let submitted = false
-      const operations = new Map<string, string>()
-      const check = () => {
-        if (!submitted) return
-        const entries = selected.map((item) => ({ item, entry: store.getEntry(roundId, item.cardId) }))
-        const failed = entries.find(({ item, entry }) => !entry || entry.status === 'failed'
-          || entry.operationId !== operations.get(item.cardId))
-        if (failed) {
-          unsubscribe()
-          reject(new Error(failed.entry?.detail || '部分评分未保存，请重试；已保存的单元不会重复评分。'))
-        } else if (entries.every(({ item, entry }) => entry?.status === 'saved' && entry.ackedRating === item.rating)) {
-          unsubscribe()
-          resolve()
-        }
-      }
-      const unsubscribe = store.subscribe(check)
+    if (selected.length === 0) return Promise.resolve()
+
+    const runBatch = async () => {
+      const store = freestyleRatingSaves()
+      const failures: string[] = []
+      let done = 0
+      options?.onProgress?.(0, selected.length)
+
+      // 逐个串行同步：后端同一时间只保留一个活跃随心单元会话，且 SQLite 单写者；
+      // 并发提交多个单元会互相废弃会话、排队超时。
       for (const item of selected) {
-        rateCards([item.cardId], item.rating)
-        operations.set(item.cardId, store.getEntry(roundId, item.cardId)?.operationId ?? '')
+        const current = latest.current
+        if (current.roundId !== roundId) {
+          throw new Error('本轮复习单元已变化，请重新预览。')
+        }
+        const card = current.cards.find((candidate) => candidate.id === item.cardId)
+        if (
+          !card
+          || !isMindMapBranchCard(card)
+          || !card.unit_id
+          || card.unit_revision == null
+          || current.excludedIds.has(item.cardId)
+        ) {
+          failures.push('本轮复习单元已变化')
+          done += 1
+          options?.onProgress?.(done, selected.length)
+          continue
+        }
+
+        const existing = store.getEntry(roundId, item.cardId)
+        const alreadySaved = (existing?.status === 'saved' && existing.ackedRating === item.rating)
+          || (!existing && current.encounters[item.cardId]?.selectedRating === item.rating)
+        if (alreadySaved) {
+          done += 1
+          options?.onProgress?.(done, selected.length)
+          continue
+        }
+
+        const encounter = current.ensureUnitEncounter(card.id, card.unit_revision, true)
+        // 随心回合评分接口允许空 study_session_id，由服务端在同一写入事务内直接开启并评分，
+        // 避免逐个先拉整张思维导图会话导致批量同步缓慢与会话互抢。
+        const target: RatingTarget = {
+          encounterId: encounter.encounterId,
+          unitId: card.unit_id,
+          sessionId: encounter.status === 'open' && encounter.sessionId ? encounter.sessionId : '',
+          unitRevision: encounter.unitRevision,
+        }
+
+        const errorDetail = await new Promise<string | null>((resolve) => {
+          let settled = false
+          let operationId = ''
+          let subscribed = false
+          const finish = (detail: string | null) => {
+            if (settled) return
+            settled = true
+            unsubscribe()
+            resolve(detail)
+          }
+          const check = () => {
+            if (!subscribed) return
+            if (latest.current.roundId !== roundId) {
+              finish('本轮复习单元已变化，请重新预览。')
+              return
+            }
+            const entry = store.getEntry(roundId, item.cardId)
+            if (!entry || entry.operationId !== operationId) {
+              finish(entry?.detail || '评分已被更新的操作覆盖')
+            } else if (entry.status === 'failed') {
+              finish(entry.detail || '评分未保存')
+            } else if (entry.status === 'saved') {
+              finish(entry.ackedRating === item.rating ? null : (entry.detail || '评分已被清除或改写'))
+            }
+          }
+          const unsubscribe = store.subscribe(check)
+          const submitted = store.submit({
+            roundId,
+            cardId: item.cardId,
+            occurrenceId: card.occurrence_kind === 'retry' ? card.id : '',
+            rating: item.rating,
+            planVersion: current.planVersion,
+            target,
+            prepare: null,
+            closeAfterAck: item.cardId !== current.viewingCardId,
+            suppressAutoAdvance: true,
+            timeoutMs: BATCH_SYNC_TIMEOUT_MS,
+          })
+          operationId = submitted.operationId
+          subscribed = true
+          check()
+        })
+
+        if (errorDetail) failures.push(errorDetail)
+        done += 1
+        options?.onProgress?.(done, selected.length)
       }
-      submitted = true
-      check()
-    })
-  }, [rateCards])
+
+      if (failures.length > 0) {
+        const succeeded = selected.length - failures.length
+        const message = failures.length === 1 && selected.length === 1
+          ? failures[0]
+          : `已同步 ${succeeded}/${selected.length} 个单元，${failures.length} 个未保存（${failures[0]}）；可重试，已保存的不会重复评分。`
+        throw new Error(message)
+      }
+    }
+
+    const next = syncQueueRef.current.then(runBatch, runBatch)
+    syncQueueRef.current = next.catch(() => undefined)
+    return next
+  }, [])
 
   const retryUnsaved = useCallback(() => freestyleRatingSaves().retryFailed(latest.current.roundId), [])
 

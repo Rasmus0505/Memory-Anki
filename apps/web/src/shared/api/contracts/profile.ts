@@ -112,13 +112,14 @@ export interface AiPromptSceneVersion {
   activated_at?: string | null
 }
 export interface AiRuntimeOptions {
+  protocol?: 'openai' | 'gemini'
   model?: string
   thinking_enabled?: boolean | null
   prompt_override?: string | null
   prompt_options?: AiPromptRunSelection | null
 }
 export type AiScenarioRuntimeOptionsMap = Record<string, AiRuntimeOptions>
-export type AiProviderKey = 'dashscope' | 'qwen' | 'zhipu' | 'siliconflow' | 'deepseek'
+export type AiProviderKey = string
 export type AiModelType = 'llm' | 'vl' | 'translation' | 'asr'
 
 export interface ResolvedAiRuntimeMeta {
@@ -136,6 +137,8 @@ export interface ResolvedAiRuntimeMeta {
 }
 
 export interface AiModelCatalogItem {
+  protocol?: 'openai' | 'gemini'
+  api_model?: string
   key: string
   label: string
   display_name: string
@@ -160,6 +163,8 @@ export interface AiModelCatalogItem {
   last_status?: string | null
 }
 export interface AiProviderSettings {
+  is_custom?: boolean
+  protocol?: 'openai' | 'gemini'
   key: AiProviderKey
   label: string
   api_key_masked: string
@@ -317,8 +322,13 @@ export interface FullImportResponse {
   table_counts?: Record<string, number>
   restored_attachments?: number
 }
+export interface FreestyleQuizRatingSettings {
+  auto_sync?: boolean
+  strict?: boolean
+}
 export interface ClientPreferences {
   freestyle_wrong_priority?: boolean | null
+  freestyle_quiz_rating_settings?: FreestyleQuizRatingSettings | null
   memory_anki_shortcuts: Record<string, unknown> | null
   review_feedback_settings: Record<string, unknown> | null
   english_practice_settings: Record<string, unknown> | null

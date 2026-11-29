@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import {
   canSwitchQuizAnswerMode,
   DEFAULT_QUIZ_ANSWER_MODE_SETTINGS,
+  getQuizChoiceShortcutOptionCount,
   isQuizChoiceAttemptClosed,
   isQuizChoiceShortcutActive,
   isQuizSubjectivePresentation,
@@ -27,15 +28,24 @@ describe('quizAnswerMode', () => {
     expect(isQuizSubjectivePresentation('short_answer', 'choice')).toBe(true)
   })
 
-  it('disables choice shortcuts in subjective mode', () => {
+  it('enables choice shortcuts for choice, true_false, and statement_set but disables in subjective mode', () => {
     expect(isQuizChoiceShortcutActive('multiple_choice', 'choice')).toBe(true)
     expect(isQuizChoiceShortcutActive('multiple_choice', 'subjective')).toBe(false)
+    expect(isQuizChoiceShortcutActive('true_false', 'choice')).toBe(true)
+    expect(isQuizChoiceShortcutActive('true_false', 'subjective')).toBe(true)
+    expect(isQuizChoiceShortcutActive('statement_set', 'choice')).toBe(true)
     expect(isQuizChoiceShortcutActive('short_answer', 'choice')).toBe(false)
+    expect(getQuizChoiceShortcutOptionCount({ question_type: 'true_false' })).toBe(2)
+    expect(getQuizChoiceShortcutOptionCount({ question_type: 'statement_set' })).toBe(2)
+    expect(getQuizChoiceShortcutOptionCount({ question_type: 'multiple_choice', options: [1, 2, 3, 4] })).toBe(4)
   })
 
-  it('keeps the choice attempt open after a subjective submit', () => {
+  it('keeps the choice attempt open after a subjective submit and closes on true_false/statement_set', () => {
     expect(isQuizChoiceAttemptClosed({ resolved: true, shortAnswerSubmitted: true })).toBe(false)
     expect(isQuizChoiceAttemptClosed({ resolved: true, selectedOptionId: 'B' })).toBe(true)
+    expect(isQuizChoiceAttemptClosed({ trueFalseAnswer: true })).toBe(true)
+    expect(isQuizChoiceAttemptClosed({ resolved: false, statementAnswers: { s1: true } })).toBe(false)
+    expect(isQuizChoiceAttemptClosed({ resolved: true, statementAnswers: { s1: true } })).toBe(true)
     expect(isQuizChoiceAttemptClosed(undefined)).toBe(false)
   })
 

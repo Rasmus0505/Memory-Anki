@@ -45,6 +45,7 @@ const QUESTION_SOURCE_LABELS: Record<string, string> = {
   text_files: '文本生成',
   mindmap_review: '脑图复习生成',
   ai_chapter_generated: 'AI生成',
+  external_ai_remediation: '外部 AI 补漏',
 }
 
 const QUESTION_TYPE_LABELS = {
@@ -55,6 +56,8 @@ const QUESTION_TYPE_LABELS = {
   matching: '连线题',
   ordering: '排序题',
   categorization: '归类题',
+  statement_set: '连判组',
+  cloze_choice: '词卡填空',
 } satisfies Record<PalaceQuizQuestionType, string>
 
 export function readInitialTab(searchParams: URLSearchParams): PalaceQuizTabKey {

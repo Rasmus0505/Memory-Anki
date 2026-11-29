@@ -4,7 +4,8 @@ import { Badge } from '@/shared/components/ui/badge'
 import { Button } from '@/shared/components/ui/button'
 import { Card, CardContent } from '@/shared/components/ui/card'
 import type { PalaceSegmentSummary, PalaceQuizQuestion } from '@/shared/api/contracts'
-import type { PalaceQuizScopeKey } from '@/modules/quiz/ui/palace-quiz/model/palaceQuizPage'
+import { QuizStemText } from '@/modules/quiz/domain/quiz-entity'
+import { getQuestionTypeLabel, type PalaceQuizScopeKey } from '@/modules/quiz/ui/palace-quiz/model/palaceQuizPage'
 
 function filterQuestionText(question: PalaceQuizQuestion, keyword: string): boolean {
   return [question.stem, question.analysis, question.source_meta?.extra_prompt]
@@ -120,8 +121,8 @@ export function PalaceQuizPracticePanel({
             {visibleQuestions.map((question) => (
               <li key={question.id} className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border/70 bg-card/90 px-4 py-3">
                 <Button type="button" variant="ghost" className="min-h-10 grow justify-start whitespace-normal text-left" onClick={() => onStartPractice(question.id)}>
-                  <span className="mr-2 text-xs text-muted-foreground">{question.question_type === 'multiple_choice' ? '选择题' : question.question_type === 'short_answer' ? '简答题' : '题目'}</span>
-                  {question.stem}
+                  <span className="mr-2 text-xs text-muted-foreground">{getQuestionTypeLabel(question.question_type)}</span>
+                  <QuizStemText stem={question.stem} />
                 </Button>
                 <Button type="button" size="sm" variant="outline" onClick={() => onViewKnowledge(question)}>
                   查看知识点

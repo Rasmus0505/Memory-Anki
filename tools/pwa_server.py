@@ -65,7 +65,7 @@ disable_hanging_windows_wmi()
 WEB_DIR = REPO_ROOT / "apps" / "web"
 WEB_DIST = WEB_DIR / "dist"
 LOGS_DIR = REPO_ROOT / "logs"
-PWA_URL = f"http://{dev_server.BACKEND_HOST}:{dev_server.BACKEND_PORT}/freestyle"
+PWA_URL = f"http://{dev_server.BACKEND_HOST}:{dev_server.BACKEND_PORT}/freestyle/quiz"
 PWA_PROCESS_MARKER = "MEMORY_ANKI_PWA_SERVER"
 PWA_PID_FILE = LOGS_DIR / "pwa-server.pid"
 PWA_LOCK_FILE = LOGS_DIR / "pwa-service.lock"
@@ -751,7 +751,8 @@ def _prepare_runtime() -> bool:
         if db_path is not None:
             print(f"[i] Database={db_path} ({'exists' if db_path.exists() else 'missing'})")
         dev_server.ensure_backend_runtime_prepared(env=local_env)
-        dev_server.ensure_backend_migrations_applied(env=local_env)
+        if not _database_at_alembic_head():
+            dev_server.ensure_backend_migrations_applied(env=local_env)
     except Exception as exc:
         print(f"[!] Runtime database preparation failed: {exc}")
         return False
@@ -863,9 +864,28 @@ class _DetachedProcess:
         return None
 
 
+MAX_BACKEND_LOG_BYTES = 5 * 1024 * 1024
+
+
+def _trim_oversized_log(log_path: Path) -> None:
+    """Keep pwa-api.log from growing without bound across launches."""
+    try:
+        if log_path.exists() and log_path.stat().st_size > MAX_BACKEND_LOG_BYTES:
+            prev_path = log_path.with_suffix(".prev.log")
+            try:
+                if prev_path.exists():
+                    prev_path.unlink()
+                log_path.replace(prev_path)
+            except OSError:
+                log_path.write_bytes(b"")
+    except OSError:
+        pass
+
+
 def _start_backend() -> subprocess.Popen | _DetachedProcess:
     LOGS_DIR.mkdir(parents=True, exist_ok=True)
     log_path = LOGS_DIR / "pwa-api.log"
+    _trim_oversized_log(log_path)
     _append_log_separator(log_path, "PWA backend")
     print("[i] Starting shared Memory Anki service")
     cmd = [
@@ -997,6 +1017,23 @@ def _prepare_study_text_library() -> bool:
     elapsed = time.perf_counter() - started
     print(f"[ok] 宫殿和题目文字已准备好 ({elapsed:.1f}s)", flush=True)
     return True
+
+
+def _prepare_study_text_library_background() -> None:
+    """Trigger daily backup check and study-text warmup without blocking window open."""
+    if os.environ.get("PYTEST_CURRENT_TEST"):
+        return
+    try:
+        subprocess.Popen(
+            [sys.executable, str(Path(__file__).resolve()), "--warmup"],
+            cwd=str(REPO_ROOT),
+            stdin=subprocess.DEVNULL,
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+            **dev_server.hidden_process_kwargs(),
+        )
+    except OSError as exc:
+        print(f"[i] 后台预热未能启动，不影响使用：{exc}", flush=True)
 
 
 def _pwa_is_ready() -> bool:
@@ -1180,16 +1217,18 @@ def stop() -> int:
         return 0 if _stop_service_unlocked() else 1
 
 
-def restart_for_desktop() -> int:
-    """Ensure shared service is ready for desktop.
-    """
+def restart_for_desktop(*, wait_for_text: bool = False) -> int:
+    """Ensure shared service is ready for desktop."""
     with service_lock():
         can_reuse = _shared_service_healthy()
         if can_reuse:
             if not _pwa_dist_ready() and not _run_frontend_build():
                 return 1
             print("[ok] Reusing running Memory Anki service for desktop")
-            _prepare_study_text_library()
+            if wait_for_text:
+                _prepare_study_text_library()
+            else:
+                _prepare_study_text_library_background()
             return 0
 
         if not _stop_service_unlocked():
@@ -1204,7 +1243,10 @@ def restart_for_desktop() -> int:
             dev_server.kill_process_tree(process.pid)
             return 1
         print("[ok] Shared Memory Anki service is ready")
-        _prepare_study_text_library()
+        if wait_for_text:
+            _prepare_study_text_library()
+        else:
+            _prepare_study_text_library_background()
         return 0
 
 
@@ -1263,10 +1305,93 @@ def prepare(*, build: bool = True) -> int:
         return 0
 
 
+def _find_app_window_browser() -> str | None:
+    """Return Chrome or Edge executable path for standalone --app window mode."""
+    if os.name != "nt":
+        for name in ("google-chrome", "chromium", "microsoft-edge"):
+            found = shutil.which(name)
+            if found:
+                return found
+        return None
+    candidates = [
+        Path(os.environ.get("ProgramFiles", "")) / "Google" / "Chrome" / "Application" / "chrome.exe",
+        Path(os.environ.get("ProgramFiles(x86)", "")) / "Google" / "Chrome" / "Application" / "chrome.exe",
+        Path(os.environ.get("LOCALAPPDATA", "")) / "Google" / "Chrome" / "Application" / "chrome.exe",
+        Path(os.environ.get("ProgramFiles(x86)", "")) / "Microsoft" / "Edge" / "Application" / "msedge.exe",
+        Path(os.environ.get("ProgramFiles", "")) / "Microsoft" / "Edge" / "Application" / "msedge.exe",
+    ]
+    for candidate in candidates:
+        if candidate.is_file():
+            return str(candidate)
+    return None
+
+
+def _ensure_shared_tray() -> None:
+    if os.name != "nt" or os.environ.get("PYTEST_CURRENT_TEST"):
+        return
+    tray_script = REPO_ROOT / "tools" / "pwa_tray.ps1"
+    if not tray_script.is_file():
+        return
+    try:
+        subprocess.Popen(
+            [
+                "powershell.exe",
+                "-NoProfile",
+                "-STA",
+                "-ExecutionPolicy",
+                "Bypass",
+                "-WindowStyle",
+                "Hidden",
+                "-File",
+                str(tray_script),
+                "-AttachOnly",
+            ],
+            cwd=str(REPO_ROOT),
+            stdin=subprocess.DEVNULL,
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+            **dev_server.hidden_process_kwargs(),
+        )
+    except OSError:
+        pass
+
+
+def open_web_app(url: str | None = None) -> int:
+    """Ensure the shared backend service is ready and open Memory Anki in a browser app window."""
+    if restart_for_desktop(wait_for_text=False) != 0:
+        return 1
+    _ensure_shared_tray()
+    target_url = url or f"http://{dev_server.BACKEND_HOST}:{dev_server.BACKEND_PORT}/"
+    browser = _find_app_window_browser()
+    if browser:
+        print(f"[i] Opening Memory Anki window: {target_url}", flush=True)
+        subprocess.Popen(
+            [browser, f"--app={target_url}"],
+            cwd=str(REPO_ROOT),
+            stdin=subprocess.DEVNULL,
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+            **dev_server.hidden_console_kwargs(),
+        )
+        return 0
+    print(f"[i] Opening Memory Anki in default browser: {target_url}", flush=True)
+    if os.name == "nt":
+        os.startfile(target_url)  # type: ignore[attr-defined]
+    else:
+        import webbrowser
+
+        webbrowser.open(target_url)
+    return 0
+
+
 def main() -> int:
     args = set(sys.argv[1:])
     if "--stop" in args:
         return stop()
+    if "--warmup" in args:
+        return 0 if _prepare_study_text_library() else 1
+    if "--open-web" in args:
+        return open_web_app()
     if "--prepare" in args:
         return prepare(build="--no-build" not in args)
     return start(

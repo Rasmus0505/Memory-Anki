@@ -1,0 +1,562 @@
+import { useState, type ReactNode } from 'react'
+import { Check, X } from 'lucide-react'
+import type { PalaceQuizQuestion, PalaceQuizQuestionDraft } from '@/shared/api/contracts'
+import { Button } from '@/shared/components/ui/button'
+import { dispatchGlobalFeedback } from '@/shared/feedback/globalFeedbackModel'
+import { triggerHaptic } from '@/shared/feedback/haptics'
+import { cn } from '@/shared/lib/utils'
+import type { AnswerDurationBubbleOptions } from './answerDurationBubble'
+import type { QuizRuntimeState } from '../model/quizRuntime'
+
+const CIRCLED_NUMS = ['①', '②', '③', '④', '⑤', '⑥', '⑦', '⑧']
+
+export interface JellyBlockProps {
+  question: PalaceQuizQuestion | PalaceQuizQuestionDraft
+  currentState: QuizRuntimeState
+  compact: boolean
+  onStateChange: (updater: (current: QuizRuntimeState) => QuizRuntimeState) => void
+  showDuration: (anchor: Element | null, options?: AnswerDurationBubbleOptions) => void
+  answerFeedback: (
+    correct: boolean,
+    placement: NonNullable<AnswerDurationBubbleOptions['placement']>,
+  ) => { correct: boolean; placement: NonNullable<AnswerDurationBubbleOptions['placement']> }
+  renderResolvedFeedback: (correct: boolean | undefined, analysis: string, compact: boolean) => ReactNode
+}
+
+function moveItem(ids: string[], index: number, direction: -1 | 1) {
+  const next = [...ids]
+  const targetIndex = index + direction
+  if (targetIndex < 0 || targetIndex >= next.length) return next
+  const [item] = next.splice(index, 1)
+  next.splice(targetIndex, 0, item)
+  return next
+}
+
+function buildInitialOrderingIds(question: PalaceQuizQuestion | PalaceQuizQuestionDraft) {
+  const ids = (question.answer_payload.items || []).map((item) => item.id)
+  if (ids.length <= 2) return [...ids].reverse()
+  return [ids[1], ids[0], ...ids.slice(2)]
+}
+
+export function MatchingJellyBlock({
+  question,
+  currentState,
+  compact,
+  onStateChange,
+  showDuration,
+  answerFeedback,
+  renderResolvedFeedback,
+}: JellyBlockProps) {
+  const pairs = question.answer_payload.pairs || []
+  const selectedLeftId = currentState.selectedLeftId || null
+  const matchingPairs = currentState.matchingPairs || {}
+  const rightItems = [...pairs].reverse()
+  const pairIndexByLeft = new Map(pairs.map((p, idx) => [p.left_id, idx]))
+  const pairedCount = pairs.filter((p) => Boolean(matchingPairs[p.left_id])).length
+  const leftByRight = new Map<string, string>()
+  for (const [lid, rid] of Object.entries(matchingPairs)) {
+    if (rid) leftByRight.set(rid, lid)
+  }
+
+  return (
+    <div className="space-y-3" data-quiz-question-interaction="matching">
+      <div className="flex items-center justify-between text-xs text-muted-foreground">
+        <span>先点左侧再点右侧配对</span>
+        <span className="font-mono tabular-nums">已连 {pairedCount}/{pairs.length}</span>
+      </div>
+      <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+        <div className="space-y-2">
+          {pairs.map((pair, idx) => {
+            const linkedRightId = matchingPairs[pair.left_id]
+            const isSelected = selectedLeftId === pair.left_id
+            const isRightPair = currentState.resolved && linkedRightId === pair.right_id
+            const isWrongPair = currentState.resolved && linkedRightId !== pair.right_id
+            const toneClass = linkedRightId ? `ma-pair-tone-${idx % 6}` : ''
+            return (
+              <button
+                key={pair.left_id}
+                type="button"
+                aria-label={pair.left}
+                disabled={currentState.resolved}
+                onClick={() => {
+                  triggerHaptic('tap')
+                  if (linkedRightId && !isSelected) {
+                    onStateChange((current) => {
+                      const nextPairs = { ...(current.matchingPairs || {}) }
+                      delete nextPairs[pair.left_id]
+                      return { ...current, matchingPairs: nextPairs, selectedLeftId: pair.left_id }
+                    })
+                    return
+                  }
+                  onStateChange((current) => ({
+                    ...current,
+                    selectedLeftId: isSelected ? null : pair.left_id,
+                  }))
+                }}
+                className={cn(
+                  'ma-jelly-chip flex w-full items-center justify-between gap-2 rounded-xl border px-3 py-2.5 text-left text-sm font-medium',
+                  !currentState.resolved && isSelected && 'border-primary bg-primary-soft ring-2 ring-primary/30',
+                  !currentState.resolved && !isSelected && linkedRightId && toneClass,
+                  !currentState.resolved && !isSelected && !linkedRightId && 'border-border/70 bg-background/80 hover:border-primary/40',
+                  isRightPair && 'border-success/50 bg-success-soft text-success-strong ma-jelly-pop',
+                  isWrongPair && 'border-destructive/50 bg-danger-soft text-danger-strong ma-jelly-shake',
+                )}
+              >
+                <span className="flex min-w-0 items-center gap-2">
+                  <span aria-hidden="true" className="shrink-0 font-mono text-xs opacity-80">
+                    {CIRCLED_NUMS[idx] ?? `${idx + 1}.`}
+                  </span>
+                  <span className="truncate">{pair.left}</span>
+                </span>
+                {isRightPair ? <Check className="size-4 shrink-0" /> : isWrongPair ? <X className="size-4 shrink-0" /> : null}
+              </button>
+            )
+          })}
+        </div>
+        <div className="space-y-2">
+          {rightItems.map((pair) => {
+            const ownerLeftId = leftByRight.get(pair.right_id)
+            const ownerIdx = ownerLeftId != null ? pairIndexByLeft.get(ownerLeftId) : undefined
+            const toneClass = ownerIdx != null ? `ma-pair-tone-${ownerIdx % 6}` : ''
+            const isRightPair = currentState.resolved && ownerLeftId === pair.left_id
+            const isWrongPair = currentState.resolved && ownerLeftId !== pair.left_id
+            return (
+              <button
+                key={pair.right_id}
+                type="button"
+                aria-label={pair.right}
+                disabled={currentState.resolved}
+                onClick={() => {
+                  if (currentState.resolved) return
+                  if (!selectedLeftId) {
+                    if (ownerLeftId) {
+                      triggerHaptic('tap')
+                      onStateChange((current) => {
+                        const nextPairs = { ...(current.matchingPairs || {}) }
+                        delete nextPairs[ownerLeftId]
+                        return { ...current, matchingPairs: nextPairs }
+                      })
+                    }
+                    return
+                  }
+                  triggerHaptic('select')
+                  dispatchGlobalFeedback('node_select', { label: '完成配对', audioScope: 'local' })
+                  onStateChange((current) => {
+                    const nextPairs = { ...(current.matchingPairs || {}) }
+                    for (const [k, v] of Object.entries(nextPairs)) {
+                      if (v === pair.right_id) delete nextPairs[k]
+                    }
+                    nextPairs[selectedLeftId] = pair.right_id
+                    return {
+                      ...current,
+                      matchingPairs: nextPairs,
+                      selectedLeftId: null,
+                    }
+                  })
+                }}
+                className={cn(
+                  'ma-jelly-chip flex w-full items-center justify-between gap-2 rounded-xl border px-3 py-2.5 text-left text-sm',
+                  !currentState.resolved && ownerIdx != null && `${toneClass} ma-jelly-pop`,
+                  !currentState.resolved && ownerIdx == null && 'border-border/70 bg-background/80 hover:border-primary/40',
+                  isRightPair && 'border-success/50 bg-success-soft text-success-strong',
+                  isWrongPair && 'border-destructive/50 bg-danger-soft text-danger-strong',
+                )}
+              >
+                <span className="truncate">{pair.right}</span>
+                {ownerIdx != null ? (
+                  <span aria-hidden="true" className="shrink-0 font-mono text-xs font-semibold">
+                    {CIRCLED_NUMS[ownerIdx] ?? `${ownerIdx + 1}`}
+                  </span>
+                ) : null}
+              </button>
+            )
+          })}
+        </div>
+      </div>
+
+      {!currentState.resolved ? (
+        <Button
+          type="button"
+          onClick={(event) => {
+            const correct = pairs.every((pair) => (matchingPairs[pair.left_id] || null) === pair.right_id)
+            onStateChange((current) => ({ ...current, resolved: true, correct }))
+            showDuration(event.currentTarget, answerFeedback(correct, 'above'))
+          }}
+        >
+          提交连线
+        </Button>
+      ) : !currentState.correct ? (
+        <div className="rounded-xl border border-border/70 bg-muted/40 px-3.5 py-2.5 text-xs leading-relaxed">
+          正确配对：{pairs.map((p) => `${p.left} → ${p.right}`).join('；')}
+        </div>
+      ) : null}
+      {renderResolvedFeedback(currentState.resolved ? currentState.correct : undefined, question.analysis, compact)}
+    </div>
+  )
+}
+
+export function OrderingJellyBlock({
+  question,
+  currentState,
+  compact,
+  onStateChange,
+  showDuration,
+  answerFeedback,
+  renderResolvedFeedback,
+}: JellyBlockProps) {
+  const items = question.answer_payload.items || []
+  const orderIds = currentState.orderingIds || buildInitialOrderingIds(question)
+  const itemById = Object.fromEntries(items.map((item) => [item.id, item]))
+  const correctOrder = question.answer_payload.correct_order_ids || []
+
+  return (
+    <div className="space-y-2.5" data-quiz-question-interaction="ordering">
+      {orderIds.map((id, index) => {
+        const isCorrectSlot = currentState.resolved && correctOrder[index] === id
+        const isWrongSlot = currentState.resolved && correctOrder[index] !== id
+        return (
+          <div
+            key={id}
+            draggable={!currentState.resolved}
+            onDragStart={(event) => event.dataTransfer.setData('text/plain', id)}
+            onDragOver={(event) => event.preventDefault()}
+            onDrop={(event) => {
+              const draggedId = event.dataTransfer.getData('text/plain')
+              const fromIndex = orderIds.indexOf(draggedId)
+              if (fromIndex < 0 || currentState.resolved) return
+              triggerHaptic('select')
+              const next = [...orderIds]
+              next.splice(fromIndex, 1)
+              next.splice(index, 0, draggedId)
+              onStateChange((current) => ({ ...current, orderingIds: next }))
+            }}
+            className={cn(
+              'ma-jelly-chip flex items-center justify-between gap-3 rounded-xl border px-3.5 py-2.5 text-sm',
+              !currentState.resolved && 'border-border/70 bg-background/80',
+              isCorrectSlot && 'border-success/50 bg-success-soft text-success-strong ma-jelly-pop',
+              isWrongSlot && 'border-destructive/50 bg-danger-soft text-danger-strong ma-jelly-shake',
+            )}
+          >
+            <span className="flex min-w-0 items-center gap-2">
+              <span className="inline-flex size-5 shrink-0 items-center justify-center rounded-md border border-border/70 font-mono text-xs font-semibold">
+                {index + 1}
+              </span>
+              <span className="truncate font-medium">{itemById[id]?.text || id}</span>
+            </span>
+            <span className="flex shrink-0 gap-1">
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                disabled={currentState.resolved || index === 0}
+                onClick={() => {
+                  triggerHaptic('tap')
+                  onStateChange((current) => ({
+                    ...current,
+                    orderingIds: moveItem(orderIds, index, -1),
+                  }))
+                }}
+              >
+                上移
+              </Button>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                disabled={currentState.resolved || index === orderIds.length - 1}
+                onClick={() => {
+                  triggerHaptic('tap')
+                  onStateChange((current) => ({
+                    ...current,
+                    orderingIds: moveItem(orderIds, index, 1),
+                  }))
+                }}
+              >
+                下移
+              </Button>
+            </span>
+          </div>
+        )
+      })}
+      {!currentState.resolved ? (
+        <Button
+          type="button"
+          onClick={(event) => {
+            const correct = JSON.stringify(orderIds) === JSON.stringify(correctOrder)
+            onStateChange((current) => ({ ...current, resolved: true, correct }))
+            showDuration(event.currentTarget, answerFeedback(correct, 'above'))
+          }}
+        >
+          提交排序
+        </Button>
+      ) : (
+        <div className="rounded-xl border border-border/70 bg-muted/40 px-4 py-3 text-sm">
+          正确顺序：{correctOrder.map((id) => itemById[id]?.text || id).join(' → ')}
+        </div>
+      )}
+      {renderResolvedFeedback(currentState.resolved ? currentState.correct : undefined, question.analysis, compact)}
+    </div>
+  )
+}
+
+export function CategorizationJellyBlock({
+  question,
+  currentState,
+  compact,
+  onStateChange,
+  showDuration,
+  answerFeedback,
+  renderResolvedFeedback,
+}: JellyBlockProps) {
+  const categories = question.answer_payload.categories || []
+  const items = question.answer_payload.items || []
+  const assignments = currentState.categorizationAssignments || {}
+  const selectedItemId = currentState.selectedCategorizationItemId || null
+  const unassignedItems = items.filter((item) => !assignments[item.id])
+  const [dragOverCategoryId, setDragOverCategoryId] = useState<string | null>(null)
+  const [draggingItemId, setDraggingItemId] = useState<string | null>(null)
+  const [dragOverTray, setDragOverTray] = useState(false)
+
+  const assignItemToCategory = (itemId: string, categoryId: string) => {
+    if (!itemId || currentState.resolved) return
+    triggerHaptic('select')
+    dispatchGlobalFeedback('node_select', { label: '放入分类', audioScope: 'local' })
+    onStateChange((current) => ({
+      ...current,
+      categorizationAssignments: {
+        ...(current.categorizationAssignments || {}),
+        [itemId]: categoryId,
+      },
+      selectedCategorizationItemId: null,
+    }))
+  }
+
+  const unassignItem = (itemId: string) => {
+    if (!itemId || currentState.resolved) return
+    triggerHaptic('tap')
+    onStateChange((current) => {
+      const next = { ...(current.categorizationAssignments || {}) }
+      delete next[itemId]
+      return {
+        ...current,
+        categorizationAssignments: next,
+        selectedCategorizationItemId:
+          current.selectedCategorizationItemId === itemId ? null : current.selectedCategorizationItemId,
+      }
+    })
+  }
+
+  const isDraggingAssigned = Boolean(draggingItemId && assignments[draggingItemId])
+
+  return (
+    <div className="space-y-3" data-quiz-question-interaction="categorization">
+      {!currentState.resolved && (unassignedItems.length > 0 || isDraggingAssigned) ? (
+        <div
+          onDragOver={(event) => {
+            event.preventDefault()
+            setDragOverTray(true)
+          }}
+          onDragLeave={() => setDragOverTray(false)}
+          onDrop={(event) => {
+            event.preventDefault()
+            setDragOverTray(false)
+            const droppedId = event.dataTransfer.getData('text/plain') || draggingItemId
+            setDraggingItemId(null)
+            if (droppedId) unassignItem(droppedId)
+          }}
+          className={cn(
+            'flex min-h-12 flex-wrap items-center gap-2 rounded-2xl border border-dashed p-3 transition-colors',
+            dragOverTray
+              ? 'border-primary bg-primary-soft/30'
+              : 'border-border/70 bg-muted/25',
+          )}
+        >
+          {unassignedItems.map((item) => (
+            <button
+              key={item.id}
+              type="button"
+              draggable={!currentState.resolved}
+              onDragStart={(event) => {
+                event.dataTransfer.setData('text/plain', item.id)
+                setDraggingItemId(item.id)
+              }}
+              onDragEnd={() => {
+                setDraggingItemId(null)
+                setDragOverCategoryId(null)
+                setDragOverTray(false)
+              }}
+              onClick={() => {
+                triggerHaptic('tap')
+                onStateChange((current) => ({
+                  ...current,
+                  selectedCategorizationItemId: selectedItemId === item.id ? null : item.id,
+                }))
+              }}
+              className={cn(
+                'ma-jelly-chip rounded-full border px-3 py-1.5 text-sm font-medium',
+                selectedItemId === item.id
+                  ? 'border-primary bg-primary-soft text-primary ring-2 ring-primary/30'
+                  : 'border-border/80 bg-background hover:border-primary/45',
+              )}
+            >
+              {item.text}
+            </button>
+          ))}
+          {isDraggingAssigned ? (
+            <span className="text-xs text-muted-foreground">拖回此处移出桶</span>
+          ) : null}
+        </div>
+      ) : null}
+
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+        {categories.map((category, catIdx) => {
+          const bucketItems = items.filter((item) => assignments[item.id] === category.id)
+          const isDropHot = !currentState.resolved && dragOverCategoryId === category.id
+          const canTapAssign = !currentState.resolved && selectedItemId != null && assignments[selectedItemId] !== category.id
+          return (
+            <div
+              key={category.id}
+              onDragOver={(event) => {
+                event.preventDefault()
+                if (!currentState.resolved) setDragOverCategoryId(category.id)
+              }}
+              onDragLeave={() => {
+                setDragOverCategoryId((prev) => (prev === category.id ? null : prev))
+              }}
+              onDrop={(event) => {
+                event.preventDefault()
+                setDragOverCategoryId(null)
+                const itemId = event.dataTransfer.getData('text/plain') || draggingItemId
+                setDraggingItemId(null)
+                if (itemId) assignItemToCategory(itemId, category.id)
+              }}
+              className={cn(
+                'min-h-28 rounded-2xl border p-3 transition-all',
+                isDropHot
+                  ? 'border-primary/70 bg-primary-soft/25 ring-2 ring-primary/25'
+                  : canTapAssign
+                    ? 'border-primary/40 bg-card/80'
+                    : 'border-border/65 bg-card/60',
+              )}
+            >
+              <button
+                type="button"
+                aria-label={category.name}
+                disabled={currentState.resolved}
+                className={cn(
+                  'ma-jelly-chip mb-2.5 flex w-full items-center justify-between gap-2 rounded-xl border border-border/60 bg-muted/40 px-3 py-2 text-left text-sm font-semibold text-foreground transition-colors',
+                  !currentState.resolved && 'hover:border-primary/45 hover:bg-primary-soft/25',
+                )}
+                onClick={() => {
+                  if (!selectedItemId || currentState.resolved) return
+                  assignItemToCategory(selectedItemId, category.id)
+                }}
+              >
+                <span className="flex min-w-0 items-center gap-2">
+                  <span
+                    aria-hidden="true"
+                    className={cn('size-2.5 shrink-0 rounded-full border', `ma-pair-tone-${catIdx % 6}`)}
+                  />
+                  <span className="truncate">{category.name}</span>
+                </span>
+                <span
+                  aria-hidden="true"
+                  className="shrink-0 rounded-md border border-border/60 bg-background/80 px-1.5 py-0.5 font-mono text-[11px] tabular-nums text-muted-foreground"
+                >
+                  {bucketItems.length}
+                </span>
+              </button>
+
+              <div className="flex min-h-10 flex-wrap items-start gap-2">
+                {bucketItems.length === 0 ? (
+                  <span className="px-1 py-1 text-xs text-muted-foreground/70">
+                    {canTapAssign ? '点此放入' : '拖入或点选词卡'}
+                  </span>
+                ) : (
+                  bucketItems.map((item) => {
+                    const isOk = currentState.resolved && item.category_id === category.id
+                    const isBad = currentState.resolved && item.category_id !== category.id
+                    const isSelected = !currentState.resolved && selectedItemId === item.id
+                    return (
+                      <div
+                        key={item.id}
+                        className={cn(
+                          'ma-jelly-pop inline-flex max-w-full items-center gap-1 rounded-xl border text-xs font-medium transition-all',
+                          !currentState.resolved && !isSelected && 'border-border/75 bg-background/90 text-foreground hover:border-primary/45',
+                          isSelected && 'border-primary bg-primary-soft text-primary ring-2 ring-primary/30',
+                          isOk && 'border-success/50 bg-success-soft text-success-strong',
+                          isBad && 'border-destructive/50 bg-danger-soft text-danger-strong ma-jelly-shake',
+                        )}
+                      >
+                        <button
+                          type="button"
+                          draggable={!currentState.resolved}
+                          disabled={currentState.resolved}
+                          onDragStart={(event) => {
+                            event.dataTransfer.setData('text/plain', item.id)
+                            setDraggingItemId(item.id)
+                          }}
+                          onDragEnd={() => {
+                            setDraggingItemId(null)
+                            setDragOverCategoryId(null)
+                            setDragOverTray(false)
+                          }}
+                          onClick={() => {
+                            if (currentState.resolved) return
+                            if (isSelected) {
+                              unassignItem(item.id)
+                            } else {
+                              triggerHaptic('tap')
+                              onStateChange((current) => ({
+                                ...current,
+                                selectedCategorizationItemId: item.id,
+                              }))
+                            }
+                          }}
+                          className="ma-jelly-chip min-w-0 px-2.5 py-1.5 text-left leading-snug"
+                        >
+                          {item.text}
+                        </button>
+                        {!currentState.resolved ? (
+                          <button
+                            type="button"
+                            aria-label={`移出 ${item.text}`}
+                            onClick={() => unassignItem(item.id)}
+                            className="mr-1 inline-flex size-5 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground"
+                          >
+                            <X className="size-3" />
+                          </button>
+                        ) : null}
+                      </div>
+                    )
+                  })
+                )}
+              </div>
+            </div>
+          )
+        })}
+      </div>
+
+      {!currentState.resolved ? (
+        <Button
+          type="button"
+          onClick={(event) => {
+            const correct = items.every((item) => assignments[item.id] === item.category_id)
+            onStateChange((current) => ({ ...current, resolved: true, correct }))
+            showDuration(event.currentTarget, answerFeedback(correct, 'above'))
+          }}
+        >
+          提交归类
+        </Button>
+      ) : (
+        <div className="rounded-xl border border-border/70 bg-muted/40 px-4 py-3 text-sm">
+          正确归类：
+          {items
+            .map((item) => `${item.text} → ${categories.find((c) => c.id === item.category_id)?.name || item.category_id}`)
+            .join('；')}
+        </div>
+      )}
+      {renderResolvedFeedback(currentState.resolved ? currentState.correct : undefined, question.analysis, compact)}
+    </div>
+  )
+}

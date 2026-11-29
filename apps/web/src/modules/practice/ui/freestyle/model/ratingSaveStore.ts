@@ -90,6 +90,8 @@ export interface RatingRequest {
   closeAfterAck?: boolean
   /** Keep this acknowledgement from moving the visible feed card. */
   suppressAutoAdvance?: boolean
+  /** Optional per-attempt timeout override (e.g. sequential batch sync). */
+  timeoutMs?: number
 }
 
 export interface RatingJob extends RatingRequest {
@@ -515,10 +517,13 @@ export class RatingSaveStore {
     const policy = this.retryPolicy()
     if (job.attempt >= policy.maxAttempts) return false
     const elapsed = Math.max(0, this.now() - job.startedAt)
-    const attemptMs = this.deps.timeoutMs ?? RATING_SAVE_TIMEOUT_MS
+    const attemptMs = job.timeoutMs ?? this.deps.timeoutMs ?? RATING_SAVE_TIMEOUT_MS
+    const windowMs = job.timeoutMs != null
+      ? Math.max(policy.windowMs, attemptMs * policy.maxAttempts + policy.delayMs * policy.maxAttempts)
+      : policy.windowMs
     // Only start it if that attempt can still finish inside the window: the
     // learner is told 未保存 once the window is spent, not later.
-    return elapsed + policy.delayMs + attemptMs <= policy.windowMs
+    return elapsed + policy.delayMs + attemptMs <= windowMs
   }
 
   /**
@@ -654,9 +659,10 @@ export class RatingSaveStore {
 
   private async runRate(key: string, task: Extract<LaneTask, { kind: 'rate' }>) {
     const { job } = task
+    const attemptMs = job.timeoutMs ?? this.deps.timeoutMs ?? RATING_SAVE_TIMEOUT_MS
     const timer = this.deps.setTimer(
       () => this.timeout(key, task),
-      this.deps.timeoutMs ?? RATING_SAVE_TIMEOUT_MS,
+      attemptMs,
     )
     try {
       let target = job.target ?? null
@@ -724,8 +730,9 @@ export class RatingSaveStore {
     // until the transport cap answers either way.
     if (lane.undoAfter) return
     const entry = this.entries.get(key)
+    const attemptMs = task.job.timeoutMs ?? this.deps.timeoutMs ?? RATING_SAVE_TIMEOUT_MS
     if (entry?.sequence === task.job.sequence && entry.status === 'saving') {
-      this.fail(key, task.job, 'timeout', new Error(`rating not answered within ${this.deps.timeoutMs ?? RATING_SAVE_TIMEOUT_MS}ms`))
+      this.fail(key, task.job, 'timeout', new Error(`rating not answered within ${attemptMs}ms`))
     }
     this.release(key, task)
   }

@@ -44,6 +44,17 @@ export interface NavSectionDefinition {
 
 export const navSections: NavSectionDefinition[] = [
   {
+    key: 'freestyle-quiz',
+    to: '/freestyle/quiz',
+    label: '随心做题',
+    icon: ListChecks,
+    rememberLastVisited: false,
+    matches: createNavSectionMatcher('freestyle-quiz'),
+    warmup: () => {
+      void preloadFreestyleQuizPage()
+    },
+  },
+  {
     key: 'freestyle',
     to: '/freestyle',
     label: '随心',
@@ -56,17 +67,6 @@ export const navSections: NavSectionDefinition[] = [
     warmup: () => {
       void preloadFreestylePage()
       preloadPracticeRoutes()
-    },
-  },
-  {
-    key: 'freestyle-quiz',
-    to: '/freestyle/quiz',
-    label: '随心做题',
-    icon: ListChecks,
-    rememberLastVisited: false,
-    matches: createNavSectionMatcher('freestyle-quiz'),
-    warmup: () => {
-      void preloadFreestyleQuizPage()
     },
   },
   {

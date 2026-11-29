@@ -21,7 +21,17 @@ export function isQuizSubjectivePresentation(questionType: string, mode: QuizAns
 }
 
 export function isQuizChoiceShortcutActive(questionType: string, mode: QuizAnswerMode) {
+  if (questionType === 'true_false' || questionType === 'statement_set') return true
   return questionType === 'multiple_choice' && mode !== 'subjective'
+}
+
+export function getQuizChoiceShortcutOptionCount(question: {
+  question_type?: string
+  options?: readonly unknown[]
+} | null | undefined) {
+  if (!question) return 0
+  if (question.question_type === 'true_false' || question.question_type === 'statement_set') return 2
+  return question.options?.length ?? 0
 }
 
 /** A subjective submit sets `resolved` without selecting an option. Choice stays open until then. */
@@ -30,12 +40,19 @@ export function isQuizChoiceAttemptClosed(
     | {
         selectedOptionId?: string | null
         selectedOptionIds?: string[] | null
+        trueFalseAnswer?: boolean
+        statementAnswers?: Record<string, boolean>
         resolved?: boolean
         shortAnswerSubmitted?: boolean
       }
     | undefined,
 ) {
-  return Boolean(state?.selectedOptionId) || Boolean(state?.resolved && state?.selectedOptionIds?.length)
+  return (
+    Boolean(state?.selectedOptionId)
+    || Boolean(state?.resolved && state?.selectedOptionIds?.length)
+    || state?.trueFalseAnswer !== undefined
+    || Boolean(state?.resolved && state?.statementAnswers && Object.keys(state.statementAnswers).length > 0)
+  )
 }
 
 export function toggleQuizOptionSelection(selected: string[] | undefined, optionId: string) {

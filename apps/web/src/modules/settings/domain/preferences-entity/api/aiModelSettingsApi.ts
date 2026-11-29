@@ -31,6 +31,9 @@ export function updateAiModelScenariosApi(data: {
   provider_updates?: Record<string, {
     api_key?: string
     base_url?: string
+    label?: string
+    protocol?: 'openai' | 'gemini'
+    delete?: boolean
   }>
 }) {
   return request<AiModelSettingsResponse>('/settings/ai-models', {
@@ -48,7 +51,8 @@ export function updateAiModelScenariosApi(data: {
 export function createOrUpdateAiModelApi(data: {
   key: string
   display_name?: string
-  provider: 'dashscope' | 'qwen' | 'zhipu' | 'siliconflow' | 'deepseek'
+  provider: string
+  api_model?: string
   model_type: 'llm' | 'vl' | 'translation' | 'asr'
   has_vision?: boolean
   supports_thinking?: boolean
@@ -94,5 +98,16 @@ export function testAiProviderApi(providerKey: string, modelKey?: string) {
   return request<AiConnectionTestResponse>(`/settings/ai-models/providers/${encodeURIComponent(providerKey)}/test`, {
     method: 'POST',
     body: JSON.stringify(modelKey ? { model_key: modelKey } : {}),
+  })
+}
+
+export interface DiscoveredAiModel {
+  id: string
+  display_name: string
+}
+
+export function discoverAiProviderModelsApi(providerKey: string) {
+  return request<{ items: DiscoveredAiModel[] }>(`/settings/ai-models/providers/${encodeURIComponent(providerKey)}/models/discover`, {
+    method: 'POST',
   })
 }

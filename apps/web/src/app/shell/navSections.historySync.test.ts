@@ -49,9 +49,8 @@ describe('navSections ↔ navigationSection sync', () => {
     expect(resolveNavigationSection('/growth')).toBeNull()
   })
 
-  it('places the quiz page directly after freestyle as an independent section', () => {
-    const freestyleIndex = navSections.findIndex((section) => section.key === 'freestyle')
-    expect(navSections[freestyleIndex + 1]).toMatchObject({
+  it('places the quiz page as the first section and keeps it independent', () => {
+    expect(navSections[0]).toMatchObject({
       key: 'freestyle-quiz', to: '/freestyle/quiz', label: '随心做题',
     })
     expect(navSections.filter((section) => section.matches('/freestyle/quiz')).map((section) => section.key))

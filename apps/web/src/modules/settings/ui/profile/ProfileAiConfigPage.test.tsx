@@ -295,9 +295,9 @@ const baseResponse = {
   ],
 } as const
 
-function renderPage() {
+function renderPage(initialEntry = '/profile?tab=scenes') {
   return render(
-    <MemoryRouter initialEntries={['/profile?tab=scenes']}>
+    <MemoryRouter initialEntries={[initialEntry]}>
       <Routes>
         <Route path="/profile" element={<ProfileAiConfigPage />} />
       </Routes>
@@ -309,6 +309,72 @@ describe('ProfileAiConfigPage', () => {
   beforeEach(() => {
     vi.restoreAllMocks()
     vi.spyOn(nativeDialog, 'appConfirm').mockResolvedValue(true)
+  })
+
+  it('creates independent custom providers and edits their protocol and name', async () => {
+    const customProvider = { ...baseResponse.providers[0], key: 'custom_test', label: 'My gateway', protocol: 'gemini', is_custom: true, model_count: 0 }
+    const customResponse = { ...baseResponse, providers: [...baseResponse.providers, customProvider] }
+    vi.spyOn(profileApi, 'getAiModelScenariosApi').mockResolvedValue(customResponse as never)
+    const updateSpy = vi.spyOn(profileApi, 'updateAiModelScenariosApi').mockResolvedValue(customResponse as never)
+    render(<MemoryRouter><ProfileAiConfigPage activeTab="access" /></MemoryRouter>)
+    await screen.findByText('My gateway')
+    fireEvent.change(screen.getByLabelText('接入名称'), { target: { value: 'Renamed gateway' } })
+    fireEvent.change(screen.getByLabelText('接口协议'), { target: { value: 'openai' } })
+    fireEvent.click(screen.getAllByRole('button', { name: '保存 Provider 配置' })[1])
+    await waitFor(() => expect(updateSpy).toHaveBeenCalledWith({ provider_updates: { custom_test: { base_url: customProvider.base_url, label: 'Renamed gateway', protocol: 'openai' } } }))
+    fireEvent.click(screen.getByRole('button', { name: '新增接入' }))
+    fireEvent.change(screen.getAllByLabelText('接入名称').find((input) => input.id === 'new-provider-label')!, { target: { value: 'Second gateway' } })
+    fireEvent.change(screen.getAllByLabelText('Base URL').find((input) => input.id === 'new-provider-base')!, { target: { value: 'https://second.example/v1' } })
+    fireEvent.change(screen.getAllByLabelText('API Key').find((input) => input.id === 'new-provider-key')!, { target: { value: 'secret' } })
+    fireEvent.click(screen.getByRole('button', { name: '创建接入' }))
+    await waitFor(() => expect(updateSpy).toHaveBeenCalledTimes(2))
+    const updates = updateSpy.mock.calls[1][0].provider_updates!
+    expect(Object.keys(updates)[0]).toMatch(/^custom_/)
+    expect(Object.values(updates)[0]).toEqual({ label: 'Second gateway', protocol: 'openai', base_url: 'https://second.example/v1', api_key: 'secret' })
+  })
+
+  it('deletes only custom providers without attached models', async () => {
+    const customResponse = { ...baseResponse, providers: [...baseResponse.providers, { ...baseResponse.providers[0], key: 'custom_empty', label: 'Empty gateway', is_custom: true, protocol: 'openai', model_count: 0 }] }
+    vi.spyOn(profileApi, 'getAiModelScenariosApi').mockResolvedValue(customResponse as never)
+    const updateSpy = vi.spyOn(profileApi, 'updateAiModelScenariosApi').mockResolvedValue(baseResponse as never)
+    render(<MemoryRouter><ProfileAiConfigPage activeTab="access" /></MemoryRouter>)
+    await screen.findByText('Empty gateway')
+    expect(screen.getAllByRole('button', { name: '删除接入' })).toHaveLength(1)
+    fireEvent.click(screen.getByRole('button', { name: '删除接入' }))
+    await waitFor(() => expect(updateSpy).toHaveBeenCalledWith({ provider_updates: { custom_empty: { delete: true } } }))
+  })
+
+  it('discovers saved-provider models and prefills a separate local model registration', async () => {
+    const customProvider = { ...baseResponse.providers[0], key: 'custom_discovery', label: 'Discovery gateway', protocol: 'gemini', is_custom: true, model_count: 0 }
+    vi.spyOn(profileApi, 'getAiModelScenariosApi').mockResolvedValue({ ...baseResponse, providers: [customProvider] } as never)
+    const discoverSpy = vi.spyOn(profileApi, 'discoverAiProviderModelsApi').mockResolvedValue({ items: [{ id: 'gemini-2.5-flash', display_name: 'Gemini Flash' }] })
+    const saveSpy = vi.spyOn(profileApi, 'createOrUpdateAiModelApi').mockResolvedValue(baseResponse as never)
+    renderPage('/profile?tab=access')
+    await screen.findByText('Discovery gateway')
+    fireEvent.click(screen.getByRole('button', { name: '获取模型列表' }))
+    await screen.findByRole('button', { name: '注册模型 gemini-2.5-flash' })
+    expect(discoverSpy).toHaveBeenCalledWith('custom_discovery')
+    expect(screen.getByRole('button', { name: '复制模型 ID gemini-2.5-flash' })).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: '注册模型 gemini-2.5-flash' }))
+    await screen.findByRole('dialog')
+    expect((screen.getByLabelText('本地模型 ID') as HTMLInputElement).value).toBe('custom_discovery::gemini-2.5-flash')
+    expect((screen.getByLabelText('上游模型 ID') as HTMLInputElement).value).toBe('gemini-2.5-flash')
+    expect((screen.getByPlaceholderText('显示名称（可选）') as HTMLInputElement).value).toBe('Gemini Flash')
+    expect(saveSpy).not.toHaveBeenCalled()
+    fireEvent.click(screen.getByRole('button', { name: '保存模型目录' }))
+    await waitFor(() => expect(saveSpy).toHaveBeenCalledWith(expect.objectContaining({ key: 'custom_discovery::gemini-2.5-flash', api_model: 'gemini-2.5-flash', provider: 'custom_discovery', display_name: 'Gemini Flash' })))
+  })
+
+  it('reports discovery errors and empty responses without registering models', async () => {
+    vi.spyOn(profileApi, 'getAiModelScenariosApi').mockResolvedValue(baseResponse as never)
+    vi.spyOn(profileApi, 'discoverAiProviderModelsApi').mockRejectedValueOnce(new Error('模型列表不可用')).mockResolvedValueOnce({ items: [] })
+    renderPage('/profile?tab=access')
+    await screen.findByRole('button', { name: '获取模型列表' })
+    fireEvent.click(screen.getByRole('button', { name: '获取模型列表' }))
+    expect(await screen.findByRole('alert')).toHaveProperty('textContent', '模型列表不可用')
+    fireEvent.click(screen.getByRole('button', { name: '获取模型列表' }))
+    expect(await screen.findByText('该接入未返回可用模型。')).toBeTruthy()
+    expect(screen.queryByRole('alert')).toBeNull()
   })
 
   it('shows custom-scene state and saves shared category config', async () => {
@@ -560,7 +626,7 @@ describe('ProfileAiConfigPage', () => {
     expect(screen.getByText('模型 key 相同时会覆盖目录元数据，不会修改场景绑定。')).toBeTruthy()
     fireEvent.click(screen.getByRole('button', { name: '取消' }))
     fireEvent.click(screen.getAllByRole('button', { name: '编辑目录' })[0])
-    expect((screen.getByPlaceholderText('模型 key') as HTMLInputElement).value).toBe('qwen3.5-flash')
+    expect((screen.getByLabelText('本地模型 ID') as HTMLInputElement).value).toBe('qwen3.5-flash')
   })
 
 })

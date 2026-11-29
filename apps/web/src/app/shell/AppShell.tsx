@@ -369,11 +369,11 @@ function MobileNavItem({
 }
 
 /**
- * Phone tab bar: four study destinations plus 更多. Seven equal tabs left each
- * one ~50px wide with 11px labels - readable, but crowded and easy to mistap.
- * Everything stays reachable; the secondary flows just live one tap deeper.
+ * Phone tab bar: five study destinations plus 更多 (~62px per tab on a 375px
+ * phone). 随心做题 is the default landing page, so it must sit in the bar.
+ * 创建 / 复制导出 / 设置 stay one tap deeper.
  */
-const MOBILE_PRIMARY_SECTION_KEYS = ['freestyle', 'palaces', 'english', 'progress'] as const
+const MOBILE_PRIMARY_SECTION_KEYS = ['freestyle-quiz', 'freestyle', 'palaces', 'english', 'progress'] as const
 
 const mobileOverflowSections = navSections.filter(
   (section) => !(MOBILE_PRIMARY_SECTION_KEYS as readonly string[]).includes(section.key),

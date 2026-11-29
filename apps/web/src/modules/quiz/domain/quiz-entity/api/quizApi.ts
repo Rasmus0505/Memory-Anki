@@ -252,6 +252,11 @@ export function setPalaceQuizQuestionMarkedApi(questionId: number, marked: boole
       // like a no-op. Auto-replay keeps the latest toggle and retries it.
       replayMode: 'auto',
     },
+  }).then((saved) => {
+    // Reopened banks may read the prepared library rather than the server.
+    // Keep every cached copy in sync with the committed mark.
+    if (saved.item) rememberPalaceQuestion(saved.item)
+    return saved
   })
 }
 
@@ -375,6 +380,55 @@ export function getPalaceQuizQuestionsByIdsApi(questionIds: number[]) {
   )
 }
 
+export const EXTERNAL_AI_REMEDIATION_SOURCE_KIND = 'external_ai_remediation'
+
+export function isAiRemediationQuestion(question: { source_meta?: { source_kind?: string | null } | null } | null | undefined): boolean {
+  return String(question?.source_meta?.source_kind || '').trim() === EXTERNAL_AI_REMEDIATION_SOURCE_KIND
+}
+
+export interface AiRemediationSummaryResponse {
+  total_count: number
+  scoped_count: number
+  palace_counts: Record<string, number>
+}
+
+export function getAiRemediationSummaryApi(palaceIds?: readonly number[]) {
+  const params = new URLSearchParams()
+  if (palaceIds && palaceIds.length > 0) {
+    params.set('palace_ids', palaceIds.join(','))
+  }
+  const query = params.toString()
+  return request<AiRemediationSummaryResponse>(
+    `/palace-quiz-questions/ai-remediation/summary${query ? `?${query}` : ''}`,
+  )
+}
+
+export function clearAiRemediationQuestionsApi(payload: {
+  scope: 'palaces' | 'all'
+  palaceIds?: readonly number[]
+}) {
+  return request<{ ok: boolean; deleted_count: number; deleted_ids: number[] }>(
+    '/palace-quiz-questions/ai-remediation/clear',
+    {
+      method: 'POST',
+      body: JSON.stringify({
+        scope: payload.scope,
+        palace_ids: payload.palaceIds ?? [],
+      }),
+      persistence: {
+        resourceKey: `palace-quiz-question:ai-remediation:clear:${payload.scope}`,
+        description: '一键清除 AI 补漏题',
+        replayMode: 'manual',
+      },
+    },
+  ).then((res) => {
+    for (const id of res.deleted_ids ?? []) {
+      forgetPalaceQuestion(id)
+    }
+    return res
+  })
+}
+
 export function mutatePalaceQuizNodeBindingsApi(
   palaceId: number,
   data: {
@@ -413,4 +467,26 @@ export function mutatePalaceQuizNodeBindingsApi(
     if (saved.items) rememberPalaceBindings(palaceId, saved.items)
     return saved
   })
+}
+
+export interface WrongPalaceQuizQuestionItem {
+  question: PalaceQuizQuestion
+  palace_id: number | null
+  palace_title: string
+  incorrect_count: number
+  correct_count: number
+  attempt_count: number
+  last_wrong_at: string | null
+}
+
+export interface WrongPalaceQuizQuestionsResponse {
+  total: number
+  items: WrongPalaceQuizQuestionItem[]
+}
+
+export function getWrongPalaceQuizQuestionsApi(limit = 200) {
+  const safeLimit = Math.max(1, Math.min(500, Math.round(limit)))
+  return request<WrongPalaceQuizQuestionsResponse>(
+    `/palace-quiz-questions/wrong?limit=${safeLimit}`,
+  )
 }

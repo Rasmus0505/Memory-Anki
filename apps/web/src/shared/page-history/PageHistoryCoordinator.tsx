@@ -28,7 +28,7 @@ export function PageHistoryCoordinator({ children }: PropsWithChildren) {
       return
     }
     const canRestoreLaunch = location.pathname === '/' ||
-      (location.pathname === '/freestyle' && isStandalonePwa())
+      ((location.pathname === '/freestyle' || location.pathname === '/freestyle/quiz') && isStandalonePwa())
     if (!canRestoreLaunch) return
     const target = readLastPageHistoryWorkspacePath()
     const current = `${location.pathname}${location.search}${location.hash}`

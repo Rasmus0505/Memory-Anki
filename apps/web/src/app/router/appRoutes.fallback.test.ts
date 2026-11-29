@@ -35,9 +35,9 @@ describe('resolveRouteFallbackTarget', () => {
 
 describe('resolveStartupRedirectTarget', () => {
   it('does not redirect the root route back to itself', () => {
-    expect(resolveStartupRedirectTarget('/')).toBe('/freestyle')
-    expect(resolveStartupRedirectTarget('/?legacy=1')).toBe('/freestyle')
-    expect(resolveStartupRedirectTarget('/#legacy')).toBe('/freestyle')
+    expect(resolveStartupRedirectTarget('/')).toBe('/freestyle/quiz')
+    expect(resolveStartupRedirectTarget('/?legacy=1')).toBe('/freestyle/quiz')
+    expect(resolveStartupRedirectTarget('/#legacy')).toBe('/freestyle/quiz')
   })
 
   it('restores a previously visited workspace route', () => {

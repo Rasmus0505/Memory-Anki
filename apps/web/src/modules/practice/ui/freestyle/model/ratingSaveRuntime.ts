@@ -74,13 +74,16 @@ function createStore() {
       forgetLocalIntent(roundId, cardId, operationId)
       return clearFreestyleRatingIntentApi(roundId, cardId, operationId)
     },
-    close: (target, job) => closeUnitReviewEncounterApi(
-      target.sessionId,
-      target.unitId,
-      target.encounterId,
-      operationId(),
-      job.roundId || undefined,
-    ),
+    close: (target, job) => {
+      if (!target.sessionId) return Promise.resolve(null)
+      return closeUnitReviewEncounterApi(
+        target.sessionId,
+        target.unitId,
+        target.encounterId,
+        operationId(),
+        job.roundId || undefined,
+      )
+    },
     isStaleError: isStaleUnitError,
     isSupersededError: isSupersededAttemptError,
     newOperationId: operationId,

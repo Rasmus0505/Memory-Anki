@@ -28,6 +28,9 @@ export {
 } from './domain/freestyleWorkspace'
 export {
   getActiveFreestyleOverlayWrongQuestionsApi,
+  getFreestyleRoundQuizHistoryApi,
+  type FreestyleRoundQuizHistoryItem,
+  type FreestyleRoundQuizHistoryWrongItem,
 } from './ui/freestyle/api/freestyleApi'
 export { startFreestyleOverlayWrongStateSync } from './application/freestyleOverlayWrongSync'
 export {

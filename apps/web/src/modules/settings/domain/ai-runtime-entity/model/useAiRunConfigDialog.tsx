@@ -207,6 +207,7 @@ export function useAiRunConfigDialog() {
           : await previewAiPromptCompositionApi(promptKey, promptOptions)
         const payload: AiRuntimeOptions = {
           model: selectedModelMeta.key,
+          protocol: selectedModelMeta.protocol ?? 'openai',
           thinking_enabled: selectedModelMeta.supports_thinking
             ? Boolean(selectedConfig?.thinking_enabled)
             : false,

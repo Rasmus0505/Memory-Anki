@@ -9,6 +9,8 @@ export type PalaceQuizQuestionType =
   | 'matching'
   | 'ordering'
   | 'categorization'
+  | 'statement_set'
+  | 'cloze_choice'
   | 'short_answer'
 export interface PalaceQuizOption {
   id: string
@@ -41,6 +43,11 @@ export interface PalaceQuizSourceMeta {
   repair_action?: string | null
   import_batch?: string | null
   approved_supplemental_from_ocr_source?: boolean | null
+  remediation_tier?: string | null
+  remediation_round?: number | null
+  derived_from_question_id?: number | null
+  trap_note?: string | null
+  prompt_strategy?: string | null
 }
 
 export interface PalaceQuizOcrSource {
@@ -86,6 +93,14 @@ export interface PalaceQuizAnswerPayload {
     id: string
     name: string
   }>
+  statements?: Array<{
+    id: string
+    text: string
+    is_true: boolean
+    correction?: string
+  }>
+  template?: string
+  word_bank?: string[]
 }
 
 export type PalaceQuizLifecycleStatus = 'temporary' | 'candidate' | 'published' | 'rejected'

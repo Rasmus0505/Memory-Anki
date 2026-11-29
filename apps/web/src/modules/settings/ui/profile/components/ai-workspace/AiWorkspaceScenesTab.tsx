@@ -2,6 +2,7 @@ import { RefreshCcw, Save, Search } from "lucide-react";
 import type {
   AiModelCategory,
   AiModelType,
+  AiProviderSettings,
   AiSceneBinding,
 } from "@/shared/api/contracts";
 import { Badge } from "@/shared/components/ui/badge";
@@ -10,7 +11,6 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/shared/components/ui
 import { Input } from "@/shared/components/ui/input";
 import { Label } from "@/shared/components/ui/label";
 import {
-  PROVIDER_SELECT_OPTIONS,
   categorySupportsThinking,
   formatDateTime,
   sceneSupportsThinking,
@@ -19,6 +19,7 @@ import {
 import { cn } from "@/shared/lib/utils";
 
 export function AiWorkspaceScenesTab({
+  providers,
   categories,
   currentCategory,
   currentCategoryKey,
@@ -51,6 +52,7 @@ export function AiWorkspaceScenesTab({
   onRestoreScene,
   onJumpToObservability,
 }: {
+  providers: AiProviderSettings[];
   categories: AiModelCategory[];
   currentCategory: AiModelCategory | null;
   currentCategoryKey: AiModelType;
@@ -259,7 +261,7 @@ export function AiWorkspaceScenesTab({
                   className="flex h-10 rounded-md border border-input bg-background px-3 py-2 text-sm"
                 >
                   <option value="all">全部 Provider</option>
-                  {PROVIDER_SELECT_OPTIONS.map((item) => (
+                  {providers.map((item) => (
                     <option key={item.key} value={item.key}>
                       {item.label}
                     </option>

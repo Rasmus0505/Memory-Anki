@@ -21,12 +21,15 @@ export type AiWorkspaceModelOriginFilter = "all" | "builtin" | "custom";
 export type AiWorkspaceModelCapabilityFilter = "all" | "thinking" | "vision";
 
 export interface ProviderDraft {
+  label?: string;
+  protocol?: "openai" | "gemini";
   baseUrl: string;
   apiKeyInput: string;
   clearApiKey: boolean;
 }
 
 export interface ModelDraft {
+  apiModel?: string;
   key: string;
   displayName: string;
   provider: AiProviderKey;
@@ -89,6 +92,7 @@ export const MODEL_TYPE_HINTS: Record<AiModelType, string> = {
 export function buildEmptyModelDraft(modelType: AiModelType): ModelDraft {
   return {
     key: "",
+    apiModel: "",
     displayName: "",
     provider: "qwen",
     hasVision: modelType === "llm" ? false : modelType === "vl",
