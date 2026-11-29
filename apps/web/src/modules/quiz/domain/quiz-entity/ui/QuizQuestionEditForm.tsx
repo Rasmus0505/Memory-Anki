@@ -47,8 +47,6 @@ export function QuizQuestionEditForm({
   }, [question])
 
   const isChoice = form.question_type === 'multiple_choice'
-  const editingOriginal =
-    question.original_content != null
   const update = (patch: Partial<QuizQuestionFormState>) =>
     setForm((current) => ({ ...current, ...patch }))
 
@@ -81,12 +79,6 @@ export function QuizQuestionEditForm({
       data-quiz-question-edit="true"
       data-testid="quiz-question-edit-form"
     >
-      {editingOriginal ? (
-        <p className="rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-xs leading-relaxed text-amber-900 dark:border-amber-700 dark:bg-amber-950/30 dark:text-amber-200">
-          当前显示的是 AI 变体；这里改的是原始真题内容。保存后变体仍保留在历史版本里，可随时恢复。
-        </p>
-      ) : null}
-
       <div className="grid gap-1.5">
         <span className="text-xs font-medium text-muted-foreground">题干</span>
         <Textarea

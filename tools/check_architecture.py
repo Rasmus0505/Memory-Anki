@@ -244,11 +244,7 @@ BASELINE_OVERSIZED_FILES = {
     "apps/web/src/shared/components/ui/dialog.tsx",
     "apps/web/src/modules/practice/ui/freestyle/model/freestyleProgressSegments.test.ts",
     "apps/api/src/memory_anki/modules/memory/application/unit_review_service.py",
-    # Session write validation grew with revision/operation race protection;
-    # keep the existing service boundary tracked while the next extraction is
-    # scheduled.
-    # The 待换题 variant control grew the shared answering window past the
-    # limit; extract the shared question meta row next.
+    # Shared answering dialog; extract the shared question meta row next.
     "apps/web/src/widgets/freestyle-scope-quiz/FreestyleScopeQuizDialog.tsx",
 }
 
@@ -296,6 +292,9 @@ HISTORICAL_DESTRUCTIVE_UPGRADE_EXCEPTIONS = {
     ),
     "0085_remove_review_unit_fsrs_shadow.py": (
         "Drops disposable FSRS shadow projections only; the rating operation log that owns the evidence is retained."
+    ),
+    "0088_remove_quiz_question_variants.py": (
+        "User-approved complete removal of the AI question variant and mutation-mark workflow columns and settings."
     ),
 }
 REQUIRED_STORAGE_KEYS = {

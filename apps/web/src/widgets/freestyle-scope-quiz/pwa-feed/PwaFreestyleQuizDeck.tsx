@@ -73,7 +73,6 @@ export function PwaFreestyleQuizDeck({
   comboScopeKey,
   ratingBadge,
   scopeNoticeSlot,
-  mutationStripSlot,
   setupPanelSlot,
   palaceSkipDialogSlot,
   onClose,
@@ -83,8 +82,6 @@ export function PwaFreestyleQuizDeck({
   onSaveEdit,
   onCancelEdit,
   onToggleEdit,
-  onQuestionUpdated,
-  onResetAnswer,
   onStateChange,
   onChoiceResolve,
   onShortAnswerSubmit,
@@ -128,7 +125,6 @@ export function PwaFreestyleQuizDeck({
   comboScopeKey: string
   ratingBadge: ReactNode
   scopeNoticeSlot: ReactNode
-  mutationStripSlot: ReactNode
   setupPanelSlot: ReactNode
   palaceSkipDialogSlot: ReactNode
   onClose: () => void
@@ -138,8 +134,6 @@ export function PwaFreestyleQuizDeck({
   onSaveEdit: Parameters<typeof PwaQuizSwipeStage>[0]['onSaveEdit']
   onCancelEdit: () => void
   onToggleEdit: () => void
-  onQuestionUpdated: (question: PalaceQuizQuestion) => void
-  onResetAnswer: (questionId: number) => void
   onStateChange: (updater: (current: QuizRuntimeState) => QuizRuntimeState) => void
   onChoiceResolve: (optionId: string | string[], isCorrect: boolean) => void
   onShortAnswerSubmit: () => void
@@ -315,7 +309,6 @@ export function PwaFreestyleQuizDeck({
         ) : null}
 
         {scopeNoticeSlot}
-        {mutationStripSlot}
         {limitReachedText ? (
           <p className="mb-1.5 shrink-0 text-[11.5px] text-[var(--color-qf-amber)]">
             {limitReachedText}
@@ -366,8 +359,6 @@ export function PwaFreestyleQuizDeck({
             ratingBadge={ratingBadge}
             onSaveEdit={onSaveEdit}
             onCancelEdit={onCancelEdit}
-            onQuestionUpdated={onQuestionUpdated}
-            onResetAnswer={onResetAnswer}
             onStateChange={onStateChange}
             onChoiceResolve={onChoiceResolve}
             onShortAnswerSubmit={onShortAnswerSubmit}

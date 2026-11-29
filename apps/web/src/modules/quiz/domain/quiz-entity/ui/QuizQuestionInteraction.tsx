@@ -94,11 +94,6 @@ export function QuizQuestionInteraction({
   const currentState = state || {}
   const questionId =
     'id' in question && typeof question.id === 'number' ? question.id : null
-  // Drafts have no attempt stats; only a saved question can warn about a streak.
-  const consecutiveCorrect =
-    'consecutive_correct_count' in question ? question.consecutive_correct_count : undefined
-  const previousDurationMs =
-    'last_answer_duration_ms' in question ? question.last_answer_duration_ms : null
   const { mode, updateMode } = useQuizAnswerMode()
   const displayedOptions = question.options || []
   const handleShortAnswerSubmit = useCallback(() => {
@@ -114,9 +109,9 @@ export function QuizQuestionInteraction({
   const answerFeedback = useCallback(
     (correct: boolean, placement: NonNullable<AnswerDurationBubbleOptions['placement']>) => {
       if (comboScopeKey) recordQuizAnswer(comboScopeKey, correct)
-      return { correct, consecutiveCorrect, previousDurationMs, placement }
+      return { correct, placement }
     },
-    [comboScopeKey, consecutiveCorrect, previousDurationMs],
+    [comboScopeKey],
   )
   const surfaceRef = useRef<HTMLDivElement | null>(null)
   const restoreKey = quizInteractionRestoreKey(question, mode)

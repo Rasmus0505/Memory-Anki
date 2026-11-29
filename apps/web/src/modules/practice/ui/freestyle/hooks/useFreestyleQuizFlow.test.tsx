@@ -8,7 +8,6 @@ const mocks = vi.hoisted(() => ({
   dispatchGlobalFeedback: vi.fn(),
   writeQuizSessionState: vi.fn(),
   removeQuizSessionQuestions: vi.fn(),
-  showQuizMutationMarkedToast: vi.fn(),
   createAttempt: vi.fn(() => Promise.resolve({})),
 }))
 
@@ -29,7 +28,6 @@ vi.mock('@/modules/quiz/public', async (importOriginal) => {
     writeQuizSessionState: mocks.writeQuizSessionState,
     removeQuizSessionQuestions: mocks.removeQuizSessionQuestions,
     emitQuizResultFeedback: mocks.emitQuizResultFeedback,
-    showQuizMutationMarkedToast: mocks.showQuizMutationMarkedToast,
   }
 })
 

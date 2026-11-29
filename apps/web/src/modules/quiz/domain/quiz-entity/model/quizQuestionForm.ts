@@ -65,15 +65,12 @@ export function questionCorrectOptionIds(question: {
 }
 
 export function buildQuestionFormFromQuestion(question: PalaceQuizQuestion): QuizQuestionFormState {
-  // While an AI variant is displayed, the editor must still edit the original
-  // row; otherwise saving would overwrite the original with the variant.
-  const content = question.original_content ?? question
   return {
-    question_type: content.question_type,
-    stem: content.stem,
+    question_type: question.question_type,
+    stem: question.stem,
     options:
-      content.question_type === 'multiple_choice'
-        ? (content.options || []).map((option) => ({
+      question.question_type === 'multiple_choice'
+        ? (question.options || []).map((option) => ({
             id: option.id,
             text: option.text,
           }))
@@ -81,9 +78,9 @@ export function buildQuestionFormFromQuestion(question: PalaceQuizQuestion): Qui
             { id: 'A', text: '' },
             { id: 'B', text: '' },
           ],
-    correct_option_ids: questionCorrectOptionIds(content),
-    reference_answer: content.answer_payload.reference_answer || '',
-    analysis: content.analysis || '',
+    correct_option_ids: questionCorrectOptionIds(question),
+    reference_answer: question.answer_payload.reference_answer || '',
+    analysis: question.analysis || '',
     source_meta: question.source_meta || buildManualSourceMeta(),
   }
 }

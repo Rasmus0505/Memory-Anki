@@ -444,7 +444,7 @@ export interface FreestyleQuizAttemptRecord {
   answer_payload: Record<string, unknown>
   is_correct: boolean | null
   created_at: string | null
-  auto_marked?: boolean; auto_mark_threshold_ms?: number | null; question?: PalaceQuizQuestion
+  question?: PalaceQuizQuestion
 }
 
 export interface FreestyleAiExplanationRecord {

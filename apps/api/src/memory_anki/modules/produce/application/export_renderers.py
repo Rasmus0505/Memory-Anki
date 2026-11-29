@@ -94,7 +94,7 @@ def question_payload(question: dict, options, node_names: dict) -> dict:
     if options.include_analysis:
         result["analysis"] = plain_text(question["analysis"])
     if options.include_source:
-        result["source"] = {"kind": question["export_source"], "metadata": question["source_meta"], "active_version": question["active_version_id"]}
+        result["source"] = {"kind": question["export_source"], "metadata": question["source_meta"]}
     if options.include_attempt_stats:
         result["attempts"] = {key: question[key] for key in ("correct_count", "incorrect_count", "attempt_count", "latest_attempt", "last_wrong_attempt")}
     if options.include_bound_nodes:

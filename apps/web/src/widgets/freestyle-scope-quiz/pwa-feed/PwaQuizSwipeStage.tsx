@@ -15,7 +15,6 @@ import {
   QuizAttemptStatsBadge,
   QuizQuestionAnswerSurface,
   QuizQuestionEditForm,
-  QuizQuestionVariantControl,
   type QuizRuntimeState,
 } from '@/modules/quiz/public'
 import { getQuestionTypeLabel } from '@/modules/quiz/ui/palace-quiz/model/palaceQuizPage'
@@ -66,8 +65,6 @@ export function PwaQuizSwipeStage({
   ratingBadge,
   onSaveEdit,
   onCancelEdit,
-  onQuestionUpdated,
-  onResetAnswer,
   onStateChange,
   onChoiceResolve,
   onShortAnswerSubmit,
@@ -91,8 +88,6 @@ export function PwaQuizSwipeStage({
   ratingBadge: ReactNode
   onSaveEdit: Parameters<typeof QuizQuestionEditForm>[0]['onSave']
   onCancelEdit: () => void
-  onQuestionUpdated: (question: PalaceQuizQuestion) => void
-  onResetAnswer: (questionId: number) => void
   onStateChange: (updater: (current: QuizRuntimeState) => QuizRuntimeState) => void
   onChoiceResolve: (optionId: string | string[], isCorrect: boolean) => void
   onShortAnswerSubmit: () => void
@@ -265,12 +260,6 @@ export function PwaQuizSwipeStage({
               <QuizAttemptStatsBadge
                 correctCount={question.correct_count}
                 attemptCount={question.attempt_count}
-              />
-              <QuizQuestionVariantControl
-                question={question}
-                onQuestionUpdated={onQuestionUpdated}
-                onAnswerReset={onResetAnswer}
-                compact
               />
               {ratingBadge}
             </span>

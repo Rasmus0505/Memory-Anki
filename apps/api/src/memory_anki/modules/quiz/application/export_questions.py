@@ -75,7 +75,7 @@ def read_export_questions(session: Session, palace_ids: list[int]) -> list[dict]
                 item["export_type"] = "multiple_choice" if isinstance(answer, dict) and len(answer.get("correct_option_ids") or []) > 1 else "single_choice"
             meta = item["source_meta"]
             kind = str(meta.get("source_kind") or "").lower() if isinstance(meta, dict) else ""
-            is_ai = item["active_version_id"] != "original" or kind in {"ai", "ai_generated", "ai_generation", "ai_chapter_generated", "mindmap_review", "image_batch", "image_single", "text_files", "generated", "llm"}
+            is_ai = kind in {"ai", "ai_generated", "ai_generation", "ai_chapter_generated", "mindmap_review", "image_batch", "image_single", "text_files", "generated", "llm"}
             manual = meta.get("manual_import") if isinstance(meta, dict) else None
             is_exam = kind in {"exam", "real_exam", "past_exam", "past_paper"} or (isinstance(meta, dict) and meta.get("is_real_exam") is True) or (isinstance(manual, dict) and manual.get("source_group") == "真题典例")
             item["export_source"] = "ai" if is_ai else "exam" if is_exam else "unknown"

@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { PalaceQuizQuestion } from '@/shared/api/contracts'
 import { useQuizAttemptOrchestration } from './useQuizAttemptOrchestration'
 
-type AttemptResponse = { question: PalaceQuizQuestion; auto_marked?: boolean }
+type AttemptResponse = { question: PalaceQuizQuestion }
 
 const calls: string[] = []
 let settleAttempt: ((value: AttemptResponse) => void) | null = null
@@ -22,12 +22,6 @@ vi.mock('@/modules/quiz/domain/quiz-entity/api', () => ({
 vi.mock('@/modules/quiz/domain/quiz-entity/model/quizResultFeedback', () => ({
   emitQuizResultFeedback: () => {
     calls.push('result:sound')
-  },
-}))
-
-vi.mock('@/modules/quiz/domain/quiz-entity/model/quizMutationFeedback', () => ({
-  showQuizMutationMarkedToast: () => {
-    calls.push('toast:auto-marked')
   },
 }))
 
@@ -128,18 +122,5 @@ describe('useQuizAttemptOrchestration result feedback', () => {
     })
 
     expect(calls).toEqual(['attempt:request'])
-  })
-
-  it('still surfaces the auto-mark toast from the attempt response', async () => {
-    const { result } = setup()
-
-    act(() => {
-      result.current.handleChoiceSelect(question, 'A')
-    })
-    await act(async () => {
-      settleAttempt?.({ question, auto_marked: true })
-    })
-
-    expect(calls).toContain('toast:auto-marked')
   })
 })

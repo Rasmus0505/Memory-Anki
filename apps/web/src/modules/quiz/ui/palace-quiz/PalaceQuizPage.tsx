@@ -342,15 +342,6 @@ export default function PalaceQuizPage({ AnswerWindow }: { AnswerWindow?: Compon
           onDeleteQuestion={management.handleDeleteQuestion}
           onSaveQuestion={management.handleSaveQuestion}
           onResetForm={management.resetEditingState}
-          onQuestionUpdated={(question) =>
-            setQuestions((current) =>
-              current.map((item) => (item.id === question.id ? question : item)),
-            )
-          }
-          onImported={(items) => {
-            quizSession.removeQuestionStates(items.map((item) => item.id))
-            void refreshQuestions()
-          }}
         />
       ) : null}
     </div>

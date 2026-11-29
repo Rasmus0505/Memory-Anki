@@ -246,7 +246,7 @@ describe('PalaceQuizPage core flows', () => {
     expect(recordPalaceQuizChoiceAttemptApiMock).toHaveBeenCalledWith(
       11,
       'B',
-      expect.objectContaining({ updateMutationStats: true }),
+      expect.any(Object),
     )
     expect(emitReviewCelebrationMock).not.toHaveBeenCalledWith(
       expect.objectContaining({ kind: 'quiz_correct' }),

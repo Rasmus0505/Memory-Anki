@@ -2,7 +2,6 @@ import { useCallback, useRef } from 'react'
 import { recordPalaceQuizChoiceAttemptApi, requestPalaceShortAnswerFeedbackApi } from '@/modules/quiz/domain/quiz-entity/api'
 import { isQuizChoiceAttemptClosed } from '@/modules/quiz/domain/quiz-entity/model/quizAnswerMode'
 import { withOptimisticQuizAttempt } from '@/modules/quiz/domain/quiz-entity/model/quizAttemptStats'
-import { showQuizMutationMarkedToast } from '@/modules/quiz/domain/quiz-entity/model/quizMutationFeedback'
 import { emitQuizResultFeedback } from '@/modules/quiz/domain/quiz-entity/model/quizResultFeedback'
 import type { QuizRuntimeState } from '@/modules/quiz/domain/quiz-entity/model/quizRuntime'
 import type { AiRuntimeOptions, PalaceQuizQuestion } from '@/shared/api/contracts'
@@ -31,7 +30,6 @@ export function useQuizAttemptOrchestration({
   emitChoiceStatErrorFeedback = false,
   shouldToastAttemptError,
   getDurationMs,
-  updateMutationStats = true,
   applyQuestionUpdates = true,
 }: {
   adapter: QuizAttemptStateAdapter
@@ -53,11 +51,6 @@ export function useQuizAttemptOrchestration({
   shouldToastAttemptError?: (questionId: number) => boolean
   /** Milliseconds from the question becoming visible to this attempt. */
   getDurationMs?: (questionId: number) => number | null
-  /**
-   * False when another write owns the muscle-memory counters, e.g. the
-   * freestyle history record applies them after its own attempt row.
-   */
-  updateMutationStats?: boolean
   /**
    * False when the caller applies a later authoritative question response
    * itself; avoids a stale choice response overwriting the history update.
@@ -96,13 +89,9 @@ export function useQuizAttemptOrchestration({
       }
       void recordPalaceQuizChoiceAttemptApi(question.id, optionId, {
         durationMs: getDurationMs?.(question.id) ?? null,
-        updateMutationStats,
       })
         .then((response) => {
           if (applyQuestionUpdates) adapter.applyUpdatedQuestion(response.question)
-          if (response.auto_marked) {
-            showQuizMutationMarkedToast(response.auto_mark_threshold_ms)
-          }
         })
         .catch((error) => {
           if (shouldToastAttemptError && !shouldToastAttemptError(question.id)) return
@@ -120,7 +109,6 @@ export function useQuizAttemptOrchestration({
       onChoiceStart,
       resultFeedbackMode,
       shouldToastAttemptError,
-      updateMutationStats,
       applyQuestionUpdates,
     ],
   )

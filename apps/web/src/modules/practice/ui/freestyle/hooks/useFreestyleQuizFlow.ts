@@ -23,7 +23,7 @@ import {
 } from '@/modules/practice/ui/freestyle/model/today-training'
 import type { QuizRuntimeState } from '@/modules/quiz/public'
 import { useQuizAttemptOrchestration, writeQuizSessionState } from '@/modules/quiz/public'
-import { emitQuizResultFeedback, removeQuizSessionQuestions, showQuizMutationMarkedToast } from '@/modules/quiz/public'
+import { emitQuizResultFeedback, removeQuizSessionQuestions } from '@/modules/quiz/public'
 import type { FreestyleCard, FreestyleQuizCard } from '@/shared/api/contracts'
 import { emitReviewCelebration } from '@/shared/components/celebration'
 import { appConfirm } from '@/shared/components/ui/native-dialog'
@@ -214,9 +214,6 @@ export function useFreestyleQuizFlow({
     resultFeedbackMode: 'external',
     emitFeedback: dispatchGlobalFeedback,
     getDurationMs,
-    // The history record below owns the muscle-memory counters; counting the
-    // choice attempt too would double one user answer.
-    updateMutationStats: false,
     // The history record applies the authoritative question after its own
     // write; a choice response here could still be one transaction behind.
     applyQuestionUpdates: false,
@@ -294,9 +291,6 @@ export function useFreestyleQuizFlow({
           .then((response) => {
             const item = response?.item
             if (item?.question) updateFeedQuestion(item.question)
-            if (item?.auto_marked) {
-              showQuizMutationMarkedToast(item.auto_mark_threshold_ms)
-            }
           })
           .catch((error) => {
             toast.error(error instanceof Error ? error.message : '随心做题记录保存失败。')

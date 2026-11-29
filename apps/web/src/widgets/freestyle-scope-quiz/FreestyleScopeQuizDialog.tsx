@@ -33,12 +33,10 @@ import {
   QuizAttemptStatsBadge,
   QUIZ_ANSWERING_DIALOG_CLASS,
   QUIZ_ANSWERING_SCROLL_CLASS,
-  QuizMutationWorkflowStrip,
   QuizQuestionEditForm,
   QuizQuestionIndexPager,
   QuizFontScaleHint,
   QuizQuestionAnswerSurface,
-  QuizQuestionVariantControl,
   useQuizAnswerMode,
   useQuizAnsweringShortcuts,
   useQuizAttemptOrchestration,
@@ -536,28 +534,6 @@ export function FreestyleScopeQuizDialog(props: FreestyleScopeQuizDialogProps) {
     if (!open) closeQuestionEditor()
   }, [closeQuestionEditor, open])
 
-  const handleRoundImportedQuestions = useCallback(
-    (items: PalaceQuizQuestion[]) => {
-      if (items.length === 0) return
-      const updatedById = new Map(items.map((item) => [item.id, item]))
-      setQuestions((currentQuestions) =>
-        currentQuestions.map((item) => updatedById.get(item.id) ?? item),
-      )
-      const ids = items.map((item) => item.id)
-      removeQuizSessionQuestions(ids)
-      setQuestionStates((currentStates) => {
-        const next = { ...currentStates }
-        for (const questionId of ids) delete next[questionId]
-        persistProgress(index, next)
-        return next
-      })
-    },
-    [index, persistProgress, setQuestionStates, setQuestions],
-  )
-  const handleImportedQuestions = isDirect
-    ? direct.handleImportedQuestions
-    : handleRoundImportedQuestions
-
   const goToRoundIndex = useCallback((nextIndex: number) => {
     setIndex(nextIndex)
     persistProgress(nextIndex, questionStates)
@@ -868,12 +844,6 @@ export function FreestyleScopeQuizDialog(props: FreestyleScopeQuizDialogProps) {
                 onDismiss={() => setScopeNotice('')}
               />
             )}
-            mutationStripSlot={!showConfig && !loading && questions.length > 0 ? (
-              <QuizMutationWorkflowStrip
-                questions={questions}
-                onImported={handleImportedQuestions}
-              />
-            ) : null}
             setupPanelSlot={setupPanelElement}
             palaceSkipDialogSlot={!isDirect ? palaceSkip.confirmDialog : null}
             onClose={() => onOpenChange(false)}
@@ -883,8 +853,6 @@ export function FreestyleScopeQuizDialog(props: FreestyleScopeQuizDialogProps) {
             onSaveEdit={questionEdit.save}
             onCancelEdit={closeQuestionEditor}
             onToggleEdit={editingQuestion ? closeQuestionEditor : questionEdit.openEditor}
-            onQuestionUpdated={(question) => adapter.applyUpdatedQuestion(question)}
-            onResetAnswer={resetLocalAnswer}
             onStateChange={(updater) => {
               if (!current) return
               updateLocalState(current.id, updater)
@@ -961,13 +929,6 @@ export function FreestyleScopeQuizDialog(props: FreestyleScopeQuizDialogProps) {
               onDismiss={() => setScopeNotice('')}
             />
           </DialogHeader>
-
-          {!showConfig && !loading && questions.length > 0 ? (
-            <QuizMutationWorkflowStrip
-              questions={questions}
-              onImported={handleImportedQuestions}
-            />
-          ) : null}
 
           <div className="flex min-h-0 flex-1 flex-col">
             {!showConfig && current ? (
@@ -1049,12 +1010,6 @@ export function FreestyleScopeQuizDialog(props: FreestyleScopeQuizDialogProps) {
                       attemptCount={current.attempt_count}
                     />
                     <Badge variant="outline">{getQuestionTypeLabel(current.question_type)}</Badge>
-                    <QuizQuestionVariantControl
-                      question={current}
-                      onQuestionUpdated={(question) => adapter.applyUpdatedQuestion(question)}
-                      onAnswerReset={resetLocalAnswer}
-                      compact
-                    />
                     {isDirect ? (
                       directRoundId ? (
                         <QuizQuestionRoundRating

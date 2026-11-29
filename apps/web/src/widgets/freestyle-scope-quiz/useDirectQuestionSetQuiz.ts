@@ -245,21 +245,6 @@ export function useDirectQuestionSetQuiz({
     toast.success('已清除全部题目的做题进度。')
   }, [palaceId])
 
-  const handleImportedQuestions = useCallback((items: PalaceQuizQuestion[]) => {
-    if (items.length === 0) return
-    const updatedById = new Map(items.map((item) => [item.id, item]))
-    setQuestions((currentQuestions) =>
-      currentQuestions.map((item) => updatedById.get(item.id) ?? item),
-    )
-    const ids = items.map((item) => item.id)
-    removeQuizSessionQuestions(ids)
-    setQuestionStates((current) => {
-      const next = { ...current }
-      for (const id of ids) delete next[id]
-      return next
-    })
-  }, [])
-
   return {
     questions,
     setQuestions,
@@ -278,6 +263,5 @@ export function useDirectQuestionSetQuiz({
     updateLocalState,
     resetLocalAnswer,
     handleClearChoice,
-    handleImportedQuestions,
   }
 }
