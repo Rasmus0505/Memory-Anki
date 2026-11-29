@@ -136,3 +136,9 @@ class FreestyleRatingIntentRequest(BaseModel):
     rating: int = Field(ge=1, le=4)
     failure: str = Field(default="", max_length=32)
     payload: dict[str, Any] = Field(default_factory=dict)
+
+
+class FreestyleRemediationSaveRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    payload: dict[str, Any] = Field(default_factory=dict)

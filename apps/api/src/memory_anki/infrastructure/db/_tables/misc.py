@@ -121,6 +121,25 @@ class FreestyleRoundState(Base):
     )
 
 
+class FreestyleRemediationSession(Base):
+    """Persisted AI remediation rounds, answers, and attack-batch state per round."""
+
+    __tablename__ = "freestyle_remediation_sessions"
+    __table_args__ = (
+        Index("ix_freestyle_remediation_sessions_updated", "updated_at"),
+    )
+
+    round_id: Mapped[str] = mapped_column(String(256), primary_key=True)
+    version: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
+    payload_json: Mapped[str] = mapped_column(Text, nullable=False, default="{}")
+    created_at: Mapped[datetime | None] = mapped_column(DateTime, default=utc_now_naive)
+    updated_at: Mapped[datetime | None] = mapped_column(
+        DateTime,
+        default=utc_now_naive,
+        onupdate=utc_now_naive,
+    )
+
+
 class FreestyleRoundOperationReceipt(Base):
     """Durable operation identity for a round write.
 

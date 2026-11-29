@@ -27,6 +27,10 @@ from memory_anki.modules.practice.application.rating_intents import (
     list_rating_intents,
     put_rating_intent,
 )
+from memory_anki.modules.practice.application.remediation_service import (
+    get_remediation_session,
+    save_remediation_session,
+)
 from memory_anki.modules.practice.application.round_history_service import (
     list_freestyle_round_quiz_history,
 )
@@ -55,6 +59,7 @@ from memory_anki.modules.practice.domain.schemas import (
     FreestyleQuestionExplanationCreate,
     FreestyleQueueBuildRequest,
     FreestyleRatingIntentRequest,
+    FreestyleRemediationSaveRequest,
     FreestyleRoundActionRequest,
     FreestyleRoundActiveRequest,
     FreestyleRoundRatingRequest,
@@ -295,6 +300,33 @@ def api_freestyle_overlay_quiz_drop_palaces(
             operation_id=data.operation_id,
             expected_version=data.expected_version,
             palace_ids=list(data.palace_ids or []),
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+@router.get("/freestyle/rounds/{round_id}/remediation")
+def api_get_freestyle_remediation_session(
+    round_id: str,
+    session: Session = Depends(session_dep),
+):
+    try:
+        return get_remediation_session(session, round_id)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+@router.put("/freestyle/rounds/{round_id}/remediation")
+def api_put_freestyle_remediation_session(
+    round_id: str,
+    data: FreestyleRemediationSaveRequest,
+    session: Session = Depends(session_dep),
+):
+    try:
+        return save_remediation_session(
+            session,
+            round_id=round_id,
+            payload=data.payload,
         )
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
