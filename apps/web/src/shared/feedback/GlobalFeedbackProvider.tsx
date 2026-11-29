@@ -12,6 +12,10 @@ import {
   type FeedbackDescriptor,
   type GlobalFeedbackRequestDetail,
 } from '@/shared/feedback/globalFeedbackModel'
+import {
+  installIosTapHaptics,
+  syncIosHapticsEnabled,
+} from '@/shared/feedback/haptics'
 import { usePrefersReducedMotion } from '@/shared/lib/prefersReducedMotion'
 
 const PULSE_TTL_MS = 420
@@ -93,6 +97,12 @@ export function GlobalFeedbackProvider({ children }: React.PropsWithChildren) {
     window.addEventListener(GLOBAL_FEEDBACK_REQUEST_EVENT, handleGlobalFeedbackRequest)
     return () => window.removeEventListener(GLOBAL_FEEDBACK_REQUEST_EVENT, handleGlobalFeedbackRequest)
   }, [])
+
+  React.useEffect(() => installIosTapHaptics(), [])
+
+  React.useEffect(() => {
+    syncIosHapticsEnabled(settings.hapticsEnabled !== false && !reducedMotion)
+  }, [reducedMotion, settings.hapticsEnabled])
 
   return (
     <>
