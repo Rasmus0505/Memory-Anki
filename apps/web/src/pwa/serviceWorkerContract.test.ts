@@ -277,20 +277,22 @@ describe('PWA service worker contract', () => {
     expect(registration).toContain("if (document.visibilityState === 'visible') runCheck()")
   })
 
-  it('lets newly installed PWA workers take control without reloading the open page', () => {
+  it('lets newly installed PWA workers update silently in the background without prompting or reloading', () => {
     const sw = readFileSync(publicSwPath, 'utf8')
     const registration = readFileSync(registerServiceWorkerPath, 'utf8')
 
     expect(sw).toContain("event.data?.type === 'SKIP_WAITING'")
     expect(registration).toContain("register('/sw.js', { updateViaCache: 'none' })")
     expect(registration).toContain('registration.update()')
-    expect(registration).toContain('controllerchange')
-    // A ready update only offers 立即刷新; it must never reload by itself.
+    // Updates activate silently in the background: no refresh toast and no auto-reload.
+    expect(registration).not.toContain('新版本已准备好')
+    expect(registration).not.toContain('立即刷新')
+    expect(registration).not.toContain('toast')
+    expect(registration).not.toContain('window.location.reload')
     expect(registration).not.toContain('applyReadyUpdateWhenIdle')
     expect(registration).not.toContain('lastInteractionAt')
     expect(registration).toContain("fetch('/release.json', { cache: 'no-store' })")
     expect(registration).toContain('isDesktopClient()')
-    expect(registration).toContain('window.location.reload()')
   })
 
   it('ships a standalone reset page for clearing stubborn iOS PWA caches', () => {
