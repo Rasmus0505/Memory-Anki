@@ -24,9 +24,10 @@ export function diagnosisWindowMs(minutes: number) {
 const SECTION_LABEL: Record<NavSectionKey, string> = {
   export: '复制导出',
   freestyle: '随心',
-  'freestyle-quiz': '随心做题',
+  'freestyle-quiz': '刷题流',
   palaces: '知识',
   english: '英语',
+  'english-practice': '英语刷题流',
   knowledge: '创建',
   progress: '进度',
 }

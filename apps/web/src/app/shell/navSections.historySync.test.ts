@@ -51,7 +51,7 @@ describe('navSections ↔ navigationSection sync', () => {
 
   it('places the quiz page as the first section and keeps it independent', () => {
     expect(navSections[0]).toMatchObject({
-      key: 'freestyle-quiz', to: '/freestyle/quiz', label: '随心做题',
+      key: 'freestyle-quiz', to: '/freestyle/quiz', label: '刷题流',
     })
     expect(navSections.filter((section) => section.matches('/freestyle/quiz')).map((section) => section.key))
       .toEqual(['freestyle-quiz'])

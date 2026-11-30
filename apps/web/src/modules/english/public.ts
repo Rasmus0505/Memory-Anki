@@ -10,3 +10,6 @@ export * from './ui/english-text-interactions'
 export const EnglishClozePage = lazy(() => import('./ui/english/EnglishClozePage'))
 export const EnglishCoursePage = lazy(() => import('./ui/english/EnglishCoursePage'))
 export const EnglishWorkspacePage = lazy(() => import('./ui/english/EnglishWorkspacePage'))
+export const EnglishPracticeHubView = lazy(() => import('./ui/english-practice/EnglishPracticeHubView'))
+export const EnglishPracticeStageView = lazy(() => import('./ui/english-practice/EnglishPracticeStageView'))
+export const EnglishPracticeReviewView = lazy(() => import('./ui/english-practice/EnglishPracticeReviewView'))

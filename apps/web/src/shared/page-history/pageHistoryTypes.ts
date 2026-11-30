@@ -8,6 +8,7 @@ export type PageHistorySectionKey =
   | 'progress'
   | 'freestyle'
   | 'palaces'
+  | 'english-practice'
   | 'english'
   | 'knowledge'
   | 'review'

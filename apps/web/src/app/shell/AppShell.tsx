@@ -370,7 +370,7 @@ function MobileNavItem({
 
 /**
  * Phone tab bar: five study destinations plus 更多 (~62px per tab on a 375px
- * phone). 随心做题 is the default landing page, so it must sit in the bar.
+ * phone). 刷题流 is the default landing page, so it must sit in the bar.
  * 创建 / 复制导出 / 设置 stay one tap deeper.
  */
 const MOBILE_PRIMARY_SECTION_KEYS = ['freestyle-quiz', 'freestyle', 'palaces', 'english', 'progress'] as const

@@ -23,6 +23,7 @@ export type NavSectionKey =
   | 'freestyle-quiz'
   | 'palaces'
   | 'english'
+  | 'english-practice'
   | 'knowledge'
   | 'progress'
 
@@ -60,7 +61,7 @@ export const EXACT_ROUTES: ExactRouteEntry[] = [
   { path: '/progress', nav: 'progress', history: 'progress', historyKey: 'progress', commandLabel: '学习进度' },
   { path: '/exam', nav: 'progress', history: 'dashboard', historyKey: 'exam:war-room', commandLabel: '考试作战室' },
   { path: '/freestyle', nav: 'freestyle', history: 'freestyle', historyKey: 'freestyle' },
-  { path: '/freestyle/quiz', nav: 'freestyle-quiz', history: 'freestyle', historyKey: 'freestyle:quiz', commandLabel: '随心做题' },
+  { path: '/freestyle/quiz', nav: 'freestyle-quiz', history: 'freestyle', historyKey: 'freestyle:quiz', commandLabel: '刷题流' },
   // Retired 随心 2 bookmark: redirects to /freestyle, so it resolves to the same section.
   { path: '/freestyle-2', nav: 'freestyle', history: 'freestyle', historyKey: 'freestyle' },
   { path: '/palaces', nav: 'palaces', history: 'palaces', historyKey: 'palace:shelf' },
@@ -70,6 +71,8 @@ export const EXACT_ROUTES: ExactRouteEntry[] = [
   { path: '/english', nav: 'english', history: 'english', historyKey: 'english:hub' },
   { path: '/english/listening', nav: 'english', history: 'english', historyKey: 'english:listening', commandLabel: '英语听力' },
   { path: '/english/cloze', nav: 'english', history: 'english', historyKey: 'english:cloze', commandLabel: '英语完形' },
+  { path: '/english/practice', nav: 'english-practice', history: 'english', historyKey: 'english:practice', commandLabel: '英语刷题流' },
+  { path: '/english/practice/review', nav: 'english-practice', history: 'english', historyKey: 'english:practice:review', commandLabel: '英语卡点回访' },
   { path: '/profile', nav: null, history: 'profile', historyKey: 'profile:overview', commandLabel: '设置' },
   { path: '/profile/feedback', nav: null, history: 'profile', historyKey: 'profile:feedback' },
   { path: '/profile/reminders', nav: null, history: 'profile', historyKey: 'profile:reminders' },
@@ -114,6 +117,12 @@ export const DYNAMIC_ROUTES: DynamicRouteEntry[] = [
     history: 'english',
     historyKey: (match) => `english:course:${match[1]}`,
   },
+  {
+    pattern: /^\/english\/practice\/([^/]+)$/,
+    nav: 'english-practice',
+    history: 'english',
+    historyKey: (match) => `english:practice:${match[1]}`,
+  },
   // 仅历史键归类：未知 /profile/* 落到 profile:<sub>，与既有行为一致。
   {
     pattern: /^\/profile\/(.+)$/,
@@ -142,6 +151,7 @@ export const PREFIX_RULES: PrefixRule[] = [
   { prefix: '/knowledge/', nav: 'palaces', history: 'knowledge', fallbackTarget: '/knowledge' },
   { prefix: '/freestyle/', nav: null, history: 'other', fallbackTarget: '/freestyle' },
   { prefix: '/profile/', nav: null, history: 'profile', fallbackTarget: '/profile' },
+  { prefix: '/english/practice/', nav: 'english-practice', history: 'english', fallbackTarget: '/english/practice' },
   { prefix: '/english/', nav: 'english', history: 'english', fallbackTarget: '/english/listening' },
   { prefix: '/palaces/', nav: null, history: 'palaces', fallbackTarget: '/palaces' },
 ]
@@ -153,6 +163,7 @@ export const NAV_SECTION_ROOTS: Record<NavSectionKey, string> = {
   'freestyle-quiz': '/freestyle/quiz',
   palaces: '/palaces',
   english: '/english/listening',
+  'english-practice': '/english/practice',
   knowledge: '/palaces/new',
   progress: '/dashboard',
 }

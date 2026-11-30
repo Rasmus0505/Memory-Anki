@@ -83,7 +83,7 @@ export function EnglishZoneLayout({
 }) {
   return (
     <PageContainer wide className="gap-5">
-      <PageHeader eyebrow="English" title={title} description={description} />
+      <PageHeader title={title} description={description} />
 
       {showZoneNav ? <EnglishZoneNav zone={zone} /> : null}
 

@@ -1,4 +1,5 @@
 import {
+  BookCheck,
   BookOpen,
   ListChecks,
   ChartNoAxesCombined,
@@ -9,6 +10,7 @@ import {
   Shuffle,
 } from 'lucide-react'
 import {
+  preloadEnglishPracticeHubPage,
   preloadEnglishWorkspacePage,
   preloadExportPage,
   preloadExamPage,
@@ -46,7 +48,7 @@ export const navSections: NavSectionDefinition[] = [
   {
     key: 'freestyle-quiz',
     to: '/freestyle/quiz',
-    label: '随心做题',
+    label: '刷题流',
     icon: ListChecks,
     rememberLastVisited: false,
     matches: createNavSectionMatcher('freestyle-quiz'),
@@ -80,6 +82,17 @@ export const navSections: NavSectionDefinition[] = [
       void preloadPalaceShelfPage()
       void preloadPalaceListPage()
       void preloadKnowledgePage()
+    },
+  },
+  {
+    key: 'english-practice',
+    to: '/english/practice',
+    label: '英语刷题流',
+    icon: BookCheck,
+    rememberLastVisited: true,
+    matches: createNavSectionMatcher('english-practice'),
+    warmup: () => {
+      void preloadEnglishPracticeHubPage()
     },
   },
   {

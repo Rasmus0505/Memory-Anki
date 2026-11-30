@@ -22,6 +22,9 @@ export const preloadProgressPage = () => import('@/pages/progress/ProgressPage')
 export const preloadEnglishWorkspacePage = () => import('@/pages/library/EnglishLibraryPage')
 export const preloadEnglishCoursePage = () => import('@/pages/library/EnglishCoursePage')
 export const preloadEnglishClozePage = () => import('@/pages/library/EnglishClozePage')
+export const preloadEnglishPracticeHubPage = () => import('@/pages/library/EnglishPracticeHubPage')
+export const preloadEnglishPracticeSessionPage = () => import('@/pages/library/EnglishPracticeSessionPage')
+export const preloadEnglishPracticeReviewPage = () => import('@/pages/library/EnglishPracticeReviewPage')
 export const preloadPalaceEditPage = () => import('@/pages/create/PalaceEditorPage')
 export const preloadPalaceUnitRatingPage = () => import('@/pages/create/PalaceUnitRatingPage')
 export const preloadPalaceQuizPage = () => import('@/pages/create/QuizWorkspacePage')
@@ -46,6 +49,9 @@ const ProgressPage = lazyWithRetry(preloadProgressPage)
 const EnglishWorkspacePage = lazyWithRetry(preloadEnglishWorkspacePage)
 const EnglishCoursePage = lazyWithRetry(preloadEnglishCoursePage)
 const EnglishClozePage = lazyWithRetry(preloadEnglishClozePage)
+const EnglishPracticeHubPage = lazyWithRetry(preloadEnglishPracticeHubPage)
+const EnglishPracticeSessionPage = lazyWithRetry(preloadEnglishPracticeSessionPage)
+const EnglishPracticeReviewPage = lazyWithRetry(preloadEnglishPracticeReviewPage)
 
 const PalaceEditPage = lazyWithRetry(preloadPalaceEditPage)
 const PalaceUnitRatingPage = lazyWithRetry(preloadPalaceUnitRatingPage)
@@ -126,6 +132,9 @@ function AppRouteTable({ location }: { location: Location }) {
           <Route path="/english" element={<Navigate to="/english/listening" replace />} />
           <Route path="/english/listening" element={<EnglishWorkspacePage />} />
           <Route path="/english/cloze" element={<EnglishClozePage />} />
+          <Route path="/english/practice" element={<EnglishPracticeHubPage />} />
+          <Route path="/english/practice/review" element={<EnglishPracticeReviewPage />} />
+          <Route path="/english/practice/:passageId" element={<EnglishPracticeSessionPage />} />
           <Route path="/english/listening/courses/:id" element={<EnglishCoursePage />} />
           <Route path="/palaces/list" element={<PalaceListPage />} />
           <Route path="/palaces/new" element={<PalaceEditPage />} />

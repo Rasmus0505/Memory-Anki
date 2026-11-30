@@ -43,9 +43,10 @@ import {
 const SECTION_LABELS: Record<NavigationSectionKey, string> = {
   export: '复制导出',
   freestyle: '随心',
-  'freestyle-quiz': '随心做题',
+  'freestyle-quiz': '刷题流',
   palaces: '知识',
   english: '英语',
+  'english-practice': '英语刷题流',
   knowledge: '创建',
   progress: '进度',
 }
@@ -126,6 +127,11 @@ export function resolveSectionHierarchicalParent(fullPath: string): string | nul
     return root
   }
 
+  // ── 英语刷题流 ────────────────────────────────────────
+  if (section === 'english-practice') {
+    return root
+  }
+
   // ── 英语 ──────────────────────────────────────────────
   if (section === 'english') {
     return root
@@ -193,12 +199,16 @@ export function describeNavigationPath(fullPath: string): string {
   if (pathname === '/palaces') return '学科书架'
   if (pathname === '/palaces/list') return '学科宫殿列表'
   if (pathname === '/knowledge' || pathname.startsWith('/knowledge/')) return '知识树编辑'
+  if (pathname === '/english/practice') return '英语刷题流'
+  if (pathname === '/english/practice/review') return '英语卡点回访池'
+  if (pathname.startsWith('/english/practice/')) return '英语真题练习'
   if (pathname === '/english') return '英语总览'
   if (pathname === '/english/listening') return '听力库'
   if (pathname === '/english/cloze') return '完形阅读'
   if (/^\/english\/listening\/courses\/\d+$/.test(pathname)) {
     return '听力课程'
   }
+  if (pathname === '/freestyle/quiz') return '刷题流'
   if (pathname === '/freestyle') return '随心首页'
   if (pathname === '/palaces/new') return '创建入口'
   if (/^\/palaces\/\d+\/edit$/.test(pathname)) return '宫殿编辑'

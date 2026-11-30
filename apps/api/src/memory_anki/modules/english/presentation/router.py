@@ -27,6 +27,18 @@ from memory_anki.modules.english.application.course_service import (
     serialize_course_summary,
     update_course_progress,
 )
+from memory_anki.modules.english.application.practice_flow_service import (
+    export_passage_ai_pack,
+    get_passage_detail,
+    get_practice_overview,
+    get_review_pool,
+    import_passage_ai_response,
+    import_practice_passages,
+    rate_review_pool_item,
+    reset_passage_for_second_run,
+    save_passage_state,
+    update_remediation_round,
+)
 from memory_anki.modules.english.application.subtitle_import import (
     MAX_SUBTITLE_BYTES,
     SubtitleTrack,
@@ -441,3 +453,122 @@ def api_get_english_cloze():
 def api_delete_english_course(course_id: int, session: Session = Depends(session_dep)):
     delete_course(session, course_id)
     return {"ok": True}
+
+
+class EnglishPracticeStateRequest(BaseModel):
+    gradingMode: str | None = None
+    graded: bool | None = None
+    answers: dict[str, str] | None = None
+    elapsedMs: int | None = None
+    textMarks: list[dict] | None = None
+    questionMarks: dict[str, dict] | None = None
+
+
+class EnglishPracticeAiPackRequest(BaseModel):
+    mode: str = "both"
+    maxDrills: int = 4
+    onlyWrongOrMarked: bool = True
+
+
+class EnglishPracticeRawTextRequest(BaseModel):
+    rawText: str
+
+
+class EnglishPracticeRemediationUpdateRequest(BaseModel):
+    results: dict[str, bool] | None = None
+    skipped: bool | None = None
+    markMastered: bool | None = None
+
+
+class EnglishPracticeReviewRateRequest(BaseModel):
+    rating: str = "good"
+
+
+@router.get("/english/practice/overview")
+def api_get_english_practice_overview():
+    return get_practice_overview()
+
+
+@router.get("/english/practice/passages/{passage_id}")
+def api_get_english_practice_passage(passage_id: str):
+    try:
+        return get_passage_detail(passage_id)
+    except EnglishCourseError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+
+
+@router.put("/english/practice/passages/{passage_id}/state")
+def api_save_english_practice_state(passage_id: str, body: EnglishPracticeStateRequest):
+    try:
+        payload = body.model_dump(exclude_none=True)
+        return save_passage_state(passage_id, payload)
+    except EnglishCourseError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+
+
+@router.post("/english/practice/passages/{passage_id}/reset")
+def api_reset_english_practice_passage(passage_id: str):
+    try:
+        return reset_passage_for_second_run(passage_id)
+    except EnglishCourseError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+
+
+@router.post("/english/practice/passages/{passage_id}/ai-pack")
+def api_export_english_practice_ai_pack(passage_id: str, body: EnglishPracticeAiPackRequest):
+    try:
+        return export_passage_ai_pack(
+            passage_id,
+            mode=body.mode,
+            max_drills=body.maxDrills,
+            only_wrong_or_marked=body.onlyWrongOrMarked,
+        )
+    except EnglishCourseError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+
+
+@router.post("/english/practice/passages/{passage_id}/ai-import")
+def api_import_english_practice_ai_response(passage_id: str, body: EnglishPracticeRawTextRequest):
+    try:
+        return import_passage_ai_response(passage_id, body.rawText)
+    except EnglishCourseError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+@router.put("/english/practice/passages/{passage_id}/remediation/{round_id}")
+def api_update_english_practice_remediation(
+    passage_id: str,
+    round_id: str,
+    body: EnglishPracticeRemediationUpdateRequest,
+):
+    try:
+        return update_remediation_round(
+            passage_id,
+            round_id,
+            results=body.results,
+            skipped=body.skipped,
+            mark_mastered=body.markMastered,
+        )
+    except EnglishCourseError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+
+
+@router.post("/english/practice/import")
+def api_import_english_practice_passages(body: EnglishPracticeRawTextRequest):
+    try:
+        return import_practice_passages(body.rawText)
+    except EnglishCourseError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+@router.get("/english/practice/review-pool")
+def api_get_english_practice_review_pool(only_due: bool = False):
+    return get_review_pool(only_due=only_due)
+
+
+@router.post("/english/practice/review-pool/{item_id}/rate")
+def api_rate_english_practice_review_item(item_id: str, body: EnglishPracticeReviewRateRequest):
+    try:
+        return rate_review_pool_item(item_id, body.rating)
+    except EnglishCourseError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc

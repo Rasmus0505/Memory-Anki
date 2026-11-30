@@ -23,6 +23,7 @@ function contentContainer(main: Element | null) {
   return main ? Array.from(main.children).find((el) => !el.classList.contains('sticky')) ?? null : null
 }
 const preloadEnglishWorkspacePage = vi.fn()
+const preloadEnglishPracticeHubPage = vi.fn()
 const preloadFreestylePage = vi.fn()
 const preloadKnowledgePage = vi.fn()
 const preloadPalaceEditPage = vi.fn()
@@ -60,6 +61,7 @@ vi.mock('@/shared/study-text/studyTextLibrary', () => ({
 vi.mock('@/app/router/appRoutes', () => ({
   preloadPracticeRoutes: () => preloadPracticeRoutes(),
   preloadEnglishWorkspacePage: () => preloadEnglishWorkspacePage(),
+  preloadEnglishPracticeHubPage: () => preloadEnglishPracticeHubPage(),
   preloadFreestylePage: () => preloadFreestylePage(),
   preloadKnowledgePage: () => preloadKnowledgePage(),
   preloadPalaceEditPage: () => preloadPalaceEditPage(),
@@ -257,7 +259,7 @@ describe('AppShell', () => {
     expect(mobileNav.querySelector('a[href="/dashboard"]')?.textContent).toBe('进度')
     expect(mobileNav.querySelector('a[href="/palaces"]')?.className).toContain('bg-primary')
     expect(mobileNav.querySelector('a[href="/freestyle"]')).toBeTruthy()
-    expect(mobileNav.querySelector('a[href="/freestyle/quiz"]')?.textContent).toBe('随心做题')
+    expect(mobileNav.querySelector('a[href="/freestyle/quiz"]')?.textContent).toBe('刷题流')
     expect(mobileNav.querySelector('a[href="/freestyle-2"]')).toBeNull()
     expect(mobileNav.querySelector('a[href="/english/listening"]')).toBeTruthy()
     expect(mobileNav.querySelector('a[href="/progress"]')).toBeNull()

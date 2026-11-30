@@ -11,9 +11,10 @@ import {
 import { cn } from '@/shared/lib/utils'
 
 const FREESTYLE_SECTION_LINKS = [
-  { to: '/freestyle/quiz', label: '随心做题' },
+  { to: '/freestyle/quiz', label: '刷题流' },
   { to: '/palaces', label: '知识' },
-  { to: '/english', label: '英语' },
+  { to: '/english/practice', label: '英语刷题流' },
+  { to: '/english/listening', label: '英语' },
   { to: '/palaces/new', label: '创建' },
   { to: '/dashboard', label: '进度' },
 ] as const

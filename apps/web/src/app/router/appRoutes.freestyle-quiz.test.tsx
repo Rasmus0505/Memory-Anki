@@ -6,7 +6,7 @@ import { AppRoutes } from './appRoutes'
 vi.mock('@/modules/practice/public', () => ({
   ImmersiveFreestylePage: ({ quizOnly, workspace }: { quizOnly?: boolean; workspace?: string }) => (
     <section data-testid="freestyle-feature" data-quiz-only={String(Boolean(quizOnly))} data-workspace={workspace ?? 'default'}>
-      <h1>{quizOnly ? '随心做题' : '随心'}</h1>
+      <h1>{quizOnly ? '刷题流' : '随心'}</h1>
     </section>
   ),
 }))
@@ -27,14 +27,14 @@ function renderRoute(path: string) {
 describe('freestyle quiz route', () => {
   it('renders the quiz page on a direct link and refresh without selecting another workspace', async () => {
     const first = renderRoute('/freestyle/quiz')
-    expect(await screen.findByRole('heading', { name: '随心做题' })).toBeTruthy()
+    expect(await screen.findByRole('heading', { name: '刷题流' })).toBeTruthy()
     expect(screen.getByTestId('path').textContent).toBe('/freestyle/quiz')
     expect(screen.getByTestId('freestyle-feature').getAttribute('data-quiz-only')).toBe('true')
     expect(screen.getByTestId('freestyle-feature').getAttribute('data-workspace')).toBe('default')
     first.unmount()
 
     renderRoute('/freestyle/quiz')
-    expect(await screen.findByRole('heading', { name: '随心做题' })).toBeTruthy()
+    expect(await screen.findByRole('heading', { name: '刷题流' })).toBeTruthy()
     expect(screen.getByTestId('path').textContent).toBe('/freestyle/quiz')
   })
 
