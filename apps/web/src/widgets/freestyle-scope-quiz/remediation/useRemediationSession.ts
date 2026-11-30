@@ -220,6 +220,13 @@ export function useRemediationSession({
     saveAttackPackConfig({ ...readAttackPackConfig(), strategy })
   }, [])
 
+  const updateProbeReview = useCallback(
+    (updater: (prev: NonNullable<StoredRemediationPayload['probeReview']>) => NonNullable<StoredRemediationPayload['probeReview']>) => {
+      updateStored((prev) => ({ ...prev, probeReview: updater(prev.probeReview ?? {}) }))
+    },
+    [updateStored],
+  )
+
   const latestRoundNumber = useMemo(
     () => stored.rounds.reduce((max, r) => Math.max(max, r.roundNumber), 0),
     [stored.rounds],
@@ -702,42 +709,19 @@ export function useRemediationSession({
   }, [allItems, allStates, batchLocked, mainQuestions, pendingActiveSourceIds, stored.attackBatch, updateStored])
 
   return {
-    attackBatch: stored.attackBatch,
-    batchLocked,
-    activeBatchSummary,
-    resolveActiveBatch,
-    canReselectAttackBatch,
-    reselectAttackBatch,
-    prepareAttackBatch,
-    rounds: stored.rounds,
-    currentRound,
-    activeRoundNumber: stored.activeRoundNumber,
-    activeIndex: stored.activeIndex,
-    activeTrack,
-    setActiveTrack,
-    promptStrategy,
-    setPromptStrategy,
-    allItems,
-    allItemSummaries,
-    allStates,
-    remediatedPassedUnitIds: passedOrSkippedUnitIds,
-    unitDispositions,
-    setUnitDisposition,
-    priorRoundWrongs,
-    diagnosisEntries,
-    updateDiagnosisEntry,
-    removeDiagnosisEntry,
+    attackBatch: stored.attackBatch, batchLocked, activeBatchSummary, resolveActiveBatch,
+    canReselectAttackBatch, reselectAttackBatch, prepareAttackBatch,
+    rounds: stored.rounds, currentRound,
+    activeRoundNumber: stored.activeRoundNumber, activeIndex: stored.activeIndex,
+    activeTrack, setActiveTrack, promptStrategy, setPromptStrategy,
+    allItems, allItemSummaries, allStates, remediatedPassedUnitIds: passedOrSkippedUnitIds,
+    unitDispositions, setUnitDisposition, priorRoundWrongs,
+    diagnosisEntries, updateDiagnosisEntry, removeDiagnosisEntry,
     ...preview,
     nextCopyRoundNumber,
     tempQuestionCount: allItems.length + preview.previewSession.items.length,
-    collectingId,
-    parseDraftText,
-    importParsedItems,
-    updateRemediationState,
-    setActiveRoundNumber,
-    setActiveIndex,
-    prepareNextRound,
-    collectItemToBank,
-    clearTempRemediation,
+    collectingId, parseDraftText, importParsedItems, updateRemediationState,
+    setActiveRoundNumber, setActiveIndex, prepareNextRound, collectItemToBank, clearTempRemediation,
+    probeReview: stored.probeReview, updateProbeReview,
   }
 }

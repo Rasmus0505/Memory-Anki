@@ -1,4 +1,11 @@
 import { useSyncExternalStore } from 'react'
+import { onAppEvent } from '@/shared/events/appEvents'
+import {
+  CLIENT_PREFERENCES_UPDATED_EVENT,
+  getClientPreferenceCacheStatus,
+  hasLoadedClientPreferences,
+  saveClientPreference,
+} from '@/shared/preferences/clientPreferences'
 
 export type AiRemediationMode = 'manual' | 'automatic'
 export type AiRemediationTriggerTiming = 'background' | 'blocking' | 'after_round'
@@ -21,7 +28,12 @@ export const DEFAULT_AI_REMEDIATION_PREFS: AiRemediationPrefs = {
 
 export const AI_REMEDIATION_MAX_AUTO_ROUND = 5
 
-const STORAGE_KEY = 'memory_anki.ai_remediation_prefs.v1'
+export const AI_REMEDIATION_PREFS_STORAGE_KEY = 'memory_anki.ai_remediation_prefs.v1'
+const STORAGE_KEY = AI_REMEDIATION_PREFS_STORAGE_KEY
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return Boolean(value && typeof value === 'object' && !Array.isArray(value))
+}
 
 export function sanitizeAiRemediationPrefs(
   raw: Partial<AiRemediationPrefs> | null | undefined,
@@ -53,6 +65,18 @@ function readRawFromStorage(): string | null {
 }
 
 export function readAiRemediationPrefs(): AiRemediationPrefs {
+  if (hasLoadedClientPreferences()) {
+    const cached = getClientPreferenceCacheStatus('ai_remediation_prefs', isRecord)
+    if (cached.value) {
+      const next = sanitizeAiRemediationPrefs(cached.value as Partial<AiRemediationPrefs>)
+      const serialized = JSON.stringify(next)
+      if (serialized !== cachedRaw) {
+        cachedRaw = serialized
+        cachedSnapshot = next
+      }
+      return cachedSnapshot
+    }
+  }
   const raw = readRawFromStorage()
   if (raw === cachedRaw) return cachedSnapshot
   cachedRaw = raw
@@ -84,6 +108,7 @@ export function writeAiRemediationPrefs(
       cachedRaw = readRawFromStorage()
     }
   }
+  void saveClientPreference('ai_remediation_prefs', next as unknown as Record<string, unknown>)
   for (const listener of listeners) listener()
   return next
 }
@@ -96,11 +121,27 @@ function subscribe(listener: () => void): () => void {
     }
   }
   const onStorage = (event: StorageEvent) => {
-    if (event.key === STORAGE_KEY || event.key === null) listener()
+    if (event.key === STORAGE_KEY || event.key === null) {
+      cachedRaw = undefined
+      listener()
+    }
   }
+  const offPrefs = onAppEvent(CLIENT_PREFERENCES_UPDATED_EVENT, (detail) => {
+    if (detail && typeof detail === 'object' && !Object.prototype.hasOwnProperty.call(detail, 'ai_remediation_prefs')) {
+      return
+    }
+    const next = readAiRemediationPrefs()
+    try {
+      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(next))
+    } catch {
+      // Ignore storage quota errors
+    }
+    listener()
+  })
   window.addEventListener('storage', onStorage)
   return () => {
     listeners.delete(listener)
+    offPrefs()
     window.removeEventListener('storage', onStorage)
   }
 }

@@ -200,7 +200,8 @@
       "session": [],
       "settings": [
         "backups",
-        "memory"
+        "memory",
+        "session"
       ],
       "mindmap_document": [],
       "study": [

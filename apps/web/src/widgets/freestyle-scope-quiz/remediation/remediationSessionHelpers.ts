@@ -22,6 +22,7 @@ import {
 } from './previewModel'
 import type { RemediationQuestionItem } from './remediationJsonParser'
 import type { UnitRemediationDisposition } from './unitStatusModel'
+import type { StoredProbeReviewState } from '../review-probe/probeReviewModel'
 
 export interface RemediationRound {
   roundNumber: number
@@ -39,6 +40,7 @@ export interface StoredRemediationPayload {
   unitDispositions?: Record<string, UnitRemediationDisposition>
   diagnosisEntries?: RemediationDiagnosisEntry[]
   previewSession?: StoredPreviewSession
+  probeReview?: StoredProbeReviewState
 }
 
 export const SESSION_STORAGE_PREFIX = 'memory_anki.freestyle_remediation.v1:'
@@ -60,6 +62,18 @@ export function normalizeStoredPayload(
     parsed?.activeTrack === 'preview' || parsed?.activeTrack === 'remediation' || parsed?.activeTrack === 'main'
       ? parsed.activeTrack
       : undefined
+  const rawProbe = parsed?.probeReview
+  const probeReview: StoredProbeReviewState | undefined = rawProbe && typeof rawProbe === 'object'
+    ? {
+        ...(rawProbe.mode === 'probe' || rawProbe.mode === 'full' ? { mode: rawProbe.mode } : {}),
+        ...(Array.isArray(rawProbe.expandedUnitIds)
+          ? { expandedUnitIds: [...new Set(rawProbe.expandedUnitIds.map(String).filter(Boolean))] }
+          : {}),
+        ...(rawProbe.ratedUnits && typeof rawProbe.ratedUnits === 'object'
+          ? { ratedUnits: rawProbe.ratedUnits }
+          : {}),
+      }
+    : undefined
   return {
     rounds,
     activeRoundNumber,
@@ -69,6 +83,7 @@ export function normalizeStoredPayload(
     attackBatch: parsed?.attackBatch,
     ...(rawDiagnoses.length > 0 ? { diagnosisEntries: rawDiagnoses } : {}),
     ...(preview && hasPreviewSessionData(preview) ? { previewSession: preview } : {}),
+    ...(probeReview && Object.keys(probeReview).length > 0 ? { probeReview } : {}),
   }
 }
 
@@ -78,6 +93,7 @@ export function hasStoredRemediationData(payload: StoredRemediationPayload): boo
   if (payload.unitDispositions && Object.keys(payload.unitDispositions).length > 0) return true
   if (payload.diagnosisEntries && payload.diagnosisEntries.length > 0) return true
   if (hasPreviewSessionData(payload.previewSession)) return true
+  if (payload.probeReview && Object.keys(payload.probeReview).length > 0) return true
   return false
 }
 

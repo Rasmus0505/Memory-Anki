@@ -1,30 +1,42 @@
 import type { QuizRuntimeState } from '@/modules/quiz/public'
 import type { PalaceQuizQuestion } from '@/shared/api/contracts'
+import {
+  getClientPreferenceCacheStatus,
+  hasLoadedClientPreferences,
+  saveClientPreference,
+} from '@/shared/preferences/clientPreferences'
 import type { LiveQuizTelemetry, PalaceLiveSnapshot, UnitLiveSnapshot } from './unitStatusModel'
 
 const BATCH_SCOPE_STORAGE_PREFIX = 'memory-anki:freestyle-quiz-batch-scope:v1:'
+const MAX_SYNCED_BATCH_ROUNDS = 20
 
 function storageKey(roundId: string): string {
   return `${BATCH_SCOPE_STORAGE_PREFIX}${roundId}`
 }
 
-export function readBatchSelectedUnitIds(roundId: string): string[] {
+function isBatchScopeMap(value: unknown): value is Record<string, string[]> {
+  return Boolean(value && typeof value === 'object' && !Array.isArray(value))
+}
+
+function normalizeUnitIds(raw: unknown): string[] {
+  if (!Array.isArray(raw)) return []
+  return [...new Set(raw.map(String).filter(Boolean))]
+}
+
+function readLocalBatchSelectedUnitIds(roundId: string): string[] {
   if (!roundId || typeof window === 'undefined') return []
   try {
     const raw = window.localStorage.getItem(storageKey(roundId))
     if (!raw) return []
-    const parsed = JSON.parse(raw)
-    if (!Array.isArray(parsed)) return []
-    return [...new Set(parsed.map(String).filter(Boolean))]
+    return normalizeUnitIds(JSON.parse(raw))
   } catch {
     return []
   }
 }
 
-export function writeBatchSelectedUnitIds(roundId: string, unitIds: readonly string[]): void {
+function writeLocalBatchSelectedUnitIds(roundId: string, clean: readonly string[]): void {
   if (!roundId || typeof window === 'undefined') return
   try {
-    const clean = [...new Set(unitIds.filter(Boolean))]
     if (clean.length === 0) {
       window.localStorage.removeItem(storageKey(roundId))
       return
@@ -33,6 +45,54 @@ export function writeBatchSelectedUnitIds(roundId: string, unitIds: readonly str
   } catch {
     // Ignore storage quota or private-mode failures.
   }
+}
+
+function readSyncedBatchScopeMap(): Record<string, string[]> {
+  const cached = getClientPreferenceCacheStatus('freestyle_quiz_batch_scope', isBatchScopeMap)
+  if (!cached.value) return {}
+  const next: Record<string, string[]> = {}
+  for (const [key, value] of Object.entries(cached.value)) {
+    const clean = normalizeUnitIds(value)
+    if (key && clean.length > 0) next[key] = clean
+  }
+  return next
+}
+
+export function readBatchSelectedUnitIds(roundId: string): string[] {
+  if (!roundId || typeof window === 'undefined') return []
+  const cached = getClientPreferenceCacheStatus('freestyle_quiz_batch_scope', isBatchScopeMap)
+  if (cached.value) {
+    const synced = normalizeUnitIds(cached.value[roundId])
+    writeLocalBatchSelectedUnitIds(roundId, synced)
+    return synced
+  }
+  if (cached.hasEntry || hasLoadedClientPreferences()) {
+    const legacy = readLocalBatchSelectedUnitIds(roundId)
+    if (legacy.length > 0) {
+      writeBatchSelectedUnitIds(roundId, legacy)
+    }
+    return legacy
+  }
+  return readLocalBatchSelectedUnitIds(roundId)
+}
+
+export function writeBatchSelectedUnitIds(roundId: string, unitIds: readonly string[]): void {
+  if (!roundId || typeof window === 'undefined') return
+  const clean = [...new Set(unitIds.filter(Boolean))]
+  writeLocalBatchSelectedUnitIds(roundId, clean)
+  const currentMap = readSyncedBatchScopeMap()
+  const nextMap: Record<string, string[]> = {}
+  const entries = Object.entries(currentMap).filter(([key]) => key !== roundId)
+  const trimmed = clean.length > 0
+    ? entries.slice(-(MAX_SYNCED_BATCH_ROUNDS - 1))
+    : entries.slice(-MAX_SYNCED_BATCH_ROUNDS)
+  for (const [key, value] of trimmed) {
+    nextMap[key] = value
+  }
+  if (clean.length > 0) {
+    nextMap[roundId] = clean
+  }
+  void saveClientPreference('freestyle_quiz_batch_scope', nextMap)
 }
 
 export interface BatchQuestionView {

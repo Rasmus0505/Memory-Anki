@@ -1,19 +1,6 @@
-import {
-  useCallback,
-  useEffect,
-  useRef,
-  useState,
-  type CSSProperties,
-} from 'react'
+import { useCallback, useEffect, useRef, useState, type CSSProperties } from 'react'
 import { Link } from 'react-router-dom'
-import {
-  ArrowLeft,
-  BookOpen,
-  LoaderCircle,
-  MoreHorizontal,
-  PanelRightOpen,
-  X,
-} from 'lucide-react'
+import { ArrowLeft, BookOpen, LoaderCircle, MoreHorizontal, PanelRightOpen, X } from 'lucide-react'
 import { Button } from '@/shared/components/ui/button'
 import { PwaQuizChargeBar } from './PwaQuizChargeBar'
 import { QuizEmptyStateActions } from '../QuizEmptyStateActions'
@@ -30,7 +17,7 @@ import {
   type PwaPreviewDeckProps,
   type PwaRemediationDeckProps,
 } from './PwaStagePanels'
-import { PwaTrackSwitcherBar } from './PwaTrackSwitcherBar'
+import { PwaBatchCompleteBanner, PwaBatchEmptyState, PwaTrackSwitcherBar } from './PwaTrackSwitcherBar'
 import { PwaWrongStoneRail } from './PwaWrongStoneRail'
 import { usePwaWrongStones } from './usePwaWrongStones'
 
@@ -54,6 +41,12 @@ export function PwaFreestyleQuizDeck({
   currentState,
   currentPalaceTitle,
   scopeLabel,
+  isBatchActive = false,
+  isBatchComplete = false,
+  weakUnitCount,
+  nextUnfinishedBatchLabel = null,
+  onSelectNextBatch,
+  onClearBatchSelection,
   limitReachedText,
   canEditCurrent,
   editingQuestion,
@@ -73,6 +66,7 @@ export function PwaFreestyleQuizDeck({
   setupPanelSlot,
   mainStageSlot,
   mainNoticeSlot,
+  afterAnswerSlot,
   palaceSkipDialogSlot,
   onClose,
   onToggleConfig,
@@ -317,7 +311,7 @@ export function PwaFreestyleQuizDeck({
       ? '章节预习'
       : currentPalaceTitle || scopeLabel || '随心刷题'
 
-  const weakCount = telemetry?.weakUnits.length ?? 0
+  const weakCount = weakUnitCount ?? telemetry?.weakUnits.length ?? 0
   const remediationBadgeCount = weakCount > 0 ? weakCount : wrongQuestions.length
   const remediationRounds = remediationDeck?.rounds ?? []
   const { stones: wrongStones, heroShatter } = usePwaWrongStones({
@@ -504,6 +498,18 @@ export function PwaFreestyleQuizDeck({
 
         {activeTrack === 'main' && !showConfig ? mainNoticeSlot : null}
 
+        {activeTrack === 'main' && !showConfig && !isDirect && !historyMode && isBatchComplete ? (
+          <PwaBatchCompleteBanner
+            answeredCount={answeredCount}
+            totalCount={questions.length}
+            weakCount={weakCount}
+            nextBatchLabel={nextUnfinishedBatchLabel}
+            onOpenRemediation={handleOpenNewRemediation}
+            onSelectNextBatch={onSelectNextBatch}
+            onClearBatch={onClearBatchSelection}
+          />
+        ) : null}
+
         {/* Main stage */}
         {activeTrack === 'main' && !showConfig && mainStageSlot ? (
           <div className="qf-card-surface qf-answer-theme min-h-0 flex-1 overflow-y-auto p-3">
@@ -585,6 +591,8 @@ export function PwaFreestyleQuizDeck({
               再试一次
             </Button>
           </div>
+        ) : isBatchActive && questions.length === 0 ? (
+          <PwaBatchEmptyState onClearBatch={onClearBatchSelection} />
         ) : !current ? (
           <div className="qf-card-surface flex flex-1 flex-col items-center justify-center gap-3 p-6 text-center text-sm text-[var(--color-qf-muted)]">
             <span>{isDirect ? '当前没有关联题目' : '当前做题范围内没有题目'}</span>
@@ -601,6 +609,10 @@ export function PwaFreestyleQuizDeck({
           <PwaQuizSwipeStage
             question={current}
             state={currentState}
+            prevQuestion={questions[index - 1] ?? null}
+            prevState={questions[index - 1] ? questionStates[questions[index - 1].id] : undefined}
+            nextQuestion={questions[index + 1] ?? null}
+            nextState={questions[index + 1] ? questionStates[questions[index + 1].id] : undefined}
             index={index}
             questionCount={questions.length}
             direction={direction}
@@ -622,6 +634,7 @@ export function PwaFreestyleQuizDeck({
             onSwipePrev={() => moveBy(-1)}
             onFinish={onFinish ?? onClose}
             latestReceipt={activeReceipt}
+            afterAnswerSlot={afterAnswerSlot}
             onGoToRemediation={handleOpenNewRemediation}
           />
         )}

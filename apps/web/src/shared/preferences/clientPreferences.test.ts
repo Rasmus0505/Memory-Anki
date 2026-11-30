@@ -1,9 +1,12 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import type { ClientPreferences } from '@/shared/api/contracts'
 import {
+  applyRemoteClientPreferences,
   CLIENT_PREFERENCES_UPDATED_EVENT,
   getCachedClientPreference,
   initializeClientPreferences,
   migrateLocalPreferenceToBackend,
+  refreshClientPreferences,
   resetClientPreferenceCacheForTest,
   saveClientPreference,
 } from '@/shared/preferences/clientPreferences'
@@ -190,5 +193,76 @@ describe('clientPreferences', () => {
         (value): value is typeof nextConfig => Boolean(value && typeof value === 'object'),
       ),
     ).toEqual(nextConfig)
+  })
+
+  it('applies remote preference pushes immediately and only emits changed keys', () => {
+    const events: unknown[] = []
+    const handler = (event: Event) => {
+      events.push(event instanceof CustomEvent ? event.detail : null)
+    }
+    window.addEventListener(CLIENT_PREFERENCES_UPDATED_EVENT, handler)
+    try {
+      const changed = applyRemoteClientPreferences({
+        freestyle_quiz_batch_scope: { 'round-1': ['u1', 'u2'] },
+        theme_preference: 'dark',
+      })
+      expect(changed).toBe(true)
+      expect(events).toEqual([
+        {
+          freestyle_quiz_batch_scope: { 'round-1': ['u1', 'u2'] },
+          theme_preference: 'dark',
+        },
+      ])
+
+      const unchanged = applyRemoteClientPreferences({
+        freestyle_quiz_batch_scope: { 'round-1': ['u1', 'u2'] },
+        theme_preference: 'dark',
+      })
+      expect(unchanged).toBe(false)
+      expect(events).toHaveLength(1)
+    } finally {
+      window.removeEventListener(CLIENT_PREFERENCES_UPDATED_EVENT, handler)
+    }
+  })
+
+  it('refreshes client preferences from backend on demand without overwriting in-flight saves', async () => {
+    let resolveSave: ((value: { items: ClientPreferences }) => void) | null = null
+    mockUpdateClientPreferencesApi.mockImplementation(
+      () => new Promise((resolve) => { resolveSave = resolve }),
+    )
+    mockGetClientPreferencesApi.mockResolvedValue({
+      items: {
+        ...emptyPreferences(),
+        theme_preference: 'light',
+        freestyle_quiz_batch_scope: { 'round-9': ['u9'] },
+      },
+    })
+
+    const savePromise = saveClientPreference('theme_preference', 'dark')
+    await refreshClientPreferences()
+
+    expect(
+      getCachedClientPreference(
+        'theme_preference',
+        'system',
+        (v): v is 'light' | 'dark' | 'system' => v === 'light' || v === 'dark' || v === 'system',
+      ),
+    ).toBe('dark')
+    expect(
+      getCachedClientPreference(
+        'freestyle_quiz_batch_scope',
+        {},
+        (v): v is Record<string, string[]> => Boolean(v && typeof v === 'object'),
+      ),
+    ).toEqual({ 'round-9': ['u9'] })
+
+    resolveSave?.({
+      items: {
+        ...emptyPreferences(),
+        theme_preference: 'dark',
+        freestyle_quiz_batch_scope: { 'round-9': ['u9'] },
+      },
+    })
+    await savePromise
   })
 })

@@ -36,6 +36,7 @@ import {
   isCurrentQuizQuestionMarkRequest,
   isQuizChoiceAttemptClosed,
   isQuizChoiceShortcutActive,
+  isReviewCondensedQuestion,
   QuizAttemptStatsBadge,
   QUIZ_ANSWERING_DIALOG_CLASS,
   QUIZ_ANSWERING_SCROLL_CLASS,
@@ -143,6 +144,11 @@ import {
 } from './remediation/unitStatusModel'
 import { useFreestyleQuizTelemetry } from './remediation/useFreestyleQuizTelemetry'
 import { useRemediationSession } from './remediation/useRemediationSession'
+import { CondensedReviewPackDialog } from './review-probe/CondensedReviewPackDialog'
+import { ProbeModeBar } from './review-probe/ProbeModeBar'
+import { ProbeUnitRatingStrip } from './review-probe/ProbeUnitRatingStrip'
+import { isCondensedQuestionStale, resolveInitialReviewMode } from './review-probe/probeReviewModel'
+import { useProbeReviewSession } from './review-probe/useProbeReviewSession'
 import { ConfirmDialog } from '@/shared/components/ui/confirm-dialog'
 
 /** A question set known outside a 随心 round: node badge, mind-map review, unit card. */
@@ -663,6 +669,9 @@ function FreestyleScopeQuizLiveView(props: FreestyleScopeQuizDialogProps & {
     fallbackPalaceId: isDirect ? directPalaceId : questionPalaceId ?? lookupPalaceId,
   })
 
+  const isProbeModePreferred =
+    !isDirect && !isHistory && resolveInitialReviewMode(ratingCards, remediation.probeReview?.mode ?? null) === 'probe'
+
   const autoUnitRating = useQuizAutoUnitRating({
     enabled: !isDirect && !isHistory && activeOpen,
     roundId,
@@ -672,6 +681,7 @@ function FreestyleScopeQuizLiveView(props: FreestyleScopeQuizDialogProps & {
     onSync: props.onSyncRatings,
     remediatedPassedUnitIds: remediation.remediatedPassedUnitIds,
     loadBindingsAlways: !isHistory && ratingCards.length > 0,
+    suppressAutoSync: isProbeModePreferred,
   })
   const bindingData = isHistory ? snapshot?.bindingData ?? null : autoUnitRating.bindingData
   remediationBindingRef.current = bindingData
@@ -720,6 +730,25 @@ function FreestyleScopeQuizLiveView(props: FreestyleScopeQuizDialogProps & {
     }
     setBatchSelectedUnitIds(readBatchSelectedUnitIds(remediationRoundId))
   }, [isDirect, isHistory, remediationRoundId])
+  useEffect(() => {
+    if (isDirect || isHistory || !remediationRoundId) return
+    const syncRemoteBatchScope = (event: Event) => {
+      const detail = event instanceof CustomEvent ? event.detail : null
+      if (detail && typeof detail === 'object' && !Object.prototype.hasOwnProperty.call(detail, 'freestyle_quiz_batch_scope')) {
+        return
+      }
+      const next = readBatchSelectedUnitIds(remediationRoundId)
+      setBatchSelectedUnitIds((current) => {
+        if (current.length === next.length && current.every((id, idx) => id === next[idx])) {
+          return current
+        }
+        return next
+      })
+      remediation.setPreviewSelectedUnits(next)
+    }
+    window.addEventListener(CLIENT_PREFERENCES_UPDATED_EVENT, syncRemoteBatchScope)
+    return () => window.removeEventListener(CLIENT_PREFERENCES_UPDATED_EVENT, syncRemoteBatchScope)
+  }, [isDirect, isHistory, remediation, remediationRoundId])
 
   const batchView = useMemo(
     () => filterQuestionsByBatchUnits(
@@ -729,17 +758,47 @@ function FreestyleScopeQuizLiveView(props: FreestyleScopeQuizDialogProps & {
     ),
     [batchSelectedUnitIds, isDirect, isHistory, questions, quizTelemetry.telemetry],
   )
+  const goToIndexRef = useRef<(nextIndex: number) => void>(noop)
+  const applyUpdatedQuestion = useCallback(
+    (updated: PalaceQuizQuestion) => {
+      setQuestions((currentQuestions) =>
+        currentQuestions.map((item) => (item.id === updated.id ? updated : item)),
+      )
+    },
+    [setQuestions],
+  )
+  const probeReview = useProbeReviewSession({
+    enabled: !isDirect && !isHistory && quizTelemetry.telemetry.units.length > 0,
+    batchView,
+    allQuestions: questions,
+    questionStates,
+    telemetry: quizTelemetry.telemetry,
+    cards: ratingCards,
+    bindingData,
+    storedProbeReview: remediation.probeReview,
+    onUpdateStoredProbeReview: remediation.updateProbeReview,
+    currentQuestion: current,
+    currentFullIndex: index,
+    onGoToFullIndex: (nextFullIdx) => goToIndexRef.current(nextFullIdx),
+    onSyncRatings: props.onSyncRatings,
+    onMarkManualSynced: autoUnitRating.markManualSynced,
+    onApplyUpdatedQuestion: applyUpdatedQuestion,
+    getDurationMs: dwell.elapsedMs,
+  })
   const isBatchActive = batchView.isBatchActive
-  const displayQuestions = batchView.questions
+  const isDisplayFiltered = isBatchActive || probeReview.isFiltered
+  const displayQuestions = probeReview.displayQuestions
+  const displayFullIndices = probeReview.fullIndices
+  const displayFullToIndex = probeReview.fullToDisplayIndex
   const batchSelectedUnitIdSet = useMemo(
     () => new Set(batchView.validSelectedUnitIds),
     [batchView.validSelectedUnitIds],
   )
-  const displayIndex = !isBatchActive
+  const displayIndex = !isDisplayFiltered
     ? index
     : displayQuestions.length === 0
       ? -1
-      : (batchView.fullToDisplayIndex.get(index) ?? 0)
+      : (displayFullToIndex.get(index) ?? 0)
   const displayAnsweredCount = useMemo(
     () => displayQuestions.filter((item) => questionStates[item.id]?.resolved).length,
     [displayQuestions, questionStates],
@@ -905,17 +964,24 @@ function FreestyleScopeQuizLiveView(props: FreestyleScopeQuizDialogProps & {
   const updateRoundLocalState = useCallback(
     (questionId: number, updater: (current: QuizRuntimeState) => QuizRuntimeState) => {
       const currentStates = isHistory ? historyRef.current?.questionStates ?? {} : roundQuestionStatesRef.current
-      const nextState = updater(currentStates[questionId] ?? {})
+      const prevState = currentStates[questionId]
+      const nextState = updater(prevState ?? {})
       const next = { ...currentStates, [questionId]: nextState }
       setQuestionStates(next)
-      if (!isHistory) writeQuizSessionState(questionId, nextState)
+      if (!isHistory) {
+        writeQuizSessionState(questionId, nextState)
+        const targetQuestion = questions.find((item) => item.id === questionId)
+        if (targetQuestion) {
+          probeReview.notifyObjectiveResolved(targetQuestion, nextState, prevState)
+        }
+      }
       if (!roundIdRef.current) {
         roundQuestionStatesRef.current = next
       } else {
         persistProgress(index, next)
       }
     },
-    [index, isHistory, persistProgress, setQuestionStates],
+    [index, isHistory, persistProgress, probeReview, questions, setQuestionStates],
   )
   const updateLocalState = isDirect ? direct.updateLocalState : updateRoundLocalState
 
@@ -1054,17 +1120,18 @@ function FreestyleScopeQuizLiveView(props: FreestyleScopeQuizDialogProps & {
     persistProgress(nextIndex, questionStates)
   }, [index, inlineAi, persistProgress, questionStates, setIndex])
   const goToIndex = isDirect ? direct.goToIndex : goToRoundIndex
+  goToIndexRef.current = goToIndex
 
   const goToDisplayIndex = useCallback((nextDisplayIndex: number) => {
-    if (!isBatchActive) {
+    if (!isDisplayFiltered) {
       goToIndex(nextDisplayIndex)
       return
     }
-    if (batchView.fullIndices.length === 0) return
-    const clamped = Math.max(0, Math.min(batchView.fullIndices.length - 1, nextDisplayIndex))
-    const fullIdx = batchView.fullIndices[clamped]
+    if (displayFullIndices.length === 0) return
+    const clamped = Math.max(0, Math.min(displayFullIndices.length - 1, nextDisplayIndex))
+    const fullIdx = displayFullIndices[clamped]
     if (fullIdx != null) goToIndex(fullIdx)
-  }, [batchView.fullIndices, goToIndex, isBatchActive])
+  }, [displayFullIndices, goToIndex, isDisplayFiltered])
 
   const applyBatchSelection = useCallback(
     (nextUnitIds: readonly string[], options?: { skipAutoJump?: boolean }) => {
@@ -1103,14 +1170,14 @@ function FreestyleScopeQuizLiveView(props: FreestyleScopeQuizDialogProps & {
   }, [applyBatchSelection, batchSelectedUnitIds])
 
   useEffect(() => {
-    if (!isBatchActive || editingQuestion || displayQuestions.length === 0) return
-    if (batchView.fullToDisplayIndex.has(index)) return
+    if (!isDisplayFiltered || editingQuestion || displayQuestions.length === 0) return
+    if (displayFullToIndex.has(index)) return
     const nextDisplayIdx = pickInitialBatchDisplayIndex(displayQuestions, questionStates)
-    const nextFullIdx = batchView.fullIndices[Math.max(0, nextDisplayIdx)]
+    const nextFullIdx = displayFullIndices[Math.max(0, nextDisplayIdx)]
     if (nextFullIdx != null && nextFullIdx !== index) {
       setIndex(nextFullIdx)
     }
-  }, [batchView.fullIndices, batchView.fullToDisplayIndex, displayQuestions, editingQuestion, index, isBatchActive, questionStates, setIndex])
+  }, [displayFullIndices, displayFullToIndex, displayQuestions, editingQuestion, index, isDisplayFiltered, questionStates, setIndex])
 
   const isQuestionRemoved = useCallback((questionId: number) => (
     (isDirect ? direct.removedQuestionIdsRef.current : roundRemovedQuestionIdsRef.current)
@@ -1230,6 +1297,7 @@ function FreestyleScopeQuizLiveView(props: FreestyleScopeQuizDialogProps & {
   const [previewImportOpen, setPreviewImportOpen] = useState(false)
   const [supplementOpen, setSupplementOpen] = useState(false)
   const [supplementPalaceId, setSupplementPalaceId] = useState<number | null>(null)
+  const [condensedPackOpen, setCondensedPackOpen] = useState(false)
   const isRemediationTrack = !isDirect && remediation.activeTrack === 'remediation'
   const isPreviewTrack = !isDirect && remediation.activeTrack === 'preview'
   const remediationRoundItems = remediation.currentRound?.items
@@ -1277,6 +1345,7 @@ function FreestyleScopeQuizLiveView(props: FreestyleScopeQuizDialogProps & {
     || palaceLookupOpen
     || ratingLookupOpen
     || clearProgressOpen
+    || condensedPackOpen
 
   useEffect(() => {
     setKeyboardOptionIndex(0)
@@ -1868,6 +1937,19 @@ function FreestyleScopeQuizLiveView(props: FreestyleScopeQuizDialogProps & {
     })
   }, [setQuestions])
 
+  const handleCondensedImported = useCallback((created: PalaceQuizQuestion[]) => {
+    if (created.length === 0) return
+    setQuestions((prev) => {
+      const existingIds = new Set(prev.map((q) => q.id))
+      const fresh = created.filter((q) => !existingIds.has(q.id))
+      return fresh.length > 0 ? [...prev, ...fresh] : prev
+    })
+    probeReview.setMode('probe')
+    if (remediation.activeTrack !== 'main') {
+      remediation.setActiveTrack('main')
+    }
+  }, [probeReview, remediation, setQuestions])
+
   const handleReturnToPreviewAnchor = useCallback(() => {
     const anchorId = remediation.previewSession.returnAnchorQuestionId
     remediation.setPreviewReturnAnchor(null)
@@ -2165,6 +2247,31 @@ function FreestyleScopeQuizLiveView(props: FreestyleScopeQuizDialogProps & {
     />
   ) : null
 
+  const probeModeBarElement =
+    !showConfig && !isDirect && !isHistory && remediation.activeTrack === 'main' && quizTelemetry.telemetry.units.length > 0 ? (
+      <ProbeModeBar
+        mode={probeReview.mode}
+        onModeChange={probeReview.setMode}
+        savedQuestionCount={probeReview.probePlan.savedQuestionCount}
+        staleUnitCount={probeReview.probePlan.staleUnitIds.length}
+        condensedFreshTotal={probeReview.probePlan.condensedFreshTotal}
+        onOpenCondensedPack={() => setCondensedPackOpen(true)}
+        compact={isPwaQuiz}
+        disabled={editingQuestion}
+      />
+    ) : null
+
+  const probeRatingStripElement =
+    probeReview.activeUnitRatingPrompt && !isDirect && !isHistory && remediation.activeTrack === 'main' ? (
+      <ProbeUnitRatingStrip
+        prompt={probeReview.activeUnitRatingPrompt}
+        saving={probeReview.ratingSaving}
+        compact={isPwaQuiz}
+        onRate={(unitId, cardId, rating) => void probeReview.handleRateUnit(unitId, cardId, rating)}
+        onGoToRemediation={() => remediation.setActiveTrack('remediation')}
+      />
+    ) : null
+
   // 右侧「本轮面板」：电脑内嵌；手机刷题流作为右侧抽屉（同一个组件、同一套操作）。
   const renderLedgerRail = (drawer: boolean) => (
     <QuizPalaceLedgerRail
@@ -2193,6 +2300,10 @@ function FreestyleScopeQuizLiveView(props: FreestyleScopeQuizDialogProps & {
           : undefined
       }
       onOpenClearAi={() => setClearAiOpen(true)}
+      onOpenCondensedPack={!isHistory && quizTelemetry.telemetry.units.length > 0 ? () => {
+        setMobileRailOpen(false)
+        setCondensedPackOpen(true)
+      } : undefined}
       pendingArchiveCount={pendingArchiveCount}
       onOpenHistory={openHistory}
       historyLabel={isHistory ? '切换历史' : undefined}
@@ -2262,15 +2373,25 @@ function FreestyleScopeQuizLiveView(props: FreestyleScopeQuizDialogProps & {
             setupDone={setupDone}
             loading={loading}
             loadError={loadError}
-            questions={questions}
+            questions={displayQuestions}
             questionStates={questionStates}
-            wrongQuestions={wrongQuestions}
-            index={index}
-            answeredCount={answeredCount}
-            current={current}
+            wrongQuestions={displayWrongQuestions}
+            index={Math.max(0, displayIndex)}
+            answeredCount={displayAnsweredCount}
+            current={isBatchActive && displayQuestions.length === 0 ? null : current}
             currentState={currentState}
             currentPalaceTitle={currentPalaceTitle}
-            scopeLabel={currentScopeLabel}
+            scopeLabel={isBatchActive && batchScopeLabel ? batchScopeLabel : currentScopeLabel}
+            isBatchActive={isBatchActive}
+            isBatchComplete={isBatchComplete}
+            weakUnitCount={effectiveWeakUnits.length}
+            nextUnfinishedBatchLabel={nextUnfinishedBatch?.label ?? null}
+            onSelectNextBatch={
+              nextUnfinishedBatch ? () => applyBatchSelection(nextUnfinishedBatch.unitIds) : undefined
+            }
+            onClearBatchSelection={
+              !isDirect && !isHistory && isBatchActive ? () => applyBatchSelection([]) : undefined
+            }
             limitReachedText={!isDirect && overlay?.limit_reached
               ? `已达本轮上限 ${questions.length} 题（候选 ${overlay.candidate_count}）。`
               : null}
@@ -2297,12 +2418,20 @@ function FreestyleScopeQuizLiveView(props: FreestyleScopeQuizDialogProps & {
             )}
             setupPanelSlot={setupPanelElement}
             mainStageSlot={inlineRemediationElement}
-            mainNoticeSlot={inlineBlockingElement}
+            mainNoticeSlot={
+              probeModeBarElement || inlineBlockingElement ? (
+                <>
+                  {probeModeBarElement}
+                  {inlineBlockingElement}
+                </>
+              ) : null
+            }
+            afterAnswerSlot={probeRatingStripElement}
             palaceSkipDialogSlot={!isDirect ? palaceSkip.confirmDialog : null}
             onClose={() => onOpenChange(false)}
             onToggleConfig={isHistory ? noop : () => setConfigOpen((value) => !value)}
             onReload={() => (isDirect ? direct.reload() : void ensureSession())}
-            onGoToIndex={goToIndex}
+            onGoToIndex={goToDisplayIndex}
             onSaveEdit={questionEdit.save}
             onCancelEdit={closeQuestionEditor}
             onToggleEdit={editingQuestion ? closeQuestionEditor : questionEdit.openEditor}
@@ -2589,6 +2718,7 @@ function FreestyleScopeQuizLiveView(props: FreestyleScopeQuizDialogProps & {
               remediationWorkbenchElement
             ) : (
             <>
+            {probeModeBarElement}
             {!showConfig && displayQuestions.length > 0 && current ? (
               <QuizQuestionIndexPager
                 pinned
@@ -2677,6 +2807,14 @@ function FreestyleScopeQuizLiveView(props: FreestyleScopeQuizDialogProps & {
                     attemptCount={current.attempt_count}
                   />
                   <Badge variant="outline">{getQuestionTypeLabel(current.question_type)}</Badge>
+                  {isReviewCondensedQuestion(current) ? (
+                    <Badge
+                      variant="outline"
+                      className="border-ai-border/70 bg-ai-surface/70 text-ai-accent"
+                    >
+                      {isCondensedQuestionStale(current) ? '浓缩·已熟' : '浓缩体检'}
+                    </Badge>
+                  ) : null}
                   {isDirect ? (
                     directRoundId ? (
                       <QuizQuestionRoundRating
@@ -2771,6 +2909,7 @@ function FreestyleScopeQuizLiveView(props: FreestyleScopeQuizDialogProps & {
                         onGoToRemediation={() => remediation.setActiveTrack('remediation')}
                       />
                     ) : null}
+                    {probeRatingStripElement}
                   </QuizAiCardFrame>
                 )}
               </>
@@ -2929,6 +3068,22 @@ function FreestyleScopeQuizLiveView(props: FreestyleScopeQuizDialogProps & {
             onOpenAiSettings={openQuizAiSettings}
             onImported={handleSupplementImported}
           />
+          {!isDirect && !isHistory ? (
+            <CondensedReviewPackDialog
+              open={condensedPackOpen}
+              onOpenChange={setCondensedPackOpen}
+              palaces={quizTelemetry.telemetry.palaces}
+              unitPlans={probeReview.probePlan.unitPlans}
+              staleUnitIds={probeReview.probePlan.staleUnitIds}
+              cards={ratingCards}
+              bindingData={bindingData}
+              questions={questions}
+              diagnosisEntries={remediation.diagnosisEntries}
+              resolveAiConfig={async () => savedQuizAi.config ?? await savedQuizAi.reload()}
+              onOpenAiSettings={openQuizAiSettings}
+              onImported={handleCondensedImported}
+            />
+          ) : null}
     </AttackPackSessionContext.Provider>
   )
 }

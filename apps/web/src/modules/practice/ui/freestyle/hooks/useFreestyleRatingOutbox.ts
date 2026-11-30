@@ -194,7 +194,7 @@ export function useFreestyleRatingOutbox(input: {
   const syncQueueRef = useRef<Promise<void>>(Promise.resolve())
 
   const syncRatings = useCallback((
-    items: readonly { cardId: string; rating: 1 | 2 | 3 }[],
+    items: readonly { cardId: string; rating: 1 | 2 | 3 | 4 }[],
     options?: SyncRatingsOptions,
   ): Promise<void> => {
     const initial = latest.current
@@ -220,7 +220,7 @@ export function useFreestyleRatingOutbox(input: {
       const pending: Array<{
         cardId: string
         occurrenceId: string
-        rating: 1 | 2 | 3
+        rating: 1 | 2 | 3 | 4
         operationId: string
         target: RatingTarget
         closeAfter: boolean

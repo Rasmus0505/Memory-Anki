@@ -7,6 +7,7 @@ import {
   History,
   LoaderCircle,
   PanelRightClose,
+  Sparkles,
   Trash2,
   Zap,
 } from 'lucide-react'
@@ -112,6 +113,7 @@ export function QuizPalaceLedgerRail({
   onPrioritizeWrongChange,
   onOpenEndRound,
   onOpenClearAi,
+  onOpenCondensedPack,
   pendingArchiveCount = 0,
   onOpenHistory,
   historyLabel,
@@ -156,6 +158,7 @@ export function QuizPalaceLedgerRail({
   onPrioritizeWrongChange?: (enabled: boolean) => void
   onOpenEndRound?: () => void
   onOpenClearAi: () => void
+  onOpenCondensedPack?: () => void
   pendingArchiveCount?: number
   onOpenHistory?: () => void
   historyLabel?: string
@@ -709,6 +712,17 @@ export function QuizPalaceLedgerRail({
                 >
                   <History className="size-3" />
                   {historyButtonText}
+                </button>
+              ) : null}
+              {onOpenCondensedPack ? (
+                <button
+                  type="button"
+                  disabled={disabled}
+                  onClick={onOpenCondensedPack}
+                  className="inline-flex items-center gap-1 rounded px-1.5 py-1 hover:bg-muted/60 hover:text-foreground disabled:opacity-40"
+                >
+                  <Sparkles className="size-3" />
+                  浓缩卷
                 </button>
               ) : null}
               <button

@@ -1,4 +1,8 @@
 import { beforeEach, describe, expect, it } from 'vitest'
+import {
+  applyRemoteClientPreferences,
+  resetClientPreferenceCacheForTest,
+} from '@/shared/preferences/clientPreferences'
 import type { PalaceQuizQuestion } from '@/shared/api/contracts'
 import {
   buildBatchScopeLabel,
@@ -123,6 +127,7 @@ function makePalace(
 describe('quizBatchScope', () => {
   beforeEach(() => {
     window.localStorage.clear()
+    resetClientPreferenceCacheForTest()
   })
 
   it('persists and clears batch selected unit ids per round', () => {
@@ -132,6 +137,18 @@ describe('quizBatchScope', () => {
     expect(readBatchSelectedUnitIds('r2')).toEqual([])
     writeBatchSelectedUnitIds('r1', [])
     expect(readBatchSelectedUnitIds('r1')).toEqual([])
+  })
+
+  it('reflects remote batch scope updates immediately via client preferences', () => {
+    applyRemoteClientPreferences({
+      freestyle_quiz_batch_scope: { 'round-sync': ['u3', 'u4'] },
+    })
+    expect(readBatchSelectedUnitIds('round-sync')).toEqual(['u3', 'u4'])
+
+    applyRemoteClientPreferences({
+      freestyle_quiz_batch_scope: {},
+    })
+    expect(readBatchSelectedUnitIds('round-sync')).toEqual([])
   })
 
   it('filters questions by selected units while preserving order and index map', () => {

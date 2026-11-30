@@ -10,6 +10,7 @@ import {
   THEME_STORAGE_KEY,
   THEME_UPDATED_EVENT,
 } from './themePreference'
+import { resetClientPreferenceCacheForTest } from '@/shared/preferences/clientPreferences'
 
 type MediaListener = (event: MediaQueryListEvent) => void
 
@@ -49,6 +50,8 @@ describe('themePreference', () => {
     mediaListeners = []
     installMatchMediaStub()
     window.localStorage.clear()
+    // 主题偏好现在会同步到服务器并缓存；每个用例从空缓存开始，避免上一个用例的选择漏进来。
+    resetClientPreferenceCacheForTest()
     document.head.innerHTML = '<meta name="theme-color" content="#020617" />'
     document.documentElement.className = ''
     document.documentElement.style.colorScheme = ''

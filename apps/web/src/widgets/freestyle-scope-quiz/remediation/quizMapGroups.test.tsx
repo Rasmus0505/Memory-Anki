@@ -94,4 +94,68 @@ describe('quiz map follows the playable pool', () => {
     expect(telemetry.unitByQuestionId.get(1)?.unitId).toBe('quiz-palace:1')
     expect(telemetry.unitByQuestionId.get(1)?.needsSync).toBe(false)
   })
+
+  it('targets the latest retry card for settlement writes even when the source card precedes it', () => {
+    const retryCard = {
+      ...card,
+      id: 'retry:round-1:review-unit:3',
+      occurrence_kind: 'retry',
+      retry_attempt: 3,
+    } as FreestyleCard
+    const telemetry = buildLiveTelemetry({
+      questions: [question(1, 1)],
+      states: { 1: { resolved: true, correct: false } },
+      remediationItems: [{ id: 101, unitId: 'review-unit', palaceId: 1, roundNumber: 1 }],
+      remediationStates: { 101: { resolved: true, correct: true } },
+      cards: [card, retryCard],
+      bindingData: {
+        bindings: [{ question_id: 1, palace_id: 1, node_uid: 'review-node' }],
+        roots: { 1: 'root1' },
+        members: { 'review-unit': ['review-node'] },
+      },
+      roundEncounters: {
+        'review-card': { selectedRating: 1, status: 'closed' },
+        'retry:round-1:review-unit:3': { selectedRating: 1, status: 'closed' },
+      },
+    })
+    const unit = telemetry.unitById.get('review-unit')!
+    expect(unit.cardId).toBe('retry:round-1:review-unit:3')
+    expect(unit.phase).toBe('final_passed')
+    expect(unit.syncedRating).toBe(1)
+    expect(unit.needsSync).toBe(true)
+    expect(buildRoundEndImpact(telemetry, { passWeakUnits: false }).writes.map((w) => w.cardId)).toEqual([
+      'retry:round-1:review-unit:3',
+    ])
+  })
+
+  it('inherits prior synced weak rating onto a newly spawned unrated retry card without duplicating weak writes', () => {
+    const retryCard = {
+      ...card,
+      id: 'retry:round-1:review-unit:1',
+      occurrence_kind: 'retry',
+      retry_attempt: 1,
+    } as FreestyleCard
+    const telemetry = buildLiveTelemetry({
+      questions: [question(1, 1)],
+      states: { 1: { resolved: true, correct: false } },
+      cards: [card, retryCard],
+      bindingData: {
+        bindings: [{ question_id: 1, palace_id: 1, node_uid: 'review-node' }],
+        roots: { 1: 'root1' },
+        members: { 'review-unit': ['review-node'] },
+      },
+      roundEncounters: {
+        'review-card': { selectedRating: 1, status: 'closed' },
+      },
+    })
+    const unit = telemetry.unitById.get('review-unit')!
+    expect(unit.cardId).toBe('retry:round-1:review-unit:1')
+    expect(unit.syncState).toBe('synced')
+    expect(unit.syncedRating).toBe(1)
+    expect(unit.needsSync).toBe(false)
+    expect(buildRoundEndImpact(telemetry, { passWeakUnits: false }).writes).toEqual([])
+    expect(buildRoundEndImpact(telemetry, { passWeakUnits: true }).writes.map((w) => w.cardId)).toEqual([
+      'retry:round-1:review-unit:1',
+    ])
+  })
 })

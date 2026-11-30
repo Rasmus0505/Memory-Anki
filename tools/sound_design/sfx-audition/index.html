@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>音效试听 · Memory Anki</title>
+<style>
+  :root {
+    --bg: #f6f2ea;
+    --paper: #fffdf8;
+    --ink: #2b2620;
+    --soft: #8a8174;
+    --line: #e6dfd2;
+    --accent: #c4692f;
+    --accent-soft: #f6e3d4;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--ink);
+    font: 15px/1.5 -apple-system, "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
+  }
+  .top {
+    position: sticky; top: 0; z-index: 5;
+    background: rgba(246, 242, 234, .94);
+    backdrop-filter: blur(8px);
+    border-bottom: 1px solid var(--line);
+    padding: 14px 24px;
+    display: flex; flex-wrap: wrap; align-items: center; gap: 14px 22px;
+  }
+  h1 { font-size: 20px; margin: 0; letter-spacing: .02em; }
+  .ctl { display: flex; align-items: center; gap: 8px; color: var(--soft); font-size: 14px; }
+  .ctl input[type=range] { width: 120px; accent-color: var(--accent); }
+  .ctl input[type=checkbox] { accent-color: var(--accent); width: 16px; height: 16px; }
+  #fams { display: flex; gap: 6px; flex-wrap: wrap; }
+  #fams::before { content: "全部用"; color: var(--soft); font-size: 14px; align-self: center; margin-right: 2px; }
+  button {
+    font: inherit; color: inherit; cursor: pointer;
+    border: 1px solid var(--line); background: var(--paper);
+    border-radius: 999px; padding: 4px 12px;
+  }
+  button:hover { border-color: #cfc4b2; }
+  .spacer { flex: 1; }
+  #count { color: var(--soft); font-variant-numeric: tabular-nums; }
+  #copy { background: var(--ink); color: #fff; border-color: var(--ink); padding: 6px 16px; }
+  #clear { color: var(--soft); }
+
+  main { max-width: 1240px; margin: 0 auto; padding: 8px 24px 80px; }
+  section { margin-top: 28px; }
+  section header { display: flex; align-items: baseline; gap: 14px; margin-bottom: 6px; }
+  h2 { font-size: 17px; margin: 0; }
+  .chain { font-size: 13px; color: var(--soft); }
+  .chain:disabled { opacity: .5; cursor: default; }
+
+  .row {
+    display: grid; grid-template-columns: 200px 1fr; gap: 14px; align-items: center;
+    padding: 10px 0; border-top: 1px solid var(--line);
+  }
+  .name { font-size: 14px; }
+  .cards { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 8px; }
+  .card[data-fam="mix"] { background: #fff6ee; border-color: #ecc9ab; }
+  .card .layer { font-size: 11px; color: var(--accent); }
+  .card {
+    position: relative;
+    background: var(--paper); border: 1px solid var(--line); border-radius: 12px;
+    padding: 8px 10px 8px; display: flex; flex-direction: column; gap: 4px;
+    transition: border-color .15s, box-shadow .15s, transform .08s;
+    cursor: pointer;
+  }
+  .card:hover { border-color: #cfc4b2; }
+  .card:active { transform: scale(.98); }
+  .card .play { border: 0; background: none; padding: 0; text-align: left; font-weight: 600; font-size: 14px; border-radius: 0; }
+  .card .ico { display: inline-block; width: 1.2em; color: var(--accent); font-size: 11px; }
+  .card .meta { font-size: 11px; color: var(--soft); font-variant-numeric: tabular-nums; min-height: 1.4em; }
+  .card .pick { align-self: flex-start; font-size: 12px; padding: 1px 10px; color: var(--soft); }
+  .card.picked { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent-soft); }
+  .card.picked .pick { background: var(--accent); color: #fff; border-color: var(--accent); }
+  .card.playing { box-shadow: 0 0 0 3px rgba(196, 105, 47, .35); }
+  .card.playing .ico { animation: pulse .5s ease-in-out infinite alternate; }
+  @keyframes pulse { from { opacity: .35 } to { opacity: 1 } }
+
+  @media (max-width: 900px) {
+    .row { grid-template-columns: 1fr; gap: 6px; }
+    .cards { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  }
+</style>
+</head>
+<body>
+  <div class="top">
+    <h1>音效试听</h1>
+    <label class="ctl">音量 <input id="vol" type="range" min="0" max="1.5" step="0.05" value="0.8"></label>
+    <label class="ctl"><input id="phone" type="checkbox"> 模拟手机外放</label>
+    <div id="fams"></div>
+    <button id="ladder" type="button">▶ 听混搭的四个层级</button>
+    <div class="spacer"></div>
+    <span id="count"></span>
+    <button id="clear" type="button">清空</button>
+    <button id="copy" type="button">复制我的选择</button>
+  </div>
+  <main id="main"></main>
+  <script src="app.js"></script>
+</body>
+</html>

@@ -293,6 +293,41 @@ export function recordPalaceQuizChoiceAttemptApi(
   })
 }
 
+export function recordPalaceQuizObjectiveAttemptApi(
+  questionId: number,
+  options: {
+    isCorrect: boolean
+    durationMs?: number | null
+    answerPayload?: Record<string, unknown>
+    scene?: string
+  },
+) {
+  return request<{
+    item: Record<string, unknown>
+    question?: PalaceQuizQuestion
+  }>('/palace-quiz-attempt-events', {
+    method: 'POST',
+    body: JSON.stringify({
+      question_id: questionId,
+      is_correct: options.isCorrect,
+      scene: options.scene ?? 'palace_quiz',
+      update_question_stats: true,
+      ...(options.answerPayload ? { answer_payload: options.answerPayload } : {}),
+      ...(typeof options.durationMs === 'number'
+        ? { duration_ms: Math.max(0, Math.round(options.durationMs)) }
+        : {}),
+    }),
+    persistence: {
+      resourceKey: `palace-quiz-question:${questionId}:objective-attempt`,
+      description: '累计客观题作答统计',
+      replayMode: 'manual',
+    },
+  }).then((response) => {
+    if (response.question) rememberPalaceQuestion(response.question)
+    return response
+  })
+}
+
 export function requestPalaceShortAnswerFeedbackApi(
   questionId: number,
   userAnswer: string,

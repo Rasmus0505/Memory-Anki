@@ -38,6 +38,24 @@ describe('quiz unit ratings', () => {
     const other = { ...card, id: 'other', unit_id: 'unit-other', node_uids: ['b'] } as FreestyleCard
     expect(summarizeQuizUnitRatings({ ...input, cards: [card, other], bindings: [{ question_id: 1, palace_id: 1, node_uid: 'root' }], states: { 1: { resolved: true, correct: false } } })).toHaveLength(2)
   })
+  it('prefers the latest retry card over an earlier source card for the same unit', () => {
+    const retryCard = {
+      ...card,
+      id: 'retry:round-1:unit-a:2',
+      occurrence_kind: 'retry',
+      retry_attempt: 2,
+    } as FreestyleCard
+    const newerRetryCard = {
+      ...card,
+      id: 'retry:round-1:unit-a:3',
+      occurrence_kind: 'retry',
+      retry_attempt: 3,
+    } as FreestyleCard
+    const states = Object.fromEntries(questions.map((question) => [question.id, { resolved: true, correct: true }]))
+    expect(summarizeQuizUnitRatings({ ...input, cards: [card, retryCard], states })[0]?.cardId).toBe(retryCard.id)
+    expect(summarizeQuizUnitRatings({ ...input, cards: [retryCard, card], states })[0]?.cardId).toBe(retryCard.id)
+    expect(summarizeQuizUnitRatings({ ...input, cards: [card, retryCard, newerRetryCard], states })[0]?.cardId).toBe(newerRetryCard.id)
+  })
   it('does not treat subjective submissions without a verdict or skips as correct', () => {
     expect(summarizeQuizUnitRatings({ ...input, states: { 1: { resolved: true }, 2: { skipped: true } } })).toEqual([])
   })

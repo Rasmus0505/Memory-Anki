@@ -1,3 +1,7 @@
+import {
+  getClientPreferenceCacheStatus,
+  saveClientPreference,
+} from '@/shared/preferences/clientPreferences'
 import type { RemediationPromptStrategy } from './remediationPrompts'
 
 export type AttackPackMaterialScope =
@@ -106,10 +110,15 @@ export const DEFAULT_ATTACK_PACK_CONFIG: AttackPackConfig = {
   extraInstruction: '',
 }
 
-const STORAGE_KEY = 'memory_anki.attack_pack_config.v1'
+export const ATTACK_PACK_CONFIG_STORAGE_KEY = 'memory_anki.attack_pack_config.v1'
+const STORAGE_KEY = ATTACK_PACK_CONFIG_STORAGE_KEY
 const VALID_TYPES = new Set<AttackPackQuestionType>(
   ATTACK_PACK_QUESTION_TYPE_OPTIONS.map((item) => item.id),
 )
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return Boolean(value && typeof value === 'object' && !Array.isArray(value))
+}
 
 export function sanitizeAttackPackConfig(
   raw: Partial<AttackPackConfig> | null | undefined,
@@ -183,6 +192,10 @@ export function sanitizeAttackPackConfig(
 }
 
 export function readAttackPackConfig(): AttackPackConfig {
+  const cached = getClientPreferenceCacheStatus('attack_pack_config', isRecord)
+  if (cached.value) {
+    return sanitizeAttackPackConfig(cached.value as Partial<AttackPackConfig>)
+  }
   if (typeof window === 'undefined') return { ...DEFAULT_ATTACK_PACK_CONFIG }
   try {
     const raw = window.localStorage.getItem(STORAGE_KEY)
@@ -202,5 +215,6 @@ export function saveAttackPackConfig(config: AttackPackConfig): AttackPackConfig
       // Ignore storage quota errors
     }
   }
+  void saveClientPreference('attack_pack_config', sanitized as unknown as Record<string, unknown>)
   return sanitized
 }

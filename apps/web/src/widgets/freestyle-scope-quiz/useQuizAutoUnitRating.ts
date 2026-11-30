@@ -63,6 +63,7 @@ export function useQuizAutoUnitRating({
   onSync,
   remediatedPassedUnitIds,
   loadBindingsAlways = false,
+  suppressAutoSync = false,
 }: {
   enabled: boolean
   roundId: string
@@ -72,6 +73,7 @@ export function useQuizAutoUnitRating({
   onSync?: QuizUnitSyncHandler
   remediatedPassedUnitIds?: ReadonlySet<string>
   loadBindingsAlways?: boolean
+  suppressAutoSync?: boolean
 }) {
   const [settings, setSettings] = useState<Required<FreestyleQuizRatingSettings>>(readRatingSettings)
   const [bindingCache, setBindingCache] = useState<{ key: string; data: QuizUnitBindingData } | null>(null)
@@ -83,10 +85,13 @@ export function useQuizAutoUnitRating({
   onSyncRef.current = onSync
 
   // Per-round tracking of ratings already auto-synced (or manually confirmed)
-  // and failed snapshots so errors don't spin in a retry loop.
-  const syncedByCardRef = useRef<Map<string, QuizUnitRating>>(new Map())
-  const failedByCardRef = useRef<Map<string, string>>(new Map())
-  const inFlightByCardRef = useRef<Map<string, QuizUnitRating>>(new Map())
+  // and failed snapshots, keyed by unitId so spawning a retry card for the same
+  // unit does not re-trigger an identical weak rating in a loop.
+  const syncedByUnitRef = useRef<Map<string, QuizUnitRating>>(new Map())
+  const failedByUnitRef = useRef<Map<string, string>>(new Map())
+  const inFlightByUnitRef = useRef<Map<string, QuizUnitRating>>(new Map())
+  const cardsRef = useRef(cards)
+  cardsRef.current = cards
   const roundIdRef = useRef(roundId)
   roundIdRef.current = roundId
   const pendingEnableNoticeRef = useRef(false)
@@ -108,9 +113,9 @@ export function useQuizAutoUnitRating({
   }, [])
 
   useEffect(() => {
-    syncedByCardRef.current.clear()
-    failedByCardRef.current.clear()
-    inFlightByCardRef.current.clear()
+    syncedByUnitRef.current.clear()
+    failedByUnitRef.current.clear()
+    inFlightByUnitRef.current.clear()
   }, [roundId])
 
   const persistSettings = useCallback((next: Required<FreestyleQuizRatingSettings>) => {
@@ -123,7 +128,7 @@ export function useQuizAutoUnitRating({
 
   const setAutoSync = useCallback((nextAutoSync: boolean) => {
     if (nextAutoSync) {
-      failedByCardRef.current.clear()
+      failedByUnitRef.current.clear()
       pendingEnableNoticeRef.current = true
     } else {
       pendingEnableNoticeRef.current = false
@@ -132,13 +137,13 @@ export function useQuizAutoUnitRating({
   }, [persistSettings])
 
   const setStrict = useCallback((nextStrict: boolean) => {
-    failedByCardRef.current.clear()
+    failedByUnitRef.current.clear()
     persistSettings({ ...settingsRef.current, strict: nextStrict })
   }, [persistSettings])
 
   const palaceIds = useMemo(() => extractQuizPalaceIds(questions), [questions])
   const palaceKey = palaceIds.join(',')
-  const active = enabled && settings.auto_sync && Boolean(roundId) && Boolean(onSync) && cards.length > 0
+  const active = enabled && !suppressAutoSync && settings.auto_sync && Boolean(roundId) && Boolean(onSync) && cards.length > 0
 
   useEffect(() => {
     if (!(active || (loadBindingsAlways && enabled)) || palaceIds.length === 0) return
@@ -174,8 +179,10 @@ export function useQuizAutoUnitRating({
 
   const markManualSynced = useCallback((syncedRows: readonly { cardId: string; computedRating: QuizUnitRating }[]) => {
     for (const row of syncedRows) {
-      syncedByCardRef.current.set(row.cardId, row.computedRating)
-      failedByCardRef.current.delete(row.cardId)
+      const matched = cardsRef.current.find((card) => card.id === row.cardId)
+      const unitKey = (matched?.type === 'mindmap_branch' && matched.unit_id) || row.cardId
+      syncedByUnitRef.current.set(unitKey, row.computedRating)
+      failedByUnitRef.current.delete(unitKey)
     }
   }, [])
 
@@ -191,18 +198,18 @@ export function useQuizAutoUnitRating({
     if (!bindingData) return
 
     const eligible = rows.filter((row) => row.selected)
-    const eligibleCardIds = new Set(eligible.map((row) => row.cardId))
-    for (const cardId of [...syncedByCardRef.current.keys()]) {
-      if (!eligibleCardIds.has(cardId)) syncedByCardRef.current.delete(cardId)
+    const eligibleUnitIds = new Set(eligible.map((row) => row.unitId))
+    for (const unitId of [...syncedByUnitRef.current.keys()]) {
+      if (!eligibleUnitIds.has(unitId)) syncedByUnitRef.current.delete(unitId)
     }
-    for (const cardId of [...failedByCardRef.current.keys()]) {
-      if (!eligibleCardIds.has(cardId)) failedByCardRef.current.delete(cardId)
+    for (const unitId of [...failedByUnitRef.current.keys()]) {
+      if (!eligibleUnitIds.has(unitId)) failedByUnitRef.current.delete(unitId)
     }
 
     const pending = eligible.filter((row) => (
-      syncedByCardRef.current.get(row.cardId) !== row.rating
-      && inFlightByCardRef.current.get(row.cardId) !== row.rating
-      && failedByCardRef.current.get(row.cardId) !== failureSignature(row)
+      syncedByUnitRef.current.get(row.unitId) !== row.rating
+      && inFlightByUnitRef.current.get(row.unitId) !== row.rating
+      && failedByUnitRef.current.get(row.unitId) !== failureSignature(row)
     ))
 
     if (pending.length === 0) {
@@ -220,7 +227,7 @@ export function useQuizAutoUnitRating({
     pendingEnableNoticeRef.current = false
 
     for (const row of pending) {
-      inFlightByCardRef.current.set(row.cardId, row.rating)
+      inFlightByUnitRef.current.set(row.unitId, row.rating)
     }
     activeRunCountRef.current += 1
     setAutoSyncing(true)
@@ -230,11 +237,11 @@ export function useQuizAutoUnitRating({
       .then(() => {
         if (roundIdRef.current !== capturedRoundId) return
         for (const row of pending) {
-          if (inFlightByCardRef.current.get(row.cardId) === row.rating) {
-            inFlightByCardRef.current.delete(row.cardId)
+          if (inFlightByUnitRef.current.get(row.unitId) === row.rating) {
+            inFlightByUnitRef.current.delete(row.unitId)
           }
-          syncedByCardRef.current.set(row.cardId, row.rating)
-          failedByCardRef.current.delete(row.cardId)
+          syncedByUnitRef.current.set(row.unitId, row.rating)
+          failedByUnitRef.current.delete(row.unitId)
         }
         if (announceCatchup) {
           toast.success(`已自动同步 ${pending.length} 个单元评分`, { id: 'freestyle-quiz-auto-rating' })
@@ -243,10 +250,10 @@ export function useQuizAutoUnitRating({
       .catch((error: unknown) => {
         if (roundIdRef.current !== capturedRoundId) return
         for (const row of pending) {
-          if (inFlightByCardRef.current.get(row.cardId) === row.rating) {
-            inFlightByCardRef.current.delete(row.cardId)
+          if (inFlightByUnitRef.current.get(row.unitId) === row.rating) {
+            inFlightByUnitRef.current.delete(row.unitId)
           }
-          failedByCardRef.current.set(row.cardId, failureSignature(row))
+          failedByUnitRef.current.set(row.unitId, failureSignature(row))
         }
         const detail = error instanceof Error && error.message.trim() ? `（${error.message.trim()}）` : ''
         toast.error(`自动评分未保存${detail}，可点右侧「写入排期」重试`, {

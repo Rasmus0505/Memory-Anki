@@ -17,14 +17,15 @@ describe('reviewFeedbackSettings', () => {
     expect(readReviewFeedbackSettings()).toEqual(DEFAULT_REVIEW_FEEDBACK_SETTINGS)
     expect(DEFAULT_REVIEW_FEEDBACK_SETTINGS.schemaVersion).toBe(5)
     expect(DEFAULT_REVIEW_FEEDBACK_SETTINGS.gameplayFx.screenShakeIntensity).toBe(100)
-    expect(DEFAULT_REVIEW_FEEDBACK_SETTINGS.soundVoice).toBe('mixed')
   })
 
-  it('defaults an unknown voice to mixed and keeps a chosen set', () => {
-    expect(sanitizeReviewFeedbackSettings({}).soundVoice).toBe('mixed')
-    expect(sanitizeReviewFeedbackSettings({ soundVoice: 'classic' }).soundVoice).toBe('mixed')
-    expect(sanitizeReviewFeedbackSettings({ soundVoice: 'wood' }).soundVoice).toBe('wood')
-    expect(sanitizeReviewFeedbackSettings({ soundVoice: 'celesta' }).soundVoice).toBe('celesta')
+  it('drops legacy soundVoice fields silently', () => {
+    const sanitized = sanitizeReviewFeedbackSettings({
+      soundVoice: 'wood',
+      soundVoices: ['crystal', 'celesta'],
+    }) as unknown as Record<string, unknown>
+    expect(sanitized.soundVoice).toBeUndefined()
+    expect(sanitized.soundVoices).toBeUndefined()
   })
 
   it('clamps screen shake intensity within bounds', () => {

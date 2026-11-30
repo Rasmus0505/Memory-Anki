@@ -1,5 +1,6 @@
 import type { FreestyleCard, FreestyleReviewUnitCard, PalaceQuizQuestion } from '@/shared/api/contracts'
 import type { QuizUnitBindingData } from '../quizUnitBindingData'
+import { selectLatestReviewUnitCards } from '../quizUnitCardSelection'
 
 interface QuizMapGroup {
   unitId: string
@@ -16,7 +17,6 @@ export function buildQuizMapGroups(
   bindingData: QuizUnitBindingData | null,
 ): QuizMapGroup[] {
   const groups: QuizMapGroup[] = []
-  const seenUnits = new Set<string>()
   const assigned = new Set<number>()
   const nodesByQuestion = new Map<number, Map<number, Set<string>>>()
   for (const edge of bindingData?.bindings ?? []) {
@@ -28,10 +28,9 @@ export function buildQuizMapGroups(
     palaces.set(palaceId, nodes)
     nodesByQuestion.set(edge.question_id, palaces)
   }
-  for (const card of cards) {
-    if (card.type !== 'mindmap_branch' || !card.unit_id || seenUnits.has(card.unit_id)) continue
-    seenUnits.add(card.unit_id)
-    const members = new Set(bindingData?.members[card.unit_id] ?? card.node_uids)
+  for (const card of selectLatestReviewUnitCards(cards)) {
+    const unitId = card.unit_id!
+    const members = new Set(bindingData?.members[unitId] ?? card.node_uids)
     const root = bindingData?.roots[card.palace_id]
     const pool = questions.filter((question) => {
       if (!bindingData) return false
@@ -41,7 +40,7 @@ export function buildQuizMapGroups(
         || [...nodes].some((uid) => members.has(uid))
     })
     pool.forEach((question) => assigned.add(question.id))
-    groups.push({ unitId: card.unit_id, palaceId: card.palace_id, card, questions: pool })
+    groups.push({ unitId, palaceId: card.palace_id, card, questions: pool })
   }
   const remaining = new Map<number, QuizMapGroup>()
   for (const question of questions) {

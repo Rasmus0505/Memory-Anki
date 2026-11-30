@@ -1071,18 +1071,25 @@ def check_micro_bubble_layer(errors: list[str]) -> None:
 
 
 def check_sound_voice_default(errors: list[str]) -> None:
-    """The audition voices stay selectable, and mixed is the shipped default."""
+    """统一音效引擎：所有声音经 shared/feedback/soundEngine.ts，旧的音色池不再回来。
+
+    2026-11 音效重做后不再有「音色选择」（soundVoice / soundVoices），
+    也不再有按主题包重新上色的 colorTone。
+    """
     settings = WEB_SRC / "shared" / "feedback" / "reviewFeedbackSettings.ts"
     player = WEB_SRC / "shared" / "feedback" / "mindmap-audio" / "webAudioFeedback.ts"
-    if settings.exists() and "soundVoice: 'mixed'" not in settings.read_text(encoding="utf-8", errors="ignore"):
+    engine = WEB_SRC / "shared" / "feedback" / "soundEngine.ts"
+    if not engine.exists():
+        errors.append("apps/web/src/shared/feedback/soundEngine.ts: the unified sound engine is missing.")
+    if settings.exists() and "soundVoice" in settings.read_text(encoding="utf-8", errors="ignore"):
         errors.append(
-            f"{settings.relative_to(REPO_ROOT).as_posix()}: default soundVoice must be 'mixed'."
+            f"{settings.relative_to(REPO_ROOT).as_posix()}: retired soundVoice selection must not return."
         )
     if player.exists():
         source = player.read_text(encoding="utf-8", errors="ignore")
-        if "pickConcreteVoice" not in source:
+        if "soundEngine" not in source:
             errors.append(
-                f"{player.relative_to(REPO_ROOT).as_posix()}: a phrase must resolve one concrete sound voice."
+                f"{player.relative_to(REPO_ROOT).as_posix()}: playback must go through the shared sound engine."
             )
         if "colorTone(" in source:
             errors.append(

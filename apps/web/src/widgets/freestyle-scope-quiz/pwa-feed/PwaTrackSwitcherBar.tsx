@@ -4,6 +4,97 @@ import type { QuizRuntimeState } from '@/modules/quiz/public'
 import type { RemediationQuestionItem } from '../remediation/remediationJsonParser'
 import type { QuizFlowTrack, RemediationRound } from '../remediation/useRemediationSession'
 
+export function PwaBatchEmptyState({
+  onClearBatch,
+}: {
+  onClearBatch?: () => void
+}) {
+  return (
+    <div
+      data-testid="pwa-batch-empty-state"
+      className="qf-card-surface flex flex-1 flex-col items-center justify-center gap-3 p-6 text-center text-sm text-[var(--color-qf-muted)]"
+    >
+      <span>所选范围暂无题目</span>
+      {onClearBatch ? (
+        <button
+          type="button"
+          onClick={onClearBatch}
+          className="qf-top-pill rounded-full px-4 py-1.5 text-xs font-medium"
+        >
+          全部题目
+        </button>
+      ) : null}
+    </div>
+  )
+}
+
+export function PwaBatchCompleteBanner({
+  answeredCount,
+  totalCount,
+  weakCount,
+  nextBatchLabel,
+  onOpenRemediation,
+  onSelectNextBatch,
+  onClearBatch,
+}: {
+  answeredCount: number
+  totalCount: number
+  weakCount: number
+  nextBatchLabel?: string | null
+  onOpenRemediation?: () => void
+  onSelectNextBatch?: () => void
+  onClearBatch?: () => void
+}) {
+  return (
+    <div
+      data-testid="pwa-batch-complete-banner"
+      className="mb-1.5 flex shrink-0 flex-wrap items-center justify-between gap-2 rounded-2xl border px-3 py-2 text-[12px] font-medium"
+      style={{
+        borderColor: 'color-mix(in srgb, var(--color-qf-ok) 42%, transparent)',
+        backgroundColor: 'color-mix(in srgb, var(--color-qf-ok) 12%, transparent)',
+        color: 'var(--color-qf-ok)',
+      }}
+    >
+      <span className="flex items-center gap-1.5">
+        <CheckCircle2 className="size-3.5 shrink-0" />
+        <span>
+          本批已刷完（{answeredCount}/{totalCount}）
+          {weakCount > 0 ? ` · 待补 ${weakCount}` : ''}
+        </span>
+      </span>
+      <div className="flex items-center gap-1.5">
+        {weakCount > 0 && onOpenRemediation ? (
+          <button
+            type="button"
+            onClick={onOpenRemediation}
+            className="rounded-lg border border-current/35 px-2 py-0.5 text-[11.5px] font-semibold"
+          >
+            去补漏
+          </button>
+        ) : null}
+        {nextBatchLabel && onSelectNextBatch ? (
+          <button
+            type="button"
+            onClick={onSelectNextBatch}
+            className="rounded-lg bg-[var(--color-qf-ok)] px-2.5 py-0.5 text-[11.5px] font-semibold text-[var(--color-qf-ink-on-accent)]"
+          >
+            下一批：{nextBatchLabel}
+          </button>
+        ) : null}
+        {onClearBatch ? (
+          <button
+            type="button"
+            onClick={onClearBatch}
+            className="rounded-lg border border-[var(--color-qf-border-strong)] px-2 py-0.5 text-[11.5px] text-[var(--color-qf-ink)]"
+          >
+            全部题目
+          </button>
+        ) : null}
+      </div>
+    </div>
+  )
+}
+
 export function PwaTrackSwitcherBar({
   activeTrack,
   historyMode,
