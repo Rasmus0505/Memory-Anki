@@ -76,21 +76,64 @@ function Section({
   )
 }
 
-function SetupSaveButton({
+/**
+ * 底部操作条：已经在做题时给「取消 / 恢复原设置 / 保存并继续」；没改动时主按钮就是「继续做题」。
+ * 第一次进入没有可以回去的地方，只给「开始做题」。
+ */
+function SetupFooter({
   setupDone,
   countsReady,
   directMode,
-  onClick,
+  dirty,
+  cancelling,
+  onSave,
+  onCancel,
+  onReset,
 }: {
   setupDone: boolean
   countsReady: boolean
   directMode: boolean
-  onClick: () => void
+  dirty: boolean
+  cancelling: boolean
+  onSave: () => void
+  onCancel?: () => void
+  onReset: () => void
 }) {
+  if (directMode) {
+    return (
+      <Button type="button" className="w-full" onClick={onCancel}>
+        完成配置
+      </Button>
+    )
+  }
+  if (!setupDone) {
+    return (
+      <Button type="button" className="w-full" disabled={!countsReady} onClick={onSave}>
+        开始做题
+      </Button>
+    )
+  }
   return (
-    <Button type="button" className="w-full" disabled={!countsReady} onClick={onClick}>
-      {directMode ? '完成配置' : setupDone ? '保存并继续' : '开始做题'}
-    </Button>
+    <div className="flex items-center gap-2">
+      {onCancel ? (
+        <Button type="button" variant="outline" className="flex-1" disabled={cancelling} onClick={onCancel}>
+          取消
+        </Button>
+      ) : null}
+      {dirty ? (
+        <Button type="button" variant="ghost" className="shrink-0 text-muted-foreground" disabled={cancelling} onClick={onReset}>
+          恢复原设置
+        </Button>
+      ) : null}
+      <Button
+        type="button"
+        className="flex-[2]"
+        disabled={!countsReady || cancelling}
+        onClick={dirty ? onSave : (onCancel ?? onSave)}
+      >
+        {dirty ? '保存并继续' : '继续做题'}
+      </Button>
+    </div>
   )
 }
 
@@ -238,6 +281,65 @@ export function OverlayQuizSetupPanel({
       return availableKinds.filter((item) => active.includes(item) || item === kind)
     })
   }
+  const storedInherit: FreestyleOverlayRatingInherit = storedConfig.overlay_rating_inherit === 'blank' ? 'blank' : 'lowest_reviewed'
+  const sameKinds = (a: readonly string[], b: readonly string[]) =>
+    a.length === b.length && a.every((item) => b.includes(item))
+  const rangeChanged = draftRange !== storedConfig.streams.quiz.overlay_question_range
+    || draftIncludeAi !== Boolean(storedConfig.overlay_include_ai_questions)
+  const dirty = rangeChanged
+    || draftScope !== storedConfig.streams.quiz.quiz_scope
+    || !sameKinds(draftKinds, storedConfig.overlay_question_kinds)
+    || draftTypeOrder !== storedConfig.overlay_type_order
+    || draftNesting !== storedConfig.overlay_type_palace_nesting
+    || draftInherit !== storedInherit
+  const [cancelling, setCancelling] = useState(false)
+
+  const resetDrafts = () => {
+    setDraftRange(storedConfig.streams.quiz.overlay_question_range)
+    setDraftScope(storedConfig.streams.quiz.quiz_scope)
+    setDraftKinds(storedConfig.overlay_question_kinds)
+    setDraftTypeOrder(storedConfig.overlay_type_order)
+    setDraftNesting(storedConfig.overlay_type_palace_nesting)
+    setDraftInherit(storedInherit)
+    setDraftIncludeAi(Boolean(storedConfig.overlay_include_ai_questions))
+  }
+
+  // 预览题数时已经按草稿范围向后端确认过轮次；取消要把轮次按原设置确认回来，再关面板。
+  const cancel = async () => {
+    if (!onClose) return
+    if (rangeChanged && roundId) {
+      setCancelling(true)
+      try {
+        const round = await ensureFreestyleOverlayQuizApi(roundId, {
+          operation_id: createOperationId(),
+          expected_version: planVersionRef.current,
+          config: configRef.current,
+        })
+        onRoundSync(round)
+      } catch {
+        // 恢复失败也关闭：保存的设置没有变，下次打开会按原设置重新确认。
+      } finally {
+        setCancelling(false)
+      }
+    }
+    onClose()
+  }
+
+  const cancelRef = useRef(cancel)
+  useEffect(() => {
+    cancelRef.current = cancel
+  })
+  useEffect(() => {
+    if (!setupDone || directMode || !onClose) return
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape' || event.defaultPrevented) return
+      event.preventDefault()
+      void cancelRef.current()
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [directMode, onClose, setupDone])
+
   const save = () => onConfirm({
     quizScope: draftScope,
     overlayQuestionRange: draftRange,
@@ -419,11 +521,15 @@ export function OverlayQuizSetupPanel({
       </details>
 
       <div className="sticky bottom-0 z-10 border-t border-border/50 bg-background/95 py-3 backdrop-blur">
-        <SetupSaveButton
+        <SetupFooter
           setupDone={setupDone}
           countsReady={directMode || countsReady}
           directMode={directMode}
-          onClick={directMode ? (onClose ?? (() => undefined)) : save}
+          dirty={dirty}
+          cancelling={cancelling}
+          onSave={save}
+          onCancel={onClose ? () => void cancel() : undefined}
+          onReset={resetDrafts}
         />
       </div>
     </div>
