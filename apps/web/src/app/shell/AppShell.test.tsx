@@ -269,7 +269,7 @@ describe('AppShell', () => {
     expect(moreNav.querySelector('a[href="/dashboard"]')).toBeNull()
     expect(moreNav.querySelector('a[href="/palaces/new"]')?.textContent).toContain('创建')
     expect(moreNav.querySelector('a[href="/profile"]')?.textContent).toContain('设置')
-    expect(moreNav.querySelector('a[href="/export"]')?.textContent).toContain('复制导出')
+    expect(moreNav.querySelector('a[href="/export"]')).toBeNull()
   })
 
   it('rejects stale cross-section history targets in mobile navigation', () => {

@@ -8,7 +8,6 @@ import { lazyWithRetry } from '@/shared/lib/lazyWithRetry'
 import { readLastPageHistoryWorkspacePath } from '@/shared/page-history/pageHistoryStore'
 import { resolveRouteFallbackTarget } from '@/shared/routing/routeManifest'
 
-export const preloadExportPage = () => import('@/pages/ExportPage')
 export const preloadPalaceViewPage = () => import('@/app/router/PalaceViewPage')
 export const preloadDashboardPage = () => import('@/pages/insights/InsightsPage')
 export const preloadPalaceListPage = () => import('@/pages/library/PalaceListPage')
@@ -37,7 +36,6 @@ export function preloadPracticeRoutes() {
   void preloadPalaceQuizPage()
 }
 
-const ExportPage = lazyWithRetry(preloadExportPage)
 const KnowledgePage = lazyWithRetry(preloadKnowledgePage)
 const DashboardPage = lazyWithRetry(preloadDashboardPage)
 const PalaceListPage = lazyWithRetry(preloadPalaceListPage)
@@ -60,9 +58,6 @@ const PalaceQuizPage = lazyWithRetry(preloadPalaceQuizPage)
 const PalaceReviewPage = lazyWithRetry(preloadPalaceReviewPage)
 const ProfilePage = lazyWithRetry(preloadProfilePage)
 const ProfileFeedbackPage = lazyWithRetry(() => import('@/pages/settings/FeedbackSettingsPage'))
-const ProfileRemindersPage = lazyWithRetry(
-  () => import('@/pages/settings/RemindersSettingsPage'),
-)
 const ProfileAiPage = lazyWithRetry(() => import('@/pages/settings/AiSettingsPage'))
 const ProfileBackupsPage = lazyWithRetry(
   () => import('@/pages/settings/BackupSettingsPage'),
@@ -114,7 +109,6 @@ function AppRouteTable({ location }: { location: Location }) {
       <RouteErrorBoundary resetKey={fallbackPathname}>
         <Routes location={location}>
           <Route path="/" element={<StartupRedirect />} />
-          <Route path="/export" element={<ExportPage />} />
           <Route element={<ProgressWorkspaceLayout />}>
             <Route path="/dashboard" element={<DashboardPage />} />
             <Route path="/progress" element={<ProgressPage />} />
@@ -148,7 +142,6 @@ function AppRouteTable({ location }: { location: Location }) {
           <Route path="/knowledge" element={<KnowledgePage />} />
           <Route path="/profile" element={<ProfilePage />} />
           <Route path="/profile/feedback" element={<ProfileFeedbackPage />} />
-          <Route path="/profile/reminders" element={<ProfileRemindersPage />} />
           <Route path="/profile/ai" element={<ProfileAiPage />} />
           <Route path="/profile/backups" element={<ProfileBackupsPage />} />
           {import.meta.env.DEV ? <Route path="/dev/tokens" element={<DevTokensPage />} /> : null}

@@ -18,7 +18,6 @@
 import type { PageHistorySectionKey } from '@/shared/page-history/pageHistoryTypes'
 
 export type NavSectionKey =
-  | 'export'
   | 'freestyle'
   | 'freestyle-quiz'
   | 'palaces'
@@ -55,7 +54,6 @@ export interface PrefixRule {
 }
 
 export const EXACT_ROUTES: ExactRouteEntry[] = [
-  { path: '/export', nav: 'export', history: 'export', historyKey: 'export', commandLabel: '复制导出' },
   { path: '/', nav: 'progress', history: 'dashboard' },
   { path: '/dashboard', nav: 'progress', history: 'dashboard', historyKey: 'dashboard', commandLabel: '今日学案' },
   { path: '/progress', nav: 'progress', history: 'progress', historyKey: 'progress', commandLabel: '学习进度' },
@@ -75,7 +73,6 @@ export const EXACT_ROUTES: ExactRouteEntry[] = [
   { path: '/english/practice/review', nav: 'english-practice', history: 'english', historyKey: 'english:practice:review', commandLabel: '英语卡点回访' },
   { path: '/profile', nav: null, history: 'profile', historyKey: 'profile:overview', commandLabel: '设置' },
   { path: '/profile/feedback', nav: null, history: 'profile', historyKey: 'profile:feedback' },
-  { path: '/profile/reminders', nav: null, history: 'profile', historyKey: 'profile:reminders' },
   { path: '/profile/ai', nav: null, history: 'profile', historyKey: 'profile:ai' },
   { path: '/profile/backups', nav: null, history: 'profile', historyKey: 'profile:backups' },
 ]
@@ -158,7 +155,6 @@ export const PREFIX_RULES: PrefixRule[] = [
 
 /** 导航分区根路径（侧栏第二次点击的目标），与 navSections[].to 对齐。 */
 export const NAV_SECTION_ROOTS: Record<NavSectionKey, string> = {
-  export: '/export',
   freestyle: '/freestyle',
   'freestyle-quiz': '/freestyle/quiz',
   palaces: '/palaces',

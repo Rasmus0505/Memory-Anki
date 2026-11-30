@@ -7,7 +7,6 @@ import { navSections } from './navSections'
 
 /** Guard against drift between shell matchers and section-scoped history. */
 const SAMPLE_PATHS = [
-  '/export',
   '/freestyle',
   '/freestyle/quiz',
   '/palaces',
