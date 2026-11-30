@@ -19,10 +19,18 @@ from .application.palace_count_badges import (
 )
 from .application.question_contracts import sort_questions_for_bank_display
 from .application.question_scheduler import question_is_due
-from .application.question_schema import serialize_question
+from .application.question_schema import serialize_question, serialize_question_rows
 from .application.questions.commands import set_question_marked
+from .application.questions.queries import list_question_rows_by_ids
+
+
+def read_questions_by_ids(session, question_ids: list[int]) -> list[dict]:
+    """题目完整内容（与 /palace-quiz-questions/by-ids 相同的序列化）。"""
+    return serialize_question_rows(list_question_rows_by_ids(session, question_ids=question_ids))
+
 
 __all__ = [
+    "read_questions_by_ids",
     "list_export_palace_ids_with_wrong_questions",
     "read_export_questions",
     "read_learning_progress_quiz",

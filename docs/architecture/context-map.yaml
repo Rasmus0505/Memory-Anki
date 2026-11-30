@@ -204,7 +204,10 @@
       ],
       "mindmap_document": [],
       "study": [
+        "content",
+        "memory",
         "practice",
+        "quiz",
         "study_engine"
       ]
     },
