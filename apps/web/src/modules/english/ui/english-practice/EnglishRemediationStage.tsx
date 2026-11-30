@@ -1,7 +1,11 @@
-import { useRef, useState } from 'react'
-import { CheckCircle2, Sparkles, XCircle } from 'lucide-react'
+import { useEffect, useRef, useState } from 'react'
+import { CheckCircle2, LoaderCircle, Sparkles, XCircle } from 'lucide-react'
 import { Button } from '@/shared/components/ui/button'
 import { cue } from '@/shared/fx'
+import {
+  AI_REMEDIATION_MAX_AUTO_ROUND,
+  useAiRemediationPrefs,
+} from '@/shared/preferences/aiRemediationPrefs'
 import { cn } from '@/shared/lib/utils'
 import type {
   EnglishRemediationDrill,
@@ -11,6 +15,7 @@ import { EnglishDrillBody } from './EnglishRemediationDrills'
 
 interface EnglishRemediationStageProps {
   round: EnglishRemediationRound
+  generatingNextRound?: boolean
   onRecordResult: (drillId: string, isCorrect: boolean) => void
   onRequestNextRound: () => void
   onSkipRound: () => void
@@ -39,14 +44,17 @@ function drillTypeLabel(type: EnglishRemediationDrill['type']): string {
 
 export function EnglishRemediationStage({
   round,
+  generatingNextRound = false,
   onRecordResult,
   onRequestNextRound,
   onSkipRound,
   onMarkMastered,
   onBackToPassage,
 }: EnglishRemediationStageProps) {
+  const [aiPrefs, updateAiPrefs] = useAiRemediationPrefs()
   const [currentIndex, setCurrentIndex] = useState(0)
   const cardRef = useRef<HTMLDivElement | null>(null)
+  const autoEscalatedRoundIdRef = useRef<string | null>(null)
   const drills = round.drills
   const currentDrill = drills[currentIndex] ?? null
 
@@ -55,13 +63,49 @@ export function EnglishRemediationStage({
   const allDone = drills.length > 0 && answeredCount === drills.length
   const allPassed = drills.length > 0 && passedCount === drills.length
 
+  useEffect(() => {
+    setCurrentIndex(0)
+  }, [round.id])
+
+  useEffect(() => {
+    if (!allDone || allPassed) {
+      if (autoEscalatedRoundIdRef.current === round.id) {
+        autoEscalatedRoundIdRef.current = null
+      }
+      return
+    }
+    if (
+      aiPrefs.mode !== 'automatic'
+      || aiPrefs.escalation !== 'until_all_correct'
+      || round.roundNumber >= AI_REMEDIATION_MAX_AUTO_ROUND
+      || generatingNextRound
+      || round.passed || round.skipped
+    ) {
+      return
+    }
+    if (autoEscalatedRoundIdRef.current === round.id) return
+    autoEscalatedRoundIdRef.current = round.id
+    onRequestNextRound()
+  }, [
+    aiPrefs.escalation,
+    aiPrefs.mode,
+    allDone,
+    allPassed,
+    generatingNextRound,
+    onRequestNextRound,
+    round.id,
+    round.roundNumber,
+    round.passed,
+    round.skipped,
+  ])
+
   function emitResult(drillId: string, isCorrect: boolean) {
     if (cardRef.current) {
       cue(isCorrect ? 'answer.correct' : 'answer.wrong', { paper: cardRef.current })
     }
     onRecordResult(drillId, isCorrect)
     const nextAnswered = answeredCount + (round.results[drillId] === undefined ? 1 : 0)
-    const nextPassed = passedCount + (isCorrect && round.results[drillId] !== true ? 1 : 0)
+    const nextPassed = passedCount + Number(isCorrect) - Number(round.results[drillId] === true)
     if (nextAnswered === drills.length && nextPassed === drills.length) {
       cue('round.complete', {})
     }
@@ -118,6 +162,20 @@ export function EnglishRemediationStage({
               </button>
             )
           })}
+          {aiPrefs.mode === 'automatic' ? (
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              className="h-7 gap-1 px-2 text-xs"
+              onClick={() => updateAiPrefs({
+                escalation: aiPrefs.escalation === 'confirm' ? 'until_all_correct' : 'confirm',
+              })}
+            >
+              <Sparkles className="size-3" />
+              {aiPrefs.escalation === 'confirm' ? '错题手动确认' : '自动直到全对'}
+            </Button>
+          ) : null}
           <Button variant="ghost" size="sm" onClick={onBackToPassage}>
             回原文
           </Button>
@@ -221,8 +279,15 @@ export function EnglishRemediationStage({
               </Button>
             ) : (
               <>
-                <Button size="sm" onClick={onRequestNextRound}>
-                  继续下一轮 R{round.roundNumber + 1}
+                <Button size="sm" disabled={generatingNextRound} onClick={onRequestNextRound} className="gap-1">
+                  {generatingNextRound ? (
+                    <>
+                      <LoaderCircle className="size-3.5 animate-spin" />
+                      正在生成 R{round.roundNumber + 1}…
+                    </>
+                  ) : (
+                    `继续下一轮 R${round.roundNumber + 1}`
+                  )}
                 </Button>
                 <Button variant="outline" size="sm" onClick={onSkipRound}>
                   放过本批

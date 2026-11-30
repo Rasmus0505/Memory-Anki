@@ -5,6 +5,7 @@ import re
 import shutil
 import tempfile
 from pathlib import Path
+from typing import Literal
 from urllib.parse import quote
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, UploadFile
@@ -14,6 +15,7 @@ from sqlalchemy.orm import Session
 
 from memory_anki.core.concurrency_limits import concurrency_slot
 from memory_anki.infrastructure.db.deps import session_dep
+from memory_anki.infrastructure.llm import GeminiUpstreamError, OpenAICompatibleError
 from memory_anki.modules.english.application.ai_dependencies import EnglishAiDependencies
 from memory_anki.modules.english.application.cloze_corpus import load_cloze_corpus
 from memory_anki.modules.english.application.course_service import (
@@ -26,6 +28,9 @@ from memory_anki.modules.english.application.course_service import (
     repair_all_course_durations,
     serialize_course_summary,
     update_course_progress,
+)
+from memory_anki.modules.english.application.practice_ai_generation import (
+    generate_english_practice_ai,
 )
 from memory_anki.modules.english.application.practice_flow_service import (
     export_passage_ai_pack,
@@ -533,6 +538,50 @@ def api_import_english_practice_ai_response(passage_id: str, body: EnglishPracti
         return import_passage_ai_response(passage_id, body.rawText)
     except EnglishCourseError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+class EnglishPracticeAiGenerateRequest(BaseModel):
+    mode: Literal["both", "explain_only", "drill_only"] = "both"
+    maxDrills: int = Field(default=4, ge=1, le=8)
+    onlyWrongOrMarked: bool = True
+    ai_options: dict | None = None
+    reasoning_effort: Literal["low", "medium", "high"] | None = None
+    sourceRoundId: str | None = None
+    questionIds: list[str] | None = None
+
+
+@router.post("/english/practice/passages/{passage_id}/ai-generate")
+def api_generate_english_practice_ai(
+    passage_id: str,
+    body: EnglishPracticeAiGenerateRequest,
+    session: Session = Depends(session_dep),
+):
+    def _release_db() -> None:
+        session.rollback()
+        session.close()
+
+    try:
+        with concurrency_slot("ai_generation", rate_limited=True):
+            return generate_english_practice_ai(
+                SettingsAiRuntimeProvider(session),
+                passage_id=passage_id,
+                mode=body.mode,
+                max_drills=body.maxDrills,
+                only_wrong_or_marked=body.onlyWrongOrMarked,
+                ai_options=body.ai_options,
+                reasoning_effort=body.reasoning_effort,
+                source_round_id=body.sourceRoundId,
+                question_ids=body.questionIds,
+                release_db=_release_db,
+            )
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    except EnglishCourseError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    except GeminiUpstreamError as exc:
+        raise HTTPException(status_code=502, detail=str(exc)) from exc
+    except OpenAICompatibleError as exc:
+        raise HTTPException(status_code=502, detail="AI 生成失败，请检查模型配置后重试。") from exc
 
 
 @router.put("/english/practice/passages/{passage_id}/remediation/{round_id}")

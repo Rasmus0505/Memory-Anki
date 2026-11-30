@@ -1,4 +1,5 @@
 import { request } from '@/shared/api/http'
+import type { AiRuntimeOptions } from '@/shared/api/contracts'
 import type {
   EnglishAiImportResponse,
   EnglishAiPackMode,
@@ -74,6 +75,29 @@ export function importEnglishPracticeAiResponseApi(passageId: string, rawText: s
     {
       method: 'POST',
       body: JSON.stringify({ rawText }),
+    },
+  )
+}
+
+export function generateEnglishPracticeAiApi(
+  passageId: string,
+  payload: {
+    mode?: EnglishAiPackMode
+    maxDrills?: number
+    onlyWrongOrMarked?: boolean
+    ai_options?: AiRuntimeOptions
+    reasoning_effort?: 'low' | 'medium' | 'high'
+    sourceRoundId?: string
+    questionIds?: string[]
+  },
+) {
+  return request<EnglishAiImportResponse>(
+    `/english/practice/passages/${encodeURIComponent(passageId)}/ai-generate`,
+    {
+      method: 'POST',
+      body: JSON.stringify(payload),
+      persistence: false,
+      timeoutMs: 200_000,
     },
   )
 }

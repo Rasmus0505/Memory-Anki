@@ -278,7 +278,8 @@ def save_passage_state(
                 if not isinstance(qm, dict):
                     continue
                 q_copy = dict(qm)
-                prev = old_q.get(qid) if isinstance(old_q.get(qid), dict) else {}
+                previous = old_q.get(qid)
+                prev = previous if isinstance(previous, dict) else {}
                 for ai_key in ("aiEvidenceSentence", "aiDistractorTrap", "aiSummary"):
                     if not q_copy.get(ai_key) and prev.get(ai_key):
                         q_copy[ai_key] = prev[ai_key]
@@ -406,6 +407,9 @@ def export_passage_ai_pack(
     mode: str = "both",
     max_drills: int = 4,
     only_wrong_or_marked: bool = True,
+    source_round_id: str | None = None,
+    question_ids: list[str] | None = None,
+    initial_round: bool = False,
     store_path: Path | None = None,
     cloze_corpus_path: Path | None = None,
 ) -> dict[str, Any]:
@@ -416,21 +420,46 @@ def export_passage_ai_pack(
         if passage is None:
             raise EnglishCourseError(f"找不到英语刷题篇目：{passage_id}")
         attempt = store.get("attempts", {}).get(passage_id) or _default_attempt(passage_id)
-        next_round = len(attempt.get("remediationRounds") or []) + 1
-        return build_external_ai_prompt_pack(
+        rounds = attempt.get("remediationRounds") or []
+        next_round = 1 if initial_round else len(rounds) + 1
+        prior_wrong_drills = []
+        if source_round_id:
+            source = next((r for r in rounds if r["id"] == source_round_id), None)
+            if source is None:
+                raise EnglishCourseError("补漏回合已变更，请重新打开当前回合。")
+            prior_wrong_drills = [
+                drill for drill in source["drills"]
+                if source.get("results", {}).get(drill["id"]) is False
+            ]
+            if not prior_wrong_drills:
+                raise EnglishCourseError("当前补漏回合没有待续练的错题。")
+            next_round = int(source["roundNumber"]) + 1
+        if question_ids is not None:
+            selected_ids = set(question_ids)
+            passage = {**passage, "questions": [q for q in passage["questions"] if q["id"] in selected_ids]}
+        pack = build_external_ai_prompt_pack(
             passage,
             attempt,
             mode=mode,
             max_drills=max_drills,
             round_number=next_round,
             only_wrong_or_marked=only_wrong_or_marked,
+            prior_wrong_drills=prior_wrong_drills,
         )
+        # Generation may finish after another generation or a second-run reset.
+        pack["generationContext"] = {
+            "attemptHistory": attempt.get("attemptHistory") or [],
+            "roundIds": [r["id"] for r in rounds],
+        }
+        return pack
 
 
 def import_passage_ai_response(
     passage_id: str,
     raw_text: str,
     *,
+    generation_context: dict[str, Any] | None = None,
+    round_number: int | None = None,
     store_path: Path | None = None,
     cloze_corpus_path: Path | None = None,
 ) -> dict[str, Any]:
@@ -440,20 +469,25 @@ def import_passage_ai_response(
         passage = next((p for p in passages if p["id"] == passage_id), None)
         if passage is None:
             raise EnglishCourseError(f"找不到英语刷题篇目：{passage_id}")
-
         attempt = dict(store["attempts"].get(passage_id) or _default_attempt(passage_id))
         rounds = list(attempt.get("remediationRounds") or [])
-        default_round_no = len(rounds) + 1
+        if generation_context is not None and generation_context != {
+            "attemptHistory": attempt.get("attemptHistory") or [],
+            "roundIds": [r["id"] for r in rounds],
+        }:
+            raise EnglishCourseError("练习已重置或补漏回合已更新，本次生成未导入，请重试。")
+        default_round_no = round_number or len(rounds) + 1
 
         try:
             parsed = parse_external_ai_import(raw_text, default_round_number=default_round_no)
         except ValueError as exc:
             raise EnglishCourseError(str(exc)) from exc
 
+        if round_number is not None:
+            parsed["roundNumber"] = round_number
+
         # 1. Attach surgical explanations back to textMarks.
-        exp_marks_by_id = {
-            item["markId"]: item for item in (parsed["explanations"].get("marks") or [])
-        }
+        exp_marks_by_id = {item["markId"]: item for item in parsed["explanations"].get("marks") or []}
         updated_text_marks: list[dict[str, Any]] = []
         attached_mark_count = 0
         for mark in attempt.get("textMarks") or []:
@@ -470,6 +504,8 @@ def import_passage_ai_response(
         attached_question_count = 0
         for q_exp in parsed["explanations"].get("questions") or []:
             qid = q_exp["questionId"]
+            if qid not in {q["id"] for q in passage["questions"]}:
+                continue
             existing_qm = dict(q_marks.get(qid) or {"reasons": [], "note": "", "uncertain": False})
             if q_exp.get("evidenceSentence"):
                 existing_qm["aiEvidenceSentence"] = q_exp["evidenceSentence"]
@@ -496,6 +532,7 @@ def import_passage_ai_response(
             }
             rounds.append(created_round)
             attempt["remediationRounds"] = rounds
+            attempt["mastered"] = False
 
         attempt["updatedAt"] = iso_utc_now()
         store["attempts"][passage_id] = attempt
@@ -531,7 +568,6 @@ def update_remediation_round(
         passage = next((p for p in passages if p["id"] == passage_id), None)
         if passage is None:
             raise EnglishCourseError(f"找不到英语刷题篇目：{passage_id}")
-
         attempt = dict(store["attempts"].get(passage_id) or _default_attempt(passage_id))
         rounds = list(attempt.get("remediationRounds") or [])
         target_round = next((r for r in rounds if r.get("id") == round_id), None)

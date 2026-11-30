@@ -315,6 +315,7 @@ def build_external_ai_prompt_pack(
     max_drills: int = 4,
     round_number: int = 1,
     only_wrong_or_marked: bool = True,
+    prior_wrong_drills: list[dict[str, Any]] | None = None,
 ) -> dict[str, Any]:
     """Build the copyable external AI prompt and compact evidence JSON."""
     answers = attempt.get("answers") or {}
@@ -355,7 +356,7 @@ def build_external_ai_prompt_pack(
             "reasons": m.get("reasons") or [],
             "note": str(m.get("note") or "").strip(),
         }
-        for m in text_marks
+        for m in text_marks if not m.get("archivedFromPriorRun")
     ]
 
     evidence_payload = {
@@ -372,6 +373,7 @@ def build_external_ai_prompt_pack(
         "elapsedSeconds": round(int(attempt.get("elapsedMs") or 0) / 1000),
         "targetQuestions": wrong_questions,
         "markedSpans": compact_marks,
+        "priorWrongDrills": prior_wrong_drills or [],
     }
 
     mode_label = {
@@ -434,6 +436,7 @@ def build_external_ai_prompt_pack(
         f"本次模式：{mode_label}（补漏轮次：R{round_number}，控制补漏总题量约 {clamped_drills} 题）。",
         "",
         "【硬约束】",
+        "若 priorWrongDrills 非空，本轮只围绕这些仍未通过的补漏题继续训练，不重复扩展已通过的卡点。",
         "1. 专属手术解析：只拆我标黄的词句和我选错/拿不准的题，拒绝 300 字通用废话。",
         "   - 标黄词/短语：给本句精准语境义 + 同义替换链（≤25字）。",
         "   - 标黄长难句：给「主谓宾英文骨架 + 一句白话翻译 + 卡点拆解」。",
@@ -534,8 +537,8 @@ def _normalize_drill(raw: dict[str, Any], idx: int, round_number: int) -> dict[s
         return None
 
     stage = str(raw.get("stage") or (f"R{round_number}")).strip().upper()
-    if stage not in ("R1", "R2", "R3"):
-        stage = f"R{min(3, max(1, round_number))}"
+    if stage not in ("R1", "R2", "R3", "R4", "R5"):
+        stage = f"R{max(1, round_number)}"
 
     payload = raw.get("payload") if isinstance(raw.get("payload"), dict) else {}
     # Allow flat fields if external AI omitted nested `payload` wrapper.

@@ -3,7 +3,7 @@ export type EnglishGradingMode = 'immediate' | 'submit_all'
 export type EnglishPassageStatus = 'unstarted' | 'in_progress' | 'needs_remediation' | 'mastered'
 export type EnglishTextMarkScope = 'word' | 'phrase' | 'sentence'
 export type EnglishAiPackMode = 'both' | 'explain_only' | 'drill_only'
-export type EnglishDrillStage = 'R1' | 'R2' | 'R3'
+export type EnglishDrillStage = 'R1' | 'R2' | 'R3' | 'R4' | 'R5'
 export type EnglishErrorLayer = 'L1' | 'L2' | 'L3' | 'L4' | 'L5'
 
 export type EnglishDrillType =

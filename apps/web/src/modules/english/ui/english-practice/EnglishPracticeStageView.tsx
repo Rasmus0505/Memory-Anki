@@ -1,19 +1,24 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react'
-import { Link, useParams } from 'react-router-dom'
+import { Link, useNavigate, useParams } from 'react-router-dom'
 import {
   ArrowLeft,
   ClipboardCopy,
   GripHorizontal,
   GripVertical,
+  LoaderCircle,
   RotateCcw,
   Sparkles,
 } from 'lucide-react'
 import { Button } from '@/shared/components/ui/button'
+import { toast } from '@/shared/feedback/toast'
 import { cue } from '@/shared/fx'
+import { useAiRemediationPrefs } from '@/shared/preferences/aiRemediationPrefs'
 import { cn } from '@/shared/lib/utils'
+import { useSavedQuizAiConfig } from '@/modules/settings/public'
 import { EnglishLookupPanel, useEnglishLookup } from '@/modules/english-lookup/public'
 import {
   exportEnglishPracticeAiPackApi,
+  generateEnglishPracticeAiApi,
   getEnglishPracticePassageApi,
   importEnglishPracticeAiResponseApi,
   resetEnglishPracticePassageApi,
@@ -57,6 +62,8 @@ async function copyToClipboard(text: string): Promise<boolean> {
 
 export default function EnglishPracticeStageView() {
   const { passageId = '' } = useParams()
+  const navigate = useNavigate()
+  const [aiPrefs] = useAiRemediationPrefs()
   const [passage, setPassage] = useState<EnglishPracticePassage | null>(null)
   const [attempt, setAttempt] = useState<EnglishPassageAttempt | null>(null)
   const [loading, setLoading] = useState(true)
@@ -78,6 +85,15 @@ export default function EnglishPracticeStageView() {
   const [aiPasteText, setAiPasteText] = useState('')
   const [aiStatusMsg, setAiStatusMsg] = useState('')
   const [aiBusy, setAiBusy] = useState(false)
+  const aiQueueRef = useRef(Promise.resolve())
+  const aiEpochRef = useRef(0)
+  const [aiBlocking, setAiBlocking] = useState(false)
+  const aiBlockingRef = useRef(false)
+  const saveQueueRef = useRef(Promise.resolve())
+  const savedQuizAi = useSavedQuizAiConfig(aiPanelOpen || aiPrefs.mode === 'automatic')
+  const openAiSettings = useCallback(() => {
+    navigate('/profile/ai')
+  }, [navigate])
 
   const sessionStartRef = useRef<number>(0)
   const baseElapsedRef = useRef<number>(0)
@@ -85,25 +101,35 @@ export default function EnglishPracticeStageView() {
 
   const loadPassage = useCallback(async () => {
     if (!passageId) return
+    const epoch = aiEpochRef.current
     setLoading(true)
     setError('')
     try {
       const data = await getEnglishPracticePassageApi(passageId)
+      if (epoch !== aiEpochRef.current) return
+      setActiveIndex(0)
+      setViewMode('passage')
       setPassage(data.passage)
       setAttempt(data.attempt)
       baseElapsedRef.current = data.attempt.elapsedMs || 0
       sessionStartRef.current = Date.now()
       const latest = data.attempt.remediationRounds[data.attempt.remediationRounds.length - 1]
-      if (latest) setActiveRoundId(latest.id)
+      setActiveRoundId(latest?.id ?? null)
     } catch {
-      setError('篇目加载失败，请返回列表重试。')
+      if (epoch === aiEpochRef.current) setError('篇目加载失败，请返回列表重试。')
     } finally {
-      setLoading(false)
+      if (epoch === aiEpochRef.current) setLoading(false)
     }
   }, [passageId])
 
   useEffect(() => {
+    aiEpochRef.current += 1
+    aiQueueRef.current = Promise.resolve()
+    setAiBusy(false)
+    setAiBlocking(false)
+    aiBlockingRef.current = false
     void loadPassage()
+    return () => { aiEpochRef.current += 1 }
   }, [loadPassage])
 
   const currentElapsedMs = useCallback(() => {
@@ -127,12 +153,18 @@ export default function EnglishPracticeStageView() {
     ) => {
       setAttempt(nextAttempt)
       if (!passageId) return
-      try {
-        const res = await saveEnglishPracticeStateApi(passageId, patch)
-        setAttempt(res.attempt)
-      } catch {
-        // Keep optimistic local state.
-      }
+      const epoch = aiEpochRef.current
+      const save = saveQueueRef.current.then(async () => {
+        if (epoch !== aiEpochRef.current) return false
+        try {
+          await saveEnglishPracticeStateApi(passageId, patch)
+          return true
+        } catch {
+          return false
+        }
+      })
+      saveQueueRef.current = save.then(() => undefined)
+      return save
     },
     [passageId],
   )
@@ -155,9 +187,88 @@ export default function EnglishPracticeStageView() {
     return set
   }, [attempt, passage])
 
+  const handleAutoGenerateAi = useCallback(
+    (options?: { switchToRemediation?: boolean; sourceRoundId?: string; questionIds?: string[] }) => {
+      if (!passageId) return Promise.resolve()
+      const epoch = aiEpochRef.current
+      if (options?.switchToRemediation) {
+        aiBlockingRef.current = true
+        setAiBlocking(true)
+      }
+      const generate = async () => {
+        if (epoch !== aiEpochRef.current) return
+        setAiBusy(true)
+        setAiStatusMsg('')
+        try {
+          const resolvedAi = savedQuizAi.config ?? await savedQuizAi.reload()
+          if (epoch !== aiEpochRef.current) return
+          if (!resolvedAi) {
+            toast.info('请先在 AI 管理中配置刷题模型与密钥。')
+            openAiSettings()
+            return
+          }
+          const res = await generateEnglishPracticeAiApi(passageId, {
+            mode: aiMode,
+            maxDrills: aiMaxDrills,
+            onlyWrongOrMarked: true,
+            sourceRoundId: options?.sourceRoundId,
+            questionIds: options?.questionIds,
+            ai_options: resolvedAi.options,
+            reasoning_effort: resolvedAi.effort === 'default' ? undefined : resolvedAi.effort,
+          })
+          if (epoch !== aiEpochRef.current) return
+          // Background generation must not roll back answers entered while awaiting AI.
+          setAttempt((current) => current ? {
+            ...res.attempt,
+            answers: current.answers,
+            graded: current.graded,
+            gradingMode: current.gradingMode,
+            elapsedMs: current.elapsedMs,
+            textMarks: current.textMarks.map((mark) => ({
+              ...mark,
+              aiExplanation: res.attempt.textMarks.find((item) => item.id === mark.id)?.aiExplanation ?? mark.aiExplanation,
+            })),
+            questionMarks: Object.fromEntries(Object.entries({ ...res.attempt.questionMarks, ...current.questionMarks })
+              .map(([id, mark]) => [id, { ...res.attempt.questionMarks[id], ...mark,
+                aiEvidenceSentence: res.attempt.questionMarks[id]?.aiEvidenceSentence ?? mark.aiEvidenceSentence,
+                aiDistractorTrap: res.attempt.questionMarks[id]?.aiDistractorTrap ?? mark.aiDistractorTrap,
+                aiSummary: res.attempt.questionMarks[id]?.aiSummary ?? mark.aiSummary,
+              }])),
+          } : res.attempt)
+          const { attachedMarkExplanations, attachedQuestionExplanations, drillCount, roundId } = res.imported
+          const summary = `已回挂 ${attachedMarkExplanations + attachedQuestionExplanations} 条专属解析，导入 ${drillCount} 道补漏题`
+          setAiStatusMsg(summary)
+          if (roundId && drillCount > 0) {
+            setActiveRoundId(roundId)
+            if (options?.switchToRemediation && aiBlockingRef.current) {
+              setAiPanelOpen(false)
+              setViewMode('remediation')
+            }
+          }
+          toast.success(summary)
+        } catch (err) {
+          if (epoch !== aiEpochRef.current) return
+          const msg = err instanceof Error ? err.message : 'AI 自动生成失败，请重试'
+          setAiStatusMsg(msg)
+          toast.error(msg)
+        } finally {
+          if (epoch === aiEpochRef.current) {
+            setAiBusy(false)
+            setAiBlocking(false)
+            aiBlockingRef.current = false
+          }
+        }
+      }
+      const task = aiQueueRef.current.then(generate)
+      aiQueueRef.current = task
+      return task
+    },
+    [aiMaxDrills, aiMode, openAiSettings, passageId, savedQuizAi],
+  )
+
   const handleSelectOption = useCallback(
     (optionId: string) => {
-      if (!attempt || !currentQuestion) return
+      if (!attempt || !currentQuestion || aiBlocking) return
       const alreadyRevealed = revealedQuestionIds.has(currentQuestion.id)
       if (attempt.graded || (attempt.gradingMode === 'immediate' && alreadyRevealed)) return
 
@@ -165,10 +276,10 @@ export default function EnglishPracticeStageView() {
       const elapsedMs = currentElapsedMs()
       const allAnswered = questions.every((q) => Boolean(nextAnswers[q.id]))
       const shouldAutoGrade = attempt.gradingMode === 'immediate' && allAnswered
+      const isOptionCorrect = optionId.toUpperCase() === currentQuestion.answer.toUpperCase()
 
       if (attempt.gradingMode === 'immediate' && questionPaperRef.current) {
-        const ok = optionId.toUpperCase() === currentQuestion.answer.toUpperCase()
-        cue(ok ? 'answer.correct' : 'answer.wrong', { paper: questionPaperRef.current })
+        cue(isOptionCorrect ? 'answer.correct' : 'answer.wrong', { paper: questionPaperRef.current })
       }
 
       const nextAttempt: EnglishPassageAttempt = {
@@ -181,6 +292,20 @@ export default function EnglishPracticeStageView() {
         answers: nextAnswers,
         elapsedMs,
         graded: nextAttempt.graded,
+      }).then((saved) => {
+        if (!saved || aiPrefs.mode !== 'automatic') return
+        if (attempt.gradingMode === 'immediate' && !isOptionCorrect && aiPrefs.triggerTiming !== 'after_round') {
+          void handleAutoGenerateAi({ switchToRemediation: aiPrefs.triggerTiming === 'blocking', questionIds: [currentQuestion.id] })
+          return
+        }
+        if (shouldAutoGrade && aiPrefs.triggerTiming === 'after_round') {
+          const hasAnyWrong = questions.some(
+            (q) => (nextAnswers[q.id] || '').toUpperCase() !== q.answer.toUpperCase(),
+          )
+          if (hasAnyWrong || attempt.textMarks.length > 0) {
+            void handleAutoGenerateAi({ switchToRemediation: false })
+          }
+        }
       })
 
       if (
@@ -193,9 +318,13 @@ export default function EnglishPracticeStageView() {
     },
     [
       activeIndex,
+      aiBlocking,
+      aiPrefs.mode,
+      aiPrefs.triggerTiming,
       attempt,
       currentElapsedMs,
       currentQuestion,
+      handleAutoGenerateAi,
       passage?.kind,
       persistAttempt,
       questions,
@@ -204,15 +333,23 @@ export default function EnglishPracticeStageView() {
   )
 
   const handleSubmitAll = useCallback(() => {
-    if (!attempt || attempt.graded) return
+    if (!attempt || attempt.graded || aiBlocking) return
     const elapsedMs = currentElapsedMs()
     const nextAttempt: EnglishPassageAttempt = { ...attempt, graded: true, elapsedMs }
     cue('round.complete', {})
-    void persistAttempt(nextAttempt, { graded: true, elapsedMs })
-  }, [attempt, currentElapsedMs, persistAttempt])
+    void persistAttempt(nextAttempt, { graded: true, elapsedMs }).then((saved) => {
+      if (!saved || aiPrefs.mode !== 'automatic') return
+      const hasAnyWrong = questions.some(
+        (q) => (attempt.answers[q.id] || '').toUpperCase() !== q.answer.toUpperCase(),
+      )
+      if (hasAnyWrong || attempt.textMarks.length > 0) {
+        void handleAutoGenerateAi({ switchToRemediation: aiPrefs.triggerTiming === 'blocking' })
+      }
+    })
+  }, [aiBlocking, aiPrefs.mode, aiPrefs.triggerTiming, attempt, currentElapsedMs, handleAutoGenerateAi, persistAttempt, questions])
 
   useEffect(() => {
-    if (viewMode !== 'passage' || aiPanelOpen) return
+    if (viewMode !== 'passage' || aiPanelOpen || aiBlocking) return
     function onKeyDown(e: KeyboardEvent) {
       const tag = (e.target as HTMLElement | null)?.tagName
       if (tag === 'INPUT' || tag === 'TEXTAREA') return
@@ -233,7 +370,7 @@ export default function EnglishPracticeStageView() {
     }
     window.addEventListener('keydown', onKeyDown)
     return () => window.removeEventListener('keydown', onKeyDown)
-  }, [aiPanelOpen, attempt, currentQuestion, handleSelectOption, handleSubmitAll, questions.length, viewMode])
+  }, [aiBlocking, aiPanelOpen, attempt, currentQuestion, handleSelectOption, handleSubmitAll, questions.length, viewMode])
 
   function startSplitDrag(axis: 'vertical' | 'horizontal', e: ReactPointerEvent<HTMLDivElement>) {
     e.preventDefault()
@@ -325,6 +462,12 @@ export default function EnglishPracticeStageView() {
 
   async function handleResetPassage() {
     if (!passageId) return
+    aiEpochRef.current += 1
+    aiBlockingRef.current = false
+    setAiBusy(false)
+    setAiBlocking(false)
+    aiQueueRef.current = Promise.resolve()
+    await saveQueueRef.current
     const res = await resetEnglishPracticePassageApi(passageId)
     setAttempt(res.attempt)
     baseElapsedRef.current = 0
@@ -421,8 +564,14 @@ export default function EnglishPracticeStageView() {
             className="gap-1 text-xs"
             data-testid="english-practice-open-ai-panel"
           >
-            <ClipboardCopy className="size-3.5" />
-            外部 AI 攻坚
+            {aiBusy ? (
+              <LoaderCircle className="size-3.5 animate-spin" />
+            ) : aiPrefs.mode === 'automatic' ? (
+              <Sparkles className="size-3.5" />
+            ) : (
+              <ClipboardCopy className="size-3.5" />
+            )}
+            {aiBusy ? 'AI 生成中…' : aiPrefs.mode === 'automatic' ? 'AI 自动补漏' : '外部 AI 攻坚'}
           </Button>
 
           {attempt.graded ? (
@@ -442,21 +591,35 @@ export default function EnglishPracticeStageView() {
           pasteText={aiPasteText}
           statusMessage={aiStatusMsg}
           busy={aiBusy}
+          modelLabel={savedQuizAi.config?.label ?? null}
+          onOpenAiSettings={openAiSettings}
           onChangeMode={setAiMode}
           onChangeMaxDrills={setAiMaxDrills}
           onCopyPack={() => void handleCopyAiPack()}
+          onAutoGenerate={() => void handleAutoGenerateAi({ switchToRemediation: true })}
           onChangePasteText={setAiPasteText}
           onImport={() => void handleImportAiResponse()}
           onClose={() => setAiPanelOpen(false)}
         />
       ) : null}
 
+      {aiBlocking ? (
+        <div className="flex items-center justify-between gap-2 border-b bg-ai-surface px-4 py-3" role="status">
+          <span className="flex items-center gap-2 text-sm"><LoaderCircle className="size-4 animate-spin" />正在生成补漏题…</span>
+          <Button size="sm" variant="outline" onClick={() => { aiBlockingRef.current = false; setAiBlocking(false) }}>先做下一题</Button>
+        </div>
+      ) : null}
       {viewMode === 'remediation' && activeRound ? (
         <div className="flex-1 overflow-y-auto p-4 sm:p-6">
           <EnglishRemediationStage
             round={activeRound}
+            generatingNextRound={aiBusy}
             onRecordResult={(drillId, ok) => void handleRecordDrillResult(drillId, ok)}
             onRequestNextRound={() => {
+              if (aiPrefs.mode === 'automatic') {
+                void handleAutoGenerateAi({ switchToRemediation: true, sourceRoundId: activeRound.id })
+                return
+              }
               setViewMode('passage')
               setAiPanelOpen(true)
             }}
@@ -519,7 +682,7 @@ export default function EnglishPracticeStageView() {
             attempt={attempt}
             revealedQuestionIds={revealedQuestionIds}
             paperRef={questionPaperRef}
-            onSelectIndex={setActiveIndex}
+            onSelectIndex={(next) => { if (!aiBlocking) setActiveIndex(next) }}
             onSelectOption={handleSelectOption}
             onUpdateQuestionMark={(updater) => {
               if (!currentQuestion) return
