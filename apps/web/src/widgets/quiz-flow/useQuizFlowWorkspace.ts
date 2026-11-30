@@ -35,6 +35,17 @@ export function useQuizFlowWorkspace() {
   const { session, progress } = snapshot
   const [stage, setStage] = useState<QuizStage>('main')
   const [panel, setPanel] = useState<QuizFlowPanel>(null)
+  // 随心刷卡页点「结算本轮」会带 ?settle=1 过来：结算统一在这里做（错题补漏的结转在这一侧）。
+  // 等会话读好再打开，参数只用一次（组件可能挂载不止一次）。
+  const sessionReady = Boolean(session && progress)
+  useEffect(() => {
+    if (!sessionReady) return
+    const url = new URL(window.location.href)
+    if (url.searchParams.get('settle') !== '1') return
+    url.searchParams.delete('settle')
+    window.history.replaceState(window.history.state, '', `${url.pathname}${url.search}${url.hash}`)
+    setPanel('settle')
+  }, [sessionReady])
   const [keyboardOption, setKeyboardOption] = useState(0)
   const [direction, setDirection] = useState<1 | -1 | 0>(0)
   const interactionRef = useRef<HTMLDivElement | null>(null)

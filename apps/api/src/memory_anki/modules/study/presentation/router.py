@@ -183,13 +183,62 @@ def api_remediation_doc_write(
         raise HTTPException(status_code=400, detail=str(exc)) from exc
 
 
+def _int_list(raw: str | None) -> list[int]:
+    out = []
+    for part in (raw or "").split(","):
+        part = part.strip()
+        if part.isdigit():
+            out.append(int(part))
+    return out
+
+
 @router.get("/card-flow/session")
 def api_card_flow_session(
-    workspace: str = Query("primary"), session: Session = Depends(session_dep)
+    workspace: str = Query("primary"),
+    palace_ids: str | None = Query(None),
+    chapter_id: int | None = Query(None),
+    session: Session = Depends(session_dep),
 ) -> dict[str, Any]:
     from memory_anki.modules.study.application.card_flow_service import read_card_session
+    from memory_anki.modules.study.application.card_focus import resolve_palace_ids
 
-    return read_card_session(session, workspace=workspace, now=_now())
+    focus = (
+        resolve_palace_ids(session, palace_ids=_int_list(palace_ids), chapter_id=chapter_id)
+        if palace_ids or chapter_id
+        else None
+    )
+    return read_card_session(session, workspace=workspace, now=_now(), focus_palace_ids=focus)
+
+
+@router.get("/card-flow/overview")
+def api_card_flow_overview(
+    workspace: str = Query("primary"),
+    tz: str | None = Query(None),
+    session: Session = Depends(session_dep),
+) -> dict[str, Any]:
+    from memory_anki.modules.study.application.card_overview import read_card_overview
+
+    return read_card_overview(session, workspace=workspace, now=_now(), tz_name=tz)
+
+
+@router.post("/card-flow/rounds/{round_id}/early")
+def api_card_flow_early(
+    round_id: str, data: dict[str, Any] = Body(...), session: Session = Depends(session_dep)
+) -> dict[str, Any]:
+    from memory_anki.modules.study.application.card_flow_service import add_cards_early
+
+    palace_ids = [int(p) for p in data.get("palace_ids") or [] if str(p).isdigit()]
+    try:
+        return add_cards_early(
+            session,
+            round_id=round_id,
+            palace_ids=palace_ids,
+            workspace=str(data.get("workspace") or "primary"),
+            now=_now(),
+        )
+    except ValueError as exc:
+        session.rollback()
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
 
 
 @router.post("/card-flow/rounds/{round_id}/rate")
@@ -211,8 +260,6 @@ def api_card_flow_rate(
     except ValueError as exc:
         session.rollback()
         raise HTTPException(
-            status_code=409
-            if "不能再改" in str(exc) or "not active" in str(exc)
-            else 400,
+            status_code=409 if "不能再改" in str(exc) or "not active" in str(exc) else 400,
             detail=str(exc),
         ) from exc

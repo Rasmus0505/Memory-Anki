@@ -24,10 +24,11 @@ from memory_anki.modules.study_engine.card_queue import (
 from memory_anki.modules.study_engine.fsrs_card import LEGACY_STAGE_INTERVALS
 from memory_anki.modules.study_engine.schedule_codec import decode
 
+from .card_focus import add_palaces_early, focus_info, round_card_unit_ids
 from .legacy_import import legacy_unit_schedule
 from .quiz_flow_inputs import load_palace_infos, load_trees, load_units, unit_title
 from .quiz_flow_service import start_round
-from .quiz_round_store import active_round, round_scope, round_settings
+from .quiz_round_store import active_round, round_settings
 from .unit_rating import (
     apply_card_rating,
     card_event_prefix,
@@ -220,7 +221,7 @@ def _ladder(session: Session, unit_ids: list[str], now: datetime) -> dict[str, d
     placeholders = ",".join(f":u{i}" for i in range(len(unit_ids)))
     rows = session.execute(
         text(
-            f"SELECT id, stage_index, due_date FROM review_unit_states WHERE id IN ({placeholders})"
+            f"SELECT id, stage_index, due_date, has_passed FROM review_unit_states WHERE id IN ({placeholders})"
         ),
         {f"u{i}": uid for i, uid in enumerate(unit_ids)},
     ).all()
@@ -233,23 +234,32 @@ def _ladder(session: Session, unit_ids: list[str], now: datetime) -> dict[str, d
             "interval_days": LEGACY_STAGE_INTERVALS[stage],
             "due_date": due_date,
             "due": bool(due_date and due_date <= today),
+            "is_new": not bool(r.has_passed),
         }
     return result
 
 
-def read_card_session(session: Session, *, workspace: str, now: datetime) -> dict[str, Any]:
+def read_card_session(
+    session: Session,
+    *,
+    workspace: str,
+    now: datetime,
+    focus_palace_ids: list[int] | None = None,
+) -> dict[str, Any]:
     row = active_round(session, workspace)
     if row is None:
         row = start_round(session, workspace=workspace, now=now, settle=False)
         session.commit()
-    scope = round_scope(row)
-    units = load_units(session, [str(u) for u in scope.get("review_unit_ids") or []])
+    round_ids, sprint_count = round_card_unit_ids(session, row, now)
+    units = load_units(session, round_ids)
+    ladder = _ladder(session, [u.unit_id for u in units], now)
+    # 新学优先：第一次学的卡全部排在复习卡前面（各自保持原顺序）。
+    units = sorted(units, key=lambda u: not ladder.get(u.unit_id, {}).get("is_new", False))
     unit_ids = [u.unit_id for u in units]
     palace_ids = sorted({u.region.palace_id for u in units})
     palaces = load_palace_infos(session, palace_ids)
     _, texts = load_trees(session, palace_ids)
     items = _queue(session, row, unit_ids, now)
-    ladder = _ladder(session, unit_ids, now)
     if session.dirty:
         session.commit()  # 第一次打开时冻结旧版重练快照
     return {
@@ -278,7 +288,23 @@ def read_card_session(session: Session, *, workspace: str, now: datetime) -> dic
         "queue": _queue_payload(items),
         "open_index": open_index(items) if items else 0,
         "previews": _previews(session, unit_ids, now, _rated_bases(session, row.round_id, items)),
+        "focus": focus_info(session, row, focus_palace_ids) if focus_palace_ids else None,
+        "sprint_unit_count": sprint_count,
     }
+
+
+def add_cards_early(
+    session: Session, *, round_id: str, palace_ids: list[int], workspace: str, now: datetime
+) -> dict[str, Any]:
+    """「提前复习」：这些宫殿里没到期的卡加进本轮刷卡队列，返回新的会话。"""
+    row = session.get(StudyRound, round_id)
+    if row is None or row.status != "active":
+        raise ValueError("round not active")
+    added = add_palaces_early(session, row, palace_ids)
+    session.commit()
+    payload = read_card_session(session, workspace=workspace, now=now, focus_palace_ids=palace_ids)
+    payload["added"] = added
+    return payload
 
 
 def rate_card(
@@ -306,9 +332,11 @@ def rate_card(
         )
     ):
         raise ValueError("这张卡在旧版里已经评过分，新版不能再改（会叠加两次）；它的重练卡照常可做")
-    scope = round_scope(row)
+    units = load_units(session, round_card_unit_ids(session, row, now)[0])
+    ladder = _ladder(session, [u.unit_id for u in units], now)
     unit_ids = [
-        u.unit_id for u in load_units(session, [str(u) for u in scope.get("review_unit_ids") or []])
+        u.unit_id
+        for u in sorted(units, key=lambda u: not ladder.get(u.unit_id, {}).get("is_new", False))
     ]
     legacy_reappear_snapshot(session, row, unit_ids)  # 评分改排期之前先冻结
     outcome = apply_card_rating(

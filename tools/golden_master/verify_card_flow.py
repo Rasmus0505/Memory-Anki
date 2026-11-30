@@ -59,7 +59,31 @@ def main() -> int:
                     if (button["due_date"], button["again_in_minutes"]) != (w["target_due_date"], w["retry_after_minutes"]):
                         failures.append(f"preview {unit_id} r{button['rating']}: {button} vs {w}")
             print(f"queue {len(payload['queue'])} cards, open at {payload['open_index']}, previews checked {checked}")
-            first = next(item for item in payload["queue"] if item["status"] == "unrated")
+            # 新学优先：队首是第一次学的卡。先单独核对「新卡记得 = 20 分钟后复查」
+            fresh = next(
+                (i for i in payload["queue"] if i["status"] == "unrated" and payload["units"][i["unit_id"]].get("is_new")),
+                None,
+            )
+            if fresh is not None:
+                rf = cards.rate_card(
+                    session, round_id=payload["round"]["round_id"], unit_id=fresh["unit_id"], occurrence=0, rating=3, index=0, now=now
+                )
+                step = [i for i in rf["queue"] if i["unit_id"] == fresh["unit_id"] and i["occurrence"] == 1]
+                if not step or step[0]["kind"] != "step" or step[0]["status"] != "waiting":
+                    failures.append(f"new card 记得 did not add a 20-minute step: {step}")
+            first_new = [i for i in payload["queue"] if i["occurrence"] == 0]
+            seen_review = False
+            for i in first_new:
+                if not payload["units"][i["unit_id"]].get("is_new"):
+                    seen_review = True
+                elif seen_review:
+                    failures.append("a first-learn card is queued after a review card (新学优先 broken)")
+                    break
+            first = next(
+                item
+                for item in payload["queue"]
+                if item["status"] == "unrated" and not payload["units"][item["unit_id"]].get("is_new")
+            )
             uid, rid = first["unit_id"], payload["round"]["round_id"]
             r1 = cards.rate_card(session, round_id=rid, unit_id=uid, occurrence=0, rating=1, index=0, now=now)
             follow = [i for i in r1["queue"] if i["unit_id"] == uid and i["occurrence"] == 1]
