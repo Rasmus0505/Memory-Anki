@@ -40,6 +40,12 @@ export interface FreestyleOverlayScopePalace {
   in_pool: boolean
   /** Stable reason code when `in_pool` is false; the UI owns the copy. */
   reason: FreestyleOverlayScopeReason
+  /** Actual primary-chapter subject metadata; null when the palace is unclassified. */
+  subject_id?: number | null
+  subject_name?: string | null
+  subject_color?: string | null
+  chapter_id?: number | null
+  chapter_name?: string | null
 }
 
 export interface FreestyleOverlayScopePalaces {

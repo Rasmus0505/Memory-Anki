@@ -42,6 +42,7 @@ def build_scope_palaces(
     palace_skipped_reason: str = SCOPE_REASON_PALACE_SKIPPED,
     all_counts_by_palace: Mapping[int, Mapping[str, int]] | None = None,
     unit_scope_active: bool = False,
+    hierarchy_by_palace: Mapping[int, Mapping[str, Any]] | None = None,
 ) -> dict[str, Any]:
     """Authoritative per-palace 做题 scope report for the UI to render.
 
@@ -102,6 +103,7 @@ def build_scope_palaces(
         if contributes:
             in_pool_count += 1
             total += question_count
+        hierarchy = (hierarchy_by_palace or {}).get(palace_id) or {}
         rows.append(
             {
                 "palace_id": palace_id,
@@ -111,6 +113,11 @@ def build_scope_palaces(
                 "subjective": subjective,
                 "in_pool": contributes,
                 "reason": reason,
+                "subject_id": hierarchy.get("subject_id"),
+                "subject_name": hierarchy.get("subject_name"),
+                "subject_color": hierarchy.get("subject_color"),
+                "chapter_id": hierarchy.get("chapter_id"),
+                "chapter_name": hierarchy.get("chapter_name"),
             }
         )
     return {

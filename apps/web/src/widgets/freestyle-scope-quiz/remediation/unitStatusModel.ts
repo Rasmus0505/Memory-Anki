@@ -6,6 +6,7 @@ import type {
 } from '@/shared/api/contracts'
 import type { QuizUnitBindingData } from '../quizUnitBindingData'
 import type { QuizUnitRating } from '../quizUnitRatings'
+import { buildQuizMapGroups } from './quizMapGroups'
 
 export type UnitLivePhase =
   | 'no_questions'
@@ -221,6 +222,17 @@ export function formatAckedScheduleLabel(schedule: UnitAckedSchedule | null | un
   return ''
 }
 
+/** Quiz-only navigation groups have no schedule to wait for. */
+export function isQuizMapUnitPassed(unit: UnitLiveSnapshot, trackSchedule: boolean): boolean {
+  return trackSchedule && Boolean(unit.cardId)
+    ? unit.syncState === 'synced' && (unit.syncedRating === 3 || unit.syncedRating === 4)
+    : unit.phase === 'final_passed'
+}
+
+export function quizMapPassedCount(palace: PalaceLiveSnapshot, trackSchedule: boolean): number {
+  return palace.units.filter((unit) => isQuizMapUnitPassed(unit, trackSchedule)).length
+}
+
 export function ratingShortLabel(rating: 1 | 2 | 3 | 4 | null): string {
   if (rating === 1) return '忘记'
   if (rating === 2) return '困难'
@@ -285,12 +297,6 @@ export function buildLiveTelemetry({
   roundPlanCardsById?: Readonly<Record<string, RoundPlanCardSnapshot>>
   ratingSaveEntries?: Readonly<Record<string, UnitScheduleSaveSnapshot>>
 }): LiveQuizTelemetry {
-  // Wait for bindings when there are quiz questions to attribute; when a round
-  // has 0 quiz questions at all, still render its review units honestly.
-  if (!bindingData && questions.length > 0) {
-    return emptyLiveTelemetry()
-  }
-
   const palaceTitleMap = new Map<number, string>()
   for (const row of scopePalaces?.palaces ?? []) {
     if (row.title) palaceTitleMap.set(row.palace_id, row.title)
@@ -322,12 +328,13 @@ export function buildLiveTelemetry({
     })
   }
 
-  const bindingsByQuestion = new Map<number, Set<string>>()
-  for (const edge of bindingData?.bindings ?? []) {
-    const qid = edge.question_id
-    const set = bindingsByQuestion.get(qid) ?? new Set<string>()
-    set.add(edge.node_uid)
-    bindingsByQuestion.set(qid, set)
+  for (const row of scopePalaces?.palaces ?? []) {
+    if (row.subject_id == null && !row.subject_name && row.chapter_id == null && !row.chapter_name) continue
+    palaceHierarchyMap.set(row.palace_id, {
+      subjectId: row.subject_id ?? null, subjectName: row.subject_name ?? null,
+      subjectColor: row.subject_color ?? null, chapterId: row.chapter_id ?? null,
+      chapterName: row.chapter_name ?? null,
+    })
   }
 
   const remByUnit = new Map<string, RemediationItemSummary[]>()
@@ -340,21 +347,9 @@ export function buildLiveTelemetry({
   const units: UnitLiveSnapshot[] = []
   const unitById = new Map<string, UnitLiveSnapshot>()
   const unitByQuestionId = new Map<number, UnitLiveSnapshot>()
-  const seenUnits = new Set<string>()
-
-  for (const card of cards) {
-    if (card.type !== 'mindmap_branch' || !card.unit_id || seenUnits.has(card.unit_id)) continue
-    seenUnits.add(card.unit_id)
-
-    const members = new Set(bindingData?.members[card.unit_id] ?? card.node_uids)
-    const root = bindingData?.roots[card.palace_id]
-    const pool = questions.filter((question) => {
-      if (question.palace_id !== card.palace_id) return false
-      const nodes = bindingsByQuestion.get(question.id) ?? new Set<string>()
-      return (Boolean(root) && nodes.size === 1 && nodes.has(root))
-        || [...nodes].some((uid) => members.has(uid))
-    })
-
+  for (const group of buildQuizMapGroups(questions, cards, bindingData)) {
+    const { card, unitId, palaceId, questions: pool } = group
+    const cardId = card?.id ?? ''
     const hasQuestions = pool.length > 0
     const mainAnsweredList = pool.filter(
       (q) => states[q.id]?.resolved === true && typeof states[q.id]?.correct === 'boolean',
@@ -364,7 +359,7 @@ export function buildLiveTelemetry({
     const mainTotal = pool.length
     const mainWrong = mainWrongList.length
 
-    const unitRemItems = remByUnit.get(card.unit_id) ?? []
+    const unitRemItems = remByUnit.get(unitId) ?? []
     const latestRound = unitRemItems.reduce((max, item) => Math.max(max, item.roundNumber), 0)
     const latestRemItems = latestRound > 0
       ? unitRemItems.filter((item) => item.roundNumber === latestRound)
@@ -379,12 +374,12 @@ export function buildLiveTelemetry({
 
     const baseRating = computeUnitBaseRating(mainAnswered, mainTotal, mainWrong, strict)
     const remediatedAllPassed = remTotal > 0 && remAnswered === remTotal && remWrong === 0
-    const disposition = unitDispositions?.[card.unit_id] ?? null
+    const disposition = unitDispositions?.[unitId] ?? null
 
     // Schedule truth from rating outbox + round encounters + round plan.
-    const saveEntry = ratingSaveEntries?.[card.id]
-    const planEntry = roundPlanCardsById?.[card.id]
-    const encounterEntry = roundEncounters?.[card.id]
+    const saveEntry = ratingSaveEntries?.[cardId]
+    const planEntry = roundPlanCardsById?.[cardId]
+    const encounterEntry = roundEncounters?.[cardId]
     const ackedRating = saveEntry != null
       ? asValidRating(saveEntry.ackedRating)
       : asValidRating(encounterEntry?.selectedRating ?? planEntry?.lastRating)
@@ -443,17 +438,18 @@ export function buildLiveTelemetry({
     }
 
     const needsSync =
-      effectiveRating != null
+      Boolean(cardId)
+      && effectiveRating != null
       && !(syncState === 'synced' && syncedRating != null && (syncedRating === effectiveRating || (effectiveRating === 3 && syncedRating === 4)))
       && syncState !== 'saving'
 
-    const palaceTitle = palaceTitleMap.get(card.palace_id) || card.palace_title || `宫殿 ${card.palace_id}`
+    const palaceTitle = palaceTitleMap.get(palaceId) || card?.palace_title || `宫殿 ${palaceId}`
     const snapshot: UnitLiveSnapshot = {
-      unitId: card.unit_id,
-      cardId: card.id,
-      palaceId: card.palace_id,
+      unitId,
+      cardId,
+      palaceId,
       palaceTitle,
-      title: resolveUnitTitle(card),
+      title: card ? resolveUnitTitle(card) : cards.some((item) => item.type === 'mindmap_branch' && item.palace_id === palaceId) ? '本宫其他题目' : palaceTitle,
       hasQuestions,
       mainAnswered,
       mainTotal,

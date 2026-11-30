@@ -2,7 +2,7 @@ import json
 from datetime import datetime
 
 from memory_anki.core.time import local_day
-from memory_anki.infrastructure.db._tables.knowledge import Subject
+from memory_anki.infrastructure.db._tables.knowledge import Chapter, Subject
 from memory_anki.infrastructure.db._tables.misc import FreestyleRoundState, StudySession
 from memory_anki.infrastructure.db._tables.palaces import (
     Palace,
@@ -42,6 +42,7 @@ from memory_anki.modules.practice.domain.overlay_quiz import (
     inherit_overlay_completed,
     merge_overlay_quiz,
     normalize_overlay_quiz,
+    normalize_scope_palaces,
     order_overlay_questions,
     overlay_quiz_scope_signature,
     pick_question_node_rating,
@@ -708,6 +709,40 @@ def test_rating_last_unit_keeps_overlay_until_explicit_drop(db_session, monkeypa
     assert 101 not in overlay_after["completed_ids"]
     assert "101" not in overlay_after["question_palace_ids"]
     assert overlay_after["question_ids"] == [201]
+
+
+def test_scope_report_includes_real_subject_and_primary_chapter_metadata(db_session) -> None:
+    subject = Subject(name="政治学", color="#123456")
+    chapter = Chapter(subject=subject, name="政治制度史")
+    palace = Palace(title="政治制度", subjects=[subject], primary_chapter=chapter)
+    db_session.add(palace)
+    db_session.flush()
+    db_session.add(PalaceQuizQuestion(palace_id=palace.id, stem="政治题"))
+    db_session.commit()
+
+    config = {
+        "training_mode": "memory_palace",
+        "overlay_question_range": "whole_palace",
+        "streams": {
+            "memory_palace": {"specific_palace_ids": [], "subject_ids": [], "subject_scope": "all"},
+            "quiz": {"question_type": "all", "quiz_scope": "cross_palace_random"},
+        },
+    }
+    pack = build_overlay_question_pack(db_session, config, palace_ids=[palace.id])
+    scope = pack["scope_palaces"]
+    assert scope["scheduled_count"] == 1
+    row = scope["palaces"][0]
+    assert row["subject_id"] == subject.id
+    assert row["subject_name"] == "政治学"
+    assert row["subject_color"] == "#123456"
+    assert row["chapter_id"] == chapter.id
+    assert row["chapter_name"] == "政治制度史"
+
+    # Round state writes normalize scope rows, so metadata must survive the
+    # persistence boundary too.
+    normalized = normalize_scope_palaces(scope)
+    assert normalized["palaces"][0]["subject_name"] == "政治学"
+    assert normalized["palaces"][0]["chapter_name"] == "政治制度史"
 
 
 def test_scope_report_explains_why_a_scheduled_palace_has_no_questions(db_session) -> None:

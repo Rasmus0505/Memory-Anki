@@ -20,11 +20,14 @@ from __future__ import annotations
 
 from typing import Any
 
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, joinedload, selectinload
 
+from memory_anki.infrastructure.db._tables.knowledge import Chapter
+from memory_anki.infrastructure.db._tables.palaces import Palace
 from memory_anki.modules.content.public.queries import (
     list_node_parent_uids,
     list_palace_node_paths,
+    resolve_palace_subject,
     resolve_palace_titles,
 )
 from memory_anki.modules.memory.public.queries import (
@@ -81,6 +84,35 @@ def _positive_ids(value: Any) -> list[int]:
             continue
         seen.add(number)
         result.append(number)
+    return result
+
+
+def _scope_hierarchy_by_palace(session: Session, palace_ids: list[int]) -> dict[int, dict[str, Any]]:
+    """Batch-load the real subject and primary chapter for scope rows."""
+    ids = sorted({int(item) for item in palace_ids if int(item) > 0})
+    if not ids:
+        return {}
+    palaces = (
+        session.query(Palace)
+        .options(
+            joinedload(Palace.primary_chapter).joinedload(Chapter.subject),
+            selectinload(Palace.subjects),
+            selectinload(Palace.chapters).joinedload(Chapter.subject),
+        )
+        .filter(Palace.id.in_(ids))
+        .all()
+    )
+    result: dict[int, dict[str, Any]] = {}
+    for palace in palaces:
+        subject = resolve_palace_subject(palace)
+        chapter = palace.primary_chapter
+        result[int(palace.id)] = {
+            "subject_id": int(subject.id) if subject is not None and subject.id is not None else None,
+            "subject_name": str(subject.name or "") if subject is not None else None,
+            "subject_color": str(subject.color or "#6366f1") if subject is not None else None,
+            "chapter_id": int(chapter.id) if chapter is not None and chapter.id is not None else None,
+            "chapter_name": str(chapter.name or "") if chapter is not None else None,
+        }
     return result
 
 
@@ -572,6 +604,7 @@ def build_overlay_question_pack(
         palace_skipped_reason=SCOPE_REASON_PALACE_SKIPPED,
         all_counts_by_palace=all_per_palace,
         unit_scope_active=unit_scope_active,
+        hierarchy_by_palace=_scope_hierarchy_by_palace(session, scheduled_palace_ids),
     )
     return {
         "question_ids": question_ids,

@@ -438,7 +438,8 @@ describe('FreestyleScopeQuizDialog', () => {
     expect(screen.getByText('第 1/2 页 · 已完成 0 / 21 题')).toBeTruthy()
     // The palace is named, not shown as a bare id: 「宫殿 7」 was unreadable
     // mid-session and disagreed with the name on the card and in the scope list.
-    expect(screen.getByText('第一节英国近代教育')).toBeTruthy()
+    expect(screen.getAllByText('第一节英国近代教育').length).toBeGreaterThan(0)
+    expect(screen.getByTestId('quiz-palace-ledger-rail').textContent).toContain('第一节英国近代教育')
     expect(screen.queryByText('宫殿 7')).toBeNull()
 
     fireEvent.click(screen.getByRole('button', { name: '下一页' }))

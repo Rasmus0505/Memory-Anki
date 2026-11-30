@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import {
   ArrowUpToLine,
   Check,
@@ -15,6 +15,7 @@ import { Button } from '@/shared/components/ui/button'
 import { cn } from '@/shared/lib/utils'
 import type { UnitPreviewCoverage } from './previewModel'
 import { getSelectableLedgerUnitIds, LedgerSelectionCheckbox, QuizLedgerPalaceSection } from './QuizLedgerPalaceSection'
+import { isQuizMapUnitPassed, quizMapPassedCount } from './unitStatusModel'
 import type {
   LiveQuizTelemetry,
   PalaceLiveSnapshot,
@@ -184,6 +185,15 @@ export function QuizPalaceLedgerRail({
   const [localSelectedUnitIds, setLocalSelectedUnitIds] = useState<Set<string>>(() => new Set())
   const [showClearedGroup, setShowClearedGroup] = useState(false)
 
+  const activePalaceId = telemetry.unitById.get(activeUnitId ?? '')?.palaceId
+  useEffect(() => {
+    if (activePalaceId == null) return
+    setClosedPalaces((previous) => new Set([...previous].filter((id) => id !== activePalaceId)))
+    setClosedSubjects(new Set())
+    setClosedChapters(new Set())
+    setShowClearedGroup(true)
+  }, [activeUnitId, activePalaceId])
+
   const isControlledSelection = selectionMode !== 'none'
   const effectiveSelectedUnitIds = isControlledSelection ? selectedUnitIds : localSelectedUnitIds
 
@@ -243,7 +253,7 @@ export function QuizPalaceLedgerRail({
     const active: PalaceLiveSnapshot[] = []
     const cleared: PalaceLiveSnapshot[] = []
     for (const palace of telemetry.palaces) {
-      const done = hasScheduleTracking ? palace.scheduleCleared : palace.cleared
+      const done = quizMapPassedCount(palace, hasScheduleTracking) === palace.totalUnitCount
       if (done) cleared.push(palace)
       else active.push(palace)
     }
@@ -263,9 +273,7 @@ export function QuizPalaceLedgerRail({
   const hasRoundContext = telemetry.units.length > 0 || Boolean(onOpenHistory) || Boolean(onOpenEndRound)
   if (!hasRoundContext) return null
 
-  const passedTotal = hasScheduleTracking
-    ? summary.syncedPassedUnits
-    : telemetry.units.filter((u) => u.phase === 'final_passed').length
+  const passedTotal = telemetry.units.filter((unit) => isQuizMapUnitPassed(unit, hasScheduleTracking)).length
   const totalUnits = summary.totalUnits
   const denom = Math.max(1, totalUnits)
   const passedPct = Math.round((passedTotal / denom) * 100)
@@ -374,7 +382,7 @@ export function QuizPalaceLedgerRail({
     const subjectOpen = !closedSubjects.has(subject.key)
     const subjectSelectableIds = getSelectableLedgerUnitIds(subject.palaces.flatMap((palace) => palace.units), selectionMode)
     const subjectPassed = subject.palaces.reduce(
-      (acc, p) => acc + (hasScheduleTracking ? p.syncedPassedCount : p.finalizedCount),
+      (acc, p) => acc + quizMapPassedCount(p, hasScheduleTracking),
       0,
     )
     const subjectTotal = subject.palaces.reduce((acc, p) => acc + p.totalUnitCount, 0)
@@ -427,7 +435,7 @@ export function QuizPalaceLedgerRail({
               const chapterOpen = !closedChapters.has(chapter.key)
               const chapterSelectableIds = getSelectableLedgerUnitIds(chapter.palaces.flatMap((palace) => palace.units), selectionMode)
               const chapterPassed = chapter.palaces.reduce(
-                (acc, p) => acc + (hasScheduleTracking ? p.syncedPassedCount : p.finalizedCount),
+                (acc, p) => acc + quizMapPassedCount(p, hasScheduleTracking),
                 0,
               )
               const chapterTotal = chapter.palaces.reduce((acc, p) => acc + p.totalUnitCount, 0)

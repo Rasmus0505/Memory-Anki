@@ -1426,7 +1426,7 @@ function FreestyleScopeQuizLiveView(props: FreestyleScopeQuizDialogProps & {
   const handlePassUnit = useCallback(
     (unit: UnitLiveSnapshot) => {
       remediation.setUnitDisposition(unit.unitId, 'skipped_done', unit.wrongQuestionIds)
-      if (!props.onSyncRatings) return
+      if (!props.onSyncRatings || !unit.cardId) return
       void props.onSyncRatings([{ cardId: unit.cardId, rating: 3 }])
         .then(() => {
           autoUnitRating.markManualSynced([{ cardId: unit.cardId, computedRating: 3 }])
@@ -1463,7 +1463,7 @@ function FreestyleScopeQuizLiveView(props: FreestyleScopeQuizDialogProps & {
   const handleConfirmPassPalace = useCallback(async () => {
     if (!passPalaceTarget || passPalaceBusy) return
     const targets = passPalaceTarget.units.filter(
-      (u) => !(u.syncState === 'synced' && (u.syncedRating === 3 || u.syncedRating === 4)),
+      (u) => Boolean(u.cardId) && !(u.syncState === 'synced' && (u.syncedRating === 3 || u.syncedRating === 4)),
     )
     if (targets.length === 0) {
       setPassPalaceTarget(null)

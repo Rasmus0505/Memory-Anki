@@ -4,6 +4,7 @@ import { Button } from '@/shared/components/ui/button'
 import { cn } from '@/shared/lib/utils'
 import { unitLedgerStatusLabel, UnitScheduleDot } from '../remediation/QuizLedgerPalaceSection'
 import type { UnitPreviewCoverage } from '../remediation/previewModel'
+import { isQuizMapUnitPassed, quizMapPassedCount } from '../remediation/unitStatusModel'
 import type {
   LiveQuizTelemetry,
   PalaceLiveSnapshot,
@@ -52,7 +53,7 @@ export function PwaPalaceStatusSheet({
     const active: PalaceLiveSnapshot[] = []
     const cleared: PalaceLiveSnapshot[] = []
     for (const palace of telemetry.palaces) {
-      const done = hasScheduleTracking ? palace.scheduleCleared : palace.cleared
+      const done = quizMapPassedCount(palace, hasScheduleTracking) === palace.totalUnitCount
       if (done) cleared.push(palace)
       else active.push(palace)
     }
@@ -62,12 +63,10 @@ export function PwaPalaceStatusSheet({
   if (!open) return null
 
   const summary = telemetry.roundSummary
-  const passedTotal = hasScheduleTracking
-    ? summary.syncedPassedUnits
-    : telemetry.units.filter((u) => u.phase === 'final_passed').length
+  const passedTotal = telemetry.units.filter((unit) => isQuizMapUnitPassed(unit, hasScheduleTracking)).length
 
   const renderPalaceCard = (palace: PalaceLiveSnapshot) => {
-    const passed = hasScheduleTracking ? palace.syncedPassedCount : palace.finalizedCount
+    const passed = quizMapPassedCount(palace, hasScheduleTracking)
     return (
       <div
         key={palace.palaceId}

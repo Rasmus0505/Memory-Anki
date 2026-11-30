@@ -10,6 +10,7 @@ import type { UnitPreviewCoverage } from './previewModel'
 import {
   formatAckedScheduleLabel,
   ratingShortLabel,
+  quizMapPassedCount,
   type PalaceLiveSnapshot,
   type UnitLiveSnapshot,
 } from './unitStatusModel'
@@ -56,6 +57,7 @@ export function unitLedgerStatusLabel(
     }
   }
 
+  hasScheduleTracking = hasScheduleTracking && Boolean(unit.cardId)
   if (unit.phase === 'final_passed') {
     if (!hasScheduleTracking) {
       return {
@@ -220,8 +222,8 @@ export function QuizLedgerPalaceSection({
   onPassPalace?: (palace: PalaceLiveSnapshot) => void
   onSkipPalaceQuiz?: (palace: PalaceLiveSnapshot) => void
 }) {
-  const passedCount = hasScheduleTracking ? palace.syncedPassedCount : palace.finalizedCount
-  const canPassPalace = !isHistory && Boolean(onPassPalace) && !palace.scheduleCleared
+  const passedCount = quizMapPassedCount(palace, hasScheduleTracking)
+  const canPassPalace = !isHistory && Boolean(onPassPalace) && palace.units.some((unit) => Boolean(unit.cardId)) && !palace.scheduleCleared
   const canSkipPalace = !isHistory && Boolean(onSkipPalaceQuiz) && palace.units.some((u) => u.hasQuestions)
   const canPreviewPalace = !isHistory && Boolean(onPreviewPalace) && palace.units.length > 0
   const canSupplementPalace = !isHistory && Boolean(onSupplementPalace) && palace.palaceId > 0

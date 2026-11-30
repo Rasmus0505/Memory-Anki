@@ -140,6 +140,11 @@ def normalize_scope_palaces(raw: Any) -> dict[str, Any]:
                     "subjective": subjective,
                     "in_pool": bool(item.get("in_pool")),
                     "reason": str(item.get("reason") or "").strip()[:40],
+                    "subject_id": _as_int(item.get("subject_id"), 0) or None,
+                    "subject_name": str(item.get("subject_name") or "").strip()[:100] or None,
+                    "subject_color": str(item.get("subject_color") or "").strip()[:20] or None,
+                    "chapter_id": _as_int(item.get("chapter_id"), 0) or None,
+                    "chapter_name": str(item.get("chapter_name") or "").strip()[:200] or None,
                 }
             )
     return {

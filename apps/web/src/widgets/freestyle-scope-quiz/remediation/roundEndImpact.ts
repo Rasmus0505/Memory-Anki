@@ -50,6 +50,7 @@ export function buildRoundEndImpact(
   const weakUnits: UnitLiveSnapshot[] = []
 
   for (const unit of telemetry.units) {
+    if (!unit.cardId) continue
     const isWeak = unit.phase === 'weak_pending' || unit.phase === 'remediating'
     if (isWeak) weakUnits.push(unit)
 
