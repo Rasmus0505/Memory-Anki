@@ -263,9 +263,22 @@ def read_session(session: Session, *, workspace: str, now: datetime) -> dict[str
     return _payload(session, row, compute(session, row, now), with_questions=True)
 
 
-def settle_and_restart(session: Session, *, workspace: str, now: datetime) -> dict[str, Any]:
-    """结束本轮（存入历史）并按当下到期开新一轮。"""
-    start_round(session, workspace=workspace, now=now, settle=True)
+def settle_and_restart(
+    session: Session,
+    *,
+    workspace: str,
+    now: datetime,
+    carry_remediation: dict[str, Any] | None = None,
+) -> dict[str, Any]:
+    """结算本轮（存入历史）并按当下到期开新一轮。
+
+    没补完的错题（连同已出的补漏题和作答）在同一个事务里带进新一轮，不会因为结算而丢失。
+    """
+    new_row = start_round(session, workspace=workspace, now=now, settle=True)
+    if isinstance(carry_remediation, dict) and carry_remediation.get("schema") == 2:
+        new_row.remediation_json = json.dumps(
+            {"v2": carry_remediation, "v2_version": 1}, ensure_ascii=False
+        )
     session.commit()
     return read_session(session, workspace=workspace, now=now)
 

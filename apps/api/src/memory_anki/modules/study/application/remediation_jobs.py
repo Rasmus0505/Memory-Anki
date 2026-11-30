@@ -1,0 +1,239 @@
+"""AI 补漏出题任务：在服务器后台排队执行。
+
+- 建任务后立即返回；后台线程逐个调用 AI，结果原文存进任务行。
+- 页面关闭、手机锁屏都不影响；两台设备轮询同一张表，看到同一个进度。
+- 服务重启时还没跑完的任务自动重新排队，不会卡在「生成中」。
+- 题目解析与导入仍在前端做（复用已验证的解析器），导入后回写「插入了几题」。
+"""
+
+from __future__ import annotations
+
+import json
+import logging
+import threading
+import uuid
+from collections import deque
+from datetime import UTC, datetime
+from typing import Any
+
+from sqlalchemy.orm import Session
+
+from memory_anki.infrastructure.db._tables.study import RemediationJob
+
+logger = logging.getLogger(__name__)
+
+MAX_JOBS_PER_REQUEST = 20
+MAX_ATTEMPTS = 3
+
+_queue: deque[str] = deque()
+_lock = threading.Lock()
+_worker: threading.Thread | None = None
+_recovered = False
+
+
+def _now() -> datetime:
+    return datetime.now(UTC).replace(tzinfo=None)
+
+
+def _iso(value: datetime | None) -> str | None:
+    return value.replace(tzinfo=UTC).isoformat() if value else None
+
+
+def job_payload(job: RemediationJob) -> dict[str, Any]:
+    return {
+        "job_id": job.job_id,
+        "round_id": job.round_id,
+        "status": job.status,
+        "level": job.level,
+        "title": job.title,
+        "palace_id": job.palace_id,
+        "unit_ids": json.loads(job.unit_ids_json or "[]"),
+        "source_question_ids": json.loads(job.source_question_ids_json or "[]"),
+        "raw_text": job.raw_text if job.status == "succeeded" else None,
+        "error": job.error,
+        "attempts": job.attempts,
+        "imported_count": job.imported_count,
+        "imported_note": job.imported_note,
+        "created_at": _iso(job.created_at),
+        "started_at": _iso(job.started_at),
+        "finished_at": _iso(job.finished_at),
+        "imported_at": _iso(job.imported_at),
+    }
+
+
+def _session_factory():
+    from memory_anki.infrastructure.db._tables._base import engine
+
+    return Session(engine)
+
+
+def _run_one(job_id: str, session_factory=_session_factory) -> None:
+    from memory_anki.modules.quiz.api import generate_remediation
+    from memory_anki.modules.settings.api import SettingsAiRuntimeProvider
+
+    with session_factory() as session:
+        job = session.get(RemediationJob, job_id)
+        if job is None or job.status not in ("queued", "running"):
+            return
+        job.status = "running"
+        job.started_at = _now()
+        job.attempts += 1
+        session.commit()
+        prompt, effort = job.prompt, job.effort
+        ai_options = json.loads(job.ai_options_json or "{}")
+
+        def release() -> None:
+            # AI 调用可能要一两分钟：先把数据库连接还回去，别占着写锁。
+            session.commit()
+
+        try:
+            text = generate_remediation(
+                SettingsAiRuntimeProvider(session),
+                prompt=prompt,
+                ai_options=ai_options or None,
+                reasoning_effort=effort,
+                release_db=release,
+            )
+            outcome: dict[str, Any] = {"status": "succeeded", "raw_text": text, "error": None}
+        except Exception as exc:  # noqa: BLE001 失败原因写进任务，前端可见、可重试
+            logger.warning("remediation job %s failed: %s", job_id, exc)
+            message = str(exc) or exc.__class__.__name__
+            if "api_key" in message.lower() or "sk-" in message:
+                message = "AI 调用失败，请检查模型配置后重试。"
+            outcome = {"status": "failed", "error": message[:500]}
+    with session_factory() as session:
+        job = session.get(RemediationJob, job_id)
+        if job is None or job.status == "cancelled":
+            return
+        job.status = outcome["status"]
+        job.raw_text = outcome.get("raw_text")
+        job.error = outcome.get("error")
+        job.finished_at = _now()
+        session.commit()
+
+
+def _work() -> None:
+    global _worker
+    while True:
+        with _lock:
+            if not _queue:
+                _worker = None
+                return
+            job_id = _queue.popleft()
+        try:
+            _run_one(job_id)
+        except Exception:  # noqa: BLE001 单个任务出错不能拖死整条队列
+            logger.exception("remediation worker crashed on %s", job_id)
+
+
+def _enqueue(job_ids: list[str]) -> None:
+    global _worker
+    with _lock:
+        for job_id in job_ids:
+            if job_id not in _queue:
+                _queue.append(job_id)
+        if _worker is None:
+            _worker = threading.Thread(target=_work, name="remediation-jobs", daemon=True)
+            _worker.start()
+
+
+def recover_interrupted(session: Session) -> None:
+    """服务重启后：之前没跑完的任务重新排队。"""
+    global _recovered
+    if _recovered:
+        return
+    _recovered = True
+    stuck = (
+        session.query(RemediationJob)
+        .filter(RemediationJob.status.in_(("queued", "running")))
+        .order_by(RemediationJob.created_at)
+        .all()
+    )
+    for job in stuck:
+        job.status = "queued"
+    session.commit()
+    _enqueue([job.job_id for job in stuck])
+
+
+def create_jobs(
+    session: Session,
+    *,
+    round_id: str,
+    jobs: list[dict[str, Any]],
+    ai_options: dict[str, Any] | None,
+    effort: str | None,
+) -> list[dict[str, Any]]:
+    if not jobs or len(jobs) > MAX_JOBS_PER_REQUEST:
+        raise ValueError(f"一次最多 {MAX_JOBS_PER_REQUEST} 个出题任务")
+    created: list[RemediationJob] = []
+    for raw in jobs:
+        prompt = str(raw.get("prompt") or "")
+        if not prompt.strip():
+            raise ValueError("出题素材为空")
+        job = RemediationJob(
+            job_id=f"rj-{uuid.uuid4().hex}",
+            round_id=round_id,
+            status="queued",
+            level=max(1, min(int(raw.get("level") or 1), 9)),
+            title=str(raw.get("title") or "")[:200],
+            palace_id=int(raw["palace_id"]) if raw.get("palace_id") else None,
+            unit_ids_json=json.dumps([str(u) for u in raw.get("unit_ids") or []]),
+            source_question_ids_json=json.dumps(
+                [int(q) for q in raw.get("source_question_ids") or []]
+            ),
+            prompt=prompt,
+            ai_options_json=json.dumps(ai_options or {}, ensure_ascii=False),
+            effort=effort if effort in ("low", "medium", "high") else None,
+            created_at=_now(),
+        )
+        session.add(job)
+        created.append(job)
+    session.commit()
+    _enqueue([job.job_id for job in created])
+    return [job_payload(job) for job in created]
+
+
+def list_jobs(session: Session, *, round_id: str) -> list[dict[str, Any]]:
+    recover_interrupted(session)
+    rows = (
+        session.query(RemediationJob)
+        .filter(RemediationJob.round_id == round_id)
+        .order_by(RemediationJob.created_at.asc())
+        .all()
+    )
+    return [job_payload(job) for job in rows]
+
+
+def _job(session: Session, job_id: str) -> RemediationJob:
+    job = session.get(RemediationJob, job_id)
+    if job is None:
+        raise ValueError("任务不存在")
+    return job
+
+
+def retry_job(session: Session, *, job_id: str) -> dict[str, Any]:
+    job = _job(session, job_id)
+    if job.status not in ("failed", "cancelled"):
+        return job_payload(job)
+    job.status, job.error, job.raw_text, job.finished_at = "queued", None, None, None
+    session.commit()
+    _enqueue([job.job_id])
+    return job_payload(job)
+
+
+def cancel_job(session: Session, *, job_id: str) -> dict[str, Any]:
+    job = _job(session, job_id)
+    if job.status in ("queued", "running"):
+        job.status, job.finished_at = "cancelled", _now()
+        session.commit()
+    return job_payload(job)
+
+
+def mark_imported(session: Session, *, job_id: str, count: int, note: str) -> dict[str, Any]:
+    job = _job(session, job_id)
+    if job.imported_at is None:
+        job.imported_at = _now()
+        job.imported_count = max(0, int(count))
+        job.imported_note = note[:500]
+        session.commit()
+    return job_payload(job)

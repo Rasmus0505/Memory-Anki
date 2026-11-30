@@ -29,7 +29,10 @@ import { useExportWrongQuestions } from '@/widgets/quiz-wrong-export/useExportWr
 import { QuizFlowCharge } from './QuizFlowCharge'
 import { QuizFlowHistorySheet } from './QuizFlowHistorySheet'
 import { QuizFlowTopBar, type QuizStage } from './QuizFlowTopBar'
+import { interludesAfter } from './remediation/remediationModel'
+import { RemediationQuestionView } from './remediation/RemediationQuestionView'
 import { RemediationStage } from './remediation/RemediationStage'
+import { useRemediationController } from './remediation/useRemediationController'
 import { SettleDialog } from './SettleDialog'
 import { useQuizFlowAnswering } from './useQuizFlowAnswering'
 
@@ -75,6 +78,33 @@ export function QuizFlowWorkspace() {
     setKeyboardOption(0)
     store.dispatch({ kind: 'moved', index: progress.question_ids.indexOf(id) })
   }, [progress, store, visible])
+
+  const visibleRef = useRef({ visible, position })
+  visibleRef.current = { visible, position }
+  const remediationOptions = useMemo(() => ({
+    onOpen: () => setStage('remediation'),
+    upcomingMainIds: () => {
+      const { visible: ids, position: at } = visibleRef.current
+      const states = store.getSnapshot().progress?.states ?? {}
+      return ids.slice(at + 1).filter((id) => !states[id]?.resolved)
+    },
+  }), [store])
+  const remediation = useRemediationController(store, snapshot, remediationOptions)
+  const [interlude, setInterlude] = useState<number | null>(null)
+  const interludeItem = interlude != null ? remediation.doc.questions[interlude] : undefined
+
+  const advance = useCallback(() => {
+    // 插播：刚做完的这道真题后面挂着补漏题，先做补漏题再往下走。
+    if (currentId != null && currentState?.resolved) {
+      const queued = interludesAfter(remediation.doc, currentId).filter((id) => id !== interlude)
+      if (queued.length) {
+        setInterlude(queued[0])
+        return
+      }
+    }
+    setInterlude(null)
+    goTo(position + 1)
+  }, [currentId, currentState?.resolved, goTo, interlude, position, remediation.doc])
 
   useEffect(() => {
     if (position < 0) return
@@ -140,7 +170,7 @@ export function QuizFlowWorkspace() {
     setKeyboardOptionIndex: setKeyboardOption,
     interactionRootRef: interactionRef,
     onPreviousQuestion: () => goTo(position - 1),
-    onNextQuestion: () => goTo(position + 1),
+    onNextQuestion: advance,
     onSelectOption: () => undefined,
     onToggleMark: () => current && void answering.toggleMark(current, !current.marked),
     onDeleteQuestion: () => current && void answering.deleteQuestion(current),
@@ -180,7 +210,13 @@ export function QuizFlowWorkspace() {
       <QuizFlowTopBar
         stage={stage}
         onStage={setStage}
-        counts={{ preview: '', main: `${answered}/${progress.question_ids.length}`, remediation: `· ${wrongQuestions.length}` }}
+        counts={{
+          preview: '',
+          main: `${answered}/${progress.question_ids.length}`,
+          remediation: remediation.summary.pendingQuestions
+            ? `${remediation.summary.pendingQuestions} 待做`
+            : remediation.overall.total ? `${remediation.overall.cleared}/${remediation.overall.total}` : '',
+        }}
         sync={snapshot.sync}
         pending={snapshot.pendingCount}
         onLookup={() => setPanel('lookup')}
@@ -190,7 +226,7 @@ export function QuizFlowWorkspace() {
       <div className="flex min-h-0 flex-1 gap-4">
         <main className="flex min-h-0 min-w-0 flex-1 flex-col gap-2">
           {stage === 'remediation' ? (
-            <RemediationStage store={store} snapshot={snapshot} wrongQuestionIds={wrongQuestions} onBackToMain={() => setStage('main')} />
+            <RemediationStage controller={remediation} store={store} snapshot={snapshot} onBackToMain={() => setStage('main')} />
           ) : (
             <>
               <QuizFlowCharge activeId={currentId} activeState={currentState} questionIds={progress.question_ids} states={progress.states} roundId={session.round.round_id} />
@@ -210,7 +246,24 @@ export function QuizFlowWorkspace() {
                   <button type="button" onClick={railActions.onClearBatch} className="rounded-lg px-3 py-1 text-qf-ink hover:bg-qf-glass">全部题目</button>
                 </div>
               ) : null}
-              {current ? (
+              {currentId != null && currentState?.resolved && currentState.correct === false && remediation.doc.mode === 'ai' && remediation.doc.trigger === 'inline'
+                && remediation.chains.find((chain) => chain.rootId === currentId)?.status === 'generating' ? (
+                <div className="flex items-center gap-2 rounded-2xl border border-qf-sky/40 bg-qf-sky/10 px-4 py-2 text-sm text-qf-ink">
+                  <LoaderCircle className="size-4 animate-spin text-qf-sky" />
+                  <span className="flex-1">AI 正在为这道错题出 R1 补漏题，出好后点「下一题」先做它</span>
+                  <button type="button" onClick={() => goTo(position + 1)} className="rounded-lg px-2 py-1 text-xs text-qf-muted hover:bg-qf-glass">不等了，做下一题</button>
+                </div>
+              ) : null}
+              {interludeItem ? (
+                <RemediationQuestionView
+                  item={interludeItem}
+                  inserted
+                  parentStem={(interludeItem.parentId < 0 ? remediation.doc.questions[interludeItem.parentId]?.question : snapshot.questions.get(interludeItem.parentId))?.stem ?? ''}
+                  state={remediation.doc.states[interludeItem.question.id]}
+                  onStateChange={(updater) => remediation.updateState(interludeItem.question.id, updater)}
+                  fontScalePercent={fontScale.percent}
+                />
+              ) : current ? (
                 <QuestionCard
                   question={current}
                   state={currentState}
@@ -245,10 +298,10 @@ export function QuizFlowWorkspace() {
               <footer className="flex items-center justify-between">
                 <span className="text-xs text-qf-faint">{answered} / {progress.question_ids.length} 已做</span>
                 <div className="flex gap-2">
-                  <button type="button" onClick={() => goTo(position - 1)} disabled={position <= 0} className={cn('flex items-center gap-1 rounded-xl border border-qf-border px-4 py-2 text-sm text-qf-ink-soft transition hover:-translate-y-px disabled:opacity-40')}>
+                  <button type="button" onClick={() => { setInterlude(null); goTo(position - 1) }} disabled={position <= 0} className={cn('flex items-center gap-1 rounded-xl border border-qf-border px-4 py-2 text-sm text-qf-ink-soft transition hover:-translate-y-px disabled:opacity-40')}>
                     <ArrowLeft className="size-4" /> 上一题
                   </button>
-                  <button type="button" onClick={() => goTo(position + 1)} disabled={position >= visible.length - 1} className="flex items-center gap-1 rounded-xl bg-qf-amber px-5 py-2 text-sm font-semibold text-qf-ink-on-accent shadow-[0_8px_20px_-10px_var(--color-qf-cta-shade)] transition hover:-translate-y-px disabled:opacity-40">
+                  <button type="button" onClick={advance} disabled={position >= visible.length - 1 && interlude == null && !(currentId != null && interludesAfter(remediation.doc, currentId).length)} className="flex items-center gap-1 rounded-xl bg-qf-amber px-5 py-2 text-sm font-semibold text-qf-ink-on-accent shadow-[0_8px_20px_-10px_var(--color-qf-cta-shade)] transition hover:-translate-y-px disabled:opacity-40">
                     下一题 <ArrowRight className="size-4" />
                   </button>
                 </div>
@@ -273,8 +326,9 @@ export function QuizFlowWorkspace() {
           session={session}
           progress={progress}
           onClose={() => setPanel(null)}
+          remediationOpen={remediation.chains.filter((chain) => !['cleared', 'mastered', 'let_go', 'maxed'].includes(chain.status)).length}
           onConfirm={async () => {
-            await store.startNextRound()
+            await store.startNextRound(remediation.carryForNextRound())
             setPanel(null)
             toast.success('本轮已结束，开始新一轮')
           }}

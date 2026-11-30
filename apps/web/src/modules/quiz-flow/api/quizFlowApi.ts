@@ -29,10 +29,10 @@ export function putQuizFlowSettingsApi(
   })
 }
 
-export function startNextQuizFlowRoundApi(workspace = 'primary') {
+export function startNextQuizFlowRoundApi(workspace = 'primary', carryRemediation?: unknown) {
   return request<QuizFlowSession>('/quiz-flow/rounds', {
     method: 'POST',
-    body: JSON.stringify({ workspace }),
+    body: JSON.stringify({ workspace, carry_remediation: carryRemediation ?? null }),
   })
 }
 

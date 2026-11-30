@@ -17,6 +17,9 @@ export interface QuizFlowProgress {
 
 export interface QuizFlowUnit {
   unit_id: string
+  palace_id: number
+  anchor_uid: string
+  node_uids: string[]
   title: string
   question_ids: number[]
   answered: number
@@ -79,7 +82,12 @@ export interface QuizFlowSession {
   kind_counts: { objective: number; subjective: number }
   ai_question_count: number
   settings: { quiz: QuizPoolSettings; flow: QuizFlowSettings }
-  map: { subjects: QuizFlowSubject[]; units: QuizFlowUnit[] }
+  map: {
+    subjects: QuizFlowSubject[]
+    units: QuizFlowUnit[]
+    roots: Record<string, string>
+    question_nodes: Record<string, string[]>
+  }
   questions: PalaceQuizQuestion[]
 }
 

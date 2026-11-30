@@ -214,9 +214,9 @@ export class QuizFlowStore {
     this.adoptSession(await putQuizFlowSettingsApi(session.round.round_id, patch))
   }
 
-  async startNextRound() {
+  async startNextRound(carryRemediation?: unknown) {
     await this.flush()
-    this.adoptSession(await startNextQuizFlowRoundApi(this.workspace))
+    this.adoptSession(await startNextQuizFlowRoundApi(this.workspace, carryRemediation))
   }
 }
 

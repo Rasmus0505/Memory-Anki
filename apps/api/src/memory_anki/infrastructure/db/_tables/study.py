@@ -133,8 +133,38 @@ class QuestionAttempt(Base):
     answered_at: Mapped[datetime] = mapped_column(DateTime, nullable=False)
 
 
+class RemediationJob(Base):
+    """一个 AI 补漏出题任务。在服务器后台跑：关页面、锁屏都不中断，两台设备看到同一个进度。"""
+
+    __tablename__ = "remediation_job"
+    __table_args__ = (Index("ix_remediation_job_round", "round_id", "created_at"),)
+
+    job_id: Mapped[str] = mapped_column(String(64), primary_key=True)
+    round_id: Mapped[str] = mapped_column(String(128), nullable=False)
+    # queued | running | succeeded | failed | cancelled
+    status: Mapped[str] = mapped_column(String(16), nullable=False, default="queued")
+    level: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
+    title: Mapped[str] = mapped_column(String(200), nullable=False, default="")
+    palace_id: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    unit_ids_json: Mapped[str] = mapped_column(Text, nullable=False, default="[]")
+    source_question_ids_json: Mapped[str] = mapped_column(Text, nullable=False, default="[]")
+    prompt: Mapped[str] = mapped_column(Text, nullable=False, default="")
+    ai_options_json: Mapped[str] = mapped_column(Text, nullable=False, default="{}")
+    effort: Mapped[str | None] = mapped_column(String(16), nullable=True)
+    raw_text: Mapped[str | None] = mapped_column(Text, nullable=True)
+    error: Mapped[str | None] = mapped_column(Text, nullable=True)
+    attempts: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    imported_count: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    imported_note: Mapped[str | None] = mapped_column(Text, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime, nullable=False)
+    started_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    finished_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    imported_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+
+
 __all__ = [
     "QuestionAttempt",
+    "RemediationJob",
     "ReviewLog",
     "StudyRound",
     "StudyRoundEvent",

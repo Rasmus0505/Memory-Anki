@@ -31,7 +31,7 @@ function session(ids: number[]): QuizFlowSession {
       quiz: { range_mode: '', include_ai: false, kinds: ['objective'], quiz_scope: 'cross_palace_random', type_order: 'interleave', nesting: 'palace_then_type', seed: 1 },
       flow: { auto_schedule: false, strict: false, wrong_first: false, batch_unit_ids: [], deferred_unit_ids: [], manual_ratings: {}, stage: 'main' },
     },
-    map: { subjects: [], units: [] }, questions: [],
+    map: { subjects: [], units: [], roots: {}, question_nodes: {} }, questions: [],
   }
 }
 

@@ -13,7 +13,9 @@ export function SettleDialog({
   progress,
   onConfirm,
   onClose,
+  remediationOpen,
 }: {
+  remediationOpen: number
   session: QuizFlowSession
   progress: QuizFlowProgress
   onConfirm: () => Promise<void>
@@ -32,11 +34,12 @@ export function SettleDialog({
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-qf-scrim p-4" onClick={onClose} role="presentation">
       <div
         role="dialog"
-        aria-label="结束本轮"
+        aria-label="结算本轮"
         onClick={(event) => event.stopPropagation()}
         className="w-full max-w-[520px] rounded-3xl border border-qf-border-strong bg-qf-sheet p-6 text-qf-ink shadow-[0_30px_80px_-30px_var(--color-qf-shadow)]"
       >
-        <h2 className="font-serif text-xl font-semibold">结束本轮</h2>
+        <h2 className="font-serif text-xl font-semibold">结算本轮</h2>
+        <p className="mt-1 text-xs text-qf-muted">结算的是整轮（全部真题和补漏），不是某一批。只想换下一批补漏，在补漏页点「开始下一批」。</p>
         <div className="mt-4 grid grid-cols-3 gap-2 text-center">
           {[
             ['已做', `${answered}/${total}`, 'text-qf-ink'],
@@ -63,6 +66,9 @@ export function SettleDialog({
               {auto ? '（题还没做完、也没做错）' : '（自动入排期已关闭）'}，结束后它们的复习时间不变。
             </li>
           ) : null}
+          {remediationOpen ? (
+            <li className="text-qf-amber">还有 {remediationOpen} 道错题没补完，会连同已出的补漏题一起带到下一轮继续，不会丢。</li>
+          ) : null}
           {total - answered > 0 ? <li>没做的 {total - answered} 题不记分，下一轮按当天到期重新出题。</li> : null}
           <li>本轮的作答与错题进「历史」，随时可回看、重练。</li>
         </ul>
@@ -77,7 +83,7 @@ export function SettleDialog({
             }}
             className="rounded-xl bg-qf-ok px-4 py-2 text-sm font-semibold text-qf-ink-on-accent shadow-[0_8px_20px_-8px_var(--color-qf-ok-shade)] disabled:opacity-60"
           >
-            {busy ? '结算中…' : '结束并开下一轮'}
+            {busy ? '结算中…' : '结算并开下一轮'}
           </button>
         </div>
       </div>

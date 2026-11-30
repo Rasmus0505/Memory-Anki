@@ -1,5 +1,6 @@
 """Public Palace Quiz read contracts."""
 
+from .application.ai_remediation_generation import generate_remediation
 from .application.export_questions import (
     list_export_palace_ids_with_wrong_questions,
     read_export_questions,
@@ -30,6 +31,7 @@ def read_questions_by_ids(session, question_ids: list[int]) -> list[dict]:
 
 
 __all__ = [
+    "generate_remediation",
     "read_questions_by_ids",
     "list_export_palace_ids_with_wrong_questions",
     "read_export_questions",

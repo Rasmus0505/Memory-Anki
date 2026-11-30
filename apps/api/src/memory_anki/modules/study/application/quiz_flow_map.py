@@ -47,6 +47,9 @@ def build_map(
         )
         row = {
             "unit_id": unit.unit_id,
+            "palace_id": unit.region.palace_id,
+            "anchor_uid": unit.region.anchor_uid,
+            "node_uids": list(unit.region.node_uids),
             "title": inputs.unit_titles.get(unit.unit_id, ""),
             "question_ids": qids,
             "answered": outcome.answered if outcome else 0,
@@ -110,4 +113,10 @@ def build_map(
         )
         tree.append({**subject, "chapters": chapters})
     _ = in_pool
-    return {"subjects": tree, "units": unit_results}
+    question_nodes = {str(ref.id): sorted(ref.own_nodes) for ref in pool_refs if ref.own_nodes}
+    return {
+        "subjects": tree,
+        "units": unit_results,
+        "roots": {str(pid): uid for pid, uid in inputs.roots.items()},
+        "question_nodes": question_nodes,
+    }

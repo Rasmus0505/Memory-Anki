@@ -1,0 +1,82 @@
+import { useRef } from 'react'
+import { Sparkles } from 'lucide-react'
+import { QuizQuestionAnswerSurface, type QuizRuntimeState } from '@/modules/quiz/public'
+import type { PalaceQuizQuestion } from '@/shared/api/contracts'
+import { cn } from '@/shared/lib/utils'
+import { MAX_LEVEL, type RemediationQuestion } from './remediationModel'
+
+function trapNote(question: PalaceQuizQuestion) {
+  const meta = question.source_meta as { trap_note?: string | null } | null | undefined
+  return meta?.trap_note?.trim() || ''
+}
+
+/**
+ * 一道补漏题：题头写清「R2 · 源自哪道题」，做完后告诉你这一下的后果
+ * （击碎 / 进入下一级 / 已到 R5）。插入真题时也用它。
+ */
+export function RemediationQuestionView({
+  item,
+  parentStem,
+  state,
+  onStateChange,
+  position,
+  inserted = false,
+  fontScalePercent = 100,
+}: {
+  item: RemediationQuestion
+  parentStem: string
+  state: QuizRuntimeState | undefined
+  onStateChange: (updater: (state: QuizRuntimeState) => QuizRuntimeState) => void
+  position?: string
+  inserted?: boolean
+  fontScalePercent?: number
+}) {
+  const interactionRef = useRef<HTMLDivElement | null>(null)
+  const resolved = state?.resolved === true
+  const trap = trapNote(item.question)
+  const consequence = !resolved
+    ? null
+    : state?.correct === false
+      ? item.level >= MAX_LEVEL
+        ? '这一题还是没做对，已经到 R5，补漏页会请你决定怎么处理。'
+        : `做错了：这道会作为 R${item.level + 1} 的出题来源。`
+      : `做对了：这一级全部做对时，这道错题就击碎。`
+  return (
+    <article
+      data-testid="remediation-question"
+      className={cn(
+        'relative flex min-h-0 flex-1 flex-col rounded-[22px] border',
+        'bg-[linear-gradient(180deg,var(--color-qf-surface-top),var(--color-qf-surface-bottom))]',
+        inserted ? 'border-qf-violet/50 shadow-[0_0_0_1px_var(--color-qf-violet)_inset]' : 'border-qf-border',
+      )}
+    >
+      <header className="flex flex-wrap items-center gap-2 px-5 pt-4 text-xs text-qf-muted">
+        <span className="flex items-center gap-1 rounded-full bg-qf-violet/20 px-2 py-0.5 font-semibold text-qf-violet">
+          <Sparkles className="size-3" /> {inserted ? `插播 · R${item.level}` : `R${item.level}`}
+        </span>
+        {position ? <span className="tabular-nums">{position}</span> : null}
+        <span className="min-w-0 flex-1 truncate text-qf-faint">源自：{parentStem.replace(/\s+/g, ' ')}</span>
+      </header>
+      <div className="min-h-0 flex-1 overflow-y-auto px-5 pb-4 pt-3 text-qf-ink">
+        <QuizQuestionAnswerSurface
+          key={item.question.id}
+          question={item.question}
+          state={state}
+          fontScalePercent={fontScalePercent}
+          interactionRef={interactionRef}
+          onStateChange={onStateChange}
+          comboScopeKey={`remediation:${item.rootId}`}
+          hideModeToggle
+        />
+        {resolved && trap ? (
+          <p className="mt-3 rounded-xl bg-qf-glass px-3 py-2 text-[12.5px] text-qf-ink-soft">
+            <span className="font-semibold text-qf-amber">易错点：</span>{trap}
+          </p>
+        ) : null}
+        {consequence ? (
+          <p className={cn('mt-2 text-[12.5px]', state?.correct === false ? 'text-qf-bad' : 'text-qf-ok')}>{consequence}</p>
+        ) : null}
+      </div>
+    </article>
+  )
+}

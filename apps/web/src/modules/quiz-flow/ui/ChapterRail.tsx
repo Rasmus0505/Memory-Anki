@@ -163,7 +163,7 @@ export const ChapterRail = memo(function ChapterRail({
         onClick={actions.onSettle}
         className="flex items-center justify-center gap-2 rounded-xl bg-qf-ok/90 px-3 py-2.5 text-sm font-semibold text-qf-ink-on-accent shadow-[0_6px_18px_-6px_var(--color-qf-ok-shade)] transition hover:-translate-y-px"
       >
-        <Flag className="size-4" /> 结束本轮
+        <Flag className="size-4" /> 结算本轮
       </button>
     </aside>
   )

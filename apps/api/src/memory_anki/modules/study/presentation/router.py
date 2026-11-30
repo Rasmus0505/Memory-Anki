@@ -10,6 +10,7 @@ from sqlalchemy.orm import Session
 
 from memory_anki.infrastructure.db.deps import session_dep
 from memory_anki.modules.study.application import quiz_flow_service as flow
+from memory_anki.modules.study.application import remediation_doc, remediation_jobs
 
 router = APIRouter(tags=["quiz-flow"])
 
@@ -92,7 +93,13 @@ def api_quiz_flow_new_round(
     session: Session = Depends(session_dep),
 ) -> dict[str, Any]:
     workspace = str(data.get("workspace") or "primary")
-    return flow.settle_and_restart(session, workspace=workspace, now=_now())
+    carry = data.get("carry_remediation")
+    return flow.settle_and_restart(
+        session,
+        workspace=workspace,
+        now=_now(),
+        carry_remediation=carry if isinstance(carry, dict) else None,
+    )
 
 
 @router.get("/quiz-flow/history")
@@ -100,3 +107,77 @@ def api_quiz_flow_history(
     workspace: str = Query("primary"), session: Session = Depends(session_dep)
 ) -> dict[str, Any]:
     return {"items": flow.list_history(session, workspace=workspace)}
+
+
+@router.get("/quiz-flow/rounds/{round_id}/remediation/jobs")
+def api_remediation_jobs(round_id: str, session: Session = Depends(session_dep)) -> dict[str, Any]:
+    return {"items": remediation_jobs.list_jobs(session, round_id=round_id)}
+
+
+@router.post("/quiz-flow/rounds/{round_id}/remediation/jobs")
+def api_remediation_create_jobs(
+    round_id: str, data: dict[str, Any] = Body(...), session: Session = Depends(session_dep)
+) -> dict[str, Any]:
+    jobs = data.get("jobs")
+    try:
+        items = remediation_jobs.create_jobs(
+            session,
+            round_id=round_id,
+            jobs=[j for j in jobs if isinstance(j, dict)] if isinstance(jobs, list) else [],
+            ai_options=data.get("ai_options") if isinstance(data.get("ai_options"), dict) else None,
+            effort=data.get("effort"),
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    return {"items": items}
+
+
+@router.post("/quiz-flow/remediation/jobs/{job_id}/{action}")
+def api_remediation_job_action(
+    job_id: str,
+    action: str,
+    data: dict[str, Any] = Body(default={}),
+    session: Session = Depends(session_dep),
+) -> dict[str, Any]:
+    try:
+        if action == "retry":
+            return remediation_jobs.retry_job(session, job_id=job_id)
+        if action == "cancel":
+            return remediation_jobs.cancel_job(session, job_id=job_id)
+        if action == "imported":
+            return remediation_jobs.mark_imported(
+                session,
+                job_id=job_id,
+                count=int(data.get("count") or 0),
+                note=str(data.get("note") or ""),
+            )
+    except ValueError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    raise HTTPException(status_code=404, detail="unknown action")
+
+
+@router.get("/quiz-flow/rounds/{round_id}/remediation/doc")
+def api_remediation_doc(round_id: str, session: Session = Depends(session_dep)) -> dict[str, Any]:
+    try:
+        return remediation_doc.read_doc(session, round_id)
+    except ValueError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+
+
+@router.put("/quiz-flow/rounds/{round_id}/remediation/doc")
+def api_remediation_doc_write(
+    round_id: str, data: dict[str, Any] = Body(...), session: Session = Depends(session_dep)
+) -> dict[str, Any]:
+    doc = data.get("doc")
+    if not isinstance(doc, dict):
+        raise HTTPException(status_code=400, detail="doc 必须是对象")
+    try:
+        return remediation_doc.write_doc(
+            session, round_id, base_version=int(data.get("base_version") or 0), doc=doc
+        )
+    except remediation_doc.RemediationConflict as exc:
+        session.rollback()
+        raise HTTPException(status_code=409, detail={"code": "stale", **exc.current}) from exc
+    except ValueError as exc:
+        session.rollback()
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
