@@ -55,7 +55,7 @@ function tryParseJson(candidate: string): { ok: true; value: unknown } | { ok: f
   }
 }
 
-function extractParsedJsonRoot(rawText: string): unknown | null {
+export function extractParsedJsonRoot(rawText: string): unknown | null {
   const trimmed = rawText.trim()
   if (!trimmed) return null
   const fenced = trimmed.match(/```(?:json)?\s*([\s\S]*?)```/i)
