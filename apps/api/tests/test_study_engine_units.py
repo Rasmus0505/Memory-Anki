@@ -127,3 +127,42 @@ def test_rescope_keeps_done_questions_first() -> None:
     )
     assert after.progress.question_ids == (7, 9, 5)
     assert after.progress.current_index == 1
+
+
+def test_schedule_codec_round_trips() -> None:
+    from memory_anki.modules.study_engine.schedule_codec import decode, encode
+
+    now = _bj("2026-11-30T10:00:00")
+    outcome = rate(UnitSchedule(unit_id="c", due_date=date(2026, 11, 30), early_step=0), 1, now=now)
+    assert decode(encode(outcome.schedule)) == outcome.schedule
+
+
+def test_review_log_undo_returns_previous_schedule() -> None:
+    from memory_anki.modules.study_engine.review_log import LogEntry, current_schedule
+
+    entries = [
+        LogEntry(event_id="b", kind="baseline", schedule={"v": 0}),
+        LogEntry(event_id="h", kind="history"),
+        LogEntry(event_id="r1", kind="rating", schedule={"v": 1}),
+        LogEntry(event_id="r2", kind="rating", schedule={"v": 2}),
+        LogEntry(event_id="u", kind="undo", target_event_id="r2"),
+    ]
+    assert current_schedule(entries) == {"v": 1}
+    assert current_schedule(entries[:2]) == {"v": 0}
+
+
+def test_quiz_event_codec_round_trips() -> None:
+    from memory_anki.modules.study_engine.quiz_codec import decode_event, encode_event
+    from memory_anki.modules.study_engine.quiz_pool import PoolSettings
+
+    progress = QuizProgress.normalized(
+        question_ids=[3, 4], completed_ids=[3], states={3: {"correct": True}}
+    )
+    for event in (
+        RoundEvent(event_id="s", kind="seeded", progress=progress),
+        RoundEvent(event_id="a", kind="answered", question_id=4, state={"correct": False}),
+        RoundEvent(event_id="m", kind="moved", index=1),
+        RoundEvent(event_id="k", kind="palaces_skipped", palace_ids=(7,)),
+        RoundEvent(event_id="p", kind="rescoped", settings=PoolSettings(seed=3)),
+    ):
+        assert decode_event(event.event_id, encode_event(event)) == event

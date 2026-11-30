@@ -24,6 +24,7 @@ EventKind = Literal[
     "palaces_skipped",
     "palaces_unskipped",
     "cleared",
+    "seeded",
 ]
 
 
@@ -36,6 +37,8 @@ class RoundEvent:
     state: Mapping[str, Any] = field(default_factory=dict)
     palace_ids: tuple[int, ...] = ()
     pool: QuizPool | None = None
+    # seeded：迁移或恢复时一次性放入的完整进度
+    progress: QuizProgress | None = None
     settings: PoolSettings | None = None
 
 
@@ -163,6 +166,8 @@ def apply(state: QuizRound, event: RoundEvent) -> QuizRound:
         drop = set(event.palace_ids)
         skipped = tuple(p for p in progress.skipped_palace_ids if p not in drop)
         next_state = replace(state, progress=replace(progress, skipped_palace_ids=skipped))
+    elif event.kind == "seeded" and event.progress is not None:
+        next_state = replace(state, progress=event.progress, excluded_positions={})
     elif event.kind == "cleared":
         next_state = replace(
             state, progress=replace(progress, completed_ids=(), states={}, current_index=0)

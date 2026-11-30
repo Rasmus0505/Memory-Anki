@@ -17,7 +17,23 @@ from .application.round_state_service import (
     start_new_round,
 )
 
+# 给新核心一次性导入旧轮次用（第 3 阶段）；旧 practice 删除时一起删。
+from .domain.feed_config import sanitize_feed_config
+from .domain.round_plan import (
+    live_review_palace_ids,
+    live_review_unit_ids,
+    normalize_plan,
+    removed_review_palace_ids,
+    waiting_review_unit_ids,
+)
+
 __all__ = [
+    "live_review_palace_ids",
+    "live_review_unit_ids",
+    "normalize_plan",
+    "removed_review_palace_ids",
+    "sanitize_feed_config",
+    "waiting_review_unit_ids",
     "apply_round_action",
     "apply_round_rating",
     "build_freestyle_queue",

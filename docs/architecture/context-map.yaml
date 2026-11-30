@@ -119,6 +119,10 @@
         "status": "migrated",
         "publicEntry": "memory_anki.modules.settings.api"
       },
+      "study": {
+        "status": "migrated",
+        "publicEntry": "memory_anki.modules.study.api"
+      },
       "study_engine": {
         "status": "migrated",
         "publicEntry": "memory_anki.modules.study_engine"
@@ -198,7 +202,11 @@
         "backups",
         "memory"
       ],
-      "mindmap_document": []
+      "mindmap_document": [],
+      "study": [
+        "practice",
+        "study_engine"
+      ]
     },
     "unitOfWorkManagedUseCases": [
       "modules/knowledge/application/chapter_service.py",
