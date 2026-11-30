@@ -10,10 +10,14 @@ import type { QuizUnitBindingData } from '../quizUnitBindingData'
 import {
   buildLiveTelemetry,
   diffTelemetryForCausalEvents,
+  emptyLiveTelemetry,
   type CausalEvent,
   type LiveQuizTelemetry,
   type RemediationItemSummary,
+  type RoundEncounterSnapshot,
+  type RoundPlanCardSnapshot,
   type UnitRemediationDisposition,
+  type UnitScheduleSaveSnapshot,
 } from './unitStatusModel'
 
 export function useFreestyleQuizTelemetry({
@@ -30,6 +34,9 @@ export function useFreestyleQuizTelemetry({
   activeQuestionId,
   activeUnitIdOverride = null,
   unitDispositions,
+  roundEncounters,
+  roundPlanCardsById,
+  ratingSaveEntries,
 }: {
   enabled: boolean
   roundId: string
@@ -44,17 +51,13 @@ export function useFreestyleQuizTelemetry({
   activeQuestionId: number | null
   activeUnitIdOverride?: string | null
   unitDispositions?: Readonly<Record<string, UnitRemediationDisposition>>
+  roundEncounters?: Readonly<Record<string, RoundEncounterSnapshot>>
+  roundPlanCardsById?: Readonly<Record<string, RoundPlanCardSnapshot>>
+  ratingSaveEntries?: Readonly<Record<string, UnitScheduleSaveSnapshot>>
 }) {
   const telemetry = useMemo<LiveQuizTelemetry>(() => {
     if (!enabled) {
-      return {
-        units: [],
-        palaces: [],
-        unitById: new Map(),
-        unitByQuestionId: new Map(),
-        weakUnits: [],
-        weakQuestionIds: [],
-      }
+      return emptyLiveTelemetry()
     }
     return buildLiveTelemetry({
       questions,
@@ -66,14 +69,20 @@ export function useFreestyleQuizTelemetry({
       strict,
       scopePalaces,
       unitDispositions,
+      roundEncounters,
+      roundPlanCardsById,
+      ratingSaveEntries,
     })
   }, [
     bindingData,
     cards,
     enabled,
     questions,
+    ratingSaveEntries,
     remediationItems,
     remediationStates,
+    roundEncounters,
+    roundPlanCardsById,
     scopePalaces,
     states,
     strict,

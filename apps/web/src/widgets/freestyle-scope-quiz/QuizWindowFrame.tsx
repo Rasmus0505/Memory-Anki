@@ -13,7 +13,7 @@ export const QuizWindowFrame = forwardRef<HTMLDivElement, {
     return (
       <section
         ref={ref}
-        aria-label="随心做题"
+        aria-label="刷题流"
         hidden={!open}
         data-keyboard-shortcuts-suspended={open ? 'true' : undefined}
         data-testid="freestyle-quiz-page"
@@ -34,7 +34,7 @@ export const QuizWindowFrame = forwardRef<HTMLDivElement, {
           floating={false}
           showCloseButton={false}
           dismissOnInteractOutside={false}
-          accessibleTitle="随心做题"
+          accessibleTitle="刷题流"
           className="fixed inset-0 z-[241] flex h-dvh w-screen flex-col overflow-hidden p-0"
           data-keyboard-shortcuts-suspended="true"
           data-testid="freestyle-scope-quiz-dialog"

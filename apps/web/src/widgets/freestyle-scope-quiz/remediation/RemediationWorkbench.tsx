@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type RefObject } from 'react'
-import { ArrowLeft, CheckCircle2, ClipboardPaste, Copy, LoaderCircle, PlusCircle, Sparkles, TriangleAlert } from 'lucide-react'
+import { ArrowLeft, CheckCircle2, ClipboardPaste, Copy, LoaderCircle, PlusCircle, Settings2, Sparkles, TriangleAlert } from 'lucide-react'
 import {
   QuizQuestionAnswerSurface,
   QuizQuestionIndexPager,
@@ -8,6 +8,7 @@ import {
 import { Button } from '@/shared/components/ui/button'
 import { toast } from '@/shared/feedback/toast'
 import { cn } from '@/shared/lib/utils'
+import type { RemediationDiagnosisEntry } from '@/widgets/quiz-wrong-export/diagnosisMemory'
 import {
   REMEDIATION_PROMPT_STRATEGIES,
   buildRemediationPromptHeader,
@@ -17,6 +18,7 @@ import {
 } from '@/widgets/quiz-wrong-export/remediationPrompts'
 import { QuizAiCardFrame, QuizAiMetaHeader, QuizAiTrapNote } from './QuizAiCardChrome'
 import { QuizCausalReceiptStrip } from './QuizCausalReceiptStrip'
+import { QuizDiagnosisMemoryStrip } from './QuizDiagnosisMemoryStrip'
 import type { RemediationParseResult, RemediationQuestionItem } from './remediationJsonParser'
 import type { RemediationRound } from './useRemediationSession'
 import type { AutomaticRemediationStatus } from './useAutomaticRemediation'
@@ -24,12 +26,9 @@ import type { CausalEvent, LiveQuizTelemetry } from './unitStatusModel'
 
 export function RemediationWorkbench({
   automatic,
-  automaticModel,
-  automaticProtocol,
-  automaticEffort,
-  onSelectEffort,
+  automaticModelLabel,
   onGenerate,
-  onConfigureAutomatic,
+  onOpenAiSettings,
   onConfigurePrompt,
   onResetAutomatic,
   telemetry,
@@ -40,6 +39,12 @@ export function RemediationWorkbench({
   promptStrategy,
   nextCopyRoundNumber,
   priorRoundWrongs,
+  diagnosisEntries = [],
+  onUpdateDiagnosis,
+  onRemoveDiagnosis,
+  controlledSelectedUnitIds,
+  onToggleControlledUnit,
+  hideInlineUnitChips = false,
   exporting,
   collectingId,
   latestReceipt,
@@ -55,20 +60,20 @@ export function RemediationWorkbench({
   onCollectItem,
   onStartNextRound,
   onBackToMain,
+  showHeaderBack = true,
+  onOpenEndRound,
   batchLocked = false,
   activeBatchSummary,
   onResolveBatch,
   onOpenNextBatch,
   interactionRef,
   onImportOpenChange,
+  importOnly = false,
 }: {
-  automaticProtocol?: string
-  automaticModel?: string
-  automaticEffort?: 'default' | 'low' | 'medium' | 'high'
-  onSelectEffort?: (effort: 'default' | 'low' | 'medium' | 'high') => void
+  automaticModelLabel?: string | null
   automatic?: AutomaticRemediationStatus
   onGenerate?: (unitIds: string[], round: number) => void
-  onConfigureAutomatic?: () => void
+  onOpenAiSettings?: () => void
   onConfigurePrompt?: (unitIds: string[], round: number) => void
   onResetAutomatic?: () => void
   telemetry: LiveQuizTelemetry
@@ -79,6 +84,15 @@ export function RemediationWorkbench({
   promptStrategy: RemediationPromptStrategy
   nextCopyRoundNumber: number
   priorRoundWrongs: readonly PriorRoundWrongRecord[]
+  diagnosisEntries?: readonly RemediationDiagnosisEntry[]
+  onUpdateDiagnosis?: (
+    entryId: string,
+    patch: Partial<Pick<RemediationDiagnosisEntry, 'stuckPoints' | 'nextAngle'>>,
+  ) => void
+  onRemoveDiagnosis?: (entryId: string) => void
+  controlledSelectedUnitIds?: readonly string[]
+  onToggleControlledUnit?: (unitId: string) => void
+  hideInlineUnitChips?: boolean
   exporting: boolean
   collectingId: number | null
   latestReceipt: CausalEvent | null
@@ -87,13 +101,18 @@ export function RemediationWorkbench({
   onSelectStrategy: (strategy: RemediationPromptStrategy) => void
   onCopyAttackPack: (selectedUnitIds: string[], roundNum: number) => void
   onParseDraft: (rawText: string, roundNum: number) => RemediationParseResult
-  onImportItems: (items: RemediationQuestionItem[]) => void
+  onImportItems: (
+    items: RemediationQuestionItem[],
+    diagnoses?: readonly RemediationDiagnosisEntry[],
+  ) => void
   onSelectRound: (roundNumber: number) => void
   onSelectIndex: (index: number) => void
   onUpdateState: (questionId: number, updater: (current: QuizRuntimeState) => QuizRuntimeState) => void
   onCollectItem: (item: RemediationQuestionItem) => void
   onStartNextRound: () => void
   onBackToMain?: () => void
+  showHeaderBack?: boolean
+  onOpenEndRound?: () => void
   batchLocked?: boolean
   activeBatchSummary?: {
     activeTotal: number
@@ -105,19 +124,24 @@ export function RemediationWorkbench({
   onOpenNextBatch?: () => void
   interactionRef?: RefObject<HTMLDivElement | null>
   onImportOpenChange?: (open: boolean) => void
+  importOnly?: boolean
 }) {
   const hasCurrentRoundItems = Boolean(currentRound && currentRound.items.length > 0)
   const prevHasCurrentRoundItemsRef = useRef(hasCurrentRoundItems)
-  const [importOpen, setImportOpen] = useState(!hasCurrentRoundItems)
+  const [importOpen, setImportOpen] = useState(importOnly || !hasCurrentRoundItems)
   useEffect(() => {
+    if (importOnly) {
+      setImportOpen(true)
+      return
+    }
     if (!prevHasCurrentRoundItemsRef.current && hasCurrentRoundItems) {
       setImportOpen(false)
     }
     prevHasCurrentRoundItemsRef.current = hasCurrentRoundItems
-  }, [hasCurrentRoundItems])
+  }, [hasCurrentRoundItems, importOnly])
   useEffect(() => {
-    onImportOpenChange?.(importOpen)
-  }, [importOpen, onImportOpenChange])
+    if (!importOnly) onImportOpenChange?.(importOpen)
+  }, [importOpen, importOnly, onImportOpenChange])
   const [mode, setMode] = useState<'manual' | 'automatic'>('manual')
   const [pasteText, setPasteText] = useState('')
   const [preview, setPreview] = useState<RemediationParseResult | null>(null)
@@ -125,10 +149,13 @@ export function RemediationWorkbench({
   const [showPromptPreview, setShowPromptPreview] = useState(false)
 
   const weakUnits = telemetry.weakUnits
-  const selectedUnitIds = useMemo(
-    () => weakUnits.filter((u) => !excludedUnitIds.has(u.unitId)).map((u) => u.unitId),
-    [excludedUnitIds, weakUnits],
-  )
+  const selectedUnitIds = useMemo(() => {
+    if (controlledSelectedUnitIds != null) {
+      const validWeak = new Set(weakUnits.map((u) => u.unitId))
+      return controlledSelectedUnitIds.filter((id) => validWeak.has(id))
+    }
+    return weakUnits.filter((u) => !excludedUnitIds.has(u.unitId)).map((u) => u.unitId)
+  }, [controlledSelectedUnitIds, excludedUnitIds, weakUnits])
   const selectedWrongCount = useMemo(
     () => weakUnits.filter((u) => selectedUnitIds.includes(u.unitId)).reduce((sum, u) => sum + u.mainWrong, 0),
     [selectedUnitIds, weakUnits],
@@ -154,8 +181,9 @@ export function RemediationWorkbench({
       roundNumber: nextCopyRoundNumber,
       unitDiagnoses,
       priorRoundWrongs,
+      diagnosisEntries,
     }),
-    [nextCopyRoundNumber, priorRoundWrongs, promptStrategy, unitDiagnoses],
+    [diagnosisEntries, nextCopyRoundNumber, priorRoundWrongs, promptStrategy, unitDiagnoses],
   )
 
   const handlePasteFromClipboard = async () => {
@@ -191,11 +219,13 @@ export function RemediationWorkbench({
       toast.error(result.errors[0]?.message ?? '没有可导入的合法题目。')
       return
     }
-    onImportItems(result.items)
+    onImportItems(result.items, result.diagnoses)
     setPasteText('')
     setPreview(null)
     setImportOpen(false)
-    toast.success(`已导入 ${result.items.length} 道 AI 补漏题（R${result.items[0].remediationMeta.round}）。`)
+    onImportOpenChange?.(false)
+    const diagSuffix = result.diagnoses?.length ? ` · 已更新 ${result.diagnoses.length} 条错因病历` : ''
+    toast.success(`已导入 ${result.items.length} 道 AI 补漏题（R${result.items[0].remediationMeta.round}）${diagSuffix}`)
   }
 
   const activeItems = currentRound?.items ?? []
@@ -208,88 +238,106 @@ export function RemediationWorkbench({
 
   return (
     <div data-testid="remediation-workbench" className="flex min-h-0 flex-1 flex-col gap-3">
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border/60 pb-2.5">
-        <div className="flex flex-wrap items-center gap-1.5">
-          {onBackToMain ? (
-            <Button type="button" size="sm" variant="ghost" className="h-7 gap-1 px-2 text-xs" onClick={onBackToMain}>
-              <ArrowLeft className="size-3.5" />
-              返回主线
-            </Button>
-          ) : null}
-          {rounds.map((r) => (
-            <Button
-              key={r.roundNumber}
-              type="button"
-              size="sm"
-              variant={!importOpen && r.roundNumber === activeRoundNumber ? 'default' : 'outline'}
-              className="h-7 px-2.5 text-xs"
-              onClick={() => {
-                onSelectRound(r.roundNumber)
-                setImportOpen(false)
-              }}
-            >
-              R{r.roundNumber} · {r.items.length}题
-            </Button>
-          ))}
+      {!importOnly ? (
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border/60 pb-2.5">
+          <div className="flex flex-wrap items-center gap-1.5">
+            {onBackToMain && showHeaderBack ? (
+              <Button type="button" size="sm" variant="ghost" className="h-7 gap-1 px-2 text-xs" onClick={onBackToMain}>
+                <ArrowLeft className="size-3.5" />
+                返回主线
+              </Button>
+            ) : null}
+            {rounds.map((r) => (
+              <Button
+                key={r.roundNumber}
+                type="button"
+                size="sm"
+                variant={!importOpen && r.roundNumber === activeRoundNumber ? 'default' : 'outline'}
+                className="h-7 px-2.5 text-xs"
+                onClick={() => {
+                  onSelectRound(r.roundNumber)
+                  setImportOpen(false)
+                }}
+              >
+                R{r.roundNumber} · {r.items.length}题
+              </Button>
+            ))}
+          </div>
+          <Button
+            type="button"
+            size="sm"
+            variant={importOpen ? 'default' : 'outline'}
+            className="h-7 gap-1 px-2.5 text-xs"
+            onClick={() => setImportOpen((v) => !v)}
+          >
+            <PlusCircle className="size-3.5" />
+            {mode === 'manual' ? '导入新题' : '准备新题'}
+          </Button>
         </div>
-        <Button
-          type="button"
-          size="sm"
-          variant={importOpen ? 'default' : 'outline'}
-          className="h-7 gap-1 px-2.5 text-xs"
-          onClick={() => setImportOpen((v) => !v)}
-        >
-          <PlusCircle className="size-3.5" />
-          {mode === 'manual' ? '导入新题' : '准备新题'}
-        </Button>
-      </div>
+      ) : null}
 
-      <div className="flex gap-2">
-        <Button size="sm" variant={mode === 'manual' ? 'default' : 'outline'} disabled={automatic?.phase === 'generating'} onClick={() => setMode('manual')}>手动复制 / 导入</Button>
-        <Button size="sm" variant={mode === 'automatic' ? 'default' : 'outline'} onClick={() => { setMode('automatic'); setImportOpen(true) }}>自动生成</Button>
-      </div>
-      {importOpen ? (
-        <div className="min-h-0 flex-1 space-y-4 overflow-y-auto pr-1">
+      {importOpen || importOnly ? (
+        <div className="flex gap-2">
+          <Button size="sm" variant={mode === 'manual' ? 'default' : 'outline'} disabled={automatic?.phase === 'generating'} onClick={() => setMode('manual')}>手动复制 / 导入</Button>
+          <Button size="sm" variant={mode === 'automatic' ? 'default' : 'outline'} onClick={() => { setMode('automatic'); setImportOpen(true) }}>自动生成</Button>
+        </div>
+      ) : null}
+      {importOpen || importOnly ? (
+        <div className="min-h-0 flex-1 space-y-3 overflow-y-auto pr-1">
+          {diagnosisEntries.length > 0 ? (
+            <QuizDiagnosisMemoryStrip
+              entries={diagnosisEntries}
+              onUpdateEntry={onUpdateDiagnosis}
+              onRemoveEntry={onRemoveDiagnosis}
+            />
+          ) : null}
+
           {weakUnits.length > 0 ? (
-            <section className="space-y-2 rounded-xl border border-border/70 bg-muted/20 p-3">
+            <section className="space-y-2.5 rounded-xl border border-border/70 bg-muted/20 p-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <span className="text-xs font-semibold text-foreground">
-                  待攻坚单元（第 {nextCopyRoundNumber} 轮）
+                  第 {nextCopyRoundNumber} 轮补漏
                 </span>
                 <span className="font-mono text-[11px] text-muted-foreground">
                   已选 {selectedUnitIds.length} 单元 · {selectedWrongCount} 错题
                 </span>
               </div>
-              <div className="flex flex-wrap gap-1.5">
-                {weakUnits.map((unit) => {
-                  const checked = selectedUnitIds.includes(unit.unitId)
-                  return (
-                    <button
-                      key={unit.unitId}
-                      type="button"
-                      onClick={() => {
-                        setExcludedUnitIds((prev) => {
-                          const next = new Set(prev)
-                          if (next.has(unit.unitId)) next.delete(unit.unitId)
-                          else next.add(unit.unitId)
-                          return next
-                        })
-                      }}
-                      className={cn(
-                        'inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-xs font-medium transition-colors',
-                        checked
-                          ? 'border-mark/50 bg-mark-soft text-mark'
-                          : 'border-border/60 bg-background text-muted-foreground',
-                      )}
-                    >
-                      <span>{unit.title}</span>
-                      <span className="font-mono text-[10.5px]">
-                        {unit.effectiveRating === 2 ? '困难' : '忘记'}·{unit.mainWrong}
-                      </span>
-                    </button>
-                  )
-                })}
-              </div>
+              {!hideInlineUnitChips ? (
+                <div className="flex flex-wrap gap-1.5">
+                  {weakUnits.map((unit) => {
+                    const checked = selectedUnitIds.includes(unit.unitId)
+                    return (
+                      <button
+                        key={unit.unitId}
+                        type="button"
+                        onClick={() => {
+                          if (controlledSelectedUnitIds != null && onToggleControlledUnit) {
+                            onToggleControlledUnit(unit.unitId)
+                            return
+                          }
+                          setExcludedUnitIds((prev) => {
+                            const next = new Set(prev)
+                            if (next.has(unit.unitId)) next.delete(unit.unitId)
+                            else next.add(unit.unitId)
+                            return next
+                          })
+                        }}
+                        className={cn(
+                          'inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-xs font-medium transition-colors',
+                          checked
+                            ? 'border-mark/50 bg-mark-soft text-mark'
+                            : 'border-border/60 bg-background text-muted-foreground',
+                        )}
+                      >
+                        <span>{unit.title}</span>
+                        <span className="font-mono text-[10.5px]">
+                          {unit.effectiveRating === 2 ? '困难' : '忘记'}·{unit.mainWrong}
+                        </span>
+                      </button>
+                    )
+                  })}
+                </div>
+              ) : null}
 
               <div className="flex flex-wrap gap-1.5 pt-1">
                 {REMEDIATION_PROMPT_STRATEGIES.map((s) => (
@@ -347,18 +395,30 @@ export function RemediationWorkbench({
 
           {mode === 'automatic' ? (
             <section className="space-y-3 rounded-xl border border-border/70 bg-card p-3">
-              <div className="flex flex-wrap gap-2">
-                <Button size="sm" variant="outline" disabled={automatic?.phase === 'generating'} onClick={onConfigureAutomatic}>选择模型</Button>
+              <div className="flex flex-wrap items-center gap-2">
                 <Button size="sm" disabled={automatic?.phase === 'generating' || selectedUnitIds.length === 0} onClick={() => onGenerate?.(selectedUnitIds, nextCopyRoundNumber)}>
                   {automatic?.phase === 'generating' ? '正在生成…' : automatic?.phase === 'error' ? '重新生成' : `生成第 ${nextCopyRoundNumber} 轮`}
                 </Button>
                 {automatic?.phase === 'generating' ? <Button size="sm" variant="outline" onClick={onResetAutomatic}>取消</Button> : null}
+                {onOpenAiSettings ? (
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant={automaticModelLabel ? 'ghost' : 'outline'}
+                    className="gap-1.5 text-xs text-muted-foreground hover:text-foreground"
+                    disabled={automatic?.phase === 'generating'}
+                    onClick={onOpenAiSettings}
+                  >
+                    <Settings2 className="size-3.5" />
+                    {automaticModelLabel || '去配置 AI'}
+                  </Button>
+                ) : automaticModelLabel ? (
+                  <span className="text-xs text-muted-foreground">{automaticModelLabel}</span>
+                ) : null}
               </div>
-              {automaticModel ? <p className="text-xs text-muted-foreground">{automaticModel}</p> : null}
-              {automaticModel ? <label className="flex items-center gap-2 text-xs">{automaticProtocol === 'gemini' ? 'Gemini 思考强度' : '思考强度（需模型支持）'}<select aria-label="思考强度" value={automaticEffort} disabled={automatic?.phase === 'generating'} onChange={(event) => onSelectEffort?.(event.target.value as 'default' | 'low' | 'medium' | 'high')}><option value="default">模型默认</option><option value="low">低</option>{automaticModel?.includes('gemini-3') && automaticModel?.includes('pro') ? null : <option value="medium">中</option>}<option value="high">高</option></select></label> : null}
               {automatic && automatic.phase !== 'idle' ? <p role="status" className="text-xs text-muted-foreground">宫殿 {automatic.completed}/{automatic.total} · 已生成 {automatic.items.length} 题{automatic.skipped ? ` · 跳过 ${automatic.skipped} 项` : ''}</p> : null}
               {automatic?.error ? <p role="alert" className="text-xs text-destructive">{automatic.error}</p> : null}
-              {Boolean(automatic?.items.length) && automatic?.phase !== 'generating' ? <Button onClick={() => { onImportItems(automatic?.items ?? []); onResetAutomatic?.(); setImportOpen(false) }}>开始补漏（{automatic?.items.length} 题）</Button> : null}
+              {Boolean(automatic?.items.length) && automatic?.phase !== 'generating' ? <Button onClick={() => { onImportItems(automatic?.items ?? [], automatic?.diagnoses); onResetAutomatic?.(); setImportOpen(false); onImportOpenChange?.(false) }}>开始补漏（{automatic?.items.length} 题）</Button> : null}
             </section>
           ) : (
           <section className="space-y-2.5 rounded-xl border border-border/70 bg-card p-3">
@@ -373,7 +433,7 @@ export function RemediationWorkbench({
               value={pasteText}
               onChange={(event) => handleTextChange(event.target.value)}
               rows={5}
-              placeholder="粘贴外部 AI 返回的 JSON 数组（支持 ```json 包裹）…"
+              placeholder='粘贴外部 AI 返回的 JSON 数组或 {"d":[...],"q":[...]}（支持 ```json 包裹）…'
               className="w-full rounded-lg border border-input bg-background px-3 py-2 font-mono text-xs leading-relaxed text-foreground focus-visible:outline-none"
             />
             {preview ? (
@@ -381,6 +441,7 @@ export function RemediationWorkbench({
                 <div className="flex items-center justify-between font-medium">
                   <span className="text-foreground">
                     可导入 {preview.items.length} 题
+                    {preview.diagnoses?.length ? ` · 更新 ${preview.diagnoses.length} 条病历` : ''}
                     {preview.errors.length > 0 ? ` · 跳过 ${preview.errors.length} 项` : ''}
                   </span>
                   <span className="text-muted-foreground">
@@ -406,6 +467,14 @@ export function RemediationWorkbench({
         </div>
       ) : currentItem ? (
         <div className="flex min-h-0 flex-1 flex-col gap-2.5 overflow-y-auto pr-1">
+          {diagnosisEntries.length > 0 ? (
+            <QuizDiagnosisMemoryStrip
+              entries={diagnosisEntries}
+              onUpdateEntry={onUpdateDiagnosis}
+              onRemoveEntry={onRemoveDiagnosis}
+              compact
+            />
+          ) : null}
           {roundAllFinished ? (() => {
             const missingImportCount = activeBatchSummary?.missingImportCount ?? 0
             const hasRemainingBatch = (activeBatchSummary?.remainingUnexportedCount ?? 0) > 0
@@ -451,9 +520,9 @@ export function RemediationWorkbench({
                           下一批攻坚包
                         </Button>
                       ) : null}
-                      {onBackToMain ? (
-                        <Button type="button" size="sm" className="h-7 px-2.5 text-xs" onClick={onBackToMain}>
-                          返回主线
+                      {onOpenEndRound ? (
+                        <Button type="button" size="sm" className="h-7 px-2.5 text-xs" onClick={onOpenEndRound}>
+                          结束本轮
                         </Button>
                       ) : null}
                     </>
@@ -470,6 +539,17 @@ export function RemediationWorkbench({
                       >
                         继续第 {activeRoundNumber + 1} 轮
                       </Button>
+                      {onOpenEndRound ? (
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="outline"
+                          className="h-7 px-2.5 text-xs text-foreground"
+                          onClick={onOpenEndRound}
+                        >
+                          结束本轮
+                        </Button>
+                      ) : null}
                       {onResolveBatch && batchLocked ? (
                         <>
                           <Button

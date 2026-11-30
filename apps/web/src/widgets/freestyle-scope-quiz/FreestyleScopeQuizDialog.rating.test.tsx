@@ -31,7 +31,8 @@ vi.mock('@/modules/quiz/domain/quiz-entity/api', async (importOriginal) => {
 })
 
 vi.mock('@/modules/settings/public', () => ({
-  useAiRunConfigDialog: () => ({ promptForAiOptions: vi.fn(), aiRunConfigDialog: null }),
+  getAiModelScenariosApi: vi.fn(async () => ({ providers: [], categories: [], models: [], scenes: [] })),
+  useSavedQuizAiConfig: () => ({ config: null, loading: false, error: null, reload: vi.fn() }),
 }))
 
 vi.mock('@/modules/content/public', () => ({

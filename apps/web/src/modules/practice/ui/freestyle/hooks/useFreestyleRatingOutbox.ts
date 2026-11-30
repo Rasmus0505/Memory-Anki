@@ -4,13 +4,17 @@ import type {
   UnitRating,
 } from '@/modules/practice/public'
 import type { FreestyleCard, FreestyleRoundStatePayload } from '@/shared/api/contracts'
+import {
+  rateFreestyleRoundUnitsBatchApi,
+} from '@/modules/practice/ui/freestyle/api'
 import { isMindMapBranchCard } from '@/modules/practice/ui/freestyle/model/freestyle-cards'
+import { operationId } from '@/modules/practice/ui/freestyle/model/freestyleUnitReviewSession'
 import {
   freestyleRatingSaves,
   prepareRatingTarget,
   syncRatingIntents,
 } from '@/modules/practice/ui/freestyle/model/ratingSaveRuntime'
-import type { RatingTarget } from '@/modules/practice/ui/freestyle/model/ratingSaveStore'
+import type { RatedUnitResult, RatingTarget } from '@/modules/practice/ui/freestyle/model/ratingSaveStore'
 import type { RatingLedgerHandlers } from '@/modules/practice/ui/freestyle/model/ratingSaveLedger'
 import {
   useRatingSaveFailedCount,
@@ -21,7 +25,6 @@ import { SUPERSEDED_RATING_TOAST_COPY } from '@/modules/practice/ui/freestyle/mo
 import { recordSessionRecorderUiAction } from '@/shared/debug/session-recorder'
 
 export const RATING_NOT_SAVED_COPY = '这一次没有保存成功'
-const BATCH_SYNC_TIMEOUT_MS = 10_000
 
 export interface SyncRatingsOptions {
   onProgress?: (done: number, total: number) => void
@@ -208,17 +211,23 @@ export function useFreestyleRatingOutbox(input: {
 
     const runBatch = async () => {
       const store = freestyleRatingSaves()
-      const failures: string[] = []
-      let done = 0
-      options?.onProgress?.(0, selected.length)
+      const current = latest.current
+      if (current.roundId !== roundId) {
+        throw new Error('本轮复习单元已变化，请重新预览。')
+      }
 
-      // 逐个串行同步：后端同一时间只保留一个活跃随心单元会话，且 SQLite 单写者；
-      // 并发提交多个单元会互相废弃会话、排队超时。
+      const failures: string[] = []
+      const pending: Array<{
+        cardId: string
+        occurrenceId: string
+        rating: 1 | 2 | 3
+        operationId: string
+        target: RatingTarget
+        closeAfter: boolean
+      }> = []
+      let alreadyDone = 0
+
       for (const item of selected) {
-        const current = latest.current
-        if (current.roundId !== roundId) {
-          throw new Error('本轮复习单元已变化，请重新预览。')
-        }
         const card = current.cards.find((candidate) => candidate.id === item.cardId)
         if (
           !card
@@ -228,8 +237,6 @@ export function useFreestyleRatingOutbox(input: {
           || current.excludedIds.has(item.cardId)
         ) {
           failures.push('本轮复习单元已变化')
-          done += 1
-          options?.onProgress?.(done, selected.length)
           continue
         }
 
@@ -237,68 +244,86 @@ export function useFreestyleRatingOutbox(input: {
         const alreadySaved = (existing?.status === 'saved' && existing.ackedRating === item.rating)
           || (!existing && current.encounters[item.cardId]?.selectedRating === item.rating)
         if (alreadySaved) {
-          done += 1
-          options?.onProgress?.(done, selected.length)
+          alreadyDone += 1
           continue
         }
 
         const encounter = current.ensureUnitEncounter(card.id, card.unit_revision, true)
-        // 随心回合评分接口允许空 study_session_id，由服务端在同一写入事务内直接开启并评分，
-        // 避免逐个先拉整张思维导图会话导致批量同步缓慢与会话互抢。
-        const target: RatingTarget = {
-          encounterId: encounter.encounterId,
-          unitId: card.unit_id,
-          sessionId: encounter.status === 'open' && encounter.sessionId ? encounter.sessionId : '',
-          unitRevision: encounter.unitRevision,
-        }
+        pending.push({
+          cardId: item.cardId,
+          occurrenceId: card.occurrence_kind === 'retry' ? card.id : '',
+          rating: item.rating,
+          operationId: operationId(),
+          target: {
+            encounterId: encounter.encounterId,
+            unitId: card.unit_id,
+            sessionId: encounter.status === 'open' && encounter.sessionId ? encounter.sessionId : '',
+            unitRevision: encounter.unitRevision,
+          },
+          closeAfter: item.cardId !== current.viewingCardId,
+        })
+      }
 
-        const errorDetail = await new Promise<string | null>((resolve) => {
-          let settled = false
-          let operationId = ''
-          let subscribed = false
-          const finish = (detail: string | null) => {
-            if (settled) return
-            settled = true
-            unsubscribe()
-            resolve(detail)
-          }
-          const check = () => {
-            if (!subscribed) return
-            if (latest.current.roundId !== roundId) {
-              finish('本轮复习单元已变化，请重新预览。')
-              return
-            }
-            const entry = store.getEntry(roundId, item.cardId)
-            if (!entry || entry.operationId !== operationId) {
-              finish(entry?.detail || '评分已被更新的操作覆盖')
-            } else if (entry.status === 'failed') {
-              finish(entry.detail || '评分未保存')
-            } else if (entry.status === 'saved') {
-              finish(entry.ackedRating === item.rating ? null : (entry.detail || '评分已被清除或改写'))
-            }
-          }
-          const unsubscribe = store.subscribe(check)
-          const submitted = store.submit({
-            roundId,
-            cardId: item.cardId,
-            occurrenceId: card.occurrence_kind === 'retry' ? card.id : '',
-            rating: item.rating,
-            planVersion: current.planVersion,
-            target,
-            prepare: null,
-            closeAfterAck: item.cardId !== current.viewingCardId,
-            suppressAutoAdvance: true,
-            timeoutMs: BATCH_SYNC_TIMEOUT_MS,
-          })
-          operationId = submitted.operationId
-          subscribed = true
-          check()
+      options?.onProgress?.(alreadyDone, selected.length)
+
+      if (pending.length > 0) {
+        const response = await rateFreestyleRoundUnitsBatchApi(roundId, {
+          expected_version: current.planVersion,
+          items: pending.map((entry) => ({
+            operation_id: entry.operationId,
+            card_id: entry.cardId,
+            occurrence_id: entry.occurrenceId,
+            encounter_id: entry.target.encounterId,
+            rating: entry.rating,
+            study_session_id: entry.target.sessionId,
+            unit_id: entry.target.unitId,
+            unit_revision: entry.target.unitRevision,
+            close_after: entry.closeAfter,
+          })),
         })
 
-        if (errorDetail) failures.push(errorDetail)
-        done += 1
-        options?.onProgress?.(done, selected.length)
+        if (latest.current.roundId !== roundId) {
+          throw new Error('本轮复习单元已变化，请重新预览。')
+        }
+
+        const resultByCard = new Map(
+          (response.results ?? []).map((result) => [result.card_id, result]),
+        )
+        const acked: Array<{
+          cardId: string
+          occurrenceId: string
+          rating: UnitRating
+          operationId: string
+          target: RatingTarget
+          item: RatedUnitResult | null
+          replayed: boolean
+        }> = []
+
+        for (const entry of pending) {
+          const result = resultByCard.get(entry.cardId)
+          if (!result) {
+            failures.push('服务端未返回该单元的同步结果')
+            continue
+          }
+          if (result.status === 'failed') {
+            failures.push(result.error || '评分未保存')
+            continue
+          }
+          acked.push({
+            cardId: entry.cardId,
+            occurrenceId: entry.occurrenceId,
+            rating: entry.rating,
+            operationId: entry.operationId,
+            target: entry.target,
+            item: (result.item as RatedUnitResult | null) ?? null,
+            replayed: result.status === 'replayed',
+          })
+        }
+
+        store.adoptBatchAcks(roundId, acked, response.round ?? null)
       }
+
+      options?.onProgress?.(selected.length, selected.length)
 
       if (failures.length > 0) {
         const succeeded = selected.length - failures.length
@@ -315,6 +340,11 @@ export function useFreestyleRatingOutbox(input: {
   }, [])
 
   const retryUnsaved = useCallback(() => freestyleRatingSaves().retryFailed(latest.current.roundId), [])
+  const undoUnitRating = useCallback((cardId: string) => {
+    const roundId = latest.current.roundId
+    if (!roundId || !cardId) return false
+    return freestyleRatingSaves().requestUndo({ roundId, cardId, clearAll: true })
+  }, [])
 
-  return { rateCards, syncRatings, failedCount, retryUnsaved }
+  return { rateCards, syncRatings, failedCount, retryUnsaved, undoUnitRating }
 }

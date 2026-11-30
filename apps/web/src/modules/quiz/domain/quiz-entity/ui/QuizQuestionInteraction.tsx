@@ -41,20 +41,29 @@ function answerMatches(input: string, answer: string, aliases: string[] = []) {
   const normalizedInput = normalizeText(input)
   return [answer, ...aliases].some((candidate) => normalizeText(candidate) === normalizedInput)
 }
-function renderResolvedFeedback(correct: boolean | undefined, analysis: string, compact: boolean) {
+function renderResolvedFeedback(
+  correct: boolean | undefined,
+  analysis: string,
+  compact: boolean,
+  minimal = false,
+) {
   if (correct === undefined) return null
   return (
     <div
       className={cn(
-        'border px-4 py-3 text-sm',
-        compact ? 'rounded-xl' : 'rounded-lg',
+        'border text-sm',
+        minimal ? 'rounded-xl px-3 py-2.5' : compact ? 'rounded-xl px-4 py-3' : 'rounded-lg px-4 py-3',
         correct ? 'border-success/20 bg-success/5' : 'border-destructive/20 bg-destructive/5',
       )}
     >
-      <div className={cn('font-medium', correct ? 'text-success' : 'text-destructive')}>
-        {correct ? '回答正确' : '再调整一下'}
+      {minimal ? null : (
+        <div className={cn('font-medium', correct ? 'text-success' : 'text-destructive')}>
+          {correct ? '回答正确' : '再调整一下'}
+        </div>
+      )}
+      <div className={cn(minimal ? 'leading-relaxed text-foreground/90' : 'mt-2 text-muted-foreground')}>
+        {analysis || '暂无解析'}
       </div>
-      <div className="mt-2 text-muted-foreground">解析：{analysis || '暂无解析'}</div>
     </div>
   )
 }
@@ -63,6 +72,8 @@ export function QuizQuestionInteraction({
   state,
   compact = false,
   captureShortcuts = true,
+  hideModeToggle = false,
+  minimalFeedback = false,
   onStateChange,
   onChoiceResolve,
   onShortAnswerSubmit,
@@ -75,6 +86,8 @@ export function QuizQuestionInteraction({
   compact?: boolean
   /** Window-level Enter/Space submit. Off in list views that mount many questions. */
   captureShortcuts?: boolean
+  hideModeToggle?: boolean
+  minimalFeedback?: boolean
   onStateChange: (updater: (current: QuizRuntimeState) => QuizRuntimeState) => void
   onChoiceResolve?: (optionId: string | string[], isCorrect: boolean) => void
   onShortAnswerSubmit?: () => void
@@ -112,7 +125,7 @@ export function QuizQuestionInteraction({
   )
   const surfaceRef = useRef<HTMLDivElement | null>(null)
   const restoreKey = quizInteractionRestoreKey(question, mode)
-  const modeToggle = canSwitchQuizAnswerMode(question.question_type) ? (
+  const modeToggle = !hideModeToggle && canSwitchQuizAnswerMode(question.question_type) ? (
     <QuizAnswerModeToggle mode={mode} onChange={updateMode} />
   ) : null
   const subjective = isQuizSubjectivePresentation(question.question_type, mode)
@@ -219,16 +232,24 @@ export function QuizQuestionInteraction({
             <div
               className={cn(
                 'border border-border/70 bg-background/70',
-                compact ? 'rounded-xl px-3 py-3' : 'rounded-lg px-4 py-4',
+                minimalFeedback ? 'rounded-xl px-3 py-2.5' : compact ? 'rounded-xl px-3 py-3' : 'rounded-lg px-4 py-4',
               )}
             >
-              <div className="text-sm font-medium">{currentState.correct ? '回答正确' : '回答错误'}</div>
-              <div className={cn('text-sm text-muted-foreground', compact ? 'mt-1.5' : 'mt-2')}>
-                正确答案：{correctOptionIds.join('')}
-              </div>
-              <div className={cn('text-sm', compact ? 'mt-2' : 'mt-3')}>
-                解析：{question.analysis || '暂无解析'}
-              </div>
+              {minimalFeedback ? (
+                <div className="text-sm leading-relaxed">
+                  {question.analysis || '暂无解析'}
+                </div>
+              ) : (
+                <>
+                  <div className="text-sm font-medium">{currentState.correct ? '回答正确' : '回答错误'}</div>
+                  <div className={cn('text-sm text-muted-foreground', compact ? 'mt-1.5' : 'mt-2')}>
+                    正确答案：{correctOptionIds.join('')}
+                  </div>
+                  <div className={cn('text-sm', compact ? 'mt-2' : 'mt-3')}>
+                    解析：{question.analysis || '暂无解析'}
+                  </div>
+                </>
+              )}
             </div>
           )}
         </div>
@@ -278,18 +299,26 @@ export function QuizQuestionInteraction({
           <div
             className={cn(
               'border border-border/70 bg-background/70',
-              compact ? 'rounded-xl px-3 py-3' : 'rounded-lg px-4 py-4',
+              minimalFeedback ? 'rounded-xl px-3 py-2.5' : compact ? 'rounded-xl px-3 py-3' : 'rounded-lg px-4 py-4',
             )}
           >
-            <div className="text-sm font-medium">
-              {currentState.correct ? '回答正确' : '回答错误'}
-            </div>
-            <div className={cn('text-sm text-muted-foreground', compact ? 'mt-1.5' : 'mt-2')}>
-              正确答案：{correctOptionId || '暂无'}
-            </div>
-            <div className={cn('text-sm', compact ? 'mt-2' : 'mt-3')}>
-              解析：{question.analysis || '暂无解析'}
-            </div>
+            {minimalFeedback ? (
+              <div className="text-sm leading-relaxed">
+                {question.analysis || '暂无解析'}
+              </div>
+            ) : (
+              <>
+                <div className="text-sm font-medium">
+                  {currentState.correct ? '回答正确' : '回答错误'}
+                </div>
+                <div className={cn('text-sm text-muted-foreground', compact ? 'mt-1.5' : 'mt-2')}>
+                  正确答案：{correctOptionId || '暂无'}
+                </div>
+                <div className={cn('text-sm', compact ? 'mt-2' : 'mt-3')}>
+                  解析：{question.analysis || '暂无解析'}
+                </div>
+              </>
+            )}
           </div>
         ) : null}
       </div>
@@ -336,7 +365,7 @@ export function QuizQuestionInteraction({
             错误点：{question.answer_payload.false_explanation}
           </div>
         ) : null}
-        {renderResolvedFeedback(resolved ? currentState.correct : undefined, question.analysis, compact)}
+        {renderResolvedFeedback(resolved ? currentState.correct : undefined, question.analysis, compact, minimalFeedback)}
       </div>
     )
   }
@@ -406,7 +435,7 @@ export function QuizQuestionInteraction({
         >
           提交全部
         </Button>
-        {renderResolvedFeedback(currentState.resolved ? currentState.correct : undefined, question.analysis, compact)}
+        {renderResolvedFeedback(currentState.resolved ? currentState.correct : undefined, question.analysis, compact, minimalFeedback)}
       </div>
     )
   }
@@ -428,7 +457,9 @@ export function QuizQuestionInteraction({
         onStateChange={onStateChange}
         showDuration={showDuration}
         answerFeedback={answerFeedback}
-        renderResolvedFeedback={renderResolvedFeedback}
+        renderResolvedFeedback={(correct, analysis, isCompact) =>
+          renderResolvedFeedback(correct, analysis, isCompact, minimalFeedback)
+        }
       />
     )
   }

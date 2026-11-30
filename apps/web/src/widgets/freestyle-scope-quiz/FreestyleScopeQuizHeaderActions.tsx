@@ -1,4 +1,4 @@
-import { ArrowUpToLine, BookOpen, MoreHorizontal, RotateCcw } from 'lucide-react'
+import { BookOpen, MoreHorizontal, RotateCcw } from 'lucide-react'
 import type { QuizRuntimeState } from '@/modules/quiz/public'
 import { QuizCopyQuestionsMenu } from '@/widgets/quiz-wrong-export/QuizCopyQuestionsMenu'
 import type { PalaceQuizQuestion } from '@/shared/api/contracts'
@@ -11,12 +11,9 @@ import {
 } from '@/shared/components/ui/dropdown-menu'
 
 /**
- * Right-side actions of the 做题 overlay header. Kept out of the dialog so the
- * answering chrome stays below the architecture file-size limit.
- *
- * The row stays one line by keeping only the actions used mid-answer inline.
- * 复制导图 sits behind 更多 on desktop; phones fold every secondary action
- * there, so the question body keeps the height.
+ * Right-side actions of the 做题 overlay header — strictly current-question tools.
+ * Round-level controls (自动入排期 / 错题优先 / 补漏 / 结束本轮 / 历史) live in the
+ * right-hand round console rail so the top bar stays single-line and uncluttered.
  */
 export function FreestyleScopeQuizHeaderActions({
   copyPalaceId,
@@ -29,9 +26,6 @@ export function FreestyleScopeQuizHeaderActions({
   onCopyOutline,
   onOpenPalace,
   onOpenClearProgress,
-  prioritizeWrong,
-  onPrioritizeWrongChange,
-  roundActionsAvailable = true,
   actionsDisabled = false,
 }: {
   /** Palace whose mind map 复制导图 reads; usually the current question's palace. */
@@ -48,10 +42,6 @@ export function FreestyleScopeQuizHeaderActions({
   onCopyOutline: (palaceId: number) => void
   onOpenPalace: () => void
   onOpenClearProgress: () => void
-  /** Round-only: a direct question set has no 随心 round to reorder. */
-  prioritizeWrong?: boolean
-  onPrioritizeWrongChange?: (enabled: boolean) => void
-  roundActionsAvailable?: boolean
   /** 做题配置 panel is open: keep the row, just stop the actions. */
   actionsDisabled?: boolean
 }) {
@@ -62,24 +52,9 @@ export function FreestyleScopeQuizHeaderActions({
       <Button
         type="button"
         size="sm"
-        variant={roundActionsAvailable && prioritizeWrong ? 'default' : 'outline'}
-        aria-label="错题优先"
-        aria-pressed={roundActionsAvailable ? prioritizeWrong : false}
-        title={roundActionsAvailable
-          ? '答错后只把这道题对应的复习单元排到前面，同一宫殿的其他单元不动'
-          : '仅随心轮次可用'}
-        disabled={!roundActionsAvailable || actionsDisabled}
-        onClick={() => onPrioritizeWrongChange?.(!prioritizeWrong)}
-      >
-        <ArrowUpToLine className="size-4" />
-        <span className="hidden min-[480px]:inline">错题优先</span>
-      </Button>
-      <Button
-        type="button"
-        size="sm"
         variant="outline"
         aria-label="查看宫殿"
-        title={lookupPalaceId != null ? "查看宫殿和思维导图" : "当前题目没有所属宫殿"}
+        title={lookupPalaceId != null ? '查看宫殿和思维导图' : '当前题目没有所属宫殿'}
         disabled={lookupPalaceId == null || actionsDisabled}
         onClick={onOpenPalace}
       >
@@ -87,7 +62,14 @@ export function FreestyleScopeQuizHeaderActions({
         查看宫殿
       </Button>
 
-      <QuizCopyQuestionsMenu questions={questions} currentQuestion={currentQuestion} wrongQuestions={wrongQuestions} questionStates={questionStates} fallbackPalaceId={copyPalaceId} actionsDisabled={actionsDisabled} />
+      <QuizCopyQuestionsMenu
+        questions={questions}
+        currentQuestion={currentQuestion}
+        wrongQuestions={wrongQuestions}
+        questionStates={questionStates}
+        fallbackPalaceId={copyPalaceId}
+        actionsDisabled={actionsDisabled}
+      />
 
       <div className="hidden flex-nowrap items-center justify-end gap-2 sm:flex">
         <Button

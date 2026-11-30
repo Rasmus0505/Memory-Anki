@@ -26,6 +26,7 @@ import {
   type AttackPackSourceCountMode,
   type AttackPackTypeMode,
 } from './attackPackConfig'
+import type { RemediationDiagnosisEntry } from './diagnosisMemory'
 import {
   REMEDIATION_PROMPT_STRATEGIES,
   buildRemediationPromptHeader,
@@ -71,6 +72,7 @@ export function AttackPackConfigDialog({
   roundNumber = 1,
   unitDiagnoses = [],
   priorRoundWrongs = [],
+  diagnosisEntries = [],
   initialStrategy,
   copying = false,
   title = '复制攻坚包',
@@ -88,6 +90,7 @@ export function AttackPackConfigDialog({
   roundNumber?: number
   unitDiagnoses?: readonly UnitDiagnosisContext[]
   priorRoundWrongs?: readonly PriorRoundWrongRecord[]
+  diagnosisEntries?: readonly RemediationDiagnosisEntry[]
   initialStrategy?: RemediationPromptStrategy
   copying?: boolean
   title?: string
@@ -114,9 +117,10 @@ export function AttackPackConfigDialog({
       roundNumber,
       unitDiagnoses,
       priorRoundWrongs,
+      diagnosisEntries,
       packConfig: config,
     })
-  }, [config, priorRoundWrongs, roundNumber, unitDiagnoses])
+  }, [config, diagnosisEntries, priorRoundWrongs, roundNumber, unitDiagnoses])
 
   const toggleType = (typeId: AttackPackQuestionType) => {
     setConfig((prev) => {

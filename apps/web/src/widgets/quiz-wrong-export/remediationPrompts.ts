@@ -7,6 +7,10 @@ import {
   type AttackPackQuestionType,
   type AttackPackTypeMode,
 } from './attackPackConfig'
+import {
+  formatDiagnosisMemoryPromptBlock,
+  type RemediationDiagnosisEntry,
+} from './diagnosisMemory'
 
 export type RemediationPromptStrategy =
   | 'adaptive_tiered'
@@ -42,6 +46,7 @@ export interface PriorRoundWrongRecord {
   unitTitle: string
   targetNodeId: string
   derivedFromQuestionId: number | null
+  rootSourceId?: number | null
   stem: string
   selectedAnswer: string
   correctAnswer: string
@@ -165,11 +170,14 @@ function buildTypeDirective(
 function buildJsonProtocol(allowedTypes: readonly AttackPackQuestionType[]): string {
   const lines = allowedTypes.map((t, i) => `${i + 1}. ${PROTOCOL_LINES[t]}`).join('\n')
   const exampleType = allowedTypes[0] ?? 'matching'
-  return `【紧凑 JSON 协议（共用字段：src 原题ID / tier L1|L2|L3 / type 题型 / stem 题干 / trap 一句纠偏 / exp 简明解析）】
+  return `【紧凑 JSON 协议（强约束双段式）】
+输出必须是单个合法 JSON 对象：\`{"d":[...],"q":[...]}\`
+- \`d\`（本轮更新后的压缩错因病历，每薄弱单元 1 条）：\`{"u":"单元名","root":"blank|confuse|causal|transfer","stuck":["仍顽固坑(≤25字，最多2条)"],"fixed":["本轮已攻破旧坑"],"next":"下轮切入角度(≤25字)"}\`
+- \`q\`（紧凑新题数组，共用字段：\`src\` 原题ID / \`tier\` L1|L2|L3 / \`type\` 题型 / \`stem\` 题干 / \`trap\` 一句纠偏 / \`exp\` 简明解析）：
 ${lines}
 
-【示例（输出请紧凑单行，勿加缩进换行）】
-[${EXAMPLE_BY_TYPE[exampleType]}]`
+【唯一合法输出格式示例（请紧凑单行输出，勿加多余说明）】
+{"d":[{"u":"教育学创立代表","root":"confuse","stuck":["混淆赫尔巴特与杜威的三中心主张"],"fixed":[],"next":"用课堂情境反例检验新旧三中心适用边界"}],"q":[${EXAMPLE_BY_TYPE[exampleType]}]}`
 }
 
 export function buildRemediationPromptHeader({
@@ -177,12 +185,14 @@ export function buildRemediationPromptHeader({
   roundNumber,
   unitDiagnoses = [],
   priorRoundWrongs = [],
+  diagnosisEntries = [],
   packConfig,
 }: {
   strategy: RemediationPromptStrategy
   roundNumber: number
   unitDiagnoses?: readonly UnitDiagnosisContext[]
   priorRoundWrongs?: readonly PriorRoundWrongRecord[]
+  diagnosisEntries?: readonly RemediationDiagnosisEntry[]
   packConfig?: Partial<AttackPackConfig>
 }): string {
   const resolved = sanitizeAttackPackConfig({
@@ -201,11 +211,13 @@ export function buildRemediationPromptHeader({
         .join('\n')}`
     : ''
 
+  const diagnosisMemoryBlock = formatDiagnosisMemoryPromptBlock(diagnosisEntries)
+
   const priorBlock = priorRoundWrongs.length > 0
     ? `【前序轮次仍未打通的历史错因链（严禁重复相同设问）】\n${priorRoundWrongs
         .map((item, idx) =>
           [
-            `历史错题 ${idx + 1}（第 ${item.roundNumber} 轮 · 单元：${item.unitTitle}）`,
+            `历史错题 ${idx + 1}（${item.roundNumber === 0 ? '主线原题' : `第 ${item.roundNumber} 轮`} · 单元：${item.unitTitle}）`,
             `题干：${item.stem}`,
             `我的误选：${item.selectedAnswer} ｜ 正确答案：${item.correctAnswer}`,
             item.trapNote ? `前轮坑点：${item.trapNote}` : '',
@@ -226,13 +238,17 @@ export function buildRemediationPromptHeader({
   )
 
   const template = resolved.customTemplate?.trim() || DEFAULT_ATTACK_PACK_TEMPLATE
+  const combinedPrior = !template.includes('{{错因病历}}') && diagnosisMemoryBlock
+    ? [diagnosisMemoryBlock, priorBlock].filter(Boolean).join('\n\n')
+    : priorBlock
   const rendered = template
     .replaceAll('{{策略指令}}', strategyDirective(resolved.strategy, roundNumber))
     .replaceAll('{{题量要求}}', buildCountDirective(resolved.countMode, resolved.fixedTotalCount))
     .replaceAll('{{题型要求}}', typeDirective)
     .replaceAll('{{轮次}}', String(roundNumber))
     .replaceAll('{{诊断处方}}', diagnosisBlock)
-    .replaceAll('{{历史错因链}}', priorBlock)
+    .replaceAll('{{错因病历}}', diagnosisMemoryBlock)
+    .replaceAll('{{历史错因链}}', combinedPrior)
     .replaceAll('{{附加要求}}', extraBlock)
     .replaceAll('{{JSON协议}}', buildJsonProtocol(allowedTypes))
     .replace(/\n{3,}/g, '\n\n')

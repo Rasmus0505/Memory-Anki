@@ -23,6 +23,7 @@ import {
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/shared/components/ui/tabs'
 import { cn } from '@/shared/lib/utils'
 import { QuizArchivePracticeView } from './QuizArchivePracticeView'
+import { QuizDiagnosisMemoryStrip } from './QuizDiagnosisMemoryStrip'
 import {
   ARCHIVE_STATUS_META,
   countPendingArchiveWrongs,
@@ -297,7 +298,7 @@ export function QuizHistoryArchiveDialog({
                       >
                         <button
                           type="button"
-                          aria-label={record.palaceTitles.join(' / ') || '随心做题轮次'}
+                          aria-label={record.palaceTitles.join(' / ') || '刷题流轮次'}
                           className="absolute inset-0 rounded-xl text-left transition-colors hover:bg-muted/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                           disabled={!onSelectRecord}
                           onClick={() => {
@@ -328,7 +329,7 @@ export function QuizHistoryArchiveDialog({
                             <div className="max-w-full truncate text-sm font-medium">
                               {record.palaceTitles.length > 0
                                 ? record.palaceTitles.join(' / ')
-                                : '随心做题轮次'}
+                                : '刷题流轮次'}
                             </div>
                             <div className="text-xs text-muted-foreground">
                               主线 {record.mainAnswered}/{record.mainTotal} · 错题 {record.mainWrongInitial}
@@ -357,6 +358,11 @@ export function QuizHistoryArchiveDialog({
                             </Button>
                           </div>
                         </div>
+                        {record.diagnosisEntries && record.diagnosisEntries.length > 0 ? (
+                          <div className="relative z-10 mt-2" onClick={(e) => e.stopPropagation()}>
+                            <QuizDiagnosisMemoryStrip entries={record.diagnosisEntries} compact />
+                          </div>
+                        ) : null}
                       </div>
                     )
                   })

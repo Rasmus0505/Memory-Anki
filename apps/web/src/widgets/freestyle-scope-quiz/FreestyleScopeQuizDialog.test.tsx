@@ -93,7 +93,7 @@ describe('FreestyleScopeQuizDialog', () => {
   })
 
   it('shows a calm retry instead of the write-lock diagnostic when ensure is busy', async () => {
-    const busy = Object.assign(new Error('数据正在写入中，请稍候重试。\n操作：同步随心做题会话'), { status: 503 })
+    const busy = Object.assign(new Error('数据正在写入中，请稍候重试。\n操作：同步刷题流会话'), { status: 503 })
     ensureFreestyleOverlayQuizApiMock.mockRejectedValue(busy)
     renderScopeQuizDialog({ roundReviewPalaceCount: 1 })
     expect(await screen.findByText('做题还在同步，请再点一次。')).toBeTruthy()

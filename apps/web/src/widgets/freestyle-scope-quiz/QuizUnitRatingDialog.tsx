@@ -48,14 +48,12 @@ export function QuizUnitRatingDialog({
   const strict = controlledStrict ?? localStrict
   const [edits, setEdits] = useState<Record<string, { selected?: boolean; rating?: QuizUnitRating }>>({})
   const [saving, setSaving] = useState(false)
-  const [progress, setProgress] = useState<{ done: number; total: number } | null>(null)
 
   useEffect(() => {
     if (!open) return
     let cancelled = false
     setError('')
     setEdits({})
-    setProgress(null)
     if (initialBindingData) {
       setBindingData(initialBindingData)
       return () => { cancelled = true }
@@ -105,12 +103,8 @@ export function QuizUnitRatingDialog({
   const submit = async () => {
     setSaving(true)
     setError('')
-    setProgress({ done: 0, total: selected.length })
     try {
-      await onSync(
-        selected.map(({ cardId, rating }) => ({ cardId, rating })),
-        { onProgress: (done, total) => setProgress({ done, total }) },
-      )
+      await onSync(selected.map(({ cardId, rating }) => ({ cardId, rating })))
       onSynced?.(selected.map((row) => ({
         cardId: row.cardId,
         computedRating: computedByCardId.get(row.cardId) ?? row.rating,
@@ -119,15 +113,20 @@ export function QuizUnitRatingDialog({
       toast.success(`已同步 ${selected.length} 个复习单元评分（${count(3)} 记得 · ${count(2)} 困难 · ${count(1)} 忘记）`)
       onOpenChange(false)
     } catch (reason) {
-      setError(reason instanceof Error ? reason.message : '评分未保存，请重试。')
+      const message = reason instanceof Error
+        ? reason.message
+        : (typeof reason === 'object' && reason !== null && 'message' in reason && typeof (reason as { message: unknown }).message === 'string'
+            ? (reason as { message: string }).message
+            : '评分未保存，请重试。')
+      setError(message || '评分未保存，请重试。')
+      toast.error(message || '评分未保存，请重试。')
     } finally {
       setSaving(false)
-      setProgress(null)
     }
   }
 
   const submitLabel = saving
-    ? (progress && progress.total > 1 ? `正在同步 ${progress.done}/${progress.total}…` : '正在同步…')
+    ? (selected.length > 1 ? `正在同步 ${selected.length} 个单元…` : '正在同步…')
     : `确认同步 ${selected.length} 个单元`
 
   return (

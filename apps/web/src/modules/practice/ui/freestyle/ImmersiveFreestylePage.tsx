@@ -83,7 +83,7 @@ import {
 } from '@/modules/practice/ui/freestyle/model/freestyle-cards'
 import { useFreestyleChromeTheme } from '@/modules/practice/ui/freestyle/hooks/useFreestyleChromeTheme'
 import { useFreestyleWakeLock } from '@/modules/practice/ui/freestyle/hooks/useFreestyleWakeLock'
-import { useAiRunConfigDialog, useFlipCardRevealSettings } from '@/modules/settings/public'
+import { useFlipCardRevealSettings } from '@/modules/settings/public'
 import {
   cardPalaceId,
   FREESTYLE_WORKSPACE_PRIMARY,
@@ -223,7 +223,6 @@ export default function ImmersiveFreestylePage({
   const [newUnitsBannerVisible, setNewUnitsBannerVisible] = useState(false)
   const [historyOpen, setHistoryOpen] = useState(false)
   const [saveError, setSaveError] = useState('')
-  const { promptForAiOptions } = useAiRunConfigDialog()
   const [inlineEditing, setInlineEditing] = useState(false)
   const { flipMode, mindmapZoom, updateFlipMode, updateMindmapZoom } = useFreestyleDisplayPrefs()
   const { freestyleFullscreen, toggleFreestyleFullscreen } = useFreestyleFullscreen()
@@ -491,7 +490,6 @@ export default function ImmersiveFreestylePage({
     mode: 'free',
     queueRef,
     reducedMotion,
-    promptForAiOptions,
     // Avoid restoring prior choice states that disable options on reappearance.
     freshAttemptStates: true,
     updateFeedQuestion,
@@ -636,6 +634,7 @@ export default function ImmersiveFreestylePage({
     syncRatings: syncQuizRatings,
     failedCount: unsavedRatingCount,
     retryUnsaved: retryUnsavedRatings,
+    undoUnitRating,
   } = useFreestyleRatingOutbox({
     roundId: queueState.roundId,
     cards,
@@ -1017,6 +1016,11 @@ export default function ImmersiveFreestylePage({
       quizOnly={quizOnly}
       ratingCards={ratingCards}
       onSyncRatings={syncQuizRatings}
+      roundEncounters={queueState.unitEncountersByCardId}
+      ratingSaveEntries={ratingSaveEntries}
+      onExcludeCards={excludePlanCards}
+      onUndoUnitRating={undoUnitRating}
+      onRetryUnsavedRatings={retryUnsavedRatings}
       queueState={queueState}
       roundPlan={roundPlan}
       settlementCount={settlementIds.length}

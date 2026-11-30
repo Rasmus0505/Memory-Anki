@@ -70,39 +70,49 @@ export function QuizCopyQuestionsMenu({ questions, currentQuestion, wrongQuestio
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end">
-        <DropdownMenuItem disabled={actionsDisabled || !currentQuestion || copying || exporting != null} onSelect={() => {
-          if (openSessionPack) { openSessionPack(); return }
-          const selected = wrongQuestions.length ? wrongQuestions : currentQuestion ? [currentQuestion] : []
-          if (!wrongQuestions.length && currentQuestion) toast.info('当前窗口没有错题，将复制本题的攻坚包。')
-          void exportWrongQuestions(
-            selected,
-            'attack-pack',
-            questionStates,
-            fallbackPalaceId,
-            { strategy, roundNumber: 1 },
-          )
-        }}>复制错题攻坚包（给外部 AI）</DropdownMenuItem>
-        <DropdownMenuItem
-          disabled={actionsDisabled || !currentQuestion || copying || exporting != null}
-          onSelect={() => openSessionPack ? openSessionPack() : setPackConfigOpen(true)}
-        >
-          配置并复制攻坚包…
-        </DropdownMenuItem>
-        <DropdownMenuSeparator />
-        {REMEDIATION_PROMPT_STRATEGIES.map((item) => (
+        {openSessionPack ? (
           <DropdownMenuItem
-            key={item.id}
-            role="menuitemradio"
-            aria-checked={strategy === item.id}
-            onSelect={(event) => {
-              event.preventDefault()
-              setStrategy(item.id)
-            }}
+            disabled={actionsDisabled || !currentQuestion || copying || exporting != null}
+            onSelect={() => openSessionPack()}
           >
-            <span aria-hidden="true" className="mr-2 w-4">{strategy === item.id ? '●' : ''}</span>
-            策略：{item.label}
+            复制错题攻坚包…
           </DropdownMenuItem>
-        ))}
+        ) : (
+          <>
+            <DropdownMenuItem disabled={actionsDisabled || !currentQuestion || copying || exporting != null} onSelect={() => {
+              const selected = wrongQuestions.length ? wrongQuestions : currentQuestion ? [currentQuestion] : []
+              if (!wrongQuestions.length && currentQuestion) toast.info('当前窗口没有错题，将复制本题的攻坚包。')
+              void exportWrongQuestions(
+                selected,
+                'attack-pack',
+                questionStates,
+                fallbackPalaceId,
+                { strategy, roundNumber: 1 },
+              )
+            }}>复制错题攻坚包（给外部 AI）</DropdownMenuItem>
+            <DropdownMenuItem
+              disabled={actionsDisabled || !currentQuestion || copying || exporting != null}
+              onSelect={() => setPackConfigOpen(true)}
+            >
+              配置并复制攻坚包…
+            </DropdownMenuItem>
+            <DropdownMenuSeparator />
+            {REMEDIATION_PROMPT_STRATEGIES.map((item) => (
+              <DropdownMenuItem
+                key={item.id}
+                role="menuitemradio"
+                aria-checked={strategy === item.id}
+                onSelect={(event) => {
+                  event.preventDefault()
+                  setStrategy(item.id)
+                }}
+              >
+                <span aria-hidden="true" className="mr-2 w-4">{strategy === item.id ? '●' : ''}</span>
+                策略：{item.label}
+              </DropdownMenuItem>
+            ))}
+          </>
+        )}
         <DropdownMenuSeparator />
         <DropdownMenuItem disabled={actionsDisabled || !currentQuestion} onSelect={() => { if (currentQuestion) void copy([currentQuestion]) }}>导出本题</DropdownMenuItem>
         <DropdownMenuItem disabled={actionsDisabled || !questions.length} onSelect={() => void copy(questions)}>导出全部题</DropdownMenuItem>

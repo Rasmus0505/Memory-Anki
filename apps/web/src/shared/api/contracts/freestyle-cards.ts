@@ -392,6 +392,37 @@ export interface FreestyleRoundRatingRequest {
   } | null
 }
 
+export interface FreestyleRoundBatchRatingItem {
+  operation_id: string
+  card_id: string
+  occurrence_id?: string
+  encounter_id: string
+  rating: number
+  study_session_id?: string
+  unit_id: string
+  unit_revision: number
+  close_after?: boolean
+}
+
+export interface FreestyleRoundBatchRatingRequest {
+  expected_version?: number
+  items: FreestyleRoundBatchRatingItem[]
+}
+
+export interface FreestyleRoundBatchRatingResultItem {
+  card_id: string
+  operation_id: string
+  status: 'saved' | 'replayed' | 'failed'
+  item: unknown
+  error: string | null
+  error_code: string | null
+}
+
+export interface FreestyleRoundBatchRatingResponse {
+  results: FreestyleRoundBatchRatingResultItem[]
+  round: FreestyleRoundStatePayload
+}
+
 export interface FreestyleQueueBuildRequest {
   operation_id: string
   round_id: string

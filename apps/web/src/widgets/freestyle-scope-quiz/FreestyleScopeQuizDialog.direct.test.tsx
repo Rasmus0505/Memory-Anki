@@ -62,9 +62,10 @@ describe('FreestyleScopeQuizDialog direct question set', () => {
     expect(await screen.findByText('角标打开的关联题目')).toBeTruthy()
     expect(screen.getByRole('heading', { name: '做题' })).toBeTruthy()
     expect(screen.getByRole('button', { name: '做题配置' })).toBeTruthy()
-    const wrongPriority = screen.getByRole('button', { name: '错题优先' }) as HTMLButtonElement
-    expect(wrongPriority.disabled).toBe(true)
-    expect(screen.getByRole('button', { name: '移除本宫殿本轮题目' }).hasAttribute('disabled')).toBe(true)
+    // Round-only controls (错题优先 / 自动入排期 / 补漏 / 结束本轮) live in the round rail,
+    // which is absent in direct question-set mode.
+    expect(screen.queryByRole('button', { name: '错题优先' })).toBeNull()
+    expect(screen.queryByRole('button', { name: '移除本宫殿本轮题目' })).toBeNull()
     expect(screen.queryByRole('button', { name: '做题快捷键' })).toBeNull()
     expect(screen.getByRole('button', { name: '查看宫殿' })).toBeTruthy()
     expect(screen.getByRole('button', { name: '复制题目' })).toBeTruthy()

@@ -76,6 +76,12 @@
   --color-ai-accent: hsl(222 52% 44%);
   --color-ai-accent-soft: hsl(220 46% 92%);
 
+  /* Chapter preview warm drafting-paper tint (zero-pressure warm-up surface). */
+  --color-preview-surface: hsl(42 46% 96%);
+  --color-preview-border: hsl(38 48% 66%);
+  --color-preview-accent: hsl(34 62% 34%);
+  --color-preview-accent-soft: hsl(42 54% 91%);
+
   /* Subject hues, cycled by subject index so one subject keeps one colour across screens. */
   --color-subject-1: hsl(220 40% 42%);
   --color-subject-2: hsl(174 40% 32%);
@@ -145,6 +151,33 @@
   --color-qf-bad: #ff8a65;
   --color-qf-variant: #f0abfc;
   --color-qf-rose: #fb7185;
+  /* Rough stone / clay wrong-question tokens for R-level shatter rail */
+  --color-qf-stone-r1-fill: #594e46;
+  --color-qf-stone-r1-fill-active: #78685c;
+  --color-qf-stone-r1-facet: #6d6057;
+  --color-qf-stone-r1-facet-active: #918072;
+  --color-qf-stone-r1-stroke: #75685e;
+  --color-qf-stone-r1-stroke-active: #b09d8e;
+  --color-qf-stone-r1-crack: #d8c7b6;
+  --color-qf-stone-r2-fill: #4a3c35;
+  --color-qf-stone-r2-fill-active: #634f44;
+  --color-qf-stone-r2-facet: #5c4b43;
+  --color-qf-stone-r2-facet-active: #7a6457;
+  --color-qf-stone-r2-stroke: #66534a;
+  --color-qf-stone-r2-stroke-active: #9c7e6d;
+  --color-qf-stone-r2-crack: #c99372;
+  --color-qf-stone-r3-fill: #3d2f2a;
+  --color-qf-stone-r3-fill-active: #544038;
+  --color-qf-stone-r3-facet: #4e3d37;
+  --color-qf-stone-r3-facet-active: #6b5349;
+  --color-qf-stone-r3-stroke: #57433b;
+  --color-qf-stone-r3-stroke-active: #8c695a;
+  --color-qf-stone-r3-crack: #d49a76;
+  --color-qf-stone-dust: rgb(198 184 168 / 0.32);
+  --color-qf-stone-dust-soft: rgb(154 140 126 / 0.22);
+  --color-qf-stone-badge-bg: rgb(60 53 47 / 0.9);
+  --color-qf-stone-badge-ink: #cfc2b4;
+  --color-qf-stone-shadow: rgb(0 0 0 / 0.45);
 
   /* App shell geometry: md rail, lg sidebar and its collapsed rail, the floating inset, and the content gutter. */
   --spacing-shell-rail: 5.5rem;
@@ -261,6 +294,11 @@
   --color-ai-border: hsl(220 42% 44%);
   --color-ai-accent: hsl(220 75% 74%);
   --color-ai-accent-soft: hsl(222 36% 18%);
+
+  --color-preview-surface: hsl(38 22% 11.5%);
+  --color-preview-border: hsl(38 40% 42%);
+  --color-preview-accent: hsl(40 72% 68%);
+  --color-preview-accent-soft: hsl(38 30% 17%);
 
   --color-subject-1: hsl(220 45% 64%);
   --color-subject-2: hsl(172 34% 52%);
@@ -590,6 +628,23 @@ select:focus-visible,
     transparent 25px 30px
   );
   opacity: 0.78;
+  pointer-events: none;
+}
+
+.ma-preview-quiz-card {
+  position: relative;
+  border-color: color-mix(in oklab, var(--color-preview-border) 55%, var(--color-border));
+  background: linear-gradient(180deg, var(--color-preview-surface) 0%, var(--color-card) 42%);
+}
+
+.ma-preview-quiz-card::before {
+  content: '';
+  position: absolute;
+  inset: 0 0 auto 0;
+  height: 2.5px;
+  border-radius: var(--radius-xl) var(--radius-xl) 0 0;
+  background: linear-gradient(90deg, var(--color-preview-accent), color-mix(in oklab, var(--color-preview-accent) 35%, transparent));
+  opacity: 0.82;
   pointer-events: none;
 }
 

@@ -283,7 +283,7 @@ export function OrderingJellyBlock({
           type="button"
           onClick={(event) => {
             const correct = JSON.stringify(orderIds) === JSON.stringify(correctOrder)
-            onStateChange((current) => ({ ...current, resolved: true, correct }))
+            onStateChange((current) => ({ ...current, orderingIds: orderIds, resolved: true, correct }))
             showDuration(event.currentTarget, answerFeedback(correct, 'above'))
           }}
         >

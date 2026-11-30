@@ -1,6 +1,8 @@
 import type { FreestyleRoundQuizHistoryItem } from '@/modules/practice/public'
 import type { QuizRuntimeState } from '@/modules/quiz/public'
 import type { FreestyleCard, FreestyleFeedConfig, FreestyleOverlayQuizState, PalaceQuizQuestion } from '@/shared/api/contracts'
+import type { RemediationDiagnosisEntry } from '@/widgets/quiz-wrong-export/diagnosisMemory'
+import { formatQuizSelectedAnswer } from '@/widgets/quiz-wrong-export/quizAnswerCopyText'
 
 import type { QuizUnitBindingData } from '../quizUnitBindingData'
 
@@ -51,6 +53,7 @@ export interface QuizRoundArchiveRecord {
     pending: number
   }
   wrongItems: ArchivedWrongQuestion[]
+  diagnosisEntries?: RemediationDiagnosisEntry[]
   status: QuizRoundArchiveStatus
 }
 
@@ -178,12 +181,13 @@ export function countPendingArchiveWrongs(records?: readonly QuizRoundArchiveRec
   )
 }
 
-function summarizeWrongChoice(state: QuizRuntimeState | undefined): string {
+function summarizeWrongChoice(question: PalaceQuizQuestion, state: QuizRuntimeState | undefined): string {
   if (!state) return ''
   if (state.selectedOptionIds?.length) return state.selectedOptionIds.join('、')
   if (state.selectedOptionId) return state.selectedOptionId
   if (typeof state.trueFalseAnswer === 'boolean') return state.trueFalseAnswer ? '对' : '错'
-  if (state.shortAnswerText?.trim()) return state.shortAnswerText.trim().slice(0, 48)
+  const rich = formatQuizSelectedAnswer(question, state)
+  if (rich) return rich.length > 72 ? `${rich.slice(0, 71)}…` : rich
   return ''
 }
 
@@ -194,6 +198,7 @@ export function archiveSettledRound({
   wrongQuestions,
   telemetry,
   aiRemediationRoundsDone,
+  diagnosisEntries,
   palaceTitleById,
   settledAt = Date.now(),
   currentIndex = 0,
@@ -208,6 +213,7 @@ export function archiveSettledRound({
   wrongQuestions: readonly PalaceQuizQuestion[]
   telemetry: LiveQuizTelemetry
   aiRemediationRoundsDone: number
+  diagnosisEntries?: readonly RemediationDiagnosisEntry[]
   palaceTitleById?: ReadonlyMap<number, string>
   settledAt?: number
   currentIndex?: number
@@ -253,7 +259,7 @@ export function archiveSettledRound({
       palaceId,
       palaceTitle,
       unitTitle: unitByQuestionId.get(question.id) ?? null,
-      selectedAnswerText: summarizeWrongChoice(questionStates[question.id]),
+      selectedAnswerText: summarizeWrongChoice(question, questionStates[question.id]),
       resolvedLater: false,
       resolvedVia: null,
       resolvedAt: null,
@@ -283,6 +289,7 @@ export function archiveSettledRound({
     aiRemediationRoundsDone,
     unitSummary: { directPassed, remediatedPassed, stillWeak, pending },
     wrongItems,
+    ...(diagnosisEntries && diagnosisEntries.length > 0 ? { diagnosisEntries: [...diagnosisEntries] } : {}),
     status: 'incomplete',
   }
   draft.status = computeArchiveStatus(draft)

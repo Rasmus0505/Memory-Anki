@@ -67,7 +67,6 @@ function mountFlow() {
       mode: 'free',
       queueRef,
       reducedMotion: false,
-      promptForAiOptions: vi.fn(),
       updateFeedQuestion: vi.fn(),
       freshAttemptStates: true,
     }),

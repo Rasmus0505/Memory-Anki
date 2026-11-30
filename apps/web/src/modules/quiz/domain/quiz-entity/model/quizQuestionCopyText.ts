@@ -86,6 +86,29 @@ export function formatQuizQuestionCopyAnswer(question: QuizCopyQuestion) {
         })
         .join('；')}`
     }
+    case 'statement_set': {
+      const statements = payload.statements ?? []
+      if (statements.length === 0) return ''
+      return `答案：${statements
+        .map((st, idx) => {
+          const mark = st.is_true ? '对' : '错'
+          const fix = !st.is_true && text(st.correction) ? `（纠偏：${text(st.correction)}）` : ''
+          return `(${idx + 1})${mark}${fix}`
+        })
+        .join('；')}`
+    }
+    case 'cloze_choice': {
+      const tpl = text(payload.template)
+      if (!tpl) return ''
+      const answers: string[] = []
+      const re = /\{\{([^{}]+)\}\}/g
+      let match: RegExpExecArray | null = re.exec(tpl)
+      while (match) {
+        answers.push(match[1].trim())
+        match = re.exec(tpl)
+      }
+      return answers.length > 0 ? `答案：${answers.join(' / ')}` : ''
+    }
     default: {
       const reference = text(payload.reference_answer)
       return reference ? `答案：${reference}` : ''
@@ -99,6 +122,17 @@ export function buildQuizQuestionCopyBlock(question: QuizCopyQuestion, index: nu
   for (const option of question.options ?? []) {
     const optionId = text(option.id)
     lines.push(`   ${optionId ? `${optionId}. ` : ''}${text(option.text)}`)
+  }
+  const payload = question.answer_payload ?? {}
+  if (question.question_type === 'statement_set' && (payload.statements?.length ?? 0) > 0) {
+    payload.statements!.forEach((st, idx) => {
+      lines.push(`   (${idx + 1}) ${text(st.text)}`)
+    })
+  } else if (question.question_type === 'cloze_choice' && text(payload.template)) {
+    lines.push(`   填空：${text(payload.template).replace(/\{\{[^{}]+\}\}/g, '____')}`)
+    if ((payload.word_bank?.length ?? 0) > 0) {
+      lines.push(`   词库：${payload.word_bank!.join(' / ')}`)
+    }
   }
   const answer = formatQuizQuestionCopyAnswer(question)
   for (const line of answer.split('\n')) {

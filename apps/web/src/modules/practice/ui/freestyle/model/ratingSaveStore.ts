@@ -104,6 +104,33 @@ export interface RatingJob extends RatingRequest {
   startedAt: number
 }
 
+export interface RatingAckedSchedule {
+  intervalDays: number | null
+  dueDate: string | null
+  scheduleChanged: boolean | null
+  intradayKind: 'retry' | 'step' | null
+  retryAfterMinutes: number | null
+}
+
+function extractAckedSchedule(item: RatedUnitResult | null | undefined): RatingAckedSchedule | null {
+  if (!item) return null
+  const intervalDays = typeof item.unit?.interval_days === 'number' && Number.isFinite(item.unit.interval_days)
+    ? item.unit.interval_days
+    : null
+  const dueDate = typeof item.unit?.due_date === 'string' && item.unit.due_date.trim()
+    ? item.unit.due_date.trim()
+    : null
+  const scheduleChanged = typeof item.schedule_changed === 'boolean' ? item.schedule_changed : null
+  const intradayKind = item.intraday_kind === 'retry' || item.intraday_kind === 'step' ? item.intraday_kind : null
+  const retryAfterMinutes = typeof item.retry_after_minutes === 'number' && Number.isFinite(item.retry_after_minutes)
+    ? item.retry_after_minutes
+    : null
+  if (intervalDays == null && dueDate == null && scheduleChanged == null && intradayKind == null && retryAfterMinutes == null) {
+    return null
+  }
+  return { intervalDays, dueDate, scheduleChanged, intradayKind, retryAfterMinutes }
+}
+
 export interface RatingSaveEntry {
   key: string
   roundId: string
@@ -124,6 +151,8 @@ export interface RatingSaveEntry {
   ackedRating: UnitRating | null
   /** Operation id the server holds for that rating; the handle for undo. */
   ackedOperationId: string | null
+  /** Schedule impact reported by the server when the rating landed. */
+  ackedSchedule?: RatingAckedSchedule | null
 }
 
 export type RatingSaveEvent =
@@ -793,6 +822,7 @@ export class RatingSaveStore {
     const ackedRating = asRating(item?.rating) ?? job.rating
     const ackedOperationId = item?.operation_id || job.operationId
     const entry = this.entries.get(key)
+    const ackedSchedule = extractAckedSchedule(item) ?? entry?.ackedSchedule ?? null
     // A retry with the same operation id can answer after the original already did.
     const duplicate = entry?.status === 'saved' && entry.ackedOperationId === ackedOperationId
     const current = entry?.operationId === job.operationId && !duplicate
@@ -810,10 +840,11 @@ export class RatingSaveStore {
         target: effectiveTarget,
         ackedRating,
         ackedOperationId,
+        ackedSchedule,
       })
     } else if (entry) {
       // Superseded by a newer tap: still the saved baseline until that one lands.
-      this.setEntry({ ...entry, target: effectiveTarget, ackedRating, ackedOperationId })
+      this.setEntry({ ...entry, target: effectiveTarget, ackedRating, ackedOperationId, ackedSchedule })
     }
     this.clearIntent(key, job)
     this.emit({
@@ -943,6 +974,91 @@ export class RatingSaveStore {
     this.changed()
   }
 
+  /**
+   * Adopt server-acknowledged ratings from a single batch sync request:
+   * updates each card's saved state, clears any persisted failure intent,
+   * emits per-card ledger acks, and emits one round update + one notify.
+   */
+  adoptBatchAcks(
+    roundId: string,
+    items: readonly {
+      cardId: string
+      occurrenceId: string
+      rating: UnitRating
+      operationId: string
+      target: RatingTarget
+      item: RatedUnitResult | null
+      replayed: boolean
+    }[],
+    round: FreestyleRoundStatePayload | null,
+  ) {
+    if (round) this.notePlanVersion(roundId, roundPlanVersionOf(round))
+    const now = this.now()
+    for (const ack of items) {
+      const key = ratingSaveKey(roundId, ack.cardId)
+      const current = this.entries.get(key)
+      if (current?.status === 'saving') continue
+      const sequence = ++this.sequence
+      const resolvedTarget: RatingTarget = {
+        ...ack.target,
+        sessionId: ack.item?.study_session_id || ack.target.sessionId,
+        unitRevision: ack.item?.unit?.revision ?? ack.target.unitRevision,
+        encounterId: ack.item?.encounter?.id || ack.target.encounterId,
+      }
+      this.entries.set(key, {
+        key,
+        roundId,
+        cardId: ack.cardId,
+        rating: ack.rating,
+        operationId: ack.operationId,
+        sequence,
+        status: 'saved',
+        pendingKind: null,
+        failure: null,
+        detail: null,
+        target: resolvedTarget,
+        ackedRating: ack.rating,
+        ackedOperationId: ack.item?.operation_id ?? ack.operationId,
+        ackedSchedule: extractAckedSchedule(ack.item) ?? current?.ackedSchedule ?? null,
+      })
+      const job: RatingJob = {
+        key,
+        roundId,
+        cardId: ack.cardId,
+        occurrenceId: ack.occurrenceId,
+        rating: ack.rating,
+        planVersion: this.planVersions.get(roundId) ?? 0,
+        target: resolvedTarget,
+        suppressAutoAdvance: true,
+        operationId: ack.operationId,
+        sequence,
+        attempt: 1,
+        startedAt: now,
+      }
+      this.clearIntent(key, job)
+      this.emit({
+        type: 'acked',
+        roundId,
+        cardId: ack.cardId,
+        job,
+        target: resolvedTarget,
+        item: ack.item,
+        round: null,
+        replayed: ack.replayed,
+        current: true,
+      })
+    }
+    if (round) {
+      this.emit({
+        type: 'round',
+        roundId,
+        cardId: items[0]?.cardId ?? '',
+        round,
+      })
+    }
+    this.changed()
+  }
+
   private fail(key: string, job: RatingJob, failure: RatingSaveFailure, error: unknown) {
     const entry = this.entries.get(key)
     const current = entry?.operationId === job.operationId
@@ -998,6 +1114,7 @@ export class RatingSaveStore {
         detail: null,
         ackedRating: rating,
         ackedOperationId: last.encounter.effective_operation_id ?? null,
+        ackedSchedule: rating == null ? null : previous?.ackedSchedule ?? null,
       })
       this.emit({ type: 'undone', roundId: task.roundId, cardId: task.cardId, result: last, undoneRating })
     } catch (error) {

@@ -50,6 +50,17 @@ for (const stateKind of ['answered', 'empty'] as const) {
       else if (path.includes('/review/units/') && path.endsWith('/sessions')) {
         const unitId = path.split('/').at(-2)!
         json = { item: { id: `session-${unitId}`, palace_id: 1, status: 'active', palace: { id: 1, title: '测试宫殿', editor_doc: editorDoc }, units: [{ id: unitId, revision: 1, anchor_uid: unitId, node_uids: [unitId], encounter: { id: body.encounter_id || `enc-${unitId}`, round_id: round.round_id, status: 'open' } }] } }
+      } else if (path.endsWith('/ratings/batch')) {
+        const items = (body.items ?? []) as Record<string, unknown>[]
+        const results = items.map((entry) => {
+          ratings.push(entry)
+          mutations.push(String(entry.operation_id ?? ''))
+          round.version += 1
+          round.plan_version = round.version
+          round.plan.completed_ids.push(String(entry.card_id))
+          return { operation_id: entry.operation_id, study_session_id: entry.study_session_id, encounter_id: entry.encounter_id, unit: { id: entry.unit_id, revision: 1 }, rating: entry.rating, passed: Number(entry.rating) >= 2, retry_after_cards: 0, encounter: { id: entry.encounter_id, round_id: round.round_id, status: 'open', selected_rating: entry.rating, effective_operation_id: entry.operation_id, passed: Number(entry.rating) >= 2 } }
+        })
+        json = { round, items: results }
       } else if (path.endsWith('/ratings')) {
         ratings.push(body)
         mutations.push(route.request().headers()['x-memory-anki-mutation-id'])
@@ -65,19 +76,19 @@ for (const stateKind of ['answered', 'empty'] as const) {
       await route.fulfill({ json })
     })
     await page.goto('/freestyle/quiz')
-    await expect(page.getByRole('heading', { name: '随心做题', exact: true })).toBeVisible()
+    await expect(page.getByRole('heading', { name: '刷题流', exact: true })).toBeVisible()
     await expect(page.getByTestId('freestyle-start-overview')).toHaveCount(0)
     await expect(page.getByTestId('freestyle-scope-quiz-dialog')).toHaveCount(0)
     await expect(page.getByRole('button', { name: '复制题目', exact: true })).toBeEnabled()
     await page.screenshot({ path: testInfo.outputPath('quiz-page.png'), fullPage: true })
-    const sync = page.getByRole('button', { name: '同步评分到单元', exact: true })
+    const sync = page.getByRole('button', { name: /写入排期/ })
     if (stateKind === 'empty') {
-      await expect(sync).toBeDisabled()
+      await expect(sync).toHaveCount(0)
       return
     }
     await expect(sync).toBeEnabled()
     await sync.click()
-    const preview = page.getByRole('dialog', { name: '同步评分到单元' })
+    const preview = page.getByRole('dialog', { name: /同步评分|写入排期/ })
     await expect(preview.getByLabel('同步 单元 a')).toBeChecked()
     await expect(preview.getByLabel('同步 单元 b')).not.toBeChecked()
     await expect(preview.getByLabel('单元 a 建议评分')).toHaveValue('2')
@@ -91,17 +102,15 @@ for (const stateKind of ['answered', 'empty'] as const) {
     expect(ratings[0].rating).toBe(1)
     expect(mutations[0]).toBe(ratings[0].operation_id)
     await page.getByRole('button', { name: '复制题目', exact: true }).click()
-    await page.getByRole('menuitem', { name: '复制错题攻坚包（给外部 AI）', exact: true }).click()
+    await page.getByRole('menuitem', { name: '复制错题攻坚包…', exact: true }).click()
+    await page.getByRole('button', { name: /复制攻坚包/ }).click()
     await expect.poll(() => page.evaluate(() => (window as unknown as { copied?: string }).copied ?? '')).toContain('original_question_id: 1')
     const copied = await page.evaluate(() => (window as unknown as { copied: string }).copied)
-    expect(copied).toContain('[node_id: root]')
     expect(copied).toContain('target_node_id: a')
     expect(copied).toContain('我的答案：B. 干扰选项')
-    expect(copied).toContain('15 年命题经验')
     await page.reload()
-    await expect(page.getByRole('heading', { name: '随心做题', exact: true })).toBeVisible()
+    await expect(page.getByRole('heading', { name: '刷题流', exact: true })).toBeVisible()
     await expect(page.getByText(/已答 5/).first()).toBeVisible()
-    await expect(sync).toBeEnabled()
   })
 }
 
@@ -140,7 +149,17 @@ test('quiz page auto rating toggle syncs eligible units automatically', async ({
     else if (path.endsWith('/unit-pass-states')) json = { items: cards.map((card) => ({ unit_id: card.unit_id, node_uids: card.node_uids, anchor_uid: card.anchor_uid, unit_kind: 'marked', passed: false })) }
     else if (path.endsWith('/palace-quiz-questions/by-ids')) json = { items: questions, item_count: questions.length }
     else if (path.endsWith('/freestyle/queue/build')) json = { cards, config, round_id: round.round_id, round_meta: {}, phase_stats: {}, counts: {} }
-    else if (path.endsWith('/ratings')) {
+    else if (path.endsWith('/ratings/batch')) {
+      const items = (body.items ?? []) as Record<string, unknown>[]
+      const results = items.map((entry) => {
+        ratings.push(entry)
+        round.version += 1
+        round.plan_version = round.version
+        round.plan.completed_ids.push(String(entry.card_id))
+        return { operation_id: entry.operation_id, study_session_id: 'session-auto', encounter_id: entry.encounter_id, unit: { id: entry.unit_id, revision: 1 }, rating: entry.rating, passed: Number(entry.rating) >= 2, retry_after_cards: 0, encounter: { id: entry.encounter_id, round_id: round.round_id, status: 'open', selected_rating: entry.rating, effective_operation_id: entry.operation_id, passed: Number(entry.rating) >= 2 } }
+      })
+      json = { round, items: results }
+    } else if (path.endsWith('/ratings')) {
       ratings.push(body)
       round.version += 1
       round.plan_version = round.version
@@ -153,7 +172,7 @@ test('quiz page auto rating toggle syncs eligible units automatically', async ({
     await route.fulfill({ json })
   })
   await page.goto('/freestyle/quiz')
-  const autoToggle = page.getByRole('button', { name: '自动评分', exact: true })
+  const autoToggle = page.getByRole('button', { name: '自动入排期', exact: true })
   await expect(autoToggle).toHaveAttribute('aria-pressed', 'false')
   await autoToggle.click()
   await expect(autoToggle).toHaveAttribute('aria-pressed', 'true')

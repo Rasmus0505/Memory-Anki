@@ -38,10 +38,20 @@ export function FreestylePageDialogs({
   quizOnly = false,
   ratingCards,
   onSyncRatings,
+  roundEncounters,
+  ratingSaveEntries,
+  onExcludeCards,
+  onUndoUnitRating,
+  onRetryUnsavedRatings,
 }: {
   quizOnly?: boolean
   ratingCards?: ScopeQuizProps['ratingCards']
   onSyncRatings?: ScopeQuizProps['onSyncRatings']
+  roundEncounters?: ScopeQuizProps['roundEncounters']
+  ratingSaveEntries?: ScopeQuizProps['ratingSaveEntries']
+  onExcludeCards?: ScopeQuizProps['onExcludeCards']
+  onUndoUnitRating?: ScopeQuizProps['onUndoUnitRating']
+  onRetryUnsavedRatings?: ScopeQuizProps['onRetryUnsavedRatings']
   queueState: Pick<ImmersiveQueue['queueState'], 'roundId'>
   roundPlan: ImmersiveQueue['roundPlan']
   configOpen: boolean
@@ -83,6 +93,12 @@ export function FreestylePageDialogs({
         presentation={quizOnly ? 'page' : 'dialog'}
         ratingCards={ratingCards}
         onSyncRatings={onSyncRatings}
+        roundEncounters={roundEncounters}
+        roundPlanCardsById={roundPlan?.cardsById}
+        ratingSaveEntries={ratingSaveEntries}
+        onExcludeCards={onExcludeCards}
+        onUndoUnitRating={onUndoUnitRating}
+        onRetryUnsavedRatings={onRetryUnsavedRatings}
         onOpenChange={onScopeQuizOpenChange}
         roundId={queueState.roundId}
         planVersion={planVersion}

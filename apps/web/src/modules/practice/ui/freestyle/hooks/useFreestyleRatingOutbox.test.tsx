@@ -7,11 +7,13 @@ import { useFreestyleRatingOutbox } from './useFreestyleRatingOutbox'
 
 const mocks = vi.hoisted(() => ({
   rateFreestyleRoundUnitApi: vi.fn(),
+  rateFreestyleRoundUnitsBatchApi: vi.fn(),
   loadSessionWithTimeout: vi.fn(),
 }))
 
 vi.mock('@/modules/practice/ui/freestyle/api', () => ({
   rateFreestyleRoundUnitApi: mocks.rateFreestyleRoundUnitApi,
+  rateFreestyleRoundUnitsBatchApi: mocks.rateFreestyleRoundUnitsBatchApi,
 }))
 
 vi.mock('@/modules/practice/ui/freestyle/model/freestyleUnitReviewSession', async (importOriginal) => ({
@@ -110,10 +112,25 @@ describe('useFreestyleRatingOutbox', () => {
   beforeEach(() => {
     resetFreestyleRatingSavesForTests()
     mocks.rateFreestyleRoundUnitApi.mockReset()
+    mocks.rateFreestyleRoundUnitsBatchApi.mockReset()
     mocks.loadSessionWithTimeout.mockReset()
     mocks.rateFreestyleRoundUnitApi.mockImplementation(async (_roundId: string, payload: { card_id: string; rating: number; operation_id: string }) => (
       ack(payload.card_id, payload.rating, payload.operation_id)
     ))
+    mocks.rateFreestyleRoundUnitsBatchApi.mockImplementation(async (
+      _roundId: string,
+      payload: { items: Array<{ card_id: string; rating: number; operation_id: string }> },
+    ) => ({
+      results: payload.items.map((entry) => ({
+        card_id: entry.card_id,
+        operation_id: entry.operation_id,
+        status: 'saved' as const,
+        item: ack(entry.card_id, entry.rating, entry.operation_id).item,
+        error: null,
+        error_code: null,
+      })),
+      round: { round_id: 'round-1', plan_version: 3, version: 3 },
+    }))
     mocks.loadSessionWithTimeout.mockImplementation(async (card: FreestyleCard) => ({
       id: `session-${card.id}`,
       units: [{ id: `${card.id}-unit`, revision: 2, anchor_uid: '', encounter: { id: `enc-${card.id}` } }],
@@ -143,27 +160,21 @@ describe('useFreestyleRatingOutbox', () => {
     expect(handlers.ratingSettled).not.toHaveBeenCalled()
   })
 
-  it('waits for all quiz ratings to be acknowledged and does not resubmit saved ratings', async () => {
-    const { view } = setup()
+  it('waits for all quiz ratings to be acknowledged in a single batch and does not resubmit saved ratings', async () => {
+    const { view, handlers } = setup()
     let saving: Promise<void>
     act(() => { saving = view.result.current.syncRatings([{ cardId: 'a', rating: 3 }, { cardId: 'b', rating: 1 }]) })
     await act(async () => { await saving })
-    expect(mocks.rateFreestyleRoundUnitApi).toHaveBeenCalledTimes(2)
+    expect(mocks.rateFreestyleRoundUnitsBatchApi).toHaveBeenCalledTimes(1)
+    expect(mocks.rateFreestyleRoundUnitsBatchApi.mock.calls[0][1].items).toHaveLength(2)
+    expect(handlers.adoptRound).toHaveBeenCalledTimes(1)
+    expect(handlers.branchComplete).toHaveBeenCalledTimes(2)
     await act(async () => { await view.result.current.syncRatings([{ cardId: 'a', rating: 3 }, { cardId: 'b', rating: 1 }]) })
-    expect(mocks.rateFreestyleRoundUnitApi).toHaveBeenCalledTimes(2)
+    expect(mocks.rateFreestyleRoundUnitsBatchApi).toHaveBeenCalledTimes(1)
   })
 
-  it('syncs multiple quiz ratings strictly sequentially without calling loadSessionWithTimeout', async () => {
+  it('syncs multiple quiz ratings in one batch request without calling loadSessionWithTimeout', async () => {
     const { view } = setup()
-    let active = 0
-    let maxActive = 0
-    mocks.rateFreestyleRoundUnitApi.mockImplementation(async (_roundId: string, payload: { card_id: string; rating: number; operation_id: string }) => {
-      active += 1
-      maxActive = Math.max(maxActive, active)
-      await new Promise((resolve) => setTimeout(resolve, 15))
-      active -= 1
-      return ack(payload.card_id, payload.rating, payload.operation_id)
-    })
     const progress: Array<[number, number]> = []
     await act(async () => {
       await view.result.current.syncRatings(
@@ -171,21 +182,40 @@ describe('useFreestyleRatingOutbox', () => {
         { onProgress: (done, total) => progress.push([done, total]) },
       )
     })
-    expect(maxActive).toBe(1)
     expect(mocks.loadSessionWithTimeout).not.toHaveBeenCalled()
-    expect(mocks.rateFreestyleRoundUnitApi).toHaveBeenCalledTimes(3)
-    expect(progress).toEqual([[0, 3], [1, 3], [2, 3], [3, 3]])
+    expect(mocks.rateFreestyleRoundUnitApi).not.toHaveBeenCalled()
+    expect(mocks.rateFreestyleRoundUnitsBatchApi).toHaveBeenCalledTimes(1)
+    expect(mocks.rateFreestyleRoundUnitsBatchApi.mock.calls[0][1].items.map((item: { card_id: string }) => item.card_id)).toEqual(['a', 'b', 'c'])
+    expect(progress).toEqual([[0, 3], [3, 3]])
   })
 
-  it('continues syncing remaining units if one unit fails and reports partial progress', async () => {
-    resetFreestyleRatingSavesForTests({ autoRetry: { maxAttempts: 1 } })
-    const { view } = setup()
-    const called: string[] = []
-    mocks.rateFreestyleRoundUnitApi.mockImplementation(async (_roundId: string, payload: { card_id: string; rating: number; operation_id: string }) => {
-      called.push(payload.card_id)
-      if (payload.card_id === 'b') throw new Error('unit b failed')
-      return ack(payload.card_id, payload.rating, payload.operation_id)
-    })
+  it('adopts saved units and reports exact error when one unit fails inside the batch', async () => {
+    const { view, handlers } = setup()
+    mocks.rateFreestyleRoundUnitsBatchApi.mockImplementationOnce(async (
+      _roundId: string,
+      payload: { items: Array<{ card_id: string; rating: number; operation_id: string }> },
+    ) => ({
+      results: payload.items.map((entry) => (
+        entry.card_id === 'b'
+          ? {
+              card_id: entry.card_id,
+              operation_id: entry.operation_id,
+              status: 'failed' as const,
+              item: null,
+              error: 'unit b failed',
+              error_code: null,
+            }
+          : {
+              card_id: entry.card_id,
+              operation_id: entry.operation_id,
+              status: 'saved' as const,
+              item: ack(entry.card_id, entry.rating, entry.operation_id).item,
+              error: null,
+              error_code: null,
+            }
+      )),
+      round: { round_id: 'round-1', plan_version: 3, version: 3 },
+    }))
     let caught = ''
     await act(async () => {
       try {
@@ -198,15 +228,16 @@ describe('useFreestyleRatingOutbox', () => {
         caught = err instanceof Error ? err.message : String(err)
       }
     })
-    expect(caught).toContain('已同步 2/3 个单元，1 个未保存')
+    expect(caught).toContain('已同步 2/3 个单元，1 个未保存（unit b failed）')
     // Cards a and c both landed despite b failing.
-    expect(called).toEqual(['a', 'b', 'c'])
+    expect(handlers.branchComplete).toHaveBeenCalledTimes(2)
+    expect(handlers.adoptRound).toHaveBeenCalledTimes(1)
   })
 
   it('rejects a removed quiz rating target without writing any unit', async () => {
     const { view } = setup()
     await expect(view.result.current.syncRatings([{ cardId: 'gone', rating: 3 }])).rejects.toThrow('本轮复习单元已变化')
-    expect(mocks.rateFreestyleRoundUnitApi).not.toHaveBeenCalled()
+    expect(mocks.rateFreestyleRoundUnitsBatchApi).not.toHaveBeenCalled()
   })
 
   it('rates a row in the background without touching the viewport', async () => {

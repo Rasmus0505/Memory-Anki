@@ -8,11 +8,41 @@ import type { QuizUnitBindingData } from '../quizUnitBindingData'
 import type { QuizUnitRating } from '../quizUnitRatings'
 
 export type UnitLivePhase =
+  | 'no_questions'
   | 'untested'
   | 'in_progress'
   | 'weak_pending'
   | 'remediating'
   | 'final_passed'
+
+export type UnitSyncState = 'synced' | 'saving' | 'failed' | 'unsynced'
+
+export interface UnitAckedSchedule {
+  intervalDays: number | null
+  dueDate: string | null
+  scheduleChanged: boolean | null
+  intradayKind: 'retry' | 'step' | null
+  retryAfterMinutes: number | null
+}
+
+export interface UnitScheduleSaveSnapshot {
+  status: 'saving' | 'saved' | 'failed'
+  rating: number | null
+  ackedRating: number | null
+  ackedOperationId?: string | null
+  ackedSchedule?: UnitAckedSchedule | null
+  detail?: string | null
+}
+
+export interface RoundEncounterSnapshot {
+  selectedRating?: number | null
+  status?: string
+}
+
+export interface RoundPlanCardSnapshot {
+  status?: string
+  lastRating?: number | null
+}
 
 export interface RemediationItemSummary {
   id: number
@@ -29,6 +59,7 @@ export interface UnitLiveSnapshot {
   palaceId: number
   palaceTitle: string
   title: string
+  hasQuestions: boolean
   mainAnswered: number
   mainTotal: number
   mainWrong: number
@@ -38,9 +69,16 @@ export interface UnitLiveSnapshot {
   remediationWrong: number
   phase: UnitLivePhase
   effectiveRating: QuizUnitRating | null
-  finalizedBy: 'direct' | 'remediated' | 'skipped' | null
+  finalizedBy: 'direct' | 'remediated' | 'skipped' | 'flip' | null
   finalizedRound: number | null
   disposition?: UnitRemediationDisposition | null
+  syncState: UnitSyncState
+  syncedRating: 1 | 2 | 3 | 4 | null
+  syncedSource: 'flip' | 'quiz' | null
+  ackedSchedule: UnitAckedSchedule | null
+  canUndoSync: boolean
+  syncError: string | null
+  needsSync: boolean
   questionIds: number[]
   wrongQuestionIds: number[]
 }
@@ -49,12 +87,36 @@ export interface PalaceLiveSnapshot {
   palaceId: number
   title: string
   units: UnitLiveSnapshot[]
+  /** Passed units count (quiz passed / flipped / manual passed). */
   finalizedCount: number
   totalUnitCount: number
   rememberedCount: number
   remediatedCount: number
   weakCount: number
+  noQuestionCount: number
+  syncedPassedCount: number
+  syncedCount: number
+  unsyncedReadyCount: number
+  /** True only when every unit in this palace has passed (no weak/untested/no-question left). */
   cleared: boolean
+  /** True when every unit has passed AND is written to FSRS schedule. */
+  scheduleCleared: boolean
+}
+
+export interface RoundTelemetrySummary {
+  totalUnits: number
+  totalPalaces: number
+  clearedPalaces: number
+  scheduleClearedPalaces: number
+  syncedPassedUnits: number
+  syncedWeakUnits: number
+  syncedTotalUnits: number
+  unsyncedReadyUnits: number
+  savingUnits: number
+  failedSyncUnits: number
+  weakUnits: number
+  noQuestionUnits: number
+  inProgressOrUntestedUnits: number
 }
 
 export interface LiveQuizTelemetry {
@@ -64,6 +126,7 @@ export interface LiveQuizTelemetry {
   unitByQuestionId: ReadonlyMap<number, UnitLiveSnapshot>
   weakUnits: UnitLiveSnapshot[]
   weakQuestionIds: number[]
+  roundSummary: RoundTelemetrySummary
 }
 
 export interface CausalEvent {
@@ -86,6 +149,38 @@ export interface CausalEvent {
   detail?: string
 }
 
+export const EMPTY_ROUND_SUMMARY: RoundTelemetrySummary = {
+  totalUnits: 0,
+  totalPalaces: 0,
+  clearedPalaces: 0,
+  scheduleClearedPalaces: 0,
+  syncedPassedUnits: 0,
+  syncedWeakUnits: 0,
+  syncedTotalUnits: 0,
+  unsyncedReadyUnits: 0,
+  savingUnits: 0,
+  failedSyncUnits: 0,
+  weakUnits: 0,
+  noQuestionUnits: 0,
+  inProgressOrUntestedUnits: 0,
+}
+
+export function emptyLiveTelemetry(): LiveQuizTelemetry {
+  return {
+    units: [],
+    palaces: [],
+    unitById: new Map(),
+    unitByQuestionId: new Map(),
+    weakUnits: [],
+    weakQuestionIds: [],
+    roundSummary: EMPTY_ROUND_SUMMARY,
+  }
+}
+
+function asValidRating(value: unknown): 1 | 2 | 3 | 4 | null {
+  return value === 1 || value === 2 || value === 3 || value === 4 ? value : null
+}
+
 function resolveUnitTitle(card: Extract<FreestyleCard, { type: 'mindmap_branch' }>): string {
   return (
     card.context_path.find((node) => node.uid === card.anchor_uid)?.text
@@ -103,6 +198,61 @@ export function computeUnitBaseRating(answered: number, total: number, wrong: nu
   return light && !strict ? 2 : 1
 }
 
+export function formatAckedScheduleLabel(schedule: UnitAckedSchedule | null | undefined): string {
+  if (!schedule) return ''
+  if (schedule.scheduleChanged === false) return '不改期'
+  if (schedule.intradayKind === 'step') {
+    return schedule.retryAfterMinutes ? `${schedule.retryAfterMinutes}分复查` : '今日复查'
+  }
+  if (schedule.intradayKind === 'retry') {
+    return schedule.retryAfterMinutes ? `${schedule.retryAfterMinutes}分重练` : '今日重练'
+  }
+  if (schedule.intervalDays != null && Number.isFinite(schedule.intervalDays)) {
+    if (schedule.intervalDays < 1) return '今天'
+    const days = Math.round(schedule.intervalDays)
+    if (days <= 1) return '明天'
+    return `${days}天后`
+  }
+  return ''
+}
+
+export function ratingShortLabel(rating: 1 | 2 | 3 | 4 | null): string {
+  if (rating === 1) return '忘记'
+  if (rating === 2) return '困难'
+  if (rating === 3) return '记得'
+  if (rating === 4) return '轻松'
+  return ''
+}
+
+/**
+ * Pick the best question index to jump to when the learner clicks a unit row:
+ * 1) first unanswered question in that unit;
+ * 2) first currently-wrong question in that unit;
+ * 3) first question in that unit.
+ */
+export function resolveJumpQuestionIndex(
+  unit: Pick<UnitLiveSnapshot, 'questionIds'>,
+  questions: readonly PalaceQuizQuestion[],
+  states: Readonly<Record<number, QuizRuntimeState>>,
+): number | null {
+  if (unit.questionIds.length === 0 || questions.length === 0) return null
+  const indexById = new Map<number, number>()
+  questions.forEach((question, idx) => indexById.set(question.id, idx))
+
+  const ordered = unit.questionIds
+    .map((id) => ({ id, idx: indexById.get(id) }))
+    .filter((entry): entry is { id: number; idx: number } => entry.idx != null)
+  if (ordered.length === 0) return null
+
+  const unanswered = ordered.find(({ id }) => !states[id]?.resolved)
+  if (unanswered) return unanswered.idx
+
+  const wrong = ordered.find(({ id }) => states[id]?.resolved === true && states[id]?.correct === false)
+  if (wrong) return wrong.idx
+
+  return ordered[0].idx
+}
+
 export function buildLiveTelemetry({
   questions,
   states,
@@ -113,6 +263,9 @@ export function buildLiveTelemetry({
   strict = false,
   scopePalaces = null,
   unitDispositions = {},
+  roundEncounters,
+  roundPlanCardsById,
+  ratingSaveEntries,
 }: {
   questions: readonly PalaceQuizQuestion[]
   states: Readonly<Record<number, QuizRuntimeState>>
@@ -123,16 +276,14 @@ export function buildLiveTelemetry({
   strict?: boolean
   scopePalaces?: FreestyleOverlayScopePalaces | null
   unitDispositions?: Readonly<Record<string, UnitRemediationDisposition>>
+  roundEncounters?: Readonly<Record<string, RoundEncounterSnapshot>>
+  roundPlanCardsById?: Readonly<Record<string, RoundPlanCardSnapshot>>
+  ratingSaveEntries?: Readonly<Record<string, UnitScheduleSaveSnapshot>>
 }): LiveQuizTelemetry {
-  if (!bindingData) {
-    return {
-      units: [],
-      palaces: [],
-      unitById: new Map(),
-      unitByQuestionId: new Map(),
-      weakUnits: [],
-      weakQuestionIds: [],
-    }
+  // Wait for bindings when there are quiz questions to attribute; when a round
+  // has 0 quiz questions at all, still render its review units honestly.
+  if (!bindingData && questions.length > 0) {
+    return emptyLiveTelemetry()
   }
 
   const palaceTitleMap = new Map<number, string>()
@@ -141,7 +292,7 @@ export function buildLiveTelemetry({
   }
 
   const bindingsByQuestion = new Map<number, Set<string>>()
-  for (const edge of bindingData.bindings) {
+  for (const edge of bindingData?.bindings ?? []) {
     const qid = edge.question_id
     const set = bindingsByQuestion.get(qid) ?? new Set<string>()
     set.add(edge.node_uid)
@@ -164,8 +315,8 @@ export function buildLiveTelemetry({
     if (card.type !== 'mindmap_branch' || !card.unit_id || seenUnits.has(card.unit_id)) continue
     seenUnits.add(card.unit_id)
 
-    const members = new Set(bindingData.members[card.unit_id] ?? card.node_uids)
-    const root = bindingData.roots[card.palace_id]
+    const members = new Set(bindingData?.members[card.unit_id] ?? card.node_uids)
+    const root = bindingData?.roots[card.palace_id]
     const pool = questions.filter((question) => {
       if (question.palace_id !== card.palace_id) return false
       const nodes = bindingsByQuestion.get(question.id) ?? new Set<string>()
@@ -173,8 +324,7 @@ export function buildLiveTelemetry({
         || [...nodes].some((uid) => members.has(uid))
     })
 
-    if (pool.length === 0) continue
-
+    const hasQuestions = pool.length > 0
     const mainAnsweredList = pool.filter(
       (q) => states[q.id]?.resolved === true && typeof states[q.id]?.correct === 'boolean',
     )
@@ -198,12 +348,38 @@ export function buildLiveTelemetry({
 
     const baseRating = computeUnitBaseRating(mainAnswered, mainTotal, mainWrong, strict)
     const remediatedAllPassed = remTotal > 0 && remAnswered === remTotal && remWrong === 0
-
-    let phase: UnitLivePhase = 'untested'
-    let effectiveRating: QuizUnitRating | null = baseRating
-    let finalizedBy: 'direct' | 'remediated' | 'skipped' | null = null
-    let finalizedRound: number | null = null
     const disposition = unitDispositions?.[card.unit_id] ?? null
+
+    // Schedule truth from rating outbox + round encounters + round plan.
+    const saveEntry = ratingSaveEntries?.[card.id]
+    const planEntry = roundPlanCardsById?.[card.id]
+    const encounterEntry = roundEncounters?.[card.id]
+    const ackedRating = saveEntry != null
+      ? asValidRating(saveEntry.ackedRating)
+      : asValidRating(encounterEntry?.selectedRating ?? planEntry?.lastRating)
+
+    let syncState: UnitSyncState = 'unsynced'
+    if (saveEntry?.status === 'saving') {
+      syncState = 'saving'
+    } else if (saveEntry?.status === 'failed') {
+      syncState = 'failed'
+    } else if (ackedRating != null) {
+      syncState = 'synced'
+    }
+
+    const syncedRating = syncState === 'synced' ? ackedRating : null
+    const syncedByFlip =
+      syncedRating != null
+      && mainAnswered === 0
+      && remAnswered === 0
+      && disposition !== 'skipped_done'
+    const syncedSource: 'flip' | 'quiz' | null =
+      syncedRating == null ? null : syncedByFlip ? 'flip' : 'quiz'
+
+    let phase: UnitLivePhase = hasQuestions ? 'untested' : 'no_questions'
+    let effectiveRating: QuizUnitRating | null = baseRating
+    let finalizedBy: 'direct' | 'remediated' | 'skipped' | 'flip' | null = null
+    let finalizedRound: number | null = null
 
     if (disposition === 'skipped_done') {
       phase = 'final_passed'
@@ -214,11 +390,18 @@ export function buildLiveTelemetry({
       effectiveRating = 3
       finalizedBy = 'remediated'
       finalizedRound = latestRound
+    } else if (syncedRating === 3 || syncedRating === 4) {
+      phase = 'final_passed'
+      effectiveRating = 3
+      finalizedBy = syncedByFlip ? 'flip' : mainAnswered === mainTotal && mainTotal > 0 && mainWrong === 0 ? 'direct' : 'skipped'
     } else if (remTotal > 0 && (mainWrong > 0 || remWrong > 0)) {
       phase = remAnswered === remTotal && remWrong > 0 ? 'weak_pending' : 'remediating'
       effectiveRating = baseRating ?? 1
     } else if (mainWrong > 0) {
       phase = 'weak_pending'
+    } else if (syncedRating === 1 || syncedRating === 2) {
+      phase = 'weak_pending'
+      effectiveRating = syncedRating
     } else if (mainAnswered === mainTotal && mainTotal > 0) {
       phase = 'final_passed'
       effectiveRating = 3
@@ -228,6 +411,11 @@ export function buildLiveTelemetry({
       effectiveRating = null
     }
 
+    const needsSync =
+      effectiveRating != null
+      && !(syncState === 'synced' && syncedRating != null && (syncedRating === effectiveRating || (effectiveRating === 3 && syncedRating === 4)))
+      && syncState !== 'saving'
+
     const palaceTitle = palaceTitleMap.get(card.palace_id) || card.palace_title || `宫殿 ${card.palace_id}`
     const snapshot: UnitLiveSnapshot = {
       unitId: card.unit_id,
@@ -235,6 +423,7 @@ export function buildLiveTelemetry({
       palaceId: card.palace_id,
       palaceTitle,
       title: resolveUnitTitle(card),
+      hasQuestions,
       mainAnswered,
       mainTotal,
       mainWrong,
@@ -247,6 +436,13 @@ export function buildLiveTelemetry({
       finalizedBy,
       finalizedRound,
       disposition,
+      syncState,
+      syncedRating,
+      syncedSource,
+      ackedSchedule: saveEntry?.ackedSchedule ?? null,
+      canUndoSync: Boolean(syncState === 'synced' && saveEntry?.ackedOperationId),
+      syncError: saveEntry?.status === 'failed' ? (saveEntry.detail || '未保存') : null,
+      needsSync,
       questionIds: pool.map((q) => q.id),
       wrongQuestionIds: mainWrongList.map((q) => q.id),
     }
@@ -269,25 +465,54 @@ export function buildLiveTelemetry({
 
   const palaces: PalaceLiveSnapshot[] = []
   for (const [palaceId, palaceUnits] of byPalace.entries()) {
-    const finalizedCount = palaceUnits.filter((u) => u.phase === 'final_passed' || u.phase === 'weak_pending').length
     const rememberedCount = palaceUnits.filter((u) => u.phase === 'final_passed').length
     const remediatedCount = palaceUnits.filter((u) => u.finalizedBy === 'remediated').length
     const weakCount = palaceUnits.filter((u) => u.phase === 'weak_pending' || u.phase === 'remediating').length
+    const noQuestionCount = palaceUnits.filter((u) => u.phase === 'no_questions').length
+    const syncedPassedCount = palaceUnits.filter(
+      (u) => u.syncState === 'synced' && (u.syncedRating === 3 || u.syncedRating === 4),
+    ).length
+    const syncedCount = palaceUnits.filter((u) => u.syncState === 'synced' && u.syncedRating != null).length
+    const unsyncedReadyCount = palaceUnits.filter((u) => u.needsSync).length
+    const cleared = palaceUnits.length > 0 && rememberedCount === palaceUnits.length
+    const scheduleCleared = palaceUnits.length > 0 && syncedPassedCount === palaceUnits.length && cleared
+
     palaces.push({
       palaceId,
       title: palaceUnits[0]?.palaceTitle || `宫殿 ${palaceId}`,
       units: palaceUnits,
-      finalizedCount,
+      finalizedCount: rememberedCount,
       totalUnitCount: palaceUnits.length,
       rememberedCount,
       remediatedCount,
       weakCount,
-      cleared: palaceUnits.length > 0 && finalizedCount === palaceUnits.length && palaceUnits.every((u) => u.phase === 'final_passed' || u.phase === 'weak_pending'),
+      noQuestionCount,
+      syncedPassedCount,
+      syncedCount,
+      unsyncedReadyCount,
+      cleared,
+      scheduleCleared,
     })
   }
 
   const weakUnits = units.filter((u) => u.phase === 'weak_pending' || u.phase === 'remediating')
   const weakQuestionIds = [...new Set(weakUnits.flatMap((u) => u.wrongQuestionIds))]
+
+  const roundSummary: RoundTelemetrySummary = {
+    totalUnits: units.length,
+    totalPalaces: palaces.length,
+    clearedPalaces: palaces.filter((p) => p.cleared).length,
+    scheduleClearedPalaces: palaces.filter((p) => p.scheduleCleared).length,
+    syncedPassedUnits: units.filter((u) => u.syncState === 'synced' && (u.syncedRating === 3 || u.syncedRating === 4)).length,
+    syncedWeakUnits: units.filter((u) => u.syncState === 'synced' && (u.syncedRating === 1 || u.syncedRating === 2)).length,
+    syncedTotalUnits: units.filter((u) => u.syncState === 'synced' && u.syncedRating != null).length,
+    unsyncedReadyUnits: units.filter((u) => u.needsSync).length,
+    savingUnits: units.filter((u) => u.syncState === 'saving').length,
+    failedSyncUnits: units.filter((u) => u.syncState === 'failed').length,
+    weakUnits: weakUnits.length,
+    noQuestionUnits: units.filter((u) => u.phase === 'no_questions').length,
+    inProgressOrUntestedUnits: units.filter((u) => u.phase === 'untested' || u.phase === 'in_progress').length,
+  }
 
   return {
     units,
@@ -296,6 +521,7 @@ export function buildLiveTelemetry({
     unitByQuestionId,
     weakUnits,
     weakQuestionIds,
+    roundSummary,
   }
 }
 
@@ -329,7 +555,7 @@ export function diffTelemetryForCausalEvents(
           tone: 'flip',
           summary: `${nextUnit.title} · R${nextUnit.remediationRound} 通关 → 终评「记得」`,
         })
-      } else {
+      } else if (nextUnit.finalizedBy === 'direct') {
         events.push({
           id: mkId(nextUnit.unitId, 'unit_final_remembered'),
           timestamp: now,
@@ -418,8 +644,8 @@ export function diffTelemetryForCausalEvents(
         palaceId: nextPalace.palaceId,
         palaceTitle: nextPalace.title,
         kind: 'palace_cleared',
-        tone: nextPalace.weakCount === 0 ? 'final' : 'remediate',
-        summary: `「${nextPalace.title}」全部 ${nextPalace.totalUnitCount} 单元已终评（${nextPalace.rememberedCount} 记得${nextPalace.weakCount > 0 ? ` · ${nextPalace.weakCount} 待攻坚` : ''}）`,
+        tone: 'final',
+        summary: `「${nextPalace.title}」全部 ${nextPalace.totalUnitCount} 单元已通过`,
       })
     }
   }

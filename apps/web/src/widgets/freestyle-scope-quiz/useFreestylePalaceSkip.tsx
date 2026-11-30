@@ -70,7 +70,7 @@ export function useFreestylePalaceSkip({
       description={(
         <span className="block space-y-2">
           <span className="block">
-            将从本轮随心做题移除 {palaceQuestions.length} 题。只影响这一轮做题，不改复习单元和评分，之后可在「出题范围」里重置。
+            将从本轮刷题流移除 {palaceQuestions.length} 题。只影响这一轮做题，不改复习单元和评分，之后可在「出题范围」里重置。
           </span>
           <span className="block max-h-56 overflow-y-auto rounded-md border border-border/60 bg-muted/30 p-2 text-xs leading-5">
             {palaceQuestions.map((item) => (

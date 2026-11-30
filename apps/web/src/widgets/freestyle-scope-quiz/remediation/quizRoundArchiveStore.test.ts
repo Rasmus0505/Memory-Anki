@@ -9,7 +9,7 @@ import {
   markArchiveRoundAiRemediated,
   updateArchiveSnapshot,
 } from './quizRoundArchiveStore'
-import type { LiveQuizTelemetry } from './unitStatusModel'
+import { EMPTY_ROUND_SUMMARY, type LiveQuizTelemetry } from './unitStatusModel'
 
 function mkQuestion(id: number, stem: string): PalaceQuizQuestion {
   return {
@@ -54,13 +54,19 @@ function mkTelemetry(overrides: Partial<LiveQuizTelemetry> = {}): LiveQuizTeleme
         rememberedCount: 0,
         remediatedCount: 0,
         weakCount: 1,
+        noQuestionCount: 0,
+        syncedPassedCount: 0,
+        syncedCount: 0,
+        unsyncedReadyCount: 0,
         cleared: false,
+        scheduleCleared: false,
       },
     ],
     unitById: new Map(),
     unitByQuestionId: new Map(),
     weakUnits: [],
     weakQuestionIds: [],
+    roundSummary: EMPTY_ROUND_SUMMARY,
     ...overrides,
   }
 }

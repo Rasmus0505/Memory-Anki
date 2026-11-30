@@ -9,9 +9,11 @@ import {
   buildWrongQuestionsWithPalacesText,
   buildTieredRemediationPackText,
   resolveAttackBindings,
+  resolveAttackBindingSourceId,
   type PalaceExportSection,
 } from './exportWrongQuestionsText'
 import type { AttackPackConfig } from './attackPackConfig'
+import type { RemediationDiagnosisEntry } from './diagnosisMemory'
 import type {
   PriorRoundWrongRecord,
   RemediationPromptStrategy,
@@ -25,6 +27,7 @@ export interface TieredRemediationExportOptions {
   roundNumber: number
   unitDiagnoses?: readonly UnitDiagnosisContext[]
   priorRoundWrongs?: readonly PriorRoundWrongRecord[]
+  diagnosisEntries?: readonly RemediationDiagnosisEntry[]
   packConfig?: Partial<AttackPackConfig>
 }
 
@@ -94,6 +97,7 @@ export function useExportWrongQuestions() {
             roundNumber: remediationOptions?.roundNumber ?? 1,
             unitDiagnoses: remediationOptions?.unitDiagnoses,
             priorRoundWrongs: remediationOptions?.priorRoundWrongs,
+            diagnosisEntries: remediationOptions?.diagnosisEntries,
             questions: wrongQuestions,
             palaces: [],
             bindings: [],
@@ -102,7 +106,12 @@ export function useExportWrongQuestions() {
             packConfig: remediationOptions?.packConfig,
           })
         } else {
-          const responses = await Promise.all(wrongQuestions.filter((question) => question.id > 0).map((question) => listQuestionNodeBindingsApi(question.id)))
+          const bindingQueryIds = [...new Set(
+            wrongQuestions
+              .map((question) => resolveAttackBindingSourceId(question))
+              .filter((id): id is number => id != null && id > 0),
+          )]
+          const responses = await Promise.all(bindingQueryIds.map((id) => listQuestionNodeBindingsApi(id)))
           const bindings = responses.flatMap((response) => response.items)
           const palaceIds = [...new Set(wrongQuestions.flatMap((question) => (
             resolveAttackBindings(question, bindings, fallbackPalaceId).map((binding) => binding.palaceId)
@@ -116,6 +125,7 @@ export function useExportWrongQuestions() {
             roundNumber: remediationOptions?.roundNumber ?? 1,
             unitDiagnoses: remediationOptions?.unitDiagnoses,
             priorRoundWrongs: remediationOptions?.priorRoundWrongs,
+            diagnosisEntries: remediationOptions?.diagnosisEntries,
             questions: wrongQuestions,
             palaces,
             bindings,

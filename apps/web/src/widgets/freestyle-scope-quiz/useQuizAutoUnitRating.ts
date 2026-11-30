@@ -240,7 +240,7 @@ export function useQuizAutoUnitRating({
           toast.success(`已自动同步 ${pending.length} 个单元评分`, { id: 'freestyle-quiz-auto-rating' })
         }
       })
-      .catch(() => {
+      .catch((error: unknown) => {
         if (roundIdRef.current !== capturedRoundId) return
         for (const row of pending) {
           if (inFlightByCardRef.current.get(row.cardId) === row.rating) {
@@ -248,7 +248,8 @@ export function useQuizAutoUnitRating({
           }
           failedByCardRef.current.set(row.cardId, failureSignature(row))
         }
-        toast.error('自动评分未保存，可点「同步评分到单元」重试', {
+        const detail = error instanceof Error && error.message.trim() ? `（${error.message.trim()}）` : ''
+        toast.error(`自动评分未保存${detail}，可点右侧「写入排期」重试`, {
           id: 'freestyle-quiz-auto-rating-error',
         })
       })

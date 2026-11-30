@@ -6,7 +6,6 @@ import {
   useState,
   type MutableRefObject,
 } from 'react'
-import type { useAiRunConfigDialog } from '@/modules/settings/public'
 import { createFreestyleQuestionAttemptApi } from '@/modules/practice/ui/freestyle/api'
 import { buildAttemptHistoryPayload } from '@/modules/practice/ui/freestyle/model/freestyle-attempts'
 import { isQuizCard } from '@/modules/practice/ui/freestyle/model/freestyle-cards'
@@ -35,13 +34,10 @@ import {
 } from '@/shared/feedback/reviewFeedbackSettings'
 import { toast } from '@/shared/feedback/toast'
 
-type PromptForAiOptions = ReturnType<typeof useAiRunConfigDialog>['promptForAiOptions']
-
 export function useFreestyleQuizFlow({
   mode,
   queueRef,
   reducedMotion,
-  promptForAiOptions,
   updateFeedQuestion,
   getDurationMs,
   /**
@@ -54,7 +50,6 @@ export function useFreestyleQuizFlow({
   mode: FreestyleMode
   queueRef: MutableRefObject<FreestyleCard[]>
   reducedMotion: boolean
-  promptForAiOptions: PromptForAiOptions
   updateFeedQuestion: (question: FreestyleQuizCard['question']) => void
   getDurationMs?: (questionId: number) => number | null
   freshAttemptStates?: boolean
@@ -209,7 +204,6 @@ export function useFreestyleQuizFlow({
       updateQuestionState,
       applyUpdatedQuestion: updateFeedQuestion,
     },
-    promptForAiOptions,
     shortAnswerEntrypointKey: 'freestyle-short-answer-feedback',
     resultFeedbackMode: 'external',
     emitFeedback: dispatchGlobalFeedback,
@@ -293,7 +287,7 @@ export function useFreestyleQuizFlow({
             if (item?.question) updateFeedQuestion(item.question)
           })
           .catch((error) => {
-            toast.error(error instanceof Error ? error.message : '随心做题记录保存失败。')
+            toast.error(error instanceof Error ? error.message : '刷题流记录保存失败。')
           })
       }
       // Answers already sounded at the tap (see updateQuestionState). Only a

@@ -38,6 +38,8 @@ export function QuizQuestionAnswerSurface({
   before,
   after,
   captureShortcuts = true,
+  hideModeToggle = false,
+  minimalFeedback = false,
   className,
 }: {
   question: QuizQuestion
@@ -54,6 +56,8 @@ export function QuizQuestionAnswerSurface({
   before?: ReactNode
   after?: ReactNode
   captureShortcuts?: boolean
+  hideModeToggle?: boolean
+  minimalFeedback?: boolean
   className?: string
 }) {
   return (
@@ -70,6 +74,8 @@ export function QuizQuestionAnswerSurface({
             state={state}
             compact={compact}
             captureShortcuts={captureShortcuts}
+            hideModeToggle={hideModeToggle}
+            minimalFeedback={minimalFeedback}
             onStateChange={onStateChange}
             onChoiceResolve={onChoiceResolve}
             onShortAnswerSubmit={onShortAnswerSubmit}

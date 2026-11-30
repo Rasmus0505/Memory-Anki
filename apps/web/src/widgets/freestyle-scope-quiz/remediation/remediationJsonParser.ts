@@ -5,6 +5,10 @@ import type {
   PalaceQuizQuestion,
   PalaceQuizQuestionDraft,
 } from '@/shared/api/contracts'
+import {
+  parseDiagnosisEntryRecord,
+  type RemediationDiagnosisEntry,
+} from '@/widgets/quiz-wrong-export/diagnosisMemory'
 import type { RemediationPromptStrategy } from '@/widgets/quiz-wrong-export/remediationPrompts'
 import type { QuizUnitBindingData } from '../quizUnitBindingData'
 
@@ -12,6 +16,7 @@ export interface RemediationQuestionMeta {
   round: number
   tier: string
   derivedFromQuestionId: number | null
+  rootSourceId?: number | null
   targetNodeId: string
   unitId: string
   cardId: string
@@ -19,6 +24,8 @@ export interface RemediationQuestionMeta {
   trapNote: string
   promptStrategy: RemediationPromptStrategy
   savedQuestionId: number | null
+  coveredNodes?: string[]
+  isPreview?: boolean
 }
 
 export interface RemediationQuestionItem extends PalaceQuizQuestion {
@@ -32,22 +39,51 @@ export interface RemediationParseError {
 
 export interface RemediationParseResult {
   items: RemediationQuestionItem[]
+  diagnoses: RemediationDiagnosisEntry[]
   errors: RemediationParseError[]
   rawArrayCount: number
+  envelopeDetected?: boolean
 }
 
 let lastTemporaryId = 0
 
-function extractJsonArrayCandidate(rawText: string): string {
+function tryParseJson(candidate: string): { ok: true; value: unknown } | { ok: false } {
+  try {
+    return { ok: true, value: JSON.parse(candidate) }
+  } catch {
+    return { ok: false }
+  }
+}
+
+function extractParsedJsonRoot(rawText: string): unknown | null {
   const trimmed = rawText.trim()
+  if (!trimmed) return null
   const fenced = trimmed.match(/```(?:json)?\s*([\s\S]*?)```/i)
   const body = fenced?.[1]?.trim() || trimmed
-  const start = body.indexOf('[')
-  const end = body.lastIndexOf(']')
-  if (start >= 0 && end > start) {
-    return body.slice(start, end + 1)
+
+  const direct = tryParseJson(body)
+  if (direct.ok) return direct.value
+
+  const firstObj = body.indexOf('{')
+  const lastObj = body.lastIndexOf('}')
+  const firstArr = body.indexOf('[')
+  const lastArr = body.lastIndexOf(']')
+
+  const candidates: string[] = []
+  const preferObject = firstObj >= 0 && lastObj > firstObj && (firstArr < 0 || firstObj < firstArr)
+  if (preferObject) {
+    candidates.push(body.slice(firstObj, lastObj + 1))
+    if (firstArr >= 0 && lastArr > firstArr) candidates.push(body.slice(firstArr, lastArr + 1))
+  } else {
+    if (firstArr >= 0 && lastArr > firstArr) candidates.push(body.slice(firstArr, lastArr + 1))
+    if (firstObj >= 0 && lastObj > firstObj) candidates.push(body.slice(firstObj, lastObj + 1))
   }
-  return body
+
+  for (const candidate of candidates) {
+    const attempt = tryParseJson(candidate)
+    if (attempt.ok) return attempt.value
+  }
+  return null
 }
 
 function normalizeOptions(rawOptions: unknown): PalaceQuizOption[] {
@@ -81,23 +117,40 @@ function normalizeAnswerList(rawAnswer: unknown): string[] {
   return []
 }
 
+function resolveCardTitle(card: Extract<FreestyleCard, { type: 'mindmap_branch' }>): string {
+  return (
+    card.context_path.find((node) => node.uid === card.anchor_uid)?.text
+    || card.context_path.at(-1)?.text
+    || card.palace_title
+    || ''
+  )
+}
+
+function normalizeUnitLookup(value: string): string {
+  return value.replace(/\s+/g, '').toLowerCase()
+}
+
 function resolveUnitAndPalace({
   rawPalaceId,
+  rawUnitHint,
   targetNodeId,
   derivedFromQuestionId,
   cards,
   bindingData,
   mainQuestions,
   fallbackPalaceId,
+  fallbackUnitId,
 }: {
   rawPalaceId: number | null
+  rawUnitHint?: string
   targetNodeId: string
   derivedFromQuestionId: number | null
   cards: readonly FreestyleCard[]
   bindingData: QuizUnitBindingData | null
   mainQuestions: readonly PalaceQuizQuestion[]
   fallbackPalaceId: number | null
-}): { palaceId: number; unitId: string; cardId: string; resolvedNodeId: string } {
+  fallbackUnitId?: string | null
+}): { palaceId: number; unitId: string; cardId: string; resolvedNodeId: string; rootSourceId: number | null } {
   const branchCards = cards.filter(
     (c): c is Extract<FreestyleCard, { type: 'mindmap_branch' }> => c.type === 'mindmap_branch' && Boolean(c.unit_id),
   )
@@ -105,7 +158,13 @@ function resolveUnitAndPalace({
   const origin = mainQuestions.find((q) => q.id === derivedFromQuestionId) as RemediationQuestionItem | undefined
   if (origin?.remediationMeta) {
     const meta = origin.remediationMeta
-    return { palaceId: meta.palaceId, unitId: meta.unitId, cardId: meta.cardId, resolvedNodeId: meta.targetNodeId }
+    return {
+      palaceId: meta.palaceId,
+      unitId: meta.unitId,
+      cardId: meta.cardId,
+      resolvedNodeId: meta.targetNodeId,
+      rootSourceId: meta.rootSourceId ?? meta.derivedFromQuestionId ?? origin.id,
+    }
   }
   let nodeId = targetNodeId
   let palaceId = rawPalaceId ?? 0
@@ -122,16 +181,34 @@ function resolveUnitAndPalace({
     }
   }
 
-  if (!palaceId) {
-    palaceId = fallbackPalaceId ?? branchCards[0]?.palace_id ?? 0
+  let matchedCard: Extract<FreestyleCard, { type: 'mindmap_branch' }> | undefined
+  if (rawUnitHint) {
+    const key = normalizeUnitLookup(rawUnitHint)
+    matchedCard = branchCards.find((c) => {
+      if (palaceId && c.palace_id !== palaceId) return false
+      return c.unit_id === rawUnitHint || normalizeUnitLookup(resolveCardTitle(c)) === key
+    }) ?? branchCards.find((c) => {
+      if (palaceId && c.palace_id !== palaceId) return false
+      const title = normalizeUnitLookup(resolveCardTitle(c))
+      return Boolean(title) && (title.includes(key) || key.includes(title))
+    })
   }
 
-  let matchedCard = branchCards.find((c) => {
-    if (palaceId && c.palace_id !== palaceId) return false
-    const members = bindingData?.members[c.unit_id] ?? c.node_uids
-    return Boolean(nodeId) && members.includes(nodeId)
-  })
+  if (!palaceId) {
+    palaceId = matchedCard?.palace_id ?? fallbackPalaceId ?? branchCards[0]?.palace_id ?? 0
+  }
 
+  if (!matchedCard) {
+    matchedCard = branchCards.find((c) => {
+      if (palaceId && c.palace_id !== palaceId) return false
+      const members = bindingData?.members[c.unit_id] ?? c.node_uids
+      return Boolean(nodeId) && members.includes(nodeId)
+    })
+  }
+
+  if (!matchedCard && fallbackUnitId) {
+    matchedCard = branchCards.find((c) => c.unit_id === fallbackUnitId)
+  }
   if (!matchedCard && palaceId) {
     matchedCard = branchCards.find((c) => c.palace_id === palaceId)
   }
@@ -144,9 +221,10 @@ function resolveUnitAndPalace({
 
   return {
     palaceId,
-    unitId: matchedCard?.unit_id ?? `palace:${palaceId || 'unknown'}`,
+    unitId: matchedCard?.unit_id ?? fallbackUnitId ?? `palace:${palaceId || 'unknown'}`,
     cardId: matchedCard?.id ?? '',
     resolvedNodeId: nodeId,
+    rootSourceId: derivedFromQuestionId,
   }
 }
 
@@ -233,27 +311,65 @@ export function parseExternalAiRemediationJson(
     bindingData: QuizUnitBindingData | null
     mainQuestions: readonly PalaceQuizQuestion[]
     fallbackPalaceId: number | null
+    fallbackUnitId?: string | null
+    isPreview?: boolean
     nextTempId?: () => number
   },
 ): RemediationParseResult {
-  const candidate = extractJsonArrayCandidate(rawText)
-  let parsed: unknown
-  try {
-    parsed = JSON.parse(candidate)
-  } catch {
+  const root = extractParsedJsonRoot(rawText)
+  if (root == null) {
     return {
       items: [],
-      errors: [{ index: 0, message: '无法解析 JSON 数组，请确认外部 AI 输出包含完整的 [...] 数组。' }],
+      diagnoses: [],
+      errors: [{ index: 0, message: '无法解析 JSON，请确认 AI 输出包含完整的 {"d":[...],"q":[...]} 对象或 [...] 数组。' }],
       rawArrayCount: 0,
+      envelopeDetected: false,
     }
   }
 
-  if (!Array.isArray(parsed)) {
+  let rawQuestionList: unknown = null
+  let rawDiagnosisList: unknown = null
+  let envelopeDetected = false
+
+  if (Array.isArray(root)) {
+    rawQuestionList = root
+  } else if (typeof root === 'object') {
+    const rec = root as Record<string, unknown>
+    rawQuestionList = rec.q ?? rec.questions ?? rec.items ?? null
+    rawDiagnosisList = rec.d ?? rec.diagnosis ?? rec.diagnoses ?? rec.summary ?? null
+    envelopeDetected = rawQuestionList != null
+  }
+
+  if (!Array.isArray(rawQuestionList)) {
     return {
       items: [],
-      errors: [{ index: 0, message: '根节点必须是 JSON 数组 [...] 。' }],
+      diagnoses: [],
+      errors: [{ index: 0, message: '根节点必须是 {"d":[...],"q":[...]} 对象或题目数组 [...] 。' }],
       rawArrayCount: 0,
+      envelopeDetected,
     }
+  }
+
+  const branchCards = context.cards.filter(
+    (c): c is Extract<FreestyleCard, { type: 'mindmap_branch' }> => c.type === 'mindmap_branch' && Boolean(c.unit_id),
+  )
+
+  const diagnoses: RemediationDiagnosisEntry[] = []
+  if (Array.isArray(rawDiagnosisList)) {
+    rawDiagnosisList.forEach((rawDiag, idx) => {
+      const parsedEntry = parseDiagnosisEntryRecord(rawDiag, context.roundNumber, idx)
+      if (!parsedEntry) return
+      const key = normalizeUnitLookup(parsedEntry.unitTitle)
+      const matched = branchCards.find((c) => {
+        const title = normalizeUnitLookup(resolveCardTitle(c))
+        return c.unit_id === parsedEntry.unitId || (Boolean(title) && (title === key || title.includes(key) || key.includes(title)))
+      })
+      diagnoses.push({
+        ...parsedEntry,
+        unitId: parsedEntry.unitId ?? matched?.unit_id ?? null,
+        palaceId: parsedEntry.palaceId ?? matched?.palace_id ?? context.fallbackPalaceId,
+      })
+    })
   }
 
   let localTempId = Math.min(-Date.now(), ...context.mainQuestions.map((q) => q.id).filter((id) => id < 0))
@@ -267,7 +383,7 @@ export function parseExternalAiRemediationJson(
   const errors: RemediationParseError[] = []
   const nowIso = new Date().toISOString()
 
-  parsed.forEach((rawItem, idx) => {
+  rawQuestionList.forEach((rawItem, idx) => {
     if (!rawItem || typeof rawItem !== 'object') {
       errors.push({ index: idx + 1, message: `第 ${idx + 1} 项不是合法对象。` })
       return
@@ -475,18 +591,25 @@ export function parseExternalAiRemediationJson(
     const rawDerived = Number(obj.src ?? obj.derived_from_question_id)
     const derivedFromQuestionId = Number.isInteger(rawDerived) && rawDerived !== 0 ? rawDerived : null
     const targetNodeId = String(obj.target_node_id ?? '').trim()
+    const rawUnitHint = String(obj.u ?? obj.unit ?? obj.unit_id ?? '').trim()
+    const rawCovered = obj.cov ?? obj.covered_nodes
+    const coveredNodes = Array.isArray(rawCovered)
+      ? rawCovered.map((entry) => String(entry ?? '').trim()).filter(Boolean)
+      : undefined
 
-    const { palaceId, unitId, cardId, resolvedNodeId } = resolveUnitAndPalace({
+    const { palaceId, unitId, cardId, resolvedNodeId, rootSourceId } = resolveUnitAndPalace({
       rawPalaceId,
+      rawUnitHint: rawUnitHint || undefined,
       targetNodeId,
       derivedFromQuestionId,
       cards: context.cards,
       bindingData: context.bindingData,
       mainQuestions: context.mainQuestions,
       fallbackPalaceId: context.fallbackPalaceId,
+      fallbackUnitId: context.fallbackUnitId,
     })
 
-    const rawTier = String(obj.tier ?? obj.remediation_tier ?? 'L2_discriminate').trim() || 'L2_discriminate'
+    const rawTier = String(obj.tier ?? obj.remediation_tier ?? (context.isPreview ? 'L1_anchor' : 'L2_discriminate')).trim() || 'L2_discriminate'
     const tier = TIER_ALIAS[rawTier.toUpperCase()] ?? rawTier
     const trapNote = String(obj.trap ?? obj.trap_note ?? '').trim()
     const analysis = String(obj.exp ?? obj.explanation ?? obj.analysis ?? '').trim()
@@ -514,7 +637,7 @@ export function parseExternalAiRemediationJson(
         extra_prompt: '',
         ai_call_log_id: null,
         generated_at: nowIso,
-        generation_mode: 'external_ai_clipboard_import',
+        generation_mode: context.isPreview ? 'external_ai_preview_import' : 'external_ai_clipboard_import',
         remediation_tier: tier,
         remediation_round: round,
         derived_from_question_id: derivedFromQuestionId,
@@ -527,6 +650,7 @@ export function parseExternalAiRemediationJson(
         round,
         tier,
         derivedFromQuestionId,
+        rootSourceId,
         targetNodeId: resolvedNodeId,
         unitId,
         cardId,
@@ -534,18 +658,28 @@ export function parseExternalAiRemediationJson(
         trapNote,
         promptStrategy: context.promptStrategy,
         savedQuestionId: null,
+        coveredNodes,
+        isPreview: context.isPreview,
       },
     })
   })
 
   return {
     items,
+    diagnoses,
     errors,
-    rawArrayCount: parsed.length,
+    rawArrayCount: rawQuestionList.length,
+    envelopeDetected,
   }
 }
 
 export function toCollectableDraft(item: RemediationQuestionItem): PalaceQuizQuestionDraft {
+  const persistedDerivedId =
+    item.remediationMeta.rootSourceId && item.remediationMeta.rootSourceId > 0
+      ? item.remediationMeta.rootSourceId
+      : item.remediationMeta.derivedFromQuestionId && item.remediationMeta.derivedFromQuestionId > 0
+        ? item.remediationMeta.derivedFromQuestionId
+        : null
   return {
     question_type: item.question_type,
     stem: item.stem,
@@ -555,6 +689,7 @@ export function toCollectableDraft(item: RemediationQuestionItem): PalaceQuizQue
     source_meta: {
       ...item.source_meta,
       source_kind: EXTERNAL_AI_REMEDIATION_SOURCE_KIND,
+      derived_from_question_id: persistedDerivedId,
     },
   }
 }

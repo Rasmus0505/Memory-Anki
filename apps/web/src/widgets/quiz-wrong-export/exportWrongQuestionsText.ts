@@ -1,6 +1,7 @@
 import { buildQuizQuestionCopyBlock, type QuizRuntimeState } from '@/modules/quiz/public'
 import { formatQuizAnswerInfo } from './quizAnswerCopyText'
 import type { AttackPackConfig } from './attackPackConfig'
+import type { RemediationDiagnosisEntry } from './diagnosisMemory'
 import {
   buildRemediationPromptHeader,
   type PriorRoundWrongRecord,
@@ -33,9 +34,42 @@ export interface AttackPalaceSection {
   questions?: readonly PalaceQuizQuestion[]
 }
 
+type RemediationMetaHint = {
+  rootSourceId?: number | null
+  derivedFromQuestionId?: number | null
+  targetNodeId?: string | null
+  palaceId?: number | null
+}
+
+function getRemediationMetaHint(question: PalaceQuizQuestion): RemediationMetaHint | undefined {
+  return (question as PalaceQuizQuestion & { remediationMeta?: RemediationMetaHint }).remediationMeta
+}
+
+export function resolveAttackBindingSourceId(question: PalaceQuizQuestion): number | null {
+  if (question.id > 0) return question.id
+  const meta = getRemediationMetaHint(question)
+  if (meta?.rootSourceId && meta.rootSourceId > 0) return meta.rootSourceId
+  if (meta?.derivedFromQuestionId && meta.derivedFromQuestionId > 0) return meta.derivedFromQuestionId
+  const sourceDerived = question.source_meta?.derived_from_question_id
+  if (typeof sourceDerived === 'number' && sourceDerived > 0) return sourceDerived
+  return null
+}
+
 export function resolveAttackBindings(question: PalaceQuizQuestion, bindings: readonly QuizNodeBindingEdge[], fallbackPalaceId?: number | null) {
-  const matched = bindings.filter((binding) => binding.question_id === question.id)
-  if (!matched.length) throw new Error(`题目 ${question.id} 缺少真实节点绑定，未复制。`)
+  const sourceId = resolveAttackBindingSourceId(question)
+  const matched = bindings.filter(
+    (binding) => binding.question_id === question.id || (sourceId != null && binding.question_id === sourceId),
+  )
+  if (!matched.length) {
+    if (question.id < 0) {
+      const meta = getRemediationMetaHint(question)
+      const palaceId = meta?.palaceId ?? question.palace_id ?? fallbackPalaceId
+      if (Number.isInteger(palaceId) && palaceId! > 0) {
+        return [{ palaceId: palaceId as number, nodeId: (meta?.targetNodeId || 'root').trim() || 'root' }]
+      }
+    }
+    throw new Error(`题目 ${question.id} 缺少真实节点绑定，未复制。`)
+  }
   return matched.map((binding) => {
     const palaceId = binding.target_palace_id ?? binding.palace_id ?? question.palace_id ?? fallbackPalaceId
     if (!Number.isInteger(palaceId) || palaceId! <= 0) throw new Error(`题目 ${question.id} 无法确定绑定宫殿，未复制。`)
@@ -49,6 +83,7 @@ export function buildTieredRemediationPackText({
   roundNumber,
   unitDiagnoses = [],
   priorRoundWrongs = [],
+  diagnosisEntries = [],
   questions,
   palaces,
   bindings,
@@ -60,6 +95,7 @@ export function buildTieredRemediationPackText({
   roundNumber: number
   unitDiagnoses?: readonly UnitDiagnosisContext[]
   priorRoundWrongs?: readonly PriorRoundWrongRecord[]
+  diagnosisEntries?: readonly RemediationDiagnosisEntry[]
   questions: readonly PalaceQuizQuestion[]
   palaces: readonly AttackPalaceSection[]
   bindings: readonly QuizNodeBindingEdge[]
@@ -96,6 +132,9 @@ export function buildTieredRemediationPackText({
       boundNodes = resolveAttackBindings(question, bindings, fallbackPalaceId).map(({ palaceId, nodeId }) => {
         const nodeNames = nodes.get(palaceId)
         if (!nodeNames?.has(nodeId)) {
+          if (question.id < 0) {
+            return { palace_id: palaceId, node_id: nodeId, node_name: '导图节点' }
+          }
           throw new Error(`题目 ${question.id} 的绑定节点 ${nodeId} 不在宫殿 ${palaceId} 的完整导图中，未复制。`)
         }
         return { palace_id: palaceId, node_id: nodeId, node_name: nodeNames.get(nodeId) || '导图节点' }
@@ -140,6 +179,7 @@ export function buildTieredRemediationPackText({
     roundNumber,
     unitDiagnoses,
     priorRoundWrongs,
+    diagnosisEntries,
     packConfig,
   })
   return [

@@ -2,7 +2,7 @@ import { getPalaceEditorApi } from '@/modules/content/public'
 import { getPalaceQuizQuestionsApi, listQuestionNodeBindingsApi, type QuizRuntimeState } from '@/modules/quiz/public'
 import type { PalaceQuizQuestion } from '@/shared/api/contracts'
 import { buildMindMapOutlineText } from '@/shared/lib/mindMapOutlineText'
-import { buildTieredRemediationPackText, resolveAttackBindings } from '@/widgets/quiz-wrong-export/exportWrongQuestionsText'
+import { buildTieredRemediationPackText, resolveAttackBindings, resolveAttackBindingSourceId } from '@/widgets/quiz-wrong-export/exportWrongQuestionsText'
 import type { TieredRemediationExportOptions } from '@/widgets/quiz-wrong-export/useExportWrongQuestions'
 
 export async function buildAttackPackText(
@@ -12,9 +12,16 @@ export async function buildAttackPackText(
   options: TieredRemediationExportOptions,
 ): Promise<string> {
   const scope = options.packConfig?.materialScope ?? 'wrong_with_mindmap'
-  const bindings = scope === 'wrong_only' ? [] : (await Promise.all(
-    questions.filter((q) => q.id > 0).map((q) => listQuestionNodeBindingsApi(q.id)),
-  )).flatMap((r) => r.items)
+  const bindingQueryIds = scope === 'wrong_only'
+    ? []
+    : [...new Set(
+        questions
+          .map((q) => resolveAttackBindingSourceId(q))
+          .filter((id): id is number => id != null && id > 0),
+      )]
+  const bindings = scope === 'wrong_only'
+    ? []
+    : (await Promise.all(bindingQueryIds.map((id) => listQuestionNodeBindingsApi(id)))).flatMap((r) => r.items)
   const palaceIds = scope === 'wrong_only' ? [] : [...new Set(questions.flatMap((q) =>
     resolveAttackBindings(q, bindings, fallbackPalaceId).map((b) => b.palaceId),
   ))]

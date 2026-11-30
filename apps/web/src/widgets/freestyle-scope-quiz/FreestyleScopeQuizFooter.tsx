@@ -1,4 +1,4 @@
-import { Check, ChevronLeft, ChevronRight } from 'lucide-react'
+import { BookOpen, Check, ChevronLeft, ChevronRight } from 'lucide-react'
 import type { QuizRuntimeState } from '@/modules/quiz/public'
 import { Button } from '@/shared/components/ui/button'
 
@@ -9,6 +9,7 @@ export function FreestyleScopeQuizFooter({
   currentState,
   scopeLabel,
   navigationLocked = false,
+  onPreviewCurrentUnit,
   goToIndex,
   onFinish,
 }: {
@@ -19,6 +20,7 @@ export function FreestyleScopeQuizFooter({
   scopeLabel: string
   /** The inline question editor is open; paging would discard its draft. */
   navigationLocked?: boolean
+  onPreviewCurrentUnit?: () => void
   goToIndex: (nextIndex: number) => void
   onFinish: () => void
 }) {
@@ -30,17 +32,28 @@ export function FreestyleScopeQuizFooter({
     // the footer keeps a plain padding — counting the safe area twice used to
     // stack a second blank band under the buttons and squeeze the answers.
     <div className="flex shrink-0 items-center justify-between gap-2 border-t px-4 py-3">
-      <span className="min-w-0 flex-1 truncate text-xs tabular-nums text-muted-foreground">
-        {questionCount > 1
-          ? `已答 ${answeredCount} / ${questionCount} · ${scopeLabel}`
-          : currentState.resolved
-            ? '已作答'
-            : '待作答'}
-      </span>
-      <div className="flex shrink-0 items-center gap-1.5">
-        {currentState.resolved && index < questionCount - 1 && !navigationLocked ? (
-          <span className="hidden shrink-0 text-xs text-muted-foreground sm:inline">Enter / 空格 下一题</span>
+      <div className="flex min-w-0 flex-1 items-center gap-2">
+        <span className="min-w-0 truncate text-xs tabular-nums text-muted-foreground">
+          {questionCount > 1
+            ? `已答 ${answeredCount} / ${questionCount} · ${scopeLabel}`
+            : currentState.resolved
+              ? '已作答'
+              : '待作答'}
+        </span>
+        {onPreviewCurrentUnit && !navigationLocked ? (
+          <Button
+            type="button"
+            size="sm"
+            variant="ghost"
+            className="h-7 shrink-0 gap-1 px-2 text-xs text-preview-accent hover:bg-preview-accent-soft hover:text-preview-accent"
+            onClick={onPreviewCurrentUnit}
+          >
+            <BookOpen className="size-3.5" />
+            先预习本节
+          </Button>
         ) : null}
+      </div>
+      <div className="flex shrink-0 items-center gap-1.5">
         {questionCount > 1 ? (
           <>
             <Button

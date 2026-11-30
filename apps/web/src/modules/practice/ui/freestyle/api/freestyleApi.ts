@@ -15,6 +15,8 @@ import type {
   FreestyleOverlayQuizSkipPalacesRequest,
   FreestyleRoundActionRequest,
   FreestyleRoundActiveRequest,
+  FreestyleRoundBatchRatingRequest,
+  FreestyleRoundBatchRatingResponse,
   FreestyleRoundRatingRequest,
   ActiveFreestyleOverlayWrongQuestionsResponse,
   FreestyleRoundQuestionRatingsResponse,
@@ -72,7 +74,7 @@ export function createFreestyleQuestionAttemptApi(data: CreateFreestyleQuizAttem
     body: JSON.stringify(data),
     persistence: {
       resourceKey: `freestyle:question-attempt:${data.question_id}:${Date.now()}`,
-      description: '保存随心做题记录',
+      description: '保存刷题流记录',
       replayMode: 'manual',
     },
   })
@@ -217,7 +219,7 @@ export function progressFreestyleOverlayQuizApi(
       body: JSON.stringify(payload),
       persistence: {
         resourceKey: `freestyle-overlay-quiz-progress:${payload.operation_id}`,
-        description: '保存随心做题进度',
+        description: '保存刷题流进度',
         replayMode: 'auto',
       },
     },
@@ -284,6 +286,33 @@ export function rateFreestyleRoundUnitApi(
     },
   ).then((response) => {
     emitAppEvent(APP_EVENT_NAMES.unitRated, { unitId: payload.unit_id, rating: payload.rating })
+    return response
+  })
+}
+
+export function rateFreestyleRoundUnitsBatchApi(
+  roundId: string,
+  payload: FreestyleRoundBatchRatingRequest,
+) {
+  const byCard = new Map(payload.items.map((item) => [item.card_id, item]))
+  return retryWhileBusy(() =>
+    request<FreestyleRoundBatchRatingResponse>(
+      `/freestyle/rounds/${encodeURIComponent(roundId)}/ratings/batch`,
+      {
+        method: 'POST',
+        body: JSON.stringify(payload),
+        persistence: false,
+        timeoutMs: 15_000,
+      },
+    ),
+  ).then((response) => {
+    for (const result of response.results ?? []) {
+      if (result.status !== 'saved') continue
+      const sent = byCard.get(result.card_id)
+      if (sent) {
+        emitAppEvent(APP_EVENT_NAMES.unitRated, { unitId: sent.unit_id, rating: sent.rating })
+      }
+    }
     return response
   })
 }
@@ -390,6 +419,7 @@ export function saveFreestyleRemediationSessionApi(
       body: JSON.stringify({ payload }),
       persistence: {
         resourceKey: `freestyle-remediation:${roundId}`,
+        coalesceKey: `freestyle-remediation:${roundId}`,
         description: '同步 AI 攻坚进度',
         replayMode: 'auto',
       },

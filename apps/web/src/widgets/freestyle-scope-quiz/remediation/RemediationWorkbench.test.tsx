@@ -34,4 +34,22 @@ describe('automatic workbench controls', () => {
     fireEvent.click(screen.getByText('开始补漏（1 题）'))
     expect(handlers.onImportItems).toHaveBeenCalledTimes(1)
   })
+
+  it('shows active AI model link and routes to AI settings without local model controls', () => {
+    const onOpenAiSettings = vi.fn()
+    const handlers = props()
+    render(
+      <RemediationWorkbench
+        {...handlers}
+        automatic={{ phase: 'idle', completed: 0, total: 0, items: [], skipped: 0, error: null }}
+        automaticModelLabel="Gemini 2.5 Pro · 思考 高"
+        onOpenAiSettings={onOpenAiSettings}
+      />,
+    )
+    fireEvent.click(screen.getByText('自动生成'))
+    expect(screen.queryByRole('button', { name: '选择模型' })).toBeNull()
+    expect(screen.queryByLabelText('思考强度')).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Gemini 2.5 Pro · 思考 高' }))
+    expect(onOpenAiSettings).toHaveBeenCalledTimes(1)
+  })
 })
