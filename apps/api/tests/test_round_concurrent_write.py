@@ -303,14 +303,14 @@ def test_every_round_write_path_commits_through_one_boundary():
     ``round_overlay_service`` is a *separate* write path from
     ``round_state_service``. The first fix only converted the latter, so the same
     ``StaleDataError`` still reached the learner through 做题 progress as
-    「保存随心做题进度 ... HTTP 状态：500」. A direct ``session.commit()`` in
+    「保存刷题流进度 ... HTTP 状态：500」. A direct ``session.commit()`` in
     either module re-opens that hole.
     """
     import pathlib
 
     root = pathlib.Path(__file__).resolve().parents[1] / "src" / "memory_anki"
     practice = root / "modules" / "practice" / "application"
-    for name in ("round_state_service.py", "round_overlay_service.py"):
+    for name in ("round_state_service.py", "round_overlay_service.py", "round_rating_service.py"):
         source = (practice / name).read_text(encoding="utf-8")
         assert "session.commit()" not in source, (
             f"{name} must commit through round_commit.commit_operation; a direct "

@@ -796,6 +796,7 @@ def _encounter_payload(
     *,
     horizon: SprintHorizon | None = None,
     live_state: ReviewUnitState | None = None,
+    include_effects: bool = True,
 ) -> dict[str, Any]:
     snapshot = json.loads(encounter.baseline_state_json)
     if live_state is not None and encounter.selected_rating is None:
@@ -825,10 +826,14 @@ def _encounter_payload(
         "closed_at": to_api_datetime(encounter.closed_at),
         # Same fuzz key as the commit path (unit id), so the previewed due date is
         # the one actually booked instead of an unfuzzed approximation.
-        "rating_effects": _rating_effects(
-            snapshot,
-            fuzz_key=encounter.unit_id,
-            horizon=horizon,
+        "rating_effects": (
+            _rating_effects(
+                snapshot,
+                fuzz_key=encounter.unit_id,
+                horizon=horizon,
+            )
+            if include_effects
+            else []
         ),
     }
 
@@ -1596,6 +1601,9 @@ def _rate_open_encounter(
     rating: int,
     batch_id: str | None = None,
     baseline_from: ReviewUnitEncounter | None = None,
+    include_effects: bool = True,
+    skip_later_attempt_check: bool = False,
+    horizon_override: SprintHorizon | None = None,
 ) -> dict[str, Any]:
     """Apply a rating without committing.
 
@@ -1609,7 +1617,8 @@ def _rate_open_encounter(
         if amend_source is None:
             raise ValueError("rating correction source not found")
         source = amend_source
-    _assert_no_later_attempt(session, source)
+    if not skip_later_attempt_check:
+        _assert_no_later_attempt(session, source)
     own_previous_id = encounter.effective_operation_id
     own_previous = (
         session.get(ReviewUnitRatingOperation, own_previous_id) if own_previous_id else None
@@ -1624,13 +1633,14 @@ def _rate_open_encounter(
     # where the unit actually is now, or the wait it just served is forgotten.
     correcting_same_encounter = own_previous is not None and source is encounter
     live_intraday = None if correcting_same_encounter else _intraday_from_unit(state)
+    resolved_horizon = horizon_override if horizon_override is not None else _sprint_horizon(session)
     result = _apply_rating_from_snapshot(
         session,
         state,
         item,
         before,
         rating,
-        horizon=_sprint_horizon(session),
+        horizon=resolved_horizon,
         exclude_operation_ids={previous.id} if previous is not None else None,
         intraday_baseline=live_intraday,
     )
@@ -1658,7 +1668,10 @@ def _rate_open_encounter(
         "session_status": item.status,
         "schedule_changed": result.schedule_changed,
         "encounter": _encounter_payload(
-            encounter, horizon=_sprint_horizon(session), live_state=state
+            encounter,
+            horizon=resolved_horizon,
+            live_state=state,
+            include_effects=include_effects,
         ),
     }
     session.add(

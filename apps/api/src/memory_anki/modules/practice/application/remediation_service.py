@@ -11,7 +11,7 @@ from sqlalchemy.orm import Session
 from memory_anki.core.time import to_api_datetime, utc_now_naive
 from memory_anki.infrastructure.db._tables.misc import FreestyleRemediationSession
 
-_ARCHIVE_TS_SUFFIX_RE = re.compile(r"^(archive:.+)-(\d{10,14})$")
+_ARCHIVE_TS_SUFFIX_RE = re.compile(r"^((?:archive|archive-practice):.+)-(\d{10,14})$")
 
 
 def _normalize_round_id(round_id: str | None) -> str:
@@ -29,8 +29,10 @@ def _canonical_round_id(round_id: str) -> str:
     Both refer to the same round and must share one remediation session.
     """
     rid = _normalize_round_id(round_id)
-    if rid.startswith("archive:srv-"):
-        return f"archive:{rid[len('archive:srv-'):]}"
+    for prefix in ("archive-practice:srv-", "archive:srv-"):
+        if rid.startswith(prefix):
+            ns = prefix.split(":", 1)[0]
+            return f"{ns}:{rid[len(prefix):]}"
     match = _ARCHIVE_TS_SUFFIX_RE.match(rid)
     if match:
         return match.group(1)
@@ -43,11 +45,12 @@ def _find_session_row(session: Session, round_id: str) -> tuple[str, FreestyleRe
     candidates = [canonical_id]
     if raw_id != canonical_id:
         candidates.append(raw_id)
-    if canonical_id.startswith("archive:"):
-        bare = canonical_id[len("archive:"):]
-        srv_alias = f"archive:srv-{bare}"
-        if srv_alias not in candidates:
-            candidates.append(srv_alias)
+    for ns in ("archive:", "archive-practice:"):
+        if canonical_id.startswith(ns):
+            bare = canonical_id[len(ns):]
+            srv_alias = f"{ns}srv-{bare}"
+            if srv_alias not in candidates:
+                candidates.append(srv_alias)
     for candidate in candidates:
         row = session.get(FreestyleRemediationSession, candidate)
         if row is not None:
@@ -92,10 +95,16 @@ def _normalize_payload(raw: Any) -> dict[str, Any]:
         "activeRoundNumber": active_round_number,
         "activeIndex": active_index,
     }
+    if raw.get("activeTrack") in {"preview", "main", "remediation"}:
+        result["activeTrack"] = raw["activeTrack"]
     if isinstance(raw.get("unitDispositions"), dict):
         result["unitDispositions"] = raw["unitDispositions"]
     if isinstance(raw.get("attackBatch"), dict):
         result["attackBatch"] = raw["attackBatch"]
+    if isinstance(raw.get("diagnosisEntries"), list):
+        result["diagnosisEntries"] = [entry for entry in raw["diagnosisEntries"] if isinstance(entry, dict)]
+    if isinstance(raw.get("previewSession"), dict):
+        result["previewSession"] = raw["previewSession"]
     return result
 
 

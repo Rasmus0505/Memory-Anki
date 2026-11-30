@@ -103,3 +103,67 @@ def test_archive_aliases_share_the_same_remediation_session_across_devices(make_
     assert canonical.status_code == 200, canonical.text
     assert canonical.json()["exists"] is True
     assert canonical.json()["payload"]["rounds"][0]["items"][0]["stem"] == "R1题"
+
+
+def test_persists_diagnosis_entries_and_preview_session_across_devices(make_client):
+    client = make_client(freestyle_router)
+    payload = {
+        "rounds": [],
+        "activeRoundNumber": 1,
+        "activeIndex": 0,
+        "activeTrack": "preview",
+        "diagnosisEntries": [
+            {
+                "id": "diag:u1",
+                "unitId": "u1",
+                "unitTitle": "朱子读书法",
+                "rootCause": "confuse",
+                "stuckPoints": ["混淆居敬持志与循序渐进"],
+                "fixedPoints": ["区分六法名称"],
+                "nextAngle": "用课堂反例辨析边界",
+                "updatedRound": 2,
+            }
+        ],
+        "previewSession": {
+            "items": [{"id": -101, "stem": "预习连线题"}],
+            "states": {"-101": {"resolved": True, "correct": True}},
+            "activeIndex": 0,
+            "selectedUnitIds": ["u1"],
+            "unitNodes": {"u1": ["循序渐进", "熟读精思", "居敬持志"]},
+            "coveredByUnit": {"u1": ["循序渐进", "熟读精思"]},
+            "returnAnchorQuestionId": 501,
+        },
+    }
+    saved = client.put("/api/v1/freestyle/rounds/round-preview/remediation", json={"payload": payload})
+    assert saved.status_code == 200, saved.text
+    fetched = client.get("/api/v1/freestyle/rounds/round-preview/remediation").json()
+    assert fetched["exists"] is True
+    assert fetched["payload"]["activeTrack"] == "preview"
+    assert fetched["payload"]["diagnosisEntries"][0]["stuckPoints"] == ["混淆居敬持志与循序渐进"]
+    assert fetched["payload"]["previewSession"]["coveredByUnit"] == {"u1": ["循序渐进", "熟读精思"]}
+    assert fetched["payload"]["previewSession"]["returnAnchorQuestionId"] == 501
+
+    # Cross-device archive-practice IDs collapse onto one shared session.
+    saved_ap = client.put(
+        "/api/v1/freestyle/rounds/archive-practice:r99-1764400000000/remediation",
+        json={"payload": {"rounds": [{"roundNumber": 1}], "activeTrack": "remediation"}},
+    )
+    assert saved_ap.status_code == 200
+    fetched_ap = client.get("/api/v1/freestyle/rounds/archive-practice:srv-r99/remediation").json()
+    assert fetched_ap["exists"] is True
+    assert fetched_ap["payload"]["activeTrack"] == "remediation"
+
+
+def test_local_config_unplugged_usb_fails_closed(tmp_path, monkeypatch):
+    """When local-config specifies a missing USB volume, runtime_paths must raise rather than silently opening C: drive."""
+    import pytest
+    from memory_anki.core import local_config, runtime_paths
+
+    cfg = tmp_path / "local-config" / "memory-anki.local.json"
+    cfg.parent.mkdir(parents=True, exist_ok=True)
+    cfg.write_text('{"local_app_home": "vol:__NONEXISTENT_USB_VOL__/data"}', encoding="utf-8")
+    monkeypatch.delenv("MEMORY_ANKI_HOME", raising=False)
+    monkeypatch.setattr(local_config, "REPO_ROOT", tmp_path)
+    monkeypatch.setattr(local_config, "_windows_volume_root_by_label", lambda _label: None)
+    with pytest.raises(RuntimeError, match="__NONEXISTENT_USB_VOL__"):
+        runtime_paths.resolve_app_home()

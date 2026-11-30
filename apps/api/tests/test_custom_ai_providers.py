@@ -83,6 +83,12 @@ class CustomAiProviderTests(RouterTestCase):
         }})
         self.assertEqual(rejected.status_code, 400)
         accepted = self.client.put("/api/v1/settings/ai-models", json={"scene_updates": {
-            "quiz_remediation": {"default_model": "relay-local"}
+            "quiz_remediation": {"default_model": "relay-local", "reasoning_effort": "high"}
         }})
         self.assertEqual(accepted.status_code, 200)
+        quiz_scene = next(s for s in accepted.json()["scenes"] if s["key"] == "quiz_remediation")
+        self.assertEqual(quiz_scene["reasoning_effort"], "high")
+        invalid = self.client.put("/api/v1/settings/ai-models", json={"scene_updates": {
+            "quiz_remediation": {"reasoning_effort": "ultra"}
+        }})
+        self.assertEqual(invalid.status_code, 400)

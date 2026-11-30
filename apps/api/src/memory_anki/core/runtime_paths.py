@@ -55,16 +55,15 @@ def resolve_app_home() -> AppHomeResolution:
 def _local_config_app_home() -> Path | None:
     """Prefer the operator-configured data directory over ``%LOCALAPPDATA%``.
 
-    Keeps the database and the shared storage lock on the same
-    home when a process starts without ``MEMORY_ANKI_HOME``. Imported lazily to
-    avoid a circular import (``local_config`` depends on this module).
+    When ``local-config/memory-anki.local.json`` exists, its target (such as a
+    ``vol:MemoryAnki/...`` USB volume) is the single source of truth: if that
+    volume is unplugged or the config JSON is invalid, fail closed instead of
+    silently falling back to a stale C:-drive database.
     """
-    try:
-        from memory_anki.core.local_config import load_local_runtime_config
+    from memory_anki.core.local_config import load_local_runtime_config
 
-        return load_local_runtime_config().local_app_home
-    except Exception:  # noqa: BLE001 - missing/invalid config must not break startup
-        return None
+    loaded = load_local_runtime_config(write_device_id=False)
+    return loaded.local_app_home if loaded.config_exists else None
 
 
 def get_app_home() -> Path:

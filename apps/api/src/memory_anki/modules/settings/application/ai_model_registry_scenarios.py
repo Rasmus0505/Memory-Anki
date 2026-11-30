@@ -7,7 +7,7 @@ from sqlalchemy.orm import Session
 from memory_anki.infrastructure.db._tables.misc import AiModelCatalog
 
 from .ai_custom_providers import config_key as custom_config_key
-from .ai_custom_providers import custom_providers, model_api_ids
+from .ai_custom_providers import custom_providers, model_api_ids, read_value
 from .ai_model_registry_catalog import (
     CATEGORIES,
     CATEGORY_BY_KEY,
@@ -221,6 +221,8 @@ def list_model_scenarios(session: Session) -> dict[str, Any]:
                     has_vision=(scene.category_key == "vl"),
                 )
             )
+        raw_effort = read_value(session, f"{scene.config_key}_reasoning_effort").strip().lower()
+        reasoning_effort = raw_effort if raw_effort in {"low", "medium", "high"} else "default"
         scenes.append(
             {
                 "key": scene.key,
@@ -236,6 +238,7 @@ def list_model_scenarios(session: Session) -> dict[str, Any]:
                 "current_thinking_enabled": scene_thinking_enabled,
                 "effective_model": effective_model,
                 "effective_thinking_enabled": effective_thinking_enabled,
+                "reasoning_effort": reasoning_effort,
                 "inherits_category_default": inherits_category_default,
                 "available_models": available_models,
                 "source_location": scene.source_location,

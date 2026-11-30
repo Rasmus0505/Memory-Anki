@@ -47,6 +47,7 @@ from memory_anki.modules.practice.application.round_state_service import (
     get_or_create_active_round,
     get_round,
     rate_freestyle_round_unit,
+    rate_freestyle_round_units_batch,
     read_workspace_active_round,
     start_new_round,
 )
@@ -62,6 +63,7 @@ from memory_anki.modules.practice.domain.schemas import (
     FreestyleRemediationSaveRequest,
     FreestyleRoundActionRequest,
     FreestyleRoundActiveRequest,
+    FreestyleRoundBatchRatingRequest,
     FreestyleRoundRatingRequest,
     FreestyleRoundStartRequest,
 )
@@ -432,6 +434,33 @@ def api_freestyle_round_rating(
                 unit_id=data.unit_id,
                 unit_revision=data.unit_revision,
                 palace_batch=data.palace_batch,
+            )
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=domain_error_detail(exc)) from exc
+        except StaleDataError as error:
+            session.rollback()
+            if attempt == 0:
+                continue
+            raise HTTPException(
+                status_code=409,
+                detail=domain_error_detail(
+                    ValueError("评分正在被另一个请求保存，请再试一次")
+                ),
+            ) from error
+
+
+@router.post("/freestyle/rounds/{round_id}/ratings/batch")
+def api_freestyle_round_rating_batch(
+    round_id: str,
+    data: FreestyleRoundBatchRatingRequest,
+    session: Session = Depends(session_dep),
+):
+    for attempt in range(2):
+        try:
+            return rate_freestyle_round_units_batch(
+                session,
+                round_id=round_id,
+                items=[item.model_dump() for item in data.items],
             )
         except ValueError as exc:
             raise HTTPException(status_code=400, detail=domain_error_detail(exc)) from exc

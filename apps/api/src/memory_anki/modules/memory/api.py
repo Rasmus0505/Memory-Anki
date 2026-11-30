@@ -27,6 +27,12 @@ from .application.unit_review_queue_read import (
     list_unit_scheduling_nodes,
     summarize_waiting_units,
 )
+from .application.unit_review_batch_fast import (
+    FreestyleBatchPreload,
+    preload_freestyle_batch_context,
+    rate_freestyle_review_unit_fast,
+    reconcile_palaces_for_unit_ids,
+)
 from .application.unit_review_service import (
     LaterAttemptExistsError,
     adjust_unit_schedule,
@@ -130,12 +136,14 @@ __all__ = [
     "list_round_unit_ratings",
     "normalize_rating",
     "open_unit_review_encounter",
+    "rate_freestyle_review_unit_fast",
     "rate_palace_due_units",
     "rate_review_unit",
     "rating_attempt_is_superseded",
     "rerate_unit_rating",
     "rerate_unit_ratings",
     "reconcile_palace_units",
+    "reconcile_palaces_for_unit_ids",
     "repair_absurd_due_dates",
     "resolve_unit_definitions",
     "resolve_unit_successors",

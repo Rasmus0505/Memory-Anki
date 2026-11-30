@@ -8,14 +8,12 @@ from typing import Any
 
 from sqlalchemy.orm import Session
 
-from memory_anki.core.time import local_day, parse_api_datetime, utc_now_naive
+from memory_anki.core.time import local_day, utc_now_naive
 from memory_anki.infrastructure.db._tables.misc import (
     FreestyleRoundState,
 )
 from memory_anki.modules.memory.api import (
     list_due_review_unit_ids,
-    rate_palace_due_units,
-    rate_review_unit,
 )
 from memory_anki.modules.practice.domain.feed_config import (
     queue_construction_signature,
@@ -26,14 +24,12 @@ from memory_anki.modules.practice.domain.overlay_quiz import (
     normalize_overlay_quiz,
 )
 from memory_anki.modules.practice.domain.round_commands import (
-    ApplyRating,
     CompressCompleted,
     LeaveCard,
     MoveCursor,
     apply_command,
 )
 from memory_anki.modules.practice.domain.round_plan import (
-    assert_rating_identity,
     complete_card,
     exclude_card,
     normalize_plan,
@@ -516,174 +512,6 @@ def apply_round_action(
     return _serve(session, row)
 
 
-def apply_round_rating(
-    session: Session,
-    *,
-    round_id: str,
-    operation_id: str,
-    expected_version: int,
-    card_id: str,
-    occurrence_id: str,
-    encounter_id: str,
-    rating: int,
-    unit_id: str | None = None,
-    unit_revision: int | None = None,
-    available_at: datetime | None = None,
-    intraday_kind: str | None = None,
-    intraday_exhausted: bool = False,
-) -> dict[str, Any]:
-    op_id = _require_operation_id(operation_id)
-    row = _row_by_id(session, round_id)
-    if row is None:
-        raise ValueError("freestyle round not found")
-    if op_id and _operation_seen(session, row, op_id):
-        return _serve(session, row, duplicate=True)
-    if int(expected_version or 0) > 0 and int(row.version or 0) != int(expected_version):
-        return _serve(session, row, conflict=True)
-    if row.status != "active":
-        raise ValueError("freestyle round is not active")
-    plan, _ = apply_command(
-        _plan_of(row),
-        ApplyRating(
-            card_id=card_id,
-            rating=int(rating),
-            encounter_id=encounter_id,
-            occurrence_id=occurrence_id or "",
-            unit_id=unit_id or "",
-            round_id=row.round_id,
-            unit_revision=unit_revision,
-            available_at=available_at,
-            intraday_kind=intraday_kind,
-            intraday_exhausted=intraday_exhausted,
-        ),
-    )
-    changed = _apply_plan(row, plan, operation_id=op_id)
-    if not changed:
-        row.last_operation_id = op_id
-    if not _commit_operation(session, row, op_id):
-        return _serve(session, row, conflict=True)
-    return _serve(session, row)
-
-
-def rate_freestyle_round_unit(
-    session: Session,
-    *,
-    round_id: str,
-    operation_id: str,
-    expected_version: int,
-    intent_sequence: int = 0,
-    card_id: str,
-    occurrence_id: str,
-    encounter_id: str,
-    rating: int,
-    study_session_id: str,
-    unit_id: str,
-    unit_revision: int,
-    palace_batch: dict[str, Any] | None = None,
-) -> dict[str, Any]:
-    op_id = _require_operation_id(operation_id)
-    row = _row_by_id(session, round_id)
-    if row is None:
-        raise ValueError("freestyle round not found")
-    if _operation_seen(session, row, op_id):
-        return {"item": None, "round": _serve(session, row, duplicate=True)}
-    # Ratings last-write-wins: a stale expected_version still applies so PWA
-    # and desktop cannot 409 each other after one side already scored.
-    # Wrong card / occurrence / encounter / unit never last-writes.
-    assert_rating_identity(
-        _plan_of(row),
-        card_id=card_id,
-        occurrence_id=occurrence_id or "",
-        encounter_id=encounter_id,
-        unit_id=unit_id,
-    )
-
-    occurrence = next(
-        (entry for entry in _plan_of(row).get("occurrences", [])
-         if entry.get("occurrence_id") == occurrence_id),
-        None,
-    )
-    attempt_identity = {
-        "card_id": card_id,
-        "occurrence_id": occurrence_id or "",
-        "retry_attempt": int((occurrence or {}).get("retry_attempt") or 0),
-    }
-    item: dict[str, Any] | None = None
-    batch = palace_batch if isinstance(palace_batch, dict) else None
-    if batch:
-        current = batch.get("current")
-        if not isinstance(current, dict):
-            current = {
-                "study_session_id": study_session_id,
-                "unit_id": unit_id,
-                "unit_revision": unit_revision,
-                "encounter_id": encounter_id,
-            }
-        item = rate_palace_due_units(
-            session,
-            palace_id=int(batch.get("palace_id") or 0),
-            operation_id=op_id,
-            rating=rating,
-            round_id=row.round_id,
-            current={**current, **attempt_identity},
-            exclude_unit_ids=[str(value) for value in batch.get("exclude_unit_ids") or []],
-            include_unit_ids=[str(value) for value in batch.get("include_unit_ids") or []],
-            commit=False,
-            adopt_live_revision=True,
-        )
-    elif _text(unit_id):
-        # An empty study_session_id is valid: the unit service reopens the glance
-        # for this encounter inside the same write.
-        item = rate_review_unit(
-            session,
-            study_session_id=study_session_id,
-            unit_id=unit_id,
-            unit_revision=int(unit_revision or 0),
-            encounter_id=encounter_id,
-            operation_id=op_id,
-            rating=rating,
-            round_id=row.round_id,
-            commit=False,
-            card_id=card_id,
-            occurrence_id=occurrence_id or "",
-            retry_attempt=int((occurrence or {}).get("retry_attempt") or 0),
-            adopt_live_revision=True,
-        )
-
-    if _operation_seen(session, row, op_id):
-        return {"item": item, "round": _serve(session, row, duplicate=True)}
-
-    payload = apply_round_rating(
-        session,
-        round_id=row.round_id,
-        operation_id=op_id,
-        expected_version=0,
-        card_id=card_id,
-        occurrence_id=occurrence_id or "",
-        encounter_id=encounter_id,
-        rating=rating,
-        unit_id=unit_id,
-        unit_revision=unit_revision,
-        available_at=_parse_available_at(item),
-        intraday_kind=_text_optional(item, "intraday_kind"),
-        intraday_exhausted=bool((item or {}).get("intraday_exhausted")),
-    )
-    return {"item": item, "round": payload}
-
-
-def _parse_available_at(item: dict[str, Any] | None) -> datetime | None:
-    """The rating response carries an offset-aware instant; storage is naive UTC."""
-    raw = str((item or {}).get("intraday_due_at") or "").strip()
-    if not raw:
-        return None
-    return parse_api_datetime(raw)
-
-
-def _text_optional(item: dict[str, Any] | None, key: str) -> str | None:
-    value = str((item or {}).get(key) or "").strip()
-    return value or None
-
-
 def _operation_seen(session: Session, row: FreestyleRoundState, operation_id: str) -> bool:
     """Has this operation already been applied? See ``round_read_lookups``."""
     return operation_already_applied(session, row, operation_id)
@@ -708,7 +536,6 @@ def _commit_plan(
     return _serve(session, row)
 
 
-
 def _begin_round_write(
     session: Session,
     *,
@@ -727,3 +554,10 @@ def _begin_round_write(
     if row.status != "active":
         raise ValueError("freestyle round is not active")
     return row, None
+
+
+from .round_rating_service import (  # noqa: E402
+    apply_round_rating,
+    rate_freestyle_round_unit,
+    rate_freestyle_round_units_batch,
+)

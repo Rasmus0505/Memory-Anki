@@ -184,7 +184,7 @@ def _snapshot_is_fresh(*, force: bool, max_age_seconds: float | None) -> bool:
         return False
     if not force:
         return True
-    if max_age_seconds is None:
+    if max_age_seconds is None or max_age_seconds <= 0:
         return False
     return time.monotonic() - _finished_at <= max_age_seconds
 

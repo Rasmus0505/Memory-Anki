@@ -18,12 +18,16 @@ from pathlib import Path
 from urllib.error import URLError
 from urllib.request import Request, urlopen
 
+REPO_ROOT = Path(__file__).resolve().parents[1]
+API_SRC = REPO_ROOT / "apps" / "api" / "src"
+API_DIR = REPO_ROOT / "apps" / "api"
+if str(API_SRC) not in sys.path:
+    sys.path.insert(0, str(API_SRC))
+from memory_anki.core.windows_wmi import disable_hanging_windows_wmi  # noqa: E402
+
 # Before importing anything that can reach SQLAlchemy. platform.machine()
 # queries WMI with no timeout; a wedged provider freezes this process.
-if os.name == "nt":
-    import platform
-
-    platform._wmi = None
+disable_hanging_windows_wmi()
 
 TOOLS_DIR = Path(__file__).resolve().parent
 if str(TOOLS_DIR) not in sys.path:
@@ -50,18 +54,6 @@ def _line_buffer_stdio() -> None:
 
 
 _line_buffer_stdio()
-
-REPO_ROOT = Path(__file__).resolve().parents[1]
-API_SRC = REPO_ROOT / "apps" / "api" / "src"
-API_DIR = REPO_ROOT / "apps" / "api"
-if str(API_SRC) not in sys.path:
-    sys.path.insert(0, str(API_SRC))
-from memory_anki.core.windows_wmi import disable_hanging_windows_wmi  # noqa: E402
-
-# Alembic's import pulls SQLAlchemy, which calls platform.machine(). That WMI
-# query does not time out. Disable it before any later import in this process,
-# including the child processes that import memory_anki themselves.
-disable_hanging_windows_wmi()
 WEB_DIR = REPO_ROOT / "apps" / "web"
 WEB_DIST = WEB_DIR / "dist"
 LOGS_DIR = REPO_ROOT / "logs"

@@ -592,10 +592,15 @@ def api_mutate_palace_quiz_node_bindings(
 
 @router.post("/quiz-remediation/generate")
 def api_generate_remediation(data: dict = Body(...), s: Session = Depends(session_dep)):
+    def _release_db() -> None:
+        s.rollback()
+        s.close()
+
     try:
         text = generate_remediation(
             SettingsAiRuntimeProvider(s), prompt=str(data.get("prompt") or ""),
             ai_options=data.get("ai_options"), reasoning_effort=data.get("reasoning_effort"),
+            release_db=_release_db,
         )
         return {"text": text}
     except ValueError as exc:

@@ -154,6 +154,15 @@ def save_ai_model_settings(
                 selected_scene.thinking_config_key,
                 "true" if normalize_bool(raw_thinking) else "false",
             )
+        if "reasoning_effort" in payload:
+            raw_effort = str(payload.get("reasoning_effort") or "default").strip().lower()
+            if raw_effort not in {"default", "low", "medium", "high"}:
+                raise AiModelRegistryError("不支持的思考强度。")
+            _upsert_config_value(
+                session,
+                f"{selected_scene.config_key}_reasoning_effort",
+                raw_effort,
+            )
 
     for provider_key, payload in dict(provider_updates or {}).items():
         normalized_provider = normalize_provider_key(provider_key)

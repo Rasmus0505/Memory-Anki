@@ -11,6 +11,7 @@ from fastapi.testclient import TestClient
 
 from memory_anki.core import config as config_module
 from memory_anki.core import runtime as runtime_module
+from memory_anki.core import runtime_paths as runtime_paths_module
 from memory_anki.modules.settings.presentation import router as settings_router
 
 
@@ -23,8 +24,8 @@ class RuntimeInfoTests(unittest.TestCase):
         """
         configured_home = Path("F:/configured-runtime")
         with patch.dict(os.environ, {}, clear=False), patch.object(
-            config_module,
-            "_configured_app_home",
+            runtime_paths_module,
+            "_local_config_app_home",
             return_value=configured_home,
         ):
             os.environ.pop("MEMORY_ANKI_HOME", None)
@@ -40,12 +41,12 @@ class RuntimeInfoTests(unittest.TestCase):
             (default_home / "shared-home.txt").write_text("D:/ignored-runtime", encoding="utf-8")
 
             with patch.dict(os.environ, {}, clear=False), patch.object(
-                config_module,
-                "_default_app_home",
+                runtime_paths_module,
+                "default_app_home",
                 return_value=default_home,
             ), patch.object(
-                config_module,
-                "_configured_app_home",
+                runtime_paths_module,
+                "_local_config_app_home",
                 return_value=None,
             ):
                 os.environ.pop("MEMORY_ANKI_HOME", None)

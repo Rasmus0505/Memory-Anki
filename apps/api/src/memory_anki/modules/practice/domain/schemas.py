@@ -127,6 +127,27 @@ class FreestyleRoundRatingRequest(BaseModel):
     palace_batch: dict[str, Any] | None = None
 
 
+class FreestyleRoundBatchRatingItem(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    operation_id: str
+    card_id: str
+    occurrence_id: str = ""
+    encounter_id: str
+    rating: int = Field(ge=1, le=4)
+    study_session_id: str = ""
+    unit_id: str
+    unit_revision: int
+    close_after: bool = True
+
+
+class FreestyleRoundBatchRatingRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    expected_version: int = 0
+    items: list[FreestyleRoundBatchRatingItem] = Field(default_factory=list)
+
+
 class FreestyleRatingIntentRequest(BaseModel):
     """A 未保存 rating: the grade the learner chose and the request that failed to save."""
 

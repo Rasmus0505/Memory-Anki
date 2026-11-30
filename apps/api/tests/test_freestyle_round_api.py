@@ -1010,3 +1010,112 @@ def test_fully_handled_round_appends_an_explicitly_joined_palace(make_client):
     assert reopened["plan"]["completed_ids"] == ["a"]
     assert reopened["plan"]["presented_ids"] == ["a", "b"]
     assert reopened["config"]["streams"]["memory_palace"]["extra_palace_ids"] == [2]
+
+
+def test_batch_round_rating_saves_many_units_isolates_failure_and_is_idempotent(
+    session_factory, make_client
+):
+    """Batch sync saves 72 real units in one transaction, isolates bad items, and replays cleanly."""
+    from memory_anki.modules.memory.application.unit_review_service import reconcile_palace_units
+
+    editor_doc = json.dumps(
+        {
+            "root": {
+                "data": {"uid": "root", "text": "Batch Root"},
+                "children": [
+                    {
+                        "data": {
+                            "uid": f"node-{i}",
+                            "text": f"Unit {i}",
+                            "permanentSplitMark": True,
+                        },
+                        "children": [],
+                    }
+                    for i in range(72)
+                ],
+            }
+        },
+        ensure_ascii=False,
+    )
+    session = session_factory()
+    palace = Palace(title="Batch palace", editor_doc=editor_doc, archived=False)
+    session.add(palace)
+    session.commit()
+    palace_id = palace.id
+    reconcile_palace_units(session, palace_id)
+    session.commit()
+    units = (
+        session.query(ReviewUnitState)
+        .filter(ReviewUnitState.palace_id == palace_id, ReviewUnitState.active.is_(True))
+        .order_by(ReviewUnitState.id.asc())
+        .all()
+    )
+    assert len(units) == 72
+    unit_specs = [(u.id, u.revision) for u in units]
+    session.close()
+
+    client = _client(make_client)
+    cards = [
+        {
+            **_unit_card(f"review_unit:{uid}:r{rev}", uid, palace_id),
+            "unit_revision": rev,
+        }
+        for uid, rev in unit_specs
+    ]
+    created = _create(client, operation_id="op-batch-create", cards=cards)
+    round_id = created["round_id"]
+
+    batch_items = [
+        {
+            "operation_id": f"op-batch-{i}",
+            "card_id": f"review_unit:{uid}:r{rev}",
+            "occurrence_id": "",
+            "encounter_id": f"enc-batch-{i}",
+            "rating": (i % 3) + 1,
+            "study_session_id": "",
+            "unit_id": uid,
+            "unit_revision": rev,
+            "close_after": True,
+        }
+        for i, (uid, rev) in enumerate(unit_specs)
+    ]
+    # Add one invalid item whose unit_id does not belong to the round.
+    batch_items.append(
+        {
+            "operation_id": "op-batch-bad",
+            "card_id": "review_unit:nonexistent:r1",
+            "occurrence_id": "",
+            "encounter_id": "enc-batch-bad",
+            "rating": 3,
+            "study_session_id": "",
+            "unit_id": "nonexistent",
+            "unit_revision": 1,
+            "close_after": True,
+        }
+    )
+
+    resp = client.post(
+        f"/api/v1/freestyle/rounds/{round_id}/ratings/batch",
+        json={"expected_version": created["version"], "items": batch_items},
+    )
+    assert resp.status_code == 200, resp.text
+    body = resp.json()
+    results = body["results"]
+    assert len(results) == 73
+    assert [r["status"] for r in results[:72]] == ["saved"] * 72
+    assert results[72]["status"] == "failed"
+    assert results[72]["error"]
+
+    # Round plan reflects all 72 saved ratings in a single returned round snapshot.
+    encounters = body["round"]["plan"]["encounters"]
+    for i, (uid, rev) in enumerate(unit_specs):
+        card_id = f"review_unit:{uid}:r{rev}"
+        assert encounters[card_id]["rating"] == (i % 3) + 1
+
+    # Replaying the same valid items is idempotent.
+    replay = client.post(
+        f"/api/v1/freestyle/rounds/{round_id}/ratings/batch",
+        json={"expected_version": body["round"]["version"], "items": batch_items[:72]},
+    )
+    assert replay.status_code == 200, replay.text
+    assert [r["status"] for r in replay.json()["results"]] == ["replayed"] * 72

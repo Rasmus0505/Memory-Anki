@@ -126,10 +126,10 @@ def _explanation_row_payload(row: FreestyleAiExplanation) -> dict[str, Any]:
 
 def create_question_attempt(session: Session, payload: dict[str, Any]) -> dict[str, Any]:
     if not isinstance(payload, dict):
-        raise ValueError("随心做题记录 payload 无效。")
+        raise ValueError("刷题流记录 payload 无效。")
     question_id = _int_or_none(payload.get("question_id"))
     if not question_id:
-        raise ValueError("随心做题记录需要题目 id。")
+        raise ValueError("刷题流记录需要题目 id。")
     question = _question_fallback(session, question_id)
     if question is None:
         raise ValueError("题目不存在或已删除。")

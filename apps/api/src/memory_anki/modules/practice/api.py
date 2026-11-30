@@ -13,6 +13,7 @@ from .application.round_state_service import (
     get_or_create_active_round,
     get_round,
     rate_freestyle_round_unit,
+    rate_freestyle_round_units_batch,
     start_new_round,
 )
 
@@ -26,6 +27,7 @@ __all__ = [
     "get_round",
     "progress_overlay_quiz",
     "rate_freestyle_round_unit",
+    "rate_freestyle_round_units_batch",
     "set_overlay_skipped_palaces",
     "start_new_round",
 ]
