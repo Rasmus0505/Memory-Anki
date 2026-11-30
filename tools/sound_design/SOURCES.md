@@ -59,3 +59,9 @@ python tools/sound_design/build_demo.py
 
 泥团落位、满格、按压等取自 `samples/lib` 的 pop / bubble / slime / thump / marimba / bell / music_box。
 输出 13 个 96 kbps 单声道 MP3（合计约 146 KB），由前端 `flow-feedback/clayAudio.ts` 按需解码。
+
+### 第二版：果冻音效（`build_quiz_jelly.py`，当前在用）
+
+第一版粘土包起音响度在 -12 ~ -22 LUFS，太响太硬。第二版沿用果冻实验室的 H 家族（`h_variants_lab.py` 的 H1/H2/H3：短拨弦 + 弯音 + 泥声 + 低频垫），响度降到 -23 ~ -35；碎石在上表录音前加一声果冻“啵叽”、后接上行奖励拨弦。
+`python tools/sound_design/build_quiz_jelly.py` 出三套与试听页（`tmp/quiz-jelly-lab/index.html`），`--install h1|h2|h3` 装进应用。
+
