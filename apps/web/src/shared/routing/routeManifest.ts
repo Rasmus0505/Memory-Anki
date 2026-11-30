@@ -59,6 +59,8 @@ export const EXACT_ROUTES: ExactRouteEntry[] = [
   { path: '/progress', nav: 'progress', history: 'progress', historyKey: 'progress', commandLabel: '学习进度' },
   { path: '/exam', nav: 'progress', history: 'dashboard', historyKey: 'exam:war-room', commandLabel: '考试作战室' },
   { path: '/freestyle', nav: 'freestyle', history: 'freestyle', historyKey: 'freestyle' },
+  // 试用期对照：旧版随心，切换完成后删除
+  { path: '/freestyle-legacy', nav: 'freestyle', history: 'freestyle', historyKey: 'freestyle:legacy' },
   { path: '/freestyle/quiz', nav: 'freestyle-quiz', history: 'freestyle', historyKey: 'freestyle:quiz', commandLabel: '刷题流' },
   // 试用期对照：旧版刷题流，切换完成后删除
   { path: '/freestyle/quiz-legacy', nav: 'freestyle-quiz', history: 'freestyle', historyKey: 'freestyle:quiz-legacy' },

@@ -103,7 +103,7 @@ def _append(session: Session, **values: Any) -> ReviewLog:
     return row
 
 
-def _previous_effective(session: Session, unit_id: str, before_seq: int) -> UnitSchedule | None:
+def previous_effective(session: Session, unit_id: str, before_seq: int) -> UnitSchedule | None:
     rows = (
         session.query(ReviewLog)
         .filter(ReviewLog.unit_id == unit_id, ReviewLog.seq < before_seq)
@@ -149,7 +149,7 @@ def apply_quiz_unit_rating(
             return {"unit_id": unit_id, "rating": rating, "changed": False}
         if decode(json.loads(previous.schedule_json)) == current:
             # 没有别的地方改过这张卡：撤销本轮上一次自动评分，从它之前的排期重排。
-            base = _previous_effective(session, unit_id, previous.seq) or current
+            base = previous_effective(session, unit_id, previous.seq) or current
         _append(
             session,
             event_id=f"undo:{uuid.uuid4().hex}",
@@ -232,7 +232,7 @@ def apply_card_rating(
                 unit_id, rating, decode(json.loads(previous.schedule_json)), now, changed=False
             )
         if decode(json.loads(previous.schedule_json)) == current:
-            base = _previous_effective(session, unit_id, previous.seq) or current
+            base = previous_effective(session, unit_id, previous.seq) or current
         _append(
             session,
             event_id=f"undo:{uuid.uuid4().hex}",

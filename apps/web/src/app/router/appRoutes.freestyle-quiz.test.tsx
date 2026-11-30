@@ -11,6 +11,14 @@ vi.mock('@/modules/practice/public', () => ({
   ),
 }))
 
+vi.mock('@/widgets/card-flow', () => ({
+  CardFlowWorkspace: () => (
+    <section data-testid="card-flow-workspace">
+      <h1>随心</h1>
+    </section>
+  ),
+}))
+
 vi.mock('@/widgets/quiz-flow', () => ({
   QuizFlowWorkspace: () => (
     <section data-testid="quiz-flow-workspace">
@@ -51,8 +59,11 @@ describe('freestyle quiz route', () => {
     expect(screen.getByTestId('freestyle-feature').getAttribute('data-quiz-only')).toBe('true')
   })
 
-  it('keeps the normal freestyle route in feed mode', async () => {
-    renderRoute('/freestyle')
+  it('routes freestyle to the new card flow and keeps the old feed for comparison', async () => {
+    const first = renderRoute('/freestyle')
+    expect(await screen.findByTestId('card-flow-workspace')).toBeTruthy()
+    first.unmount()
+    renderRoute('/freestyle-legacy')
     expect(await screen.findByRole('heading', { name: '随心' })).toBeTruthy()
     expect(screen.getByTestId('freestyle-feature').getAttribute('data-quiz-only')).toBe('false')
   })

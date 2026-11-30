@@ -212,7 +212,7 @@ def api_card_flow_rate(
         session.rollback()
         raise HTTPException(
             status_code=409
-            if "不能再改" in str(exc) or "不能再改" in str(exc) or "not active" in str(exc)
+            if "不能再改" in str(exc) or "not active" in str(exc)
             else 400,
             detail=str(exc),
         ) from exc

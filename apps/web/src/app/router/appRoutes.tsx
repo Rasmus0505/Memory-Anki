@@ -13,7 +13,8 @@ export const preloadDashboardPage = () => import('@/pages/insights/InsightsPage'
 export const preloadPalaceListPage = () => import('@/pages/library/PalaceListPage')
 export const preloadPalaceShelfPage = () => import('@/pages/library/PalaceLibraryPage')
 /** Immersive freestyle card feed — default /freestyle entry. */
-export const preloadFreestylePage = () => import('@/pages/today/ImmersiveFreestylePage')
+export const preloadFreestylePage = () => import('@/pages/today/CardFlowPage')
+const preloadLegacyFreestylePage = () => import('@/pages/today/ImmersiveFreestylePage')
 export const preloadFreestyleQuizPage = () => import('@/pages/today/FreestyleQuizPage')
 const preloadLegacyFreestyleQuizPage = () => import('@/pages/today/LegacyFreestyleQuizPage')
 export const preloadKnowledgePage = () => import('@/pages/library/KnowledgeLibraryPage')
@@ -42,6 +43,7 @@ const DashboardPage = lazyWithRetry(preloadDashboardPage)
 const PalaceListPage = lazyWithRetry(preloadPalaceListPage)
 const PalaceShelfPage = lazyWithRetry(preloadPalaceShelfPage)
 const FreestylePage = lazyWithRetry(preloadFreestylePage)
+const LegacyFreestylePage = lazyWithRetry(preloadLegacyFreestylePage)
 const FreestyleQuizPage = lazyWithRetry(preloadFreestyleQuizPage)
 const LegacyFreestyleQuizPage = lazyWithRetry(preloadLegacyFreestyleQuizPage)
 const ExamPage = lazyWithRetry(preloadExamPage)
@@ -119,6 +121,7 @@ function AppRouteTable({ location }: { location: Location }) {
           {/* Retired growth page: old bookmarks and remembered insight URLs land on the insight hub. */}
           <Route path="/growth" element={<Navigate to="/dashboard" replace />} />
           <Route path="/freestyle" element={<FreestylePage />} />
+          <Route path="/freestyle-legacy" element={<LegacyFreestylePage />} />
           <Route path="/freestyle/quiz" element={<FreestyleQuizPage />} />
           <Route path="/freestyle/quiz-legacy" element={<LegacyFreestyleQuizPage />} />
           {/* Retired 随心 2: merged into 随心; old bookmarks land on the single feed. */}

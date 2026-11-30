@@ -3,7 +3,7 @@ export { visibleQuestionIds, questionOutcome, batchQuestionIds, type BatchKey } 
 export type * from './model/types'
 export { getQuizFlowHistoryApi, rateQuizFlowUnitApi } from './api/quizFlowApi'
 export { useQuizFlow } from './ui/useQuizFlow'
-export { NumberStrip } from './ui/NumberStrip'
+export { NumberStrip, type StripTone } from './ui/NumberStrip'
 export { QuestionCard } from './ui/QuestionCard'
 export { ChapterRail, type RailActions } from './ui/ChapterRail'
 export { SettingsSheet } from './ui/SettingsSheet'

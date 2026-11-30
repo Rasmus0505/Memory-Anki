@@ -68,6 +68,26 @@ def main() -> int:
             r3 = cards.rate_card(session, round_id=rid, unit_id=uid, occurrence=0, rating=3, index=0, now=now)
             if any(i["unit_id"] == uid and i["occurrence"] == 1 for i in r3["queue"]):
                 failures.append("re-rating to 记得 kept the retry card")
+            # 已评的卡：按钮预览仍是「这次评分之前」的效果，不是在新排期上再评一次
+            if r3["previews"][uid] != payload["previews"][uid]:
+                failures.append(f"rated card previews drifted: {r3['previews'][uid]} vs {payload['previews'][uid]}")
+            # 旧版评过、还挂着重练的卡：在新版评了重练之后，这张重练要留在队列里显示已评
+            legacy_retry = next(
+                (i for i in payload["queue"] if i["kind"] != "source" and i["status"] in ("due", "waiting")),
+                None,
+            )
+            if legacy_retry is not None:
+                lu = legacy_retry["unit_id"]
+                cards.rate_card(
+                    session, round_id=rid, unit_id=lu, occurrence=legacy_retry["occurrence"], rating=3, index=0, now=now
+                )
+                again = cards.read_card_session(session, workspace="primary", now=now)
+                kept = [i for i in again["queue"] if i["unit_id"] == lu and i["occurrence"] == legacy_retry["occurrence"]]
+                if not kept or kept[0]["status"] != "rated":
+                    failures.append(f"legacy retry vanished after rating: {kept}")
+                print(f"legacy retry checked: {lu[:8]} occ {legacy_retry['occurrence']}")
+            else:
+                print("legacy retry: none pending in baseline (skipped)")
             stored = session.execute(text("SELECT due_date FROM review_unit_states WHERE id=:id"), {"id": uid}).scalar()
             want3 = next(e for e in expected[uid] if e["rating"] == 3)["target_due_date"]
             # 记得 may schedule a same-day 20-minute step; the day-level due must match a direct 记得
