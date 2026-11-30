@@ -700,6 +700,56 @@ def check_file_sizes(errors: list[str]) -> None:
             )
 
 
+STUDY_ENGINE_DIR = API_SRC / "modules" / "study_engine"
+STUDY_ENGINE_MAX_LINES = 400
+STUDY_ENGINE_ALLOWED_IMPORT_ROOTS = {
+    "__future__",
+    "collections",
+    "contextlib",
+    "dataclasses",
+    "datetime",
+    "fsrs",
+    "functools",
+    "hashlib",
+    "itertools",
+    "json",
+    "math",
+    "typing",
+}
+
+
+def check_study_engine_purity(errors: list[str]) -> None:
+    """学习引擎是纯计算：只许标准库 + fsrs，单文件 ≤ 400 行，不碰数据库/框架/时钟。"""
+    if not STUDY_ENGINE_DIR.exists():
+        errors.append("apps/api/src/memory_anki/modules/study_engine: 学习引擎目录缺失。")
+        return
+    for path in iter_files(STUDY_ENGINE_DIR, (".py",)):
+        text = path.read_text(encoding="utf-8", errors="ignore")
+        relative = path.relative_to(REPO_ROOT).as_posix()
+        lines = len(text.splitlines())
+        if lines > STUDY_ENGINE_MAX_LINES:
+            errors.append(
+                f"{relative}: study_engine 单文件上限 {STUDY_ENGINE_MAX_LINES} 行（现 {lines}），请拆分。"
+            )
+        tree = ast.parse(text)
+        for node in ast.walk(tree):
+            if isinstance(node, ast.Import):
+                roots = [alias.name.split(".")[0] for alias in node.names]
+            elif isinstance(node, ast.ImportFrom):
+                if node.level:
+                    continue
+                roots = [str(node.module or "").split(".")[0]]
+            else:
+                continue
+            for root in roots:
+                if root not in STUDY_ENGINE_ALLOWED_IMPORT_ROOTS:
+                    errors.append(
+                        f"{relative}: study_engine 只能依赖标准库纯计算部分与 fsrs，不能 import `{root}`。"
+                    )
+        if "datetime.now(" in text or "date.today(" in text or "time.time(" in text:
+            errors.append(f"{relative}: study_engine 不能读系统时钟，时刻由调用方传入。")
+
+
 def check_oversized_baseline_is_current(errors: list[str]) -> None:
     """Keep `BASELINE_OVERSIZED_FILES` honest.
 
@@ -7453,6 +7503,7 @@ def main() -> int:
     check_ai_run_workspace(errors)
     check_review_application_boundary(errors)
     check_review_scheduler_boundary(errors)
+    check_study_engine_purity(errors)
     check_exam_horizon_boundary(errors)
     check_unit_review_boundary(errors)
     check_english_reading_gap_loop(errors)

@@ -7,11 +7,11 @@
 from __future__ import annotations
 
 import sys
+from collections.abc import Iterator
 from contextlib import contextmanager
 from datetime import UTC
 from datetime import date as _real_date
 from datetime import datetime as _real_datetime
-from typing import Iterator
 
 _INSTANT: list[_real_datetime] = []
 
