@@ -263,6 +263,9 @@ DESTRUCTIVE_MIGRATION_PATTERNS = {
     "rename table ": "rename tables",
 }
 HISTORICAL_DESTRUCTIVE_UPGRADE_EXCEPTIONS = {
+    "0090_remove_reminders.py": (
+        "User-approved removal of the Bark reminder feature: only the delivery log and the settings row holding the device key."
+    ),
     "0003_reset_english_reading_dictionary_cache.py": (
         "Drops only a rebuildable provider cache when its legacy schema is detected."
     ),
@@ -5902,7 +5905,7 @@ def check_prompt_catalog_boundaries(errors: list[str]) -> None:
 def check_unified_training_evidence(errors: list[str]) -> None:
     nav_path = WEB_SRC / "app" / "shell" / "navSections.ts"
     nav_content = nav_path.read_text(encoding="utf-8", errors="ignore") if nav_path.exists() else ""
-    expected_labels = ("刷题流", "随心", "知识", "英语刷题流", "英语", "创建", "进度", "复制导出")
+    expected_labels = ("刷题流", "随心", "知识", "英语刷题流", "英语", "创建", "进度")
     labels = re.findall(r"label: '([^']+)'", nav_content)
     if labels != list(expected_labels):
         errors.append(
