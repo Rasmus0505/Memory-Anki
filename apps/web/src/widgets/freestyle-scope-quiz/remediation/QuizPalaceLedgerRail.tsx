@@ -7,13 +7,13 @@ import {
   History,
   LoaderCircle,
   PanelRightClose,
-  PanelRightOpen,
   Trash2,
   Zap,
 } from 'lucide-react'
 import { Button } from '@/shared/components/ui/button'
 import { cn } from '@/shared/lib/utils'
 import type { UnitPreviewCoverage } from './previewModel'
+import { QuizLedgerCollapsedRail } from './QuizLedgerCollapsedRail'
 import { getSelectableLedgerUnitIds, LedgerSelectionCheckbox, QuizLedgerPalaceSection } from './QuizLedgerPalaceSection'
 import { isQuizMapUnitPassed, quizMapPassedCount } from './unitStatusModel'
 import type {
@@ -134,6 +134,7 @@ export function QuizPalaceLedgerRail({
   collapsed: controlledCollapsed,
   onCollapsedChange,
   mobileOpen = false,
+  drawer = false,
   onMobileClose,
   disabled = false,
 }: {
@@ -177,6 +178,8 @@ export function QuizPalaceLedgerRail({
   collapsed?: boolean
   onCollapsedChange?: (collapsed: boolean) => void
   mobileOpen?: boolean
+  /** 手机刷题流：始终作为右侧抽屉出现，不在宽屏平板上内嵌。 */
+  drawer?: boolean
   onMobileClose?: () => void
   disabled?: boolean
 }) {
@@ -295,51 +298,14 @@ export function QuizPalaceLedgerRail({
 
   if (collapsed && !mobileOpen) {
     return (
-      <aside
-        data-testid="quiz-palace-ledger-rail"
-        className="hidden lg:flex w-11 shrink-0 flex-col items-center justify-between border-l border-border/70 bg-card/45 py-2.5 px-1"
-      >
-        <div className="flex flex-col items-center gap-2">
-          <Button
-            type="button"
-            size="icon"
-            variant="ghost"
-            className="size-8"
-            aria-label="展开本轮面板"
-            title="展开本轮面板"
-            onClick={() => setCollapsed(false)}
-          >
-            <PanelRightOpen className="size-4" />
-          </Button>
-          {totalUnits > 0 ? (
-            <span className="font-mono text-[10.5px] font-medium tabular-nums text-muted-foreground">
-              {passedTotal}/{totalUnits}
-            </span>
-          ) : null}
-          {summary.weakUnits > 0 ? (
-            <span
-              className="inline-flex size-5 items-center justify-center rounded-full bg-mark-soft font-mono text-[10px] font-semibold text-mark"
-              title={`待攻坚 ${summary.weakUnits}`}
-            >
-              {summary.weakUnits}
-            </span>
-          ) : null}
-        </div>
-        {!isHistory && onOpenEndRound ? (
-          <Button
-            type="button"
-            size="icon"
-            variant="ghost"
-            className="size-8 text-muted-foreground hover:text-foreground"
-            aria-label="结束本轮"
-            title="结束本轮"
-            disabled={disabled}
-            onClick={onOpenEndRound}
-          >
-            <Flag className="size-4" />
-          </Button>
-        ) : null}
-      </aside>
+      <QuizLedgerCollapsedRail
+        passedTotal={passedTotal}
+        totalUnits={totalUnits}
+        weakUnits={summary.weakUnits}
+        disabled={disabled}
+        onExpand={() => setCollapsed(false)}
+        onOpenEndRound={!isHistory ? onOpenEndRound : undefined}
+      />
     )
   }
 
@@ -498,9 +464,11 @@ export function QuizPalaceLedgerRail({
       data-testid="quiz-palace-ledger-rail"
       className={cn(
         'w-[312px] shrink-0 flex-col overflow-hidden border-l border-border/70 bg-card/95 lg:bg-card/45',
-        mobileOpen
-          ? 'fixed inset-y-0 right-0 z-40 flex shadow-xl lg:static lg:z-auto lg:shadow-none'
-          : 'hidden lg:flex',
+        drawer
+          ? 'qf-ledger-drawer fixed inset-y-0 right-0 z-[60] flex w-[min(88vw,380px)] pt-[env(safe-area-inset-top,0px)] pb-[env(safe-area-inset-bottom,0px)]'
+          : mobileOpen
+            ? 'fixed inset-y-0 right-0 z-40 flex shadow-xl lg:static lg:z-auto lg:shadow-none'
+            : 'hidden lg:flex',
       )}
     >
       {/* Band 1 · 本轮账本总览 */}

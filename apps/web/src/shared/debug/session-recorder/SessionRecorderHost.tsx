@@ -361,6 +361,7 @@ export function SessionRecorderHost({ floating = false }: { floating?: boolean }
     ? createPortal(
         <div
           ref={floatingRef}
+          data-session-recorder-float=""
           className={cn(
             'pointer-events-auto fixed touch-none md:hidden',
             SESSION_RECORDER_LAYER_ZCLASS,

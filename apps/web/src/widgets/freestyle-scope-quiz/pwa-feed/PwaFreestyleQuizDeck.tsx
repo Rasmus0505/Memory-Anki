@@ -1,5 +1,7 @@
 import {
   useCallback,
+  useEffect,
+  useRef,
   useState,
   type CSSProperties,
 } from 'react'
@@ -9,6 +11,7 @@ import {
   BookOpen,
   LoaderCircle,
   MoreHorizontal,
+  PanelRightOpen,
   X,
 } from 'lucide-react'
 import { Button } from '@/shared/components/ui/button'
@@ -116,7 +119,45 @@ export function PwaFreestyleQuizDeck({
   onPassUnit,
   onUndoUnit,
   onSkipNoQuestionUnit,
+  ledgerRailSlot = null,
+  onOpenLedgerRail,
+  onCloseLedgerRail,
 }: PwaFreestyleQuizDeckProps) {
+  // 抽屉打开时让开右上角的悬浮录制按钮，免得盖住抽屉的收起键。
+  const drawerOpen = Boolean(ledgerRailSlot)
+  useEffect(() => {
+    if (!drawerOpen || typeof document === 'undefined') return
+    document.documentElement.dataset.quizDrawerOpen = 'true'
+    return () => {
+      delete document.documentElement.dataset.quizDrawerOpen
+    }
+  }, [drawerOpen])
+  // 右边缘向左划打开本轮面板；面板上向右划关闭。
+  const edgeSwipeRef = useRef<{ x: number; y: number; edge: boolean } | null>(null)
+  const handleEdgeTouchStart = (event: React.TouchEvent) => {
+    const t = event.touches[0]
+    if (!t) return
+    const edge = typeof window !== 'undefined' && t.clientX > window.innerWidth - 22
+    edgeSwipeRef.current = { x: t.clientX, y: t.clientY, edge }
+  }
+  const handleEdgeTouchEnd = (event: React.TouchEvent) => {
+    const start = edgeSwipeRef.current
+    edgeSwipeRef.current = null
+    const t = event.changedTouches[0]
+    if (!start || !t) return
+    const dx = t.clientX - start.x
+    const dy = Math.abs(t.clientY - start.y)
+    if (dy > 60) return
+    if (start.edge && !ledgerRailSlot && dx < -56) onOpenLedgerRail?.()
+  }
+  const handleDrawerTouchEnd = (event: React.TouchEvent) => {
+    const start = edgeSwipeRef.current
+    edgeSwipeRef.current = null
+    const t = event.changedTouches[0]
+    if (!start || !t) return
+    if (t.clientX - start.x > 70 && Math.abs(t.clientY - start.y) < 60) onCloseLedgerRail?.()
+  }
+
   const [direction, setDirection] = useState<1 | -1 | 0>(0)
   const [jumpSheetOpen, setJumpSheetOpen] = useState(false)
   const [moreSheetOpen, setMoreSheetOpen] = useState(false)
@@ -347,6 +388,8 @@ export function PwaFreestyleQuizDeck({
       data-charge-burst={burstPhase === 'burst' ? (burst?.perfect ? 'perfect' : 'full') : undefined}
       className="qf-shell"
       style={{ '--qf-accent': accent } as CSSProperties}
+      onTouchStart={handleEdgeTouchStart}
+      onTouchEnd={handleEdgeTouchEnd}
     >
       <div className="qf-ambient-glow" aria-hidden="true" />
       <div className="qf-dots" aria-hidden="true" />
@@ -382,6 +425,18 @@ export function PwaFreestyleQuizDeck({
           </div>
 
           <div className="flex shrink-0 items-center gap-1">
+            {onOpenLedgerRail ? (
+              <button
+                type="button"
+                aria-label="本轮面板"
+                title="本轮面板"
+                disabled={showConfig}
+                onClick={onOpenLedgerRail}
+                className="qf-icon-btn size-8"
+              >
+                <PanelRightOpen className="size-4" />
+              </button>
+            ) : null}
             <button
               type="button"
               aria-label="查看宫殿"
@@ -614,7 +669,7 @@ export function PwaFreestyleQuizDeck({
         onOpenPalaceSkip={onOpenPalaceSkip}
         onOpenClearProgress={onOpenClearProgress}
         onOpenDeleteConfirm={onOpenDeleteConfirm}
-        onOpenStatusSheet={!isDirect ? () => setStatusSheetOpen(true) : undefined}
+        onOpenStatusSheet={!isDirect ? (onOpenLedgerRail ?? (() => setStatusSheetOpen(true))) : undefined}
         onPreviewCurrentUnit={!isDirect && !historyMode && previewDeck ? previewDeck.onPreviewCurrentUnit : undefined}
         onOpenClearAi={!isDirect ? onOpenClearAi : undefined}
         pendingArchiveCount={pendingArchiveCount}
@@ -626,7 +681,24 @@ export function PwaFreestyleQuizDeck({
         presentation={presentation}
       />
 
-      {!isDirect && telemetry ? (
+      {ledgerRailSlot ? (
+        <div
+          data-testid="pwa-ledger-drawer"
+          className="dark qf-answer-theme qf-clay-desk contents"
+          onTouchStart={handleEdgeTouchStart}
+          onTouchEnd={handleDrawerTouchEnd}
+        >
+          <button
+            type="button"
+            aria-label="关闭本轮面板"
+            className="qf-sheet-scrim qf-ledger-scrim fixed inset-0 z-[59] cursor-default"
+            onClick={onCloseLedgerRail}
+          />
+          {ledgerRailSlot}
+        </div>
+      ) : null}
+
+      {!isDirect && telemetry && !onOpenLedgerRail ? (
         <PwaPalaceStatusSheet
           open={statusSheetOpen}
           onClose={() => setStatusSheetOpen(false)}

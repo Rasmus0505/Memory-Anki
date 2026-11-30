@@ -1,9 +1,10 @@
-import type { ReactNode, RefObject } from 'react'
+import { useEffect, useState, type ReactNode, type RefObject } from 'react'
 import type { PalaceQuizQuestion } from '@/shared/api/contracts'
 import type { QuizRuntimeState } from '@/modules/quiz/public'
 import type { RemediationDiagnosisEntry } from '@/widgets/quiz-wrong-export/diagnosisMemory'
 import type { UnitPreviewCoverage } from '../remediation/previewModel'
 import { QuizDiagnosisMemoryStrip } from '../remediation/QuizDiagnosisMemoryStrip'
+import { PreviewWrapUpCard, summarizePreviewWrapUp } from '../remediation/PreviewWrapUpCard'
 import type { RemediationQuestionItem } from '../remediation/remediationJsonParser'
 import type {
   CausalEvent,
@@ -104,6 +105,10 @@ export interface PwaFreestyleQuizDeckProps {
   onPassUnit?: (unit: UnitLiveSnapshot) => void
   onUndoUnit?: (unit: UnitLiveSnapshot) => void
   onSkipNoQuestionUnit?: (unit: UnitLiveSnapshot) => void
+  /** 电脑右栏同款「本轮面板」，手机上作为右侧抽屉；打开时才传入。 */
+  ledgerRailSlot?: ReactNode
+  onOpenLedgerRail?: () => void
+  onCloseLedgerRail?: () => void
 }
 
 export interface PwaPreviewDeckProps {
@@ -121,6 +126,12 @@ export interface PwaPreviewDeckProps {
   onEnterMainExam?: () => void
   previewCoverageByUnit?: ReadonlyMap<string, UnitPreviewCoverage>
   interactionRef?: RefObject<HTMLDivElement | null>
+  selectedUnitIds?: readonly string[]
+  /** 这次预习是从某道真题跳来的：小结主按钮变成「回到刚才真题」。 */
+  returnToAnchor?: boolean
+  nextSectionTitle?: string | null
+  onPreviewNextSection?: () => void
+  unitTitleById?: (unitId: string) => string
 }
 
 export interface PwaRemediationDeckProps {
@@ -185,8 +196,25 @@ export function PwaPreviewSwipePanel({
     else if (previewDeck.onEnterMainExam) previewDeck.onEnterMainExam()
     else onSelectMain()
   }
+  // 最后一题点「完成」不再直接跳真题：先在原地给出预习小结，由你决定去向。
+  const [wrapUpOpen, setWrapUpOpen] = useState(false)
+  const itemsKey = previewDeck.items.map((item) => item.id).join(',')
+  useEffect(() => {
+    setWrapUpOpen(false)
+  }, [itemsKey])
+  const unitIds = previewDeck.selectedUnitIds && previewDeck.selectedUnitIds.length > 0
+    ? previewDeck.selectedUnitIds
+    : [...new Set(previewDeck.items.map((item) => item.remediationMeta.unitId))]
+  const wrapUpTitle = unitIds.length === 1
+    ? previewDeck.unitTitleById?.(unitIds[0]) || telemetry?.units.find((u) => u.unitId === unitIds[0])?.title || '本节预习'
+    : `${unitIds.length} 节预习`
+  const openPrepare = () => {
+    setWrapUpOpen(false)
+    previewDeck.onImportOpenChange(true)
+  }
 
   return (
+    <div className="relative flex min-h-0 flex-1 flex-col">
     <PwaQuizSwipeStage
       question={currentItem}
       state={currentState}
@@ -224,7 +252,7 @@ export function PwaPreviewSwipePanel({
       onToggleMark={() => undefined}
       onSwipeNext={() => onMoveBy(1)}
       onSwipePrev={() => onMoveBy(-1)}
-      onFinish={handleExitToExam}
+      onFinish={() => setWrapUpOpen(true)}
       isTempAi
       isCollectedAi={currentItem.remediationMeta.savedQuestionId != null}
       collectingAi={previewDeck.collectingId === currentItem.id}
@@ -241,6 +269,27 @@ export function PwaPreviewSwipePanel({
         </div>
       ) : undefined}
     />
+    {wrapUpOpen ? (
+      <div className="absolute inset-x-1 bottom-1 z-40">
+        <PreviewWrapUpCard
+          title={wrapUpTitle}
+          stats={summarizePreviewWrapUp(previewDeck.items, previewDeck.states, unitIds, previewDeck.previewCoverageByUnit ?? new Map())}
+          returnToAnchor={Boolean(previewDeck.returnToAnchor && previewDeck.onReturnToAnchor)}
+          nextSectionTitle={previewDeck.nextSectionTitle}
+          onEnterExam={previewDeck.onReturnToAnchor || previewDeck.onEnterMainExam ? handleExitToExam : onSelectMain}
+          onRetryWrong={openPrepare}
+          onFillGaps={openPrepare}
+          onNextSection={previewDeck.onPreviewNextSection
+            ? () => {
+              setWrapUpOpen(false)
+              previewDeck.onPreviewNextSection?.()
+            }
+            : undefined}
+          onStay={() => setWrapUpOpen(false)}
+        />
+      </div>
+    ) : null}
+    </div>
   )
 }
 

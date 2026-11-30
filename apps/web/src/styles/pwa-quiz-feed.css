@@ -946,6 +946,93 @@
   box-shadow: var(--shadow-qf-clay-raised);
 }
 
+/* ------------------------------------------------------------------ */
+/* 鼠标悬停：泥块微微鼓起、受光变亮（只在真有鼠标时生效，触屏不残留）   */
+/* ------------------------------------------------------------------ */
+@media (hover: hover) and (pointer: fine) {
+  .qf-answer-theme [data-quiz-option-index]:hover:not(:disabled):not(:active) {
+    transform: translateY(-2px) scale(1.006);
+    background-color: color-mix(in srgb, var(--color-qf-clay-light) 40%, var(--color-qf-elevated));
+    box-shadow: var(--shadow-qf-clay-raised);
+    cursor: pointer;
+  }
+
+  .qf-icon-btn:hover:not(:disabled):not(:active),
+  .qf-top-pill:hover:not(:disabled):not(:active),
+  .qf-action-tile:hover:not(:disabled):not(:active) {
+    transform: translateY(-1.5px) scale(1.04);
+    color: var(--color-qf-ink-strong);
+    box-shadow: var(--shadow-qf-clay-raised);
+  }
+
+  .qf-cta:hover:not(:disabled):not(:active) {
+    transform: translateY(-2px) scale(1.012);
+    filter: brightness(1.06);
+  }
+
+  /* 电脑刷题流里其余可点的东西（题号、右栏行、勾选框、开关）：统一轻抬 + 提亮 */
+  .qf-clay-desk :is(button, [role='button'], [role='switch'], [role='checkbox'], summary, label[class*='cursor-pointer']):not(:disabled):not(.ma-pressable):not([data-quiz-option-index]) {
+    transition: transform 220ms var(--ease-spring), filter 160ms ease, background-color 160ms ease;
+  }
+
+  .qf-clay-desk :is(button, [role='button'], [role='switch'], [role='checkbox'], summary, label[class*='cursor-pointer']):not(:disabled):not(.ma-pressable):not([data-quiz-option-index]):hover {
+    filter: brightness(1.2);
+    box-shadow: inset 0 0 0 1px var(--color-qf-border-strong), 0 4px 10px -6px var(--color-qf-shadow);
+    transform: translateY(-1px);
+    cursor: pointer;
+  }
+
+  .qf-clay-desk :is(button, [role='button']):not(:disabled):not(.ma-pressable):not([data-quiz-option-index]):active {
+    transform: scale(0.94, 0.9);
+    transition-duration: 70ms;
+  }
+
+  .qf-stone-tray > span:hover {
+    transform: translateY(-3px) scale(1.2) !important;
+  }
+}
+
+/* 配置里的单选/多选：选中 = 按进泥里 + 抹茶色边，一眼分得清 */
+.qf-clay-desk [role='radio'][aria-checked='true'],
+.qf-clay-desk label:has(> input[type='checkbox']:checked) {
+  border-color: color-mix(in srgb, var(--color-qf-ok) 70%, transparent) !important;
+  background-color: color-mix(in srgb, var(--color-qf-ok) 14%, var(--color-qf-elevated)) !important;
+  box-shadow: var(--shadow-qf-clay-pressed), inset 0 0 0 1px color-mix(in srgb, var(--color-qf-ok) 45%, transparent);
+}
+
+.qf-clay-desk [role='radio'][aria-checked='false'] {
+  box-shadow: var(--shadow-qf-clay);
+}
+
+/* 手机「本轮面板」：电脑右栏同款，从右边滑出 */
+@keyframes qf-ledger-in {
+  from { transform: translateX(104%); }
+  60% { transform: translateX(-1.5%); }
+  to { transform: translateX(0); }
+}
+
+.qf-ledger-drawer {
+  background: linear-gradient(165deg, var(--color-qf-surface-top) 0%, var(--color-qf-sheet) 100%) !important;
+  border-left: 0 !important;
+  border-radius: 24px 0 0 24px;
+  box-shadow: var(--shadow-qf-clay-raised), -24px 0 48px -20px var(--color-qf-shadow);
+  animation: qf-ledger-in 340ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  overscroll-behavior: contain;
+}
+
+@keyframes qf-ledger-scrim-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+.qf-ledger-scrim {
+  animation: qf-ledger-scrim-in 220ms ease-out both;
+}
+
+html[data-quiz-drawer-open] [data-session-recorder-float] {
+  visibility: hidden;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .qf-anim-next,
   .qf-anim-prev,
@@ -967,6 +1054,8 @@
   .qf-clay-crack-draw,
   .qf-hero-stone-in,
   .qf-hero-stone-hit,
+  .qf-ledger-drawer,
+  .qf-ledger-scrim,
   .qf-answer-theme [data-quiz-option-index].border-success\/30,
   .qf-answer-theme [data-quiz-option-index].border-destructive\/30 {
     animation: none !important;

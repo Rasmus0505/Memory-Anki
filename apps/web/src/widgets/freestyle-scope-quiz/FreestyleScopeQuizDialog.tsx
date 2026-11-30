@@ -130,6 +130,7 @@ import { PalaceSupplementQuestionsDialog } from './remediation/PalaceSupplementQ
 import { parseExternalAiRemediationJson } from './remediation/remediationJsonParser'
 import { QuizRoundPassDialog } from './remediation/QuizRoundPassDialog'
 import { QuizStageFlowRail } from './remediation/QuizStageFlowRail'
+import { findNextPreviewUnit } from './remediation/previewNextSection'
 import { RemediationWorkbench } from './remediation/RemediationWorkbench'
 import { archiveSettledRound, countPendingArchiveWrongs } from './remediation/quizRoundArchiveStore'
 import {
@@ -1231,7 +1232,8 @@ function FreestyleScopeQuizLiveView(props: FreestyleScopeQuizDialogProps & {
   const [supplementPalaceId, setSupplementPalaceId] = useState<number | null>(null)
   const isRemediationTrack = !isDirect && remediation.activeTrack === 'remediation'
   const isPreviewTrack = !isDirect && remediation.activeTrack === 'preview'
-  const remediationItems = remediation.currentRound?.items ?? []
+  const remediationRoundItems = remediation.currentRound?.items
+  const remediationItems = useMemo(() => remediationRoundItems ?? [], [remediationRoundItems])
   const remediationCurrentItem = remediationItems[remediation.activeIndex] ?? remediationItems[0] ?? null
   const remediationCurrentState = remediationCurrentItem
     ? (remediation.currentRound?.states[remediationCurrentItem.id] ?? {})
@@ -1820,6 +1822,23 @@ function FreestyleScopeQuizLiveView(props: FreestyleScopeQuizDialogProps & {
     remediation.setActiveTrack('preview')
   }, [current, isDirect, isHistory, quizTelemetry.telemetry.unitByQuestionId, quizTelemetry.telemetry.units, remediation])
 
+  const [previewPrepareSignal, setPreviewPrepareSignal] = useState(0)
+  const nextPreviewUnit = useMemo(() => findNextPreviewUnit({
+    units: quizTelemetry.telemetry.units,
+    selectedUnitIds: remediation.previewSession.selectedUnitIds,
+    previewItems,
+    coverage: remediation.previewCoverageByUnit,
+  }), [previewItems, quizTelemetry.telemetry.units, remediation.previewCoverageByUnit, remediation.previewSession.selectedUnitIds])
+  // 预习做完后「预习下一节」：选中下一节、留在预习轨道并打开出题面板，等你复制或生成题目。
+  const handlePreviewNextSection = useCallback(() => {
+    if (!nextPreviewUnit || isDirect || isHistory) return
+    remediation.setPreviewSelectedUnits([nextPreviewUnit.unitId])
+    remediation.setPreviewReturnAnchor(null)
+    remediation.setActiveTrack('preview')
+    setPreviewImportOpen(true)
+    setPreviewPrepareSignal((n) => n + 1)
+  }, [isDirect, isHistory, nextPreviewUnit, remediation])
+
   const handlePreviewPalace = useCallback((palace: PalaceLiveSnapshot) => {
     if (isDirect || isHistory) return
     const unitIds = palace.units.map((u) => u.unitId)
@@ -2015,6 +2034,9 @@ function FreestyleScopeQuizLiveView(props: FreestyleScopeQuizDialogProps & {
       interactionRef={previewInteractionRef}
       onImportOpenChange={setPreviewImportOpen}
       importOnly={isPwaQuiz}
+      nextSectionTitle={nextPreviewUnit?.title ?? null}
+      onPreviewNextSection={nextPreviewUnit ? handlePreviewNextSection : undefined}
+      prepareSignal={previewPrepareSignal}
     />
   )
 
@@ -2143,6 +2165,91 @@ function FreestyleScopeQuizLiveView(props: FreestyleScopeQuizDialogProps & {
     />
   ) : null
 
+  // 右侧「本轮面板」：电脑内嵌；手机刷题流作为右侧抽屉（同一个组件、同一套操作）。
+  const renderLedgerRail = (drawer: boolean) => (
+    <QuizPalaceLedgerRail
+      telemetry={quizTelemetry.telemetry}
+      activeTrack={remediation.activeTrack}
+      isHistory={isHistory}
+      mainAnswered={answeredCount}
+      batchLocked={remediation.batchLocked}
+      batchPendingCount={remediation.activeBatchSummary.pendingCount}
+      activeUnitId={activeLedgerUnitId}
+      flashedUnitIds={quizTelemetry.flashedUnitIds}
+      hasSyncRatings={Boolean(props.onSyncRatings)}
+      autoSync={autoUnitRating.autoSync}
+      autoSyncing={autoUnitRating.autoSyncing}
+      onAutoSyncChange={autoUnitRating.setAutoSync}
+      onOpenSyncRatings={() => setRatingSyncOpen(true)}
+      onRetryUnsavedRatings={props.onRetryUnsavedRatings}
+      prioritizeWrong={prioritizeWrong}
+      onPrioritizeWrongChange={handlePrioritizeWrongChange}
+      onOpenEndRound={
+        !isHistory && props.onSettleAndStartNextRound
+          ? () => {
+              setMobileRailOpen(false)
+              setEndRoundOpen(true)
+            }
+          : undefined
+      }
+      onOpenClearAi={() => setClearAiOpen(true)}
+      pendingArchiveCount={pendingArchiveCount}
+      onOpenHistory={openHistory}
+      historyLabel={isHistory ? '切换历史' : undefined}
+      selectionMode={
+        isHistory
+          ? 'none'
+          : remediation.activeTrack === 'preview' && (previewImportOpen || previewItems.length === 0)
+            ? 'preview'
+            : remediation.activeTrack === 'remediation' && remediationImportOpen
+              ? 'remediation'
+              : 'batch'
+      }
+      selectedUnitIds={
+        remediation.activeTrack === 'preview' && (previewImportOpen || previewItems.length === 0)
+          ? new Set(remediation.previewSession.selectedUnitIds)
+          : remediation.activeTrack === 'remediation' && remediationImportOpen
+            ? new Set(remediationSelectedUnitIds)
+            : batchSelectedUnitIdSet
+      }
+      batchQuestionCount={displayQuestions.length}
+      onClearBatchSelection={isBatchActive ? () => applyBatchSelection([]) : undefined}
+      previewCoverageByUnit={remediation.previewCoverageByUnit}
+      onToggleUnitSelect={
+        remediation.activeTrack === 'preview' && (previewImportOpen || previewItems.length === 0)
+          ? remediation.togglePreviewUnit
+          : remediation.activeTrack === 'remediation' && remediationImportOpen
+            ? handleToggleRemediationUnitSelect
+            : handleToggleBatchUnit
+      }
+      onTogglePalaceSelect={
+        remediation.activeTrack === 'preview' && (previewImportOpen || previewItems.length === 0)
+          ? remediation.togglePreviewPalace
+          : remediation.activeTrack === 'remediation' && remediationImportOpen
+            ? handleToggleRemediationPalaceSelect
+            : handleToggleBatchGroup
+      }
+      onPreviewPalace={!isHistory ? handlePreviewPalace : undefined}
+      onSupplementPalace={!isHistory ? handleSupplementPalace : undefined}
+      onJumpToUnit={handleJumpToUnit}
+      onPassUnit={!isHistory ? handlePassUnit : undefined}
+      onUndoUnit={!isHistory ? handleUndoUnit : undefined}
+      onDeferUnit={!isHistory ? (unit, deferred) => handleSetUnitDisposition(unit.unitId, deferred ? 'deferred_later' : null) : undefined}
+      onSkipNoQuestionUnit={!isHistory && props.onExcludeCards ? handleSkipNoQuestionUnit : undefined}
+      onPassPalace={!isHistory && props.onSyncRatings ? (palace) => setPassPalaceTarget(palace) : undefined}
+      onSkipPalaceQuiz={!isHistory ? (palace) => {
+        setSkipPalaceOverrideId(palace.palaceId)
+        palaceSkip.openSkipConfirm()
+      } : undefined}
+      collapsed={railCollapsed}
+      onCollapsedChange={setRailCollapsed}
+      mobileOpen={drawer || mobileRailOpen}
+    drawer={drawer}
+      onMobileClose={() => setMobileRailOpen(false)}
+      disabled={editingQuestion}
+    />
+  )
+
   return (
     <AttackPackSessionContext.Provider value={() => handleCopyAttackPack()}>
       <QuizWindowFrame open={open && !props.suspended} onOpenChange={onOpenChange} presentation={presentation} immersivePwa={isPwaQuiz} className={QUIZ_ANSWERING_DIALOG_CLASS} clayStage={!isPwaQuiz} ref={fontScale.contentRef}>
@@ -2249,8 +2356,16 @@ function FreestyleScopeQuizLiveView(props: FreestyleScopeQuizDialogProps & {
               ),
               previewCoverageByUnit: remediation.previewCoverageByUnit,
               interactionRef: previewInteractionRef,
+              selectedUnitIds: remediation.previewSession.selectedUnitIds,
+              returnToAnchor: remediation.previewSession.returnAnchorQuestionId != null,
+              nextSectionTitle: nextPreviewUnit?.title ?? null,
+              onPreviewNextSection: nextPreviewUnit ? handlePreviewNextSection : undefined,
+              unitTitleById: (unitId: string) => quizTelemetry.telemetry.unitById.get(unitId)?.title ?? '',
             } : undefined}
             remediationSlot={remediationWorkbenchElement}
+            ledgerRailSlot={!isDirect && !showConfig && mobileRailOpen ? renderLedgerRail(true) : null}
+            onOpenLedgerRail={!isDirect ? () => setMobileRailOpen(true) : undefined}
+            onCloseLedgerRail={() => setMobileRailOpen(false)}
             remediationDeck={!isDirect ? {
               rounds: remediation.rounds,
               currentRound: remediation.currentRound,
@@ -2665,88 +2780,7 @@ function FreestyleScopeQuizLiveView(props: FreestyleScopeQuizDialogProps & {
             )}
           </div>
 
-          {!isDirect && !showConfig ? (
-            <QuizPalaceLedgerRail
-              telemetry={quizTelemetry.telemetry}
-              activeTrack={remediation.activeTrack}
-              isHistory={isHistory}
-              mainAnswered={answeredCount}
-              batchLocked={remediation.batchLocked}
-              batchPendingCount={remediation.activeBatchSummary.pendingCount}
-              activeUnitId={activeLedgerUnitId}
-              flashedUnitIds={quizTelemetry.flashedUnitIds}
-              hasSyncRatings={Boolean(props.onSyncRatings)}
-              autoSync={autoUnitRating.autoSync}
-              autoSyncing={autoUnitRating.autoSyncing}
-              onAutoSyncChange={autoUnitRating.setAutoSync}
-              onOpenSyncRatings={() => setRatingSyncOpen(true)}
-              onRetryUnsavedRatings={props.onRetryUnsavedRatings}
-              prioritizeWrong={prioritizeWrong}
-              onPrioritizeWrongChange={handlePrioritizeWrongChange}
-              onOpenEndRound={
-                !isHistory && props.onSettleAndStartNextRound
-                  ? () => {
-                      setMobileRailOpen(false)
-                      setEndRoundOpen(true)
-                    }
-                  : undefined
-              }
-              onOpenClearAi={() => setClearAiOpen(true)}
-              pendingArchiveCount={pendingArchiveCount}
-              onOpenHistory={openHistory}
-              historyLabel={isHistory ? '切换历史' : undefined}
-              selectionMode={
-                isHistory
-                  ? 'none'
-                  : remediation.activeTrack === 'preview' && (previewImportOpen || previewItems.length === 0)
-                    ? 'preview'
-                    : remediation.activeTrack === 'remediation' && remediationImportOpen
-                      ? 'remediation'
-                      : 'batch'
-              }
-              selectedUnitIds={
-                remediation.activeTrack === 'preview' && (previewImportOpen || previewItems.length === 0)
-                  ? new Set(remediation.previewSession.selectedUnitIds)
-                  : remediation.activeTrack === 'remediation' && remediationImportOpen
-                    ? new Set(remediationSelectedUnitIds)
-                    : batchSelectedUnitIdSet
-              }
-              batchQuestionCount={displayQuestions.length}
-              onClearBatchSelection={isBatchActive ? () => applyBatchSelection([]) : undefined}
-              previewCoverageByUnit={remediation.previewCoverageByUnit}
-              onToggleUnitSelect={
-                remediation.activeTrack === 'preview' && (previewImportOpen || previewItems.length === 0)
-                  ? remediation.togglePreviewUnit
-                  : remediation.activeTrack === 'remediation' && remediationImportOpen
-                    ? handleToggleRemediationUnitSelect
-                    : handleToggleBatchUnit
-              }
-              onTogglePalaceSelect={
-                remediation.activeTrack === 'preview' && (previewImportOpen || previewItems.length === 0)
-                  ? remediation.togglePreviewPalace
-                  : remediation.activeTrack === 'remediation' && remediationImportOpen
-                    ? handleToggleRemediationPalaceSelect
-                    : handleToggleBatchGroup
-              }
-              onPreviewPalace={!isHistory ? handlePreviewPalace : undefined}
-              onSupplementPalace={!isHistory ? handleSupplementPalace : undefined}
-              onJumpToUnit={handleJumpToUnit}
-              onPassUnit={!isHistory ? handlePassUnit : undefined}
-              onUndoUnit={!isHistory ? handleUndoUnit : undefined}
-              onDeferUnit={!isHistory ? (unit, deferred) => handleSetUnitDisposition(unit.unitId, deferred ? 'deferred_later' : null) : undefined}
-              onSkipNoQuestionUnit={!isHistory && props.onExcludeCards ? handleSkipNoQuestionUnit : undefined}
-              onPassPalace={!isHistory && props.onSyncRatings ? (palace) => setPassPalaceTarget(palace) : undefined}
-              onSkipPalaceQuiz={!isHistory ? (palace) => {
-                setSkipPalaceOverrideId(palace.palaceId)
-                palaceSkip.openSkipConfirm()
-              } : undefined}
-              collapsed={railCollapsed}
-              onCollapsedChange={setRailCollapsed}
-              mobileOpen={mobileRailOpen}
-              onMobileClose={() => setMobileRailOpen(false)}
-              disabled={editingQuestion}
-            />
-          ) : null}
+          {!isDirect && !showConfig ? renderLedgerRail(false) : null}
           </div>
 
           {!showConfig && remediation.activeTrack === 'main' && displayQuestions.length > 0 && current ? (

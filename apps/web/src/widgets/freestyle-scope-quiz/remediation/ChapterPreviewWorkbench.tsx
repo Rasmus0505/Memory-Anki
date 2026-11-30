@@ -3,7 +3,6 @@ import {
   ArrowRight,
   BookmarkCheck,
   BookmarkPlus,
-  CheckCircle2,
   ClipboardPaste,
   Copy,
   LoaderCircle,
@@ -21,6 +20,7 @@ import {
 import { Button } from '@/shared/components/ui/button'
 import { toast } from '@/shared/feedback/toast'
 import { cn } from '@/shared/lib/utils'
+import { PreviewWrapUpCard, summarizePreviewWrapUp } from './PreviewWrapUpCard'
 import type { StoredPreviewSession, UnitPreviewCoverage } from './previewModel'
 import type { RemediationParseResult, RemediationQuestionItem } from './remediationJsonParser'
 import type { LiveQuizTelemetry } from './unitStatusModel'
@@ -54,6 +54,9 @@ export function ChapterPreviewWorkbench({
   interactionRef,
   onImportOpenChange,
   importOnly = false,
+  nextSectionTitle = null,
+  onPreviewNextSection,
+  prepareSignal = 0,
 }: {
   telemetry: LiveQuizTelemetry
   previewSession: StoredPreviewSession
@@ -82,6 +85,11 @@ export function ChapterPreviewWorkbench({
   interactionRef?: RefObject<HTMLDivElement | null>
   onImportOpenChange?: (open: boolean) => void
   importOnly?: boolean
+  /** 下一个还没预习完的单元标题；有它才出现「预习下一节」。 */
+  nextSectionTitle?: string | null
+  onPreviewNextSection?: () => void
+  /** 外部要求打开出题面板（例如「预习下一节」）时递增。 */
+  prepareSignal?: number
 }) {
   const hasItems = previewSession.items.length > 0
   const prevHasItemsRef = useRef(hasItems)
@@ -99,6 +107,10 @@ export function ChapterPreviewWorkbench({
   useEffect(() => {
     if (!importOnly) onImportOpenChange?.(prepareOpen)
   }, [importOnly, onImportOpenChange, prepareOpen])
+
+  useEffect(() => {
+    if (prepareSignal > 0) setPrepareOpen(true)
+  }, [prepareSignal])
 
   const [mode, setMode] = useState<'manual' | 'automatic'>('manual')
   const [pasteText, setPasteText] = useState('')
@@ -137,6 +149,9 @@ export function ChapterPreviewWorkbench({
     (item) => activeStates[item.id]?.resolved && activeStates[item.id]?.correct === false,
   )
   const allFinished = activeItems.length > 0 && answeredCount === activeItems.length
+  const wrapUpKey = activeItems.map((item) => item.id).join(',')
+  const [dismissedWrapUpKey, setDismissedWrapUpKey] = useState<string | null>(null)
+  const showWrapUp = allFinished && dismissedWrapUpKey !== wrapUpKey
 
   const currentUnitCoverage = currentItem
     ? previewCoverageByUnit.get(currentItem.remediationMeta.unitId)
@@ -488,55 +503,22 @@ export function ChapterPreviewWorkbench({
         </div>
       ) : currentItem ? (
         <div className="flex min-h-0 flex-1 flex-col gap-2.5 overflow-y-auto pr-1">
-          {allFinished ? (
-            <div
-              className={cn(
-                'ma-stamp-pop flex flex-wrap items-center justify-between gap-2 rounded-xl border px-3.5 py-2.5 text-xs font-medium',
-                wrongItems.length === 0
-                  ? 'border-success/45 bg-success-soft text-success-strong'
-                  : 'border-preview-border bg-preview-accent-soft text-preview-accent',
-              )}
-            >
-              <span className="flex items-center gap-1.5">
-                <CheckCircle2 className="size-4" />
-                {wrongItems.length === 0
-                  ? '本批预习全通'
-                  : `预习已练完 · ${wrongItems.length} 题可再巩固`}
-              </span>
-              <div className="flex flex-wrap items-center gap-1.5">
-                {wrongItems.length > 0 ? (
-                  <Button
-                    type="button"
-                    size="sm"
-                    variant="outline"
-                    className="h-7 px-2.5 text-xs"
-                    onClick={() => setPrepareOpen(true)}
-                  >
-                    再练预习错题
-                  </Button>
-                ) : null}
-                {coverageSummary.uncoveredNodes > 0 ? (
-                  <Button
-                    type="button"
-                    size="sm"
-                    variant="outline"
-                    className="h-7 px-2.5 text-xs"
-                    onClick={() => setPrepareOpen(true)}
-                  >
-                    补齐剩余 {coverageSummary.uncoveredNodes} 点
-                  </Button>
-                ) : null}
-                <Button
-                  type="button"
-                  size="sm"
-                  className="h-7 gap-1 px-2.5 text-xs"
-                  onClick={() => (hasReturnAnchor ? onReturnToAnchor?.() : onEnterMainExam(targetUnitsForExam))}
-                >
-                  {hasReturnAnchor ? '回到刚才真题' : '进入本节真题'}
-                  <ArrowRight className="size-3.5" />
-                </Button>
-              </div>
-            </div>
+          {showWrapUp ? (
+            <PreviewWrapUpCard
+              title={selectedUnitIds.length === 1
+                ? telemetry.unitById.get(selectedUnitIds[0])?.title ?? currentUnitTitle
+                : currentUnitTitle}
+              stats={summarizePreviewWrapUp(activeItems, activeStates, targetUnitsForExam, previewCoverageByUnit)}
+              returnToAnchor={hasReturnAnchor}
+              nextSectionTitle={nextSectionTitle}
+              onEnterExam={hasReturnAnchor
+                ? onReturnToAnchor
+                : targetUnitsForExam.length > 0 ? () => onEnterMainExam(targetUnitsForExam) : undefined}
+              onRetryWrong={() => setPrepareOpen(true)}
+              onFillGaps={() => setPrepareOpen(true)}
+              onNextSection={onPreviewNextSection}
+              onStay={() => setDismissedWrapUpKey(wrapUpKey)}
+            />
           ) : null}
 
           <QuizQuestionIndexPager
