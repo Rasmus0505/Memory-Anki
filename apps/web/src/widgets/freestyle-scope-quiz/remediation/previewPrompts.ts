@@ -196,6 +196,7 @@ export async function buildPreviewPackJobs({
       if (palaceWrongs.length > 0) {
         jobs.push({
           palaceId,
+          unitIds: materials.map((m) => m.unitId),
           prompt: buildChapterPreviewPrompt({
             palaceTitle,
             units: materials,
@@ -220,6 +221,7 @@ export async function buildPreviewPackJobs({
       if (chunk.length > 0 && chunkPoints + weight > MAX_POINTS_PER_PREVIEW_CHUNK) {
         jobs.push({
           palaceId,
+          unitIds: chunk.map((m) => m.unitId),
           prompt: buildChapterPreviewPrompt({
             palaceTitle,
             units: chunk,
@@ -236,6 +238,7 @@ export async function buildPreviewPackJobs({
     if (chunk.length > 0) {
       jobs.push({
         palaceId,
+        unitIds: chunk.map((m) => m.unitId),
         prompt: buildChapterPreviewPrompt({
           palaceTitle,
           units: chunk,

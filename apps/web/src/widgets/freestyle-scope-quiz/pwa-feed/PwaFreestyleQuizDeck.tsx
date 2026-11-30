@@ -189,6 +189,17 @@ export function PwaFreestyleQuizDeck({
     : isPreviewAnswering
       ? previewAnsweredCount
       : answeredCount
+  const activeWrongQuestions = isRemediationAnswering
+    ? remediationItems.filter((item) => {
+        const st = remediationStates[item.id]
+        return st?.resolved === true && st.correct === false
+      })
+    : isPreviewAnswering
+      ? previewItems.filter((item) => {
+          const st = previewStates[item.id]
+          return st?.resolved === true && st.correct === false
+        })
+      : wrongQuestions
 
   const { charge, burst, burstPhase } = useQuizFlowCharge({
     activeId: activeCurrent?.id ?? null,
@@ -610,7 +621,7 @@ export function PwaFreestyleQuizDeck({
         onOpenHistory={!isDirect ? onOpenHistory : undefined}
         questions={activeQuestions}
         currentQuestion={activeCurrent}
-        wrongQuestions={wrongQuestions}
+        wrongQuestions={activeWrongQuestions}
         questionStates={activeStates}
         presentation={presentation}
       />

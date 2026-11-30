@@ -117,6 +117,8 @@ export function QuizPalaceLedgerRail({
   historyLabel,
   selectionMode = 'none',
   selectedUnitIds,
+  batchQuestionCount,
+  onClearBatchSelection,
   previewCoverageByUnit,
   onToggleUnitSelect,
   onTogglePalaceSelect,
@@ -156,8 +158,10 @@ export function QuizPalaceLedgerRail({
   pendingArchiveCount?: number
   onOpenHistory?: () => void
   historyLabel?: string
-  selectionMode?: 'none' | 'preview' | 'remediation'
+  selectionMode?: 'none' | 'batch' | 'preview' | 'remediation'
   selectedUnitIds?: ReadonlySet<string>
+  batchQuestionCount?: number
+  onClearBatchSelection?: () => void
   previewCoverageByUnit?: ReadonlyMap<string, UnitPreviewCoverage>
   onToggleUnitSelect?: (unitId: string) => void
   onTogglePalaceSelect?: (unitIds: readonly string[]) => void
@@ -641,6 +645,29 @@ export function QuizPalaceLedgerRail({
                 )}
               >
                 {summary.unsyncedReadyUnits > 0 ? `写入排期 (${summary.unsyncedReadyUnits})` : '调整评分'}
+              </button>
+            ) : null}
+          </div>
+        ) : null}
+
+        {!isHistory && selectionMode === 'batch' && (effectiveSelectedUnitIds?.size ?? 0) > 0 ? (
+          <div
+            data-testid="ledger-batch-scope-bar"
+            className="flex items-center justify-between gap-2 rounded-md border border-primary/35 bg-primary-soft/60 px-2.5 py-1 text-[11.5px]"
+          >
+            <span className="min-w-0 truncate font-medium text-primary tabular-nums">
+              {batchQuestionCount != null
+                ? `本批 ${batchQuestionCount} 题`
+                : `已选 ${effectiveSelectedUnitIds?.size ?? 0} 单元`}
+            </span>
+            {onClearBatchSelection ? (
+              <button
+                type="button"
+                disabled={disabled}
+                onClick={onClearBatchSelection}
+                className="shrink-0 rounded px-1.5 py-0.5 text-[11px] font-medium text-primary hover:bg-primary/15 disabled:opacity-40"
+              >
+                全部题目
               </button>
             ) : null}
           </div>

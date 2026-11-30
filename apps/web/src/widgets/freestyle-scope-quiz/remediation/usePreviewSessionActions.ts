@@ -13,6 +13,7 @@ import {
 } from './previewModel'
 import {
   parseExternalAiRemediationJson,
+  type KnownRemediationUnit,
   type RemediationParseResult,
   type RemediationQuestionItem,
 } from './remediationJsonParser'
@@ -104,15 +105,38 @@ export function usePreviewSessionActions({
     rawText: string,
     fallbackUnitId?: string | null,
     liveBindingData?: QuizUnitBindingData | null,
+    options?: {
+      fallbackPalaceId?: number | null
+      allowedUnitIds?: readonly string[]
+      knownUnits?: readonly KnownRemediationUnit[]
+    },
   ): RemediationParseResult => {
+    const effectiveUnitId = fallbackUnitId ?? previewSession.selectedUnitIds[0] ?? null
+    const effectiveAllowedUnitIds = options?.allowedUnitIds && options.allowedUnitIds.length > 0
+      ? options.allowedUnitIds
+      : previewSession.selectedUnitIds.length > 0
+        ? previewSession.selectedUnitIds
+        : effectiveUnitId
+          ? [effectiveUnitId]
+          : undefined
+    const unitMatchedPalaceId = effectiveUnitId
+      ? options?.knownUnits?.find((u) => u.unitId === effectiveUnitId)?.palaceId
+        ?? cards.find(
+          (c): c is Extract<FreestyleCard, { type: 'mindmap_branch' }> =>
+            c.type === 'mindmap_branch' && c.unit_id === effectiveUnitId,
+        )?.palace_id
+        ?? null
+      : null
     return parseExternalAiRemediationJson(rawText, {
       roundNumber: 1,
       promptStrategy: 'anchor_breakdown',
       cards,
+      knownUnits: options?.knownUnits,
+      allowedUnitIds: effectiveAllowedUnitIds,
       bindingData: liveBindingData ?? bindingData,
       mainQuestions: [...mainQuestions, ...allRemediationItems, ...previewSession.items],
-      fallbackPalaceId,
-      fallbackUnitId: fallbackUnitId ?? previewSession.selectedUnitIds[0] ?? null,
+      fallbackPalaceId: options?.fallbackPalaceId ?? unitMatchedPalaceId ?? fallbackPalaceId,
+      fallbackUnitId: effectiveUnitId,
       isPreview: true,
     })
   }, [allRemediationItems, bindingData, cards, fallbackPalaceId, mainQuestions, previewSession.items, previewSession.selectedUnitIds])

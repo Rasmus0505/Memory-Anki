@@ -33,6 +33,7 @@ import type { QuizUnitBindingData } from '../quizUnitBindingData'
 import {
   parseExternalAiRemediationJson,
   toCollectableDraft,
+  type KnownRemediationUnit,
   type RemediationParseResult,
   type RemediationQuestionItem,
 } from './remediationJsonParser'
@@ -352,15 +353,22 @@ export function useRemediationSession({
     rawText: string,
     targetRoundNumber?: number,
     liveBindingData?: QuizUnitBindingData | null,
+    options?: {
+      fallbackPalaceId?: number | null
+      allowedUnitIds?: readonly string[]
+      knownUnits?: readonly KnownRemediationUnit[]
+    },
   ): RemediationParseResult => {
     const roundNumber = targetRoundNumber ?? (latestRoundNumber > 0 && currentRound?.items.length ? latestRoundNumber + 1 : Math.max(1, stored.activeRoundNumber))
     return parseExternalAiRemediationJson(rawText, {
       roundNumber,
       promptStrategy,
       cards,
+      knownUnits: options?.knownUnits,
+      allowedUnitIds: options?.allowedUnitIds,
       bindingData: liveBindingData ?? bindingData,
       mainQuestions: [...(stored.attackBatch?.sourceQuestions ?? []), ...mainQuestions, ...allItems],
-      fallbackPalaceId,
+      fallbackPalaceId: options?.fallbackPalaceId ?? fallbackPalaceId,
     })
   }, [allItems, bindingData, cards, currentRound?.items.length, fallbackPalaceId, latestRoundNumber, mainQuestions, promptStrategy, stored.activeRoundNumber, stored.attackBatch])
 

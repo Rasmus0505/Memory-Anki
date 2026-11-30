@@ -118,6 +118,14 @@ import { QuizHistoryArchiveDialog } from './remediation/QuizHistoryArchiveDialog
 import { useQuizHistorySnapshot } from './remediation/QuizHistoryRoundView'
 import type { QuizRoundArchiveRecord } from './remediation/quizRoundArchiveStore'
 import { QuizPalaceLedgerRail } from './remediation/QuizPalaceLedgerRail'
+import {
+  buildBatchScopeLabel,
+  filterQuestionsByBatchUnits,
+  pickInitialBatchDisplayIndex,
+  readBatchSelectedUnitIds,
+  resolveNextUnfinishedBatch,
+  writeBatchSelectedUnitIds,
+} from './remediation/quizBatchScope'
 import { PalaceSupplementQuestionsDialog } from './remediation/PalaceSupplementQuestionsDialog'
 import { parseExternalAiRemediationJson } from './remediation/remediationJsonParser'
 import { QuizRoundPassDialog } from './remediation/QuizRoundPassDialog'
@@ -668,9 +676,18 @@ function FreestyleScopeQuizLiveView(props: FreestyleScopeQuizDialogProps & {
   remediationBindingRef.current = bindingData
 
   const activeStageUnitId = remediation.activeTrack === 'remediation'
-    ? remediation.currentRound?.items[remediation.activeIndex]?.remediationMeta.unitId ?? null
+    ? (
+      remediation.currentRound?.items[remediation.activeIndex]?.remediationMeta.unitId
+      ?? remediation.currentRound?.items[0]?.remediationMeta.unitId
+      ?? null
+    )
     : remediation.activeTrack === 'preview'
-      ? remediation.previewSession.items[remediation.previewSession.activeIndex]?.remediationMeta.unitId ?? null
+      ? (
+        remediation.previewSession.items[remediation.previewSession.activeIndex]?.remediationMeta.unitId
+        ?? remediation.previewSession.items[0]?.remediationMeta.unitId
+        ?? remediation.previewSession.selectedUnitIds[0]
+        ?? null
+      )
       : null
 
   const quizTelemetry = useFreestyleQuizTelemetry({
@@ -692,16 +709,73 @@ function FreestyleScopeQuizLiveView(props: FreestyleScopeQuizDialogProps & {
     ratingSaveEntries: isHistory ? undefined : props.ratingSaveEntries,
   })
 
+  const [batchSelectedUnitIds, setBatchSelectedUnitIds] = useState<string[]>(() =>
+    !isDirect && !isHistory ? readBatchSelectedUnitIds(remediationRoundId) : [],
+  )
+  useEffect(() => {
+    if (isDirect || isHistory) {
+      setBatchSelectedUnitIds([])
+      return
+    }
+    setBatchSelectedUnitIds(readBatchSelectedUnitIds(remediationRoundId))
+  }, [isDirect, isHistory, remediationRoundId])
+
+  const batchView = useMemo(
+    () => filterQuestionsByBatchUnits(
+      questions,
+      !isDirect && !isHistory ? batchSelectedUnitIds : [],
+      quizTelemetry.telemetry,
+    ),
+    [batchSelectedUnitIds, isDirect, isHistory, questions, quizTelemetry.telemetry],
+  )
+  const isBatchActive = batchView.isBatchActive
+  const displayQuestions = batchView.questions
+  const batchSelectedUnitIdSet = useMemo(
+    () => new Set(batchView.validSelectedUnitIds),
+    [batchView.validSelectedUnitIds],
+  )
+  const displayIndex = !isBatchActive
+    ? index
+    : displayQuestions.length === 0
+      ? -1
+      : (batchView.fullToDisplayIndex.get(index) ?? 0)
+  const displayAnsweredCount = useMemo(
+    () => displayQuestions.filter((item) => questionStates[item.id]?.resolved).length,
+    [displayQuestions, questionStates],
+  )
+  const displayWrongQuestions = useMemo(
+    () => displayQuestions.filter((question) => {
+      const state = questionStates[question.id]
+      return state?.resolved === true && state.correct === false
+    }),
+    [displayQuestions, questionStates],
+  )
+  const effectiveWeakUnits = useMemo(
+    () => (isBatchActive
+      ? quizTelemetry.telemetry.weakUnits.filter((u) => batchSelectedUnitIdSet.has(u.unitId))
+      : quizTelemetry.telemetry.weakUnits),
+    [batchSelectedUnitIdSet, isBatchActive, quizTelemetry.telemetry.weakUnits],
+  )
+  const isBatchComplete = isBatchActive && displayQuestions.length > 0 && displayAnsweredCount === displayQuestions.length
+  const nextUnfinishedBatch = useMemo(
+    () => (isBatchActive ? resolveNextUnfinishedBatch(batchView.validSelectedUnitIds, quizTelemetry.telemetry) : null),
+    [batchView.validSelectedUnitIds, isBatchActive, quizTelemetry.telemetry],
+  )
+  const batchScopeLabel = useMemo(
+    () => (isBatchActive ? buildBatchScopeLabel(batchView.validSelectedUnitIds, quizTelemetry.telemetry) : ''),
+    [batchView.validSelectedUnitIds, isBatchActive, quizTelemetry.telemetry],
+  )
+
   const [aiPrefs, updateAiPrefs] = useAiRemediationPrefs()
   const automaticRemediation = useAutomaticRemediation(remediationRoundId)
   const automaticPreview = useAutomaticRemediation(`${remediationRoundId}:preview`)
   const [copyingPreview, setCopyingPreview] = useState(false)
   const [remediationExcludedUnitIds, setRemediationExcludedUnitIds] = useState<Set<string>>(() => new Set())
   const remediationSelectedUnitIds = useMemo(
-    () => quizTelemetry.telemetry.weakUnits
+    () => effectiveWeakUnits
       .filter((u) => !remediationExcludedUnitIds.has(u.unitId))
       .map((u) => u.unitId),
-    [quizTelemetry.telemetry.weakUnits, remediationExcludedUnitIds],
+    [effectiveWeakUnits, remediationExcludedUnitIds],
   )
   const savedQuizAi = useSavedQuizAiConfig(
     activeOpen && (
@@ -728,17 +802,17 @@ function FreestyleScopeQuizLiveView(props: FreestyleScopeQuizDialogProps & {
       const targetUnits =
         selectedUnitIds && selectedUnitIds.length > 0
           ? quizTelemetry.telemetry.weakUnits.filter((u) => selectedUnitIds.includes(u.unitId))
-          : quizTelemetry.telemetry.weakUnits.filter((u) => u.disposition !== 'deferred_later')
+          : effectiveWeakUnits.filter((u) => u.disposition !== 'deferred_later')
       const effectiveUnits =
-        targetUnits.length > 0 ? targetUnits : quizTelemetry.telemetry.weakUnits
+        targetUnits.length > 0 ? targetUnits : effectiveWeakUnits
       const targetQIds = new Set(effectiveUnits.flatMap((u) => u.wrongQuestionIds))
       const selectedQuestions =
         targetQIds.size > 0
           ? questions.filter((q) => targetQIds.has(q.id))
-          : wrongQuestions
+          : displayWrongQuestions
       return { effectiveUnits, selectedQuestions }
     },
-    [questions, quizTelemetry.telemetry.weakUnits, wrongQuestions],
+    [displayWrongQuestions, effectiveWeakUnits, questions, quizTelemetry.telemetry.weakUnits],
   )
 
   const handleCopyAttackPack = useCallback((selectedUnitIds?: string[], roundNum?: number) => {
@@ -931,9 +1005,17 @@ function FreestyleScopeQuizLiveView(props: FreestyleScopeQuizDialogProps & {
           roundNumber: roundNum,
           promptStrategy: config.strategy,
           cards: ratingCards.filter((card) => 'palace_id' in card && card.palace_id === palaceId),
+          knownUnits: units.map((u) => ({
+            unitId: u.unitId,
+            palaceId: u.palaceId,
+            title: u.title,
+            palaceTitle: u.palaceTitle,
+          })),
+          allowedUnitIds: units.map((u) => u.unitId),
           bindingData,
           mainQuestions: [...selected, ...remediation.allItems],
           fallbackPalaceId: palaceId,
+          fallbackUnitId: units[0]?.unitId ?? null,
         })
         if (parsed.items.length > 0) allItems.push(...parsed.items)
         if (parsed.diagnoses?.length) allDiagnoses.push(...parsed.diagnoses)
@@ -971,6 +1053,63 @@ function FreestyleScopeQuizLiveView(props: FreestyleScopeQuizDialogProps & {
     persistProgress(nextIndex, questionStates)
   }, [index, inlineAi, persistProgress, questionStates, setIndex])
   const goToIndex = isDirect ? direct.goToIndex : goToRoundIndex
+
+  const goToDisplayIndex = useCallback((nextDisplayIndex: number) => {
+    if (!isBatchActive) {
+      goToIndex(nextDisplayIndex)
+      return
+    }
+    if (batchView.fullIndices.length === 0) return
+    const clamped = Math.max(0, Math.min(batchView.fullIndices.length - 1, nextDisplayIndex))
+    const fullIdx = batchView.fullIndices[clamped]
+    if (fullIdx != null) goToIndex(fullIdx)
+  }, [batchView.fullIndices, goToIndex, isBatchActive])
+
+  const applyBatchSelection = useCallback(
+    (nextUnitIds: readonly string[], options?: { skipAutoJump?: boolean }) => {
+      if (isDirect || isHistory) return
+      const clean = [...new Set(nextUnitIds.filter(Boolean))]
+      setBatchSelectedUnitIds(clean)
+      writeBatchSelectedUnitIds(remediationRoundId, clean)
+      remediation.setPreviewSelectedUnits(clean)
+      setRemediationExcludedUnitIds(new Set())
+      if (options?.skipAutoJump || editingQuestion) return
+      const nextView = filterQuestionsByBatchUnits(questions, clean, quizTelemetry.telemetry)
+      if (nextView.isBatchActive && nextView.questions.length > 0 && !nextView.fullToDisplayIndex.has(index)) {
+        const nextDisplayIdx = pickInitialBatchDisplayIndex(nextView.questions, questionStates)
+        const nextFullIdx = nextView.fullIndices[Math.max(0, nextDisplayIdx)]
+        if (nextFullIdx != null) goToIndex(nextFullIdx)
+      }
+    },
+    [editingQuestion, goToIndex, index, isDirect, isHistory, questionStates, questions, quizTelemetry.telemetry, remediation, remediationRoundId],
+  )
+
+  const handleToggleBatchUnit = useCallback((unitId: string) => {
+    const exists = batchSelectedUnitIds.includes(unitId)
+    const next = exists
+      ? batchSelectedUnitIds.filter((id) => id !== unitId)
+      : [...batchSelectedUnitIds, unitId]
+    applyBatchSelection(next)
+  }, [applyBatchSelection, batchSelectedUnitIds])
+
+  const handleToggleBatchGroup = useCallback((unitIds: readonly string[]) => {
+    if (unitIds.length === 0) return
+    const allSelected = unitIds.every((id) => batchSelectedUnitIds.includes(id))
+    const next = allSelected
+      ? batchSelectedUnitIds.filter((id) => !unitIds.includes(id))
+      : [...new Set([...batchSelectedUnitIds, ...unitIds])]
+    applyBatchSelection(next)
+  }, [applyBatchSelection, batchSelectedUnitIds])
+
+  useEffect(() => {
+    if (!isBatchActive || editingQuestion || displayQuestions.length === 0) return
+    if (batchView.fullToDisplayIndex.has(index)) return
+    const nextDisplayIdx = pickInitialBatchDisplayIndex(displayQuestions, questionStates)
+    const nextFullIdx = batchView.fullIndices[Math.max(0, nextDisplayIdx)]
+    if (nextFullIdx != null && nextFullIdx !== index) {
+      setIndex(nextFullIdx)
+    }
+  }, [batchView.fullIndices, batchView.fullToDisplayIndex, displayQuestions, editingQuestion, index, isBatchActive, questionStates, setIndex])
 
   const isQuestionRemoved = useCallback((questionId: number) => (
     (isDirect ? direct.removedQuestionIdsRef.current : roundRemovedQuestionIdsRef.current)
@@ -1109,7 +1248,7 @@ function FreestyleScopeQuizLiveView(props: FreestyleScopeQuizDialogProps & {
     ? remediationCurrentItem
     : isPreviewTrack
       ? previewCurrentItem
-      : current
+      : (isBatchActive && displayQuestions.length === 0 ? null : current)
   const activeShortcutState = isRemediationTrack
     ? remediationCurrentState
     : isPreviewTrack
@@ -1119,12 +1258,12 @@ function FreestyleScopeQuizLiveView(props: FreestyleScopeQuizDialogProps & {
     ? remediationItems.length
     : isPreviewTrack
       ? previewItems.length
-      : questions.length
+      : displayQuestions.length
   const activeShortcutIndex = isRemediationTrack
     ? remediation.activeIndex
     : isPreviewTrack
       ? remediation.previewSession.activeIndex
-      : index
+      : Math.max(0, displayIndex)
   const anySubDialogOpen =
     ratingSyncOpen
     || clearAiOpen
@@ -1200,7 +1339,7 @@ function FreestyleScopeQuizLiveView(props: FreestyleScopeQuizDialogProps & {
         remediation.setPreviewActiveIndex(Math.max(0, remediation.previewSession.activeIndex - 1))
         return
       }
-      goToIndex(Math.max(0, index - 1))
+      goToDisplayIndex(Math.max(0, displayIndex - 1))
     },
     onNextQuestion: () => {
       if (isRemediationTrack) {
@@ -1211,8 +1350,8 @@ function FreestyleScopeQuizLiveView(props: FreestyleScopeQuizDialogProps & {
         remediation.setPreviewActiveIndex(Math.min(Math.max(previewItems.length - 1, 0), remediation.previewSession.activeIndex + 1))
         return
       }
-      const nextIndex = Math.min(Math.max(questions.length - 1, 0), index + 1)
-      goToIndex(nextIndex)
+      const nextIndex = Math.min(Math.max(displayQuestions.length - 1, 0), displayIndex + 1)
+      goToDisplayIndex(nextIndex)
     },
     // Visible option buttons own selection and feedback.
     onSelectOption: noop,
@@ -1242,37 +1381,134 @@ function FreestyleScopeQuizLiveView(props: FreestyleScopeQuizDialogProps & {
     },
   })
 
+  const knownRemediationUnits = useMemo(
+    () => quizTelemetry.telemetry.units.map((u) => ({
+      unitId: u.unitId,
+      palaceId: u.palaceId,
+      title: u.title,
+      palaceTitle: u.palaceTitle,
+    })),
+    [quizTelemetry.telemetry.units],
+  )
+  const resolvePalaceTitleById = useCallback((palaceId: number | null | undefined): string => {
+    if (palaceId == null || palaceId <= 0) return ''
+    return (
+      scopePalaces?.palaces.find((item) => item.palace_id === palaceId)?.title
+      || quizTelemetry.telemetry.palaces.find((p) => p.palaceId === palaceId)?.title
+      || ratingCards.find(
+        (card): card is Extract<FreestyleCard, { type: 'mindmap_branch' }> =>
+          card.type === 'mindmap_branch' && card.palace_id === palaceId && Boolean(card.palace_title),
+      )?.palace_title
+      || ''
+    )
+  }, [quizTelemetry.telemetry.palaces, ratingCards, scopePalaces?.palaces])
+  const resolveRemediationItemPalaceId = useCallback((item: { palace_id?: number | null; remediationMeta: { unitId: string; palaceId: number } } | null | undefined): number | null => {
+    if (!item) return null
+    const unitPalaceId = item.remediationMeta.unitId
+      ? quizTelemetry.telemetry.unitById.get(item.remediationMeta.unitId)?.palaceId
+      : undefined
+    if (unitPalaceId != null && unitPalaceId > 0) return unitPalaceId
+    if (item.remediationMeta.palaceId > 0) return item.remediationMeta.palaceId
+    if (item.palace_id != null && item.palace_id > 0) return item.palace_id
+    return null
+  }, [quizTelemetry.telemetry.unitById])
+  const selectedPreviewPalaceId = useMemo(() => {
+    for (const uid of remediation.previewSession.selectedUnitIds) {
+      const unit = quizTelemetry.telemetry.unitById.get(uid)
+      if (unit && unit.palaceId > 0) return unit.palaceId
+    }
+    return null
+  }, [quizTelemetry.telemetry.unitById, remediation.previewSession.selectedUnitIds])
+  const selectedRemediationPalaceId = useMemo(() => {
+    for (const uid of remediationSelectedUnitIds) {
+      const unit = quizTelemetry.telemetry.unitById.get(uid)
+      if (unit && unit.palaceId > 0) return unit.palaceId
+    }
+    return null
+  }, [quizTelemetry.telemetry.unitById, remediationSelectedUnitIds])
+
+  const inlineActiveItem = !isPreviewTrack && !isRemediationTrack
+    ? inlineAi.activeEntry?.item ?? null
+    : null
+  const activePreviewPalaceId =
+    (previewImportOpen ? null : resolveRemediationItemPalaceId(previewCurrentItem))
+    ?? selectedPreviewPalaceId
+    ?? resolveRemediationItemPalaceId(previewCurrentItem)
+  const activeRemediationPalaceId =
+    (remediationImportOpen ? null : resolveRemediationItemPalaceId(remediationCurrentItem))
+    ?? selectedRemediationPalaceId
+    ?? resolveRemediationItemPalaceId(remediationCurrentItem)
+  const activeMainPalaceId = inlineActiveItem
+    ? (resolveRemediationItemPalaceId(inlineActiveItem) ?? lookupPalaceId)
+    : (current?.palace_id ?? lookupPalaceIdOverride ?? null)
+  const activeLookupPalaceId = isDirect
+    ? lookupPalaceId
+    : isPreviewTrack
+      ? activePreviewPalaceId
+      : isRemediationTrack
+        ? activeRemediationPalaceId
+        : inlineActiveItem
+          ? (resolveRemediationItemPalaceId(inlineActiveItem) ?? lookupPalaceId)
+          : lookupPalaceId
+  const activeCopyPalaceId = isDirect
+    ? directPalaceId
+    : isPreviewTrack || isRemediationTrack || inlineActiveItem != null
+      ? activeLookupPalaceId
+      : (questionPalaceId ?? lookupPalaceId)
+  const activeStageItem = isPreviewTrack
+    ? (previewImportOpen ? null : previewCurrentItem)
+    : isRemediationTrack
+      ? (remediationImportOpen ? null : remediationCurrentItem)
+      : inlineActiveItem
+  const activeHeaderQuestion = isPreviewTrack
+    ? (previewImportOpen ? null : previewCurrentItem)
+    : isRemediationTrack
+      ? (remediationImportOpen ? null : remediationCurrentItem)
+      : inlineActiveItem ?? (isBatchActive && displayQuestions.length === 0 ? null : current)
+  const activeHeaderQuestions = isPreviewTrack
+    ? previewItems
+    : isRemediationTrack
+      ? remediationItems
+      : displayQuestions
+  const activeHeaderQuestionStates = isPreviewTrack
+    ? remediation.previewSession.states
+    : isRemediationTrack
+      ? (remediation.currentRound?.states ?? {})
+      : questionStates
+  const activeHeaderWrongQuestions = useMemo(() => {
+    if (isPreviewTrack) {
+      return previewItems.filter((item) => {
+        const st = remediation.previewSession.states[item.id]
+        return st?.resolved === true && st.correct === false
+      })
+    }
+    if (isRemediationTrack) {
+      const states = remediation.currentRound?.states ?? {}
+      return remediationItems.filter((item) => {
+        const st = states[item.id]
+        return st?.resolved === true && st.correct === false
+      })
+    }
+    return displayWrongQuestions
+  }, [displayWrongQuestions, isPreviewTrack, isRemediationTrack, previewItems, remediation.currentRound?.states, remediation.previewSession.states, remediationItems])
+  const activeLookupFocusNodeUids = activeStageItem
+    ? (activeStageItem.remediationMeta.targetNodeId ? [activeStageItem.remediationMeta.targetNodeId] : [])
+    : effectiveLookupFocusNodeUids
+  const activeLookupFocusPending = activeStageItem != null || isPreviewTrack || isRemediationTrack
+    ? false
+    : lookupFocusPending
+  const activeLedgerUnitId = inlineActiveItem?.remediationMeta.unitId ?? quizTelemetry.activeUnit?.unitId
+
   // The palace of the current question, by name from the backend scope report.
   // A bare `宫殿 27` is unreadable during a session and disagrees with the name
   // shown on the card and in the scope list, so an unknown name shows nothing
   // rather than an id.
-  const currentPalaceTitle = (() => {
-    const palaceId = current?.palace_id
-    if (palaceId == null) return ''
-    const row = scopePalaces?.palaces.find((item) => item.palace_id === palaceId)
-    return row?.title || ''
-  })()
+  const currentPalaceTitle = resolvePalaceTitleById(activeMainPalaceId)
   const remediationAnsweredCount = remediationItems.filter(
     (item) => remediation.currentRound?.states[item.id]?.resolved,
   ).length
-  const remediationPalaceTitle = (() => {
-    const palaceId = remediationCurrentItem?.remediationMeta.palaceId
-    if (palaceId == null) return ''
-    return (
-      scopePalaces?.palaces.find((item) => item.palace_id === palaceId)?.title
-      || quizTelemetry.telemetry.palaces.find((p) => p.palaceId === palaceId)?.title
-      || ''
-    )
-  })()
-  const previewPalaceTitle = (() => {
-    const palaceId = previewCurrentItem?.remediationMeta.palaceId
-    if (palaceId == null) return ''
-    return (
-      scopePalaces?.palaces.find((item) => item.palace_id === palaceId)?.title
-      || quizTelemetry.telemetry.palaces.find((p) => p.palaceId === palaceId)?.title
-      || ''
-    )
-  })()
+  const remediationPalaceTitle = resolvePalaceTitleById(activeRemediationPalaceId)
+  const previewPalaceTitle = resolvePalaceTitleById(activePreviewPalaceId)
   const scopeSummary = overlayScopeSummary(scopePalaces)
   const headerDetail = showConfig
     ? isDirect ? '' : scopeSummary
@@ -1303,7 +1539,7 @@ function FreestyleScopeQuizLiveView(props: FreestyleScopeQuizDialogProps & {
             : isDirect
               ? '当前没有关联题目'
               : scopeSummary
-  const singleQuestionLabel = !showConfig && !loading && questions.length === 1
+  const singleQuestionLabel = !isPreviewTrack && !isRemediationTrack && !inlineActiveItem && !showConfig && !loading && questions.length === 1
     ? `已完成 ${answeredCount} / ${questions.length} 题`
     : null
   const handlePrioritizeWrongChange = isDirect || isHistory
@@ -1440,13 +1676,16 @@ function FreestyleScopeQuizLiveView(props: FreestyleScopeQuizDialogProps & {
       if (editingQuestion) return
       const targetIdx = resolveJumpQuestionIndex(unit, questions, questionStates)
       if (targetIdx == null) return
+      if (isBatchActive && !batchSelectedUnitIdSet.has(unit.unitId)) {
+        applyBatchSelection([...batchView.validSelectedUnitIds, unit.unitId], { skipAutoJump: true })
+      }
       if (remediation.activeTrack !== 'main') {
         remediation.setActiveTrack('main')
       }
       goToIndex(targetIdx)
       setMobileRailOpen(false)
     },
-    [editingQuestion, goToIndex, questionStates, questions, remediation],
+    [applyBatchSelection, batchSelectedUnitIdSet, batchView.validSelectedUnitIds, editingQuestion, goToIndex, isBatchActive, questionStates, questions, remediation],
   )
 
   const handlePassUnit = useCallback(
@@ -1622,6 +1861,9 @@ function FreestyleScopeQuizLiveView(props: FreestyleScopeQuizDialogProps & {
 
   const handleEnterMainExamFromPreview = useCallback((unitIds: readonly string[]) => {
     remediation.setPreviewReturnAnchor(null)
+    if (isBatchActive && unitIds.length > 0 && unitIds.every((id) => !batchSelectedUnitIdSet.has(id))) {
+      applyBatchSelection(unitIds, { skipAutoJump: true })
+    }
     remediation.setActiveTrack('main')
     for (const uid of unitIds) {
       const unit = quizTelemetry.telemetry.unitById.get(uid)
@@ -1635,7 +1877,7 @@ function FreestyleScopeQuizLiveView(props: FreestyleScopeQuizDialogProps & {
     if (unitIds.length > 0) {
       toast.info('所选预习单元在本轮真题池暂无题目，已切回主线真题。')
     }
-  }, [goToIndex, questionStates, questions, quizTelemetry.telemetry.unitById, remediation])
+  }, [applyBatchSelection, batchSelectedUnitIdSet, goToIndex, isBatchActive, questionStates, questions, quizTelemetry.telemetry.unitById, remediation])
 
   const handleCopyPreviewPack = useCallback(async (
     unitIds: string[],
@@ -1720,11 +1962,20 @@ function FreestyleScopeQuizLiveView(props: FreestyleScopeQuizDialogProps & {
           return jobs
         },
         resolvedAi.options,
-        (text) => remediation.parsePreviewDraftText(text, selectedUnits[0]?.unitId, bindingData),
+        (text, job) => remediation.parsePreviewDraftText(
+          text,
+          job.unitIds?.[0] ?? selectedUnits[0]?.unitId,
+          bindingData,
+          {
+            fallbackPalaceId: job.palaceId,
+            allowedUnitIds: job.unitIds,
+            knownUnits: knownRemediationUnits,
+          },
+        ),
         resolvedAi.effort === 'default' ? undefined : resolvedAi.effort,
       )
     })()
-  }, [automaticPreview, bindingData, openQuizAiSettings, quizTelemetry.telemetry.units, ratingCards, remediation, savedQuizAi])
+  }, [automaticPreview, bindingData, knownRemediationUnits, openQuizAiSettings, quizTelemetry.telemetry.units, ratingCards, remediation, savedQuizAi])
 
   const previewWorkbenchElement = (
     <ChapterPreviewWorkbench
@@ -1744,7 +1995,16 @@ function FreestyleScopeQuizLiveView(props: FreestyleScopeQuizDialogProps & {
       onGeneratePreview={handleGeneratePreview}
       onResetAutomatic={automaticPreview.reset}
       onOpenAiSettings={openQuizAiSettings}
-      onParseDraft={(rawText) => remediation.parsePreviewDraftText(rawText, remediation.previewSession.selectedUnitIds[0], bindingData)}
+      onParseDraft={(rawText) => remediation.parsePreviewDraftText(
+        rawText,
+        remediation.previewSession.selectedUnitIds[0],
+        bindingData,
+        {
+          fallbackPalaceId: selectedPreviewPalaceId,
+          allowedUnitIds: remediation.previewSession.selectedUnitIds,
+          knownUnits: knownRemediationUnits,
+        },
+      )}
       onImportItems={(items) => remediation.importPreviewItems(items)}
       onSelectIndex={remediation.setPreviewActiveIndex}
       onUpdateState={remediation.updatePreviewState}
@@ -1793,7 +2053,7 @@ function FreestyleScopeQuizLiveView(props: FreestyleScopeQuizDialogProps & {
             const palaceDiagnosisEntries = remediation.diagnosisEntries.filter(
               (entry) => entry.palaceId === palaceId || (entry.unitId != null && units.some((u) => u.unitId === entry.unitId)) || unitTitles.has(entry.unitTitle),
             )
-            return { palaceId, sourceQuestionIds: [...ids], prompt: await buildAttackPackText(selected, { ...questionStates, ...remediation.allStates }, palaceId, {
+            return { palaceId, unitIds: units.map((unit) => unit.unitId), sourceQuestionIds: [...ids], prompt: await buildAttackPackText(selected, { ...questionStates, ...remediation.allStates }, palaceId, {
               strategy: config.strategy, roundNumber: roundNum, packConfig: config,
               unitDiagnoses: units.map((unit) => ({ unitId: unit.unitId, unitTitle: unit.title, palaceId, rating: unit.effectiveRating === 2 ? 2 : 1, wrongCount: unit.mainWrong, questionIds: unit.wrongQuestionIds })),
               diagnosisEntries: palaceDiagnosisEntries,
@@ -1804,7 +2064,11 @@ function FreestyleScopeQuizLiveView(props: FreestyleScopeQuizDialogProps & {
               )).slice(-20),
             }) }
           }))
-        }, resolvedAi.options, (text) => remediation.parseDraftText(text, roundNum, bindingData), resolvedAi.effort === 'default' ? undefined : resolvedAi.effort, batch.commit)
+        }, resolvedAi.options, (text, job) => remediation.parseDraftText(text, roundNum, bindingData, {
+          fallbackPalaceId: job.palaceId,
+          allowedUnitIds: job.unitIds,
+          knownUnits: knownRemediationUnits,
+        }), resolvedAi.effort === 'default' ? undefined : resolvedAi.effort, batch.commit)
       })() }}
       telemetry={quizTelemetry.telemetry}
       rounds={remediation.rounds}
@@ -1827,7 +2091,11 @@ function FreestyleScopeQuizLiveView(props: FreestyleScopeQuizDialogProps & {
       comboScopeKey={currentComboScopeKey}
       onSelectStrategy={remediation.setPromptStrategy}
       onCopyAttackPack={(unitIds, roundNum) => handleCopyAttackPack(unitIds, roundNum)}
-      onParseDraft={(rawText, roundNum) => remediation.parseDraftText(rawText, roundNum, bindingData)}
+      onParseDraft={(rawText, roundNum) => remediation.parseDraftText(rawText, roundNum, bindingData, {
+        fallbackPalaceId: selectedRemediationPalaceId,
+        allowedUnitIds: remediationSelectedUnitIds,
+        knownUnits: knownRemediationUnits,
+      })}
       onImportItems={remediation.importParsedItems}
       onSelectRound={remediation.setActiveRoundNumber}
       onSelectIndex={remediation.setActiveIndex}
@@ -1907,8 +2175,8 @@ function FreestyleScopeQuizLiveView(props: FreestyleScopeQuizDialogProps & {
             canSyncRatings={questions.some((question) => questionStates[question.id]?.resolved)}
             autoSyncRatings={autoUnitRating.autoSync}
             autoSyncingRatings={autoUnitRating.autoSyncing}
-            lookupPalaceId={lookupPalaceId}
-            copyPalaceId={isDirect ? directPalaceId : questionPalaceId ?? lookupPalaceId}
+            lookupPalaceId={activeLookupPalaceId}
+            copyPalaceId={activeCopyPalaceId}
             copyingOutline={copyingOutline}
             fontScalePercent={fontScale.percent}
             interactionRef={questionInteractionRef}
@@ -2051,15 +2319,18 @@ function FreestyleScopeQuizLiveView(props: FreestyleScopeQuizDialogProps & {
                   <QuizStageFlowRail
                     activeTrack={remediation.activeTrack}
                     onSelectTrack={(track) => {
+                      if (track === 'preview' && isBatchActive && remediation.previewSession.selectedUnitIds.length === 0) {
+                        remediation.setPreviewSelectedUnits(batchView.validSelectedUnitIds)
+                      }
                       remediation.setActiveTrack(track)
                       setMobileRailOpen(false)
                     }}
                     isHistory={isHistory}
                     previewAnswered={previewAnsweredCount}
                     previewTotal={previewItems.length}
-                    mainAnswered={answeredCount}
-                    mainTotal={questions.length}
-                    weakCount={quizTelemetry.telemetry.roundSummary.weakUnits}
+                    mainAnswered={displayAnsweredCount}
+                    mainTotal={displayQuestions.length}
+                    weakCount={effectiveWeakUnits.length}
                     activeRemediationRound={remediation.activeRoundNumber}
                     remediationAnswered={remediationAnsweredCount}
                     remediationTotal={remediationItems.length}
@@ -2093,12 +2364,12 @@ function FreestyleScopeQuizLiveView(props: FreestyleScopeQuizDialogProps & {
                 ) : null}
               </div>
               <FreestyleScopeQuizHeaderActions
-                copyPalaceId={isDirect ? directPalaceId : questionPalaceId ?? lookupPalaceId}
-                lookupPalaceId={lookupPalaceId}
-                questions={questions}
-                wrongQuestions={wrongQuestions}
-                questionStates={questionStates}
-                currentQuestion={current}
+                copyPalaceId={activeCopyPalaceId}
+                lookupPalaceId={activeLookupPalaceId}
+                questions={activeHeaderQuestions}
+                wrongQuestions={activeHeaderWrongQuestions}
+                questionStates={activeHeaderQuestionStates}
+                currentQuestion={activeHeaderQuestion}
                 copyingOutline={copyingOutline}
                 onCopyOutline={(palaceId) => void copyOutline(palaceId)}
                 onOpenPalace={() => setPalaceLookupOpen(true)}
@@ -2151,19 +2422,65 @@ function FreestyleScopeQuizLiveView(props: FreestyleScopeQuizDialogProps & {
                 </span>
               </div>
             ) : null}
+            {!showConfig && !isDirect && !isHistory && remediation.activeTrack === 'main' && isBatchComplete ? (
+              <div
+                data-testid="batch-complete-banner"
+                className="mb-2 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-success/40 bg-success-soft px-3 py-1.5 text-xs font-medium text-success-strong"
+              >
+                <span className="flex items-center gap-1.5">
+                  <CheckCircle2 className="size-3.5 shrink-0" />
+                  <span>
+                    本批已刷完（{displayAnsweredCount}/{displayQuestions.length}）
+                    {effectiveWeakUnits.length > 0 ? ` · 待补 ${effectiveWeakUnits.length}` : ''}
+                  </span>
+                </span>
+                <div className="flex items-center gap-1.5">
+                  {effectiveWeakUnits.length > 0 ? (
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      className="h-6 px-2 text-[11px]"
+                      onClick={() => remediation.setActiveTrack('remediation')}
+                    >
+                      去补漏
+                    </Button>
+                  ) : null}
+                  {nextUnfinishedBatch ? (
+                    <Button
+                      type="button"
+                      size="sm"
+                      className="h-6 px-2 text-[11px]"
+                      onClick={() => applyBatchSelection(nextUnfinishedBatch.unitIds)}
+                    >
+                      下一批：{nextUnfinishedBatch.label}
+                    </Button>
+                  ) : null}
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="ghost"
+                    className="h-6 px-2 text-[11px]"
+                    onClick={() => applyBatchSelection([])}
+                  >
+                    全部题目
+                  </Button>
+                </div>
+              </div>
+            ) : null}
             {remediation.activeTrack === 'preview' && !showConfig && !isHistory ? (
               previewWorkbenchElement
             ) : remediation.activeTrack === 'remediation' && !showConfig ? (
               remediationWorkbenchElement
             ) : (
             <>
-            {!showConfig && current ? (
+            {!showConfig && displayQuestions.length > 0 && current ? (
               <QuizQuestionIndexPager
                 pinned
-                count={questions.length}
-                currentIndex={index}
+                count={displayQuestions.length}
+                currentIndex={Math.max(0, displayIndex)}
                 getItemState={(itemIndex) => {
-                  const question = questions[itemIndex]
+                  const question = displayQuestions[itemIndex]
                   const itemState = questionStates[question?.id]
                   return {
                     done: Boolean(itemState?.resolved),
@@ -2175,7 +2492,7 @@ function FreestyleScopeQuizLiveView(props: FreestyleScopeQuizDialogProps & {
                 onSelect={(nextIndex) => {
                   // Half-edited text must not be carried to another question.
                   if (editingQuestion) return
-                  goToIndex(nextIndex)
+                  goToDisplayIndex(nextIndex)
                 }}
               />
             ) : null}
@@ -2202,6 +2519,21 @@ function FreestyleScopeQuizLiveView(props: FreestyleScopeQuizDialogProps & {
               </div>
             ) : inlineAi.activeEntry ? (
               inlineRemediationElement
+            ) : isBatchActive && displayQuestions.length === 0 ? (
+              <div
+                data-testid="batch-empty-state"
+                className="flex flex-col items-center justify-center gap-3 py-12 text-center text-sm text-muted-foreground"
+              >
+                <span>所选范围暂无题目</span>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  onClick={() => applyBatchSelection([])}
+                >
+                  全部题目
+                </Button>
+              </div>
             ) : !current ? (
               <div className="flex flex-col items-center justify-center gap-3 py-12 text-center text-sm text-muted-foreground">
                 <span>{isDirect ? '当前没有关联题目' : '当前做题范围内没有题目'}</span>
@@ -2341,7 +2673,7 @@ function FreestyleScopeQuizLiveView(props: FreestyleScopeQuizDialogProps & {
               mainAnswered={answeredCount}
               batchLocked={remediation.batchLocked}
               batchPendingCount={remediation.activeBatchSummary.pendingCount}
-              activeUnitId={quizTelemetry.activeUnit?.unitId}
+              activeUnitId={activeLedgerUnitId}
               flashedUnitIds={quizTelemetry.flashedUnitIds}
               hasSyncRatings={Boolean(props.onSyncRatings)}
               autoSync={autoUnitRating.autoSync}
@@ -2370,23 +2702,31 @@ function FreestyleScopeQuizLiveView(props: FreestyleScopeQuizDialogProps & {
                     ? 'preview'
                     : remediation.activeTrack === 'remediation' && remediationImportOpen
                       ? 'remediation'
-                      : 'none'
+                      : 'batch'
               }
               selectedUnitIds={
-                remediation.activeTrack === 'preview'
+                remediation.activeTrack === 'preview' && (previewImportOpen || previewItems.length === 0)
                   ? new Set(remediation.previewSession.selectedUnitIds)
-                  : new Set(remediationSelectedUnitIds)
+                  : remediation.activeTrack === 'remediation' && remediationImportOpen
+                    ? new Set(remediationSelectedUnitIds)
+                    : batchSelectedUnitIdSet
               }
+              batchQuestionCount={displayQuestions.length}
+              onClearBatchSelection={isBatchActive ? () => applyBatchSelection([]) : undefined}
               previewCoverageByUnit={remediation.previewCoverageByUnit}
               onToggleUnitSelect={
-                remediation.activeTrack === 'preview'
+                remediation.activeTrack === 'preview' && (previewImportOpen || previewItems.length === 0)
                   ? remediation.togglePreviewUnit
-                  : handleToggleRemediationUnitSelect
+                  : remediation.activeTrack === 'remediation' && remediationImportOpen
+                    ? handleToggleRemediationUnitSelect
+                    : handleToggleBatchUnit
               }
               onTogglePalaceSelect={
-                remediation.activeTrack === 'preview'
+                remediation.activeTrack === 'preview' && (previewImportOpen || previewItems.length === 0)
                   ? remediation.togglePreviewPalace
-                  : handleToggleRemediationPalaceSelect
+                  : remediation.activeTrack === 'remediation' && remediationImportOpen
+                    ? handleToggleRemediationPalaceSelect
+                    : handleToggleBatchGroup
               }
               onPreviewPalace={!isHistory ? handlePreviewPalace : undefined}
               onSupplementPalace={!isHistory ? handleSupplementPalace : undefined}
@@ -2409,16 +2749,16 @@ function FreestyleScopeQuizLiveView(props: FreestyleScopeQuizDialogProps & {
           ) : null}
           </div>
 
-          {!showConfig && remediation.activeTrack === 'main' && current ? (
+          {!showConfig && remediation.activeTrack === 'main' && displayQuestions.length > 0 && current ? (
             <FreestyleScopeQuizFooter
-              questionCount={questions.length}
-              answeredCount={answeredCount}
-              index={index}
+              questionCount={displayQuestions.length}
+              answeredCount={displayAnsweredCount}
+              index={Math.max(0, displayIndex)}
               currentState={currentState}
-              scopeLabel={currentScopeLabel}
+              scopeLabel={isBatchActive && batchScopeLabel ? batchScopeLabel : currentScopeLabel}
               navigationLocked={editingQuestion}
               onPreviewCurrentUnit={!isDirect && !isHistory && quizTelemetry.telemetry.units.length > 0 ? handlePreviewCurrentUnit : undefined}
-              goToIndex={goToIndex}
+              goToIndex={goToDisplayIndex}
               onFinish={
                 !isDirect && !isHistory && props.onSettleAndStartNextRound
                   ? () => setEndRoundOpen(true)
@@ -2493,26 +2833,26 @@ function FreestyleScopeQuizLiveView(props: FreestyleScopeQuizDialogProps & {
       <QuizProgressClearDialog
         open={clearProgressOpen}
         onOpenChange={setClearProgressOpen}
-        defaultPalaceId={lookupPalaceId}
+        defaultPalaceId={activeLookupPalaceId}
         onConfirm={handleClearChoice}
       />
       <PalaceMemoryLookupDialog
-        key={palaceLookupOpen ? `view-lookup-${current?.id ?? 'none'}` : 'view-lookup-closed'}
+        key={palaceLookupOpen ? `view-lookup-${remediation.activeTrack}-${activeHeaderQuestion?.id ?? 'none'}-${activeLookupPalaceId ?? 'none'}` : 'view-lookup-closed'}
         open={palaceLookupOpen}
         onOpenChange={setPalaceLookupOpen}
-        currentPalaceId={lookupPalaceId}
+        currentPalaceId={activeLookupPalaceId}
         followCurrentPalace
-        focusNodeUid={effectiveLookupFocusNodeUids[0] ?? null}
-        focusNodeUids={effectiveLookupFocusNodeUids}
+        focusNodeUid={activeLookupFocusNodeUids[0] ?? null}
+        focusNodeUids={activeLookupFocusNodeUids}
         focusAncestorNodeUid={isDirect ? directNodeUid : undefined}
-        focusPending={lookupFocusPending}
+        focusPending={activeLookupFocusPending}
       />
       {!isDirect ? (
         <PalaceMemoryLookupDialog
-          key={ratingLookupOpen ? 'rating-lookup' : 'rating-lookup-closed'}
+          key={ratingLookupOpen ? `rating-lookup-${activeLookupPalaceId ?? 'none'}` : 'rating-lookup-closed'}
           open={ratingLookupOpen}
           onOpenChange={setRatingLookupOpen}
-          currentPalaceId={lookupPalaceId}
+          currentPalaceId={activeLookupPalaceId}
           followCurrentPalace
           ratingMode
         />

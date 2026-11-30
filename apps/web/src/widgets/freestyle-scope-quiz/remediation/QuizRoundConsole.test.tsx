@@ -544,4 +544,59 @@ describe('QuizPalaceLedgerRail & QuizRoundPassDialog', () => {
     fireEvent.click(screen.getByRole('button', { name: /哲学/ }))
     expect(onJump).toHaveBeenCalledWith(expect.objectContaining({ unitId: 'u-3' }))
   })
+
+  it('shows batch scope bar and invokes clear callback in batch selection mode', () => {
+    const cards = [
+      mkCard('u-1', 10, '古希腊教育', '斯巴达', ['n1']),
+      mkCard('u-2', 20, '先秦教育', '孔子', ['n2']),
+    ]
+    const questions = [
+      mkQuestion(1, 10, 'Q1'),
+      mkQuestion(2, 20, 'Q2'),
+    ]
+    const telemetry = buildLiveTelemetry({
+      questions,
+      states: {},
+      cards,
+      bindingData: {
+        bindings: [
+          { question_id: 1, palace_id: 10, node_uid: 'n1' },
+          { question_id: 2, palace_id: 20, node_uid: 'n2' },
+        ],
+        roots: { 10: 'r10', 20: 'r20' },
+        members: { 'u-1': ['n1'], 'u-2': ['n2'] },
+      },
+      remediationItems: [],
+      remediationStates: {},
+      strict: false,
+      scopePalaces: {
+        palaces: [
+          { palace_id: 10, title: '古希腊教育', subject_id: 1, subject_name: '外国教育史', chapter_id: 11, chapter_name: '第一章', question_count: 1 },
+          { palace_id: 20, title: '先秦教育', subject_id: 2, subject_name: '中国教育史', chapter_id: 21, chapter_name: '第一章', question_count: 1 },
+        ],
+        total_questions: 2,
+      } as never,
+    })
+
+    const onTogglePalace = vi.fn()
+    const onClear = vi.fn()
+    render(
+      <QuizPalaceLedgerRail
+        telemetry={telemetry}
+        onOpenClearAi={vi.fn()}
+        selectionMode="batch"
+        selectedUnitIds={new Set(['u-1'])}
+        batchQuestionCount={1}
+        onToggleUnitSelect={vi.fn()}
+        onTogglePalaceSelect={onTogglePalace}
+        onClearBatchSelection={onClear}
+      />,
+    )
+
+    expect(screen.getByTestId('ledger-batch-scope-bar').textContent).toContain('本批 1 题')
+    fireEvent.click(screen.getByLabelText('选择学科 中国教育史'))
+    expect(onTogglePalace).toHaveBeenCalledWith(['u-2'])
+    fireEvent.click(screen.getByRole('button', { name: '全部题目' }))
+    expect(onClear).toHaveBeenCalledTimes(1)
+  })
 })

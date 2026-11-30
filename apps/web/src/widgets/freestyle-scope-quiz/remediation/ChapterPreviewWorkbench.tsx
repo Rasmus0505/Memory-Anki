@@ -142,7 +142,9 @@ export function ChapterPreviewWorkbench({
     ? previewCoverageByUnit.get(currentItem.remediationMeta.unitId)
     : undefined
   const currentUnitTitle = currentItem
-    ? telemetry.unitById.get(currentItem.remediationMeta.unitId)?.title ?? ''
+    ? telemetry.unitById.get(currentItem.remediationMeta.unitId)?.title
+      || telemetry.palaces.find((p) => p.palaceId === currentItem.remediationMeta.palaceId)?.title
+      || ''
     : ''
 
   const handlePasteFromClipboard = async () => {

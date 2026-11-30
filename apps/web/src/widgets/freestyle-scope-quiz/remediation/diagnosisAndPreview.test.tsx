@@ -325,4 +325,70 @@ describe('chapter preview coverage tracker, prompts, and 3-stage flow rail', () 
     fireEvent.click(screen.getByTestId('desktop-remediation-toggle'))
     expect(onSelect).toHaveBeenCalledWith('remediation')
   })
+
+  it('keeps preview palaceId and unitId on virtual quiz-palace units instead of falling back to main-track palace', () => {
+    const unrelatedCards = [mkCard('u-minguo', 10, '第一节 民国初年的教育改革', ['n10'])]
+    const res = parseExternalAiRemediationJson(JSON.stringify({
+      q: [{
+        u: '皮亚杰晚期发展',
+        cov: ['具体运算阶段', '形式运算阶段'],
+        tier: 'L1',
+        type: 'single_choice',
+        stem: '下列属于形式运算阶段特征的是？',
+        options: ['假设演绎推理', '泛灵论'],
+        answer: 'A',
+      }],
+    }), {
+      roundNumber: 1,
+      promptStrategy: 'anchor_breakdown',
+      cards: unrelatedCards,
+      knownUnits: [
+        { unitId: 'u-minguo', palaceId: 10, title: '第一节 民国初年的教育改革', palaceTitle: '第一节 民国初年的教育改革' },
+        { unitId: 'quiz-palace:42', palaceId: 42, title: '第二节 认知发展理论与教育', palaceTitle: '第二节 认知发展理论与教育' },
+      ],
+      allowedUnitIds: ['quiz-palace:42'],
+      bindingData: null,
+      mainQuestions: [],
+      fallbackPalaceId: 10,
+      fallbackUnitId: 'quiz-palace:42',
+      isPreview: true,
+    })
+
+    expect(res.errors).toEqual([])
+    expect(res.items).toHaveLength(1)
+    expect(res.items[0]?.palace_id).toBe(42)
+    expect(res.items[0]?.remediationMeta.palaceId).toBe(42)
+    expect(res.items[0]?.remediationMeta.unitId).toBe('quiz-palace:42')
+  })
+
+  it('prefers allowedUnitIds over earlier unrelated cards when unit hint is ambiguous', () => {
+    const mixedCards = [
+      mkCard('u-minguo', 10, '第一节 民国初年的教育改革', ['n10']),
+      mkCard('u-piaget', 42, '第二节 认知发展理论与教育', ['n42']),
+    ]
+    const res = parseExternalAiRemediationJson(JSON.stringify({
+      q: [{
+        u: '教育',
+        tier: 'L1',
+        type: 'true_false',
+        stem: '皮亚杰认为具体运算阶段儿童已具备守恒概念。',
+        answer: true,
+      }],
+    }), {
+      roundNumber: 1,
+      promptStrategy: 'anchor_breakdown',
+      cards: mixedCards,
+      allowedUnitIds: ['u-piaget'],
+      bindingData: null,
+      mainQuestions: [],
+      fallbackPalaceId: 10,
+      fallbackUnitId: 'u-piaget',
+      isPreview: true,
+    })
+
+    expect(res.errors).toEqual([])
+    expect(res.items[0]?.palace_id).toBe(42)
+    expect(res.items[0]?.remediationMeta.palaceId).toBe(42)
+    expect(res.items[0]?.remediationMeta.unitId).toBe('u-piaget')
+  })
 })

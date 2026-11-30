@@ -4,7 +4,12 @@ import { request } from '@/shared/api/http'
 import { mergeDiagnosisEntries, type RemediationDiagnosisEntry } from '@/widgets/quiz-wrong-export/diagnosisMemory'
 import type { RemediationParseResult, RemediationQuestionItem } from './remediationJsonParser'
 
-export interface AutomaticRemediationJob { palaceId: number; prompt: string; sourceQuestionIds?: readonly number[] }
+export interface AutomaticRemediationJob {
+  palaceId: number
+  prompt: string
+  sourceQuestionIds?: readonly number[]
+  unitIds?: readonly string[]
+}
 export interface AutomaticRemediationStatus {
   phase: 'idle' | 'generating' | 'ready' | 'error'
   completed: number
@@ -39,7 +44,7 @@ export function useAutomaticRemediation(roundId: string) {
   const generate = async (
     buildJobs: () => Promise<AutomaticRemediationJob[]>,
     aiOptions: AiRuntimeOptions,
-    parse: (text: string) => RemediationParseResult,
+    parse: (text: string, job: AutomaticRemediationJob) => RemediationParseResult,
     effort?: 'low' | 'medium' | 'high',
     onReady?: () => void,
   ) => {
@@ -66,7 +71,7 @@ export function useAutomaticRemediation(roundId: string) {
           persistence: false, timeoutMs: 200_000, signal: abort.signal,
         })
         if (run !== epoch.current) return
-        const result = parse(response.text)
+        const result = parse(response.text, job)
         const accepted = result.items.filter((item) => !job.sourceQuestionIds || (
           (
             (item.remediationMeta.derivedFromQuestionId != null && job.sourceQuestionIds.includes(item.remediationMeta.derivedFromQuestionId))

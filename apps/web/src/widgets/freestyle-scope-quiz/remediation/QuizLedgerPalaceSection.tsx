@@ -141,7 +141,7 @@ function UnitQuestionMeta({ unit }: { unit: UnitLiveSnapshot }) {
 
 export function getSelectableLedgerUnitIds(
   units: readonly UnitLiveSnapshot[],
-  selectionMode: 'none' | 'preview' | 'remediation',
+  selectionMode: 'none' | 'batch' | 'preview' | 'remediation',
 ): string[] {
   return units
     .filter((unit) => selectionMode !== 'remediation' || unit.phase === 'weak_pending' || unit.phase === 'remediating')
@@ -207,7 +207,7 @@ export function QuizLedgerPalaceSection({
   hasScheduleTracking: boolean
   isHistory: boolean
   disabled: boolean
-  selectionMode?: 'none' | 'preview' | 'remediation'
+  selectionMode?: 'none' | 'batch' | 'preview' | 'remediation'
   selectedUnitIds?: ReadonlySet<string>
   previewCoverageByUnit?: ReadonlyMap<string, UnitPreviewCoverage>
   onToggleUnitSelect?: (unitId: string) => void
@@ -286,13 +286,14 @@ export function QuizLedgerPalaceSection({
     const showUnitCheckbox =
       !isHistory && Boolean(onToggleUnitSelect) && (
         selectionMode === 'none'
+        || selectionMode === 'batch'
         || selectionMode === 'preview'
         || (selectionMode === 'remediation' && isWeak)
       )
     const unitChecked = Boolean(selectedUnitIds?.has(unit.unitId))
 
     const showActions =
-      !isHistory && selectionMode === 'none' && (
+      !isHistory && (selectionMode === 'none' || selectionMode === 'batch') && (
         (isWeak && (Boolean(onPassUnit) || Boolean(onDeferUnit)))
         || (isNoQuestions && (Boolean(onPassUnit) || Boolean(onSkipNoQuestionUnit)))
         || (isManualSkipped && Boolean(onUndoUnit))
