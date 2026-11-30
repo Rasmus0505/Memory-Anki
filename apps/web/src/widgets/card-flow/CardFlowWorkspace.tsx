@@ -7,6 +7,7 @@ import { NumberStrip, type StripTone } from '@/modules/quiz-flow/public'
 import type { FreestyleReviewUnitCard, MindMapEditorState } from '@/shared/api/contracts'
 import { isKeyboardShortcutSuspended } from '@/shared/keyboard/keyboardTargets'
 import { coerceEditorDoc } from '@/shared/lib/mindmap-split-marks/splitMarks'
+import { useFreestyleDisplayPrefs } from '@/modules/practice/ui/freestyle/hooks/useFreestyleDisplayPrefs'
 import { isDayRecapPending, markDayRecapShown } from '@/modules/practice/ui/freestyle/model/freestyleDayRecap'
 import { CardFlowFinish, CardFlowGate } from './CardFlowPanels'
 import { CardRatingBar } from './CardRatingBar'
@@ -60,7 +61,9 @@ export function CardFlowWorkspace({ focus = {} }: { focus?: CardFocusRequest }) 
   const flow = useCardFlow(focus)
   const { session, index, visible } = flow
   const [editors, setEditors] = useState<Record<number, MindMapEditorState | null>>({})
-  const [autoAdvance] = useState(true)
+  const prefs = useFreestyleDisplayPrefs()
+  // 和旧版随心同一个设置：默认不自动翻；开了也只在「记得 / 轻松」后翻——忘记、困难留在这张卡上
+  const autoAdvanceFor = (rating: number) => prefs.autoAdvance && rating >= 3
   const navigate = useNavigate()
   const focusEntry = Boolean(focus.palaceIds?.length || focus.chapterId)
   // 每次进来先看概览（从宫殿/章节直达时跳过——那是明确要刷那几个宫殿）
@@ -93,7 +96,11 @@ export function CardFlowWorkspace({ focus = {} }: { focus?: CardFocusRequest }) 
       if (isKeyboardShortcutSuspended() || target?.closest('input, textarea, [contenteditable="true"]')) return
       if (['1', '2', '3', '4'].includes(event.key)) {
         event.preventDefault()
-        flow.rate(Number(event.key), { autoAdvance })
+        const rating = Number(event.key)
+        flow.rate(rating, { autoAdvance: prefs.autoAdvance && rating >= 3 })
+      } else if (event.key === ' ' && !target?.closest('button, [role="button"], a')) {
+        event.preventDefault()
+        flow.step(1)
       } else if (event.key === 'ArrowRight') {
         flow.step(1)
       } else if (event.key === 'ArrowLeft') {
@@ -102,7 +109,7 @@ export function CardFlowWorkspace({ focus = {} }: { focus?: CardFocusRequest }) 
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [autoAdvance, flow])
+  }, [flow, prefs.autoAdvance])
 
   useEffect(() => {
     if (!gateOpen) return
@@ -169,6 +176,15 @@ export function CardFlowWorkspace({ focus = {} }: { focus?: CardFocusRequest }) 
           </button>
         ) : null}
         <span className="flex-1" />
+        <label className="flex cursor-pointer items-center gap-1.5 text-[11px] text-qf-muted" title="开着时只在「记得 / 轻松」后自动翻；忘记、困难留在这张卡上">
+          <input
+            type="checkbox"
+            checked={prefs.autoAdvance}
+            onChange={(event) => prefs.updateAutoAdvance(event.target.checked)}
+            className="size-3.5 accent-[var(--color-qf-amber)]"
+          />
+          评完自动翻
+        </label>
         {flow.pendingCount ? (
           <span className="flex items-center gap-1 text-[11px] text-qf-bad"><CloudOff className="size-3.5" /> {flow.pendingCount} 条待送达</span>
         ) : null}
@@ -242,6 +258,10 @@ export function CardFlowWorkspace({ focus = {} }: { focus?: CardFocusRequest }) 
                   onScheduleAdjusted={() => void flow.load({ keepIndex: true })}
                   onUnitsReconciled={() => flow.load({ keepIndex: true })}
                   editorState={editorState}
+                  freestyleFlipMode={prefs.flipMode}
+                  onFreestyleFlipModeChange={prefs.updateFlipMode}
+                  preferredZoom={prefs.mindmapZoom}
+                  onUserZoomChange={prefs.updateMindmapZoom}
                   active
                   fullscreen={false}
                   onToggleFullscreen={() => undefined}
@@ -257,6 +277,15 @@ export function CardFlowWorkspace({ focus = {} }: { focus?: CardFocusRequest }) 
           </div>
         )}
       </main>
+      {item && !showFinish && item.status === 'rated' ? (
+        <button
+          type="button"
+          onClick={() => flow.step(1)}
+          className="flex h-10 items-center justify-center gap-1 rounded-2xl border border-qf-border text-sm text-qf-ink-soft sm:hidden"
+        >
+          下一张 <ArrowRight className="size-4" />
+        </button>
+      ) : null}
       {item && !showFinish ? (
         <div className="flex items-center gap-2">
           <button type="button" aria-label="上一张" onClick={() => flow.step(-1)} className="hidden size-11 shrink-0 items-center justify-center rounded-2xl border border-qf-border text-qf-muted sm:flex"><ArrowLeft className="size-4" /></button>
@@ -265,7 +294,7 @@ export function CardFlowWorkspace({ focus = {} }: { focus?: CardFocusRequest }) 
               previews={session.previews[item.unit_id]}
               current={item.status === 'rated' ? item.rating : null}
               disabled={item.status === 'waiting'}
-              onRate={(rating) => flow.rate(rating, { autoAdvance })}
+              onRate={(rating) => flow.rate(rating, { autoAdvance: autoAdvanceFor(rating) })}
             />
           </div>
           <button type="button" aria-label="下一张" onClick={() => flow.step(1)} className="hidden size-11 shrink-0 items-center justify-center rounded-2xl border border-qf-border text-qf-muted sm:flex"><ArrowRight className="size-4" /></button>

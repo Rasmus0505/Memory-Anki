@@ -68,5 +68,17 @@ export function useFreestyleDisplayPrefs() {
     setSettings(saved)
   }, [narrowViewport])
 
-  return { flipMode, mindmapZoom, updateFlipMode, updateMindmapZoom }
+  const updateAutoAdvance = useCallback((next: boolean) => {
+    setSettings((current) => ({ ...current, auto_advance: next }))
+    saveFreestyleDisplaySettings({ auto_advance: next })
+  }, [])
+
+  return {
+    flipMode,
+    mindmapZoom,
+    updateFlipMode,
+    updateMindmapZoom,
+    autoAdvance: settings.auto_advance,
+    updateAutoAdvance,
+  }
 }
