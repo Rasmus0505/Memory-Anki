@@ -12,13 +12,12 @@ from . import (  # noqa: F401
     english_reading,
     knowledge,
     misc,
-    notifications,
     palaces,
     quiz_generation,
     quiz_practice,
+    study,
     unit_reviews,
 )
 from ._base import Base, engine, get_session, init_db
 
 __all__ = ["Base", "engine", "get_session", "init_db"]
-

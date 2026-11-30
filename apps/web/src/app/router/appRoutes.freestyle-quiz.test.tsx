@@ -11,6 +11,22 @@ vi.mock('@/modules/practice/public', () => ({
   ),
 }))
 
+vi.mock('@/widgets/card-flow', () => ({
+  CardFlowWorkspace: () => (
+    <section data-testid="card-flow-workspace">
+      <h1>随心</h1>
+    </section>
+  ),
+}))
+
+vi.mock('@/widgets/quiz-flow', () => ({
+  QuizFlowWorkspace: () => (
+    <section data-testid="quiz-flow-workspace">
+      <h1>刷题流</h1>
+    </section>
+  ),
+}))
+
 function PathProbe() {
   return <output data-testid="path">{useLocation().pathname}</output>
 }
@@ -25,12 +41,11 @@ function renderRoute(path: string) {
 }
 
 describe('freestyle quiz route', () => {
-  it('renders the quiz page on a direct link and refresh without selecting another workspace', async () => {
+  it('renders the new quiz flow on a direct link and refresh without selecting another workspace', async () => {
     const first = renderRoute('/freestyle/quiz')
     expect(await screen.findByRole('heading', { name: '刷题流' })).toBeTruthy()
     expect(screen.getByTestId('path').textContent).toBe('/freestyle/quiz')
-    expect(screen.getByTestId('freestyle-feature').getAttribute('data-quiz-only')).toBe('true')
-    expect(screen.getByTestId('freestyle-feature').getAttribute('data-workspace')).toBe('default')
+    expect(screen.getByTestId('quiz-flow-workspace')).toBeTruthy()
     first.unmount()
 
     renderRoute('/freestyle/quiz')
@@ -38,8 +53,17 @@ describe('freestyle quiz route', () => {
     expect(screen.getByTestId('path').textContent).toBe('/freestyle/quiz')
   })
 
-  it('keeps the normal freestyle route in feed mode', async () => {
-    renderRoute('/freestyle')
+  it('keeps the legacy quiz page for side-by-side comparison', async () => {
+    renderRoute('/freestyle/quiz-legacy')
+    expect(await screen.findByRole('heading', { name: '刷题流' })).toBeTruthy()
+    expect(screen.getByTestId('freestyle-feature').getAttribute('data-quiz-only')).toBe('true')
+  })
+
+  it('routes freestyle to the new card flow and keeps the old feed for comparison', async () => {
+    const first = renderRoute('/freestyle')
+    expect(await screen.findByTestId('card-flow-workspace')).toBeTruthy()
+    first.unmount()
+    renderRoute('/freestyle-legacy')
     expect(await screen.findByRole('heading', { name: '随心' })).toBeTruthy()
     expect(screen.getByTestId('freestyle-feature').getAttribute('data-quiz-only')).toBe('false')
   })

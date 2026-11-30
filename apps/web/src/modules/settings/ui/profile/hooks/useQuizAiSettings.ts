@@ -412,16 +412,22 @@ export function useQuizAiSettings() {
   const handleDeleteModel = useCallback(
     async (modelKey: string) => {
       try {
-        await withSaving(`model:delete:${modelKey}`, async () => {
+        const released = await withSaving(`model:delete:${modelKey}`, async () => {
           const response = await deleteAiModelApi(modelKey)
           hydrate(response)
+          return response.released ?? []
         })
-        toast.success('已移除模型')
+        if (modelKey === selectedModelKey) setSelectedModelKey('')
+        toast.success(
+          released.length
+            ? `已移除模型，${released.join('、')}改回未配置，请重新选择模型`
+            : '已移除模型',
+        )
       } catch (err) {
         toast.error(err instanceof Error ? err.message : '移除模型失败。')
       }
     },
-    [hydrate, withSaving],
+    [hydrate, selectedModelKey, withSaving],
   )
 
   const handleTestProvider = useCallback(

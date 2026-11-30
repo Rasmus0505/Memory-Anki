@@ -1,5 +1,9 @@
-import { ImmersiveFreestylePage as FeaturePage } from '@/modules/practice/public'
+import { QuizFlowWorkspace } from '@/widgets/quiz-flow'
 
 export default function FreestyleQuizPage() {
-  return <FeaturePage quizOnly />
+  return (
+    <div className="h-[100dvh] min-h-0 overflow-hidden">
+      <QuizFlowWorkspace />
+    </div>
+  )
 }

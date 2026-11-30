@@ -4,13 +4,6 @@ export function detectClientSource(): ClientSource {
   if (typeof navigator === 'undefined') return 'desktop'
 
   const userAgent = navigator.userAgent || ''
-  if (
-    /Electron/i.test(userAgent) ||
-    (typeof window !== 'undefined' &&
-      window.memoryAnkiDesktopTimer?.isDesktop === true)
-  ) {
-    return 'desktop'
-  }
 
   if (typeof window !== 'undefined' && typeof window.matchMedia === 'function') {
     const standaloneDisplay = window.matchMedia('(display-mode: standalone)').matches

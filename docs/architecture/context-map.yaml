@@ -36,6 +36,12 @@
         "status": "migrated",
         "publicEntry": "memory_anki.modules.exam.api"
       },
+      "freestyle": {
+        "status": "retired",
+        "replacedBy": [
+          "practice"
+        ]
+      },
       "knowledge": {
         "status": "migrated",
         "publicEntry": "memory_anki.modules.knowledge.api"
@@ -60,6 +66,18 @@
           "mindmap_document"
         ]
       },
+      "palace_quiz": {
+        "status": "retired",
+        "replacedBy": [
+          "quiz"
+        ]
+      },
+      "palaces": {
+        "status": "retired",
+        "replacedBy": [
+          "content"
+        ]
+      },
       "practice": {
         "status": "migrated",
         "publicEntry": "memory_anki.modules.practice.api"
@@ -70,15 +88,19 @@
       },
       "progression": {
         "status": "retired",
-        "replacedBy": ["exam"]
+        "replacedBy": [
+          "exam"
+        ]
       },
       "quiz": {
         "status": "migrated",
         "publicEntry": "memory_anki.modules.quiz.api"
       },
-      "reminders": {
-        "status": "migrated",
-        "publicEntry": "memory_anki.modules.reminders.api"
+      "reviews": {
+        "status": "retired",
+        "replacedBy": [
+          "memory"
+        ]
       },
       "search": {
         "status": "migrated"
@@ -87,39 +109,23 @@
         "status": "migrated",
         "publicEntry": "memory_anki.modules.session.api"
       },
-      "settings": {
-        "status": "migrated",
-        "publicEntry": "memory_anki.modules.settings.api"
-      },
-      "freestyle": {
-        "status": "retired",
-        "replacedBy": [
-          "practice"
-        ]
-      },
-      "palaces": {
-        "status": "retired",
-        "replacedBy": [
-          "content"
-        ]
-      },
-      "palace_quiz": {
-        "status": "retired",
-        "replacedBy": [
-          "quiz"
-        ]
-      },
-      "reviews": {
-        "status": "retired",
-        "replacedBy": [
-          "memory"
-        ]
-      },
       "sessions": {
         "status": "retired",
         "replacedBy": [
           "session"
         ]
+      },
+      "settings": {
+        "status": "migrated",
+        "publicEntry": "memory_anki.modules.settings.api"
+      },
+      "study": {
+        "status": "migrated",
+        "publicEntry": "memory_anki.modules.study.api"
+      },
+      "study_engine": {
+        "status": "migrated",
+        "publicEntry": "memory_anki.modules.study_engine"
       }
     },
     "allowedCrossContextDependencies": {
@@ -169,7 +175,8 @@
         "memory",
         "mindmap_document",
         "quiz",
-        "session"
+        "session",
+        "study_engine"
       ],
       "produce": [
         "backups",
@@ -187,9 +194,6 @@
         "mindmap_document",
         "settings"
       ],
-      "reminders": [
-        "memory"
-      ],
       "search": [
         "content"
       ],
@@ -199,7 +203,15 @@
         "memory",
         "session"
       ],
-      "mindmap_document": []
+      "mindmap_document": [],
+      "study": [
+        "content",
+        "memory",
+        "practice",
+        "quiz",
+        "settings",
+        "study_engine"
+      ]
     },
     "unitOfWorkManagedUseCases": [
       "modules/knowledge/application/chapter_service.py",

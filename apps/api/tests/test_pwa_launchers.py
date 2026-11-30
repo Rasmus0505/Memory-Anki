@@ -277,7 +277,6 @@ def test_process_lookup_never_invokes_wmi():
     producers = [
         dev_server.process_command_lines,
         dev_server.process_command_line,
-        dev_server.kill_memory_anki_desktop_processes,
         dev_server.kill_process_tree,
         dev_server.process_tree_pids,
         dev_server.spawn_detached_windows_process,
@@ -425,15 +424,13 @@ def test_start_switches_away_from_another_memory_anki_checkout():
         patch.object(pwa_server, "_prepare_runtime", return_value=True),
         patch.object(pwa_server, "_start_backend", return_value=process),
         patch.object(pwa_server, "_wait_for_pwa", return_value=True),
-        patch.object(pwa_server.dev_server, "kill_memory_anki_desktop_processes") as kill_desktop,
     ):
         assert pwa_server.start(supervise=False) == 0
 
     stop_service.assert_called_once_with()
-    kill_desktop.assert_called_once_with()
 
 
-def test_desktop_restart_starts_shared_service():
+def test_ensure_shared_service_starts_backend():
     process = SimpleNamespace(pid=1234)
     with (
         patch.object(pwa_server, "service_lock", return_value=nullcontext()),
@@ -445,7 +442,7 @@ def test_desktop_restart_starts_shared_service():
         patch.object(pwa_server, "_wait_for_pwa", return_value=True),
         patch.object(pwa_server.dev_server, "kill_process_tree") as kill_process,
     ):
-        assert pwa_server.restart_for_desktop() == 0
+        assert pwa_server.ensure_shared_service() == 0
 
     stop_service.assert_called_once_with()
     prepare_runtime.assert_called_once_with()
@@ -453,7 +450,7 @@ def test_desktop_restart_starts_shared_service():
     kill_process.assert_not_called()
 
 
-def test_desktop_reuses_healthy_service():
+def test_ensure_shared_service_reuses_healthy_service():
     with (
         patch.object(pwa_server, "service_lock", return_value=nullcontext()),
         patch.object(pwa_server, "_shared_service_healthy", return_value=True),
@@ -461,13 +458,13 @@ def test_desktop_reuses_healthy_service():
         patch.object(pwa_server, "_stop_service_unlocked") as stop_service,
         patch.object(pwa_server, "_start_backend") as start_backend,
     ):
-        assert pwa_server.restart_for_desktop() == 0
+        assert pwa_server.ensure_shared_service() == 0
 
     stop_service.assert_not_called()
     start_backend.assert_not_called()
 
 
-def test_desktop_triggers_background_text_warmup_by_default():
+def test_ensure_shared_service_warms_text_in_background_by_default():
     with (
         patch.object(pwa_server, "service_lock", return_value=nullcontext()),
         patch.object(pwa_server, "_shared_service_healthy", return_value=True),
@@ -475,20 +472,20 @@ def test_desktop_triggers_background_text_warmup_by_default():
         patch.object(pwa_server, "_prepare_study_text_library_background") as prepare_bg,
         patch.object(pwa_server, "_prepare_study_text_library") as prepare_sync,
     ):
-        assert pwa_server.restart_for_desktop() == 0
+        assert pwa_server.ensure_shared_service() == 0
 
     prepare_bg.assert_called_once_with()
     prepare_sync.assert_not_called()
 
 
-def test_desktop_can_still_wait_for_text_when_requested():
+def test_ensure_shared_service_can_wait_for_text():
     with (
         patch.object(pwa_server, "service_lock", return_value=nullcontext()),
         patch.object(pwa_server, "_shared_service_healthy", return_value=True),
         patch.object(pwa_server, "_pwa_dist_ready", return_value=True),
         patch.object(pwa_server, "_prepare_study_text_library", return_value=True) as prepare_text,
     ):
-        assert pwa_server.restart_for_desktop(wait_for_text=True) == 0
+        assert pwa_server.ensure_shared_service(wait_for_text=True) == 0
 
     prepare_text.assert_called_once_with()
 
@@ -566,21 +563,6 @@ def test_windows_supervisor_leaves_detached_service_running_when_launcher_closes
     assert not reason_file.exists()
 
 
-def test_desktop_electron_defaults_to_shared_service():
-    main_script = (ROOT / "apps" / "desktop-timer" / "main.cjs").read_text(encoding="utf-8")
-    desktop_launcher = (TOOLS_DIR / "desktop_timer.py").read_text(encoding="utf-8")
-
-    assert "http://127.0.0.1:8012/" in main_script
-    assert "BACKEND_PORT" in desktop_launcher
-    assert "start_frontend" not in desktop_launcher
-    assert "kill_process_tree(backend" not in desktop_launcher
-    assert "kill_memory_anki_desktop_processes" not in desktop_launcher
-    assert "requestSingleInstanceLock" in main_script
-    assert "new Tray" not in main_script
-    assert "ensure_shared_tray()" in desktop_launcher
-    assert 'os.environ["MEMORY_ANKI_VISIBLE_BACKEND"] = "1"' in desktop_launcher
-
-
 def test_prepare_skips_all_work_when_fingerprints_are_current():
     fingerprints = {"frontend": "f", "backend": "b", "migrations": "m"}
     with (
@@ -588,7 +570,6 @@ def test_prepare_skips_all_work_when_fingerprints_are_current():
         patch.object(pwa_server, "_current_update_fingerprints", return_value=fingerprints),
         patch.object(pwa_server, "_read_update_state", return_value=fingerprints),
         patch.object(pwa_server, "_pwa_dist_ready", return_value=True),
-        patch.object(pwa_server, "_desktop_runtime_ready", return_value=True),
         patch.object(pwa_server, "_database_at_alembic_head", return_value=True),
         patch.object(pwa_server, "_stop_service_unlocked") as stop_service,
         patch.object(pwa_server, "_run_frontend_build") as build,
@@ -600,141 +581,6 @@ def test_prepare_skips_all_work_when_fingerprints_are_current():
 
 
 
-def test_desktop_runtime_installs_lockfile_dependencies_when_electron_package_is_missing(tmp_path):
-    web_dir = tmp_path / "web"
-    logs_dir = tmp_path / "logs"
-    web_dir.mkdir()
-    completed = SimpleNamespace(returncode=0)
-    with (
-        patch.object(pwa_server, "WEB_DIR", web_dir),
-        patch.object(pwa_server, "LOGS_DIR", logs_dir),
-        patch.object(pwa_server, "_desktop_runtime_ready", side_effect=[False, True]),
-        patch.object(pwa_server, "_ensure_electron_launch_integrity", return_value=True),
-        patch.object(pwa_server.dev_server, "_resolve_npm", return_value="npm.cmd"),
-        patch.object(pwa_server.dev_server, "hidden_process_kwargs", return_value={}),
-        patch.object(pwa_server.subprocess, "run", return_value=completed) as run,
-    ):
-        assert pwa_server._ensure_desktop_runtime() is True
-
-    assert run.call_args.args[0] == [
-        "npm.cmd",
-        "ci",
-        "--include=dev",
-        "--foreground-scripts",
-    ]
-
-
-def test_desktop_runtime_rebuilds_installed_electron_package(tmp_path):
-    web_dir = tmp_path / "web"
-    logs_dir = tmp_path / "logs"
-    electron_dir = web_dir / "node_modules" / "electron"
-    electron_dir.mkdir(parents=True)
-    (electron_dir / "package.json").write_text("{}", encoding="utf-8")
-    completed = SimpleNamespace(returncode=0)
-    with (
-        patch.object(pwa_server, "WEB_DIR", web_dir),
-        patch.object(pwa_server, "LOGS_DIR", logs_dir),
-        patch.object(pwa_server, "_desktop_runtime_ready", side_effect=[False, True]),
-        patch.object(pwa_server, "_ensure_electron_launch_integrity", return_value=True),
-        patch.object(pwa_server.dev_server, "_resolve_npm", return_value="npm.cmd"),
-        patch.object(pwa_server.dev_server, "hidden_process_kwargs", return_value={}),
-        patch.object(pwa_server.subprocess, "run", return_value=completed) as run,
-    ):
-        assert pwa_server._ensure_desktop_runtime() is True
-
-    assert run.call_args.args[0] == [
-        "npm.cmd",
-        "rebuild",
-        "electron",
-        "--foreground-scripts",
-    ]
-
-
-def test_desktop_runtime_restores_low_integrity_without_reinstall():
-    with (
-        patch.object(pwa_server, "_desktop_runtime_ready", return_value=True),
-        patch.object(pwa_server, "_ensure_electron_launch_integrity", return_value=True) as repair,
-        patch.object(pwa_server.subprocess, "run") as run,
-    ):
-        assert pwa_server._ensure_desktop_runtime() is True
-
-    repair.assert_called_once_with()
-    run.assert_not_called()
-
-
-def test_low_integrity_electron_is_raised_to_medium(tmp_path):
-    web_dir = tmp_path / "web"
-    executable = web_dir / "node_modules" / "electron" / "dist" / "electron.exe"
-    executable.parent.mkdir(parents=True)
-    executable.write_bytes(b"")
-    state = {"repaired": False}
-    completed = SimpleNamespace(returncode=0, stdout="processed file", stderr="")
-
-    def fake_run(command, **kwargs):
-        state["repaired"] = True
-        return completed
-
-    with (
-        patch.object(pwa_server, "WEB_DIR", web_dir),
-        patch.object(pwa_server.os, "name", "nt"),
-        patch.object(
-            pwa_server,
-            "_file_integrity_rid",
-            side_effect=lambda _path: 0x2000 if state["repaired"] else 0x1000,
-        ),
-        patch.object(pwa_server, "_icacls_executable", return_value=r"C:\Windows\System32\icacls.exe"),
-        patch.object(pwa_server.dev_server, "hidden_console_kwargs", return_value={}),
-        patch.object(pwa_server.subprocess, "run", side_effect=fake_run) as run,
-    ):
-        assert pwa_server._ensure_electron_launch_integrity() is True
-
-    assert run.call_args.args[0] == [
-        r"C:\Windows\System32\icacls.exe",
-        str(executable.parent),
-        "/setintegritylevel",
-        "(OI)(CI)M",
-        "/T",
-    ]
-
-
-def test_medium_integrity_electron_is_left_unchanged(tmp_path):
-    web_dir = tmp_path / "web"
-    executable = web_dir / "node_modules" / "electron" / "dist" / "electron.exe"
-    executable.parent.mkdir(parents=True)
-    executable.write_bytes(b"")
-    with (
-        patch.object(pwa_server, "WEB_DIR", web_dir),
-        patch.object(pwa_server.os, "name", "nt"),
-        patch.object(pwa_server, "_file_integrity_rid", return_value=0x2000),
-        patch.object(pwa_server.subprocess, "run") as run,
-    ):
-        assert pwa_server._ensure_electron_launch_integrity() is True
-
-    run.assert_not_called()
-
-
-def test_prepare_repairs_missing_desktop_runtime():
-    fingerprints = {"frontend": "f", "backend": "b", "migrations": "m"}
-    with (
-        patch.object(pwa_server, "service_lock", return_value=nullcontext()),
-        patch.object(pwa_server, "_current_update_fingerprints", return_value=fingerprints),
-        patch.object(pwa_server, "_read_update_state", return_value=fingerprints),
-        patch.object(pwa_server, "_pwa_dist_ready", return_value=True),
-        patch.object(pwa_server, "_desktop_runtime_ready", return_value=False),
-        patch.object(pwa_server, "_database_at_alembic_head", return_value=True),
-        patch.object(pwa_server.dev_server, "kill_memory_anki_desktop_processes"),
-        patch.object(pwa_server.dev_server, "free_port"),
-        patch.object(pwa_server, "_stop_service_unlocked", return_value=True),
-        patch.object(pwa_server, "_ensure_desktop_runtime", return_value=True) as repair,
-        patch.object(pwa_server, "_ensure_runtime_initialized", return_value=True),
-        patch.object(pwa_server, "_write_update_state") as write_state,
-    ):
-        assert pwa_server.prepare() == 0
-
-    repair.assert_called_once_with()
-    write_state.assert_called_once_with(fingerprints)
-
-
 def test_prepare_only_builds_changed_frontend_and_records_success():
     current = {"frontend": "new", "backend": "same", "migrations": "same"}
     previous = {"frontend": "old", "backend": "same", "migrations": "same"}
@@ -744,7 +590,6 @@ def test_prepare_only_builds_changed_frontend_and_records_success():
         patch.object(pwa_server, "_read_update_state", return_value=previous),
         patch.object(pwa_server, "_pwa_dist_ready", return_value=True),
         patch.object(pwa_server, "_database_at_alembic_head", return_value=True),
-        patch.object(pwa_server.dev_server, "kill_memory_anki_desktop_processes"),
         patch.object(pwa_server.dev_server, "free_port"),
         patch.object(pwa_server, "_stop_service_unlocked", return_value=True),
         patch.object(pwa_server, "_run_frontend_build", return_value=True) as build,
@@ -768,7 +613,6 @@ def test_prepare_does_not_record_state_after_build_failure():
         patch.object(pwa_server, "_read_update_state", return_value=previous),
         patch.object(pwa_server, "_pwa_dist_ready", return_value=True),
         patch.object(pwa_server, "_database_at_alembic_head", return_value=True),
-        patch.object(pwa_server.dev_server, "kill_memory_anki_desktop_processes"),
         patch.object(pwa_server.dev_server, "free_port"),
         patch.object(pwa_server, "_stop_service_unlocked", return_value=True),
         patch.object(pwa_server, "_run_frontend_build", return_value=False),
@@ -805,17 +649,6 @@ def test_pwa_launcher_preserves_native_python_exit_code():
     assert "exit (Invoke-PwaServer" not in launcher
 
 
-def test_desktop_launch_rechecks_and_repairs_electron_runtime():
-    desktop_timer = (TOOLS_DIR / "desktop_timer.py").read_text(encoding="utf-8")
-
-    assert "pwa_server._ensure_desktop_runtime()" in desktop_timer
-    assert "Electron runtime repair failed" in desktop_timer
-    assert 'env.pop("ELECTRON_RUN_AS_NODE", None)' in desktop_timer
-    assert "pwa_server._electron_executable()" in desktop_timer
-    assert '"desktop:timer"' not in desktop_timer
-    assert "_ensure_electron_launch_integrity()" in (TOOLS_DIR / "pwa_server.py").read_text(encoding="utf-8")
-
-
 def test_all_batch_entrypoints_use_diagnostic_runner():
     batch_paths = [
         ROOT / "start-all.bat",
@@ -834,9 +667,9 @@ def test_start_entrypoints_fast_default_and_explicit_update():
     # Double-click defaults to fast browser app window + shared service launch; --update rebuilds first.
     assert 'pwa_launcher.ps1" OpenWeb' in launcher
     assert 'pwa_launcher.ps1" Update' in launcher
-    assert 'desktop_launcher.ps1" -ChildSta Start' in launcher
     assert "--update" in launcher
-    assert "--desktop" in launcher
+    assert "--desktop" not in launcher
+    assert "desktop_launcher" not in launcher
     assert "choice" not in launcher.lower()
     assert "Select mode" not in launcher
     assert not (ROOT / "update.bat").exists()
@@ -844,7 +677,7 @@ def test_start_entrypoints_fast_default_and_explicit_update():
 
 def test_open_web_app_launches_standalone_browser_window():
     with (
-        patch.object(pwa_server, "restart_for_desktop", return_value=0) as ensure_service,
+        patch.object(pwa_server, "ensure_shared_service", return_value=0) as ensure_service,
         patch.object(pwa_server, "_ensure_shared_tray") as ensure_tray,
         patch.object(pwa_server, "_find_app_window_browser", return_value=r"C:\Browser\chrome.exe"),
         patch.object(pwa_server.dev_server, "hidden_console_kwargs", return_value={}),
@@ -897,42 +730,8 @@ def test_manual_batch_start_keeps_launcher_console_visible():
 
     assert "-WindowStyle Hidden" not in batch
     assert "pwa_launcher.ps1" in batch
-    assert "desktop_launcher.ps1" in batch
     assert 'MEMORY_ANKI_VISIBLE_BACKEND = "1"' in launcher
     assert "-WindowStyle Hidden" not in launcher
-
-
-def test_windows_electron_disables_gpu_before_ready():
-    electron_main = (ROOT / "apps" / "desktop-timer" / "main.cjs").read_text(encoding="utf-8")
-    gpu_guard = electron_main.split("const READY_FILE", 1)[1].split("let mainWindow", 1)[0]
-
-    assert "must run under Electron" in electron_main
-    assert "disableHardwareAcceleration()" in gpu_guard
-    assert "disable-gpu" in gpu_guard
-    assert "setPath('userData'" in electron_main
-    assert "electron-user-data" in electron_main
-    assert electron_main.index("setPath('userData'") < electron_main.index("requestSingleInstanceLock()")
-    assert gpu_guard.index("disableHardwareAcceleration()") < electron_main.index("app.whenReady()")
-
-
-def test_desktop_launcher_detaches_after_electron_ready_signal():
-    desktop_timer = (TOOLS_DIR / "desktop_timer.py").read_text(encoding="utf-8")
-    electron_main = (ROOT / "apps" / "desktop-timer" / "main.cjs").read_text(encoding="utf-8")
-
-    assert 'env["MEMORY_ANKI_DESKTOP_READY_FILE"]' in desktop_timer
-    assert "pwa_server._electron_executable()" in desktop_timer
-    assert 'str(REPO_ROOT / "apps" / "desktop-timer" / "main.cjs")' in desktop_timer
-    assert "--disable-gpu" not in desktop_timer
-    assert "process = subprocess.Popen(" in desktop_timer
-    assert "ready_path.is_file()" in desktop_timer
-    assert "ready signal after process exit" in desktop_timer
-    assert 'log_file = log_path.open("a", encoding="utf-8")' in desktop_timer
-    assert "log_file.close()" in desktop_timer
-    assert "subprocess.run(" not in desktop_timer
-    assert "MEMORY_ANKI_DESKTOP_READY_FILE" in electron_main
-    assert "writeDesktopReady()" in electron_main
-    assert "reusedExistingInstance" in electron_main
-    assert "hasSingleInstanceLock" in electron_main
 
 
 def test_shared_backend_never_inherits_launcher_diagnostic_pipe():
@@ -969,9 +768,9 @@ def test_quality_gate_exposes_real_launcher_smoke_option():
     # formatting, which changes whenever the invocation is hardened.
     assert "start-all.bat" in launcher_smoke
     assert '"--smoke-test"' in launcher_smoke
-    assert '"--desktop"' in launcher_smoke
+    assert '"--desktop"' not in launcher_smoke
     assert "OPENAPI_URL" in launcher_smoke
-    assert "_electron_pids" in launcher_smoke
+    assert "electron" not in launcher_smoke.lower()
 
 
 def test_runtime_change_docs_require_launcher_smoke():

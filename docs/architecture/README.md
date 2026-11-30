@@ -25,17 +25,14 @@ apps/api: presentation -> application/use cases -> domain + ports <- infrastruct
 | 脑图文档规则 | `modules/content/domain/mindmap-document-entity` | `modules/mindmap_document` |
 | 通用脑图渲染 | `shared/ui/mindmap-canvas`（画布本身懒加载 `@xyflow`） | — |
 | 脑图编辑运行时 | `modules/content/ui/mindmap-editor` | 聚合专用的编辑器服务 |
-| 复制导出（`/export`） | `modules/produce` | `modules/produce` 只读组合 content/knowledge/memory/quiz 公共接口，预览截断但复制下载使用全文 |
 | 宫殿聚合 | `modules/content`（`domain/palace-entity`，palace-catalog/palace-edit UI） | `modules/content` |
 | 复习排期/执行 | `modules/memory` + `modules/practice/ui/review` | `modules/memory` |
-| 复习提醒（Bark 推送、定时投递日志） | `modules/settings`（`ProfileRemindersPage`） | `modules/reminders` |
 | AI 运行时选择/调用 | `modules/settings/domain/ai-runtime-entity` | `platform.application.AiRuntimeProvider`；由设置提供适配器 |
 | 后台任务 | `shared/background-tasks` | 目标共享任务租约/处理器基础设施 |
 | 客户端偏好 | `modules/settings/domain/preferences-entity` | 设置/个人资料偏好端点 |
 | 路由元数据（导航/历史/回退） | `shared/routing/routeManifest.ts`（单一来源） | — |
 | 反馈运行时（cue → recipe → 声音、触感、CSS jelly、DOM flourish） | `shared/fx`。调用方只使用来自 `@/shared/fx` 的 `cue()`；不使用粒子或 WebGL 效果 | — |
 | 学习进度（`/progress`，层级 / 分布 / 题目覆盖） | `modules/dashboard` | `modules/dashboard`，通过 content/memory/quiz/english 的公共读取能力组合 |
-| 成长元数据（XP、等级、任务、印章；仅后端读取投影，无前端模块或页面） | —（无前端归属；UI 未使用 `growth_state`） | `modules/progression`（只读投影） |
 | 考期边缘呼吸、卡片悬浮上浮 | `shared/ambient`（纯函数、无数据）；`app/shell/useAmbientTone` 向它提供 exam 数据。只剩考前两周的屏幕边缘呼吸；窗光、时段色调、纸张颗粒已移除 | — |
 | 界面声音 | `shared/feedback/uiSounds`（委托监听器，由 `uiSoundEnabled` + `soundEnabled` 控制；在 `.freestyle-stage` 内静音）；合成音色位于 `shared/feedback/mindmap-audio` | — |
 | 诊断简报（左上角「录制」） | `shared/debug/session-recorder` 订阅 `shared/api/requestOutcome`；`shared/api` 不得反向导入 recorder。自动采集只保存白名单元数据（固定动作/页面类别、HTTP 方法、有限状态码、失败类别、有界数量），不保存题目、答案、脑图标题或正文、原始错误、完整 URL、业务 ID、请求/响应体；用户手写说明单独保留。见 [session-recorder-privacy.md](./session-recorder-privacy.md) | — |
@@ -100,7 +97,7 @@ graph LR
 - 快速迭代：`python tools/quality_gate.py`
 - 完整交接：`python tools/quality_gate.py --full`（后端测试、前端测试/构建与 Playwright 冒烟）
 - Playwright 是密封的：spec 从 `apps/web/e2e/fixtures.ts` 导入 `test`/`expect`（除非 spec 自行路由，否则每个 `/api` 调用都返回 503），Service Worker 被阻止，且 `MEMORY_ANKI_E2E=1` 会移除 vite 的 `/api` 代理，使 e2e 永远无法写入在线的 8012 服务。`check_e2e_hermetic` 强制这一点。
-- 运行时/启动敏感变更后的 Windows 启动器冒烟：`python tools/quality_gate.py --launchers`（真正运行 `start-all.bat --smoke-test` 与 `start-all.bat --desktop`，验证 API/Electron 就绪，然后恢复共享 PWA 服务）
+- 运行时/启动敏感变更后的 Windows 启动器冒烟：`python tools/quality_gate.py --launchers`（真正运行 `start-all.bat --smoke-test`，验证共享服务 API 就绪）
 - 脑图架构细节：`docs/architecture/mindmap.md`
 - 随心沉浸式信息流：`docs/architecture/freestyle-immersive-feed.md`
 - 测验前端边界：`docs/architecture/quiz-frontend-boundary.md`
@@ -109,7 +106,6 @@ graph LR
 - 实时学习在场（PWA/桌面镜像）：`docs/architecture/live-study-presence.md`
 - 诊断记录隐私边界：`docs/architecture/session-recorder-privacy.md`
 - 训练证据边界：`docs/architecture/unified-training-evidence.md`
-- 复制导出工作台：`docs/architecture/export-workbench.md`
 - 单一架构账本：`docs/architecture/context-map.yaml`
 - 临时文件级例外：`docs/architecture/boundary-exceptions.json`
 - 颜色字面量只减不增：[规则与覆盖边界](color-literal-ratchet.md)，数量基线 `color-literal-baseline.json`

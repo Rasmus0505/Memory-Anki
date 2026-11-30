@@ -82,19 +82,3 @@ def test_summary_is_empty_when_nothing_is_due(db_session) -> None:
     )
     assert summary.due_units == 0
     assert summary.average is None
-
-
-def test_retention_is_a_percentage_in_the_copy(db_session) -> None:
-    from memory_anki.modules.reminders.application.reminder_message import compose
-    from memory_anki.modules.reminders.domain.schemas import (
-        KIND_MORNING,
-        DueSnapshot,
-        ReminderSettings,
-    )
-
-    message = compose(
-        KIND_MORNING,
-        ReminderSettings(enabled=True, bark_key="k"),
-        DueSnapshot(due_count=40, average_retention=0.62, oldest_overdue_days=0),
-    )
-    assert "记忆平均剩 62%" in message.body

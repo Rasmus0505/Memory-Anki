@@ -152,7 +152,6 @@ function isLowInformationNetworkError(message: string) {
 }
 
 function isLocalDesktopRuntime(currentUrl: string, userAgent: string) {
-  if (/electron\//i.test(userAgent)) return true
   if (!currentUrl) return false
   try {
     const hostname = new URL(currentUrl).hostname

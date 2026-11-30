@@ -29,7 +29,6 @@ export function QuizQuestionMarkToggle({
       >
         {marked ? '取消标记' : '标记'}
       </Button>
-      <p className="text-xs text-muted-foreground">标记只改变题号颜色，不安排复习。</p>
     </div>
   )
 }

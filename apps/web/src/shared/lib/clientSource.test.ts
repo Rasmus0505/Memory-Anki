@@ -9,17 +9,10 @@ function setUserAgent(value: string) {
 }
 
 afterEach(() => {
-  delete window.memoryAnkiDesktopTimer
   vi.unstubAllGlobals()
 })
 
 describe('detectClientSource', () => {
-  it('detects the Electron desktop bridge as desktop', () => {
-    setUserAgent('Mozilla/5.0 Electron/39.0')
-    window.memoryAnkiDesktopTimer = { isDesktop: true }
-    expect(detectClientSource()).toBe('desktop')
-  })
-
   it('detects standalone display mode as PWA', () => {
     setUserAgent('Mozilla/5.0')
     vi.stubGlobal('matchMedia', undefined)

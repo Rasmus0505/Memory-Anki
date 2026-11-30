@@ -111,12 +111,30 @@ def _warm_db_pool() -> None:
                 logger.debug("failed to close warmup connection", exc_info=True)
 
 
+def _warm_pool_then_study_core() -> None:
+    _warm_db_pool()
+    _warm_study_core()
+
+
+def _warm_study_core() -> None:
+    """新核心（刷题流 / 刷卡）第一次打开的冷启动挪到这里；只读。"""
+    from memory_anki.modules.study.api import warm_study_core
+
+    session = get_session()
+    try:
+        warm_study_core(session)
+    except Exception:
+        logger.exception("study core warmup failed")
+    finally:
+        session.close()
+
+
 def start_db_pool_warmup() -> threading.Thread | None:
     """Pre-open the SQLAlchemy pool off the request path."""
     if os.environ.get("PYTEST_CURRENT_TEST"):
         return None
     thread = threading.Thread(
-        target=_warm_db_pool,
+        target=_warm_pool_then_study_core,
         name="memory-anki-db-pool-warmup",
         daemon=True,
     )

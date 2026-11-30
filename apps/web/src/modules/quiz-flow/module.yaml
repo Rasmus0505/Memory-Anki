@@ -1,0 +1,18 @@
+{
+  "name": "quiz-flow",
+  "owns": [
+    "quiz flow round store and outbox",
+    "quiz flow presentational parts"
+  ],
+  "forbids": [
+    "private cross-module imports",
+    "a second copy of round progress outside the store"
+  ],
+  "publicEntry": "src/modules/quiz-flow/public.ts",
+  "workflows": [],
+  "ports": [],
+  "events": [],
+  "dependencies": ["quiz"],
+  "invariants": [],
+  "requiredTests": ["src/modules/quiz-flow/model/quizFlowStore.test.ts"]
+}

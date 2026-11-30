@@ -25,7 +25,6 @@ Memory Anki 是一个自用的本地学习产品，核心是“记忆宫殿 + �
 | 随心模式 `freestyle` | 面向当天训练的沉浸刷卡流（`/freestyle`）与刷题流（`/freestyle/quiz`）；PWA 默认入口为 `/freestyle/quiz` |
 | 学习会话 `session` | 宫殿练习、分段、迷你宫殿、复习等会话进度 |
 | 仪表盘 `dashboard` | 今日复习、近期状态、新宫殿概览；不统计学习时长 |
-| 成长 `progression`（后端） | 经验、等级、委托、印章的只读投影（`GET /api/v1/progression/overview`）。前端不展示，无 `modules/progression`，`/growth` 旧地址转到 `/dashboard` |
 | 反馈导演 `shared/fx` | 统一反馈运行时：`cue()` → 配方 → 声音 / 震动 / CSS 果冻动效 / DOM 小动效，owner 作用域取消。无粒子、无 WebGL、无 FX Lab |
 | 主题包 `shared/theme` | 单一 `study` 主题（纸墨书房），只含翻页/翻开时长与 `theme-color`；不随成长解锁 |
 | PWA `pwa` | 通过 Tailscale 访问完整桌面端前端，默认进入 `/freestyle` |
@@ -66,7 +65,7 @@ Memory Anki 是一个自用的本地学习产品，核心是“记忆宫殿 + �
 
 - 后端默认端口：`127.0.0.1:8012`
 - 开发模式：显式运行 Vite 时使用 `127.0.0.1:5173`，并将 `/api` 代理到 `127.0.0.1:8012`
-- 生产/日常本地启动：Electron 桌面端和手机 PWA 共用 `127.0.0.1:8012`，后端同时服务 API 和已构建前端
+- 生产/日常本地启动：电脑浏览器应用窗口（Chrome/Edge `--app`）和手机 PWA 共用 `127.0.0.1:8012`，后端同时服务 API 和已构建前端
 - PWA 私有访问：Tailscale Serve 将当前设备的 HTTPS 地址转发到 `http://127.0.0.1:8012`，手机访问脚本输出的 HTTPS 地址并追加 `/freestyle`
 - 运行时数据默认：`%LOCALAPPDATA%\MemoryAnki`（仅作未配置时的回退；日常数据应放在本机同步数据文件夹）
 - 可用 `MEMORY_ANKI_HOME` 覆盖运行时数据目录；当 `local-config/memory-anki.local.json` 配置了 `local_app_home`（含 `vol:<卷标>/...`）但目标卷未挂载时，后端**强制失败拒绝启动**，绝不静默回退到 `%LOCALAPPDATA%\MemoryAnki` 造成双库脑裂
@@ -86,12 +85,11 @@ Memory Anki/
 ├── AGENTS.md                   AI 工具自动发现的硬性项目规则
 ├── AI_PROJECT_CONTEXT.md       当前这份 AI 主上下文文档
 ├── .env.example                环境变量示例，真实 .env 不提交
-├── start-all.bat               本地统一启动脚本（PWA 与桌面端）
+├── start-all.bat               本地统一启动脚本（共享服务 + 浏览器应用窗口）
 ├── apps/
 │   ├── api/                    FastAPI 后端
 │   ├── web/                    React + Vite 前端
-│   ├── shared/                 跨应用静态数据
-│   └── desktop-timer/          Electron 桌面壳
+│   └── shared/                 跨应用静态数据
 ├── tools/                      启动、停止、配置、自启、备份、迁移、架构检查、内容处理脚本
 ├── docs/                      产品说明、排期文档、故障档案、门禁资产（索引见 docs/README.md）
 ├── local-config/               每台电脑自己的本地配置
@@ -192,8 +190,6 @@ modules/<feature>/
 | `knowledge` | 学科、章节、知识导入 |
 | `mindmap_document` | 思维导图文档规则与快照 |
 | `practice` | 随心训练 feed、轮次与卡片队列 |
-| `reminders` | 复习提醒设置、Bark 推送与定时投递日志 |
-| `progression` | 经验、等级、委托、印章的只读投影（前端不展示） |
 | `produce` | JSON、Markdown、整库导入导出 |
 | `settings` | AI 模型注册表、提示词、复习设置 |
 | `dashboard` | 聚合页面数据 |
@@ -377,7 +373,7 @@ npm run dev
 .\start-all.bat
 ```
 
-统一启动会准备数据库迁移并启动共享的 `127.0.0.1:8012`。Electron 和手机 PWA 共用该服务；关闭 Electron 不会停止 PWA。`5173` 只用于显式前端开发。两台电脑不要同时写同一份 SQLite 数据目录。
+统一启动会准备数据库迁移并启动共享的 `127.0.0.1:8012`。电脑浏览器窗口和手机 PWA 共用该服务；关闭窗口不会停止 PWA。`5173` 只用于显式前端开发。两台电脑不要同时写同一份 SQLite 数据目录。
 
 停止：
 
@@ -520,3 +516,5 @@ AI 相关功能分布较广：
 - 2026-11-04：文档清理——删除 40 份旧架构说明与旧交付物，只保留 `tools/check_architecture.py` 直接消费的 10 份门禁资产；新增 `docs/README.md` 文档索引与用户视角介绍；复习排期文档核对（±5% 抖动后真实上限约 383 天、睡前卡惰性清理、整宫单元、考试冲刺落在考前 1–8 天）。
 - 2026-11-22：移除题库顺序与选项乱序——「打乱题库」按钮、`overlay-quiz/shuffle` 接口、`shuffle_nonce`、`quizShuffleOrder` / `quiz_shuffle_orders`、`quizOptionShuffle` / `quiz_option_shuffle` 与对应门禁和测试全部删除；随心的跨宫殿随机抽题与单元随机顺序保留。
 - 2026-11-29：主导航以「刷题流」为首项与默认首页；补漏工作台支持手动攻坚包（紧凑 JSON 协议，向下兼容旧展开字段）与自动 AI 出题双模式、分批导出与收尾条批次结单（`先放后面，切下一批` / `放过本批` / `标已掌握`），并与单元处置在桌面/PWA 双向同步；AI 设置支持自定义 OpenAI/Gemini 原生协议中转商，场景级 `allow_gemini` 控制协议边界。
+
+- 2026-11-29（`rebuild/core` 分支）：核心重构第 1 阶段——删除复习提醒推送（Bark）、复制导出工作台、Electron 桌面窗口；成长等级后端此前已删除。方案见百度同步盘 `docs/核心重构方案.md`。

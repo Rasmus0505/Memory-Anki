@@ -292,7 +292,7 @@ describe('PWA service worker contract', () => {
     expect(registration).not.toContain('applyReadyUpdateWhenIdle')
     expect(registration).not.toContain('lastInteractionAt')
     expect(registration).toContain("fetch('/release.json', { cache: 'no-store' })")
-    expect(registration).toContain('isDesktopClient()')
+    expect(registration).not.toContain('memoryAnkiDesktopTimer')
   })
 
   it('ships a standalone reset page for clearing stubborn iOS PWA caches', () => {

@@ -4,7 +4,6 @@ import {
   ListChecks,
   ChartNoAxesCombined,
   FolderTree,
-  FileOutput,
   Languages,
   LayoutDashboard,
   Shuffle,
@@ -12,7 +11,6 @@ import {
 import {
   preloadEnglishPracticeHubPage,
   preloadEnglishWorkspacePage,
-  preloadExportPage,
   preloadExamPage,
   preloadFreestylePage,
   preloadFreestyleQuizPage,
@@ -131,15 +129,5 @@ export const navSections: NavSectionDefinition[] = [
       void preloadProgressPage()
       void preloadExamPage()
     },
-  },
-  {
-    // Utility destination: kept below the study spine, still a first-level entry.
-    key: 'export',
-    to: '/export',
-    label: '复制导出',
-    icon: FileOutput,
-    rememberLastVisited: false,
-    matches: createNavSectionMatcher('export'),
-    warmup: () => { void preloadExportPage() },
   },
 ]

@@ -263,6 +263,9 @@ DESTRUCTIVE_MIGRATION_PATTERNS = {
     "rename table ": "rename tables",
 }
 HISTORICAL_DESTRUCTIVE_UPGRADE_EXCEPTIONS = {
+    "0090_remove_reminders.py": (
+        "User-approved removal of the Bark reminder feature: only the delivery log and the settings row holding the device key."
+    ),
     "0003_reset_english_reading_dictionary_cache.py": (
         "Drops only a rebuildable provider cache when its legacy schema is detected."
     ),
@@ -695,6 +698,56 @@ def check_file_sizes(errors: list[str]) -> None:
             errors.append(
                 f"{relative}: exceeds {MAX_API_FILE_LINES} lines ({line_count}); split the module service/router into layered submodules."
             )
+
+
+STUDY_ENGINE_DIR = API_SRC / "modules" / "study_engine"
+STUDY_ENGINE_MAX_LINES = 400
+STUDY_ENGINE_ALLOWED_IMPORT_ROOTS = {
+    "__future__",
+    "collections",
+    "contextlib",
+    "dataclasses",
+    "datetime",
+    "fsrs",
+    "functools",
+    "hashlib",
+    "itertools",
+    "json",
+    "math",
+    "typing",
+}
+
+
+def check_study_engine_purity(errors: list[str]) -> None:
+    """学习引擎是纯计算：只许标准库 + fsrs，单文件 ≤ 400 行，不碰数据库/框架/时钟。"""
+    if not STUDY_ENGINE_DIR.exists():
+        errors.append("apps/api/src/memory_anki/modules/study_engine: 学习引擎目录缺失。")
+        return
+    for path in iter_files(STUDY_ENGINE_DIR, (".py",)):
+        text = path.read_text(encoding="utf-8", errors="ignore")
+        relative = path.relative_to(REPO_ROOT).as_posix()
+        lines = len(text.splitlines())
+        if lines > STUDY_ENGINE_MAX_LINES:
+            errors.append(
+                f"{relative}: study_engine 单文件上限 {STUDY_ENGINE_MAX_LINES} 行（现 {lines}），请拆分。"
+            )
+        tree = ast.parse(text)
+        for node in ast.walk(tree):
+            if isinstance(node, ast.Import):
+                roots = [alias.name.split(".")[0] for alias in node.names]
+            elif isinstance(node, ast.ImportFrom):
+                if node.level:
+                    continue
+                roots = [str(node.module or "").split(".")[0]]
+            else:
+                continue
+            for root in roots:
+                if root not in STUDY_ENGINE_ALLOWED_IMPORT_ROOTS:
+                    errors.append(
+                        f"{relative}: study_engine 只能依赖标准库纯计算部分与 fsrs，不能 import `{root}`。"
+                    )
+        if "datetime.now(" in text or "date.today(" in text or "time.time(" in text:
+            errors.append(f"{relative}: study_engine 不能读系统时钟，时刻由调用方传入。")
 
 
 def check_oversized_baseline_is_current(errors: list[str]) -> None:
@@ -5909,7 +5962,7 @@ def check_prompt_catalog_boundaries(errors: list[str]) -> None:
 def check_unified_training_evidence(errors: list[str]) -> None:
     nav_path = WEB_SRC / "app" / "shell" / "navSections.ts"
     nav_content = nav_path.read_text(encoding="utf-8", errors="ignore") if nav_path.exists() else ""
-    expected_labels = ("刷题流", "随心", "知识", "英语刷题流", "英语", "创建", "进度", "复制导出")
+    expected_labels = ("刷题流", "随心", "知识", "英语刷题流", "英语", "创建", "进度")
     labels = re.findall(r"label: '([^']+)'", nav_content)
     if labels != list(expected_labels):
         errors.append(
@@ -7457,6 +7510,7 @@ def main() -> int:
     check_ai_run_workspace(errors)
     check_review_application_boundary(errors)
     check_review_scheduler_boundary(errors)
+    check_study_engine_purity(errors)
     check_exam_horizon_boundary(errors)
     check_unit_review_boundary(errors)
     check_english_reading_gap_loop(errors)

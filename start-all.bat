@@ -6,7 +6,6 @@ if /I "%~1"=="--smoke-test" goto smoke_test
 if /I "%~1"=="stop" goto stop_only
 if /I "%~1"=="--update" goto update_and_start
 if /I "%~1"=="update" goto update_and_start
-if /I "%~1"=="--desktop" goto desktop_start
 
 echo Starting Memory Anki...
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File "%~dp0tools\run_with_diagnostics.ps1" -Name web-open -ScriptPath "%~dp0tools\pwa_launcher.ps1" OpenWeb
@@ -14,21 +13,6 @@ set "EXIT_CODE=%ERRORLEVEL%"
 if not "%EXIT_CODE%"=="0" (
   echo.
   echo [ERROR] Memory Anki startup failed. See the error above and logs\last-launch-error.log
-  pause
-  exit /b %EXIT_CODE%
-)
-
-echo.
-echo Launch complete.
-exit /b 0
-
-:desktop_start
-echo Starting Memory Anki Desktop...
-powershell.exe -NoProfile -STA -ExecutionPolicy Bypass -File "%~dp0tools\run_with_diagnostics.ps1" -Name desktop -ScriptPath "%~dp0tools\desktop_launcher.ps1" -ChildSta Start
-set "EXIT_CODE=%ERRORLEVEL%"
-if not "%EXIT_CODE%"=="0" (
-  echo.
-  echo [ERROR] Desktop startup failed. See the error above and logs\last-launch-error.log
   pause
   exit /b %EXIT_CODE%
 )
@@ -82,8 +66,8 @@ if not "%EXIT_CODE%"=="0" (
 exit /b %EXIT_CODE%
 
 :stop_running
-powershell.exe -NoProfile -ExecutionPolicy Bypass -File "%~dp0tools\run_with_diagnostics.ps1" -Name desktop-stop -ScriptPath "%~dp0tools\desktop_launcher.ps1" Stop
-if not "%ERRORLEVEL%"=="0" echo [!] Desktop stop reported an error; checking the service port directly.
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File "%~dp0tools\run_with_diagnostics.ps1" -Name pwa-stop -ScriptPath "%~dp0tools\pwa_launcher.ps1" Stop
+if not "%ERRORLEVEL%"=="0" echo [!] Stop reported an error; checking the service port directly.
 call :ensure_backend_stopped
 exit /b %ERRORLEVEL%
 
