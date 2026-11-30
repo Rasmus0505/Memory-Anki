@@ -3,8 +3,8 @@
  * Other modules may import only from this file.
  */
 export * from './domain/ai-log-entity/api'
-export * from './domain/ai-runtime-entity'
 export * from './domain/preferences-entity/api'
+export * from './domain/preferences-entity/model/quizAiConfig'
 export * from './domain/preferences-entity/model/palaceViewSettings'
 export {
   DEFAULT_FLIP_CARD_REVEAL_CONFIG,

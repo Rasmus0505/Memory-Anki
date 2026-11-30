@@ -23,7 +23,7 @@ export interface QuizAttemptStateAdapter {
 export function useQuizAttemptOrchestration({
   adapter,
   promptForAiOptions,
-  shortAnswerEntrypointKey,
+  shortAnswerEntrypointKey = '',
   resultFeedbackMode,
   emitFeedback,
   onChoiceStart,
@@ -33,12 +33,12 @@ export function useQuizAttemptOrchestration({
   applyQuestionUpdates = true,
 }: {
   adapter: QuizAttemptStateAdapter
-  promptForAiOptions: (options: {
+  promptForAiOptions?: (options: {
     scenarioKey: string
     entrypointKey: string
     title: string
   }) => Promise<AiRuntimeOptions | null | undefined>
-  shortAnswerEntrypointKey: string
+  shortAnswerEntrypointKey?: string
   resultFeedbackMode: 'immediate' | 'external'
   emitFeedback: (event: QuizFeedbackEvent, options?: QuizFeedbackOptions) => void
   onChoiceStart?: (options: {
@@ -143,11 +143,13 @@ export function useQuizAttemptOrchestration({
         shortAnswerFeedbackLoading: true,
       }))
       try {
-        const aiOptions = await promptForAiOptions({
-          scenarioKey: 'quiz_short_answer_feedback',
-          entrypointKey: shortAnswerEntrypointKey,
-          title: '简答题 AI 点评配置',
-        })
+        const aiOptions = promptForAiOptions
+          ? await promptForAiOptions({
+              scenarioKey: 'quiz_short_answer_feedback',
+              entrypointKey: shortAnswerEntrypointKey,
+              title: '简答题 AI 点评配置',
+            })
+          : null
         if (!isCurrent()) return
         if (!aiOptions) {
           adapter.updateQuestionState(question.id, (current) => ({

@@ -198,6 +198,7 @@ export interface AiModelCategory {
     description: string
   }>
 }
+export type AiReasoningEffort = 'default' | 'low' | 'medium' | 'high'
 export interface AiSceneBinding {
   key: string
   label: string
@@ -212,6 +213,7 @@ export interface AiSceneBinding {
   current_thinking_enabled: boolean
   effective_model: string
   effective_thinking_enabled: boolean
+  reasoning_effort?: AiReasoningEffort
   inherits_category_default: boolean
   available_models: AiModelCatalogItem[]
   source_location: string

@@ -93,14 +93,6 @@ vi.mock('@/modules/content/ui/mindmap-editor', () => ({
   },
 }))
 
-vi.mock('@/modules/settings/domain/ai-runtime-entity', () => ({
-  useAiRunConfigDialog: () => ({
-    promptForAiOptions: (...args: unknown[]) => promptForAiOptionsMock(...args),
-    promptForScenarioAiOptions: (...args: unknown[]) => promptForScenarioAiOptionsMock(...args),
-    aiRunConfigDialog: null,
-  }),
-}))
-
 vi.mock('@/modules/quiz/domain/quiz-entity/api', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/modules/quiz/domain/quiz-entity/api')>()
   return {

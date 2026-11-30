@@ -1,8 +1,8 @@
 import { request } from '@/shared/api/http'
 import type {
   AiConnectionTestResponse,
-  AiModelImpactResponse,
   AiModelSettingsResponse,
+  AiReasoningEffort,
 } from '@/shared/api/contracts'
 
 export function getAiModelScenariosApi() {
@@ -16,6 +16,7 @@ export function updateAiModelScenariosApi(data: {
     current_model?: string
     default_thinking_enabled?: boolean
     current_thinking_enabled?: boolean
+    reasoning_effort?: AiReasoningEffort
   }>
   category_updates?: Partial<Record<'llm' | 'vl' | 'translation' | 'asr', {
     default_model?: string
@@ -82,10 +83,6 @@ export function deleteAiModelApi(modelKey: string) {
       replayMode: 'manual',
     },
   })
-}
-
-export function getAiModelImpactApi(modelKey: string) {
-  return request<AiModelImpactResponse>(`/settings/ai-models/models/${encodeURIComponent(modelKey)}/impact`)
 }
 
 export function testAiModelApi(modelKey: string) {

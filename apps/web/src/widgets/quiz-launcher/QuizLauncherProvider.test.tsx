@@ -8,7 +8,6 @@ import {
 
 const getPalaceApiMock = vi.fn()
 const getSubjectsApiMock = vi.fn()
-const promptForAiOptionsMock = vi.fn()
 const dispatchGlobalFeedbackMock = vi.fn()
 
 vi.mock('@/modules/content/domain/palace-entity/api', () => ({
@@ -17,13 +16,6 @@ vi.mock('@/modules/content/domain/palace-entity/api', () => ({
 
 vi.mock('@/modules/content/domain/knowledge-entity/api', () => ({
   getSubjectsApi: (...args: unknown[]) => getSubjectsApiMock(...args),
-}))
-
-vi.mock('@/modules/settings/domain/ai-runtime-entity', () => ({
-  useAiRunConfigDialog: () => ({
-    promptForAiOptions: (...args: unknown[]) => promptForAiOptionsMock(...args),
-    aiRunConfigDialog: null,
-  }),
 }))
 
 vi.mock('@/shared/feedback/globalFeedbackModel', () => ({
@@ -64,7 +56,6 @@ describe('QuizLauncherProvider', () => {
       chapters: [{ id: 1, subject: { id: 2, name: '生物' } }],
     })
     getSubjectsApiMock.mockResolvedValue([{ id: 2, name: '生物' }])
-    promptForAiOptionsMock.mockResolvedValue({})
   })
 
   afterEach(() => {
