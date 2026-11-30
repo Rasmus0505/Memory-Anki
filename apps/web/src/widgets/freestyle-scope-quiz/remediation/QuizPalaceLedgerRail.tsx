@@ -14,13 +14,83 @@ import {
 import { Button } from '@/shared/components/ui/button'
 import { cn } from '@/shared/lib/utils'
 import type { UnitPreviewCoverage } from './previewModel'
-import { QuizLedgerPalaceSection } from './QuizLedgerPalaceSection'
+import { getSelectableLedgerUnitIds, LedgerSelectionCheckbox, QuizLedgerPalaceSection } from './QuizLedgerPalaceSection'
 import type {
   LiveQuizTelemetry,
   PalaceLiveSnapshot,
   UnitLiveSnapshot,
 } from './unitStatusModel'
 import type { QuizFlowTrack } from './useRemediationSession'
+
+interface LedgerChapterGroup {
+  key: string
+  name: string
+  palaces: PalaceLiveSnapshot[]
+}
+
+interface LedgerSubjectGroup {
+  key: string
+  name: string
+  color?: string | null
+  chapters: LedgerChapterGroup[]
+  palaces: PalaceLiveSnapshot[]
+}
+
+function groupPalacesByHierarchy(palaces: readonly PalaceLiveSnapshot[]): {
+  hasHierarchy: boolean
+  subjects: LedgerSubjectGroup[]
+} {
+  const hasHierarchy = palaces.some((p) => Boolean(p.subjectName || p.chapterName))
+  if (!hasHierarchy) {
+    return { hasHierarchy: false, subjects: [] }
+  }
+
+  const subjectMap = new Map<string, LedgerSubjectGroup & { chapterMap: Map<string, LedgerChapterGroup> }>()
+  for (const palace of palaces) {
+    const subjectKey = palace.subjectId != null
+      ? `s:${palace.subjectId}`
+      : palace.subjectName
+        ? `sn:${palace.subjectName}`
+        : 's:none'
+    const subjectName = palace.subjectName || '未分类学科'
+    let subjectGroup = subjectMap.get(subjectKey)
+    if (!subjectGroup) {
+      subjectGroup = {
+        key: subjectKey,
+        name: subjectName,
+        color: palace.subjectColor ?? null,
+        chapters: [],
+        palaces: [],
+        chapterMap: new Map(),
+      }
+      subjectMap.set(subjectKey, subjectGroup)
+    }
+    subjectGroup.palaces.push(palace)
+
+    const chapterKey = palace.chapterId != null
+      ? `${subjectKey}|c:${palace.chapterId}`
+      : palace.chapterName
+        ? `${subjectKey}|cn:${palace.chapterName}`
+        : `${subjectKey}|c:none`
+    const chapterName = palace.chapterName || '未分章节'
+    let chapterGroup = subjectGroup.chapterMap.get(chapterKey)
+    if (!chapterGroup) {
+      chapterGroup = {
+        key: chapterKey,
+        name: chapterName,
+        palaces: [],
+      }
+      subjectGroup.chapterMap.set(chapterKey, chapterGroup)
+      subjectGroup.chapters.push(chapterGroup)
+    }
+    chapterGroup.palaces.push(palace)
+  }
+
+  return {
+    hasHierarchy: true,
+    subjects: [...subjectMap.values()].map(({ chapterMap: _, ...rest }) => rest),
+  }
+}
 
 export function QuizPalaceLedgerRail({
   telemetry,
@@ -50,6 +120,7 @@ export function QuizPalaceLedgerRail({
   onToggleUnitSelect,
   onTogglePalaceSelect,
   onPreviewPalace,
+  onSupplementPalace,
   onJumpToUnit,
   onPassUnit,
   onUndoUnit,
@@ -90,6 +161,7 @@ export function QuizPalaceLedgerRail({
   onToggleUnitSelect?: (unitId: string) => void
   onTogglePalaceSelect?: (unitIds: readonly string[]) => void
   onPreviewPalace?: (palace: PalaceLiveSnapshot) => void
+  onSupplementPalace?: (palace: PalaceLiveSnapshot) => void
   onJumpToUnit?: (unit: UnitLiveSnapshot) => void
   onPassUnit?: (unit: UnitLiveSnapshot) => void
   onUndoUnit?: (unit: UnitLiveSnapshot) => void
@@ -107,7 +179,62 @@ export function QuizPalaceLedgerRail({
   const collapsed = controlledCollapsed ?? localCollapsed
   const setCollapsed = onCollapsedChange ?? setLocalCollapsed
   const [closedPalaces, setClosedPalaces] = useState<Set<number>>(() => new Set())
+  const [closedSubjects, setClosedSubjects] = useState<Set<string>>(() => new Set())
+  const [closedChapters, setClosedChapters] = useState<Set<string>>(() => new Set())
+  const [localSelectedUnitIds, setLocalSelectedUnitIds] = useState<Set<string>>(() => new Set())
   const [showClearedGroup, setShowClearedGroup] = useState(false)
+
+  const isControlledSelection = selectionMode !== 'none'
+  const effectiveSelectedUnitIds = isControlledSelection ? selectedUnitIds : localSelectedUnitIds
+
+  const handleToggleUnitSelect = (unitId: string) => {
+    if (isControlledSelection) {
+      onToggleUnitSelect?.(unitId)
+      return
+    }
+    setLocalSelectedUnitIds((prev) => {
+      const next = new Set(prev)
+      if (next.has(unitId)) next.delete(unitId)
+      else next.add(unitId)
+      return next
+    })
+  }
+
+  const handleToggleGroupSelect = (unitIds: readonly string[]) => {
+    if (unitIds.length === 0) return
+    if (isControlledSelection) {
+      onTogglePalaceSelect?.(unitIds)
+      return
+    }
+    setLocalSelectedUnitIds((prev) => {
+      const allSelected = unitIds.every((id) => prev.has(id))
+      const next = new Set(prev)
+      if (allSelected) {
+        for (const id of unitIds) next.delete(id)
+      } else {
+        for (const id of unitIds) next.add(id)
+      }
+      return next
+    })
+  }
+
+  const toggleSubjectOpen = (key: string) => {
+    setClosedSubjects((prev) => {
+      const next = new Set(prev)
+      if (next.has(key)) next.delete(key)
+      else next.add(key)
+      return next
+    })
+  }
+
+  const toggleChapterOpen = (key: string) => {
+    setClosedChapters((prev) => {
+      const next = new Set(prev)
+      if (next.has(key)) next.delete(key)
+      else next.add(key)
+      return next
+    })
+  }
 
   const hasScheduleTracking = !isHistory && hasSyncRatings
   const summary = telemetry.roundSummary
@@ -126,6 +253,12 @@ export function QuizPalaceLedgerRail({
       clearedUnitCount: cleared.reduce((acc, p) => acc + p.totalUnitCount, 0),
     }
   }, [hasScheduleTracking, telemetry.palaces])
+
+  // A subject/chapter has one selection scope, even when its palaces have different progress.
+  const hierarchy = useMemo(() => groupPalacesByHierarchy(telemetry.palaces), [telemetry.palaces])
+  const clearedPalaceIds = new Set(clearedPalaces.map((palace) => palace.palaceId))
+  const showClearedPalaces = activePalaces.length === 0 || showClearedGroup
+  const isVisiblePalace = (palace: PalaceLiveSnapshot) => showClearedPalaces || !clearedPalaceIds.has(palace.palaceId)
 
   const hasRoundContext = telemetry.units.length > 0 || Boolean(onOpenHistory) || Boolean(onOpenEndRound)
   if (!hasRoundContext) return null
@@ -208,6 +341,145 @@ export function QuizPalaceLedgerRail({
 
   const historyButtonText = historyLabel
     ?? (pendingArchiveCount > 0 ? `历史 · ${pendingArchiveCount}` : '历史')
+
+  const renderPalaceSection = (palace: PalaceLiveSnapshot) => (
+    <QuizLedgerPalaceSection
+      key={palace.palaceId}
+      palace={palace}
+      isOpen={!closedPalaces.has(palace.palaceId)}
+      onToggleOpen={() => togglePalaceOpen(palace.palaceId)}
+      activeUnitId={activeUnitId}
+      flashedUnitIds={flashedUnitIds}
+      hasScheduleTracking={hasScheduleTracking}
+      isHistory={isHistory}
+      disabled={disabled}
+      selectionMode={selectionMode}
+      selectedUnitIds={effectiveSelectedUnitIds}
+      previewCoverageByUnit={previewCoverageByUnit}
+      onToggleUnitSelect={!isControlledSelection || onToggleUnitSelect ? handleToggleUnitSelect : undefined}
+      onTogglePalaceSelect={!isControlledSelection || onTogglePalaceSelect ? handleToggleGroupSelect : undefined}
+      onPreviewPalace={onPreviewPalace}
+      onSupplementPalace={onSupplementPalace}
+      onJumpToUnit={onJumpToUnit}
+      onPassUnit={onPassUnit}
+      onUndoUnit={onUndoUnit}
+      onDeferUnit={onDeferUnit}
+      onSkipNoQuestionUnit={onSkipNoQuestionUnit}
+      onPassPalace={onPassPalace}
+      onSkipPalaceQuiz={onSkipPalaceQuiz}
+    />
+  )
+
+  const renderHierarchy = () => hierarchy.subjects.filter((subject) => subject.palaces.some(isVisiblePalace)).map((subject) => {
+    const subjectOpen = !closedSubjects.has(subject.key)
+    const subjectSelectableIds = getSelectableLedgerUnitIds(subject.palaces.flatMap((palace) => palace.units), selectionMode)
+    const subjectPassed = subject.palaces.reduce(
+      (acc, p) => acc + (hasScheduleTracking ? p.syncedPassedCount : p.finalizedCount),
+      0,
+    )
+    const subjectTotal = subject.palaces.reduce((acc, p) => acc + p.totalUnitCount, 0)
+
+    return (
+      <div key={subject.key} className="border-b border-border/70 py-1.5 last:border-b-0">
+        <div className="flex items-center gap-1">
+          {!isHistory && (!isControlledSelection || onTogglePalaceSelect) ? (
+            <LedgerSelectionCheckbox
+              label={`选择学科 ${subject.name}`}
+              unitIds={subjectSelectableIds}
+              selectedUnitIds={effectiveSelectedUnitIds}
+              disabled={disabled}
+              onToggle={handleToggleGroupSelect}
+            />
+          ) : null}
+          <button
+            type="button"
+            aria-expanded={subjectOpen}
+            onClick={() => toggleSubjectOpen(subject.key)}
+            className="flex min-w-0 flex-1 items-center justify-between gap-1.5 rounded-md px-1 py-1 text-left text-xs font-semibold text-foreground hover:bg-muted/50"
+          >
+            <span className="flex min-w-0 items-center gap-1.5">
+              <ChevronRight
+                className={cn(
+                  'size-3.5 shrink-0 text-muted-foreground transition-transform',
+                  subjectOpen && 'rotate-90',
+                )}
+              />
+              {subject.color ? (
+                <span
+                  className="size-2 shrink-0 rounded-full"
+                  style={{ backgroundColor: subject.color }}
+                  aria-hidden="true"
+                />
+              ) : null}
+              <span className="truncate" title={subject.name}>
+                {subject.name}
+              </span>
+            </span>
+            <span className="shrink-0 font-mono text-[11px] tabular-nums text-muted-foreground">
+              {subjectPassed}/{subjectTotal}
+            </span>
+          </button>
+        </div>
+
+        {subjectOpen ? (
+          <div className="mt-0.5 ml-2 border-l border-border/60 pl-2">
+            {subject.chapters.filter((chapter) => chapter.palaces.some(isVisiblePalace)).map((chapter) => {
+              const chapterOpen = !closedChapters.has(chapter.key)
+              const chapterSelectableIds = getSelectableLedgerUnitIds(chapter.palaces.flatMap((palace) => palace.units), selectionMode)
+              const chapterPassed = chapter.palaces.reduce(
+                (acc, p) => acc + (hasScheduleTracking ? p.syncedPassedCount : p.finalizedCount),
+                0,
+              )
+              const chapterTotal = chapter.palaces.reduce((acc, p) => acc + p.totalUnitCount, 0)
+
+              return (
+                <div key={chapter.key} className="py-1">
+                  <div className="flex items-center gap-1">
+                    {!isHistory && (!isControlledSelection || onTogglePalaceSelect) ? (
+                      <LedgerSelectionCheckbox
+                        label={`选择章节 ${chapter.name}`}
+                        unitIds={chapterSelectableIds}
+                        selectedUnitIds={effectiveSelectedUnitIds}
+                        disabled={disabled}
+                        onToggle={handleToggleGroupSelect}
+                      />
+                    ) : null}
+                    <button
+                      type="button"
+                      aria-expanded={chapterOpen}
+                      onClick={() => toggleChapterOpen(chapter.key)}
+                      className="flex min-w-0 flex-1 items-center justify-between gap-1.5 rounded-md px-1 py-0.5 text-left text-[11.5px] font-medium text-muted-foreground hover:bg-muted/45 hover:text-foreground"
+                    >
+                      <span className="flex min-w-0 items-center gap-1">
+                        <ChevronRight
+                          className={cn(
+                            'size-3 shrink-0 text-muted-foreground transition-transform',
+                            chapterOpen && 'rotate-90',
+                          )}
+                        />
+                        <span className="truncate" title={chapter.name}>
+                          {chapter.name}
+                        </span>
+                      </span>
+                      <span className="shrink-0 font-mono text-[10.5px] tabular-nums text-muted-foreground">
+                        {chapterPassed}/{chapterTotal}
+                      </span>
+                    </button>
+                  </div>
+
+                  {chapterOpen ? (
+                    <div className="ml-2 border-l border-border/50 pl-1.5">
+                      {chapter.palaces.filter(isVisiblePalace).map(renderPalaceSection)}
+                    </div>
+                  ) : null}
+                </div>
+              )
+            })}
+          </div>
+        ) : null}
+      </div>
+    )
+  })
 
   return (
     <aside
@@ -375,32 +647,7 @@ export function QuizPalaceLedgerRail({
 
       {/* Band 2 · 宫殿与单元地图（进度 + 选区合一） */}
       <div className="min-h-0 flex-1 overflow-y-auto px-3 py-1">
-        {activePalaces.map((palace) => (
-          <QuizLedgerPalaceSection
-            key={palace.palaceId}
-            palace={palace}
-            isOpen={!closedPalaces.has(palace.palaceId)}
-            onToggleOpen={() => togglePalaceOpen(palace.palaceId)}
-            activeUnitId={activeUnitId}
-            flashedUnitIds={flashedUnitIds}
-            hasScheduleTracking={hasScheduleTracking}
-            isHistory={isHistory}
-            disabled={disabled}
-            selectionMode={selectionMode}
-            selectedUnitIds={selectedUnitIds}
-            previewCoverageByUnit={previewCoverageByUnit}
-            onToggleUnitSelect={onToggleUnitSelect}
-            onTogglePalaceSelect={onTogglePalaceSelect}
-            onPreviewPalace={onPreviewPalace}
-            onJumpToUnit={onJumpToUnit}
-            onPassUnit={onPassUnit}
-            onUndoUnit={onUndoUnit}
-            onDeferUnit={onDeferUnit}
-            onSkipNoQuestionUnit={onSkipNoQuestionUnit}
-            onPassPalace={onPassPalace}
-            onSkipPalaceQuiz={onSkipPalaceQuiz}
-          />
-        ))}
+        {hierarchy.hasHierarchy ? renderHierarchy() : activePalaces.map(renderPalaceSection)}
 
         {clearedPalaces.length > 0 ? (
           <div className={cn(activePalaces.length > 0 && 'mt-1')}>
@@ -421,36 +668,7 @@ export function QuizPalaceLedgerRail({
               </button>
             ) : null}
 
-            {(activePalaces.length === 0 || showClearedGroup) ? (
-              <div>
-                {clearedPalaces.map((palace) => (
-                  <QuizLedgerPalaceSection
-                    key={palace.palaceId}
-                    palace={palace}
-                    isOpen={!closedPalaces.has(palace.palaceId)}
-                    onToggleOpen={() => togglePalaceOpen(palace.palaceId)}
-                    activeUnitId={activeUnitId}
-                    flashedUnitIds={flashedUnitIds}
-                    hasScheduleTracking={hasScheduleTracking}
-                    isHistory={isHistory}
-                    disabled={disabled}
-                    selectionMode={selectionMode}
-                    selectedUnitIds={selectedUnitIds}
-                    previewCoverageByUnit={previewCoverageByUnit}
-                    onToggleUnitSelect={onToggleUnitSelect}
-                    onTogglePalaceSelect={onTogglePalaceSelect}
-                    onPreviewPalace={onPreviewPalace}
-                    onJumpToUnit={onJumpToUnit}
-                    onPassUnit={onPassUnit}
-                    onUndoUnit={onUndoUnit}
-                    onDeferUnit={onDeferUnit}
-                    onSkipNoQuestionUnit={onSkipNoQuestionUnit}
-                    onPassPalace={onPassPalace}
-                    onSkipPalaceQuiz={onSkipPalaceQuiz}
-                  />
-                ))}
-              </div>
-            ) : null}
+            {!hierarchy.hasHierarchy && showClearedPalaces ? clearedPalaces.map(renderPalaceSection) : null}
           </div>
         ) : null}
       </div>

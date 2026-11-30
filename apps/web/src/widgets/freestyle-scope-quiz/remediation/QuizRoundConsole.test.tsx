@@ -1,4 +1,5 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { useState } from 'react'
 import { describe, expect, it, vi } from 'vitest'
 import type { FreestyleCard, PalaceQuizQuestion } from '@/shared/api/contracts'
 import { QuizPalaceLedgerRail } from './QuizPalaceLedgerRail'
@@ -226,7 +227,7 @@ describe('QuizPalaceLedgerRail & QuizRoundPassDialog', () => {
 
     // Expand cleared palaces group
     fireEvent.click(screen.getByRole('button', { name: /已全部通关/ }))
-    expect(screen.getByText('美国教育')).toBeTruthy()
+    expect(screen.getByText('美国教育 · 国防教育法')).toBeTruthy()
 
     // Click unit row -> jumps to question
     fireEvent.click(screen.getByRole('button', { name: /苏联教育思想/ }))
@@ -299,5 +300,248 @@ describe('QuizPalaceLedgerRail & QuizRoundPassDialog', () => {
       { cardId: 'card-u-weak', rating: 3 },
     ]))
     expect(onSettle).toHaveBeenCalledTimes(2)
+  })
+
+  function buildHierarchyTelemetry(states: Parameters<typeof buildLiveTelemetry>[0]['states']) {
+    return buildLiveTelemetry({
+      questions,
+      states,
+      cards: cards.map((card) => {
+        if (card.type !== 'mindmap_branch') return card
+        return {
+          ...card,
+          palace_context: {
+            id: card.palace_id,
+            title: card.palace_title,
+            subject: { id: 1, name: '教育史', color: '#3b82f6' },
+            primary_chapter: { id: 1, name: '教育制度', subject_id: 1 },
+          },
+        }
+      }),
+      bindingData,
+    })
+  }
+
+  it('keeps one complete hierarchy across active and cleared palaces', () => {
+    const telemetry = buildHierarchyTelemetry({ 4: { resolved: true, correct: true } })
+    render(<QuizPalaceLedgerRail telemetry={telemetry} onOpenClearAi={vi.fn()} />)
+    const subject = screen.getByLabelText('选择学科 教育史') as HTMLInputElement
+    const chapter = screen.getByLabelText('选择章节 教育制度') as HTMLInputElement
+    expect(screen.queryByLabelText('选择 美国教育')).toBeNull()
+    fireEvent.click(subject)
+    fireEvent.click(screen.getByRole('button', { name: /已全部通关/ }))
+    expect(screen.getAllByText('教育史')).toHaveLength(1)
+    expect(screen.getAllByText('教育制度')).toHaveLength(1)
+    const cleared = screen.getByLabelText('选择 美国教育') as HTMLInputElement
+    expect(cleared.checked).toBe(true)
+    fireEvent.click(cleared)
+    expect(subject.indeterminate).toBe(true)
+    expect(chapter.indeterminate).toBe(true)
+    fireEvent.click(chapter)
+    expect(cleared.checked).toBe(true)
+    fireEvent.click(chapter)
+    expect(subject.checked).toBe(false)
+    expect(subject.indeterminate).toBe(false)
+    expect(cleared.checked).toBe(false)
+  })
+
+  it.each(['preview', 'remediation'] as const)('selects only eligible descendants in %s mode', (selectionMode) => {
+    const telemetry = buildHierarchyTelemetry({
+      1: { resolved: true, correct: true },
+      2: { resolved: true, correct: false },
+      4: { resolved: true, correct: false },
+    })
+    const onGroupSelect = vi.fn()
+    const onJump = vi.fn()
+    function ControlledRail() {
+      const [selected, setSelected] = useState<Set<string>>(new Set())
+      const toggle = (ids: readonly string[]) => setSelected((current) => {
+        const allSelected = ids.every((id) => current.has(id))
+        const next = new Set(current)
+        ids.forEach((id) => { if (allSelected) next.delete(id); else next.add(id) })
+        return next
+      })
+      return (
+        <QuizPalaceLedgerRail
+          telemetry={telemetry}
+          selectionMode={selectionMode}
+          selectedUnitIds={selected}
+          onToggleUnitSelect={(id) => toggle([id])}
+          onTogglePalaceSelect={(ids) => { onGroupSelect(ids); toggle(ids) }}
+          onJumpToUnit={onJump}
+          onOpenClearAi={vi.fn()}
+        />
+      )
+    }
+    render(<ControlledRail />)
+    const subject = screen.getByLabelText('选择学科 教育史') as HTMLInputElement
+    const chapter = screen.getByLabelText('选择章节 教育制度') as HTMLInputElement
+    fireEvent.click(subject)
+    expect(onGroupSelect).toHaveBeenCalledWith(selectionMode === 'preview'
+      ? ['u-pass', 'u-weak', 'u-noq', 'u-done']
+      : ['u-weak', 'u-done'])
+    expect(subject.checked).toBe(true)
+    expect(chapter.checked).toBe(true)
+    if (selectionMode === 'remediation') {
+      expect(screen.queryByLabelText('选择单元 俄罗斯联邦的教育')).toBeNull()
+      expect(screen.queryByLabelText('选择单元 无题知识点')).toBeNull()
+    } else {
+      expect((screen.getByLabelText('选择单元 无题知识点') as HTMLInputElement).checked).toBe(true)
+    }
+    fireEvent.click(screen.getByRole('button', { name: /苏联教育思想/ }))
+    expect(subject.indeterminate).toBe(true)
+    expect(chapter.indeterminate).toBe(true)
+    expect(onJump).not.toHaveBeenCalled()
+    fireEvent.click(chapter)
+    expect(subject.checked).toBe(true)
+    fireEvent.click(subject)
+    expect(subject.checked).toBe(false)
+    expect(chapter.indeterminate).toBe(false)
+  })
+
+  it('disables selection and actions while locked and removes them from history', () => {
+    const telemetry = buildHierarchyTelemetry({ 2: { resolved: true, correct: false } })
+    const onJump = vi.fn()
+    const onPass = vi.fn()
+    const { rerender } = render(
+      <QuizPalaceLedgerRail telemetry={telemetry} disabled onOpenClearAi={vi.fn()} onJumpToUnit={onJump} onPassUnit={onPass} />,
+    )
+    expect(screen.getAllByRole('checkbox').every((input) => (input as HTMLInputElement).disabled)).toBe(true)
+    expect((screen.getByRole('button', { name: /苏联教育思想/ }) as HTMLButtonElement).disabled).toBe(true)
+    expect((screen.getAllByRole('button', { name: '标掌握' })[0] as HTMLButtonElement).disabled).toBe(true)
+    expect(onJump).not.toHaveBeenCalled()
+    expect(onPass).not.toHaveBeenCalled()
+    rerender(<QuizPalaceLedgerRail telemetry={telemetry} isHistory onOpenClearAi={vi.fn()} onPassUnit={onPass} />)
+    expect(screen.queryAllByRole('checkbox')).toHaveLength(0)
+    expect(screen.queryByRole('button', { name: '标掌握' })).toBeNull()
+  })
+
+  it('groups palaces by subject / chapter / palace and cascades parent-child multi-select', () => {
+    const hierarchicalCards: FreestyleCard[] = [
+      {
+        ...mkCard('u-1', 101, '清末新政时期的教育', '癸卯学制', ['n1']),
+        palace_context: {
+          id: 101,
+          title: '清末新政时期的教育',
+          subject: { id: 1, name: '中国教育史', color: '#3b82f6' },
+          primary_chapter: { id: 11, name: '第九章 近代教育体制的变革', subject_id: 1 },
+        },
+      },
+      {
+        ...mkCard('u-2', 102, '洋务运动时期的教育', '京师同文馆', ['n2']),
+        palace_context: {
+          id: 102,
+          title: '洋务运动时期的教育',
+          subject: { id: 1, name: '中国教育史', color: '#3b82f6' },
+          primary_chapter: { id: 11, name: '第九章 近代教育体制的变革', subject_id: 1 },
+        },
+      },
+      {
+        ...mkCard('u-3', 103, '现代欧美教育思潮', '哲学', ['n3']),
+        palace_context: {
+          id: 103,
+          title: '现代欧美教育思潮',
+          subject: { id: 2, name: '外国教育史', color: '#10b981' },
+          primary_chapter: { id: 21, name: '第十二章 现代欧美教育', subject_id: 2 },
+        },
+      },
+      {
+        ...mkCard('u-4', 103, '现代欧美教育思潮', '新传统主义', ['n4']),
+        palace_context: {
+          id: 103,
+          title: '现代欧美教育思潮',
+          subject: { id: 2, name: '外国教育史', color: '#10b981' },
+          primary_chapter: { id: 21, name: '第十二章 现代欧美教育', subject_id: 2 },
+        },
+      },
+    ]
+
+    const telemetry = buildLiveTelemetry({
+      questions: [
+        mkQuestion(101, 101, 'Q1'),
+        mkQuestion(102, 102, 'Q2'),
+        mkQuestion(103, 103, 'Q3'),
+        mkQuestion(104, 103, 'Q4'),
+      ],
+      states: {},
+      cards: hierarchicalCards,
+      bindingData: {
+        bindings: [
+          { question_id: 101, palace_id: 101, node_uid: 'n1' },
+          { question_id: 102, palace_id: 102, node_uid: 'n2' },
+          { question_id: 103, palace_id: 103, node_uid: 'n3' },
+          { question_id: 104, palace_id: 103, node_uid: 'n4' },
+        ],
+        roots: { 101: 'r101', 102: 'r102', 103: 'r103' },
+        members: { 'u-1': ['n1'], 'u-2': ['n2'], 'u-3': ['n3'], 'u-4': ['n4'] },
+      },
+    })
+
+    const onJump = vi.fn()
+    render(
+      <QuizPalaceLedgerRail
+        telemetry={telemetry}
+        onOpenClearAi={vi.fn()}
+        onJumpToUnit={onJump}
+      />,
+    )
+
+    // Hierarchy headers are rendered
+    expect(screen.getByText('中国教育史')).toBeTruthy()
+    expect(screen.getByText('第九章 近代教育体制的变革')).toBeTruthy()
+    expect(screen.getByText('外国教育史')).toBeTruthy()
+    expect(screen.getByText('第十二章 现代欧美教育')).toBeTruthy()
+
+    const subjectCb = screen.getByLabelText('选择学科 外国教育史') as HTMLInputElement
+    const chapterCb = screen.getByLabelText('选择章节 第十二章 现代欧美教育') as HTMLInputElement
+    const palaceCb = screen.getByLabelText('选择 现代欧美教育思潮') as HTMLInputElement
+    const unit3Cb = screen.getByLabelText('选择单元 哲学') as HTMLInputElement
+    const unit4Cb = screen.getByLabelText('选择单元 新传统主义') as HTMLInputElement
+
+    // Checking subject selects all descendant chapter / palace / unit checkboxes
+    fireEvent.click(subjectCb)
+    expect(subjectCb.checked).toBe(true)
+    expect(chapterCb.checked).toBe(true)
+    expect(palaceCb.checked).toBe(true)
+    expect(unit3Cb.checked).toBe(true)
+    expect(unit4Cb.checked).toBe(true)
+
+    // Unchecking one child unit sets parent checkboxes to indeterminate
+    fireEvent.click(unit3Cb)
+    expect(unit3Cb.checked).toBe(false)
+    expect(unit4Cb.checked).toBe(true)
+    expect(palaceCb.checked).toBe(false)
+    expect(palaceCb.indeterminate).toBe(true)
+    expect(chapterCb.checked).toBe(false)
+    expect(chapterCb.indeterminate).toBe(true)
+    expect(subjectCb.checked).toBe(false)
+    expect(subjectCb.indeterminate).toBe(true)
+
+    // A partial parent selects all; a fully selected parent clears every descendant.
+    fireEvent.click(chapterCb)
+    expect(unit3Cb.checked).toBe(true)
+    expect(subjectCb.indeterminate).toBe(false)
+    fireEvent.click(subjectCb)
+    expect(unit3Cb.checked).toBe(false)
+    expect(unit4Cb.checked).toBe(false)
+    expect(chapterCb.indeterminate).toBe(false)
+    expect(palaceCb.indeterminate).toBe(false)
+
+    // Other branches are unaffected, and single-unit palaces have only one row.
+    const singlePalaceCb = screen.getByLabelText('选择 清末新政时期的教育') as HTMLInputElement
+    expect(singlePalaceCb.checked).toBe(false)
+    expect(screen.getAllByText('清末新政时期的教育 · 癸卯学制')).toHaveLength(1)
+    expect(screen.queryByLabelText('选择单元 癸卯学制')).toBeNull()
+    fireEvent.click(singlePalaceCb)
+    expect((screen.getByLabelText('选择学科 中国教育史') as HTMLInputElement).indeterminate).toBe(true)
+
+    // Collapsing a branch does not discard its selections.
+    fireEvent.click(screen.getByRole('button', { name: /中国教育史/ }))
+    fireEvent.click(screen.getByRole('button', { name: /中国教育史/ }))
+    expect((screen.getByLabelText('选择 清末新政时期的教育') as HTMLInputElement).checked).toBe(true)
+
+    // Clicking unit text still jumps to question in normal mode
+    fireEvent.click(screen.getByRole('button', { name: /哲学/ }))
+    expect(onJump).toHaveBeenCalledWith(expect.objectContaining({ unitId: 'u-3' }))
   })
 })

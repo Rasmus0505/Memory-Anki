@@ -86,6 +86,11 @@ export interface UnitLiveSnapshot {
 export interface PalaceLiveSnapshot {
   palaceId: number
   title: string
+  subjectId?: number | null
+  subjectName?: string | null
+  subjectColor?: string | null
+  chapterId?: number | null
+  chapterName?: string | null
   units: UnitLiveSnapshot[]
   /** Passed units count (quiz passed / flipped / manual passed). */
   finalizedCount: number
@@ -291,6 +296,32 @@ export function buildLiveTelemetry({
     if (row.title) palaceTitleMap.set(row.palace_id, row.title)
   }
 
+  const palaceHierarchyMap = new Map<
+    number,
+    {
+      subjectId: number | null
+      subjectName: string | null
+      subjectColor: string | null
+      chapterId: number | null
+      chapterName: string | null
+    }
+  >()
+  for (const card of cards) {
+    const ctx = card.palace_context
+    if (!ctx) continue
+    const pid = ctx.id || ('palace_id' in card ? card.palace_id : 0)
+    if (!pid || palaceHierarchyMap.has(pid)) continue
+    const chapter = ctx.primary_chapter ?? ctx.parent_chapter ?? null
+    const subject = ctx.subject ?? chapter?.subject ?? ctx.parent_chapter?.subject ?? null
+    palaceHierarchyMap.set(pid, {
+      subjectId: subject?.id ?? chapter?.subject_id ?? null,
+      subjectName: subject?.name ?? null,
+      subjectColor: subject?.color ?? null,
+      chapterId: chapter?.id ?? null,
+      chapterName: chapter?.name ?? null,
+    })
+  }
+
   const bindingsByQuestion = new Map<number, Set<string>>()
   for (const edge of bindingData?.bindings ?? []) {
     const qid = edge.question_id
@@ -477,9 +508,15 @@ export function buildLiveTelemetry({
     const cleared = palaceUnits.length > 0 && rememberedCount === palaceUnits.length
     const scheduleCleared = palaceUnits.length > 0 && syncedPassedCount === palaceUnits.length && cleared
 
+    const hierarchy = palaceHierarchyMap.get(palaceId)
     palaces.push({
       palaceId,
       title: palaceUnits[0]?.palaceTitle || `宫殿 ${palaceId}`,
+      subjectId: hierarchy?.subjectId ?? null,
+      subjectName: hierarchy?.subjectName ?? null,
+      subjectColor: hierarchy?.subjectColor ?? null,
+      chapterId: hierarchy?.chapterId ?? null,
+      chapterName: hierarchy?.chapterName ?? null,
       units: palaceUnits,
       finalizedCount: rememberedCount,
       totalUnitCount: palaceUnits.length,
