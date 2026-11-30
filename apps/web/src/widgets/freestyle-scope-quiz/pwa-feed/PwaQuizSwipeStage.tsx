@@ -1,13 +1,8 @@
 import {
-  useCallback,
-  useLayoutEffect,
   useRef,
-  useState,
   type CSSProperties,
   type ReactNode,
   type RefObject,
-  type TouchEvent,
-  type WheelEvent,
 } from 'react'
 import { ArrowDown, Bookmark, BookmarkCheck, Check, Trash2 } from 'lucide-react'
 import type { PalaceQuizQuestion } from '@/shared/api/contracts'
@@ -22,6 +17,8 @@ import { formatAiBadgeLabel, QuizAiTrapNote } from '../remediation/QuizAiCardChr
 import { QuizCausalReceiptStrip } from '../remediation/QuizCausalReceiptStrip'
 import type { CausalEvent } from '../remediation/unitStatusModel'
 import { playPwaJellyPress } from './pwaQuizJellyAudio'
+import { PwaSwipeNeighborCard } from './PwaSwipeNeighborCard'
+import { useDouyinSwipePhysics } from './useDouyinSwipePhysics'
 
 export function resolvePwaQuestionAccent(
   question: PalaceQuizQuestion | null,
@@ -49,21 +46,13 @@ export function resolvePwaQuestionAccent(
   return 'var(--color-qf-violet)'
 }
 
-interface TouchTrack {
-  startX: number
-  startY: number
-  startTime: number
-  canScrollDown: boolean
-  canScrollUp: boolean
-  lockedAxis: 'none' | 'vertical-swipe' | 'scroll'
-}
-
-const SWIPE_DISTANCE_PX = 52
-const SWIPE_VELOCITY_PX_MS = 0.36
-
 export function PwaQuizSwipeStage({
   question,
   state,
+  prevQuestion = null,
+  prevState,
+  nextQuestion = null,
+  nextState,
   index,
   questionCount,
   direction,
@@ -93,9 +82,14 @@ export function PwaQuizSwipeStage({
   onCollectAi,
   showPalaceSubtitle = false,
   topNoticeSlot,
+  afterAnswerSlot,
 }: {
   question: PalaceQuizQuestion
   state: QuizRuntimeState
+  prevQuestion?: PalaceQuizQuestion | null
+  prevState?: QuizRuntimeState
+  nextQuestion?: PalaceQuizQuestion | null
+  nextState?: QuizRuntimeState
   index: number
   questionCount: number
   direction: 1 | -1 | 0
@@ -126,18 +120,11 @@ export function PwaQuizSwipeStage({
   onCollectAi?: () => void
   showPalaceSubtitle?: boolean
   topNoticeSlot?: ReactNode
+  afterAnswerSlot?: ReactNode
 }) {
+  const stageRef = useRef<HTMLDivElement | null>(null)
+  const trackRef = useRef<HTMLDivElement | null>(null)
   const scrollBodyRef = useRef<HTMLDivElement | null>(null)
-  const touchRef = useRef<TouchTrack | null>(null)
-  const wheelAccRef = useRef(0)
-  const wheelLockUntilRef = useRef(0)
-  const [dragOffsetY, setDragOffsetY] = useState(0)
-
-  useLayoutEffect(() => {
-    const node = scrollBodyRef.current
-    if (node) node.scrollTop = 0
-    setDragOffsetY(0)
-  }, [question.id])
 
   const hasNext = index < questionCount - 1
   const hasPrev = index > 0
@@ -146,134 +133,50 @@ export function PwaQuizSwipeStage({
   const accent = isAiCard && !answered ? 'var(--color-qf-variant)' : resolvePwaQuestionAccent(question, state)
   const typeLabel = getQuestionTypeLabel(question.question_type)
 
-  const readScrollEdges = useCallback((target: EventTarget | null) => {
-    const scroller = (target instanceof Element
-      ? target.closest<HTMLElement>('[data-qf-scroll]')
-      : null) ?? scrollBodyRef.current
-    if (!scroller) return { canScrollDown: false, canScrollUp: false }
-    return {
-      canScrollDown: scroller.scrollTop + scroller.clientHeight < scroller.scrollHeight - 2,
-      canScrollUp: scroller.scrollTop > 2,
-    }
-  }, [])
+  const { neighborDir, suppressEnterAnim, handleWheel } = useDouyinSwipePhysics({
+    stageRef,
+    trackRef,
+    scrollBodyRef,
+    cardKey: question.id,
+    disabled: editingQuestion,
+    hasPrev,
+    hasNext,
+    onCommitNext: onSwipeNext,
+    onCommitPrev: onSwipePrev,
+  })
 
-  const handleTouchStart = useCallback((event: TouchEvent<HTMLDivElement>) => {
-    if (editingQuestion) return
-    const touch = event.touches[0]
-    if (!touch) return
-    const edges = readScrollEdges(event.target)
-    touchRef.current = {
-      startX: touch.clientX,
-      startY: touch.clientY,
-      startTime: Date.now(),
-      canScrollDown: edges.canScrollDown,
-      canScrollUp: edges.canScrollUp,
-      lockedAxis: 'none',
-    }
-  }, [editingQuestion, readScrollEdges])
-
-  const handleTouchMove = useCallback((event: TouchEvent<HTMLDivElement>) => {
-    const track = touchRef.current
-    if (!track || editingQuestion) return
-    const touch = event.touches[0]
-    if (!touch) return
-    const dx = touch.clientX - track.startX
-    const dy = touch.clientY - track.startY
-
-    if (track.lockedAxis === 'none') {
-      if (Math.abs(dx) < 8 && Math.abs(dy) < 8) return
-      if (Math.abs(dx) > Math.abs(dy) * 0.9) {
-        track.lockedAxis = 'scroll'
-        return
-      }
-      const swipingUp = dy < 0
-      const swipingDown = dy > 0
-      if ((swipingUp && track.canScrollDown) || (swipingDown && track.canScrollUp)) {
-        track.lockedAxis = 'scroll'
-        return
-      }
-      track.lockedAxis = 'vertical-swipe'
-    }
-
-    if (track.lockedAxis !== 'vertical-swipe') return
-    const atEdge = (dy < 0 && !hasNext) || (dy > 0 && !hasPrev)
-    const damped = atEdge ? dy * 0.24 : dy * 0.52
-    setDragOffsetY(Math.max(-140, Math.min(140, damped)))
-  }, [editingQuestion, hasNext, hasPrev])
-
-  const handleTouchEnd = useCallback((event: TouchEvent<HTMLDivElement>) => {
-    const track = touchRef.current
-    touchRef.current = null
-    setDragOffsetY(0)
-    if (!track || editingQuestion || track.lockedAxis === 'scroll') return
-    const touch = event.changedTouches[0]
-    if (!touch) return
-    const dyUp = track.startY - touch.clientY
-    const dx = Math.abs(track.startX - touch.clientX)
-    const elapsed = Math.max(1, Date.now() - track.startTime)
-    const velocity = Math.abs(dyUp) / elapsed
-    if (Math.abs(dyUp) < Math.max(28, dx * 1.25)) return
-    const triggered = Math.abs(dyUp) >= SWIPE_DISTANCE_PX || velocity >= SWIPE_VELOCITY_PX_MS
-    if (!triggered) return
-    if (dyUp > 0 && !track.canScrollDown && hasNext) {
-      onSwipeNext()
-    } else if (dyUp < 0 && !track.canScrollUp && hasPrev) {
-      onSwipePrev()
-    }
-  }, [editingQuestion, hasNext, hasPrev, onSwipeNext, onSwipePrev])
-
-  const handleWheel = useCallback((event: WheelEvent<HTMLDivElement>) => {
-    if (editingQuestion || Math.abs(event.deltaY) < Math.abs(event.deltaX)) return
-    const edges = readScrollEdges(event.target)
-    if ((event.deltaY > 0 && edges.canScrollDown) || (event.deltaY < 0 && edges.canScrollUp)) {
-      wheelAccRef.current = 0
-      return
-    }
-    const now = Date.now()
-    if (now < wheelLockUntilRef.current) return
-    wheelAccRef.current += event.deltaY
-    if (Math.abs(wheelAccRef.current) > 48) {
-      const goNext = wheelAccRef.current > 0
-      wheelAccRef.current = 0
-      wheelLockUntilRef.current = now + 480
-      if (goNext && hasNext) onSwipeNext()
-      else if (!goNext && hasPrev) onSwipePrev()
-    }
-  }, [editingQuestion, hasNext, hasPrev, onSwipeNext, onSwipePrev, readScrollEdges])
-
-  const animClass = direction > 0
-    ? 'qf-anim-next'
-    : direction < 0
-      ? 'qf-anim-prev'
-      : 'qf-anim-fade'
-
-  const dragStyle: CSSProperties | undefined = dragOffsetY !== 0
-    ? {
-        transform: `translate3d(0, ${dragOffsetY}px, 0) scale(${1 - Math.min(0.03, Math.abs(dragOffsetY) / 3600)})`,
-        transition: 'none',
-      }
-    : undefined
+  const animClass = suppressEnterAnim
+    ? ''
+    : direction > 0
+      ? 'qf-anim-next'
+      : direction < 0
+        ? 'qf-anim-prev'
+        : 'qf-anim-fade'
 
   const ctaTone = answered ? (state.correct === false ? 'bad' : 'ok') : undefined
 
   return (
     <div
+      ref={stageRef}
       data-testid="pwa-quiz-swipe-stage"
-      className="relative flex min-h-0 flex-1 flex-col justify-center overflow-hidden"
-      onTouchStart={handleTouchStart}
-      onTouchMove={handleTouchMove}
-      onTouchEnd={handleTouchEnd}
-      onTouchCancel={() => {
-        touchRef.current = null
-        setDragOffsetY(0)
-      }}
+      className="relative flex min-h-0 flex-1 flex-col overflow-hidden"
       onWheel={handleWheel}
     >
-      <div
-        key={question.id}
-        style={{ ...dragStyle, '--qf-accent': accent } as CSSProperties}
-        className={`qf-card-surface ${isAiCard ? 'qf-card-ai' : ''} ${dragOffsetY === 0 ? animClass : ''}`}
-      >
+      <div ref={trackRef} className="qf-swipe-track">
+        {neighborDir === -1 && prevQuestion ? (
+          <PwaSwipeNeighborCard
+            position="prev"
+            question={prevQuestion}
+            state={prevState ?? {}}
+            isTempAi={isTempAi}
+            fontScalePercent={fontScalePercent}
+          />
+        ) : null}
+        <div
+          key={question.id}
+          style={{ '--qf-accent': accent } as CSSProperties}
+          className={`qf-card-surface ${isAiCard ? 'qf-card-ai' : ''} ${animClass}`}
+        >
         <div className="qf-card-glow" aria-hidden="true" />
         <div className="qf-card-hairline" aria-hidden="true" />
 
@@ -425,6 +328,7 @@ export function PwaQuizSwipeStage({
                   onGoToRemediation={onGoToRemediation}
                   onStartNextRound={onStartNextRound}
                 />
+                {afterAnswerSlot}
               </div>
             )}
           </div>
@@ -451,6 +355,16 @@ export function PwaQuizSwipeStage({
               )}
             </button>
           </div>
+        ) : null}
+        </div>
+        {neighborDir === 1 && nextQuestion ? (
+          <PwaSwipeNeighborCard
+            position="next"
+            question={nextQuestion}
+            state={nextState ?? {}}
+            isTempAi={isTempAi}
+            fontScalePercent={fontScalePercent}
+          />
         ) : null}
       </div>
     </div>

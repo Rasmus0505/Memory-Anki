@@ -17,16 +17,18 @@
 .qf-ambient-glow {
   position: absolute;
   left: 50%;
-  top: -28%;
+  top: -22%;
   width: min(760px, 130vw);
-  height: 68vh;
-  transform: translateX(-50%);
+  height: 62vh;
+  transform: translate3d(-50%, 0, 0);
   border-radius: 9999px;
-  background-color: var(--qf-accent, var(--color-qf-sky));
-  opacity: 0.07;
-  filter: blur(120px);
+  background: radial-gradient(
+    ellipse 58% 58% at 50% 42%,
+    color-mix(in srgb, var(--qf-accent, var(--color-qf-sky)) 11%, transparent) 0%,
+    transparent 72%
+  );
   pointer-events: none;
-  transition: background-color 700ms ease;
+  transition: background 500ms ease;
 }
 
 .qf-dots {
@@ -77,6 +79,19 @@
   pointer-events: none;
 }
 
+.qf-swipe-track {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 0%;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  will-change: transform;
+  backface-visibility: hidden;
+  transform: translate3d(0, 0, 0);
+}
+
 .qf-card-surface {
   position: relative;
   display: flex;
@@ -85,6 +100,7 @@
   width: 100%;
   min-height: 0;
   overflow: hidden;
+  contain: layout style;
   border-radius: 26px;
   background: linear-gradient(165deg, var(--color-qf-surface-top) 0%, var(--color-qf-surface-bottom) 100%);
   border: 0;
@@ -136,32 +152,28 @@
   color: var(--qf-chip-color, var(--color-qf-sky));
 }
 
-/* Vertical TikTok card transition animations */
+/* Vertical TikTok card transition animations (used for button/wheel/jump transitions) */
 @keyframes qf-enter-next {
   from {
-    transform: translate3d(0, 96%, 0) scale(0.985);
-    opacity: 0.92;
+    transform: translate3d(0, 100%, 0);
   }
   to {
-    transform: translate3d(0, 0, 0) scale(1);
-    opacity: 1;
+    transform: translate3d(0, 0, 0);
   }
 }
 
 @keyframes qf-enter-prev {
   from {
-    transform: translate3d(0, -18%, 0) scale(0.94);
-    opacity: 0.15;
+    transform: translate3d(0, -100%, 0);
   }
   to {
-    transform: translate3d(0, 0, 0) scale(1);
-    opacity: 1;
+    transform: translate3d(0, 0, 0);
   }
 }
 
 @keyframes qf-enter-fade {
   from {
-    transform: scale(0.98);
+    transform: scale(0.985);
     opacity: 0;
   }
   to {
@@ -171,15 +183,15 @@
 }
 
 .qf-anim-next {
-  animation: qf-enter-next 360ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: qf-enter-next 260ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 .qf-anim-prev {
-  animation: qf-enter-prev 320ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: qf-enter-prev 260ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 .qf-anim-fade {
-  animation: qf-enter-fade 220ms ease-out both;
+  animation: qf-enter-fade 200ms ease-out both;
 }
 
 /* Jelly tactile option & CTA feedback inside the PWA dark quiz stage */

@@ -6,6 +6,10 @@ import {
 import { fireEvent, screen, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { clearQuizSessionProgress } from '@/modules/quiz/public'
+import {
+  applyRemoteClientPreferences,
+  resetClientPreferenceCacheForTest,
+} from '@/shared/preferences/clientPreferences'
 import { renderScopeQuizDialog } from '../FreestyleScopeQuizDialog.testHelpers'
 import type { PalaceQuizQuestion } from '@/shared/api/contracts'
 import * as inlineRemediation from '../remediation/useInlineAiRemediation'
@@ -69,7 +73,9 @@ describe('PWA vertical swipe freestyle quiz deck', () => {
 
   beforeEach(() => {
     clearQuizSessionProgress()
+    window.localStorage.clear()
     window.sessionStorage.clear()
+    resetClientPreferenceCacheForTest()
     vi.clearAllMocks()
     progressFreestyleOverlayQuizApiMock.mockResolvedValue({} as never)
     ensureFreestyleOverlayQuizApiMock.mockResolvedValue({
@@ -299,6 +305,54 @@ it('shows the shared inline remediation card instead of a hidden blocked PWA mai
   } finally {
     spy.mockRestore()
   }
+})
+
+it('filters mobile deck questions and counter by synced batch scope just like desktop', async () => {
+  mockStandalonePwa(true)
+  const twoPalaceQuestions: PalaceQuizQuestion[] = [
+    { ...QUESTIONS[0], id: 501, palace_id: 1 },
+    { ...QUESTIONS[1], id: 502, palace_id: 2 },
+  ]
+  ensureFreestyleOverlayQuizApiMock.mockResolvedValueOnce({
+    round_id: 'round-pwa-batch',
+    plan_version: 2,
+    plan: {
+      overlay_quiz: {
+        question_ids: [501, 502],
+        current_index: 0,
+        completed_ids: [],
+        states: {},
+        quiz_scope: 'cross_palace_random',
+        seed: 1,
+        scope_signature: 'sig',
+        limit_reached: false,
+        candidate_count: 2,
+        kind_counts: { objective: 2, subjective: 0 },
+        scope_palaces: {
+          palaces: [
+            { palace_id: 1, title: '认知心理学', question_count: 1 },
+            { palace_id: 2, title: '神经科学', question_count: 1 },
+          ],
+          total_palaces: 2,
+          total_questions: 2,
+        },
+      },
+    },
+  } as never)
+  getPalaceQuizQuestionsByIdsApiMock.mockResolvedValueOnce({ items: twoPalaceQuestions } as never)
+
+  applyRemoteClientPreferences({
+    freestyle_quiz_batch_scope: { 'round-pwa-batch': ['quiz-palace:2'] },
+  })
+
+  renderScopeQuizDialog({ presentation: 'page', setupDone: true, roundId: 'round-pwa-batch' })
+
+  expect(await screen.findByTestId('pwa-freestyle-quiz-deck')).toBeTruthy()
+  await waitFor(() => {
+    expect(screen.getByText(/第二题：哪一个脑区与长时记忆巩固密切相关/)).toBeTruthy()
+    expect(screen.getByText('0/1')).toBeTruthy()
+  })
+  expect(screen.queryByText('0/2')).toBeNull()
 })
 
 })

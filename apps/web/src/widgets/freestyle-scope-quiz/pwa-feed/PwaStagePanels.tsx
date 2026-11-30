@@ -34,6 +34,12 @@ export interface PwaFreestyleQuizDeckProps {
   currentState: QuizRuntimeState
   currentPalaceTitle: string
   scopeLabel: string
+  isBatchActive?: boolean
+  isBatchComplete?: boolean
+  weakUnitCount?: number
+  nextUnfinishedBatchLabel?: string | null
+  onSelectNextBatch?: () => void
+  onClearBatchSelection?: () => void
   limitReachedText: string | null
   canEditCurrent: boolean
   editingQuestion: boolean
@@ -54,6 +60,7 @@ export interface PwaFreestyleQuizDeckProps {
   setupPanelSlot: ReactNode
   mainStageSlot?: ReactNode
   mainNoticeSlot?: ReactNode
+  afterAnswerSlot?: ReactNode
   palaceSkipDialogSlot: ReactNode
   onClose: () => void
   onToggleConfig: () => void
@@ -213,11 +220,18 @@ export function PwaPreviewSwipePanel({
     previewDeck.onImportOpenChange(true)
   }
 
+  const prevPreviewItem = previewDeck.items[previewDeck.activeIndex - 1] ?? null
+  const nextPreviewItem = previewDeck.items[previewDeck.activeIndex + 1] ?? null
+
   return (
     <div className="relative flex min-h-0 flex-1 flex-col">
     <PwaQuizSwipeStage
       question={currentItem}
       state={currentState}
+      prevQuestion={prevPreviewItem}
+      prevState={prevPreviewItem ? previewDeck.states[prevPreviewItem.id] : undefined}
+      nextQuestion={nextPreviewItem}
+      nextState={nextPreviewItem ? previewDeck.states[nextPreviewItem.id] : undefined}
       index={previewDeck.activeIndex}
       questionCount={previewDeck.items.length}
       direction={direction}
@@ -341,10 +355,17 @@ export function PwaRemediationSwipePanel({
   onMoveBy: (delta: 1 | -1) => void
   onSelectMain: () => void
 }) {
+  const prevItem = items[remediationDeck.activeIndex - 1] ?? null
+  const nextItem = items[remediationDeck.activeIndex + 1] ?? null
+
   return (
     <PwaQuizSwipeStage
       question={currentItem}
       state={currentState}
+      prevQuestion={prevItem}
+      prevState={prevItem ? states[prevItem.id] : undefined}
+      nextQuestion={nextItem}
+      nextState={nextItem ? states[nextItem.id] : undefined}
       index={remediationDeck.activeIndex}
       questionCount={items.length}
       direction={direction}
