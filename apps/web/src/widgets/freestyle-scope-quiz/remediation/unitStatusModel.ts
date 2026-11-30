@@ -5,6 +5,7 @@ import type {
   PalaceQuizQuestion,
 } from '@/shared/api/contracts'
 import type { QuizUnitBindingData } from '../quizUnitBindingData'
+import { reviewUnitCardOccurrenceRank } from '../quizUnitCardSelection'
 import type { QuizUnitRating } from '../quizUnitRatings'
 import { buildQuizMapGroups } from './quizMapGroups'
 
@@ -344,6 +345,19 @@ export function buildLiveTelemetry({
     remByUnit.set(item.unitId, list)
   }
 
+  const unitCardsById = new Map<string, Extract<FreestyleCard, { type: 'mindmap_branch' }>[]>()
+  for (const card of cards) {
+    if (card.type !== 'mindmap_branch' || !card.unit_id) continue
+    const list = unitCardsById.get(card.unit_id) ?? []
+    list.push(card)
+    unitCardsById.set(card.unit_id, list)
+  }
+  for (const list of unitCardsById.values()) {
+    if (list.length > 1) {
+      list.sort((a, b) => reviewUnitCardOccurrenceRank(b) - reviewUnitCardOccurrenceRank(a))
+    }
+  }
+
   const units: UnitLiveSnapshot[] = []
   const unitById = new Map<string, UnitLiveSnapshot>()
   const unitByQuestionId = new Map<number, UnitLiveSnapshot>()
@@ -377,12 +391,28 @@ export function buildLiveTelemetry({
     const disposition = unitDispositions?.[unitId] ?? null
 
     // Schedule truth from rating outbox + round encounters + round plan.
+    // Check the latest occurrence card first; if a newly spawned retry card has
+    // not been rated yet, inherit the prior occurrence's synced rating so the
+    // UI still reflects that this unit was already written to FSRS in this round.
     const saveEntry = ratingSaveEntries?.[cardId]
     const planEntry = roundPlanCardsById?.[cardId]
     const encounterEntry = roundEncounters?.[cardId]
-    const ackedRating = saveEntry != null
+    let ackedRating = saveEntry != null
       ? asValidRating(saveEntry.ackedRating)
       : asValidRating(encounterEntry?.selectedRating ?? planEntry?.lastRating)
+    if (saveEntry == null && ackedRating == null) {
+      for (const priorCard of unitCardsById.get(unitId) ?? []) {
+        if (priorCard.id === cardId) continue
+        const priorSave = ratingSaveEntries?.[priorCard.id]
+        const priorRating = priorSave != null
+          ? asValidRating(priorSave.ackedRating)
+          : asValidRating(roundEncounters?.[priorCard.id]?.selectedRating ?? roundPlanCardsById?.[priorCard.id]?.lastRating)
+        if (priorRating != null) {
+          ackedRating = priorRating
+          break
+        }
+      }
+    }
 
     let syncState: UnitSyncState = 'unsynced'
     if (saveEntry?.status === 'saving') {

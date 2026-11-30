@@ -1,7 +1,8 @@
 import type { QuizRuntimeState } from '@/modules/quiz/public'
 import type { FreestyleCard, PalaceQuizQuestion, QuizNodeBindingEdge } from '@/shared/api/contracts'
+import { selectLatestReviewUnitCards } from './quizUnitCardSelection'
 
-export type QuizUnitRating = 1 | 2 | 3
+export type QuizUnitRating = 1 | 2 | 3 | 4
 export interface QuizUnitSyncOptions {
   onProgress?: (done: number, total: number) => void
 }
@@ -30,10 +31,8 @@ export function summarizeQuizUnitRatings({ questions, states, cards, bindings, r
   remediatedPassedUnitIds?: ReadonlySet<string>
 }): QuizUnitResult[] {
   const result: QuizUnitResult[] = []
-  const seen = new Set<string>()
-  for (const card of cards) {
-    if (card.type !== 'mindmap_branch' || !card.unit_id || seen.has(card.unit_id)) continue
-    seen.add(card.unit_id)
+  for (const card of selectLatestReviewUnitCards(cards)) {
+    const unitId = card.unit_id!
     const members = new Set(card.node_uids)
     const pool = questions.filter((question) => {
       if (question.palace_id !== card.palace_id) return false
@@ -50,9 +49,9 @@ export function summarizeQuizUnitRatings({ questions, states, cards, bindings, r
     const total = pool.length
     const accuracy = (answered.length - wrong) / answered.length
     const light = wrong === 1 && total >= 3 && accuracy >= 0.6
-    const remediated = Boolean(remediatedPassedUnitIds?.has(card.unit_id))
+    const remediated = Boolean(remediatedPassedUnitIds?.has(unitId))
     result.push({
-      unitId: card.unit_id,
+      unitId,
       cardId: card.id,
       title: card.context_path.find((node) => node.uid === card.anchor_uid)?.text
         || card.context_path.at(-1)?.text || card.palace_title || '复习单元',

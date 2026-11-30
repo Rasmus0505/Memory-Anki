@@ -34,7 +34,7 @@ export function QuizRoundPassDialog({
   onOpenChange: (open: boolean) => void
   telemetry: LiveQuizTelemetry
   onSyncRatings?: QuizUnitSyncHandler
-  onSynced?: (items: readonly { cardId: string; computedRating: 1 | 2 | 3 }[]) => void
+  onSynced?: (items: readonly { cardId: string; computedRating: 1 | 2 | 3 | 4 }[]) => void
   onSettleAndStartNextRound: () => Promise<void> | void
   onOpenPalaceRangeConfig?: () => void
 }) {

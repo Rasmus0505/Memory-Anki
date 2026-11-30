@@ -105,6 +105,8 @@ def _normalize_payload(raw: Any) -> dict[str, Any]:
         result["diagnosisEntries"] = [entry for entry in raw["diagnosisEntries"] if isinstance(entry, dict)]
     if isinstance(raw.get("previewSession"), dict):
         result["previewSession"] = raw["previewSession"]
+    if isinstance(raw.get("probeReview"), dict):
+        result["probeReview"] = raw["probeReview"]
     return result
 
 
