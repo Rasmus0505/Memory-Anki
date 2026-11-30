@@ -207,3 +207,13 @@ describe('cross-device backend sync', () => {
     })
   })
 })
+
+
+it('preserves the active remediation cursor when a background batch arrives', () => {
+  const { result } = renderHook(() => useRemediationSession(args))
+  act(() => result.current.importParsedItems([child(-31, 1), child(-32, 2)]))
+  act(() => result.current.setActiveIndex(1))
+  act(() => result.current.importParsedItems([child(-33, 3)], [], { stayOnCurrentTrack: true }))
+  expect(result.current.activeIndex).toBe(1)
+  expect(result.current.currentRound?.items.map((item) => item.id)).toEqual([-31, -32, -33])
+})

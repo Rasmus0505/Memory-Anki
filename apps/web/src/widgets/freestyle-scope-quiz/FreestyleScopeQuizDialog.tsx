@@ -97,6 +97,10 @@ import { QuizProgressClearDialog } from '@/widgets/quiz-progress-clear/QuizProgr
 import { useExportWrongQuestions } from '@/widgets/quiz-wrong-export/useExportWrongQuestions'
 import { AttackPackConfigDialog } from '@/widgets/quiz-wrong-export/AttackPackConfigDialog'
 import { buildAttackPackText } from './remediation/buildAutomaticAttackPack'
+import { request } from '@/shared/api/http'
+import { useAiRemediationPrefs } from '@/shared/preferences/aiRemediationPrefs'
+import { InlineAiBlockingBanner, InlineAiRemediationSurface } from './remediation/InlineAiRemediationCard'
+import { useInlineAiRemediation } from './remediation/useInlineAiRemediation'
 import { useAutomaticRemediation } from './remediation/useAutomaticRemediation'
 import { readAttackPackConfig, saveAttackPackConfig } from '@/widgets/quiz-wrong-export/attackPackConfig'
 import type { AttackPackConfig } from '@/widgets/quiz-wrong-export/attackPackConfig'
@@ -109,6 +113,8 @@ import { QuizHistoryArchiveDialog } from './remediation/QuizHistoryArchiveDialog
 import { useQuizHistorySnapshot } from './remediation/QuizHistoryRoundView'
 import type { QuizRoundArchiveRecord } from './remediation/quizRoundArchiveStore'
 import { QuizPalaceLedgerRail } from './remediation/QuizPalaceLedgerRail'
+import { PalaceSupplementQuestionsDialog } from './remediation/PalaceSupplementQuestionsDialog'
+import { parseExternalAiRemediationJson } from './remediation/remediationJsonParser'
 import { QuizRoundPassDialog } from './remediation/QuizRoundPassDialog'
 import { QuizStageFlowRail } from './remediation/QuizStageFlowRail'
 import { RemediationWorkbench } from './remediation/RemediationWorkbench'
@@ -681,6 +687,7 @@ function FreestyleScopeQuizLiveView(props: FreestyleScopeQuizDialogProps & {
     ratingSaveEntries: isHistory ? undefined : props.ratingSaveEntries,
   })
 
+  const [aiPrefs, updateAiPrefs] = useAiRemediationPrefs()
   const automaticRemediation = useAutomaticRemediation(remediationRoundId)
   const automaticPreview = useAutomaticRemediation(`${remediationRoundId}:preview`)
   const [copyingPreview, setCopyingPreview] = useState(false)
@@ -692,7 +699,13 @@ function FreestyleScopeQuizLiveView(props: FreestyleScopeQuizDialogProps & {
     [quizTelemetry.telemetry.weakUnits, remediationExcludedUnitIds],
   )
   const savedQuizAi = useSavedQuizAiConfig(
-    activeOpen && (remediation.activeTrack === 'remediation' || remediation.activeTrack === 'preview'),
+    activeOpen && (
+      remediation.activeTrack === 'remediation'
+      || remediation.activeTrack === 'preview'
+      || configOpen
+      || !setupDone
+      || aiPrefs.mode === 'automatic'
+    ),
   )
   const [automaticPromptConfig, setAutomaticPromptConfig] = useState(false)
   const navigationContext = useContext(UNSAFE_NavigationContext)
@@ -854,10 +867,104 @@ function FreestyleScopeQuizLiveView(props: FreestyleScopeQuizDialogProps & {
     if (!open) closeQuestionEditor()
   }, [closeQuestionEditor, open])
 
+  const generateInlineForQuestions = useCallback(
+    async (sourceQuestions: readonly PalaceQuizQuestion[], roundNum: number, signal?: AbortSignal) => {
+      const resolvedAi = savedQuizAi.config ?? await savedQuizAi.reload()
+      if (!resolvedAi) {
+        toast.info('请先在 AI 管理中配置刷题模型与密钥。')
+        return null
+      }
+      signal?.throwIfAborted()
+      const config = readAttackPackConfig()
+      const palaceIds = [
+        ...new Set(
+          sourceQuestions
+            .map((q) => q.palace_id ?? lookupPalaceId)
+            .filter((id): id is number => id != null),
+        ),
+      ]
+      const allItems: import('./remediation/remediationJsonParser').RemediationQuestionItem[] = []
+      const allDiagnoses: import('@/widgets/quiz-wrong-export/diagnosisMemory').RemediationDiagnosisEntry[] = []
+      for (const palaceId of palaceIds) {
+        signal?.throwIfAborted()
+        const selected = sourceQuestions.filter((q) => (q.palace_id ?? lookupPalaceId) === palaceId)
+        if (selected.length === 0) continue
+        const units = quizTelemetry.telemetry.units.filter((u) => u.palaceId === palaceId)
+        const prompt = await buildAttackPackText(
+          selected,
+          { ...questionStates, ...remediation.allStates },
+          palaceId,
+          {
+            strategy: config.strategy,
+            roundNumber: roundNum,
+            packConfig: config,
+            unitDiagnoses: units.map((u) => ({
+              unitId: u.unitId,
+              unitTitle: u.title,
+              palaceId,
+              rating: u.effectiveRating === 2 ? 2 : 1,
+              wrongCount: Math.max(1, u.mainWrong),
+              questionIds: u.wrongQuestionIds.length ? u.wrongQuestionIds : selected.map((s) => s.id),
+            })),
+            diagnosisEntries: remediation.diagnosisEntries.filter((e) => e.palaceId === palaceId),
+            priorRoundWrongs: remediation.priorRoundWrongs.slice(-20),
+          },
+        )
+        const response = await request<{ text: string }>('/quiz-remediation/generate', {
+          method: 'POST',
+          body: JSON.stringify({
+            prompt,
+            ai_options: resolvedAi.options,
+            reasoning_effort: resolvedAi.effort === 'default' ? undefined : resolvedAi.effort,
+          }),
+          persistence: false,
+          timeoutMs: 200_000,
+          signal,
+        })
+        signal?.throwIfAborted()
+        const parsed = parseExternalAiRemediationJson(response.text, {
+          roundNumber: roundNum,
+          promptStrategy: config.strategy,
+          cards: ratingCards.filter((card) => 'palace_id' in card && card.palace_id === palaceId),
+          bindingData,
+          mainQuestions: [...selected, ...remediation.allItems],
+          fallbackPalaceId: palaceId,
+        })
+        if (parsed.items.length > 0) allItems.push(...parsed.items)
+        if (parsed.diagnoses?.length) allDiagnoses.push(...parsed.diagnoses)
+      }
+      return { items: allItems, diagnoses: allDiagnoses }
+    },
+    [bindingData, lookupPalaceId, questionStates, quizTelemetry.telemetry.units, ratingCards, remediation, savedQuizAi],
+  )
+
+  const inlineAi = useInlineAiRemediation({
+    roundId: remediationRoundId,
+    enabled: !isDirect && !isHistory && !configOpen && setupDone,
+    prefs: aiPrefs,
+    mainQuestions: questions,
+    mainQuestionStates: questionStates,
+    currentMainIndex: index,
+    generateForQuestions: generateInlineForQuestions,
+    onUpdateQuestionState: remediation.updateRemediationState,
+    onAutoImportToRemediation: (items, diagnoses) => {
+      remediation.importParsedItems(items, diagnoses, { stayOnCurrentTrack: true })
+    },
+    onResolveUnitsPass: (unitIds) => {
+      for (const unitId of unitIds) {
+        remediation.setUnitDisposition(unitId, 'skipped_done')
+      }
+    },
+  })
+
   const goToRoundIndex = useCallback((nextIndex: number) => {
+    if (nextIndex > index && inlineAi.interceptAdvanceFromMain(index)) {
+      return
+    }
+    inlineAi.setActiveInlineId(null)
     setIndex(nextIndex)
     persistProgress(nextIndex, questionStates)
-  }, [persistProgress, questionStates, setIndex])
+  }, [index, inlineAi, persistProgress, questionStates, setIndex])
   const goToIndex = isDirect ? direct.goToIndex : goToRoundIndex
 
   const isQuestionRemoved = useCallback((questionId: number) => (
@@ -912,8 +1019,11 @@ function FreestyleScopeQuizLiveView(props: FreestyleScopeQuizDialogProps & {
         return
       }
       orchestration.handleChoiceSelect(current, optionId, isCorrect)
+      if (!isCorrect && !isDirect) {
+        inlineAi.notifyMainQuestionWrong(current)
+      }
     },
-    [current, isHistory, orchestration, updateLocalState],
+    [current, inlineAi, isDirect, isHistory, orchestration, updateLocalState],
   )
 
   const handleToggleMark = useCallback(async (marked: boolean) => {
@@ -947,6 +1057,8 @@ function FreestyleScopeQuizLiveView(props: FreestyleScopeQuizDialogProps & {
   }, [current, isHistory, isQuestionRemoved, setQuestions])
 
   const { confirmDialog: trashConfirmDialog, openDeleteConfirm } = useFreestyleQuestionTrash({
+    open: activeOpen,
+    sessionKey: remediationRoundId,
     current,
     questions,
     setQuestions,
@@ -971,6 +1083,8 @@ function FreestyleScopeQuizLiveView(props: FreestyleScopeQuizDialogProps & {
   const previewInteractionRef = useRef<HTMLDivElement | null>(null)
   const [remediationImportOpen, setRemediationImportOpen] = useState(false)
   const [previewImportOpen, setPreviewImportOpen] = useState(false)
+  const [supplementOpen, setSupplementOpen] = useState(false)
+  const [supplementPalaceId, setSupplementPalaceId] = useState<number | null>(null)
   const isRemediationTrack = !isDirect && remediation.activeTrack === 'remediation'
   const isPreviewTrack = !isDirect && remediation.activeTrack === 'preview'
   const remediationItems = remediation.currentRound?.items ?? []
@@ -1393,6 +1507,8 @@ function FreestyleScopeQuizLiveView(props: FreestyleScopeQuizDialogProps & {
       aiQuestionCount={overlay?.ai_question_count ?? 0}
       onOpenClearAi={!isDirect ? () => setClearAiOpen(true) : undefined}
       onOpenPalaceRangeConfig={!isDirect ? props.onOpenPalaceRangeConfig : undefined}
+      aiModelLabel={savedQuizAi.config?.label ?? null}
+      onOpenAiSettings={!isDirect ? openQuizAiSettings : undefined}
       onClose={() => setConfigOpen(false)}
       onConfirm={(choice) => {
         onConfirmSetup(choice)
@@ -1448,6 +1564,25 @@ function FreestyleScopeQuizLiveView(props: FreestyleScopeQuizDialogProps & {
     remediation.setActiveTrack('preview')
     setMobileRailOpen(false)
   }, [isDirect, isHistory, remediation])
+
+  const handleSupplementPalace = useCallback((palace: PalaceLiveSnapshot) => {
+    if (isHistory) return
+    setSupplementPalaceId(palace.palaceId)
+    setSupplementOpen(true)
+    setMobileRailOpen(false)
+  }, [isHistory])
+
+  const handleSupplementImported = useCallback((
+    created: PalaceQuizQuestion[],
+    { addToCurrentStream }: { addToCurrentStream: boolean },
+  ) => {
+    if (!addToCurrentStream || created.length === 0) return
+    setQuestions((prev) => {
+      const existingIds = new Set(prev.map((q) => q.id))
+      const fresh = created.filter((q) => !existingIds.has(q.id))
+      return fresh.length > 0 ? [...prev, ...fresh] : prev
+    })
+  }, [setQuestions])
 
   const handleReturnToPreviewAnchor = useCallback(() => {
     const anchorId = remediation.previewSession.returnAnchorQuestionId
@@ -1686,6 +1821,34 @@ function FreestyleScopeQuizLiveView(props: FreestyleScopeQuizDialogProps & {
     />
   )
 
+  const inlineRemediationElement = inlineAi.activeEntry ? (
+              <InlineAiRemediationSurface
+                entry={inlineAi.activeEntry}
+                groupEntries={inlineAi.activeGroupEntries}
+                pendingConfirmation={inlineAi.pendingConfirmation}
+                aiPrefs={aiPrefs}
+                onToggleEscalation={() => updateAiPrefs({
+                  escalation: aiPrefs.escalation === 'confirm' ? 'until_all_correct' : 'confirm',
+                })}
+                fontScalePercent={fontScale.percent}
+                comboScopeKey={`inline-ai:${remediationRoundId}`}
+                collectingId={remediation.collectingId}
+                onUpdateState={inlineAi.updateInlineState}
+                onCollectItem={(item) => void remediation.collectItemToBank(item)}
+                onSelectEntry={inlineAi.setActiveInlineId}
+                onContinueNextRound={inlineAi.handleContinueNextRound}
+                onMarkDone={inlineAi.handleMarkConfirmationDone}
+                onBackToMain={() => inlineAi.setActiveInlineId(null)}
+              />
+  ) : null
+  const inlineBlockingElement = inlineAi.blockingState ? (
+    <InlineAiBlockingBanner
+      state={inlineAi.blockingState}
+      onSkipToBackground={inlineAi.dismissBlockingToBackground}
+      onRetry={inlineAi.retryBlocking}
+    />
+  ) : null
+
   return (
     <AttackPackSessionContext.Provider value={() => handleCopyAttackPack()}>
       <QuizWindowFrame open={open && !props.suspended} onOpenChange={onOpenChange} presentation={presentation} immersivePwa={isPwaQuiz} className={QUIZ_ANSWERING_DIALOG_CLASS} ref={fontScale.contentRef}>
@@ -1732,6 +1895,8 @@ function FreestyleScopeQuizLiveView(props: FreestyleScopeQuizDialogProps & {
               />
             )}
             setupPanelSlot={setupPanelElement}
+            mainStageSlot={inlineRemediationElement}
+            mainNoticeSlot={inlineBlockingElement}
             palaceSkipDialogSlot={!isDirect ? palaceSkip.confirmDialog : null}
             onClose={() => onOpenChange(false)}
             onToggleConfig={isHistory ? noop : () => setConfigOpen((value) => !value)}
@@ -1876,6 +2041,12 @@ function FreestyleScopeQuizLiveView(props: FreestyleScopeQuizDialogProps & {
                     disabled={editingQuestion}
                   />
                 ) : null}
+                {!isDirect && !showConfig && inlineAi.inFlightCount > 0 ? (
+                  <span className="inline-flex items-center gap-1 rounded-full border border-ai-border bg-ai-surface px-2.5 py-0.5 text-xs font-medium text-ai-accent">
+                    <LoaderCircle className="size-3 animate-spin" />
+                    AI 后台生成中
+                  </span>
+                ) : null}
                 {!isDirect && !showConfig ? (
                   <Button
                     type="button"
@@ -1989,6 +2160,8 @@ function FreestyleScopeQuizLiveView(props: FreestyleScopeQuizDialogProps & {
                   再试一次
                 </Button>
               </div>
+            ) : inlineAi.activeEntry ? (
+              inlineRemediationElement
             ) : !current ? (
               <div className="flex flex-col items-center justify-center gap-3 py-12 text-center text-sm text-muted-foreground">
                 <span>{isDirect ? '当前没有关联题目' : '当前做题范围内没有题目'}</span>
@@ -2005,6 +2178,7 @@ function FreestyleScopeQuizLiveView(props: FreestyleScopeQuizDialogProps & {
               </div>
             ) : (
               <>
+                {inlineBlockingElement}
                 {!isDirect && overlay?.limit_reached ? (
                   <p className="text-xs text-amber-700 dark:text-amber-300">
                     已达本轮上限 {questions.length} 题（候选 {overlay.candidate_count}）。
@@ -2175,6 +2349,7 @@ function FreestyleScopeQuizLiveView(props: FreestyleScopeQuizDialogProps & {
                   : handleToggleRemediationPalaceSelect
               }
               onPreviewPalace={!isHistory ? handlePreviewPalace : undefined}
+              onSupplementPalace={!isHistory ? handleSupplementPalace : undefined}
               onJumpToUnit={handleJumpToUnit}
               onPassUnit={!isHistory ? handlePassUnit : undefined}
               onUndoUnit={!isHistory ? handleUndoUnit : undefined}
@@ -2327,6 +2502,18 @@ function FreestyleScopeQuizLiveView(props: FreestyleScopeQuizDialogProps & {
             initialStrategy={remediation.promptStrategy}
             copying={exportingRemediation != null}
             onConfirmCopy={executeCopyAttackPack}
+          />
+          <PalaceSupplementQuestionsDialog
+            open={supplementOpen}
+            onOpenChange={setSupplementOpen}
+            palaces={quizTelemetry.telemetry.palaces}
+            initialPalaceId={supplementPalaceId}
+            cards={ratingCards}
+            bindingData={bindingData}
+            resolveAiConfig={async () => savedQuizAi.config ?? await savedQuizAi.reload()}
+            aiModelLabel={savedQuizAi.config?.label ?? null}
+            onOpenAiSettings={openQuizAiSettings}
+            onImported={handleSupplementImported}
           />
     </AttackPackSessionContext.Provider>
   )

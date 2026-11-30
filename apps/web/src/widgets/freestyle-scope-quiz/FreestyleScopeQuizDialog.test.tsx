@@ -611,7 +611,6 @@ describe('FreestyleScopeQuizDialog', () => {
     ensureFreestyleOverlayQuizApiMock.mockClear()
 
     fireEvent.click(screen.getByRole('button', { name: '删除本题' }))
-    fireEvent.click(screen.getByRole('button', { name: '移入回收站' }))
 
     await waitFor(() => {
       expect(deletePalaceQuizQuestionApiMock).toHaveBeenCalledWith(42)
@@ -669,7 +668,6 @@ describe('FreestyleScopeQuizDialog', () => {
 
     expect(await screen.findByText('第 42 题干')).toBeTruthy()
     fireEvent.click(screen.getByRole('button', { name: '删除本题' }))
-    fireEvent.click(screen.getByRole('button', { name: '移入回收站' }))
     await waitFor(() => {
       expect(screen.queryByText('第 42 题干')).toBeNull()
       expect(screen.getByText('第 43 题干')).toBeTruthy()

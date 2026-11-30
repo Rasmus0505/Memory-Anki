@@ -79,6 +79,8 @@ export function PwaFreestyleQuizDeck({
   comboScopeKey,
   scopeNoticeSlot,
   setupPanelSlot,
+  mainStageSlot,
+  mainNoticeSlot,
   palaceSkipDialogSlot,
   onClose,
   onToggleConfig,
@@ -513,8 +515,14 @@ export function PwaFreestyleQuizDeck({
           </p>
         ) : null}
 
+        {activeTrack === 'main' && !showConfig ? mainNoticeSlot : null}
+
         {/* Main stage */}
-        {activeTrack === 'preview' && previewImportVisible && previewSlot ? (
+        {activeTrack === 'main' && !showConfig && mainStageSlot ? (
+          <div className="qf-card-surface qf-answer-theme min-h-0 flex-1 overflow-y-auto p-3">
+            {mainStageSlot}
+          </div>
+        ) : activeTrack === 'preview' && previewImportVisible && previewSlot ? (
           <div data-testid="pwa-preview-import-surface" className="qf-card-surface qf-answer-theme min-h-0 flex-1">
             <div className="qf-scroll-panel min-h-0 flex-1 p-3">
               {previewSlot}
@@ -622,6 +630,7 @@ export function PwaFreestyleQuizDeck({
             onShortAnswerSubmit={onShortAnswerSubmit}
             getDurationMs={getDurationMs}
             onToggleMark={onToggleMark}
+            onDeleteQuestion={historyMode ? undefined : onOpenDeleteConfirm}
             onSwipeNext={() => moveBy(1)}
             onSwipePrev={() => moveBy(-1)}
             onFinish={onFinish ?? onClose}
@@ -650,8 +659,8 @@ export function PwaFreestyleQuizDeck({
         isDirect={isDirect}
         actionsDisabled={historyMode || editingQuestion || showConfig}
         historyLabel={historyLabel}
-        canEditCurrent={canEditCurrent && activeTrack === 'main' && !remediationImportVisible && !previewImportVisible}
-        canDeleteCurrent={activeTrack === 'main' && !remediationImportVisible && !previewImportVisible && Boolean(current)}
+        canEditCurrent={canEditCurrent && !mainStageSlot && activeTrack === 'main' && !remediationImportVisible && !previewImportVisible}
+        canDeleteCurrent={!mainStageSlot && activeTrack === 'main' && !remediationImportVisible && !previewImportVisible && Boolean(current)}
         editingQuestion={editingQuestion}
         showConfig={showConfig}
         configDisabled={historyMode || (!setupDone && showConfig)}

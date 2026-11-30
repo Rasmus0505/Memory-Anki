@@ -8,6 +8,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { clearQuizSessionProgress } from '@/modules/quiz/public'
 import { renderScopeQuizDialog } from '../FreestyleScopeQuizDialog.testHelpers'
 import type { PalaceQuizQuestion } from '@/shared/api/contracts'
+import * as inlineRemediation from '../remediation/useInlineAiRemediation'
+import { parseExternalAiRemediationJson } from '../remediation/remediationJsonParser'
 
 const QUESTIONS: PalaceQuizQuestion[] = [
   {
@@ -276,4 +278,27 @@ describe('PWA vertical swipe freestyle quiz deck', () => {
       expect(screen.getByText(/R1-2：海马体负责哪种巩固/)).toBeTruthy()
     })
   })
+
+it('shows the shared inline remediation card instead of a hidden blocked PWA main question', async () => {
+  mockStandalonePwa(true)
+  const item = parseExternalAiRemediationJson(JSON.stringify([{ stem: 'PWA 原地补漏测试题', type: 'true_false', answer: true }]), {
+    roundNumber: 1, promptStrategy: 'adaptive_tiered', cards: [], bindingData: null,
+    mainQuestions: [], fallbackPalaceId: 1,
+  }).items[0]
+  const entry = { item, state: {}, anchorAfterMainIndex: 0, sourceQuestionId: 501, roundNumber: 1 }
+  const original = inlineRemediation.useInlineAiRemediation
+  const spy = vi.spyOn(inlineRemediation, 'useInlineAiRemediation').mockImplementation((args) => ({
+    ...original(args), activeEntry: entry, activeGroupEntries: [entry],
+  }))
+  try {
+    renderScopeQuizDialog({ presentation: 'page', setupDone: true })
+    expect(await screen.findByTestId('pwa-freestyle-quiz-deck')).toBeTruthy()
+    expect(screen.getByTestId('inline-ai-remediation-card')).toBeTruthy()
+    expect(screen.getByText('PWA 原地补漏测试题')).toBeTruthy()
+    expect(screen.queryByRole('button', { name: '删除本题' })).toBeNull()
+  } finally {
+    spy.mockRestore()
+  }
+})
+
 })

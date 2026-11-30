@@ -1,5 +1,9 @@
 import { fireEvent, render, screen } from '@testing-library/react'
-import { describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import {
+  DEFAULT_AI_REMEDIATION_PREFS,
+  writeAiRemediationPrefs,
+} from '@/shared/preferences/aiRemediationPrefs'
 import { RemediationWorkbench } from './RemediationWorkbench'
 
 vi.mock('@/modules/quiz/public', () => ({ QuizQuestionAnswerSurface: () => null, QuizQuestionIndexPager: () => null }))
@@ -19,11 +23,16 @@ function props() {
 }
 
 describe('automatic workbench controls', () => {
+  beforeEach(() => {
+    window.localStorage.clear()
+    writeAiRemediationPrefs(DEFAULT_AI_REMEDIATION_PREFS)
+  })
+
   it('retains manual mode and requires explicit generate and start', () => {
     const handlers = props()
     const { rerender } = render(<RemediationWorkbench {...handlers} automatic={{ phase: 'idle', completed: 0, total: 0, items: [], skipped: 0, error: null }} />)
     expect(screen.getByText('从剪贴板导入')).toBeTruthy()
-    fireEvent.click(screen.getByText('自动生成'))
+    fireEvent.click(screen.getByText('AI 自动生成'))
     expect(screen.queryByText('从剪贴板导入')).toBeNull()
     expect(handlers.onGenerate).not.toHaveBeenCalled()
     fireEvent.click(screen.getByText('生成第 1 轮'))
@@ -46,7 +55,7 @@ describe('automatic workbench controls', () => {
         onOpenAiSettings={onOpenAiSettings}
       />,
     )
-    fireEvent.click(screen.getByText('自动生成'))
+    fireEvent.click(screen.getByText('AI 自动生成'))
     expect(screen.queryByRole('button', { name: '选择模型' })).toBeNull()
     expect(screen.queryByLabelText('思考强度')).toBeNull()
     fireEvent.click(screen.getByRole('button', { name: 'Gemini 2.5 Pro · 思考 高' }))

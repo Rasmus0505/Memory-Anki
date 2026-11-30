@@ -367,6 +367,7 @@ export function useRemediationSession({
   const importParsedItems = useCallback((
     items: RemediationQuestionItem[],
     incomingDiagnoses?: readonly RemediationDiagnosisEntry[],
+    options?: { stayOnCurrentTrack?: boolean },
   ) => {
     if (items.length === 0) return
     const targetRound = items[0].remediationMeta.round
@@ -393,11 +394,16 @@ export function useRemediationSession({
             item.remediationMeta.derivedFromQuestionId != null
             && prev.attackBatch!.activeSourceIds.includes(item.remediationMeta.derivedFromQuestionId)),
         } : undefined,
-        activeRoundNumber: targetRound,
-        activeIndex: existingIdx >= 0 ? nextRounds[existingIdx].items.length - items.length : 0,
+        // A background delivery must not reset a learner currently answering Rn.
+        activeRoundNumber: options?.stayOnCurrentTrack ? prev.activeRoundNumber : targetRound,
+        activeIndex: options?.stayOnCurrentTrack
+          ? prev.activeIndex
+          : existingIdx >= 0 ? nextRounds[existingIdx].items.length - items.length : 0,
       }
     })
-    setActiveTrack('remediation')
+    if (!options?.stayOnCurrentTrack) {
+      setActiveTrack('remediation')
+    }
   }, [setActiveTrack, updateStored])
 
   const updateRemediationState = useCallback((

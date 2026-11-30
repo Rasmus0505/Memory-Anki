@@ -20,6 +20,8 @@ import type {
 } from '@/shared/api/contracts'
 import { QuizShortcutSettingsSection } from '@/modules/quiz/public'
 import { Button } from '@/shared/components/ui/button'
+import { useAiRemediationPrefs } from '@/shared/preferences/aiRemediationPrefs'
+import { AiRemediationPrefsPanel } from '@/shared/ui/AiRemediationPrefsPanel'
 import { cn } from '@/shared/lib/utils'
 
 export type OverlayQuizSetupChoice = {
@@ -111,6 +113,8 @@ export function OverlayQuizSetupPanel({
   aiQuestionCount = 0,
   onOpenClearAi,
   onOpenPalaceRangeConfig,
+  aiModelLabel,
+  onOpenAiSettings,
   onClose,
 }: {
   roundId: string
@@ -128,8 +132,11 @@ export function OverlayQuizSetupPanel({
   aiQuestionCount?: number
   onOpenClearAi?: () => void
   onOpenPalaceRangeConfig?: () => void
+  aiModelLabel?: string | null
+  onOpenAiSettings?: () => void
   onClose?: () => void
 }) {
+  const [aiPrefs, updateAiPrefs] = useAiRemediationPrefs()
   const [draftRange, setDraftRange] = useState<FreestyleOverlayQuestionRange>(
     storedConfig.streams.quiz.overlay_question_range,
   )
@@ -374,6 +381,15 @@ export function OverlayQuizSetupPanel({
                 ))}
               </div>
             ) : null}
+          </Section>
+
+          <Section title="AI 补漏">
+            <AiRemediationPrefsPanel
+              prefs={aiPrefs}
+              onChange={updateAiPrefs}
+              modelLabel={aiModelLabel}
+              onOpenAiSettings={onOpenAiSettings}
+            />
           </Section>
 
           <Section title="题目分数">

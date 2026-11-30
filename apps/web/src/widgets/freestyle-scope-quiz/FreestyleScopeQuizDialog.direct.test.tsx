@@ -94,7 +94,6 @@ describe('FreestyleScopeQuizDialog direct question set', () => {
     await screen.findByText('角标打开的关联题目')
 
     fireEvent.click(screen.getByRole('button', { name: '删除本题' }))
-    fireEvent.click(await screen.findByRole('button', { name: '移入回收站' }))
 
     await waitFor(() => expect(deletePalaceQuizQuestionApiMock).toHaveBeenCalledWith(101))
     expect(onQuestionDeleted).toHaveBeenCalledWith(101)

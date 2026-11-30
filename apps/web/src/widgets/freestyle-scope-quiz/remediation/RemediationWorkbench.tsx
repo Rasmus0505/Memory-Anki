@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type RefObject } from 'react'
-import { ArrowLeft, CheckCircle2, ClipboardPaste, Copy, LoaderCircle, PlusCircle, Settings2, Sparkles, TriangleAlert } from 'lucide-react'
+import { ArrowLeft, CheckCircle2, ClipboardPaste, Copy, LoaderCircle, PlusCircle, Sparkles, TriangleAlert } from 'lucide-react'
 import {
   QuizQuestionAnswerSurface,
   QuizQuestionIndexPager,
@@ -7,6 +7,11 @@ import {
 } from '@/modules/quiz/public'
 import { Button } from '@/shared/components/ui/button'
 import { toast } from '@/shared/feedback/toast'
+import {
+  AI_REMEDIATION_MAX_AUTO_ROUND,
+  useAiRemediationPrefs,
+} from '@/shared/preferences/aiRemediationPrefs'
+import { AiRemediationPrefsPanel } from '@/shared/ui/AiRemediationPrefsPanel'
 import { cn } from '@/shared/lib/utils'
 import type { RemediationDiagnosisEntry } from '@/widgets/quiz-wrong-export/diagnosisMemory'
 import {
@@ -142,11 +147,13 @@ export function RemediationWorkbench({
   useEffect(() => {
     if (!importOnly) onImportOpenChange?.(importOpen)
   }, [importOpen, importOnly, onImportOpenChange])
-  const [mode, setMode] = useState<'manual' | 'automatic'>('manual')
+  const [aiPrefs, updateAiPrefs] = useAiRemediationPrefs()
+  const mode = aiPrefs.mode
   const [pasteText, setPasteText] = useState('')
   const [preview, setPreview] = useState<RemediationParseResult | null>(null)
   const [excludedUnitIds, setExcludedUnitIds] = useState<Set<string>>(() => new Set())
   const [showPromptPreview, setShowPromptPreview] = useState(false)
+  const autoEscalatedRoundRef = useRef<number | null>(null)
 
   const weakUnits = telemetry.weakUnits
   const selectedUnitIds = useMemo(() => {
@@ -235,6 +242,44 @@ export function RemediationWorkbench({
   const roundAnsweredCount = activeItems.filter((item) => activeStates[item.id]?.resolved).length
   const roundWrongCount = activeItems.filter((item) => activeStates[item.id]?.resolved && activeStates[item.id]?.correct === false).length
   const roundAllFinished = activeItems.length > 0 && roundAnsweredCount === activeItems.length
+  const nextRoundUnitIds = selectedUnitIds.filter((unitId) => activeItems.some((item) =>
+    item.remediationMeta.unitId === unitId && activeStates[item.id]?.correct === false,
+  ))
+
+  useEffect(() => {
+    if (!roundAllFinished || roundWrongCount <= 0) {
+      if (autoEscalatedRoundRef.current === activeRoundNumber) {
+        autoEscalatedRoundRef.current = null
+      }
+      return
+    }
+    if (
+      mode !== 'automatic'
+      || aiPrefs.escalation !== 'until_all_correct'
+      || activeRoundNumber >= AI_REMEDIATION_MAX_AUTO_ROUND
+      || automatic?.phase === 'generating'
+      || !onGenerate
+      || nextRoundUnitIds.length === 0
+      || importOnly
+    ) {
+      return
+    }
+    if (autoEscalatedRoundRef.current === activeRoundNumber) return
+    autoEscalatedRoundRef.current = activeRoundNumber
+    onStartNextRound()
+    onGenerate(nextRoundUnitIds, activeRoundNumber + 1)
+  }, [
+    activeRoundNumber,
+    aiPrefs.escalation,
+    automatic?.phase,
+    mode,
+    onGenerate,
+    onStartNextRound,
+    roundAllFinished,
+    roundWrongCount,
+    nextRoundUnitIds,
+    importOnly,
+  ])
 
   return (
     <div data-testid="remediation-workbench" className="flex min-h-0 flex-1 flex-col gap-3">
@@ -263,24 +308,46 @@ export function RemediationWorkbench({
               </Button>
             ))}
           </div>
-          <Button
-            type="button"
-            size="sm"
-            variant={importOpen ? 'default' : 'outline'}
-            className="h-7 gap-1 px-2.5 text-xs"
-            onClick={() => setImportOpen((v) => !v)}
-          >
-            <PlusCircle className="size-3.5" />
-            {mode === 'manual' ? '导入新题' : '准备新题'}
-          </Button>
+          <div className="flex items-center gap-1.5">
+            {mode === 'automatic' ? (
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                className="h-7 gap-1 px-2 text-xs"
+                onClick={() => updateAiPrefs({
+                  escalation: aiPrefs.escalation === 'confirm' ? 'until_all_correct' : 'confirm',
+                })}
+              >
+                <Sparkles className="size-3" />
+                {aiPrefs.escalation === 'confirm' ? '错题手动确认' : '自动直到全对'}
+              </Button>
+            ) : null}
+            <Button
+              type="button"
+              size="sm"
+              variant={importOpen ? 'default' : 'outline'}
+              className="h-7 gap-1 px-2.5 text-xs"
+              onClick={() => setImportOpen((v) => !v)}
+            >
+              <PlusCircle className="size-3.5" />
+              {mode === 'manual' ? '导入新题' : 'AI 补漏设置'}
+            </Button>
+          </div>
         </div>
       ) : null}
 
       {importOpen || importOnly ? (
-        <div className="flex gap-2">
-          <Button size="sm" variant={mode === 'manual' ? 'default' : 'outline'} disabled={automatic?.phase === 'generating'} onClick={() => setMode('manual')}>手动复制 / 导入</Button>
-          <Button size="sm" variant={mode === 'automatic' ? 'default' : 'outline'} onClick={() => { setMode('automatic'); setImportOpen(true) }}>自动生成</Button>
-        </div>
+        <AiRemediationPrefsPanel
+          prefs={aiPrefs}
+          onChange={(patch) => {
+            updateAiPrefs(patch)
+            if (patch.mode === 'automatic') setImportOpen(true)
+          }}
+          modelLabel={automaticModelLabel}
+          onOpenAiSettings={onOpenAiSettings}
+          disabled={automatic?.phase === 'generating'}
+        />
       ) : null}
       {importOpen || importOnly ? (
         <div className="min-h-0 flex-1 space-y-3 overflow-y-auto pr-1">
@@ -400,21 +467,6 @@ export function RemediationWorkbench({
                   {automatic?.phase === 'generating' ? '正在生成…' : automatic?.phase === 'error' ? '重新生成' : `生成第 ${nextCopyRoundNumber} 轮`}
                 </Button>
                 {automatic?.phase === 'generating' ? <Button size="sm" variant="outline" onClick={onResetAutomatic}>取消</Button> : null}
-                {onOpenAiSettings ? (
-                  <Button
-                    type="button"
-                    size="sm"
-                    variant={automaticModelLabel ? 'ghost' : 'outline'}
-                    className="gap-1.5 text-xs text-muted-foreground hover:text-foreground"
-                    disabled={automatic?.phase === 'generating'}
-                    onClick={onOpenAiSettings}
-                  >
-                    <Settings2 className="size-3.5" />
-                    {automaticModelLabel || '去配置 AI'}
-                  </Button>
-                ) : automaticModelLabel ? (
-                  <span className="text-xs text-muted-foreground">{automaticModelLabel}</span>
-                ) : null}
               </div>
               {automatic && automatic.phase !== 'idle' ? <p role="status" className="text-xs text-muted-foreground">宫殿 {automatic.completed}/{automatic.total} · 已生成 {automatic.items.length} 题{automatic.skipped ? ` · 跳过 ${automatic.skipped} 项` : ''}</p> : null}
               {automatic?.error ? <p role="alert" className="text-xs text-destructive">{automatic.error}</p> : null}
@@ -531,14 +583,34 @@ export function RemediationWorkbench({
                       <Button
                         type="button"
                         size="sm"
+                        disabled={automatic?.phase === 'generating'}
                         className="h-7 gap-1 px-2.5 text-xs"
                         onClick={() => {
                           onStartNextRound()
-                          setImportOpen(true)
+                          if (mode === 'automatic' && onGenerate && nextRoundUnitIds.length > 0) {
+                            onGenerate(nextRoundUnitIds, activeRoundNumber + 1)
+                          } else {
+                            setImportOpen(true)
+                          }
                         }}
                       >
-                        继续第 {activeRoundNumber + 1} 轮
+                        {automatic?.phase === 'generating'
+                          ? <><LoaderCircle className="size-3.5 animate-spin" />正在生成 R{activeRoundNumber + 1}…</>
+                          : mode === 'automatic'
+                            ? `继续生成 R${activeRoundNumber + 1}`
+                            : `继续第 ${activeRoundNumber + 1} 轮`}
                       </Button>
+                      {automatic?.phase === 'generating' && onResetAutomatic ? (
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="outline"
+                          className="h-7 px-2.5 text-xs text-foreground"
+                          onClick={onResetAutomatic}
+                        >
+                          取消
+                        </Button>
+                      ) : null}
                       {onOpenEndRound ? (
                         <Button
                           type="button"
@@ -550,7 +622,7 @@ export function RemediationWorkbench({
                           结束本轮
                         </Button>
                       ) : null}
-                      {onResolveBatch && batchLocked ? (
+                      {onResolveBatch && (batchLocked || mode === 'automatic') ? (
                         <>
                           <Button
                             type="button"
@@ -588,7 +660,7 @@ export function RemediationWorkbench({
                               if (hasRemainingBatch) onOpenNextBatch?.()
                             }}
                           >
-                            标已掌握
+                            {mode === 'automatic' ? '直接记为完成' : '标已掌握'}
                           </Button>
                         </>
                       ) : null}

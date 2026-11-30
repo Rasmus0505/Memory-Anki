@@ -9,7 +9,7 @@ import {
   type TouchEvent,
   type WheelEvent,
 } from 'react'
-import { ArrowDown, Bookmark, BookmarkCheck, Check } from 'lucide-react'
+import { ArrowDown, Bookmark, BookmarkCheck, Check, Trash2 } from 'lucide-react'
 import type { PalaceQuizQuestion } from '@/shared/api/contracts'
 import {
   isAiRemediationQuestion,
@@ -80,6 +80,7 @@ export function PwaQuizSwipeStage({
   onShortAnswerSubmit,
   getDurationMs,
   onToggleMark,
+  onDeleteQuestion,
   onSwipeNext,
   onSwipePrev,
   onFinish,
@@ -112,6 +113,7 @@ export function PwaQuizSwipeStage({
   onShortAnswerSubmit: () => void
   getDurationMs: (questionId: number) => number | null
   onToggleMark: (marked: boolean) => void
+  onDeleteQuestion?: () => void
   onSwipeNext: () => void
   onSwipePrev: () => void
   onFinish: () => void
@@ -297,55 +299,78 @@ export function PwaQuizSwipeStage({
             )}
           </div>
 
-          {isTempAi && onCollectAi ? (
-            <button
-              type="button"
-              disabled={isCollectedAi || collectingAi}
-              onClick={() => {
-                playPwaJellyPress()
-                onCollectAi()
-              }}
-              className="inline-flex h-7 shrink-0 items-center gap-1 rounded-full border px-2.5 text-[11.5px] font-medium transition-colors disabled:opacity-60"
-              style={{
-                borderColor: isCollectedAi
-                  ? 'color-mix(in srgb, var(--color-qf-ok) 48%, transparent)'
-                  : 'color-mix(in srgb, var(--color-qf-amber) 48%, transparent)',
-                backgroundColor: isCollectedAi
-                  ? 'color-mix(in srgb, var(--color-qf-ok) 14%, transparent)'
-                  : 'color-mix(in srgb, var(--color-qf-amber) 14%, transparent)',
-                color: isCollectedAi ? 'var(--color-qf-ok)' : 'var(--color-qf-amber)',
-              }}
-            >
-              {isCollectedAi ? <BookmarkCheck className="size-3.5" /> : <Bookmark className="size-3.5" />}
-              {isCollectedAi ? '已收录' : collectingAi ? '收录中' : '收录'}
-            </button>
-          ) : (
-            <button
-              type="button"
-              aria-label={question.marked ? '取消标记' : '标记本题'}
-              aria-pressed={Boolean(question.marked)}
-              onClick={() => {
-                playPwaJellyPress()
-                onToggleMark(!question.marked)
-              }}
-              className="inline-flex h-7 shrink-0 items-center gap-1 rounded-full border px-2.5 text-[11.5px] font-medium transition-colors"
-              style={{
-                borderColor: question.marked
-                  ? 'color-mix(in srgb, var(--color-qf-rose) 48%, transparent)'
-                  : 'var(--color-qf-border)',
-                backgroundColor: question.marked
-                  ? 'color-mix(in srgb, var(--color-qf-rose) 16%, transparent)'
-                  : 'var(--color-qf-glass)',
-                color: question.marked ? 'var(--color-qf-rose)' : 'var(--color-qf-muted)',
-              }}
-            >
-              <Bookmark
-                className="size-3.5"
-                style={{ fill: question.marked ? 'var(--color-qf-rose)' : 'none' }}
-              />
-              {question.marked ? '已标' : '标记'}
-            </button>
-          )}
+          <div className="flex shrink-0 items-center gap-1.5">
+            {isTempAi && onCollectAi ? (
+              <button
+                type="button"
+                disabled={isCollectedAi || collectingAi}
+                onClick={() => {
+                  playPwaJellyPress()
+                  onCollectAi()
+                }}
+                className="inline-flex h-7 shrink-0 items-center gap-1 rounded-full border px-2.5 text-[11.5px] font-medium transition-colors disabled:opacity-60"
+                style={{
+                  borderColor: isCollectedAi
+                    ? 'color-mix(in srgb, var(--color-qf-ok) 48%, transparent)'
+                    : 'color-mix(in srgb, var(--color-qf-amber) 48%, transparent)',
+                  backgroundColor: isCollectedAi
+                    ? 'color-mix(in srgb, var(--color-qf-ok) 14%, transparent)'
+                    : 'color-mix(in srgb, var(--color-qf-amber) 14%, transparent)',
+                  color: isCollectedAi ? 'var(--color-qf-ok)' : 'var(--color-qf-amber)',
+                }}
+              >
+                {isCollectedAi ? <BookmarkCheck className="size-3.5" /> : <Bookmark className="size-3.5" />}
+                {isCollectedAi ? '已收录' : collectingAi ? '收录中' : '收录'}
+              </button>
+            ) : (
+              <>
+                <button
+                  type="button"
+                  aria-label={question.marked ? '取消标记' : '标记本题'}
+                  aria-pressed={Boolean(question.marked)}
+                  onClick={() => {
+                    playPwaJellyPress()
+                    onToggleMark(!question.marked)
+                  }}
+                  className="inline-flex h-7 shrink-0 items-center gap-1 rounded-full border px-2.5 text-[11.5px] font-medium transition-colors"
+                  style={{
+                    borderColor: question.marked
+                      ? 'color-mix(in srgb, var(--color-qf-rose) 48%, transparent)'
+                      : 'var(--color-qf-border)',
+                    backgroundColor: question.marked
+                      ? 'color-mix(in srgb, var(--color-qf-rose) 16%, transparent)'
+                      : 'var(--color-qf-glass)',
+                    color: question.marked ? 'var(--color-qf-rose)' : 'var(--color-qf-muted)',
+                  }}
+                >
+                  <Bookmark
+                    className="size-3.5"
+                    style={{ fill: question.marked ? 'var(--color-qf-rose)' : 'none' }}
+                  />
+                  {question.marked ? '已标' : '标记'}
+                </button>
+                {onDeleteQuestion ? (
+                  <button
+                    type="button"
+                    aria-label="删除本题"
+                    title="移入回收站"
+                    onClick={() => {
+                      playPwaJellyPress()
+                      onDeleteQuestion()
+                    }}
+                    className="inline-flex size-7 shrink-0 items-center justify-center rounded-full border transition-colors hover:text-[var(--color-qf-bad)]"
+                    style={{
+                      borderColor: 'var(--color-qf-border)',
+                      backgroundColor: 'var(--color-qf-glass)',
+                      color: 'var(--color-qf-muted)',
+                    }}
+                  >
+                    <Trash2 className="size-3.5" />
+                  </button>
+                ) : null}
+              </>
+            )}
+          </div>
         </header>
 
         {/* Scrollable question body */}

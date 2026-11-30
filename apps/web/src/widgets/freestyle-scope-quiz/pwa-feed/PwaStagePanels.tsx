@@ -51,6 +51,8 @@ export interface PwaFreestyleQuizDeckProps {
   ratingBadge?: ReactNode
   scopeNoticeSlot: ReactNode
   setupPanelSlot: ReactNode
+  mainStageSlot?: ReactNode
+  mainNoticeSlot?: ReactNode
   palaceSkipDialogSlot: ReactNode
   onClose: () => void
   onToggleConfig: () => void
