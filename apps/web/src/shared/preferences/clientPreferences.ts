@@ -13,13 +13,15 @@ type PreferenceNormalizer<T> = PreferenceValidator<T> | ((value: unknown) => T)
 
 const cache: Partial<ClientPreferences> = {}
 const latestSaveVersion: Partial<Record<PreferenceKey, number>> = {}
+const inFlightSaves: Partial<Record<PreferenceKey, number>> = {}
 const locallyWrittenBeforeInitialization = new Set<PreferenceKey>()
 let initialized = false
 let initializationSucceeded = false
 let initializePromise: Promise<boolean> | null = null
+let refreshPromise: Promise<boolean> | null = null
 
-function emitUpdate() {
-  emitAppEvent(CLIENT_PREFERENCES_UPDATED_EVENT, { ...cache })
+function emitUpdate(patch?: Partial<ClientPreferences>) {
+  emitAppEvent(CLIENT_PREFERENCES_UPDATED_EVENT, patch ?? { ...cache })
 }
 
 function arePreferenceValuesEqual(left: unknown, right: unknown) {
@@ -67,7 +69,8 @@ export async function initializeClientPreferences() {
       Object.entries(response.items || {}).forEach(([rawKey, value]) => {
         const key = rawKey as PreferenceKey
         if (locallyWrittenBeforeInitialization.has(key)) return
-        cache[key] = value
+        ;(cache as Record<PreferenceKey, ClientPreferences[PreferenceKey]>)[key] =
+          value as ClientPreferences[PreferenceKey]
       })
       initialized = true
       initializationSucceeded = true
@@ -86,6 +89,44 @@ export async function initializeClientPreferences() {
   return initializePromise
 }
 
+export function applyRemoteClientPreferences(items: Partial<ClientPreferences> | null | undefined) {
+  if (!items || typeof items !== 'object') return false
+  const changedPatch: Partial<ClientPreferences> = {}
+  let changed = false
+  Object.entries(items).forEach(([rawKey, value]) => {
+    const key = rawKey as PreferenceKey
+    if ((inFlightSaves[key] ?? 0) > 0) return
+    if (arePreferenceValuesEqual(cache[key], value)) return
+    ;(cache as Record<PreferenceKey, ClientPreferences[PreferenceKey]>)[key] =
+      value as ClientPreferences[PreferenceKey]
+    ;(changedPatch as Record<PreferenceKey, ClientPreferences[PreferenceKey]>)[key] =
+      value as ClientPreferences[PreferenceKey]
+    changed = true
+  })
+  initialized = true
+  initializationSucceeded = true
+  if (changed) {
+    emitUpdate(changedPatch)
+  }
+  return changed
+}
+
+export async function refreshClientPreferences() {
+  if (refreshPromise) return refreshPromise
+  refreshPromise = (async () => {
+    try {
+      const response = await getClientPreferencesApi()
+      applyRemoteClientPreferences(response.items || {})
+      return true
+    } catch {
+      return false
+    } finally {
+      refreshPromise = null
+    }
+  })()
+  return refreshPromise
+}
+
 export async function saveClientPreference<T>(key: PreferenceKey, value: T) {
   if (arePreferenceValuesEqual(cache[key], value)) {
     return {
@@ -96,10 +137,11 @@ export async function saveClientPreference<T>(key: PreferenceKey, value: T) {
   if (!initialized) locallyWrittenBeforeInitialization.add(key)
   const requestVersion = (latestSaveVersion[key] ?? 0) + 1
   latestSaveVersion[key] = requestVersion
+  inFlightSaves[key] = (inFlightSaves[key] ?? 0) + 1
   // Indexed assignment through keyof needs a cast: TS wants intersection of all value types.
   ;(cache as Record<PreferenceKey, ClientPreferences[PreferenceKey]>)[key] =
     value as ClientPreferences[PreferenceKey]
-  emitUpdate()
+  emitUpdate({ [key]: value } as Partial<ClientPreferences>)
   try {
     const response = await updateClientPreferencesApi({ [key]: value })
     if (latestSaveVersion[key] !== requestVersion) {
@@ -108,8 +150,21 @@ export async function saveClientPreference<T>(key: PreferenceKey, value: T) {
         persisted: true,
       }
     }
-    Object.assign(cache, response.items || {})
-    emitUpdate()
+    const items = response.items || {}
+    const changedPatch: Partial<ClientPreferences> = {}
+    Object.entries(items).forEach(([rawKey, nextValue]) => {
+      const itemKey = rawKey as PreferenceKey
+      if (itemKey !== key && (inFlightSaves[itemKey] ?? 0) > 0) return
+      if (!arePreferenceValuesEqual(cache[itemKey], nextValue)) {
+        ;(changedPatch as Record<PreferenceKey, ClientPreferences[PreferenceKey]>)[itemKey] =
+          nextValue as ClientPreferences[PreferenceKey]
+      }
+      ;(cache as Record<PreferenceKey, ClientPreferences[PreferenceKey]>)[itemKey] =
+        nextValue as ClientPreferences[PreferenceKey]
+    })
+    if (Object.keys(changedPatch).length > 0) {
+      emitUpdate(changedPatch)
+    }
     return {
       value: cache[key] as T,
       persisted: true,
@@ -120,6 +175,8 @@ export async function saveClientPreference<T>(key: PreferenceKey, value: T) {
       value: cache[key] as T,
       persisted: false,
     }
+  } finally {
+    inFlightSaves[key] = Math.max(0, (inFlightSaves[key] ?? 1) - 1)
   }
 }
 
@@ -135,10 +192,14 @@ export function resetClientPreferenceCacheForTest() {
   for (const key of Object.keys(latestSaveVersion) as PreferenceKey[]) {
     delete latestSaveVersion[key]
   }
+  for (const key of Object.keys(inFlightSaves) as PreferenceKey[]) {
+    delete inFlightSaves[key]
+  }
   locallyWrittenBeforeInitialization.clear()
   initialized = false
   initializationSucceeded = false
   initializePromise = null
+  refreshPromise = null
 }
 
 export async function migrateLocalPreferenceToBackend<T>(

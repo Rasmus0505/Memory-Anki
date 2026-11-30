@@ -331,6 +331,8 @@ export interface FreestyleQuizRatingSettings {
 export interface ClientPreferences {
   freestyle_wrong_priority?: boolean | null
   freestyle_quiz_rating_settings?: FreestyleQuizRatingSettings | null
+  /** Freestyle quiz right-rail batch scope (selected chapter/unit IDs per round). */
+  freestyle_quiz_batch_scope?: Record<string, string[]> | null
   memory_anki_shortcuts: Record<string, unknown> | null
   review_feedback_settings: Record<string, unknown> | null
   english_practice_settings: Record<string, unknown> | null
@@ -357,6 +359,14 @@ export interface ClientPreferences {
   growth_state?: Record<string, unknown> | null
   /** English II cloze words the reader marked or dismissed. */
   english_cloze_marks?: { marked?: string[]; dismissed?: string[] } | null
+  /** AI remediation mode, timing, placement, and escalation preferences. */
+  ai_remediation_prefs?: Record<string, unknown> | null
+  /** Wrong-question attack pack export and generation preferences. */
+  attack_pack_config?: Record<string, unknown> | null
+  /** App appearance theme preference ('light' | 'dark' | 'system'). */
+  theme_preference?: 'light' | 'dark' | 'system' | null
+  /** English listening dictation mask rect and enabled state per course. */
+  english_dictation_masks?: Record<string, unknown> | null
 }
 export interface ClientPreferencesResponse {
   items: ClientPreferences

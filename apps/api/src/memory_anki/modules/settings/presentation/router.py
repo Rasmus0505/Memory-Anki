@@ -18,6 +18,7 @@ from memory_anki.infrastructure.llm.external_ai_call_logs import (
     list_external_ai_call_logs,
     resolve_external_ai_call_log_artifact,
 )
+from memory_anki.modules.session.public import notify_client_preferences_updated
 from memory_anki.modules.settings.application.ai_model_registry import (
     AiModelRegistryError,
     delete_ai_model_catalog_item,
@@ -67,6 +68,7 @@ FSRS_SETTINGS_KEYS = {
 CLIENT_PREFERENCE_GROUPS = {
     "freestyle_wrong_priority",
     "freestyle_quiz_rating_settings",
+    "freestyle_quiz_batch_scope",
     "memory_anki_shortcuts",
     "review_feedback_settings",
     "english_practice_settings",
@@ -85,6 +87,10 @@ CLIENT_PREFERENCE_GROUPS = {
     "window_layouts",
     "growth_state",
     "english_cloze_marks",
+    "ai_remediation_prefs",
+    "attack_pack_config",
+    "theme_preference",
+    "english_dictation_masks",
 }
 
 CLIENT_PREFERENCE_KEY_PREFIX = "client_preferences."
@@ -215,6 +221,7 @@ def write_client_preferences(data: dict, session: Session) -> dict:
                 session.add(Config(key=_client_preference_key(group), value=payload))
             next_preferences[group] = value
     session.commit()
+    notify_client_preferences_updated(next_preferences)
     return next_preferences
 
 

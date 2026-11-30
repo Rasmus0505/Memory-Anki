@@ -33,15 +33,27 @@ import {
   sanitizeMemoryAnkiShortcutMap,
 } from '@/modules/settings/public'
 import {
+  getClientPreferenceCacheStatus,
   initializeClientPreferences,
   migrateLocalPreferenceToBackend,
+  saveClientPreference,
 } from '@/shared/preferences/clientPreferences'
+import {
+  AI_REMEDIATION_PREFS_STORAGE_KEY,
+  DEFAULT_AI_REMEDIATION_PREFS,
+  sanitizeAiRemediationPrefs,
+} from '@/shared/preferences/aiRemediationPrefs'
 import {
   DEFAULT_MARK_COLOR_LABELS_SETTINGS,
   hydrateMarkColorLabelsFromBackend,
   MARK_COLOR_LABELS_STORAGE_KEY,
   sanitizeMarkColorLabelsSettings,
 } from '@/shared/preferences/markColorLabels'
+import {
+  hydrateThemePreferenceFromBackend,
+  isThemePreference,
+  THEME_STORAGE_KEY,
+} from '@/shared/theme/themePreference'
 import { emitAppEvent } from '@/shared/events/appEvents'
 import { migrateLegacyWindowLayouts } from '@/shared/preferences/windowLayoutMemory'
 
@@ -107,6 +119,14 @@ export async function bootstrapClientPreferences() {
       // Keep a local mirror so canvas can read without depending on settings module graph.
       hydrateMarkColorLabelsFromBackend(value)
     }),
+    migrateLocalPreferenceToBackend(
+      'ai_remediation_prefs',
+      AI_REMEDIATION_PREFS_STORAGE_KEY,
+      DEFAULT_AI_REMEDIATION_PREFS,
+      (value) => sanitizeAiRemediationPrefs(value as Partial<typeof DEFAULT_AI_REMEDIATION_PREFS>),
+    ),
+    syncThemePreferenceBootstrap(),
+    syncLegacyBatchScopesBootstrap(),
   ]
 
   const hadLegacyLocalState =
@@ -130,6 +150,56 @@ export async function bootstrapClientPreferences() {
   if (hadLegacyLocalState && !hasRemainingLegacyLocalState) {
     toast.success('关键个人设置已迁移到后端保存，改代码和切版本时会更稳。')
   }
+}
+
+function syncThemePreferenceBootstrap() {
+  const remote = getClientPreferenceCacheStatus('theme_preference', isThemePreference)
+  if (remote.value) {
+    hydrateThemePreferenceFromBackend(remote.value)
+    return Promise.resolve(remote.value)
+  }
+  try {
+    const localRaw = window.localStorage.getItem(THEME_STORAGE_KEY)
+    if (isThemePreference(localRaw)) {
+      return saveClientPreference('theme_preference', localRaw).then((res) => res.value)
+    }
+  } catch {
+    // Ignore storage read failures.
+  }
+  return Promise.resolve(null)
+}
+
+function syncLegacyBatchScopesBootstrap() {
+  const isMap = (value: unknown): value is Record<string, string[]> =>
+    Boolean(value && typeof value === 'object' && !Array.isArray(value))
+  const remote = getClientPreferenceCacheStatus('freestyle_quiz_batch_scope', isMap)
+  if (remote.value) {
+    return Promise.resolve(remote.value)
+  }
+  const prefix = 'memory-anki:freestyle-quiz-batch-scope:v1:'
+  const legacyMap: Record<string, string[]> = {}
+  try {
+    for (let i = 0; i < window.localStorage.length; i += 1) {
+      const key = window.localStorage.key(i)
+      if (!key || !key.startsWith(prefix)) continue
+      const roundId = key.slice(prefix.length)
+      if (!roundId) continue
+      const raw = window.localStorage.getItem(key)
+      if (!raw) continue
+      const parsed = JSON.parse(raw) as unknown
+      if (!Array.isArray(parsed)) continue
+      const clean = [...new Set(parsed.map(String).filter(Boolean))]
+      if (clean.length > 0) {
+        legacyMap[roundId] = clean
+      }
+    }
+  } catch {
+    return Promise.resolve(null)
+  }
+  const entries = Object.entries(legacyMap).slice(-20)
+  if (entries.length === 0) return Promise.resolve(null)
+  const trimmed = Object.fromEntries(entries)
+  return saveClientPreference('freestyle_quiz_batch_scope', trimmed).then((res) => res.value)
 }
 
 function migrateAndNotify<T>(

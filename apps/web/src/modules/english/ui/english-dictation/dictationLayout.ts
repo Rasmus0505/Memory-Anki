@@ -1,4 +1,8 @@
 import type { EnglishDictationLayout } from '@/modules/settings/public'
+import {
+  getClientPreferenceCacheStatus,
+  saveClientPreference,
+} from '@/shared/preferences/clientPreferences'
 
 export interface MaskRect {
   x: number
@@ -96,11 +100,27 @@ export function applyMaskDrag(
   return clampMaskRect({ x, y, w, h })
 }
 
+interface SyncedDictationMaskEntry {
+  rect?: Partial<MaskRect>
+  enabled?: boolean
+}
+
+function isMaskRecordMap(value: unknown): value is Record<string, SyncedDictationMaskEntry> {
+  return Boolean(value && typeof value === 'object' && !Array.isArray(value))
+}
+
+function readSyncedMaskMap(): Record<string, SyncedDictationMaskEntry> {
+  const cached = getClientPreferenceCacheStatus('english_dictation_masks', isMaskRecordMap)
+  return cached.value ? { ...cached.value } : {}
+}
+
 export function maskStorageKey(courseId: number) {
   return `memory-anki-english-mask:${courseId}`
 }
 
 export function readMaskRect(courseId: number): MaskRect {
+  const synced = readSyncedMaskMap()[String(courseId)]
+  if (synced?.rect) return clampMaskRect(synced.rect)
   if (typeof window === 'undefined') return DEFAULT_MASK_RECT
   try {
     const raw = window.localStorage.getItem(maskStorageKey(courseId))
@@ -112,12 +132,18 @@ export function readMaskRect(courseId: number): MaskRect {
 }
 
 export function writeMaskRect(courseId: number, rect: MaskRect) {
-  if (typeof window === 'undefined') return
-  try {
-    window.localStorage.setItem(maskStorageKey(courseId), JSON.stringify(clampMaskRect(rect)))
-  } catch {
-    // Browsers can refuse storage in private mode; the mask still works this session.
+  const clamped = clampMaskRect(rect)
+  if (typeof window !== 'undefined') {
+    try {
+      window.localStorage.setItem(maskStorageKey(courseId), JSON.stringify(clamped))
+    } catch {
+      // Browsers can refuse storage in private mode; the mask still works this session.
+    }
   }
+  const map = readSyncedMaskMap()
+  const key = String(courseId)
+  map[key] = { ...map[key], rect: clamped }
+  void saveClientPreference('english_dictation_masks', map as unknown as Record<string, unknown>)
 }
 
 export function maskEnabledStorageKey(courseId: number) {
@@ -125,6 +151,8 @@ export function maskEnabledStorageKey(courseId: number) {
 }
 
 export function readMaskEnabled(courseId: number, fallback: boolean) {
+  const synced = readSyncedMaskMap()[String(courseId)]
+  if (typeof synced?.enabled === 'boolean') return synced.enabled
   if (typeof window === 'undefined') return fallback
   try {
     const raw = window.localStorage.getItem(maskEnabledStorageKey(courseId))
@@ -136,12 +164,17 @@ export function readMaskEnabled(courseId: number, fallback: boolean) {
 }
 
 export function writeMaskEnabled(courseId: number, enabled: boolean) {
-  if (typeof window === 'undefined') return
-  try {
-    window.localStorage.setItem(maskEnabledStorageKey(courseId), enabled ? '1' : '0')
-  } catch {
-    // See writeMaskRect.
+  if (typeof window !== 'undefined') {
+    try {
+      window.localStorage.setItem(maskEnabledStorageKey(courseId), enabled ? '1' : '0')
+    } catch {
+      // See writeMaskRect.
+    }
   }
+  const map = readSyncedMaskMap()
+  const key = String(courseId)
+  map[key] = { ...map[key], enabled }
+  void saveClientPreference('english_dictation_masks', map as unknown as Record<string, unknown>)
 }
 
 export function formatClock(ms: number) {

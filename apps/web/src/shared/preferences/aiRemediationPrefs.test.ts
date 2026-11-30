@@ -1,6 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { act, renderHook } from '@testing-library/react'
 import {
+  applyRemoteClientPreferences,
+  resetClientPreferenceCacheForTest,
+} from './clientPreferences'
+import {
   DEFAULT_AI_REMEDIATION_PREFS,
   readAiRemediationPrefs,
   sanitizeAiRemediationPrefs,
@@ -11,6 +15,7 @@ import {
 describe('aiRemediationPrefs', () => {
   beforeEach(() => {
     window.localStorage.clear()
+    resetClientPreferenceCacheForTest()
     writeAiRemediationPrefs(DEFAULT_AI_REMEDIATION_PREFS)
   })
 
@@ -70,5 +75,26 @@ describe('preference storage failures', () => {
       window.dispatchEvent(new StorageEvent('storage', { key: null }))
     })
     expect(result.current[0]).toEqual(DEFAULT_AI_REMEDIATION_PREFS)
+  })
+
+  it('updates hook immediately when remote preferences arrive', () => {
+    resetClientPreferenceCacheForTest()
+    const { result } = renderHook(() => useAiRemediationPrefs())
+    act(() => {
+      applyRemoteClientPreferences({
+        ai_remediation_prefs: {
+          mode: 'automatic',
+          triggerTiming: 'after_round',
+          placement: 'random_interleave',
+          escalation: 'until_all_correct',
+        },
+      })
+    })
+    expect(result.current[0]).toEqual({
+      mode: 'automatic',
+      triggerTiming: 'after_round',
+      placement: 'random_interleave',
+      escalation: 'until_all_correct',
+    })
   })
 })
