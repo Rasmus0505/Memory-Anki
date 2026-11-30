@@ -67,6 +67,11 @@ import { useFreestyleQuestionEdit } from './useFreestyleQuestionEdit'
 import { useFreestylePalaceSkip } from './useFreestylePalaceSkip'
 import { FreestyleScopeQuizFooter } from './FreestyleScopeQuizFooter'
 import { PwaFreestyleQuizDeck } from './pwa-feed/PwaFreestyleQuizDeck'
+import { PwaQuizChargeBar } from './pwa-feed/PwaQuizChargeBar'
+import { usePwaWrongStones } from './pwa-feed/usePwaWrongStones'
+import { useQuizFlowCharge } from './flow-feedback/useQuizFlowCharge'
+import { StoneShatterHero } from './flow-feedback/StoneShatterHero'
+import { WrongStoneTray } from './flow-feedback/WrongStoneTray'
 import { useIsPwaQuizFlow } from './pwa-feed/useIsPwaQuizFlow'
 import { useQuestionLookupFocus } from '@/widgets/palace-memory-lookup'
 import { useSavedQuizAiConfig } from '@/modules/settings/public'
@@ -1138,6 +1143,27 @@ function FreestyleScopeQuizLiveView(props: FreestyleScopeQuizDialogProps & {
 
   const showConfig = isHistory ? false : isDirect ? configOpen : !setupDone || configOpen
 
+  // 电脑端的进度条与错题石块（手机端由牌堆自己驱动，这里关掉避免双响）。
+  const desktopFlowFeedback = !isPwaQuiz && open && !showConfig
+  const deskCharge = useQuizFlowCharge({
+    enabled: desktopFlowFeedback,
+    activeId: activeShortcutQuestion?.id ?? null,
+    activeState: activeShortcutState,
+    seedLists: [
+      { items: questions, states: questionStates, resetKey: `main:${roundId ?? 'direct'}` },
+      { items: remediationItems, states: remediation.currentRound?.states ?? {}, resetKey: `r${remediation.activeRoundNumber}` },
+      { items: previewItems, states: remediation.previewSession.states, resetKey: 'preview' },
+    ],
+  })
+  const deskStones = usePwaWrongStones({
+    enabled: desktopFlowFeedback && !isDirect && !isHistory && remediation.activeTrack !== 'preview',
+    mainQuestions: questions,
+    mainStates: questionStates,
+    remediationRounds: remediation.rounds,
+    activeRemediationItem: isRemediationTrack ? remediationCurrentItem : null,
+    telemetry: quizTelemetry.telemetry,
+  })
+
   useQuizAnsweringShortcuts({
     // The open editor or sub-dialog owns the keyboard; route arrows and digit/letter
     // shortcuts to whichever track (preview / main / remediation) is currently visible.
@@ -1851,7 +1877,7 @@ function FreestyleScopeQuizLiveView(props: FreestyleScopeQuizDialogProps & {
 
   return (
     <AttackPackSessionContext.Provider value={() => handleCopyAttackPack()}>
-      <QuizWindowFrame open={open && !props.suspended} onOpenChange={onOpenChange} presentation={presentation} immersivePwa={isPwaQuiz} className={QUIZ_ANSWERING_DIALOG_CLASS} ref={fontScale.contentRef}>
+      <QuizWindowFrame open={open && !props.suspended} onOpenChange={onOpenChange} presentation={presentation} immersivePwa={isPwaQuiz} className={QUIZ_ANSWERING_DIALOG_CLASS} clayStage={!isPwaQuiz} ref={fontScale.contentRef}>
         {isPwaQuiz ? (
           <PwaFreestyleQuizDeck
             presentation={presentation}
@@ -2099,7 +2125,21 @@ function FreestyleScopeQuizLiveView(props: FreestyleScopeQuizDialogProps & {
           </DialogHeader>
 
           <div className="flex min-h-0 min-w-0 flex-1 gap-3 overflow-hidden">
-          <div className="flex min-w-0 min-h-0 flex-1 flex-col">
+          <div className={showConfig ? 'flex min-w-0 min-h-0 flex-1 flex-col' : 'qf-clay-panel relative flex min-w-0 min-h-0 flex-1 flex-col px-2 pt-2.5'}>
+            {!showConfig && !loading && (activeShortcutCount > 0 || deskStones.stones.length > 0) ? (
+              <div data-testid="desktop-flow-feedback" className="mb-1.5 flex shrink-0 items-center gap-3 px-2">
+                <div className="min-w-0 flex-1">
+                  <PwaQuizChargeBar
+                    charge={deskCharge.charge}
+                    burst={deskCharge.burst}
+                    burstPhase={deskCharge.burstPhase}
+                    size="roomy"
+                  />
+                </div>
+                <WrongStoneTray stones={deskStones.stones} />
+              </div>
+            ) : null}
+            <StoneShatterHero event={deskStones.heroShatter} />
             {quizTelemetry.palaceClearedNotice ? (
               <div
                 data-testid="palace-cleared-banner"

@@ -17,6 +17,21 @@ import {
   type WrongStone,
 } from './pwaWrongStoneModel'
 import type { ActiveStoneVisual, StoneVisualPhase } from './PwaWrongStoneRail'
+import { STONE_SHATTER_MS, stoneCrackDurationMs } from '../flow-feedback/stoneTiming'
+
+export interface HeroShatterEvent {
+  key: number
+  stoneId: number
+  tier: number
+  variant: 0 | 1 | 2 | 3
+  allCleared: boolean
+}
+
+export interface WrongStoneFeedback {
+  stones: ActiveStoneVisual[]
+  /** 最近一次粉碎，供答题区中央放大重演；动画结束后回到 null。 */
+  heroShatter: HeroShatterEvent | null
+}
 
 export function usePwaWrongStones({
   enabled,
@@ -32,7 +47,7 @@ export function usePwaWrongStones({
   remediationRounds: readonly RemediationRound[]
   activeRemediationItem: RemediationQuestionItem | null
   telemetry?: LiveQuizTelemetry
-}): ActiveStoneVisual[] {
+}): WrongStoneFeedback {
   const liveStones = useMemo(() => {
     if (!enabled) return []
     return buildWrongStones({
@@ -46,6 +61,7 @@ export function usePwaWrongStones({
 
   const [phaseById, setPhaseById] = useState<Record<number, StoneVisualPhase>>({})
   const [ghostStones, setGhostStones] = useState<Record<number, WrongStone>>({})
+  const [heroShatter, setHeroShatter] = useState<HeroShatterEvent | null>(null)
 
   const prevStonesRef = useRef<WrongStone[] | null>(null)
   const prevTargetIdRef = useRef<number | null>(null)
@@ -76,6 +92,7 @@ export function usePwaWrongStones({
       prevStonesRef.current = null
       setPhaseById({})
       setGhostStones({})
+      setHeroShatter(null)
       return
     }
     if (prevStonesRef.current === null) {
@@ -113,8 +130,19 @@ export function usePwaWrongStones({
           })
         }, 460)
       } else if (tr.kind === 'shatter') {
-        const crackMs = tr.tier >= 2 ? 270 : 220
-        const shatterMs = 480
+        const crackMs = stoneCrackDurationMs(tr.tier)
+        const shatterMs = STONE_SHATTER_MS
+        const heroKey = Date.now() + tr.stoneId
+        setHeroShatter({
+          key: heroKey,
+          stoneId: tr.stoneId,
+          tier: tr.tier,
+          variant: tr.variant,
+          allCleared,
+        })
+        schedule(() => {
+          setHeroShatter((cur) => (cur?.key === heroKey ? null : cur))
+        }, crackMs + shatterMs + 520)
         const prevStone = prev.find((s) => s.id === tr.stoneId)
         const ghost: WrongStone = {
           id: tr.stoneId,
@@ -164,7 +192,7 @@ export function usePwaWrongStones({
     prevTargetIdRef.current = activeTargetId
   }, [activeTargetId])
 
-  return useMemo<ActiveStoneVisual[]>(() => {
+  const stones = useMemo<ActiveStoneVisual[]>(() => {
     const result: ActiveStoneVisual[] = []
     const seen = new Set<number>()
 
@@ -197,4 +225,6 @@ export function usePwaWrongStones({
 
     return result
   }, [ghostStones, liveStones, phaseById])
+
+  return useMemo(() => ({ stones, heroShatter }), [heroShatter, stones])
 }

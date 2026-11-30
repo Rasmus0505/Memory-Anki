@@ -31,6 +31,13 @@ export interface StoneDiffResult {
   allCleared: boolean
 }
 
+function inlineAiRootId(question: PalaceQuizQuestion): number | null {
+  const meta = question.source_meta
+  if (String(meta?.source_kind || '').trim() !== 'external_ai_remediation') return null
+  const derived = meta?.derived_from_question_id
+  return typeof derived === 'number' && derived > 0 && derived !== question.id ? derived : null
+}
+
 function getShapeVariant(id: number): 0 | 1 | 2 | 3 {
   return (Math.abs(id * 2654435761) % 4) as 0 | 1 | 2 | 3
 }
@@ -80,8 +87,13 @@ export function buildWrongStones({
   const stones: WrongStone[] = []
   const stoneById = new Map<number, WrongStone>()
 
+  const inlineAiQuestions: PalaceQuizQuestion[] = []
   for (const question of mainQuestions) {
     const st = mainStates[question.id]
+    if (inlineAiRootId(question) != null) {
+      inlineAiQuestions.push(question)
+      continue
+    }
     if (!st?.resolved || st.correct !== false) continue
     const unit = telemetry?.unitByQuestionId.get(question.id)
     const stone: WrongStone = {
@@ -97,6 +109,28 @@ export function buildWrongStones({
   }
 
   if (stones.length === 0) return []
+
+  // 随机插入主线的 R 级补漏题：答对敲碎它追溯到的原错题，答错让那块石头再硬一级。
+  const mainById = new Map(mainQuestions.map((q) => [q.id, q]))
+  for (const question of inlineAiQuestions) {
+    const st = mainStates[question.id]
+    if (!st?.resolved || typeof st.correct !== 'boolean') continue
+    let rootId = inlineAiRootId(question)
+    const seen = new Set<number>()
+    while (rootId != null && !stoneById.has(rootId) && !seen.has(rootId)) {
+      seen.add(rootId)
+      const parent = mainById.get(rootId)
+      rootId = parent ? inlineAiRootId(parent) : null
+    }
+    const stone = rootId != null ? stoneById.get(rootId) : undefined
+    if (!stone) continue
+    if (st.correct) {
+      stone.shattered = true
+    } else {
+      stone.shattered = false
+      stone.tier = Math.max(stone.tier + 1, (question.source_meta?.remediation_round ?? 1) + 1)
+    }
+  }
 
   const sortedRounds = [...remediationRounds].sort((a, b) => a.roundNumber - b.roundNumber)
 

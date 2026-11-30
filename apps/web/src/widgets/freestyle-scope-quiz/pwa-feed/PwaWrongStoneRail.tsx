@@ -1,5 +1,6 @@
 import type { CSSProperties } from 'react'
 import type { WrongStone } from './pwaWrongStoneModel'
+import { ClayStone } from '../flow-feedback/ClayStone'
 
 export type StoneVisualPhase = 'resting' | 'birthing' | 'hardening' | 'cracking' | 'shattering'
 
@@ -8,37 +9,6 @@ export interface ActiveStoneVisual extends WrongStone {
 }
 
 const MAX_VISIBLE_STONES = 8
-
-/** 4 natural rough-clay / rock silhouettes (28x28 viewBox). */
-const STONE_POLYGONS: readonly string[] = [
-  '5,3 17,1 25,6 27,16 22,25 11,27 3,21 2,11',
-  '7,2 20,2 26,9 25,20 18,26 8,25 2,18 3,8',
-  '4,6 14,1 24,5 27,14 23,24 13,27 4,22 1,14',
-  '6,2 18,3 26,10 24,21 16,27 6,24 2,16 3,7',
-]
-
-/** Subtle top-left bevel highlights for matte clay depth. */
-const STONE_FACETS: readonly string[] = [
-  '5,3 17,1 21,8 12,12 3,11',
-  '7,2 20,2 19,10 9,12 3,8',
-  '4,6 14,1 20,8 11,13 2,14',
-  '6,2 18,3 18,11 9,12 3,7',
-]
-
-/** Crack line paths revealed during target / hardening / cracking states. */
-const CRACK_PRIMARY: readonly string[] = [
-  'M14 3 L12 10 L17 15 L14 24',
-  'M16 3 L13 12 L18 17 L11 25',
-  'M12 2 L16 11 L11 16 L16 25',
-  'M15 3 L11 11 L16 18 L13 25',
-]
-
-const CRACK_SECONDARY: readonly string[] = [
-  'M12 10 L5 14 M17 15 L24 13',
-  'M13 12 L6 16 M18 17 L24 19',
-  'M16 11 L23 9 M11 16 L4 18',
-  'M11 11 L4 13 M16 18 L23 15',
-]
 
 const SHARD_VECTORS: readonly { dx: number; dy: number; rot: number; size: number }[] = [
   { dx: 36, dy: -22, rot: 48, size: 7 },
@@ -108,10 +78,6 @@ export function PwaWrongStoneRail({
       <div className="flex flex-col items-start">
         {visible.map((stone, idx) => {
           const palette = resolveStonePalette(stone.tier, stone.isTarget)
-          const poly = STONE_POLYGONS[stone.variant]
-          const facet = STONE_FACETS[stone.variant]
-          const primaryCrack = CRACK_PRIMARY[stone.variant]
-          const secondaryCrack = CRACK_SECONDARY[stone.variant]
           const isProtruding =
             stone.isTarget ||
             stone.phase === 'cracking' ||
@@ -154,57 +120,14 @@ export function PwaWrongStoneRail({
                             : ''
                   }
                 >
-                  <svg
-                    viewBox="0 0 28 28"
-                    className="h-7 w-7 overflow-visible"
-                    style={{ filter: 'drop-shadow(0 3px 6px var(--color-qf-stone-shadow))' }}
-                  >
-                    <polygon
-                      points={poly}
-                      fill={palette.fill}
-                      stroke={palette.stroke}
-                      strokeWidth={stone.tier >= 2 ? 1.35 : 1}
-                      strokeLinejoin="round"
-                    />
-                    <polygon
-                      points={facet}
-                      fill={palette.facet}
-                      opacity={0.72}
-                    />
-                    {/* Subtle R2+ sedimentary band */}
-                    {stone.tier >= 2 ? (
-                      <path
-                        d="M5 17 Q14 14 24 18"
-                        fill="none"
-                        stroke={palette.stroke}
-                        strokeWidth={1.1}
-                        opacity={0.65}
-                      />
-                    ) : null}
-                    {/* Hairline crack when protruding / hardened / cracking */}
-                    {(stone.isTarget || stone.tier >= 2 || stone.phase === 'cracking') ? (
-                      <path
-                        d={primaryCrack}
-                        fill="none"
-                        stroke={palette.crack}
-                        strokeWidth={stone.phase === 'cracking' ? 1.5 : 0.9}
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                        opacity={stone.phase === 'cracking' ? 0.95 : stone.isTarget ? 0.65 : 0.4}
-                      />
-                    ) : null}
-                    {/* Branching cracks during pre-shatter tremor */}
-                    {stone.phase === 'cracking' ? (
-                      <path
-                        d={secondaryCrack}
-                        fill="none"
-                        stroke={palette.crack}
-                        strokeWidth={1.25}
-                        strokeLinecap="round"
-                        opacity={0.9}
-                      />
-                    ) : null}
-                  </svg>
+                  <ClayStone
+                    variant={stone.variant}
+                    tier={stone.tier}
+                    active={stone.isTarget}
+                    cracks={stone.phase === 'cracking' ? 2 : stone.isTarget || stone.tier >= 2 ? 1 : 0}
+                    size={30}
+                    showTier={stone.tier >= 2 || stone.isTarget}
+                  />
 
                   {/* Tiny sand grains shaking off during crack-tremor */}
                   {stone.phase === 'cracking' ? (

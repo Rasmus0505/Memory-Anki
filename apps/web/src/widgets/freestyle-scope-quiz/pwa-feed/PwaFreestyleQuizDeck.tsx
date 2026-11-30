@@ -1,7 +1,5 @@
 import {
   useCallback,
-  useEffect,
-  useRef,
   useState,
   type CSSProperties,
 } from 'react'
@@ -14,20 +12,11 @@ import {
   X,
 } from 'lucide-react'
 import { Button } from '@/shared/components/ui/button'
-import { PwaQuizChargeBar, type PwaQuizBurstPhase } from './PwaQuizChargeBar'
+import { PwaQuizChargeBar } from './PwaQuizChargeBar'
 import { QuizEmptyStateActions } from '../QuizEmptyStateActions'
-import {
-  advanceChargeState,
-  readStoredChargeState,
-  writeStoredChargeState,
-  type PwaQuizBurstEvent,
-  type PwaQuizChargeState,
-} from './pwaQuizChargeModel'
-import {
-  playPwaChargeBurst,
-  playPwaChargeStep,
-  playPwaSwipeTick,
-} from './pwaQuizJellyAudio'
+import { playPwaSwipeTick } from './pwaQuizJellyAudio'
+import { useQuizFlowCharge } from '../flow-feedback/useQuizFlowCharge'
+import { StoneShatterHero } from '../flow-feedback/StoneShatterHero'
 import { PwaPalaceStatusSheet } from './PwaPalaceStatusSheet'
 import { PwaQuizJumpSheet, PwaQuizMoreSheet } from './PwaQuizSheets'
 import { PwaQuizSwipeStage, resolvePwaQuestionAccent } from './PwaQuizSwipeStage'
@@ -132,12 +121,6 @@ export function PwaFreestyleQuizDeck({
   const [jumpSheetOpen, setJumpSheetOpen] = useState(false)
   const [moreSheetOpen, setMoreSheetOpen] = useState(false)
   const [statusSheetOpen, setStatusSheetOpen] = useState(false)
-  const [charge, setCharge] = useState<PwaQuizChargeState>(() => readStoredChargeState())
-  const [burst, setBurst] = useState<PwaQuizBurstEvent | null>(null)
-  const [burstPhase, setBurstPhase] = useState<PwaQuizBurstPhase>('idle')
-  const tremorTimerRef = useRef<number | null>(null)
-  const burstTimerRef = useRef<number | null>(null)
-  const chargedQuestionIdsRef = useRef<Set<number>>(new Set())
 
   const remediationItems = remediationDeck?.currentRound?.items ?? []
   const remediationStates = remediationDeck?.currentRound?.states ?? {}
@@ -207,78 +190,15 @@ export function PwaFreestyleQuizDeck({
       ? previewAnsweredCount
       : answeredCount
 
-  // Seed already-resolved questions so reopening a round never double-charges them.
-  useEffect(() => {
-    for (const question of questions) {
-      if (questionStates[question.id]?.resolved) {
-        chargedQuestionIdsRef.current.add(question.id)
-      }
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [questions.length])
-
-  useEffect(() => {
-    for (const item of remediationItems) {
-      if (remediationStates[item.id]?.resolved) {
-        chargedQuestionIdsRef.current.add(item.id)
-      }
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [remediationDeck?.activeRoundNumber, remediationItems.length])
-
-  useEffect(() => {
-    for (const item of previewItems) {
-      if (previewStates[item.id]?.resolved) {
-        chargedQuestionIdsRef.current.add(item.id)
-      }
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [previewItems.length])
-
-  useEffect(() => () => {
-    if (tremorTimerRef.current != null) window.clearTimeout(tremorTimerRef.current)
-    if (burstTimerRef.current != null) window.clearTimeout(burstTimerRef.current)
-  }, [])
-
-  // Advance VR 4-6 charge bar on fresh resolution for both main and R1/R2 questions.
-  useEffect(() => {
-    if (!activeCurrent || !activeCurrentState.resolved) return
-    if (chargedQuestionIdsRef.current.has(activeCurrent.id)) return
-    chargedQuestionIdsRef.current.add(activeCurrent.id)
-    setCharge((prev) => {
-      const outcome = advanceChargeState(prev, activeCurrentState.correct !== false)
-      writeStoredChargeState(outcome.next)
-      if (outcome.burst) {
-        if (tremorTimerRef.current != null) window.clearTimeout(tremorTimerRef.current)
-        if (burstTimerRef.current != null) window.clearTimeout(burstTimerRef.current)
-        setBurst(outcome.burst)
-        setBurstPhase('tremor')
-        playPwaChargeBurst({
-          perfect: outcome.burst.perfect,
-          burstCount: outcome.burst.count,
-        })
-        tremorTimerRef.current = window.setTimeout(() => {
-          setBurstPhase('burst')
-        }, 130)
-        burstTimerRef.current = window.setTimeout(() => {
-          setBurst(null)
-          setBurstPhase('idle')
-        }, 1520)
-      } else {
-        playPwaChargeStep({
-          stepIndex: outcome.next.current,
-          target: outcome.next.target,
-          correct: outcome.stepOutcome === 'ok',
-        })
-      }
-      return outcome.next
-    })
-  }, [activeCurrent, activeCurrentState.correct, activeCurrentState.resolved])
-
-  useEffect(() => {
-    if (!activeCurrent || activeCurrentState.resolved) return
-    chargedQuestionIdsRef.current.delete(activeCurrent.id)
-  }, [activeCurrent, activeCurrentState.resolved])
+  const { charge, burst, burstPhase } = useQuizFlowCharge({
+    activeId: activeCurrent?.id ?? null,
+    activeState: activeCurrentState,
+    seedLists: [
+      { items: questions, states: questionStates, resetKey: 'main' },
+      { items: remediationItems, states: remediationStates, resetKey: `r${remediationDeck?.activeRoundNumber ?? 0}` },
+      { items: previewItems, states: previewStates, resetKey: 'preview' },
+    ],
+  })
 
   const moveBy = useCallback((delta: 1 | -1) => {
     if (editingQuestion || questions.length <= 1) return
@@ -348,7 +268,7 @@ export function PwaFreestyleQuizDeck({
   const weakCount = telemetry?.weakUnits.length ?? 0
   const remediationBadgeCount = weakCount > 0 ? weakCount : wrongQuestions.length
   const remediationRounds = remediationDeck?.rounds ?? []
-  const wrongStones = usePwaWrongStones({
+  const { stones: wrongStones, heroShatter } = usePwaWrongStones({
     enabled: !showConfig && !isDirect && !historyMode && activeTrack !== 'preview' && !remediationImportVisible,
     mainQuestions: questions,
     mainStates: questionStates,
@@ -420,6 +340,7 @@ export function PwaFreestyleQuizDeck({
       <div className="qf-ambient-glow" aria-hidden="true" />
       <div className="qf-dots" aria-hidden="true" />
       <PwaWrongStoneRail stones={wrongStones} inRemediation={isRemediationAnswering} />
+      <StoneShatterHero event={heroShatter} />
 
       <div className={`relative z-10 mx-auto flex h-full min-h-0 w-full max-w-[472px] flex-col pb-[max(env(safe-area-inset-bottom,0px),0.5rem)] pt-[max(env(safe-area-inset-top,0px),0.45rem)] transition-[padding] duration-200 ${hasProtrudingStone ? 'pl-8 pr-2' : 'px-2'}`}>
         {/* Minimal top bar */}
