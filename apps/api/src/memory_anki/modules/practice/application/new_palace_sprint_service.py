@@ -23,6 +23,7 @@ from memory_anki.modules.practice.domain.new_palace_sprint import (
     DEFAULT_SPRINT_TARGET_DATE,
     SprintPalaceItem,
     build_sprint_plan_payload,
+    rebalance_days,
     schedule_new_palaces_balanced,
 )
 
@@ -291,40 +292,16 @@ def rebalance_sprint_plan(
     saved = _read_saved_plan(session)
     target = _resolve_target_date(target_date or (saved or {}).get("target_date"))
 
-    # Keep completed entries on their original dates, even when finished early.
-    completed_by_date: dict[str, list[int]] = {}
-    tracked_ids: set[int] = set()
-    completed_ids: set[int] = set()
-    if saved and isinstance(saved.get("days"), list):
-        for entry in saved["days"]:
-            day_str = str(entry.get("date") or "")
-            for raw_pid in entry.get("palace_ids") or []:
-                pid = int(raw_pid)
-                tracked_ids.add(pid)
-                item = palaces_by_id.get(pid)
-                if item is not None and item.completed and pid not in completed_ids:
-                    completed_by_date.setdefault(day_str, []).append(pid)
-                    completed_ids.add(pid)
-
-    remaining_palaces = [
-        item
-        for pid, item in palaces_by_id.items()
-        if not item.completed and (pid in tracked_ids or item.attempted_count == 0)
-    ]
-    future_days = schedule_new_palaces_balanced(
-        remaining_palaces,
-        start_date=today,
+    new_days = rebalance_days(
+        list((saved or {}).get("days") or []),
+        palaces_by_id=palaces_by_id,
+        today=today,
         target_date=target,
     )
-    merged_days = dict(completed_by_date)
-    for entry in future_days:
-        merged_days.setdefault(entry["date"], []).extend(entry["palace_ids"])
     new_saved: dict[str, Any] = {
         "target_date": target.isoformat(),
         "created_at": utc_now_naive().isoformat(),
-        "days": [
-            {"date": day, "palace_ids": ids} for day, ids in sorted(merged_days.items())
-        ],
+        "days": new_days,
     }
     _write_saved_plan(session, new_saved)
     payload = build_sprint_plan_payload(

@@ -171,7 +171,8 @@
         "memory",
         "mindmap_document",
         "quiz",
-        "session"
+        "session",
+        "study_engine"
       ],
       "produce": [
         "backups",

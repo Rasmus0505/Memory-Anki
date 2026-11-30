@@ -154,6 +154,45 @@ def build_request(
     return request, settings, previous
 
 
+SPRINT_KEYS = (
+    "attempted_questions",
+    "backlog_palace_ids",
+    "completed_palaces",
+    "days",
+    "days_remaining",
+    "launch_palace_ids",
+    "pace_status",
+    "target_date",
+    "today",
+    "today_palace_ids",
+    "today_pending_palace_ids",
+    "total_palaces",
+    "total_questions",
+)
+
+
+def _check_sprint(session, label: str, want: dict[str, Any]) -> list[str]:
+    """新宫殿冲刺：用引擎按已存计划重算今天的进度与要出的宫殿。"""
+    from memory_anki.core.time import local_day
+    from memory_anki.modules.practice.application import new_palace_sprint_service as svc
+    from memory_anki.modules.study_engine.sprint import build_sprint_plan_payload
+
+    saved = svc._read_saved_plan(session)
+    if saved is None:
+        return [f"{label} sprint: baseline has no saved plan"]
+    got = build_sprint_plan_payload(
+        plan_days=saved["days"],
+        palaces_by_id=svc._load_palace_items(session),
+        today=local_day(),
+        target_date=svc._resolve_target_date(saved.get("target_date")),
+    )
+    return [
+        f"{label} sprint.{key}: {got.get(key)!r:.80} vs {want.get(key)!r:.80}"
+        for key in SPRINT_KEYS
+        if json.loads(json.dumps(got.get(key), default=str)) != want.get(key)
+    ]
+
+
 def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--snapshot", required=True)
@@ -173,6 +212,7 @@ def main() -> int:
             sprint_ids = [int(p) for p in expected["sprint_plan"].get("launch_palace_ids") or []]
             with frozen_at(datetime.fromisoformat(text)):
                 request, settings, previous = build_request(session, row, sprint_ids)
+                failures.extend(_check_sprint(session, label, expected["sprint_plan"]))
             pool = build_pool(request)
             progress = rescope(previous, pool, settings)
             want = expected["overlay"]
