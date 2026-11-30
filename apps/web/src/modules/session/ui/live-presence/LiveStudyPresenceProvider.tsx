@@ -12,9 +12,14 @@ import {
   LiveStudyPresenceContext,
   type LiveStudyPublishPatch,
 } from '@/modules/session/ui/live-presence/liveStudyPresenceContext'
+import {
+  applyRemoteClientPreferences,
+  refreshClientPreferences,
+} from '@/shared/preferences/clientPreferences'
 
 const HELLO_SILENCE_MS = 2_000
 const HELLO_POLL_MS = 1_000
+const PREFERENCES_REFRESH_THROTTLE_MS = 1_000
 
 function createOperationId() {
   if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
@@ -61,7 +66,24 @@ export function LiveStudyPresenceProvider({ children }: PropsWithChildren) {
     let receivedStreamEnvelope = false
     let lastEnvelopeAt = 0
 
+    let lastPreferencesRevision = 0
+    let lastPreferencesRefreshAt = 0
+
+    const maybeRefreshPreferences = (force = false) => {
+      const now = Date.now()
+      if (!force && now - lastPreferencesRefreshAt < PREFERENCES_REFRESH_THROTTLE_MS) return
+      lastPreferencesRefreshAt = now
+      void refreshClientPreferences()
+    }
+
     const mergeProjection = (incoming: LiveStudyProjection) => {
+      if (incoming.preferencesRevision > lastPreferencesRevision) {
+        const hadBaseline = lastPreferencesRevision > 0
+        lastPreferencesRevision = incoming.preferencesRevision
+        if (hadBaseline) {
+          maybeRefreshPreferences(true)
+        }
+      }
       setProjection((current) => preferNewerLiveStudyProjection(current, incoming))
     }
 
@@ -101,6 +123,20 @@ export function LiveStudyPresenceProvider({ children }: PropsWithChildren) {
           })
         },
         signal,
+        (event) => {
+          if (cancelled) return
+          retry = 0
+          receivedStreamEnvelope = true
+          lastEnvelopeAt = Date.now()
+          setConnected(true)
+          if (event.preferencesRevision > lastPreferencesRevision) {
+            lastPreferencesRevision = event.preferencesRevision
+          }
+          if (event.projection) {
+            setProjection((current) => preferNewerLiveStudyProjection(current, event.projection!))
+          }
+          applyRemoteClientPreferences(event.items)
+        },
       )
         .catch(() => {
           receivedStreamEnvelope = false
@@ -126,8 +162,20 @@ export function LiveStudyPresenceProvider({ children }: PropsWithChildren) {
     }
     pollTimer = window.setTimeout(watch, HELLO_SILENCE_MS)
 
+    const onFocus = () => maybeRefreshPreferences()
+    const onVisible = () => {
+      if (document.visibilityState === 'visible') maybeRefreshPreferences()
+    }
+    const onOnline = () => maybeRefreshPreferences(true)
+    window.addEventListener('focus', onFocus)
+    document.addEventListener('visibilitychange', onVisible)
+    window.addEventListener('online', onOnline)
+
     return () => {
       cancelled = true
+      window.removeEventListener('focus', onFocus)
+      document.removeEventListener('visibilitychange', onVisible)
+      window.removeEventListener('online', onOnline)
       if (sseTimer != null) window.clearTimeout(sseTimer)
       if (pollTimer != null) window.clearTimeout(pollTimer)
       controller?.abort()

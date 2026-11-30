@@ -44,6 +44,7 @@ _controller_lease_until: float | None = None
 def _empty_projection() -> dict[str, Any]:
     return {
         "revision": 0,
+        "preferences_revision": 0,
         "controller_client_id": None,
         "controller_card_id": None,
         "controller_heartbeat_at": None,
@@ -109,11 +110,7 @@ def _remember_operation(operation_id: str, response: dict[str, Any]) -> None:
     del _operation_order[:overflow]
 
 
-def _emit_locked(event: str, publisher_client_id: str | None) -> None:
-    payload = {
-        "publisher_client_id": publisher_client_id,
-        "projection": _copy_projection(),
-    }
+def _broadcast_locked(event: str, payload: dict[str, Any]) -> None:
     message = {"event": event, "data": payload}
     for item in list(_subscribers.values()):
         inbox: queue.Queue[dict[str, Any] | None] = item["queue"]
@@ -126,6 +123,32 @@ def _emit_locked(event: str, publisher_client_id: str | None) -> None:
             inbox.put_nowait(message)
         except queue.Full:
             pass
+
+
+def _emit_locked(event: str, publisher_client_id: str | None) -> None:
+    payload = {
+        "publisher_client_id": publisher_client_id,
+        "projection": _copy_projection(),
+    }
+    _broadcast_locked(event, payload)
+
+
+def notify_client_preferences_updated(items: dict[str, Any]) -> None:
+    """Broadcast updated client preferences immediately to all connected devices."""
+
+    copied_items = json.loads(json.dumps(items, ensure_ascii=False))
+    with _lock:
+        _projection["preferences_revision"] = int(_projection.get("preferences_revision") or 0) + 1
+        _projection["revision"] = int(_projection.get("revision") or 0) + 1
+        _projection["updated_at"] = iso_utc_now()
+        _broadcast_locked(
+            "preferences_updated",
+            {
+                "items": copied_items,
+                "preferences_revision": _projection["preferences_revision"],
+                "projection": _copy_projection(),
+            },
+        )
 
 
 def _clear_controller_locked() -> None:

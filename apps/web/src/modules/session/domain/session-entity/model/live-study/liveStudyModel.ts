@@ -11,6 +11,7 @@ export type LiveStudySurface = (typeof LIVE_STUDY_SURFACES)[number]
 
 export interface LiveStudyProjection {
   revision: number
+  preferencesRevision: number
   controllerClientId: string | null
   controllerCardId: string | null
   controllerHeartbeatAt: string | null
@@ -71,6 +72,7 @@ export function preferNewerLiveStudyProjection(
 export function emptyLiveStudyProjection(): LiveStudyProjection {
   return {
     revision: 0,
+    preferencesRevision: 0,
     controllerClientId: null,
     controllerCardId: null,
     controllerHeartbeatAt: null,
@@ -134,6 +136,7 @@ export function decodeLiveStudyProjection(raw: unknown): LiveStudyProjection {
   const surfaceRaw = record.surface
   return {
     revision: readNumber(record.revision),
+    preferencesRevision: readNumber(record.preferences_revision ?? record.preferencesRevision),
     controllerClientId: readNullableString(record, 'controller_client_id', 'controllerClientId'),
     controllerCardId: readNullableString(record, 'controller_card_id', 'controllerCardId'),
     controllerHeartbeatAt: readNullableString(record, 'controller_heartbeat_at', 'controllerHeartbeatAt'),

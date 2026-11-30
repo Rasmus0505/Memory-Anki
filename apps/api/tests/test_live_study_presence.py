@@ -12,6 +12,7 @@ from memory_anki.modules.session.application.live_study_room import (
     apply_live_study_command,
     expire_disconnected_controllers,
     get_live_study_projection,
+    notify_client_preferences_updated,
     reset_live_study_room,
     subscribe_live_study,
     unsubscribe_live_study,
@@ -423,3 +424,30 @@ def test_full_middleware_live_stream_emits_snapshot_immediately() -> None:
     payload = asyncio.run(read_snapshot())
     assert b"event: snapshot" in payload
     assert b"card-stream" in payload
+
+
+def test_notify_client_preferences_updated_broadcasts_and_bumps_revision() -> None:
+    subscriber_id, inbox = subscribe_live_study("pwa")
+    try:
+        before = get_live_study_projection()
+        assert before["preferences_revision"] == 0
+
+        notify_client_preferences_updated(
+            {
+                "freestyle_quiz_batch_scope": {"round-1": ["u1", "u2"]},
+                "theme_preference": "dark",
+            }
+        )
+
+        after = get_live_study_projection()
+        assert after["preferences_revision"] == 1
+        assert after["revision"] == before["revision"] + 1
+
+        event = inbox.get_nowait()
+        assert event is not None
+        assert event["event"] == "preferences_updated"
+        assert event["data"]["preferences_revision"] == 1
+        assert event["data"]["items"]["freestyle_quiz_batch_scope"] == {"round-1": ["u1", "u2"]}
+        assert event["data"]["items"]["theme_preference"] == "dark"
+    finally:
+        unsubscribe_live_study(subscriber_id)
