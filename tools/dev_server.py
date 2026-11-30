@@ -633,26 +633,6 @@ def process_command_line(pid: int) -> str:
         kernel32.CloseHandle(handle)
 
 
-def kill_memory_anki_desktop_processes() -> None:
-    """Stop Memory Anki desktop processes from this checkout or a sibling worktree."""
-    current_pid = os.getpid()
-    matches: set[int] = set()
-    for pid, image_path in process_command_lines().items():
-        lower = image_path.lower()
-        is_desktop_process = (
-            "desktop_timer.py" in lower
-            or "desktop-timer" in lower
-            or "desktop:timer" in lower
-        )
-        if not is_desktop_process:
-            continue
-        if pid > 0 and pid != current_pid:
-            matches.add(pid)
-
-    for pid in sorted(matches):
-        kill_process_tree(pid)
-
-
 def free_port(port: int, label: str) -> None:
     pids = list_listening_pids(port)
     if not pids:
@@ -913,7 +893,6 @@ def start_frontend() -> subprocess.Popen:
 def stop_all() -> int:
     """停止后端 (8012) 和前端 (5173) 进程。"""
     print("[i] 停止 Memory Anki 服务 ...")
-    kill_memory_anki_desktop_processes()
     free_port(FRONTEND_PORT, "前端")
     import pwa_server
 

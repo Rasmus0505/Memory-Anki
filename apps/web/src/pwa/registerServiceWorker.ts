@@ -1,6 +1,5 @@
 const RELEASE_CHECK_MS = 60_000
 
-function isDesktopClient() { return window.memoryAnkiDesktopTimer?.isDesktop === true }
 function requestSkipWaiting(worker: ServiceWorker | null) { worker?.postMessage({ type: 'SKIP_WAITING' }) }
 
 /**
@@ -33,10 +32,6 @@ async function checkRelease(registration: ServiceWorkerRegistration) {
 
 export function registerServiceWorker() {
   if (typeof window === 'undefined' || !import.meta.env.PROD || !('serviceWorker' in navigator)) return
-  if (isDesktopClient()) {
-    void navigator.serviceWorker.getRegistrations().then((items) => Promise.all(items.map((item) => item.unregister())))
-    return
-  }
 
   window.addEventListener('load', () => {
     void navigator.serviceWorker.register('/sw.js', { updateViaCache: 'none' }).then((registration) => {

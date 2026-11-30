@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import ctypes
 import os
 import hashlib
 import json
@@ -131,10 +130,6 @@ def _current_update_fingerprints() -> dict[str, str]:
             API_DIR / "src",
             API_DIR / "requirements.txt",
             API_DIR / "pyproject.toml",
-            REPO_ROOT / "apps" / "desktop-timer" / "main.cjs",
-            REPO_ROOT / "apps" / "desktop-timer" / "preload.cjs",
-            REPO_ROOT / "tools" / "desktop_launcher.ps1",
-            REPO_ROOT / "tools" / "desktop_timer.py",
             REPO_ROOT / "tools" / "dev_server.py",
             REPO_ROOT / "tools" / "pwa_launcher.ps1",
             REPO_ROOT / "tools" / "pwa_server.py",
@@ -254,7 +249,7 @@ def _consume_service_stop_reason() -> str | None:
 
 @contextmanager
 def service_lock(timeout_seconds: float = 180.0):
-    """Serialize PWA start/stop/sync so desktop and tray startup cannot race."""
+    """Serialize PWA start/stop/sync so launcher and tray startup cannot race."""
     LOGS_DIR.mkdir(parents=True, exist_ok=True)
     lock_file = PWA_LOCK_FILE.open("a+b")
     lock_file.seek(0, os.SEEK_END)
@@ -443,177 +438,6 @@ def _validate_web_release() -> bool:
     if missing:
         print(f"[!] PWA index references missing assets: {missing}")
         return False
-    return True
-
-
-# Windows integrity RIDs. Chromium's browser process must start at Medium or
-# above; a Low/Untrusted image hits a breakpoint (exit 0x80000003) before the
-# window exists. The repo can inherit a Low label from sandbox or sync tools.
-_INTEGRITY_MEDIUM_RID = 0x2000
-
-
-def _electron_executable() -> Path:
-    return WEB_DIR / "node_modules" / "electron" / "dist" / "electron.exe"
-
-
-def _desktop_runtime_ready() -> bool:
-    if os.name != "nt":
-        return True
-    return _electron_executable().is_file()
-
-
-def _icacls_executable() -> str:
-    # Resolve the system tool through PATH so the launcher remains portable
-    # across Windows installations and test environments.
-    return shutil.which("icacls.exe") or shutil.which("icacls") or "icacls.exe"
-
-
-def _file_integrity_rid(path: Path) -> int | None:
-    """Return the Windows mandatory-label RID, or None when unset or unreadable."""
-    if os.name != "nt" or not path.exists():
-        return None
-    advapi32 = ctypes.WinDLL("advapi32", use_last_error=True)
-    kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
-    advapi32.GetNamedSecurityInfoW.argtypes = [
-        ctypes.c_wchar_p,
-        ctypes.c_int,
-        ctypes.c_uint32,
-        ctypes.c_void_p,
-        ctypes.c_void_p,
-        ctypes.c_void_p,
-        ctypes.POINTER(ctypes.c_void_p),
-        ctypes.POINTER(ctypes.c_void_p),
-    ]
-    advapi32.GetNamedSecurityInfoW.restype = ctypes.c_uint32
-    advapi32.GetAce.argtypes = [ctypes.c_void_p, ctypes.c_uint32, ctypes.POINTER(ctypes.c_void_p)]
-    advapi32.GetAce.restype = ctypes.c_int
-    advapi32.GetSidSubAuthority.argtypes = [ctypes.c_void_p, ctypes.c_uint32]
-    advapi32.GetSidSubAuthority.restype = ctypes.POINTER(ctypes.c_uint32)
-    kernel32.LocalFree.argtypes = [ctypes.c_void_p]
-    kernel32.LocalFree.restype = ctypes.c_void_p
-
-    sacl = ctypes.c_void_p()
-    security_descriptor = ctypes.c_void_p()
-    status = advapi32.GetNamedSecurityInfoW(
-        str(path),
-        1,  # SE_FILE_OBJECT
-        0x10,  # LABEL_SECURITY_INFORMATION
-        None,
-        None,
-        None,
-        ctypes.byref(sacl),
-        ctypes.byref(security_descriptor),
-    )
-    if status != 0:
-        return None
-    try:
-        if not sacl.value:
-            return None
-        ace = ctypes.c_void_p()
-        if not advapi32.GetAce(sacl, 0, ctypes.byref(ace)) or not ace.value:
-            return None
-        # SYSTEM_MANDATORY_LABEL_ACE: ACE_HEADER (4) + ACCESS_MASK (4) + SID.
-        sid = ctypes.c_void_p(ace.value + 8)
-        return int(advapi32.GetSidSubAuthority(sid, 0).contents.value)
-    finally:
-        if security_descriptor.value:
-            kernel32.LocalFree(security_descriptor)
-
-
-def _integrity_blocks_desktop(path: Path) -> bool:
-    rid = _file_integrity_rid(path)
-    return rid is not None and rid < _INTEGRITY_MEDIUM_RID
-
-
-def _ensure_electron_launch_integrity() -> bool:
-    """Raise a Low/Untrusted Electron runtime to Medium so the desktop can open.
-
-    The repo can inherit a Low label from sandbox or sync tools. Chromium then
-    exits with STATUS_BREAKPOINT (0x80000003): the browser process dies immediately
-    if electron.exe is Low, and the sandboxed renderer dies if the dist DLLs are Low.
-    """
-    if os.name != "nt":
-        return True
-    executable = _electron_executable()
-    runtime_dir = executable.parent
-    if not executable.is_file():
-        return False
-    if not _integrity_blocks_desktop(executable) and not _integrity_blocks_desktop(runtime_dir):
-        return True
-    print(
-        "[i] Electron runtime is below Medium integrity, so the desktop cannot open "
-        "(exit 0x80000003). Restoring Medium integrity."
-    )
-    result = subprocess.run(
-        [
-            _icacls_executable(),
-            str(runtime_dir),
-            "/setintegritylevel",
-            "(OI)(CI)M",
-            "/T",
-        ],
-        cwd=str(REPO_ROOT),
-        stdin=subprocess.DEVNULL,
-        capture_output=True,
-        text=True,
-        encoding="utf-8",
-        errors="replace",
-        check=False,
-        **dev_server.hidden_console_kwargs(),
-    )
-    if (
-        result.returncode != 0
-        or _integrity_blocks_desktop(executable)
-        or _integrity_blocks_desktop(runtime_dir)
-    ):
-        detail = (result.stdout or result.stderr or "").strip()
-        print(f"[!] Could not restore Electron integrity. Desktop cannot open. {detail}")
-        return False
-    print("[ok] Electron integrity restored")
-    return True
-
-
-def _ensure_desktop_runtime() -> bool:
-    if not _desktop_runtime_ready():
-        return _install_desktop_runtime() and _ensure_electron_launch_integrity()
-    return _ensure_electron_launch_integrity()
-
-
-def _install_desktop_runtime() -> bool:
-    try:
-        npm = dev_server._resolve_npm()
-    except Exception as exc:
-        print(f"[!] Unable to find npm for Electron repair: {exc}")
-        return False
-    LOGS_DIR.mkdir(parents=True, exist_ok=True)
-    log_path = LOGS_DIR / "electron-install.log"
-    electron_package = WEB_DIR / "node_modules" / "electron" / "package.json"
-    if electron_package.is_file():
-        command = [npm, "rebuild", "electron", "--foreground-scripts"]
-        action = "rebuilding Electron"
-    else:
-        # `npm rebuild electron` exits successfully when the package is absent.
-        # Restore the exact lockfile dependency tree so a missing/empty
-        # node_modules directory is repaired rather than silently accepted.
-        command = [npm, "ci", "--include=dev", "--foreground-scripts"]
-        action = "restoring frontend dependencies"
-    _append_log_separator(log_path, "Electron runtime repair")
-    print(f"[i] Electron runtime is incomplete; {action}, log: {log_path}")
-    with log_path.open("ab") as log_file:
-        result = subprocess.run(
-            command,
-            cwd=str(WEB_DIR),
-            stdout=log_file,
-            stderr=subprocess.STDOUT,
-            stdin=subprocess.DEVNULL,
-            check=False,
-            # Attached + CREATE_NO_WINDOW: DETACHED_PROCESS breaks npm.cmd log capture.
-            **dev_server.hidden_console_kwargs(),
-        )
-    if result.returncode != 0 or not _desktop_runtime_ready():
-        print(f"[!] Electron runtime repair failed. See {log_path}")
-        return False
-    print("[ok] Electron desktop runtime is ready")
     return True
 
 
@@ -1123,7 +947,7 @@ def _supervise(process: subprocess.Popen | _DetachedProcess) -> int:
         return 0
     reason = _consume_service_stop_reason()
     if reason == _STOP_REASON_REQUESTED:
-        print("[ok] Shared service was stopped by another Memory Anki launcher (desktop/stop).")
+        print("[ok] Shared service was stopped by another Memory Anki launcher (stop).")
         return 0
     return int(process.returncode or 0)
 
@@ -1156,7 +980,6 @@ def start(
                 f"[i] Shared service belongs to another Memory Anki checkout {other_checkout}; "
                 f"switching to {REPO_ROOT}."
             )
-            dev_server.kill_memory_anki_desktop_processes()
 
         wrong_database = bool(pids) and not other_checkout and not _running_service_uses_configured_home()
         if wrong_database:
@@ -1209,14 +1032,14 @@ def stop() -> int:
         return 0 if _stop_service_unlocked() else 1
 
 
-def restart_for_desktop(*, wait_for_text: bool = False) -> int:
-    """Ensure shared service is ready for desktop."""
+def ensure_shared_service(*, wait_for_text: bool = False) -> int:
+    """Ensure the shared backend service is running and ready."""
     with service_lock():
         can_reuse = _shared_service_healthy()
         if can_reuse:
             if not _pwa_dist_ready() and not _run_frontend_build():
                 return 1
-            print("[ok] Reusing running Memory Anki service for desktop")
+            print("[ok] Reusing running Memory Anki service")
             if wait_for_text:
                 _prepare_study_text_library()
             else:
@@ -1251,7 +1074,6 @@ def prepare(*, build: bool = True) -> int:
         frontend_changed = build and (
             not previous or current["frontend"] != previous.get("frontend") or not _pwa_dist_ready()
         )
-        desktop_runtime_missing = not _desktop_runtime_ready()
         backend_changed = not previous or current["backend"] != previous.get("backend")
         migrations_changed = (
             not previous
@@ -1259,26 +1081,21 @@ def prepare(*, build: bool = True) -> int:
             or not _database_at_alembic_head()
         )
 
-        if not frontend_changed and not desktop_runtime_missing and not backend_changed and not migrations_changed:
+        if not frontend_changed and not backend_changed and not migrations_changed:
             print(f"[ok] Memory Anki is already up to date ({time.perf_counter() - started_at:.2f}s).")
             return 0
 
         changed = []
         if frontend_changed:
             changed.append("frontend")
-        if desktop_runtime_missing:
-            changed.append("desktop runtime")
         if backend_changed:
             changed.append("backend")
         if migrations_changed:
             changed.append("database")
         print(f"[i] Updating: {', '.join(changed)}")
 
-        dev_server.kill_memory_anki_desktop_processes()
         dev_server.free_port(dev_server.FRONTEND_PORT, "frontend")
         if not _stop_service_unlocked():
-            return 1
-        if desktop_runtime_missing and not _ensure_desktop_runtime():
             return 1
         if frontend_changed:
             if not _run_frontend_build():
@@ -1350,7 +1167,7 @@ def _ensure_shared_tray() -> None:
 
 def open_web_app(url: str | None = None) -> int:
     """Ensure the shared backend service is ready and open Memory Anki in a browser app window."""
-    if restart_for_desktop(wait_for_text=False) != 0:
+    if ensure_shared_service(wait_for_text=False) != 0:
         return 1
     _ensure_shared_tray()
     target_url = url or f"http://{dev_server.BACKEND_HOST}:{dev_server.BACKEND_PORT}/"
