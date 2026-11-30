@@ -401,22 +401,41 @@ def upsert_ai_model_catalog_item(session: Session, payload: dict[str, Any]) -> d
 
 
 def delete_ai_model_catalog_item(session: Session, model_key: str) -> dict[str, Any]:
+    """删除模型；正在用它的场景/分类自动改回未配置，并在返回里列出来。
+
+    旧规则是"被用着就不许删"，但场景会继承分类或默认模型，只配了一个模型时它
+    永远"被用着"，结果哪个都删不掉。现在删除总能成功，影响写清楚给用户看。
+    """
+    from .ai_model_registry_catalog import SCENES, category_model_config_key
+
     ensure_ai_model_catalog_seed(session)
     normalized_key = normalize_model_name(model_key)
     row = session.query(AiModelCatalog).filter_by(key=normalized_key).first()
     if row is None:
         raise AiModelRegistryError("要删除的模型不存在。", code="model_not_found")
     impact = get_ai_model_impact(session, normalized_key)
-    if not bool(impact.get("can_delete")):
-        raise AiModelRegistryError(
-            "该模型仍被场景或分类配置使用，暂时不能删除。",
-            details=impact,
-            code="model_in_use",
-        )
+    scene_by_key = {scene.key: scene for scene in SCENES}
+    released: list[str] = []
+    for item in impact.get("scene_impacts") or []:
+        scene = scene_by_key.get(item["key"])
+        if scene is None:
+            continue
+        for key in (scene.config_key, *scene.legacy_config_keys):
+            stored = session.query(Config).filter_by(key=key).first()
+            if stored is not None and normalize_model_name(stored.value) == normalized_key:
+                session.delete(stored)
+        released.append(str(item["label"]))
+    for item in impact.get("category_impacts") or []:
+        stored = session.query(Config).filter_by(key=category_model_config_key(item["key"])).first()
+        if stored is not None and normalize_model_name(stored.value) == normalized_key:
+            session.delete(stored)
+        released.append(f"{item['label']}（分类）")
     row.is_active = False
     session.query(Config).filter_by(key=f"ai_model_private.{normalized_key}.api_model").delete()
     session.commit()
-    return list_model_scenarios(session)
+    result = list_model_scenarios(session)
+    result["released"] = released
+    return result
 
 
 def _upsert_config_value(session: Session, key: str, value: str) -> None:

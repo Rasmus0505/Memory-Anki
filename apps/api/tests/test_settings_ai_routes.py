@@ -305,7 +305,7 @@ class SettingsAiRouteTests(RouterTestCase):
         self.assertEqual(runtime.api_key, "dashscope-test-key")
         self.assertEqual(runtime.base_url, "https://dashscope.example/v1")
 
-    def test_ai_model_impact_endpoint_and_delete_error_are_structured(self):
+    def test_deleting_a_model_in_use_releases_its_scenes(self):
         self.client.put(
             "/api/v1/settings/ai-models",
             json={
@@ -324,12 +324,17 @@ class SettingsAiRouteTests(RouterTestCase):
         self.assertGreaterEqual(impact_payload["usage_count"], 1)
         self.assertIn("记忆桩联想建议", impact_payload["bound_scene_labels"])
 
+        # 被场景用着的模型也能删：场景自动改回未配置，并在返回里列出来。
         delete_response = self.client.delete("/api/v1/settings/ai-models/models/glm-4.7-flash")
-        self.assertEqual(delete_response.status_code, 400)
-        detail = delete_response.json()["detail"]
-        self.assertEqual(detail["code"], "model_in_use")
-        self.assertFalse(detail["can_delete"])
-        self.assertIn("scene_impacts", detail)
+        self.assertEqual(delete_response.status_code, 200)
+        self.assertIn("记忆桩联想建议", delete_response.json()["released"])
+        with self.SessionLocal() as session:
+            stored = (
+                session.query(Config)
+                .filter(Config.value == "glm-4.7-flash", Config.key.like("scene_model_%"))
+                .all()
+            )
+        self.assertEqual(stored, [])
 
     @patch("memory_anki.modules.settings.application.ai_model_registry.call_chat_completion_text")
     def test_provider_and_model_test_endpoints(self, call_chat_completion_text_mock):

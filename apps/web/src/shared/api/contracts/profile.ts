@@ -281,6 +281,8 @@ export interface AiModelSettingsSummary {
   recent_success_call_count: number
 }
 export interface AiModelSettingsResponse {
+  /** 删除模型时：原来用它、现已改回未配置的场景与分类 */
+  released?: string[]
   providers: AiProviderSettings[]
   categories: AiModelCategory[]
   models: AiModelCatalogItem[]
