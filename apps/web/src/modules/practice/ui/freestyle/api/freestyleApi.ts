@@ -141,8 +141,9 @@ export function getActiveFreestyleOverlayWrongQuestionsApi(
   options?: Pick<RequestInit, 'signal'>,
 ) {
   const params = new URLSearchParams({ workspace })
+  // 新核心：本轮做错的题来自刷题流进度（2026-11-30 起旧随心轮次不再更新）
   return request<ActiveFreestyleOverlayWrongQuestionsResponse>(
-    `/freestyle/rounds/active/overlay-wrong-questions?${params.toString()}`,
+    `/quiz-flow/wrong-questions?${params.toString()}`,
     { ...options, persistence: false },
   )
 }
@@ -152,7 +153,7 @@ export function getFreestyleRoundQuestionRatingsApi(
   options?: Pick<RequestInit, 'signal'>,
 ) {
   return request<FreestyleRoundQuestionRatingsResponse>(
-    `/freestyle/rounds/${encodeURIComponent(roundId)}/question-ratings`,
+    `/card-flow/rounds/${encodeURIComponent(roundId)}/question-ratings`,
     { ...options, persistence: false },
   )
 }

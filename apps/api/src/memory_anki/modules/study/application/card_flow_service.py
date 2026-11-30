@@ -293,6 +293,30 @@ def read_card_session(
     }
 
 
+def read_card_question_badges(session: Session, *, round_id: str, now: datetime) -> dict[str, Any]:
+    """导图「关联题目」的本轮角标：每道题取它绑定的知识点本轮最弱的评分；
+    「本轮尚未复习」只给还在队列里没评完的知识点的题。新核心的评分已镜像进旧评分记录，
+    所以直接复用旧版的判定逻辑。"""
+    from memory_anki.modules.memory.public.queries import list_round_unit_ratings
+    from memory_anki.modules.practice.api import classify_round_question_badges
+
+    row = session.get(StudyRound, round_id)
+    if row is None:
+        return {"round_id": round_id, "question_node_ratings": {}, "question_pending_ids": []}
+    units = load_units(session, round_card_unit_ids(session, row, now)[0])
+    items = _queue(session, row, [u.unit_id for u in units], now)
+    open_units = sorted({i.unit_id for i in items if i.status != "rated"})
+    ratings, pending = classify_round_question_badges(
+        session,
+        palace_ids=sorted({u.region.palace_id for u in units}),
+        unit_ids=[u.unit_id for u in units],
+        waiting_unit_ids=open_units,
+        round_ratings=list_round_unit_ratings(session, round_id),
+    )
+    session.rollback()
+    return {"round_id": round_id, "question_node_ratings": ratings, "question_pending_ids": pending}
+
+
 def add_cards_early(
     session: Session, *, round_id: str, palace_ids: list[int], workspace: str, now: datetime
 ) -> dict[str, Any]:

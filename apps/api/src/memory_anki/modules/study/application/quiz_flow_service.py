@@ -439,6 +439,30 @@ def rate_unit_manually(
     return {"change": change, "flow": flow}
 
 
+def read_wrong_question_ids(session: Session, *, workspace: str) -> dict[str, Any]:
+    """本轮做错的题（只读、轻量：只重放进度事件，不组题）。宫殿编辑页题目地图的「本轮错」角标用。"""
+    row = active_round(session, workspace)
+    if row is None:
+        return {
+            "workspace": workspace,
+            "round_id": None,
+            "plan_version": 0,
+            "wrong_question_ids": [],
+        }
+    state, last_seq = load_quiz_round(session, row.round_id)
+    wrong = sorted(
+        int(qid)
+        for qid, item in state.progress.states.items()
+        if isinstance(item, dict) and item.get("resolved") and item.get("correct") is False
+    )
+    return {
+        "workspace": workspace,
+        "round_id": row.round_id,
+        "plan_version": int(last_seq or 0),
+        "wrong_question_ids": wrong,
+    }
+
+
 def list_history(session: Session, *, workspace: str, limit: int = 30) -> list[dict[str, Any]]:
     rows = (
         session.query(StudyRound)

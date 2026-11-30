@@ -61,3 +61,14 @@ def test_round_summary_counts_waiting_and_cleared_palaces() -> None:
         "教育学": (1, 2),
         "政治": (1, 1),
     }
+
+
+def test_badge_and_wrong_question_endpoints_read_the_new_round(make_client) -> None:
+    client = make_client(study_router)
+    rid = client.get("/api/v1/card-flow/session").json()["round"]["round_id"]
+    badges = client.get(f"/api/v1/card-flow/rounds/{rid}/question-ratings").json()
+    assert badges == {"round_id": rid, "question_node_ratings": {}, "question_pending_ids": []}
+    unknown = client.get("/api/v1/card-flow/rounds/nope/question-ratings").json()
+    assert unknown["question_node_ratings"] == {}
+    wrong = client.get("/api/v1/quiz-flow/wrong-questions").json()
+    assert wrong["wrong_question_ids"] == [] and wrong["workspace"] == "primary"

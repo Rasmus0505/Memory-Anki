@@ -102,6 +102,13 @@ def api_quiz_flow_new_round(
     )
 
 
+@router.get("/quiz-flow/wrong-questions")
+def api_quiz_flow_wrong_questions(
+    workspace: str = Query("primary"), session: Session = Depends(session_dep)
+) -> dict[str, Any]:
+    return flow.read_wrong_question_ids(session, workspace=workspace)
+
+
 @router.get("/quiz-flow/history")
 def api_quiz_flow_history(
     workspace: str = Query("primary"), session: Session = Depends(session_dep)
@@ -219,6 +226,15 @@ def api_card_flow_overview(
     from memory_anki.modules.study.application.card_overview import read_card_overview
 
     return read_card_overview(session, workspace=workspace, now=_now(), tz_name=tz)
+
+
+@router.get("/card-flow/rounds/{round_id}/question-ratings")
+def api_card_flow_question_ratings(
+    round_id: str, session: Session = Depends(session_dep)
+) -> dict[str, Any]:
+    from memory_anki.modules.study.application.card_flow_service import read_card_question_badges
+
+    return read_card_question_badges(session, round_id=round_id, now=_now())
 
 
 @router.post("/card-flow/rounds/{round_id}/early")
