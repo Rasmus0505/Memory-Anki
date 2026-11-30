@@ -21,8 +21,8 @@ Memory Anki 是一个自用的本地学习产品，核心是“记忆宫殿 + �
 | 测验 `quiz` | 选择题、简答题、手动增删改查、答题与做题叠加层 |
 | 思维导图导入 `produce` | 手动 JSON、Markdown、整库导入导出；“文字转脑图”走 JSON 路径 |
 | 知识体系 `knowledge` | 学科、章节树、知识导入、章节与宫殿/题目联动 |
-| 英语学习 `english` / `english_lookup` | 听力课程与看视频敲字幕；查词翻译。阅读、CEFR、句型、词汇页已删除 |
-| 随心模式 `freestyle` | 面向当天训练的沉浸刷卡流；唯一入口 `/freestyle`（原随心 2 已于 0072 迁移并入） |
+| 英语学习 `english` / `english_lookup` | 英语刷题流（`/english/practice` 独立导航入口，含二刷、盲标与独立卡点回访池）；听力课程与看视频敲字幕、完形阅读（`/english/listening`、`/english/cloze`）；查词翻译 |
+| 随心模式 `freestyle` | 面向当天训练的沉浸刷卡流（`/freestyle`）与刷题流（`/freestyle/quiz`）；PWA 默认入口为 `/freestyle/quiz` |
 | 学习会话 `session` | 宫殿练习、分段、迷你宫殿、复习等会话进度 |
 | 仪表盘 `dashboard` | 今日复习、近期状态、新宫殿概览；不统计学习时长 |
 | 成长 `progression`（后端） | 经验、等级、委托、印章的只读投影（`GET /api/v1/progression/overview`）。前端不展示，无 `modules/progression`，`/growth` 旧地址转到 `/dashboard` |
@@ -69,7 +69,7 @@ Memory Anki 是一个自用的本地学习产品，核心是“记忆宫殿 + �
 - 生产/日常本地启动：Electron 桌面端和手机 PWA 共用 `127.0.0.1:8012`，后端同时服务 API 和已构建前端
 - PWA 私有访问：Tailscale Serve 将当前设备的 HTTPS 地址转发到 `http://127.0.0.1:8012`，手机访问脚本输出的 HTTPS 地址并追加 `/freestyle`
 - 运行时数据默认：`%LOCALAPPDATA%\MemoryAnki`（仅作未配置时的回退；日常数据应放在本机同步数据文件夹）
-- 可用 `MEMORY_ANKI_HOME` 覆盖运行时数据目录；启动脚本优先读 `local-config/memory-anki.local.json` 的 `local_app_home`
+- 可用 `MEMORY_ANKI_HOME` 覆盖运行时数据目录；当 `local-config/memory-anki.local.json` 配置了 `local_app_home`（含 `vol:<卷标>/...`）但目标卷未挂载时，后端**强制失败拒绝启动**，绝不静默回退到 `%LOCALAPPDATA%\MemoryAnki` 造成双库脑裂
 - 同步数据目录：每台电脑在 `local_app_home` 填本机实际同步文件夹（例如 `F:\memory anki data`），不要写死盘符
 - 跨设备同步：完全在应用外完成；应用不读取或写入同步配置，也不提供应用内同步流程
 - SQLite 使用约束：同一时间只允许一台设备写入同步目录；切换设备前先停止应用并等待同步完成。不要在同步忽略规则中排除数据库、附件或上传目录
@@ -479,9 +479,11 @@ AI 相关功能分布较广：
 
 ---
 
-### 自定义 AI 中转服务商
+### 刷题 AI 管理与自定义服务商
 
-设置 → AI → Providers 可新增独立服务商。每个自定义服务商有独立名称、API Key、Base URL 与协议（OpenAI 兼容或 Gemini 原生兼容）；密钥保存在服务端 Config 数据中，列表仅返回掩码。模型目录的注册 key 用于应用内引用，`api_model` 可单独填写上游模型 ID。自定义服务商 key 使用 `custom_` 前缀，不占用任何内置供应商配置槽位。删除前必须先移除关联模型。OpenAI 兼容服务商可用于现有聊天类场景；Gemini 原生协议目前仅在「错题自动补漏」场景开放，其他场景候选项不展示该协议模型。可注册用于文本生成、翻译及视觉对话的模型；ASR 等专有 API 不因登记模型而自动适配。
+设置 → AI 管理（`/profile/ai`）已收口为单页聚焦的「刷题自动补漏」AI 配置：
+- 顶部直接配置刷题自动补漏（`quiz_remediation`）的模型、思考开关与思考强度（`reasoning_effort`：`default` / `low` / `medium` / `high`，持久化在服务端 Config 表），支持测试连接与保存；刷题窗口的 AI 攻坚面板仅展示当前生效模型与思考强度，点击可跳转回 AI 管理修改，不再在刷题窗口内弹模型配置框。
+- 下方仅管理用户添加的自定义服务商（及已配置密钥的旧服务商），不再默认堆出未配置的固定厂商卡片，也不再保留接入/模型/场景/提示词块/观测五标签页。每个自定义服务商有独立名称、API Key、Base URL 与协议（OpenAI 兼容或 Gemini 原生兼容），支持拉取模型、手动添加/移除模型、测试连接与清空密钥；删除自定义服务商时会自动先移除其关联模型。密钥保存在服务端 Config 数据中，列表仅返回掩码。
 
 ## 11. 数据与运行时目录
 
@@ -517,4 +519,4 @@ AI 相关功能分布较广：
 - 2026-11-03：整宫标记（根节点永久标记生成 `unit_kind=palace` 单元）；做题错题快照与单元红/绿；选项打乱、打乱题库、`Ctrl+Z` 重新作答；反馈中心精简为试听 + 音色池 + 全局音量；复习单元收藏只完成后端字段/接口/投影，前端星标尚未接入。
 - 2026-11-04：文档清理——删除 40 份旧架构说明与旧交付物，只保留 `tools/check_architecture.py` 直接消费的 10 份门禁资产；新增 `docs/README.md` 文档索引与用户视角介绍；复习排期文档核对（±5% 抖动后真实上限约 383 天、睡前卡惰性清理、整宫单元、考试冲刺落在考前 1–8 天）。
 - 2026-11-22：移除题库顺序与选项乱序——「打乱题库」按钮、`overlay-quiz/shuffle` 接口、`shuffle_nonce`、`quizShuffleOrder` / `quiz_shuffle_orders`、`quizOptionShuffle` / `quiz_option_shuffle` 与对应门禁和测试全部删除；随心的跨宫殿随机抽题与单元随机顺序保留。
-- 2026-11-29：主导航以「随心做题」为首项与默认首页；补漏工作台支持手动攻坚包（紧凑 JSON 协议，向下兼容旧展开字段）与自动 AI 出题双模式、分批导出与收尾条批次结单（`先放后面，切下一批` / `放过本批` / `标已掌握`），并与单元处置在桌面/PWA 双向同步；AI 设置支持自定义 OpenAI/Gemini 原生协议中转商，场景级 `allow_gemini` 控制协议边界。
+- 2026-11-29：主导航以「刷题流」为首项与默认首页；补漏工作台支持手动攻坚包（紧凑 JSON 协议，向下兼容旧展开字段）与自动 AI 出题双模式、分批导出与收尾条批次结单（`先放后面，切下一批` / `放过本批` / `标已掌握`），并与单元处置在桌面/PWA 双向同步；AI 设置支持自定义 OpenAI/Gemini 原生协议中转商，场景级 `allow_gemini` 控制协议边界。

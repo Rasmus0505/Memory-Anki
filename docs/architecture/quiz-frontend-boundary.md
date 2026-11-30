@@ -13,7 +13,7 @@ modules/practice/ui/review -> modules/quiz/public.ts
 <!-- invariant: quiz-lookup-centers-bound-node -->
 <!-- invariant: quiz-lookup-no-reroot-clip -->
 
-选择题主动回忆改写（选择 / 主观）位于 Quiz 实体中：`quizAnswerMode`、`mcqSubjectiveRewrite`、`QuizQuestionStem`、`QuizQuestionInteraction`，以及客户端偏好 `quiz_answer_mode`。切换到“主观”会重写题干，使其不依赖选项，并保持同等或更高的回忆难度（而不是更短的识别提示）。在任一呈现被作答后，“选择 / 主观”切换仍然可用。主观提交不会关闭选择题尝试（`isQuizChoiceAttemptClosed` 是“已选中一个选项”，而不是共享的 `resolved` 标志），选择题尝试也不会关闭主观草稿。转换后的选择题提交之后，实体会列出原始选项但不标出正确选项，并把参考答案写为解析的第一行。Enter 提交简答题尝试；一旦该答案在做题叠加层中可见，同一个 Enter 绑定就前进到下一题，而不是再次提交。当题目或模式变化时，交互表面会恢复键盘焦点，因此宿主不会让提交快捷键卡在“下一题”上。随心做题窗口（轮次模式与直接题目集模式）和宫殿测验练习都消费该原语；它们不得重新实现切换、题干重写、简答呈现或提交快捷键。
+选择题主动回忆改写（选择 / 主观）位于 Quiz 实体中：`quizAnswerMode`、`mcqSubjectiveRewrite`、`QuizQuestionStem`、`QuizQuestionInteraction`，以及客户端偏好 `quiz_answer_mode`。切换到“主观”会重写题干，使其不依赖选项，并保持同等或更高的回忆难度（而不是更短的识别提示）。在任一呈现被作答后，“选择 / 主观”切换仍然可用。主观提交不会关闭选择题尝试（`isQuizChoiceAttemptClosed` 是“已选中一个选项”，而不是共享的 `resolved` 标志），选择题尝试也不会关闭主观草稿。转换后的选择题提交之后，实体会列出原始选项但不标出正确选项，并把参考答案写为解析的第一行。Enter 提交简答题尝试；一旦该答案在做题叠加层中可见，同一个 Enter 绑定就前进到下一题，而不是再次提交。当题目或模式变化时，交互表面会恢复键盘焦点，因此宿主不会让提交快捷键卡在“下一题”上。刷题流窗口（轮次模式与直接题目集模式）和宫殿测验练习都消费该原语；它们不得重新实现切换、题干重写、简答呈现或提交快捷键。
 <!-- invariant: quiz-answer-mode-ownership -->
 <!-- invariant: quiz-subjective-stem-rewrite -->
 <!-- invariant: quiz-converted-analysis-first-line -->

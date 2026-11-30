@@ -2828,11 +2828,12 @@ def check_freestyle_scope_quiz_overlay(errors: list[str]) -> None:
     # This covers the whole round-write surface, not one file: `round_overlay_service`
     # is a separate path (做题 progress/ensure/settlement) and kept its own
     # `session.commit()` after the first fix, so the same StaleDataError still
-    # reached the learner as 「保存随心做题进度 ... 500」.
-    for name in ("round_state_service.py", "round_overlay_service.py"):
+    # reached the learner as 「保存刷题流进度 ... 500」.
+    for name in ("round_state_service.py", "round_overlay_service.py", "round_rating_service.py"):
         service = API_SRC / "modules" / "practice" / "application" / name
         if not service.exists():
-            errors.append(f"modules/practice/application/{name}: round write path is required.")
+            if name != "round_rating_service.py":
+                errors.append(f"modules/practice/application/{name}: round write path is required.")
             continue
         source = service.read_text(encoding="utf-8", errors="ignore")
         if "_commit_operation" not in source:
@@ -5901,7 +5902,7 @@ def check_prompt_catalog_boundaries(errors: list[str]) -> None:
 def check_unified_training_evidence(errors: list[str]) -> None:
     nav_path = WEB_SRC / "app" / "shell" / "navSections.ts"
     nav_content = nav_path.read_text(encoding="utf-8", errors="ignore") if nav_path.exists() else ""
-    expected_labels = ("随心做题", "随心", "知识", "英语", "创建", "进度", "复制导出")
+    expected_labels = ("刷题流", "随心", "知识", "英语刷题流", "英语", "创建", "进度", "复制导出")
     labels = re.findall(r"label: '([^']+)'", nav_content)
     if labels != list(expected_labels):
         errors.append(

@@ -23,8 +23,6 @@
   "apps/web/src/modules/quiz/domain/quiz-entity/ui/QuizQuestionIndexPager.tsx": 8,
   "apps/web/src/modules/quiz/domain/quiz-entity/ui/QuizQuestionMarkToggle.tsx": 7,
   "apps/web/src/modules/quiz/ui/palace-quiz/PalaceQuizPage.test-support.tsx": 4,
-  "apps/web/src/modules/settings/domain/ai-runtime-entity/model/AiRunConfigDialogView.tsx": 1,
-  "apps/web/src/modules/settings/ui/profile/ProfileAiPromptsPage.tsx": 2,
   "apps/web/src/modules/settings/ui/profile/ProfileRemindersPage.tsx": 4,
   "apps/web/src/pages/create/PalaceCreateSetup.tsx": 2,
   "apps/web/src/pages/create/PalaceEditorPage.test-support.tsx": 1,

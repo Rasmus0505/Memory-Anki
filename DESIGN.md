@@ -149,6 +149,10 @@ components:
 | `--color-ai-border` | `hsl(210 42% 66%)` | 外部 AI 补漏题边框 |
 | `--color-ai-accent` | `hsl(222 52% 44%)` | 外部 AI 补漏题徽章与强调 |
 | `--color-ai-accent-soft` | `hsl(220 46% 92%)` | 外部 AI 补漏题徽章底 |
+| `--color-preview-surface` | `hsl(42 46% 96%)` | 章节预习基础题暖素纸底 |
+| `--color-preview-border` | `hsl(38 48% 66%)` | 章节预习基础题边框 |
+| `--color-preview-accent` | `hsl(34 62% 34%)` | 章节预习进度与强调 |
+| `--color-preview-accent-soft` | `hsl(42 54% 91%)` | 章节预习徽章与进度条淡底 |
 
 ### Dark — 灯
 
@@ -168,6 +172,10 @@ components:
 | `--color-ai-border` | `hsl(220 42% 44%)` | 外部 AI 补漏题深色边框 |
 | `--color-ai-accent` | `hsl(220 75% 74%)` | 外部 AI 补漏题深色徽章与强调 |
 | `--color-ai-accent-soft` | `hsl(222 36% 18%)` | 外部 AI 补漏题深色徽章底 |
+| `--color-preview-surface` | `hsl(38 22% 11.5%)` | 章节预习基础题深色暖纸底 |
+| `--color-preview-border` | `hsl(38 40% 42%)` | 章节预习基础题深色边框 |
+| `--color-preview-accent` | `hsl(40 72% 68%)` | 章节预习深色进度与强调 |
+| `--color-preview-accent-soft` | `hsl(38 30% 17%)` | 章节预习深色徽章与进度条淡底 |
 
 ### Stage — 不跟随主题
 

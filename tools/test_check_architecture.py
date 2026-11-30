@@ -23,7 +23,7 @@ def write_file(path: Path, content: str) -> None:
 
 
 SIX_NAV_LABELS = ("随心", "随心 2", "知识", "英语", "创建", "洞察")
-PROGRESS_NAV_LABELS = ("随心做题", "随心", "知识", "英语", "创建", "进度", "复制导出")
+PROGRESS_NAV_LABELS = ("刷题流", "随心", "知识", "英语刷题流", "英语", "创建", "进度", "复制导出")
 
 
 def write_unified_training_fixture(root: Path, *, labels: tuple[str, ...]) -> tuple[Path, Path]:

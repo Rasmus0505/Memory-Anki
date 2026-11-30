@@ -30,5 +30,5 @@
 
 ## 门禁
 
-- 主学习导航必须保持 `随心 / 随心做题 / 知识 / 英语 / 创建 / 进度`，`复制导出` 作为末位工具入口；调整时同步 `tools/check_architecture.py` 与 `tools/test_check_architecture.py`。
+- 主学习导航必须保持 `刷题流 / 随心 / 知识 / 英语 / 创建 / 进度`，`复制导出` 作为末位工具入口；调整时同步 `tools/check_architecture.py` 与 `tools/test_check_architecture.py`。
 - 题干标记入口只由共享的 `FreestyleScopeQuizDialog` 承载；`palaceQuizCards.tsx` 只负责来源徽标与答案预览，不再作为答题宿主。
