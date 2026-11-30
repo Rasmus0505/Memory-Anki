@@ -12,6 +12,9 @@ from memory_anki.modules.memory.public.queries import (
     list_round_unit_ratings,
     list_unit_scheduling_nodes,
 )
+from memory_anki.modules.practice.application.new_palace_sprint_service import (
+    read_active_sprint_launch_palace_ids,
+)
 from memory_anki.modules.practice.application.overlay_quiz_service import (
     build_overlay_question_pack,
     classify_round_question_badges,
@@ -137,24 +140,32 @@ def _overlay_pack(
     round_id: str,
     plan: dict[str, Any],
     config: dict[str, Any],
+    workspace: str = "primary",
 ) -> dict[str, Any]:
     """Authoritative 做题 pack for this round, with the learner's deletions applied."""
     skipped = normalize_overlay_quiz(plan.get("overlay_quiz"))["skipped_palace_ids"]
+    round_palace_ids = live_review_palace_ids(plan)
+    sprint_ids = (
+        read_active_sprint_launch_palace_ids(session)
+        if workspace == "primary"
+        else []
+    )
+    round_set = set(round_palace_ids)
+    extra_sprint_ids = [pid for pid in sprint_ids if pid not in round_set]
     return build_overlay_question_pack(
         session,
         config,
-        # The round's own review set is the outer 做题 boundary: the saved config
-        # must not widen it. `unit_ids` narrows the default range to the scheduled
-        # units and their root paths (see overlay_quiz_service docstring).
-        # After 结算已完成 the settled cards are gone from the rail, so their
-        # palaces and units leave 做题 too — the pool follows what is still left.
-        palace_ids=live_review_palace_ids(plan),
+        # Review questions follow the live round units; today's sprint adds whole
+        # new palaces, including ones that also have a scheduled review unit.
+        # A saved display config cannot widen either source's boundary.
+        palace_ids=round_palace_ids + extra_sprint_ids,
         # ...minus palaces whose every card the learner took out with 移除本队列.
         # Their questions leave with them. A palace with one card still queued
         # is unaffected.
         removed_palace_ids=sorted(removed_review_palace_ids(plan)),
         # ...and palaces the learner deleted from 做题. Review cards are untouched.
         skipped_palace_ids=skipped,
+        whole_palace_ids=set(sprint_ids),
         unit_ids=live_review_unit_ids(plan),
         waiting_unit_ids=waiting_review_unit_ids(plan),
         # From the encounter table, not the plan's cached copy: the cache omits
@@ -192,6 +203,7 @@ def ensure_overlay_quiz(
         round_id=round_id,
         plan=plan,
         config={**incoming, "overlay_rating_inherit": mode},
+        workspace=str(getattr(row, "workspace", "primary") or "primary"),
     )
     plan["overlay_quiz"] = merge_overlay_quiz(plan.get("overlay_quiz"), **pack)
     op_id = _require_operation_id(operation_id)
@@ -392,7 +404,13 @@ def set_overlay_skipped_palaces(
         skipped=skipped,
     )
     stored_config = _json_load_object(row.config_json)
-    pack = _overlay_pack(session, round_id=round_id, plan=plan, config=stored_config)
+    pack = _overlay_pack(
+        session,
+        round_id=round_id,
+        plan=plan,
+        config=stored_config,
+        workspace=str(getattr(row, "workspace", "primary") or "primary"),
+    )
     plan["overlay_quiz"] = merge_overlay_quiz(plan.get("overlay_quiz"), **pack)
     op_id = _require_operation_id(operation_id)
     changed = _apply_plan(row, plan, operation_id=op_id)

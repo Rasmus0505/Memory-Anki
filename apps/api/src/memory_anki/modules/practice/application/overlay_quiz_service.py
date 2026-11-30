@@ -358,6 +358,7 @@ def build_overlay_question_pack(
     round_ratings: dict[str, int] | None = None,
     removed_palace_ids: list[int] | None = None,
     skipped_palace_ids: list[int] | None = None,
+    whole_palace_ids: set[int] | None = None,
 ) -> dict[str, Any]:
     """Questions for toolbar 做题, plus the authoritative scope report.
 
@@ -383,6 +384,10 @@ def build_overlay_question_pack(
 
     ``skipped_palace_ids`` are palaces the learner deleted from 做题 only. Their
     questions leave the pool; their review cards and ratings are untouched.
+
+    ``whole_palace_ids`` keeps today's new-palace sprint whole even if one of
+    its review units is also scheduled. It never widens ``palace_ids`` or
+    overrides a learner's explicit removal.
 
     ``unit_ids`` are the round's review units. They define the default range and
     resolve each question's bound knowledge points to this round's rating.
@@ -427,10 +432,14 @@ def build_overlay_question_pack(
                 continue
             bindings_by_question.setdefault(qid, set()).add((binding_palace_id, node_uid))
 
+    whole_palace_set = {int(pid) for pid in (whole_palace_ids or set()) if int(pid) > 0}
+
     def question_is_eligible(question: dict[str, Any]) -> bool:
         if not unit_scope_active:
             return True
         palace_id = int(question.get("palace_id") or 0)
+        if palace_id in whole_palace_set:
+            return True
         qid = int(question.get("id") or 0)
         own_bound_nodes = {
             node_uid

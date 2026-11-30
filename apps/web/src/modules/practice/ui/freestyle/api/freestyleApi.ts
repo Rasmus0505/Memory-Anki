@@ -426,3 +426,89 @@ export function saveFreestyleRemediationSessionApi(
     },
   )
 }
+
+export interface FreestyleSprintPalaceEntry {
+  palace_id: number
+  title: string
+  subject_id: number | null
+  subject_name: string
+  question_count: number
+  attempted_count: number
+  completed: boolean
+}
+
+export interface FreestyleSprintDayEntry {
+  date: string
+  is_today: boolean
+  is_past: boolean
+  total_palaces: number
+  completed_palaces: number
+  total_questions: number
+  attempted_questions: number
+  palaces: FreestyleSprintPalaceEntry[]
+}
+
+export interface FreestyleSprintDueReviewPalaceEntry {
+  palace_id: number
+  title: string
+  subject_id: number | null
+  subject_name: string
+  due_unit_count: number
+  question_count: number
+}
+
+export interface FreestyleSprintPlanResponse {
+  target_date: string
+  today: string
+  days_remaining: number
+  created_at: string | null
+  total_palaces: number
+  completed_palaces: number
+  total_questions: number
+  attempted_questions: number
+  pace_status: 'ahead' | 'on_track' | 'behind'
+  backlog_palace_ids: number[]
+  today_palace_ids: number[]
+  today_pending_palace_ids: number[]
+  launch_palace_ids: number[]
+  due_review_palaces: FreestyleSprintDueReviewPalaceEntry[]
+  due_review_palace_ids: number[]
+  combined_launch_palace_ids: number[]
+  days: FreestyleSprintDayEntry[]
+}
+
+export function ensureFreestyleSprintPlanApi(
+  params?: { date?: string; tz?: string; targetDate?: string },
+  options?: Pick<RequestInit, 'signal'>,
+) {
+  const searchParams = new URLSearchParams()
+  if (params?.date) searchParams.set('date', params.date)
+  if (params?.tz) searchParams.set('tz', params.tz)
+  if (params?.targetDate) searchParams.set('target_date', params.targetDate)
+  const suffix = searchParams.toString()
+  return request<FreestyleSprintPlanResponse>(
+    `/freestyle/sprint-plan/ensure${suffix ? `?${suffix}` : ''}`,
+    {
+      ...options,
+      method: 'POST',
+      persistence: false,
+    },
+  )
+}
+
+export function rebalanceFreestyleSprintPlanApi(
+  params?: { date?: string; tz?: string; targetDate?: string },
+) {
+  const searchParams = new URLSearchParams()
+  if (params?.date) searchParams.set('date', params.date)
+  if (params?.tz) searchParams.set('tz', params.tz)
+  if (params?.targetDate) searchParams.set('target_date', params.targetDate)
+  const suffix = searchParams.toString()
+  return request<FreestyleSprintPlanResponse>(
+    `/freestyle/sprint-plan/rebalance${suffix ? `?${suffix}` : ''}`,
+    {
+      method: 'POST',
+      persistence: false,
+    },
+  )
+}

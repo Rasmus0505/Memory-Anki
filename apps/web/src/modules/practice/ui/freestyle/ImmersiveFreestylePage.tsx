@@ -46,10 +46,12 @@ import {
   type NewUnitsBannerTracker,
 } from '@/modules/practice/ui/freestyle/model/newUnitsFinished'
 import { FreestyleStartOverview } from '@/modules/practice/ui/freestyle/components/FreestyleStartOverview'
+import { FreestyleSprintPlanCard } from '@/modules/practice/ui/freestyle/components/FreestyleSprintPlanCard'
 import { FreestyleConfigPreviewCard } from '@/modules/practice/ui/freestyle/components/FreestyleConfigPreviewCard'
 import { FreestyleDayRecap } from '@/modules/practice/ui/freestyle/components/FreestyleDayRecap'
 import type { FreestyleSettlementMeta } from '@/modules/practice/ui/freestyle/components/FreestyleRoundSettlement'
 import { useFreestyleOverview } from '@/modules/practice/ui/freestyle/hooks/useFreestyleOverview'
+import { useFreestyleSprintPlan } from '@/modules/practice/ui/freestyle/hooks/useFreestyleSprintPlan'
 import { useTomorrowDueCount } from '@/modules/practice/ui/freestyle/hooks/useTomorrowDueCount'
 import { isDayRecapPending, markDayRecapShown } from '@/modules/practice/ui/freestyle/model/freestyleDayRecap'
 import type { FreestyleSaveOutcome } from '@/modules/practice/ui/freestyle/model/freestyleSettlementModel'
@@ -285,6 +287,15 @@ export default function ImmersiveFreestylePage({
     retryRoundSave,
   } = useImmersiveQueue(entryPalaceId, slot, quizOnly)
   const freestyleOverview = useFreestyleOverview(queueState.roundId)
+  const sprintEnabled = isActive && slot === FREESTYLE_WORKSPACE_PRIMARY
+  const sprintPlan = useFreestyleSprintPlan(sprintEnabled, queueState.roundId)
+  const sprintReady = !sprintEnabled || Boolean(sprintPlan.plan)
+  const handleStartSprintToday = useCallback(() => {
+    // Open the same authoritative queue; do not create a competing quiz-only
+    // round or overwrite the learner's saved review configuration.
+    setStartOverviewOpen(false)
+    setScopeQuizOpen(true)
+  }, [])
   const [previewSummary, setPreviewSummary] = useState<FreestyleRoundSummary | null>(null)
   const configPreviewPendingRef = useRef(false)
   useEffect(() => {
@@ -1031,7 +1042,7 @@ export default function ImmersiveFreestylePage({
       configIntent={configIntent}
       onSaveConfig={saveFreestyleConfig}
       reviewPalaceId={reviewPalaceId}
-      scopeQuizOpen={isActive && (quizOnly || scopeQuizOpen)}
+      scopeQuizOpen={isActive && sprintReady && (quizOnly || scopeQuizOpen)}
       onScopeQuizOpenChange={setScopeQuizOpen}
       planVersion={planVersion}
       wrongUnitIds={wrongUnitIds}
@@ -1054,7 +1065,11 @@ export default function ImmersiveFreestylePage({
     return (
       <TooltipProvider>
         <div className="flex h-full min-h-0 flex-1 flex-col" data-keyboard-shortcuts-suspended={isActive ? 'true' : undefined}>
-          {loading ? <LoadingState text="正在加载随心轮次…" /> : error ? (
+          {!sprintReady ? (
+            sprintPlan.error ? <ErrorState title="冲刺排期加载失败" description={sprintPlan.error} action={(
+              <Button onClick={() => { void sprintPlan.reload() }}>重试</Button>
+            )} /> : <LoadingState text="正在加载今日刷题安排…" />
+          ) : loading ? <LoadingState text="正在加载随心轮次…" /> : error ? (
             <ErrorState title="随心轮次加载失败" description={error} action={(
               <div className="flex justify-center gap-2">
                 <Button onClick={refreshQueue}>重试</Button>
@@ -1273,6 +1288,15 @@ export default function ImmersiveFreestylePage({
                 onStart={() => setStartOverviewOpen(false)}
                 onRetry={() => { void freestyleOverview.reload() }}
                 hideYesterday={dayRecapOpen && Boolean(freestyleOverview.overview)}
+              />
+              <FreestyleSprintPlanCard
+                plan={sprintPlan.plan}
+                loading={sprintPlan.loading}
+                rebalancing={sprintPlan.rebalancing}
+                error={sprintPlan.error}
+                onRetry={() => { void sprintPlan.reload() }}
+                onStartToday={handleStartSprintToday}
+                onRebalance={() => { void sprintPlan.rebalance() }}
               />
             </div>
           </div>

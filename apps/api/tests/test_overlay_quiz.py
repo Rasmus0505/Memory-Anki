@@ -1967,3 +1967,39 @@ def test_settled_unit_questions_leave_the_pool(db_session) -> None:
     }
     assert questions["mark_b"].id not in pack["question_ids"]
     assert questions["section_b"].id not in pack["question_ids"]
+
+
+def test_sprint_palace_keeps_whole_scope_when_also_scheduled_for_review(db_session, monkeypatch):
+    from memory_anki.modules.practice.application import round_overlay_service
+
+    palace, questions = _seed_unit_scope_palace(db_session)
+    monkeypatch.setattr(
+        round_overlay_service, "read_active_sprint_launch_palace_ids", lambda _session: [palace.id]
+    )
+    plan = plan_from_cards([
+        {"id": "card-a", "type": "mindmap_branch", "palace_id": palace.id, "unit_id": "unit-mark-a"}
+    ])
+    pack = round_overlay_service._overlay_pack(
+        db_session, round_id="sprint", plan=plan, config={}, workspace="primary"
+    )
+    assert set(pack["question_ids"]) == {question.id for question in questions.values()}
+
+    secondary = round_overlay_service._overlay_pack(
+        db_session, round_id="sprint", plan=plan, config={}, workspace="secondary"
+    )
+    assert questions["mark_b"].id not in secondary["question_ids"]
+    assert questions["mark_a"].id in secondary["question_ids"]
+
+    plan["overlay_quiz"] = {"skipped_palace_ids": [palace.id]}
+    skipped = round_overlay_service._overlay_pack(
+        db_session, round_id="sprint", plan=plan, config={}, workspace="primary"
+    )
+    assert skipped["question_ids"] == []
+
+
+def test_whole_sprint_scope_cannot_add_an_unscheduled_palace(db_session):
+    palace, _questions = _seed_unit_scope_palace(db_session)
+    pack = build_overlay_question_pack(
+        db_session, {}, palace_ids=[], whole_palace_ids={palace.id}
+    )
+    assert pack["question_ids"] == []

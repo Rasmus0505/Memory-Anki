@@ -18,6 +18,10 @@ from memory_anki.modules.practice.application.history_service import (
     list_question_attempts,
     list_question_explanations,
 )
+from memory_anki.modules.practice.application.new_palace_sprint_service import (
+    get_or_create_sprint_plan,
+    rebalance_sprint_plan,
+)
 from memory_anki.modules.practice.application.queue_service import (
     build_freestyle_queue,
     build_tomorrow_due_summary,
@@ -555,3 +559,43 @@ def api_freestyle_history_summary(session: Session = Depends(session_dep)):
 @router.get("/freestyle/tomorrow-due")
 def api_freestyle_tomorrow_due(session: Session = Depends(session_dep)):
     return build_tomorrow_due_summary(session)
+
+
+@router.post("/freestyle/sprint-plan/ensure")
+def api_freestyle_sprint_plan(
+    date: str | None = Query(default=None),
+    tz: str | None = Query(default=None),
+    target_date: str | None = Query(default=None),
+    session: Session = Depends(session_dep),
+):
+    try:
+        payload = get_or_create_sprint_plan(
+            session,
+            on_date=date,
+            tz_name=tz,
+            target_date=target_date,
+        )
+        session.commit()
+        return payload
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+@router.post("/freestyle/sprint-plan/rebalance")
+def api_freestyle_sprint_plan_rebalance(
+    date: str | None = Query(default=None),
+    tz: str | None = Query(default=None),
+    target_date: str | None = Query(default=None),
+    session: Session = Depends(session_dep),
+):
+    try:
+        payload = rebalance_sprint_plan(
+            session,
+            on_date=date,
+            tz_name=tz,
+            target_date=target_date,
+        )
+        session.commit()
+        return payload
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
