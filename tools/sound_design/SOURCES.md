@@ -44,3 +44,18 @@ python tools/sound_design/prepare_library.py "tmp/audio-source-lib"
 python tools/sound_design/prepare_samples.py "tmp/audio-source-paper"
 python tools/sound_design/build_demo.py
 ```
+
+## 刷题流粘土音效包（`build_quiz_clay.py`）
+
+在上表素材之外，错题粉碎另取以下 Freesound CC0 录音（原始预览存于 `tmp/audio-source-shatter/`）：
+
+| 用途 | 素材 | Freesound ID | 许可 |
+|---|---|---|---|
+| R1 陶土碎裂 | Clay Pottery Drop n Break（DR-60D 录制） | [399080](https://freesound.org/s/399080/) | CC0 |
+| R2 石块碎裂 | stone falls and breaks low pitch | [109360](https://freesound.org/s/109360/) | CC0 |
+| R3+ 岩石崩开 | Rock destroy | [524312](https://freesound.org/s/524312/) | CC0 |
+| 裂纹敲击 | Tile Breaking | [583310](https://freesound.org/s/583310/) | CC0 |
+| 碎屑尾巴 | Stone Crumble 2 | [521956](https://freesound.org/s/521956/) | CC0 |
+
+泥团落位、满格、按压等取自 `samples/lib` 的 pop / bubble / slime / thump / marimba / bell / music_box。
+输出 13 个 96 kbps 单声道 MP3（合计约 146 KB），由前端 `flow-feedback/clayAudio.ts` 按需解码。

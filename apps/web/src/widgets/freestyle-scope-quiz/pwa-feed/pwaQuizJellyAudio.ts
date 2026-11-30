@@ -1,36 +1,18 @@
 import { triggerHaptic } from '@/shared/feedback/haptics'
 import {
-  getReviewFeedbackEffectiveVolume,
-  readReviewFeedbackSettings,
-} from '@/shared/feedback/reviewFeedbackSettings'
+  chargeStepRate,
+  getQuizAudioContext,
+  playClayCue,
+} from '../flow-feedback/clayAudio'
+import { stoneCrackDurationMs, stoneHitCount } from '../flow-feedback/stoneTiming'
 
-let sharedAudioCtx: AudioContext | null = null
 let cachedNoiseBuffer: AudioBuffer | null = null
 
 /** D-major pentatonic ladder for harmonious escalating charge steps. */
 const CHARGE_SCALE_HZ = [293.66, 329.63, 369.99, 440.0, 493.88, 587.33] as const
 
-function getAudioContext(): { ctx: AudioContext; gainScale: number } | null {
-  if (typeof window === 'undefined') return null
-  const settings = readReviewFeedbackSettings()
-  if (!settings.soundEnabled) return null
-  const rawVolume = getReviewFeedbackEffectiveVolume(settings)
-  if (rawVolume <= 0) return null
-  const gainScale = Math.min(2, rawVolume)
-  if (!sharedAudioCtx) {
-    const AudioCtx = window.AudioContext
-      || (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext
-    if (!AudioCtx) return null
-    try {
-      sharedAudioCtx = new AudioCtx()
-    } catch {
-      return null
-    }
-  }
-  if (sharedAudioCtx.state === 'suspended' || (sharedAudioCtx.state as string) === 'interrupted') {
-    void sharedAudioCtx.resume().catch(() => undefined)
-  }
-  return { ctx: sharedAudioCtx, gainScale }
+function getAudioContext() {
+  return getQuizAudioContext()
 }
 
 function getNoiseBuffer(ctx: AudioContext): AudioBuffer | null {
@@ -91,6 +73,7 @@ function playFilteredNoise(
 /** Tactile low thud when pressing an option or jelly CTA. */
 export function playPwaJellyPress() {
   triggerHaptic('tap')
+  if (playClayCue('press', { rate: 0.94 + Math.random() * 0.12, gain: 0.8 })) return
   const audio = getAudioContext()
   if (!audio) return
   const { ctx, gainScale } = audio
@@ -111,6 +94,7 @@ export function playPwaJellyPress() {
 /** Crisp release pop when flicking to the next/previous card. */
 export function playPwaSwipeTick() {
   triggerHaptic('select')
+  if (playClayCue('swipe', { rate: 0.95 + Math.random() * 0.1 })) return
   const audio = getAudioContext()
   if (!audio) return
   const { ctx, gainScale } = audio
@@ -146,6 +130,14 @@ export function playPwaChargeStep({
   target: number
   correct: boolean
 }) {
+  if (!correct) {
+    if (playClayCue('thud', { rate: 0.96 + Math.random() * 0.08 })) return
+  } else if (playClayCue('plop', { rate: chargeStepRate(stepIndex) })) {
+    if (target > 1 && stepIndex === target - 1) {
+      playClayCue('plop', { rate: chargeStepRate(stepIndex) * 1.5, gain: 0.32, delay: 0.07 })
+    }
+    return
+  }
   const audio = getAudioContext()
   if (!audio) return
   const { ctx, gainScale } = audio
@@ -233,6 +225,7 @@ export function playPwaChargeBurst({
   burstCount?: number
 } = {}) {
   triggerHaptic('milestone')
+  if (playClayCue(perfect ? 'burst_perfect' : 'burst', { rate: Math.min(1.12, 1 + Math.max(0, burstCount - 1) * 0.02) })) return
   const audio = getAudioContext()
   if (!audio) return
   const { ctx, gainScale } = audio
@@ -317,6 +310,7 @@ export function playPwaChargeBurst({
 /** Earthy stone thud when a wrong answer spawns a stone flying to the left edge. */
 export function playStoneBirth() {
   triggerHaptic('tap')
+  if (playClayCue('stone_birth', { rate: 0.95 + Math.random() * 0.1 })) return
   const audio = getAudioContext()
   if (!audio) return
   const { ctx, gainScale } = audio
@@ -339,6 +333,7 @@ export function playStoneBirth() {
 
 /** Subtle matte stone glide when an active R-level stone protrudes from the left edge. */
 export function playStoneProtrude() {
+  if (playClayCue('stone_tok', { rate: 1.25, gain: 0.32 })) return
   const audio = getAudioContext()
   if (!audio) return
   const { ctx, gainScale } = audio
@@ -348,6 +343,7 @@ export function playStoneProtrude() {
 /** Blunt heavy thud when an R-level question is missed again and the stone hardens. */
 export function playStoneHarden(tier = 2) {
   triggerHaptic('soft-fail')
+  if (playClayCue('stone_harden', { rate: Math.max(0.78, 1 - Math.max(0, tier - 2) * 0.08) })) return
   const audio = getAudioContext()
   if (!audio) return
   const { ctx, gainScale } = audio
@@ -387,7 +383,20 @@ export function playStoneHarden(tier = 2) {
  * Higher R-tiers (R2/R3 hardened stones) get longer tremor buildup and deeper shatter weight.
  */
 export function playStoneShatter(tier = 1) {
-  triggerHaptic('milestone')
+  const hits = stoneHitCount(tier)
+  const crackMs = stoneCrackDurationMs(tier)
+  const cue = tier >= 3 ? 'shatter_r3' : tier === 2 ? 'shatter_r2' : 'shatter_r1'
+  let sampled = true
+  for (let hit = 0; hit < hits; hit += 1) {
+    const at = (hit / hits) * crackMs
+    sampled = playClayCue('stone_tok', { rate: 0.9 + hit * 0.12, gain: 0.55 + hit * 0.15, delay: at / 1000 }) && sampled
+    if (hit > 0 && typeof window !== 'undefined') window.setTimeout(() => triggerHaptic('tap'), at)
+  }
+  triggerHaptic('tap')
+  if (typeof window !== 'undefined') {
+    window.setTimeout(() => triggerHaptic(tier >= 3 ? 'celebrate' : 'milestone'), crackMs)
+  }
+  if (sampled && playClayCue(cue, { delay: crackMs / 1000, rate: 0.97 + Math.random() * 0.06 })) return
   const audio = getAudioContext()
   if (!audio) return
   const { ctx, gainScale } = audio
@@ -469,6 +478,7 @@ export function playStoneShatter(tier = 1) {
 
 /** Serene clearing chime when the very last stone shatters and the left edge becomes clean. */
 export function playAllStonesCleared() {
+  if (playClayCue('all_clear', { delay: 0.2 })) return
   const audio = getAudioContext()
   if (!audio) return
   const { ctx, gainScale } = audio
