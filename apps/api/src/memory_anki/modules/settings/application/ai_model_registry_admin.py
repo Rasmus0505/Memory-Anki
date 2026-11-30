@@ -97,8 +97,7 @@ def save_ai_model_settings(
         for custom_provider in custom_providers(session):
             _upsert_config_value(session, custom_config_key(custom_provider, "api_key"), "")
         api_key_config_keys = dict.fromkeys(
-            PROVIDER_API_KEY_CONFIG_KEYS[provider]
-            for provider in CONFIGURABLE_PROVIDER_KEYS
+            PROVIDER_API_KEY_CONFIG_KEYS[provider] for provider in CONFIGURABLE_PROVIDER_KEYS
         )
         for config_key in api_key_config_keys:
             _upsert_config_value(session, config_key, "")
@@ -128,7 +127,9 @@ def save_ai_model_settings(
                     _upsert_config_value(
                         session,
                         scene.thinking_config_key,
-                        "true" if normalize_bool(payload.get("default_thinking_enabled")) else "false",
+                        "true"
+                        if normalize_bool(payload.get("default_thinking_enabled"))
+                        else "false",
                     )
 
     for scene_key, payload in dict(scene_updates or {}).items():
@@ -137,10 +138,16 @@ def save_ai_model_settings(
         )
         if selected_scene is None or not isinstance(payload, dict):
             continue
-        model_name = normalize_model_name(payload.get("default_model") or payload.get("current_model"))
+        model_name = normalize_model_name(
+            payload.get("default_model") or payload.get("current_model")
+        )
         if model_name:
             row = session.query(AiModelCatalog).filter_by(key=model_name).first()
-            if row and provider_protocol(session, row.provider) == "gemini" and not selected_scene.allow_gemini:
+            if (
+                row
+                and provider_protocol(session, row.provider) == "gemini"
+                and not selected_scene.allow_gemini
+            ):
                 raise AiModelRegistryError("此场景尚不支持 Gemini 原生协议。")
             _upsert_config_value(session, selected_scene.config_key, model_name)
         if "default_thinking_enabled" in payload or "current_thinking_enabled" in payload:
@@ -229,7 +236,9 @@ def test_provider_connection(
     provider_label = str(candidate.get("provider_label") or PROVIDER_LABELS.get(provider, provider))
     api_key = resolve_provider_setting(session, provider, kind="api_key")
     source = resolve_provider_setting_source(session, provider, kind="api_key")
-    base_url = resolve_provider_setting(session, provider, kind="base_url") or str(candidate["default_base_url"] or "")
+    base_url = resolve_provider_setting(session, provider, kind="base_url") or str(
+        candidate["default_base_url"] or ""
+    )
     if not api_key:
         return {
             "ok": False,
@@ -244,18 +253,34 @@ def test_provider_connection(
         started = time.perf_counter()
         try:
             call_gemini_text(
-                base_url=base_url, api_key=api_key,
+                base_url=base_url,
+                api_key=api_key,
                 model=model_api_id(session, str(candidate["key"])),
-                instruction="Reply with OK.", prompt="Reply with OK.", thinking=False,
-                response_mime_type=None, timeout=15,
+                instruction="Reply with OK.",
+                prompt="Reply with OK.",
+                thinking=False,
+                response_mime_type=None,
+                timeout=15,
             )
-            return {"ok": True, "provider": provider, "provider_label": provider_label,
-                    "model": candidate["key"], "latency_ms": int((time.perf_counter()-started)*1000),
-                    "error": None, "source": source}
+            return {
+                "ok": True,
+                "provider": provider,
+                "provider_label": provider_label,
+                "model": candidate["key"],
+                "latency_ms": int((time.perf_counter() - started) * 1000),
+                "error": None,
+                "source": source,
+            }
         except Exception as exc:
-            return {"ok": False, "provider": provider, "provider_label": provider_label,
-                    "model": candidate["key"], "latency_ms": int((time.perf_counter()-started)*1000),
-                    "error": str(exc), "source": source}
+            return {
+                "ok": False,
+                "provider": provider,
+                "provider_label": provider_label,
+                "model": candidate["key"],
+                "latency_ms": int((time.perf_counter() - started) * 1000),
+                "error": str(exc),
+                "source": source,
+            }
     config = OpenAICompatibleChatConfig(
         api_key=api_key,
         base_url=base_url,
@@ -338,7 +363,9 @@ def test_model_connection(session: Session, model_key: str) -> dict[str, Any]:
     if row is None:
         raise AiModelRegistryError("要测试的模型不存在。", code="model_not_found")
     provider = normalize_provider_key(row.provider)
-    if provider is None or (provider.startswith("custom_") and provider not in custom_providers(session)):
+    if provider is None or (
+        provider.startswith("custom_") and provider not in custom_providers(session)
+    ):
         raise AiModelRegistryError("模型 Provider 无效。")
     return test_provider_connection(session, provider, model_key=normalized_key)
 
@@ -349,7 +376,9 @@ def upsert_ai_model_catalog_item(session: Session, payload: dict[str, Any]) -> d
     if not model_key:
         raise AiModelRegistryError("模型 key 不能为空。")
     provider = normalize_provider_key(payload.get("provider"))
-    if provider is None or (provider.startswith("custom_") and provider not in custom_providers(session)):
+    if provider is None or (
+        provider.startswith("custom_") and provider not in custom_providers(session)
+    ):
         raise AiModelRegistryError("模型 Provider 无效。")
     model_type = str(payload.get("model_type") or "").strip().lower()
     if model_type not in MODEL_TYPE_LABELS:
@@ -357,7 +386,9 @@ def upsert_ai_model_catalog_item(session: Session, payload: dict[str, Any]) -> d
     display_name = normalize_model_name(payload.get("display_name")) or model_key
     row = session.query(AiModelCatalog).filter_by(key=model_key).first()
     if row is not None and row.provider != provider:
-        raise AiModelRegistryError("此注册 key 已属于其他服务商，请使用不同的注册 key。", code="model_key_conflict")
+        raise AiModelRegistryError(
+            "此注册 key 已属于其他服务商，请使用不同的注册 key。", code="model_key_conflict"
+        )
     if row is None:
         row = AiModelCatalog(key=model_key)
         session.add(row)
@@ -391,7 +422,11 @@ def upsert_ai_model_catalog_item(session: Session, payload: dict[str, Any]) -> d
     row.is_active = True
     # Metadata lookups must not flush the staged catalog row before commit.
     with session.no_autoflush:
-        api_model = normalize_model_name(payload.get("api_model")) if "api_model" in payload else model_api_id(session, model_key)
+        api_model = (
+            normalize_model_name(payload.get("api_model"))
+            if "api_model" in payload
+            else model_api_id(session, model_key)
+        )
         if api_model and api_model != model_key:
             write_value(session, f"ai_model_private.{model_key}.api_model", api_model)
         else:
@@ -416,20 +451,24 @@ def delete_ai_model_catalog_item(session: Session, model_key: str) -> dict[str, 
     impact = get_ai_model_impact(session, normalized_key)
     scene_by_key = {scene.key: scene for scene in SCENES}
     released: list[str] = []
+    candidate_keys: list[str] = []
     for item in impact.get("scene_impacts") or []:
         scene = scene_by_key.get(item["key"])
         if scene is None:
             continue
-        for key in (scene.config_key, *scene.legacy_config_keys):
-            stored = session.query(Config).filter_by(key=key).first()
-            if stored is not None and normalize_model_name(stored.value) == normalized_key:
-                session.delete(stored)
+        candidate_keys.extend((scene.config_key, *scene.legacy_config_keys))
         released.append(str(item["label"]))
     for item in impact.get("category_impacts") or []:
-        stored = session.query(Config).filter_by(key=category_model_config_key(item["key"])).first()
-        if stored is not None and normalize_model_name(stored.value) == normalized_key:
-            session.delete(stored)
+        candidate_keys.append(category_model_config_key(item["key"]))
         released.append(f"{item['label']}（分类）")
+    # 先读完再写：一次查出所有指向它的配置，最后一次性删除。
+    stale_keys = [
+        stored.key
+        for stored in session.query(Config).filter(Config.key.in_(candidate_keys)).all()
+        if normalize_model_name(stored.value) == normalized_key
+    ]
+    if stale_keys:
+        session.query(Config).filter(Config.key.in_(stale_keys)).delete(synchronize_session=False)
     row.is_active = False
     session.query(Config).filter_by(key=f"ai_model_private.{normalized_key}.api_model").delete()
     session.commit()

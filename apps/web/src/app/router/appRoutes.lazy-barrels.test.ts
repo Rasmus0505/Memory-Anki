@@ -13,10 +13,12 @@ function walk(dir: string): string[] {
 }
 
 describe('lazy module barrel exports', () => {
-  it('wraps the shared freestyle feature in a plain quiz route component', () => {
+  it('routes the quiz flow to the new workspace and keeps the legacy page wrapper', () => {
     const source = readFileSync(join(SRC, 'pages/today/FreestyleQuizPage.tsx'), 'utf8')
     expect(source).toContain('export default function FreestyleQuizPage()')
-    expect(source).toContain('<FeaturePage quizOnly />')
+    expect(source).toContain('<QuizFlowWorkspace />')
+    const legacy = readFileSync(join(SRC, 'pages/today/LegacyFreestyleQuizPage.tsx'), 'utf8')
+    expect(legacy).toContain('<FeaturePage quizOnly />')
     const routes = readFileSync(join(SRC, 'app/router/appRoutes.tsx'), 'utf8')
     expect(routes).toContain('<Route path="/freestyle/quiz" element={<FreestyleQuizPage />} />')
   })

@@ -25,6 +25,7 @@ from memory_anki.infrastructure.db._tables.study import (
     StudyRound,
     StudyRoundEvent,
 )
+from memory_anki.modules.memory.public.queries import list_round_unit_ratings
 from memory_anki.modules.study_engine import FsrsCard, Intraday, UnitSchedule, as_utc
 from memory_anki.modules.study_engine.quiz_codec import encode_event, encode_settings
 from memory_anki.modules.study_engine.quiz_round import RoundEvent
@@ -231,7 +232,12 @@ def _import_rounds(session: Session, *, migrated_at: datetime, report: ImportRep
                 status="active",
                 scope_json=json.dumps(parts.scope, ensure_ascii=False, sort_keys=True),
                 settings_json=json.dumps(
-                    {"quiz": encode_settings(parts.settings), "legacy_config": parts.config},
+                    {
+                        "quiz": encode_settings(parts.settings),
+                        "legacy_config": parts.config,
+                        # 旧版本轮已经写进排期的单元评分：新版不再重复写入。
+                        "legacy_synced_ratings": list_round_unit_ratings(session, row.round_id),
+                    },
                     ensure_ascii=False,
                     sort_keys=True,
                 ),

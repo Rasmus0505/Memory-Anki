@@ -57,6 +57,8 @@ FLOW_DEFAULTS: dict[str, Any] = {
     "strict": False,
     "wrong_first": False,
     "batch_unit_ids": [],
+    "deferred_unit_ids": [],
+    "manual_ratings": {},
     "stage": "main",
 }
 WINDOW = 12
@@ -133,6 +135,14 @@ def compute(session: Session, row: StudyRound, now: datetime) -> Computed:
 
 
 def _synced_ratings(session: Session, round_id: str) -> dict[str, int]:
+    row = session.get(StudyRound, round_id)
+    legacy = round_settings(row).get("legacy_synced_ratings") if row is not None else None
+    result = {str(k): int(v) for k, v in (legacy or {}).items() if v}
+    result.update(_logged_ratings(session, round_id))
+    return result
+
+
+def _logged_ratings(session: Session, round_id: str) -> dict[str, int]:
     rows = (
         session.query(ReviewLog)
         .filter(ReviewLog.round_id == round_id, ReviewLog.source == "quiz_auto")
@@ -298,10 +308,11 @@ def _record_attempts(
 
 
 def _auto_schedule(
-    session: Session, row: StudyRound, c: Computed, now: datetime
+    session: Session, row: StudyRound, c: Computed, now: datetime, touched: set[int]
 ) -> list[dict[str, Any]]:
+    """只处理这次刚答的题所在的单元；打开页面、翻页、改设置都不会触发评分。"""
     flow = flow_settings(session, row)
-    if not flow.get("auto_schedule"):
+    if not flow.get("auto_schedule") or not touched:
         return []
     tree = build_map(
         c.inputs,
@@ -311,8 +322,13 @@ def _auto_schedule(
         remediated_unit_ids=_remediated_units(row),
         synced_ratings=_synced_ratings(session, row.round_id),
     )
+    manual = flow.get("manual_ratings") or {}
     changes = []
     for unit in tree["units"]:
+        if unit["unit_id"] in manual:
+            continue  # 你手动定过的评分优先，刷题结果不再覆盖
+        if not touched.intersection(unit["question_ids"]):
+            continue
         if unit["ready"] and unit["rating"] and unit["rating"] != unit["synced_rating"]:
             change = apply_quiz_unit_rating(
                 session,
@@ -349,7 +365,8 @@ def post_events(
     )
     c.state, c.progress = state, state.progress
     _record_attempts(session, row, applied, c, now)
-    ratings = _auto_schedule(session, row, c, now)
+    touched = {e.question_id for e in applied if e.kind == "answered" and e.question_id}
+    ratings = _auto_schedule(session, row, c, now, touched)
     session.commit()
     _, last_seq = load_quiz_round(session, round_id)
     return {
@@ -388,6 +405,25 @@ def update_settings(
     session.commit()
     c.last_seq = load_quiz_round(session, round_id)[1]
     return _payload(session, row, c, with_questions=True)
+
+
+def rate_unit_manually(
+    session: Session, *, round_id: str, unit_id: str, rating: int, now: datetime
+) -> dict[str, Any]:
+    """「标掌握」/「调整评分」：手动给单元评分并写入排期，之后刷题结果不再覆盖它。"""
+    if rating not in (1, 2, 3, 4):
+        raise ValueError("rating must be 1-4")
+    row = _require_round(session, round_id)
+    stored = round_settings(row)
+    flow = flow_settings(session, row)
+    flow["manual_ratings"] = {**(flow.get("manual_ratings") or {}), unit_id: rating}
+    stored["flow"] = flow
+    row.settings_json = json.dumps(stored, ensure_ascii=False, sort_keys=True)
+    change = apply_quiz_unit_rating(
+        session, unit_id=unit_id, rating=rating, round_id=round_id, now=now
+    )
+    session.commit()
+    return {"change": change, "flow": flow}
 
 
 def list_history(session: Session, *, workspace: str, limit: int = 30) -> list[dict[str, Any]]:

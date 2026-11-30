@@ -15,6 +15,7 @@ export const preloadPalaceShelfPage = () => import('@/pages/library/PalaceLibrar
 /** Immersive freestyle card feed — default /freestyle entry. */
 export const preloadFreestylePage = () => import('@/pages/today/ImmersiveFreestylePage')
 export const preloadFreestyleQuizPage = () => import('@/pages/today/FreestyleQuizPage')
+const preloadLegacyFreestyleQuizPage = () => import('@/pages/today/LegacyFreestyleQuizPage')
 export const preloadKnowledgePage = () => import('@/pages/library/KnowledgeLibraryPage')
 export const preloadExamPage = () => import('@/pages/exam/ExamWarRoomPage')
 export const preloadProgressPage = () => import('@/pages/progress/ProgressPage')
@@ -42,6 +43,7 @@ const PalaceListPage = lazyWithRetry(preloadPalaceListPage)
 const PalaceShelfPage = lazyWithRetry(preloadPalaceShelfPage)
 const FreestylePage = lazyWithRetry(preloadFreestylePage)
 const FreestyleQuizPage = lazyWithRetry(preloadFreestyleQuizPage)
+const LegacyFreestyleQuizPage = lazyWithRetry(preloadLegacyFreestyleQuizPage)
 const ExamPage = lazyWithRetry(preloadExamPage)
 const ProgressPage = lazyWithRetry(preloadProgressPage)
 const EnglishWorkspacePage = lazyWithRetry(preloadEnglishWorkspacePage)
@@ -118,6 +120,7 @@ function AppRouteTable({ location }: { location: Location }) {
           <Route path="/growth" element={<Navigate to="/dashboard" replace />} />
           <Route path="/freestyle" element={<FreestylePage />} />
           <Route path="/freestyle/quiz" element={<FreestyleQuizPage />} />
+          <Route path="/freestyle/quiz-legacy" element={<LegacyFreestyleQuizPage />} />
           {/* Retired 随心 2: merged into 随心; old bookmarks land on the single feed. */}
           <Route path="/freestyle-2" element={<Navigate to="/freestyle" replace />} />
           {/* Retired 今日工作台: keep bookmarks on the insight hub, not /freestyle. */}

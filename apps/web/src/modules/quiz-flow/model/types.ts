@@ -1,0 +1,127 @@
+import type { PalaceQuizQuestion } from '@/shared/api/contracts'
+import type { QuizRuntimeState } from '@/modules/quiz/public'
+
+/** 一轮刷题的进度（服务器唯一真相；本地只多一层"还没送达的事件"）。 */
+export interface QuizFlowProgress {
+  scope_signature: string
+  quiz_scope: string
+  seed: number
+  question_ids: number[]
+  current_index: number
+  completed_ids: number[]
+  states: Record<string, QuizRuntimeState>
+  excluded_ids: number[]
+  skipped_palace_ids: number[]
+  parked: { question_ids: number[]; completed_ids: number[]; states: Record<string, QuizRuntimeState> }
+}
+
+export interface QuizFlowUnit {
+  unit_id: string
+  title: string
+  question_ids: number[]
+  answered: number
+  wrong: number
+  rating: 1 | 2 | 3 | null
+  ready: boolean
+  synced_rating: number | null
+}
+
+export interface QuizFlowPalace {
+  palace_id: number
+  title: string
+  order: number
+  question_ids: number[]
+  answered: number
+  wrong: number
+  units: QuizFlowUnit[]
+  sprint: boolean
+  skipped: boolean
+}
+
+export interface QuizFlowChapter {
+  chapter_id: number | null
+  name: string
+  palaces: QuizFlowPalace[]
+}
+
+export interface QuizFlowSubject {
+  subject_id: number | null
+  name: string
+  color: string
+  chapters: QuizFlowChapter[]
+}
+
+export interface QuizPoolSettings {
+  range_mode: string
+  include_ai: boolean
+  kinds: string[]
+  quiz_scope: string
+  type_order: string
+  nesting: string
+  seed: number
+}
+
+export interface QuizFlowSettings {
+  auto_schedule: boolean
+  strict: boolean
+  wrong_first: boolean
+  batch_unit_ids: string[]
+  deferred_unit_ids: string[]
+  manual_ratings: Record<string, number>
+  stage: 'preview' | 'main' | 'remediation'
+}
+
+export interface QuizFlowSession {
+  round: { round_id: string; workspace: string; created_at: string; study_day: string }
+  last_seq: number
+  progress: QuizFlowProgress
+  question_palace_ids: Record<string, number>
+  kind_counts: { objective: number; subjective: number }
+  ai_question_count: number
+  settings: { quiz: QuizPoolSettings; flow: QuizFlowSettings }
+  map: { subjects: QuizFlowSubject[]; units: QuizFlowUnit[] }
+  questions: PalaceQuizQuestion[]
+}
+
+export type QuizFlowEventKind =
+  | 'answered'
+  | 'answer_undone'
+  | 'moved'
+  | 'excluded'
+  | 'restored'
+  | 'palaces_skipped'
+  | 'palaces_unskipped'
+  | 'cleared'
+
+export interface QuizFlowEvent {
+  event_id: string
+  kind: QuizFlowEventKind
+  question_id?: number
+  index?: number
+  state?: QuizRuntimeState
+  palace_ids?: number[]
+}
+
+export interface QuizFlowUnitRatingChange {
+  unit_id: string
+  title: string
+  rating: number
+  changed: boolean
+  due_date?: string
+}
+
+export interface QuizFlowEventsResponse {
+  applied: string[]
+  last_seq: number
+  progress: QuizFlowProgress
+  unit_ratings: QuizFlowUnitRatingChange[]
+}
+
+export interface QuizFlowHistoryItem {
+  round_id: string
+  created_at: string
+  settled_at: string | null
+  total: number
+  answered: number
+  wrong_question_ids: number[]
+}

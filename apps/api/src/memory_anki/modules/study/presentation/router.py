@@ -67,6 +67,25 @@ def api_quiz_flow_settings(
         raise HTTPException(status_code=409, detail=str(exc)) from exc
 
 
+@router.post("/quiz-flow/rounds/{round_id}/unit-rating")
+def api_quiz_flow_unit_rating(
+    round_id: str,
+    data: dict[str, Any] = Body(...),
+    session: Session = Depends(session_dep),
+) -> dict[str, Any]:
+    try:
+        return flow.rate_unit_manually(
+            session,
+            round_id=round_id,
+            unit_id=str(data.get("unit_id") or ""),
+            rating=int(data.get("rating") or 0),
+            now=_now(),
+        )
+    except ValueError as exc:
+        session.rollback()
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
 @router.post("/quiz-flow/rounds")
 def api_quiz_flow_new_round(
     data: dict[str, Any] = Body(default={}),

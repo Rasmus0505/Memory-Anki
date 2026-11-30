@@ -87,6 +87,16 @@ def main() -> int:
             qid = payload["progress"]["question_ids"][
                 payload["progress"]["current_index"]
             ]
+            # 迁移后第一次只翻页：旧版已写过排期的单元不能被重复评分
+            moved = flow.post_events(
+                session,
+                round_id=rid,
+                events_raw=[{"event_id": "t-0", "kind": "moved", "index": 1}],
+                device="test",
+                now=now,
+            )
+            if moved["unit_ratings"]:
+                failures.append(f"moving re-rated units: {moved['unit_ratings']}")
             event = {
                 "event_id": "t-1",
                 "kind": "answered",
