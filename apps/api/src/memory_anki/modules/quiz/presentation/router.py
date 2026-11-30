@@ -11,6 +11,7 @@ from memory_anki.modules.quiz.application.ai_remediation_cleanup import (
 )
 from memory_anki.modules.quiz.application.ai_remediation_generation import generate_remediation
 from memory_anki.modules.quiz.application.learning_loop import (
+    attach_probe_signals_to_serialized_questions,
     build_mastery_profile,
     record_attempt_event,
     review_and_store_question_quality,
@@ -111,7 +112,8 @@ def api_list_palace_quiz_questions_by_ids(
         raise HTTPException(status_code=400, detail="question_ids 必须是整数列表。") from None
     try:
         rows = list_question_rows_by_ids(s, question_ids=ids)
-        return {"items": serialize_question_rows(rows), "item_count": len(rows)}
+        serialized = attach_probe_signals_to_serialized_questions(s, serialize_question_rows(rows))
+        return {"items": serialized, "item_count": len(rows)}
     except Exception as exc:  # pragma: no cover - centralized HTTP mapping
         _raise_http_error(exc)
 
@@ -415,7 +417,18 @@ def api_transition_quiz_question(question_id: int, data: dict, s: Session = Depe
 
 @router.post("/palace-quiz-attempt-events")
 def api_record_quiz_attempt_event(data: dict, s: Session = Depends(session_dep)):
-    return {"item": record_attempt_event(s, data)}
+    item = record_attempt_event(s, data)
+    response: dict[str, object] = {"item": item}
+    if bool(data.get("update_question_stats")):
+        qid = item.get("question_id")
+        if isinstance(qid, int) and qid > 0:
+            rows = list_question_rows_by_ids(s, question_ids=[qid])
+            if rows:
+                serialized = attach_probe_signals_to_serialized_questions(
+                    s, serialize_question_rows(rows)
+                )
+                response["question"] = serialized[0]
+    return response
 
 
 @router.get("/palace-quiz-mastery")
@@ -467,7 +480,7 @@ def api_record_choice_attempt(
             if isinstance(raw_duration, int | float) and not isinstance(raw_duration, bool)
             else None
         )
-        return record_choice_attempt_command(
+        result = record_choice_attempt_command(
             s,
             question_id,
             selected,
@@ -475,6 +488,10 @@ def api_record_choice_attempt(
             uow=SqlAlchemyUnitOfWork(s),
             before_commit=mutation.save,
         )
+        question_payload = result.get("question") if isinstance(result, dict) else None
+        if isinstance(question_payload, dict):
+            attach_probe_signals_to_serialized_questions(s, [question_payload])
+        return result
     except Exception as exc:  # pragma: no cover - centralized HTTP mapping
         _raise_http_error(exc)
 

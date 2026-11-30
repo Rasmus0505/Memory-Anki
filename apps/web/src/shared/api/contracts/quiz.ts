@@ -48,6 +48,19 @@ export interface PalaceQuizSourceMeta {
   derived_from_question_id?: number | null
   trap_note?: string | null
   prompt_strategy?: string | null
+  condensed_style?: 'skeleton_trap' | 'exam_transfer' | 'exam_sim' | string | null
+  condensed_unit_id?: string | null
+  condensed_unit_title?: string | null
+  condensed_pack_id?: string | null
+  covered_nodes?: string[] | null
+}
+
+export interface PalaceQuizProbeSignal {
+  consecutive_correct: number
+  consecutive_fast_correct: number
+  last_duration_ms: number | null
+  last_is_correct: boolean | null
+  last_attempted_at: string | null
 }
 
 export interface PalaceQuizOcrSource {
@@ -159,6 +172,7 @@ export interface PalaceQuizQuestion extends PalaceQuizQuestionDraft {
   quality_review?: { passed?: boolean; issues?: string[]; reviewed_at?: string; reviewer?: string }
   generation_job_id?: string | null
   version_number?: number
+  probe_signal?: PalaceQuizProbeSignal | null
   created_at: string | null
   updated_at: string | null
 }

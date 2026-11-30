@@ -5,12 +5,19 @@ from typing import Any
 from memory_anki.core.time import utc_now_naive
 
 EXTERNAL_AI_REMEDIATION_SOURCE_KIND = "external_ai_remediation"
+REVIEW_CONDENSED_SOURCE_KIND = "review_condensed"
 
 
 def is_external_ai_remediation_source_meta(source_meta: Any) -> bool:
     if not isinstance(source_meta, dict):
         return False
     return str(source_meta.get("source_kind") or "").strip() == EXTERNAL_AI_REMEDIATION_SOURCE_KIND
+
+
+def is_review_condensed_source_meta(source_meta: Any) -> bool:
+    if not isinstance(source_meta, dict):
+        return False
+    return str(source_meta.get("source_kind") or "").strip() == REVIEW_CONDENSED_SOURCE_KIND
 
 
 def normalize_optional_int(raw_value: Any) -> int | None:
@@ -106,6 +113,11 @@ def normalize_source_meta(raw_source_meta: Any) -> dict[str, Any]:
         "derived_from_question_id": normalize_optional_int(source_meta.get("derived_from_question_id")),
         "trap_note": normalize_optional_string(source_meta.get("trap_note")),
         "prompt_strategy": normalize_optional_string(source_meta.get("prompt_strategy")),
+        "condensed_style": normalize_optional_string(source_meta.get("condensed_style")),
+        "condensed_unit_id": normalize_optional_string(source_meta.get("condensed_unit_id")),
+        "condensed_unit_title": normalize_optional_string(source_meta.get("condensed_unit_title")),
+        "condensed_pack_id": normalize_optional_string(source_meta.get("condensed_pack_id")),
+        "covered_nodes": normalize_non_empty_string_list(source_meta.get("covered_nodes")),
         **normalize_review_source_meta(source_meta),
     }
 
@@ -143,9 +155,11 @@ def finalize_generation_source_meta(
 
 __all__ = [
     "EXTERNAL_AI_REMEDIATION_SOURCE_KIND",
+    "REVIEW_CONDENSED_SOURCE_KIND",
     "build_generation_source_meta",
     "finalize_generation_source_meta",
     "is_external_ai_remediation_source_meta",
+    "is_review_condensed_source_meta",
     "normalize_non_empty_string_list",
     "normalize_optional_int",
     "normalize_optional_string",
