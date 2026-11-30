@@ -76,7 +76,7 @@ def test_job_runs_in_background_and_reports_outcome(
 
 
 def test_remediation_doc_versioning(db_session, round_id):
-    assert remediation_doc.read_doc(db_session, round_id) == {"version": 0, "doc": None}
+    assert remediation_doc.read_doc(db_session, round_id) == {"version": 0, "doc": None, "legacy": None}
     remediation_doc.write_doc(
         db_session, round_id, base_version=0, doc={"questions": {}, "passed_unit_ids": ["u1"]}
     )
