@@ -27,58 +27,31 @@ describe('ProfileFeedbackPage', () => {
     )
   }
 
-  it('puts preview and sound choices before all other concerns', () => {
+  it('keeps only the sound switch, plain-language previews and volume', () => {
     renderPage()
 
     expect(screen.getByRole('heading', { name: '反馈中心', level: 1 })).toBeTruthy()
-    expect(screen.getByText('先听一声')).toBeTruthy()
     expect(screen.getByRole('switch', { name: '声音反馈' })).toBeTruthy()
     expect(screen.getByRole('slider', { name: '全局音量' })).toBeTruthy()
-    expect(screen.getAllByRole('checkbox')).toHaveLength(3)
-    expect(screen.queryByText('反馈模式')).toBeNull()
-    expect(screen.queryByText('分类通道')).toBeNull()
-    expect(screen.queryByText('按场景微调')).toBeNull()
-  })
-
-  it('previews without changing the selected pool', () => {
-    renderPage()
-
-    fireEvent.click(screen.getByRole('button', { name: '试听答对' }))
-    fireEvent.click(screen.getAllByRole('button', { name: '试听这套' })[0]!)
-
-    expect(playEvent).toHaveBeenNthCalledWith(1, 'quiz_result_correct', {
-      audioScope: 'global',
-      voice: ['crystal', 'wood', 'celesta'],
-    })
-    expect(playEvent).toHaveBeenNthCalledWith(2, 'quiz_result_correct', {
-      audioScope: 'global',
-      voice: 'crystal',
-    })
-    expect(screen.getAllByRole('checkbox').every((item) => item.getAttribute('aria-checked') === 'true')).toBe(true)
-  })
-
-  it('supports one style or an equal-probability mixed pool', () => {
-    renderPage()
-
-    fireEvent.click(screen.getByRole('checkbox', { name: '选择禅境温木' }))
-    fireEvent.click(screen.getByRole('checkbox', { name: '选择灵音八音盒' }))
-    expect(screen.getByText('单一风格')).toBeTruthy()
-
-    fireEvent.click(screen.getByRole('checkbox', { name: '选择禅境温木' }))
-    expect(screen.getByText('2 种风格等概率混合')).toBeTruthy()
-
-    fireEvent.click(screen.getByRole('checkbox', { name: '选择灵音八音盒' }))
-    expect(screen.getByText('三种风格等概率混合')).toBeTruthy()
-  })
-
-  it('does not allow the last style to be removed', () => {
-    renderPage()
-
-    for (const label of ['选择禅境温木', '选择灵音八音盒']) {
-      fireEvent.click(screen.getByRole('checkbox', { name: label }))
+    for (const label of ['点一下', '翻页展开', '答对', '答错', '全部完成']) {
+      expect(screen.getByRole('button', { name: label })).toBeTruthy()
     }
-    const crystal = screen.getByRole('checkbox', { name: '选择晶莹微风' })
-    expect(crystal.hasAttribute('disabled')).toBe(true)
+    // 统一音效引擎后不再有音色池，也不暴露 L1–L4 内部分层
+    expect(screen.queryAllByRole('checkbox')).toHaveLength(0)
+    expect(screen.queryByText(/L[1-4] /)).toBeNull()
+  })
+
+  it('previews a sound without changing any setting', () => {
+    renderPage()
+    fireEvent.click(screen.getByRole('button', { name: '答错' }))
+    expect(playEvent).toHaveBeenCalledWith('quiz_result_incorrect', { audioScope: 'global' })
+    expect(screen.queryByText('正在保存…')).toBeNull()
+  })
+
+  it('disables previews while sound is off', () => {
+    renderPage()
+    fireEvent.click(screen.getByRole('switch', { name: '声音反馈' }))
+    expect((screen.getByRole('button', { name: '答对' }) as HTMLButtonElement).disabled).toBe(true)
   })
 
   it('autosaves the sound-only draft without a save button', async () => {

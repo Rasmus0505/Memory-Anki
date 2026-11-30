@@ -1,5 +1,5 @@
 import { playWebAudioLayeredPops } from '@/shared/feedback/mindmap-audio/webAudioFeedback'
-import type { LayeredPopOptions } from '@/shared/feedback/mindmap-audio/layeredPops'
+import type { LayeredPopOptions } from '@/shared/feedback/mindmap-audio/webAudioFeedback'
 import { defineCue } from '../core/director'
 
 declare module '../core/director' {

@@ -7,11 +7,9 @@ import {
   readReviewFeedbackSettings,
   type ReviewFeedbackSettings,
 } from '@/shared/feedback/reviewFeedbackSettings'
-import type { SoundVoiceId, SoundVoiceSelection } from './soundVoices'
 import {
   playWebAudioComboMilestone,
   playWebAudioFeedbackEvent,
-  tuneToneSpec,
 } from './webAudioFeedback'
 
 interface MindMapFeedbackAudioController {
@@ -22,7 +20,6 @@ interface MindMapFeedbackAudioController {
       origin?: MindMapFeedbackOrigin
       audioScope?: 'local' | 'global'
       volume?: number
-      voice?: SoundVoiceId | SoundVoiceSelection
     },
   ) => void
   playComboMilestone: (milestoneStep: number, options?: { volume?: number }) => void
@@ -47,7 +44,6 @@ export function useMindMapFeedbackAudio(
         origin?: MindMapFeedbackOrigin
         audioScope?: 'local' | 'global'
         volume?: number
-        voice?: SoundVoiceId | SoundVoiceSelection
       },
     ) => {
       const eventVolume = clampFeedbackVolume(options?.volume ?? feedbackVolume)
@@ -58,7 +54,6 @@ export function useMindMapFeedbackAudio(
         origin: options?.origin,
         audioScope: options?.audioScope,
         volume: eventVolume,
-        voice: options?.voice as SoundVoiceId | SoundVoiceSelection | undefined,
       })
     },
     [enabled, feedbackVolume],
@@ -76,8 +71,6 @@ export function useMindMapFeedbackAudio(
     [enabled, feedbackVolume],
   )
 
-  // Stable identity: callers put this controller in effect deps, and a fresh
-  // object each render re-runs those effects every render (update-depth loop).
   return React.useMemo(
     () => ({ playEvent, playComboMilestone }),
     [playEvent, playComboMilestone],
@@ -105,5 +98,3 @@ export function useMindMapFeedbackAudioFromSettings() {
     getReviewFeedbackEffectiveVolume(settings),
   )
 }
-
-export { tuneToneSpec }

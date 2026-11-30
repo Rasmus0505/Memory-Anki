@@ -2,16 +2,20 @@ import { describe, expect, it, vi, beforeEach } from 'vitest'
 import { act, render, renderHook, screen } from '@testing-library/react'
 import type { PalaceQuizQuestion } from '@/shared/api/contracts'
 import { buildWrongStones } from '../pwa-feed/pwaWrongStoneModel'
-import { chargeStepRate } from './clayAudio'
+import { chargeStepRate } from '../pwa-feed/pwaQuizJellyAudio'
 import { stoneCrackDurationMs, stoneHitCount } from './stoneTiming'
 import { useQuizFlowCharge } from './useQuizFlowCharge'
 import { StoneShatterHero } from './StoneShatterHero'
 import { WrongStoneTray } from './WrongStoneTray'
 
-vi.mock('../pwa-feed/pwaQuizJellyAudio', () => ({
-  playPwaChargeStep: vi.fn(),
-  playPwaChargeBurst: vi.fn(),
-}))
+vi.mock('../pwa-feed/pwaQuizJellyAudio', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../pwa-feed/pwaQuizJellyAudio')>()
+  return {
+    ...actual,
+    playPwaChargeStep: vi.fn(),
+    playPwaChargeBurst: vi.fn(),
+  }
+})
 
 function makeQuestion(id: number, sourceMeta?: Record<string, unknown>): PalaceQuizQuestion {
   return {

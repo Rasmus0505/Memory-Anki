@@ -3,13 +3,6 @@ import {
   hasLoadedClientPreferences,
   saveClientPreference,
 } from '@/shared/preferences/clientPreferences'
-import {
-  sanitizeSoundVoice,
-  sanitizeSoundVoiceSelection,
-  CONCRETE_SOUND_VOICES,
-  type SoundVoiceId,
-  type ConcreteSoundVoice,
-} from '@/shared/feedback/mindmap-audio/soundVoices'
 
 export type FeedbackPreset = 'focus' | 'balanced' | 'motivating'
 
@@ -102,11 +95,7 @@ export interface ReviewFeedbackSettings {
   schemaVersion: 5
   preset: FeedbackPreset
   soundEnabled: boolean
-  /** Legacy single-voice selector kept for older callers. */
-  soundVoice: SoundVoiceId
-  /** Canonical selected concrete voices; one voice is fixed, multiple are mixed equally. */
-  soundVoices: ConcreteSoundVoice[]
-  /** Paper/wood interface sounds outside review scenes; still gated by `soundEnabled`. */
+  /** Interface sounds outside review scenes; still gated by `soundEnabled`. */
   uiSoundEnabled: boolean
   volume: number
   animationEnabled: boolean
@@ -198,8 +187,6 @@ export const DEFAULT_REVIEW_FEEDBACK_SETTINGS: ReviewFeedbackSettings = {
   schemaVersion: 5,
   preset: 'balanced',
   soundEnabled: true,
-  soundVoice: 'mixed',
-  soundVoices: [...CONCRETE_SOUND_VOICES],
   uiSoundEnabled: true,
   volume: 1.15,
   animationEnabled: true,
@@ -383,19 +370,10 @@ export function sanitizeReviewFeedbackSettings(value: unknown): ReviewFeedbackSe
     ),
   }
 
-  const soundVoices = 'soundVoices' in raw
-    ? sanitizeSoundVoiceSelection(raw.soundVoices)
-    : sanitizeSoundVoiceSelection(raw.soundVoice)
-  const soundVoice = soundVoices.length === CONCRETE_SOUND_VOICES.length
-    ? 'mixed'
-    : soundVoices[0] ?? sanitizeSoundVoice(raw.soundVoice)
-
   return {
     schemaVersion: 5,
     preset,
     soundEnabled,
-    soundVoice,
-    soundVoices,
     uiSoundEnabled: sanitizeBoolean(raw.uiSoundEnabled, DEFAULT_REVIEW_FEEDBACK_SETTINGS.uiSoundEnabled),
     volume: sanitizeNumber(raw.volume, DEFAULT_REVIEW_FEEDBACK_SETTINGS.volume, 0, REVIEW_FEEDBACK_VOLUME_MAX),
     animationEnabled,
@@ -487,8 +465,6 @@ export function applyFeedbackPreset(
     ...settings,
     schemaVersion: 5,
     preset,
-    soundVoices: settings.soundVoices,
-    soundVoice: settings.soundVoice,
     // Deliberately does not touch learningSounds/milestoneEffects/
     // completionEffectsEnabled: those are user overrides, and writing them here
     // is what let a preset click silently re-enable a channel the user closed.
