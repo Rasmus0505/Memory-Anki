@@ -56,14 +56,14 @@ const UnitRow = memo(function UnitRow({
 }: { unit: QuizFlowUnit; selected: boolean; deferred: boolean; manual?: number; actions: RailActions }) {
   const rating = manual ?? unit.synced_rating ?? null
   return (
-    <div className="group/unit flex items-center gap-2 rounded-lg py-1 pl-7 pr-2 hover:bg-qf-glass-hover">
+    <div tabIndex={0} className="group/unit flex items-center gap-2 outline-none rounded-lg py-1 pl-7 pr-2 hover:bg-qf-glass-hover">
       <Check state={selected ? 'on' : 'off'} onToggle={() => actions.onToggleBatch([`u:${unit.unit_id}`], !selected)} label={`选择单元 ${unit.title}`} />
       <span className={cn('min-w-0 flex-1 truncate text-[12.5px]', deferred ? 'text-qf-faint line-through decoration-qf-faint/50' : 'text-qf-ink-soft')}>{unit.title}</span>
       {rating ? (
         <span className="rounded-full bg-qf-glass px-1.5 text-[10px] text-qf-amber" title="已写入排期">{RATING_LABEL[rating]}</span>
       ) : null}
-      <span className="group-hover/unit:hidden"><Meter done={unit.answered} total={unit.question_ids.length} wrong={unit.wrong} /></span>
-      <span className="hidden gap-1 group-hover/unit:flex">
+      <span className="group-hover/unit:hidden group-focus-within/unit:hidden"><Meter done={unit.answered} total={unit.question_ids.length} wrong={unit.wrong} /></span>
+      <span className="hidden gap-1 group-hover/unit:flex group-focus-within/unit:flex">
         <button type="button" onClick={() => actions.onMastered(unit)} className="rounded-md px-1.5 py-0.5 text-[11px] text-qf-ok hover:bg-qf-glass">标掌握</button>
         <button type="button" onClick={() => actions.onDefer(unit)} className="rounded-md px-1.5 py-0.5 text-[11px] text-qf-muted hover:bg-qf-glass">{deferred ? '取消后补' : '留后补'}</button>
       </span>
@@ -134,14 +134,14 @@ export const ChapterRail = memo(function ChapterRail({
                 const single = palace.units.length <= 1
                 return (
                   <div key={palace.palace_id} className={cn('rounded-xl', palace.palace_id === activePalaceId && 'bg-qf-glass')}>
-                    <div className="group/palace flex items-center gap-2 rounded-lg py-1 pl-4 pr-2 hover:bg-qf-glass-hover">
+                    <div tabIndex={0} className="group/palace flex items-center gap-2 outline-none rounded-lg py-1 pl-4 pr-2 hover:bg-qf-glass-hover">
                       <Check state={stateOf(pkeys)} onToggle={() => actions.onToggleBatch(pkeys, stateOf(pkeys) !== 'on')} label={`选择 ${palace.title}`} />
                       <button type="button" onClick={() => actions.onFocusPalace(palace)} className={cn('min-w-0 flex-1 truncate text-left text-[12.5px]', palace.skipped ? 'text-qf-faint line-through' : 'text-qf-ink-soft')}>
                         {palace.sprint ? <span className="mr-1 text-[10px] text-qf-sky">新</span> : null}
                         {single && palace.units[0] ? palace.units[0].title : palace.title}
                       </button>
-                      <span className="group-hover/palace:hidden"><Meter done={palace.answered} total={palace.question_ids.length} wrong={palace.wrong} /></span>
-                      <span className="hidden gap-1 group-hover/palace:flex">
+                      <span className="group-hover/palace:hidden group-focus-within/palace:hidden"><Meter done={palace.answered} total={palace.question_ids.length} wrong={palace.wrong} /></span>
+                      <span className="hidden gap-1 group-hover/palace:flex group-focus-within/palace:flex">
                         {single && palace.units[0] ? (
                           <button type="button" onClick={() => actions.onMastered(palace.units[0])} className="rounded-md px-1.5 py-0.5 text-[11px] text-qf-ok hover:bg-qf-glass">标掌握</button>
                         ) : null}

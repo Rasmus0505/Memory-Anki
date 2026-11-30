@@ -132,7 +132,7 @@ export function useRemediationController(store: QuizFlowStore, snapshot: QuizFlo
     void mutate((current) => ({ ...current, preexisting_roots: pre })).finally(() => setDocReady(true))
   }, [mutate, roots, roundId, snapshot.progress])
 
-  const activeJobs = jobs.filter((job) => job.status === 'queued' || job.status === 'running' || (job.status === 'succeeded' && !job.imported_at))
+  const activeJobs = jobs.filter((job) => job.level > 0).filter((job) => job.status === 'queued' || job.status === 'running' || (job.status === 'succeeded' && !job.imported_at))
 
   // 有任务在跑时每 2.5 秒看一眼，平时 20 秒。
   useEffect(() => {
@@ -186,7 +186,8 @@ export function useRemediationController(store: QuizFlowStore, snapshot: QuizFlo
   useEffect(() => {
     if (!session) return
     for (const job of jobs) {
-      if (job.status !== 'succeeded' || job.imported_at || !job.raw_text || importing.current.has(job.job_id)) continue
+      // 预习任务（第 0 级）由预习页自己导入。
+      if (job.level === 0 || job.status !== 'succeeded' || job.imported_at || !job.raw_text || importing.current.has(job.job_id)) continue
       importing.current.add(job.job_id)
       const main = job.source_question_ids.map(sourceQuestion).filter((q): q is PalaceQuizQuestion => q != null && q.id > 0)
       const result = importGenerated(job.raw_text, {

@@ -71,7 +71,7 @@ export function ChainList({
         const stem = questionOf(chain.rootId)?.stem ?? '读取题目…'
         const parked = chain.status === 'deferred' || chain.status === 'let_go' || chain.status === 'mastered'
         return (
-          <div key={chain.rootId} className="group flex items-center gap-3 rounded-xl border border-qf-border bg-qf-glass px-3 py-2 hover:bg-qf-glass-hover">
+          <div key={chain.rootId} tabIndex={0} className="group flex items-center gap-3 outline-none rounded-xl border border-qf-border bg-qf-glass px-3 py-2 hover:bg-qf-glass-hover">
             <div className="min-w-0 flex-1">
               <p className="truncate text-[13px] text-qf-ink">{stem.replace(/\s+/g, ' ')}</p>
               <p className="truncate text-[11px] text-qf-faint">{unitTitle(chain.unitId)}</p>
@@ -82,7 +82,7 @@ export function ChainList({
             <span className={cn('w-[72px] text-right text-[11px]', chain.status === 'cleared' || chain.status === 'mastered' ? 'text-qf-ok' : chain.status === 'failed' || chain.status === 'maxed' ? 'text-qf-bad' : 'text-qf-muted')}>
               {STATUS_TEXT[chain.status]}
             </span>
-            <span className="hidden gap-1 group-hover:flex">
+            <span className="hidden gap-1 group-hover:flex group-focus-within:flex">
               {parked ? (
                 <button type="button" onClick={() => onDispose(chain, 'open')} className="rounded-md px-1.5 py-0.5 text-[11px] text-qf-sky hover:bg-qf-glass">恢复</button>
               ) : (

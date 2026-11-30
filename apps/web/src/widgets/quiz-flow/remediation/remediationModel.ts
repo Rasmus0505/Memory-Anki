@@ -51,6 +51,15 @@ export interface RemediationDoc {
   preexisting_roots: number[]
   /** 手动攻坚包：复制过哪一批（只是记录，复制本身不改变任何进度） */
   manual_pack: { batch_number: number; root_ids: number[]; copied_at: string } | null
+  /** 预习：AI 按知识点出的基础题（不属于任何错题链） */
+  preview: { questions: Record<string, PreviewQuestion>; states: Record<string, QuizRuntimeState> }
+}
+
+export interface PreviewQuestion {
+  question: PalaceQuizQuestion
+  unitId: string
+  palaceId: number
+  jobId: string | null
 }
 
 export function emptyRemediationDoc(): RemediationDoc {
@@ -73,6 +82,7 @@ export function emptyRemediationDoc(): RemediationDoc {
     carried_roots: [],
     preexisting_roots: [],
     manual_pack: null,
+    preview: { questions: {}, states: {} },
   }
 }
 

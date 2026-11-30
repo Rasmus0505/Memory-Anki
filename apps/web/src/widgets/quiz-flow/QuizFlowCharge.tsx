@@ -10,7 +10,9 @@ export function QuizFlowCharge({
   questionIds,
   states,
   roundId,
+  size = 'roomy',
 }: {
+  size?: 'compact' | 'roomy'
   activeId: number | null
   activeState: QuizRuntimeState | undefined
   questionIds: readonly number[]
@@ -25,7 +27,7 @@ export function QuizFlowCharge({
   })
   return (
     <div className="px-1">
-      <PwaQuizChargeBar charge={charge.charge} burst={charge.burst} burstPhase={charge.burstPhase} size="roomy" />
+      <PwaQuizChargeBar charge={charge.charge} burst={charge.burst} burstPhase={charge.burstPhase} size={size} />
     </div>
   )
 }

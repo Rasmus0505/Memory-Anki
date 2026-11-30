@@ -1,0 +1,170 @@
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { ArrowLeft, ArrowRight, LoaderCircle, Sparkles } from 'lucide-react'
+import { QuizQuestionAnswerSurface } from '@/modules/quiz/public'
+import type { QuizFlowSession } from '@/modules/quiz-flow/public'
+import { useSavedQuizAiConfig } from '@/modules/settings/public'
+import type { PalaceQuizQuestion } from '@/shared/api/contracts'
+import { toast } from '@/shared/feedback/toast'
+import { cn } from '@/shared/lib/utils'
+import { EMPTY_PREVIEW_SESSION } from '@/widgets/freestyle-scope-quiz/remediation/previewModel'
+import { buildPreviewPackJobs } from '@/widgets/freestyle-scope-quiz/remediation/previewPrompts'
+import { parseExternalAiRemediationJson } from '@/widgets/freestyle-scope-quiz/remediation/remediationJsonParser'
+import type { UnitLiveSnapshot } from '@/widgets/freestyle-scope-quiz/remediation/unitStatusModel'
+import { bindingData, unitCards } from './remediationAdapters'
+import { createRemediationJobsApi, remediationJobActionApi } from './remediationApi'
+import type { RemediationController } from './useRemediationController'
+
+/**
+ * 预习：做真题前，先让 AI 按这几个单元的知识点出一组基础题过一遍。
+ * 出题走同一个后台任务（第 0 级），出好自动出现；做完给一张小结，一键进入真题。
+ */
+export function PreviewStage({
+  controller,
+  session,
+  onEnterMain,
+}: {
+  controller: RemediationController
+  session: QuizFlowSession
+  onEnterMain: () => void
+}) {
+  const { doc, jobs } = controller
+  const ai = useSavedQuizAiConfig(true)
+  const [cursor, setCursor] = useState(0)
+  const interactionRef = useRef<HTMLDivElement | null>(null)
+  const importing = useRef(new Set<string>())
+  const unitsWithQuestions = session.map.units.filter((unit) => unit.question_ids.length)
+  const [selected, setSelected] = useState<Set<string>>(() => new Set(unitsWithQuestions.filter((u) => u.answered === 0).slice(0, 6).map((u) => u.unit_id)))
+  const items = useMemo(() => Object.values(doc.preview.questions), [doc.preview.questions])
+  const previewJobs = jobs.filter((job) => job.level === 0)
+  const running = previewJobs.filter((job) => job.status === 'queued' || job.status === 'running' || (job.status === 'succeeded' && !job.imported_at))
+  const failed = previewJobs.filter((job) => job.status === 'failed')
+  const answered = items.filter((item) => doc.preview.states[item.question.id]?.resolved)
+  const wrong = answered.filter((item) => doc.preview.states[item.question.id]?.correct === false)
+  const done = items.length > 0 && answered.length === items.length
+  const current = items[Math.min(cursor, Math.max(0, items.length - 1))]
+
+  // 生成好的预习任务自动导入。
+  useEffect(() => {
+    for (const job of previewJobs) {
+      if (job.status !== 'succeeded' || job.imported_at || !job.raw_text || importing.current.has(job.job_id)) continue
+      importing.current.add(job.job_id)
+      let next = -1 - Object.keys(doc.preview.questions).length - Object.keys(doc.questions).length
+      const parsed = parseExternalAiRemediationJson(job.raw_text, {
+        roundNumber: 0,
+        promptStrategy: 'adaptive_tiered',
+        cards: unitCards(session),
+        bindingData: bindingData(session),
+        mainQuestions: [],
+        fallbackPalaceId: job.palace_id,
+        isPreview: true,
+        nextTempId: () => next--,
+      })
+      const added = parsed.items.map((item) => ({ question: item as PalaceQuizQuestion, unitId: item.remediationMeta.unitId, palaceId: item.remediationMeta.palaceId || job.palace_id || 0, jobId: job.job_id }))
+      void controller.mutate((d) => ({ ...d, preview: { ...d.preview, questions: { ...d.preview.questions, ...Object.fromEntries(added.map((a) => [a.question.id, a])) } } }))
+        .then(() => remediationJobActionApi(job.job_id, 'imported', { count: added.length, note: added.length ? `${added.length} 道预习题已就绪` : 'AI 没给出可用的预习题' }))
+        .then(() => controller.refreshJobs())
+      if (added.length) toast.success(`${added.length} 道预习题已就绪`)
+      else toast.error(parsed.errors[0]?.message ?? 'AI 没给出可用的预习题')
+    }
+  }, [controller, doc.preview.questions, doc.questions, previewJobs, session])
+
+  const generate = async () => {
+    const config = ai.config ?? await ai.reload()
+    if (!config) {
+      toast.info('还没配置出题用的 AI 模型', { action: { label: '去配置', onClick: () => window.location.assign('/profile/ai') } })
+      return
+    }
+    const titles = new Map<number, string>()
+    session.map.subjects.forEach((s) => s.chapters.forEach((c) => c.palaces.forEach((p) => titles.set(p.palace_id, p.title))))
+    const chosen = session.map.units.filter((unit) => selected.has(unit.unit_id))
+    const snapshots = chosen.map((unit) => ({ unitId: unit.unit_id, palaceId: unit.palace_id, title: unit.title, palaceTitle: titles.get(unit.palace_id) ?? '' }) as unknown as UnitLiveSnapshot)
+    const { jobs: planned } = await buildPreviewPackJobs({ selectedUnits: snapshots, cards: unitCards(session), bindingData: bindingData(session), previewSession: EMPTY_PREVIEW_SESSION })
+    if (!planned.length) return
+    await createRemediationJobsApi(session.round.round_id, planned.map((job) => ({
+      level: 0,
+      title: `预习 · ${titles.get(job.palaceId) ?? '宫殿'} · ${job.unitIds?.length ?? 0} 个单元`,
+      palace_id: job.palaceId,
+      unit_ids: [...(job.unitIds ?? [])],
+      source_question_ids: [],
+      prompt: job.prompt,
+    })), config.options, config.effort === 'default' ? undefined : config.effort)
+    await controller.refreshJobs()
+    toast.info(`已交给 AI 出预习题（${chosen.length} 个单元），出好会出现在这里`)
+  }
+
+  if (!items.length || (!done && !current)) {
+    return (
+      <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto">
+        <section className="rounded-2xl border border-qf-sky/40 bg-qf-sky/[0.07] px-4 py-3">
+          <p className="text-[15px] font-semibold">{running.length ? 'AI 正在出预习题' : failed.length ? '预习题没出成功' : '先预习，再做真题'}</p>
+          <p className="mt-0.5 text-[12.5px] text-qf-muted">
+            {running.length ? '不用等，可以先去做真题；出好会出现在这里。关掉页面也不会中断。'
+              : failed.length ? (failed[0].error ?? '可能是网络或模型配置问题。')
+                : '让 AI 按选中单元的知识点出一组基础题，做完再进真题会更顺。不影响复习排期。'}
+          </p>
+          <div className="mt-3 flex flex-wrap gap-2">
+            {running.length ? <LoaderCircle className="size-5 animate-spin text-qf-sky" /> : (
+              <button type="button" disabled={!selected.size} onClick={() => void generate()} className="flex items-center gap-1.5 rounded-xl bg-qf-amber px-4 py-2 text-sm font-semibold text-qf-ink-on-accent disabled:opacity-40">
+                <Sparkles className="size-4" /> {failed.length ? '重新出题' : `出预习题（${selected.size} 个单元）`}
+              </button>
+            )}
+            <button type="button" onClick={onEnterMain} className="rounded-xl px-3 py-2 text-sm text-qf-muted hover:bg-qf-glass-hover">直接做真题</button>
+          </div>
+        </section>
+        {!running.length ? (
+          <section className="space-y-1">
+            <h3 className="px-1 text-xs font-semibold text-qf-muted">预习哪些单元（默认是还没做过题的）</h3>
+            {unitsWithQuestions.map((unit) => (
+              <label key={unit.unit_id} className="flex items-center gap-2 rounded-xl px-3 py-2 hover:bg-qf-glass-hover">
+                <input type="checkbox" checked={selected.has(unit.unit_id)} onChange={(e) => setSelected((s) => { const n = new Set(s); if (e.target.checked) n.add(unit.unit_id); else n.delete(unit.unit_id); return n })} />
+                <span className="min-w-0 flex-1 truncate text-[13px]">{unit.title}</span>
+                <span className="text-[11px] text-qf-faint">{unit.answered}/{unit.question_ids.length}</span>
+              </label>
+            ))}
+          </section>
+        ) : null}
+      </div>
+    )
+  }
+
+  if (done && cursor >= items.length) {
+    return (
+      <section className="rounded-2xl border border-qf-ok/40 bg-qf-ok/[0.07] px-5 py-4">
+        <p className="text-base font-semibold">预习小结</p>
+        <p className="mt-1 text-sm text-qf-muted">{items.length} 题 · 错 {wrong.length} 题 · 覆盖 {new Set(items.map((i) => i.unitId)).size} 个单元</p>
+        <div className="mt-3 flex gap-2">
+          <button type="button" onClick={onEnterMain} className="rounded-xl bg-qf-amber px-4 py-2 text-sm font-semibold text-qf-ink-on-accent">进入真题</button>
+          <button type="button" onClick={() => setCursor(0)} className="rounded-xl px-3 py-2 text-sm text-qf-muted hover:bg-qf-glass-hover">回看</button>
+        </div>
+      </section>
+    )
+  }
+
+  const state = doc.preview.states[current.question.id]
+  return (
+    <div className="flex min-h-0 flex-1 flex-col gap-2">
+      <article className={cn('flex min-h-0 flex-1 flex-col rounded-[22px] border border-qf-sky/40 bg-[linear-gradient(180deg,var(--color-qf-surface-top),var(--color-qf-surface-bottom))]')}>
+        <header className="flex items-center gap-2 px-5 pt-4 text-xs text-qf-muted">
+          <span className="rounded-full bg-qf-sky/20 px-2 py-0.5 font-semibold text-qf-sky">预习</span>
+          <span className="tabular-nums">{cursor + 1} / {items.length}</span>
+          <span className="truncate text-qf-faint">{session.map.units.find((u) => u.unit_id === current.unitId)?.title}</span>
+        </header>
+        <div className="min-h-0 flex-1 overflow-y-auto px-5 pb-4 pt-3">
+          <QuizQuestionAnswerSurface
+            key={current.question.id}
+            question={current.question}
+            state={state}
+            interactionRef={interactionRef}
+            comboScopeKey="quiz-flow-preview"
+            hideModeToggle
+            onStateChange={(updater) => void controller.mutate((d) => ({ ...d, preview: { ...d.preview, states: { ...d.preview.states, [current.question.id]: updater(d.preview.states[current.question.id] ?? {}) } } }))}
+          />
+        </div>
+      </article>
+      <div className="flex justify-end gap-2">
+        <button type="button" disabled={cursor <= 0} onClick={() => setCursor((c) => c - 1)} className="flex items-center gap-1 rounded-xl border border-qf-border px-4 py-2 text-sm disabled:opacity-40"><ArrowLeft className="size-4" /> 上一题</button>
+        <button type="button" onClick={() => setCursor((c) => c + 1)} className="flex items-center gap-1 rounded-xl bg-qf-amber px-5 py-2 text-sm font-semibold text-qf-ink-on-accent">{cursor >= items.length - 1 ? '看小结' : '下一题'} <ArrowRight className="size-4" /></button>
+      </div>
+    </div>
+  )
+}

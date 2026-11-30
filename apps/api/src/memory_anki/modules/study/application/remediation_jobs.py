@@ -174,7 +174,9 @@ def create_jobs(
             job_id=f"rj-{uuid.uuid4().hex}",
             round_id=round_id,
             status="queued",
-            level=max(1, min(int(raw.get("level") or 1), 9)),
+            level=max(
+                0, min(int(raw.get("level") if raw.get("level") is not None else 1), 9)
+            ),  # 0 = 预习
             title=str(raw.get("title") or "")[:200],
             palace_id=int(raw["palace_id"]) if raw.get("palace_id") else None,
             unit_ids_json=json.dumps([str(u) for u in raw.get("unit_ids") or []]),
