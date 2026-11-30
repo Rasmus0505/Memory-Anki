@@ -1,4 +1,4 @@
-/* PWA vertical swipe quiz feed: dark neon jelly surface, snap card transitions, charge bar burst. */
+/* 刷题流：深色粘土舞台。表面是哑光彩泥（左上受光、右下压暗），按下会凹陷再果冻回弹。 */
 
 .qf-shell {
   position: relative;
@@ -23,8 +23,8 @@
   transform: translateX(-50%);
   border-radius: 9999px;
   background-color: var(--qf-accent, var(--color-qf-sky));
-  opacity: 0.16;
-  filter: blur(110px);
+  opacity: 0.07;
+  filter: blur(120px);
   pointer-events: none;
   transition: background-color 700ms ease;
 }
@@ -40,13 +40,17 @@
 }
 
 .qf-top-pill {
-  border: 1px solid var(--color-qf-border);
-  background-color: var(--color-qf-glass);
+  border: 0;
+  background-color: var(--color-qf-elevated);
   color: var(--color-qf-ink);
+  box-shadow: var(--shadow-qf-clay);
+  transition: transform 220ms var(--ease-spring), box-shadow 160ms ease;
 }
 
-.qf-top-pill:active {
-  background-color: var(--color-qf-glass-hover);
+.qf-top-pill:active:not(:disabled) {
+  transform: scaleX(1.03) scaleY(0.93);
+  box-shadow: var(--shadow-qf-clay-pressed);
+  transition-duration: 70ms;
 }
 
 .qf-icon-btn {
@@ -54,16 +58,18 @@
   align-items: center;
   justify-content: center;
   border-radius: 9999px;
-  border: 1px solid var(--color-qf-border);
-  background-color: var(--color-qf-glass);
+  border: 0;
+  background-color: var(--color-qf-elevated);
   color: var(--color-qf-muted);
-  transition: background-color 160ms ease, color 160ms ease, transform 160ms cubic-bezier(0.34, 1.56, 0.64, 1);
+  box-shadow: var(--shadow-qf-clay);
+  transition: color 160ms ease, box-shadow 160ms ease, transform 240ms var(--ease-spring);
 }
 
 .qf-icon-btn:active:not(:disabled) {
-  transform: scaleX(1.06) scaleY(0.92);
-  background-color: var(--color-qf-glass-hover);
+  transform: scaleX(1.1) scaleY(0.86);
+  box-shadow: var(--shadow-qf-clay-pressed);
   color: var(--color-qf-ink-strong);
+  transition-duration: 70ms;
 }
 
 .qf-icon-btn:disabled {
@@ -79,12 +85,10 @@
   width: 100%;
   min-height: 0;
   overflow: hidden;
-  border-radius: 22px;
-  background: linear-gradient(180deg, var(--color-qf-surface-top) 0%, var(--color-qf-surface-bottom) 100%);
-  border: 1px solid var(--color-qf-border);
-  box-shadow:
-    inset 0 1px 0 var(--color-qf-highlight),
-    0 24px 54px -22px var(--color-qf-shadow);
+  border-radius: 26px;
+  background: linear-gradient(165deg, var(--color-qf-surface-top) 0%, var(--color-qf-surface-bottom) 100%);
+  border: 0;
+  box-shadow: var(--shadow-qf-clay-raised);
 }
 
 /* Dedicated inner scroller inside rounded cards and bottom sheets (never overridden by card overflow:hidden). */
@@ -103,7 +107,7 @@
   pointer-events: none;
   background: radial-gradient(
     90% 100% at 50% 0%,
-    color-mix(in srgb, var(--qf-accent, var(--color-qf-sky)) 18%, transparent),
+    color-mix(in srgb, var(--qf-accent, var(--color-qf-sky)) 9%, transparent),
     transparent 74%
   );
   transition: background 420ms ease;
@@ -179,19 +183,23 @@
 }
 
 /* Jelly tactile option & CTA feedback inside the PWA dark quiz stage */
+/* 答对：果冻弹起——先压扁、再拉高、两次衰减回弹。 */
 @keyframes qf-jelly-correct {
-  0% { transform: scaleX(1) scaleY(1) translateY(0); }
-  32% { transform: scaleX(0.985) scaleY(1.05) translateY(-3px); }
-  66% { transform: scaleX(1.012) scaleY(0.98) translateY(0); }
-  100% { transform: scaleX(1) scaleY(1) translateY(0); }
+  0% { transform: scale(1, 1) translateY(0); }
+  14% { transform: scale(1.04, 0.92) translateY(1px); }
+  36% { transform: scale(0.97, 1.07) translateY(-4px); }
+  58% { transform: scale(1.015, 0.975) translateY(0); }
+  78% { transform: scale(0.995, 1.01); }
+  100% { transform: scale(1, 1) translateY(0); }
 }
 
+/* 答错：像软泥被按了一下，塌下去再慢慢鼓回来，不左右甩（不惩罚）。 */
 @keyframes qf-jelly-wrong {
-  0%, 100% { transform: translateX(0); }
-  20% { transform: translateX(-7px); }
-  42% { transform: translateX(6px); }
-  64% { transform: translateX(-4px); }
-  84% { transform: translateX(2px); }
+  0% { transform: scale(1, 1); }
+  22% { transform: scale(1.025, 0.93) translateY(2px); }
+  52% { transform: scale(0.992, 1.02); }
+  78% { transform: scale(1.004, 0.995); }
+  100% { transform: scale(1, 1); }
 }
 
 @keyframes qf-shimmer-sweep {
@@ -248,32 +256,36 @@
 
 /* Primary jelly CTA button inside card footer */
 .qf-cta {
-  border-radius: 16px;
+  border-radius: 18px;
   font-weight: 600;
-  background-color: var(--color-qf-ink-strong);
+  background-color: var(--color-qf-ink-soft);
   color: var(--color-qf-ink-on-accent);
   box-shadow:
-    inset 0 -3px 0 var(--color-qf-inset-dark),
-    0 10px 28px -12px color-mix(in srgb, var(--color-qf-ink-strong) 38%, transparent);
-  transition: transform 220ms cubic-bezier(0.34, 1.56, 0.64, 1), filter 160ms ease;
+    inset 2px 3px 0 var(--color-qf-sheen-strong),
+    inset -3px -5px 10px var(--color-qf-cta-shade),
+    0 10px 22px -10px var(--color-qf-shadow);
+  transition: transform 260ms var(--ease-spring), filter 160ms ease, box-shadow 160ms ease;
 }
 
 .qf-cta[data-tone='ok'] {
   background-color: var(--color-qf-ok);
   box-shadow:
-    inset 0 -3px 0 var(--color-qf-inset-dark),
-    0 10px 28px -10px color-mix(in srgb, var(--color-qf-ok) 55%, transparent);
+    inset 2px 3px 0 var(--color-qf-sheen),
+    inset -3px -5px 10px var(--color-qf-ok-shade),
+    0 10px 22px -10px color-mix(in srgb, var(--color-qf-ok) 45%, transparent);
 }
 
 .qf-cta[data-tone='bad'] {
   background-color: var(--color-qf-bad);
   box-shadow:
-    inset 0 -3px 0 var(--color-qf-inset-dark),
-    0 10px 28px -10px color-mix(in srgb, var(--color-qf-bad) 55%, transparent);
+    inset 2px 3px 0 var(--color-qf-sheen),
+    inset -3px -5px 10px var(--color-qf-bad-shade),
+    0 10px 22px -10px color-mix(in srgb, var(--color-qf-bad) 45%, transparent);
 }
 
-.qf-cta:active {
-  transform: scaleX(1.02) scaleY(0.95) translateY(2px);
+.qf-cta:active:not(:disabled) {
+  transform: scaleX(1.04) scaleY(0.9) translateY(2px);
+  box-shadow: var(--shadow-qf-clay-pressed);
   transition-duration: 70ms;
 }
 
@@ -317,8 +329,9 @@
 }
 
 .qf-action-tile {
-  border: 1px solid var(--color-qf-border);
-  background: var(--color-qf-glass);
+  border: 1px solid transparent;
+  background: var(--color-qf-elevated);
+  box-shadow: var(--shadow-qf-clay);
   transition: background-color 140ms ease, border-color 140ms ease, transform 140ms ease;
 }
 
@@ -339,17 +352,17 @@
   align-items: flex-start;
   gap: 0.65rem;
   width: 100%;
-  border-radius: 16px;
+  border-radius: 18px;
   border-width: 1px;
-  border-color: var(--color-qf-border);
-  background-color: var(--color-qf-glass);
+  border-color: transparent;
+  background-color: var(--color-qf-elevated);
   color: var(--color-qf-ink);
   padding: 0.875rem 0.95rem;
   font-size: 0.9375rem;
   line-height: 1.48;
-  box-shadow: inset 0 -2px 0 var(--color-qf-inset-dark);
+  box-shadow: var(--shadow-qf-clay);
   transition:
-    transform 240ms cubic-bezier(0.34, 1.56, 0.64, 1),
+    transform 300ms var(--ease-spring),
     background-color 180ms ease,
     border-color 180ms ease,
     box-shadow 220ms ease,
@@ -357,25 +370,28 @@
 }
 
 .qf-answer-theme [data-quiz-option-index]:active:not(:disabled) {
-  transform: scaleX(1.018) scaleY(0.955) translateY(2px);
-  border-color: var(--color-qf-border-strong);
-  background-color: var(--color-qf-glass-hover);
+  transform: scaleX(1.025) scaleY(0.93) translateY(2px);
+  box-shadow: var(--shadow-qf-clay-pressed);
   transition-duration: 70ms;
 }
 
 .qf-answer-theme [data-quiz-option-index].border-success\/30 {
-  border-color: color-mix(in srgb, var(--color-qf-ok) 65%, transparent);
-  background-color: color-mix(in srgb, var(--color-qf-ok) 12%, transparent);
+  border-color: transparent;
+  background-color: color-mix(in srgb, var(--color-qf-ok) 30%, var(--color-qf-elevated));
   color: var(--color-qf-ink-strong);
-  box-shadow: 0 0 24px -8px color-mix(in srgb, var(--color-qf-ok) 48%, transparent);
-  animation: qf-jelly-correct 450ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  box-shadow:
+    inset 2px 3px 0 color-mix(in srgb, var(--color-qf-ok) 40%, transparent),
+    inset -3px -5px 10px var(--color-qf-clay-dark),
+    0 8px 18px -8px color-mix(in srgb, var(--color-qf-ok) 40%, transparent);
+  animation: qf-jelly-correct 620ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 .qf-answer-theme [data-quiz-option-index].border-destructive\/30 {
-  border-color: color-mix(in srgb, var(--color-qf-bad) 65%, transparent);
-  background-color: color-mix(in srgb, var(--color-qf-bad) 13%, transparent);
+  border-color: transparent;
+  background-color: color-mix(in srgb, var(--color-qf-bad) 28%, var(--color-qf-elevated));
   color: var(--color-qf-ink-strong);
-  animation: qf-jelly-wrong 420ms ease-in-out both;
+  box-shadow: var(--shadow-qf-clay-pressed);
+  animation: qf-jelly-wrong 520ms ease-out both;
 }
 
 .qf-answer-theme [data-quiz-option-index]:disabled:not(.border-success\/30):not(.border-destructive\/30) {
@@ -383,9 +399,10 @@
 }
 
 .qf-answer-theme [data-quiz-question-interaction] > div:last-child {
-  border-radius: 16px;
-  border-color: var(--color-qf-border);
+  border-radius: 18px;
+  border-color: transparent;
   background-color: var(--color-qf-glass);
+  box-shadow: var(--shadow-qf-clay-pressed);
 }
 
 /* Charge bar & bottom sheet */
@@ -676,6 +693,259 @@
   );
 }
 
+/* ------------------------------------------------------------------ */
+/* 粘土进度条：凹槽 + 泥豆                                              */
+/* ------------------------------------------------------------------ */
+.qf-clay-groove {
+  background-color: transparent;
+}
+
+/* 每一格是一个按出来的小凹坑：先看见要填几颗，再看泥豆落进去 */
+.qf-clay-socket {
+  border-radius: 9999px;
+  background-color: color-mix(in srgb, var(--color-qf-bg) 62%, var(--color-qf-elevated));
+  box-shadow:
+    inset 1.5px 2px 4px var(--color-qf-clay-dark),
+    inset -1px -1px 0 var(--color-qf-clay-light);
+}
+
+.qf-clay-bean {
+  border-radius: 9999px;
+  background:
+    radial-gradient(120% 140% at 30% 20%, color-mix(in srgb, white 34%, var(--qf-bean)) 0%, var(--qf-bean) 48%, color-mix(in srgb, black 22%, var(--qf-bean)) 100%);
+  box-shadow:
+    inset 1px 1.5px 0 var(--color-qf-sheen),
+    inset -1px -2px 3px var(--color-qf-shade),
+    0 2px 3px -1px var(--color-qf-shade-deep);
+  transition: border-radius 260ms var(--ease-spring), background 300ms ease;
+}
+
+/* 答错占的那颗：陶红色 + 一个指印凹坑 */
+.qf-clay-bean-bad::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 46%;
+  max-width: 14px;
+  height: 52%;
+  transform: translate(-50%, -50%);
+  border-radius: 9999px;
+  background: color-mix(in srgb, black 18%, var(--qf-bean));
+  box-shadow: inset 1px 1px 2px var(--color-qf-shade-deep), inset -1px -1px 0 var(--color-qf-sheen-soft);
+}
+
+/* 泥豆落进凹槽：从上方掉下 → 压扁 → 拉高 → 定住 */
+@keyframes qf-clay-bean-drop {
+  0% { transform: translateY(-14px) scale(0.55, 1.35); opacity: 0; }
+  38% { transform: translateY(0) scale(1.28, 0.62); opacity: 1; }
+  60% { transform: translateY(-2px) scale(0.9, 1.14); }
+  80% { transform: translateY(0) scale(1.05, 0.95); }
+  100% { transform: translateY(0) scale(1, 1); }
+}
+
+.qf-clay-bean-drop {
+  animation: qf-clay-bean-drop 520ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+/* 满格：泥豆挤成一整条，再果冻晃两下 */
+.qf-clay-bar-merged .qf-clay-bean-merged {
+  border-radius: 3px;
+}
+
+.qf-clay-bar-merged > div:first-child .qf-clay-bean-merged {
+  border-radius: 9999px 3px 3px 9999px;
+}
+
+.qf-clay-bar-merged > div:nth-last-child(2) .qf-clay-bean-merged,
+.qf-clay-bar-merged > div:last-of-type .qf-clay-bean-merged {
+  border-radius: 3px 9999px 9999px 3px;
+}
+
+@keyframes qf-clay-bar-wobble {
+  0% { transform: scale(1, 1); }
+  18% { transform: scale(1.035, 0.7); }
+  40% { transform: scale(0.985, 1.22); }
+  62% { transform: scale(1.012, 0.9); }
+  82% { transform: scale(0.997, 1.04); }
+  100% { transform: scale(1, 1); }
+}
+
+.qf-clay-bar-merged {
+  animation: qf-clay-bar-wobble 640ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.qf-clay-crumb {
+  border-radius: 40% 60% 55% 45%;
+  box-shadow: inset 0.5px 1px 0 var(--color-qf-sheen), 0 1px 2px var(--color-qf-shade-deep);
+}
+
+.qf-clay-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  border-radius: 9999px;
+  background-color: color-mix(in srgb, var(--qf-chip-color, var(--color-qf-amber)) 24%, var(--color-qf-elevated));
+  color: color-mix(in srgb, var(--qf-chip-color, var(--color-qf-amber)) 70%, var(--color-qf-ink-strong));
+  box-shadow: var(--shadow-qf-clay);
+}
+
+.qf-clay-dot {
+  background: radial-gradient(circle at 32% 28%, color-mix(in srgb, white 35%, var(--color-qf-amber)), var(--color-qf-amber) 60%);
+  box-shadow: 0 1px 2px var(--color-qf-shade-deep);
+}
+
+/* ------------------------------------------------------------------ */
+/* 错题石块：裂纹描出、放大粉碎                                         */
+/* ------------------------------------------------------------------ */
+@keyframes qf-clay-crack-draw {
+  from { stroke-dasharray: 40; stroke-dashoffset: 40; }
+  to { stroke-dasharray: 40; stroke-dashoffset: 0; }
+}
+
+.qf-clay-crack-draw {
+  animation: qf-clay-crack-draw 160ms ease-out both;
+}
+
+@keyframes qf-hero-stone-in {
+  0% { transform: translateY(40px) scale(0.2, 0.2); opacity: 0; }
+  45% { transform: translateY(-6px) scale(1.18, 0.86); opacity: 1; }
+  70% { transform: translateY(0) scale(0.93, 1.08); }
+  100% { transform: translateY(0) scale(1, 1); }
+}
+
+.qf-hero-stone-in {
+  animation: qf-hero-stone-in 150ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+/* 每敲一下：被压扁 + 横向一颤 */
+@keyframes qf-hero-stone-hit {
+  0% { transform: translateX(0) scale(1, 1); }
+  20% { transform: translateX(-5px) scale(1.14, 0.84); }
+  45% { transform: translateX(4px) scale(0.94, 1.06); }
+  70% { transform: translateX(-2px) scale(1.03, 0.97); }
+  100% { transform: translateX(0) scale(1, 1); }
+}
+
+.qf-hero-stone-hit {
+  animation: qf-hero-stone-hit 140ms ease-out both;
+}
+
+/* 碎片：先向外上抛，再在“重力”下落下并淡出 */
+@keyframes qf-hero-shard {
+  0% {
+    transform: translate3d(-50%, -50%, 0) rotate(0deg) scale(1);
+    opacity: 1;
+  }
+  38% {
+    transform: translate3d(calc(-50% + var(--qf-hx) * 0.55), calc(-50% + var(--qf-hl)), 0) rotate(calc(var(--qf-hr) * 0.45)) scale(1);
+    opacity: 1;
+  }
+  100% {
+    transform: translate3d(calc(-50% + var(--qf-hx)), calc(-50% + var(--qf-hy)), 0) rotate(var(--qf-hr)) scale(0.7);
+    opacity: 0;
+  }
+}
+
+.qf-hero-shard {
+  box-shadow: inset 1px 1px 0 var(--color-qf-sheen-faint);
+  animation: qf-hero-shard 720ms cubic-bezier(0.2, 0.7, 0.4, 1) both;
+}
+
+@keyframes qf-hero-dust {
+  0% { transform: translate(-50%, -50%) scale(0.3); opacity: 0.95; }
+  100% { transform: translate(-50%, -50%) scale(1.7); opacity: 0; }
+}
+
+.qf-hero-dust {
+  filter: blur(6px);
+  animation: qf-hero-dust 620ms ease-out both;
+}
+
+@keyframes qf-hero-flash {
+  0% { transform: translate(-50%, -50%) scale(0.4); opacity: 0.85; }
+  100% { transform: translate(-50%, -50%) scale(1.6); opacity: 0; }
+}
+
+.qf-hero-flash {
+  background: radial-gradient(circle, var(--color-qf-hero-flash), transparent 65%);
+  animation: qf-hero-flash 300ms ease-out both;
+}
+
+@keyframes qf-hero-ghost {
+  0% { transform: scale(1); opacity: 0.8; }
+  100% { transform: scale(1.5); opacity: 0; }
+}
+
+.qf-hero-ghost {
+  animation: qf-hero-ghost 420ms ease-out both;
+}
+
+@keyframes qf-hero-stamp {
+  0% { transform: translateX(-50%) scale(0.4) rotate(-8deg); opacity: 0; }
+  40% { transform: translateX(-50%) scale(1.18, 0.86) rotate(2deg); opacity: 1; }
+  62% { transform: translateX(-50%) scale(0.94, 1.06) rotate(-1deg); }
+  82% { transform: translateX(-50%) scale(1) rotate(0deg); opacity: 1; }
+  100% { transform: translateX(-50%) translateY(-10px) scale(1); opacity: 0; }
+}
+
+.qf-hero-stamp {
+  animation: qf-hero-stamp 1150ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+/* 桌面错题石槽：石块排成一行，最多露 10 块 */
+.qf-stone-tray {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  min-height: 28px;
+  padding: 2px 8px 2px 6px;
+  border-radius: 9999px;
+  background-color: color-mix(in srgb, var(--color-qf-bg) 70%, var(--color-qf-elevated));
+  box-shadow:
+    inset 2px 3px 6px var(--color-qf-clay-dark),
+    inset -1px -1px 0 var(--color-qf-clay-light);
+}
+
+/* ------------------------------------------------------------------ */
+/* 电脑端刷题流：同一套深色粘土                                           */
+/* ------------------------------------------------------------------ */
+.qf-clay-desk {
+  background-color: var(--color-qf-bg);
+  color: var(--color-qf-ink);
+  --color-popover: var(--color-qf-sheet);
+  --color-popover-foreground: var(--color-qf-ink);
+  --color-accent: var(--color-qf-glass-hover);
+  --color-accent-foreground: var(--color-qf-ink-strong);
+  --color-primary: var(--color-qf-ok);
+  --color-primary-strong: color-mix(in srgb, black 20%, var(--color-qf-ok));
+  --color-primary-soft: color-mix(in srgb, var(--color-qf-ok) 16%, transparent);
+  --color-ring: var(--color-qf-amber);
+}
+
+.qf-clay-desk .ma-pressable {
+  border-color: transparent;
+  box-shadow: var(--shadow-qf-clay);
+  transition: transform 260ms var(--ease-spring), box-shadow 160ms ease, background-color 160ms ease, color 160ms ease;
+}
+
+.qf-clay-desk .ma-pressable:hover:not(:disabled) {
+  transform: translateY(-1px);
+  box-shadow: var(--shadow-qf-clay-raised);
+}
+
+.qf-clay-desk .ma-pressable:active:not(:disabled) {
+  transform: scaleX(1.05) scaleY(0.9) translateY(1px);
+  box-shadow: var(--shadow-qf-clay-pressed);
+  transition-duration: 70ms;
+}
+
+.qf-clay-desk .qf-clay-panel {
+  border-radius: 22px;
+  background: linear-gradient(165deg, var(--color-qf-surface-top) 0%, var(--color-qf-surface-bottom) 100%);
+  box-shadow: var(--shadow-qf-clay-raised);
+}
+
 @media (prefers-reduced-motion: reduce) {
   .qf-anim-next,
   .qf-anim-prev,
@@ -692,6 +962,11 @@
   .qf-stone-harden-shake,
   .qf-stone-crack-tremor,
   .qf-stone-crack-tremor-heavy,
+  .qf-clay-bean-drop,
+  .qf-clay-bar-merged,
+  .qf-clay-crack-draw,
+  .qf-hero-stone-in,
+  .qf-hero-stone-hit,
   .qf-answer-theme [data-quiz-option-index].border-success\/30,
   .qf-answer-theme [data-quiz-option-index].border-destructive\/30 {
     animation: none !important;
@@ -700,8 +975,19 @@
   .qf-spark,
   .qf-stone-grit,
   .qf-stone-shard,
-  .qf-stone-dust {
+  .qf-stone-dust,
+  .qf-hero-shard,
+  .qf-hero-dust,
+  .qf-hero-flash,
+  .qf-hero-ghost {
     display: none !important;
+  }
+
+  .qf-hero-stamp {
+    animation-duration: 1ms !important;
+    animation-delay: 0ms !important;
+    opacity: 1 !important;
+    transform: translateX(-50%) !important;
   }
 
   .qf-cta:active,

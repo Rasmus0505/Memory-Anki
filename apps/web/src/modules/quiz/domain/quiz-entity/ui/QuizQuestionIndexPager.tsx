@@ -162,13 +162,13 @@ export function QuizQuestionIndexPager({
             type="button"
             size="sm"
             variant="outline"
-            className="shrink-0"
+            className="size-8 shrink-0 px-0"
             aria-label="上一页"
+            title="上一页题号"
             disabled={page <= 0}
             onClick={() => setPage((value) => Math.max(0, value - 1))}
           >
             <ChevronLeft className="size-4" />
-            <span className="hidden min-[420px]:inline">上一页</span>
           </Button>
         ) : null}
         <span className="min-w-0 flex-1 truncate text-center text-xs tabular-nums text-muted-foreground">
@@ -179,12 +179,12 @@ export function QuizQuestionIndexPager({
             type="button"
             size="sm"
             variant="outline"
-            className="shrink-0"
+            className="size-8 shrink-0 px-0"
             aria-label="下一页"
+            title="下一页题号"
             disabled={page >= pageCount - 1}
             onClick={() => setPage((value) => Math.min(pageCount - 1, value + 1))}
           >
-            <span className="hidden min-[420px]:inline">下一页</span>
             <ChevronRight className="size-4" />
           </Button>
         ) : null}

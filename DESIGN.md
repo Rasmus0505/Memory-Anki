@@ -186,6 +186,20 @@ components:
 | `--color-stage-ink` | `#f1efe9` | 舞台米白字 |
 | `--color-stage-glow` | `#e2b05a` | 灯色强调与主按钮 |
 
+### Quiz Flow — 深色粘土（刷题流专用，不跟随主题）
+
+刷题流（电脑窗口与手机牌堆）是唯一允许“粘土果冻”手感的场景，token 前缀 `--color-qf-*`：
+
+| Token | 值 | 用途 |
+|---|---|---|
+| `--color-qf-bg` | `#16120e` | 暖棕夜桌 |
+| `--color-qf-elevated` | `#2c261f` | 彩泥表面 |
+| `--color-qf-ok` / `bad` / `amber` / `sky` | `#92cf8c` / `#ec8a6c` / `#f2b95c` / `#7cc4b8` | 抹茶泥 / 陶红 / 灯黄 / 青泥 |
+| `--shadow-qf-clay(-raised/-pressed)` | 左上内高光 + 右下内暗 + 软投影 | 泥块体积；按下换成内凹 |
+| `--color-qf-stone-r1/r2/r3-*` | 陶土 / 烧砖 / 玄武岩 | 错题石块硬度 |
+
+规则：哑光不发光；按下凹陷再回弹；答错不甩不震。进度条与错题粉碎的行为见学习资料目录 `docs/刷题流粘土反馈.md`。
+
 评分四色：`rate-again` 朱砂、`rate-hard` 赭黄、`rate-good` 苔绿、`rate-easy` 靛蓝；浅深两套同义。  
 学科色 `subject-1…6`：靛、青、苔、梅、锈、赭，低饱和，可并排出现。
 
