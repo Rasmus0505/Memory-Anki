@@ -19,7 +19,7 @@
 2. 备份当前库 → before-core-rollback-<时间>.db
 3. 数据库降回旧版结构（0089）：新核心表删掉；旧表一直有镜像（排期 + 评分记录），
    **切换之后学的东西都还在**，旧版直接接着用
-4. 主仓库撤销那个合并提交（git revert，不改写历史）；重新打包前端
+4. 主仓库在切换前的那个版本上开新分支并切过去（main 原样保留）；重新打包前端
 
 演练数据库那一半（不碰 git、不碰真实数据）::
 
@@ -227,8 +227,12 @@ def cmd_rollback(args: argparse.Namespace) -> None:
     downgrade(repo / "apps" / "api", home)
     if git(repo, "status", "--porcelain"):
         fail("主仓库有未提交的改动，先提交或收起（数据库已回到旧结构，代码还没撤）")
-    git(repo, "revert", "-m", "1", "--no-edit", state["merge_commit"])
-    say(f"✓ main 已撤销合并 {state['merge_commit'][:8]}")
+    # 不用 git revert：切换之后 main 上又有删旧代码等提交，撤合并会冲突。
+    # 改为在切换前的那个版本上开一个新分支并切过去；main 的历史原样保留，以后还能切回来。
+    branch = f"pre-core-{datetime.now():%Y%m%d-%H%M%S}"
+    git(repo, "switch", "-c", branch, state["main_before"])
+    state["rollback_branch"] = branch
+    say(f"✓ 代码已切回切换前的版本（新分支 {branch}，main 未改动）")
     if not args.skip_build:
         build_web(repo)
     state["status"] = "rolled_back"
