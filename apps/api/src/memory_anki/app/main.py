@@ -11,6 +11,7 @@ from starlette.datastructures import MutableHeaders
 from starlette.exceptions import HTTPException as StarletteHTTPException
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
+from memory_anki.app.compression import CompressionMiddleware
 from memory_anki.app.error_handlers import install_error_handlers
 from memory_anki.app.startup_runtime import (
     STARTUP_MODE_SERVE,
@@ -219,6 +220,8 @@ app.add_middleware(ApiTokenAuthMiddleware, token=MEMORY_ANKI_API_TOKEN)
 app.add_middleware(RequestLoggingMiddleware)
 install_web_cache_headers(app)
 install_dashboard_invalidation(app)
+# 最外层：压缩前端文件与 JSON（实时推送 text/event-stream 不压，见 compression.py）
+app.add_middleware(CompressionMiddleware)
 
 ensure_runtime_dirs()
 app.mount("/api/attachments", StaticFiles(directory=str(ATTACHMENTS_DIR)), name="attachments")

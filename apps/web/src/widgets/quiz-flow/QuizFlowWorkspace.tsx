@@ -1,7 +1,8 @@
-import { useSyncExternalStore } from 'react'
+import { lazy, Suspense, useSyncExternalStore } from 'react'
 import { LoaderCircle } from 'lucide-react'
 import { QuizFlowDesktop } from './QuizFlowDesktop'
-import { QuizFlowPhone } from './QuizFlowPhone'
+// 手机布局带着上下滑舞台（约 370KB），电脑上用不到：按需加载
+const QuizFlowPhone = lazy(() => import('./QuizFlowPhone').then((m) => ({ default: m.QuizFlowPhone })))
 import { QuizFlowOverlays } from './QuizFlowPieces'
 import { useQuizFlowWorkspace } from './useQuizFlowWorkspace'
 
@@ -35,7 +36,13 @@ export function QuizFlowWorkspace() {
   }
   return (
     <>
-      {phone ? <QuizFlowPhone vm={vm} /> : <QuizFlowDesktop vm={vm} />}
+      {phone ? (
+        <Suspense fallback={<div className="flex h-full items-center justify-center bg-qf-bg text-qf-muted"><LoaderCircle className="size-5 animate-spin" /></div>}>
+          <QuizFlowPhone vm={vm} />
+        </Suspense>
+      ) : (
+        <QuizFlowDesktop vm={vm} />
+      )}
       <QuizFlowOverlays vm={vm} />
     </>
   )
