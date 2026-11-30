@@ -60,12 +60,13 @@ export const EXACT_ROUTES: ExactRouteEntry[] = [
   { path: '/exam', nav: 'progress', history: 'dashboard', historyKey: 'exam:war-room', commandLabel: '考试作战室' },
   { path: '/freestyle', nav: 'freestyle', history: 'freestyle', historyKey: 'freestyle' },
   // 试用期对照：旧版随心，切换完成后删除
-  { path: '/freestyle-legacy', nav: 'freestyle', history: 'freestyle', historyKey: 'freestyle:legacy' },
   { path: '/freestyle/quiz', nav: 'freestyle-quiz', history: 'freestyle', historyKey: 'freestyle:quiz', commandLabel: '刷题流' },
   // 试用期对照：旧版刷题流，切换完成后删除
-  { path: '/freestyle/quiz-legacy', nav: 'freestyle-quiz', history: 'freestyle', historyKey: 'freestyle:quiz-legacy' },
   // Retired 随心 2 bookmark: redirects to /freestyle, so it resolves to the same section.
   { path: '/freestyle-2', nav: 'freestyle', history: 'freestyle', historyKey: 'freestyle' },
+  // 旧随心 / 旧刷题书签（2026-11-30 下线）：分别跳到新随心、新刷题流
+  { path: '/freestyle-legacy', nav: 'freestyle', history: 'freestyle', historyKey: 'freestyle' },
+  { path: '/freestyle/quiz-legacy', nav: 'freestyle-quiz', history: 'freestyle', historyKey: 'freestyle:quiz' },
   { path: '/palaces', nav: 'palaces', history: 'palaces', historyKey: 'palace:shelf' },
   { path: '/palaces/list', nav: 'palaces', history: 'palaces', historyKey: 'palace:list', commandLabel: '宫殿列表' },
   { path: '/palaces/new', nav: 'knowledge', history: 'palaces', historyKey: 'palace:new' },

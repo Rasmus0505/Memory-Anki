@@ -12,31 +12,6 @@ from pathlib import Path
 REPO_ROOT = Path(__file__).resolve().parents[1]
 WEB_SRC = REPO_ROOT / "apps" / "web" / "src"
 
-# The immersive page and unit card were split into cohesive files; source-level
-# guards read the whole composition so moving code between them stays legal.
-FREESTYLE_UI: Path | None = None
-FREESTYLE_PAGE_COMPOSITION = (
-    "ImmersiveFreestylePage.tsx",
-    "hooks/useFreestyleFeedNavigation.ts",
-    "hooks/useFreestyleLiveSync.ts",
-    "components/FreestyleHudChrome.tsx",
-)
-FREESTYLE_UNIT_CARD_COMPOSITION = (
-    "components/FreestyleUnitReviewCardView.tsx",
-    "components/FreestyleUnitReviewChrome.tsx",
-    "model/freestyleUnitReviewSession.ts",
-)
-
-
-def read_freestyle_composition(parts: tuple[str, ...]) -> str:
-    # Resolved per call so tests that monkeypatch WEB_SRC see their fixture tree.
-    root = FREESTYLE_UI or WEB_SRC / "modules" / "practice" / "ui" / "freestyle"
-    sources = []
-    for rel in parts:
-        path = root / rel
-        if path.exists():
-            sources.append(path.read_text(encoding="utf-8", errors="ignore"))
-    return "\n".join(sources)
 WEB_ROOT = REPO_ROOT / "apps" / "web"
 API_SRC = REPO_ROOT / "apps" / "api" / "src" / "memory_anki"
 ALEMBIC_VERSIONS = REPO_ROOT / "apps" / "api" / "alembic" / "versions"
@@ -219,30 +194,24 @@ BASELINE_OVERSIZED_FILES = {
     # `check_oversized_baseline_is_current`.
     "apps/web/src/shared/ui/mindmap-canvas/layout.ts",
     "apps/web/src/shared/ui/mindmap-canvas/useMindMapCanvasState.ts",
-    "apps/web/src/modules/practice/ui/freestyle/ImmersiveFreestylePage.tsx",
     # Freestyle round-plan migration and stable rating diagnostics are being
     # extracted from these established integration hosts incrementally.
     "apps/web/src/modules/practice/domain/queueState.ts",
-    "apps/web/src/modules/practice/ui/freestyle/components/FreestyleUnitReviewCardView.tsx",
-    "apps/web/src/modules/practice/ui/freestyle/hooks/useImmersiveQueue.ts",
     "apps/web/src/widgets/palace-memory-lookup/PalaceMemoryLookupDialog.tsx",
     "apps/web/src/modules/memory/domain/review-entity/model/review-flow-tree.ts",
     # Pre-existing oversized integration harness; split tracked separately from feature work.
     "apps/web/src/modules/content/ui/mindmap-editor/MindMapCanvas.integration.test.tsx",
     # Pre-existing oversized hosts/harnesses (not introduced by english-lookup work).
     "apps/web/src/shared/ui/mindmap-canvas/useMindMapViewport.ts",
-    "apps/web/src/modules/practice/ui/freestyle/components/FreestyleUnitReviewCardView.test.tsx",
     # Round-plan/rating work grew these two past the limit in one catch-all
     # commit. Split tracked as the next freestyle refactor: progress model vs
     # summary, rating types/helpers vs store. FreestyleRoundSheet.tsx was removed
     # when the round sheet gave way to the config dialog, so it is no longer
     # exempt (its baseline entry and source guards went with it).
-    "apps/web/src/modules/practice/ui/freestyle/model/freestyleProgressSegments.ts",
     "apps/web/src/modules/practice/ui/freestyle/model/ratingSaveStore.ts",
     # Existing shared UI/test harnesses; split tracked separately from this
     # architecture review so the quality gate remains focused on new violations.
     "apps/web/src/shared/components/ui/dialog.tsx",
-    "apps/web/src/modules/practice/ui/freestyle/model/freestyleProgressSegments.test.ts",
     "apps/api/src/memory_anki/modules/memory/application/unit_review_service.py",
     # Shared answering dialog; extract the shared question meta row next.
     "apps/web/src/widgets/freestyle-scope-quiz/FreestyleScopeQuizDialog.tsx",
@@ -1374,13 +1343,6 @@ def check_live_study_presence(errors: list[str]) -> None:
     if "LiveStudyPresenceProvider" not in providers_source:
         errors.append("apps/web/src/app/providers/AppProviders.tsx: LiveStudyPresenceProvider must wrap the app.")
 
-    freestyle_page = web_src / "modules" / "practice" / "ui" / "freestyle" / "ImmersiveFreestylePage.tsx"
-    freestyle_source = read_freestyle_composition(FREESTYLE_PAGE_COMPOSITION) if freestyle_page.exists() else ""
-    if "useFreestyleLiveMirror" not in freestyle_source:
-        errors.append(
-            "apps/web/src/modules/practice/ui/freestyle/ImmersiveFreestylePage.tsx: useFreestyleLiveMirror is a permanent wiring."
-        )
-
     # Flip progress is a device-local card-visit state. Persisting it (the retired
     # per-card reveal-map cache) made a later visit reopen already flipped.
     freestyle_dir = web_src / "modules" / "practice" / "ui" / "freestyle"
@@ -1419,24 +1381,6 @@ def check_live_study_presence(errors: list[str]) -> None:
     if "hello" not in provider_source:
         errors.append(
             "apps/web/src/modules/session/ui/live-presence/LiveStudyPresenceProvider.tsx: hello hydration is required so PWA/desktop can publish without SSE."
-        )
-
-    mirror = web_src / "modules" / "practice" / "ui" / "freestyle" / "hooks" / "useFreestyleLiveMirror.ts"
-    mirror_source = mirror.read_text(encoding="utf-8", errors="ignore") if mirror.exists() else ""
-    if "requestRoundSync" not in mirror_source:
-        errors.append(
-            "apps/web/src/modules/practice/ui/freestyle/hooks/useFreestyleLiveMirror.ts: round refresh is required without mirroring the remote card."
-        )
-    if "applyRating" not in mirror_source:
-        errors.append(
-            "apps/web/src/modules/practice/ui/freestyle/hooks/useFreestyleLiveMirror.ts: rating mirror apply is required so PWA/desktop do not double-rate."
-        )
-
-    live_view = web_src / "modules" / "practice" / "ui" / "freestyle" / "model" / "freestyleLiveView.ts"
-    live_view_source = live_view.read_text(encoding="utf-8", errors="ignore") if live_view.exists() else ""
-    if "selectedRating" not in live_view_source or "settled" not in live_view_source:
-        errors.append(
-            "apps/web/src/modules/practice/ui/freestyle/model/freestyleLiveView.ts: live view must encode rating selectedRating and settled."
         )
 
     for relative, label in (
@@ -1744,7 +1688,6 @@ def check_ai_runtime_port_boundaries(errors: list[str]) -> None:
                 break
 
 
-
 def check_ai_credential_tombstones(errors: list[str]) -> None:
     legacy_consumers = (
         API_SRC / "modules" / "english" / "infrastructure" / "dashscope_gateway.py",
@@ -1869,7 +1812,6 @@ def check_review_scheduler_boundary(errors: list[str]) -> None:
                     "production scheduler and has nothing left to compare against."
                 )
                 break
-
 
 
 def check_exam_horizon_boundary(errors: list[str]) -> None:
@@ -2098,472 +2040,6 @@ def check_round_plan_mutation_boundary(errors: list[str]) -> None:
             errors.append(
                 f"{path.relative_to(REPO_ROOT).as_posix()}: round-plan keys must be "
                 "changed through practice.domain.round_commands, not assigned in place."
-            )
-
-
-def check_freestyle_queue_facade_surface(errors: list[str]) -> None:
-    """Immersive queue must compose public facades; branch split stays freestyle-owned."""
-    queue_service = (
-        API_SRC / "modules" / "practice" / "application" / "queue_service.py"
-    )
-    if not queue_service.exists():
-        errors.append(
-            f"{queue_service.relative_to(REPO_ROOT).as_posix()}: practice immersive "
-            "queue service is required."
-        )
-        return
-    source = queue_service.read_text(encoding="utf-8", errors="ignore")
-    for required in (
-        "memory_anki.modules.content.",
-        "memory_anki.modules.memory.",
-        "memory_anki.modules.quiz.",
-        "build_freestyle_queue",
-        "merge_content_streams",
-        "training_mode",
-        "streams",
-        "list_active_palace_ids_by_subject_ids",
-        "subject_ids",
-    ):
-        if required not in source:
-            errors.append(
-                f"{queue_service.relative_to(REPO_ROOT).as_posix()}: must compose "
-                f"public facades via `{required}`."
-            )
-    if "list_trusted_due_units_for_queue" not in source:
-        errors.append(
-            f"{queue_service.relative_to(REPO_ROOT).as_posix()}: must read active due "
-            "units via `list_trusted_due_units_for_queue` without parsing editor_doc."
-        )
-    if "tail_pending" not in source or "take_study_window" not in source:
-        errors.append(
-            f"{queue_service.relative_to(REPO_ROOT).as_posix()}: cold-start "
-            "`study_window` must set `tail_pending` via `take_study_window`."
-        )
-    # Prefer public/.api surfaces over private application layers.
-    if not (
-        "memory_anki.modules.content.api" in source
-        or "memory_anki.modules.content.public" in source
-    ):
-        errors.append(
-            f"{queue_service.relative_to(REPO_ROOT).as_posix()}: must compose "
-            "content via public or api surface."
-        )
-    if not (
-        "memory_anki.modules.memory.api" in source
-        or "memory_anki.modules.memory.public" in source
-    ):
-        errors.append(
-            f"{queue_service.relative_to(REPO_ROOT).as_posix()}: must compose "
-            "memory via public or api surface."
-        )
-    if not (
-        "memory_anki.modules.quiz.api" in source
-        or "memory_anki.modules.quiz.public" in source
-    ):
-        errors.append(
-            f"{queue_service.relative_to(REPO_ROOT).as_posix()}: must compose "
-            "quiz via public or api surface."
-        )
-    for forbidden in (
-        "memory_anki.modules.memory.application",
-        "memory_anki.modules.content.application",
-        "memory_anki.modules.quiz.application",
-    ):
-        if forbidden in source:
-            errors.append(
-                f"{queue_service.relative_to(REPO_ROOT).as_posix()}: must not import "
-                f"private `{forbidden}` modules."
-            )
-    stream_mixer = API_SRC / "modules" / "practice" / "domain" / "stream_mixer.py"
-    if not stream_mixer.exists():
-        errors.append(
-            f"{stream_mixer.relative_to(REPO_ROOT).as_posix()}: three-stream queue mixer is required."
-        )
-    else:
-        stream_mixer_source = stream_mixer.read_text(encoding="utf-8", errors="ignore")
-        if "def merge_content_streams" not in stream_mixer_source:
-            errors.append(
-                f"{stream_mixer.relative_to(REPO_ROOT).as_posix()}: must keep the three-stream merger."
-            )
-    freestyle_contract = WEB_SRC / "shared" / "api" / "contracts" / "freestyle.ts"
-    if not freestyle_contract.exists():
-        errors.append(
-            f"{freestyle_contract.relative_to(REPO_ROOT).as_posix()}: freestyle training contract is required."
-        )
-    else:
-        contract_source = freestyle_contract.read_text(encoding="utf-8", errors="ignore")
-        # Round/card payloads were split out to keep the config contract scannable;
-        # the guard reads the whole surface, like the freestyle page composition.
-        freestyle_cards = freestyle_contract.with_name("freestyle-cards.ts")
-        if freestyle_cards.exists():
-            contract_source += freestyle_cards.read_text(encoding="utf-8", errors="ignore")
-        for marker in (
-            "FreestyleTrainingMode",
-            "FreestyleTrainingStreams",
-            "FreestyleTrainingMix",
-            "subject_ids",
-            "study_window",
-            "tail_pending",
-        ):
-            if marker not in contract_source:
-                errors.append(
-                    f"{freestyle_contract.relative_to(REPO_ROOT).as_posix()}: must define `{marker}`."
-                )
-    public_ts = WEB_SRC / "modules" / "practice" / "public.ts"
-    if public_ts.exists():
-        public_source = public_ts.read_text(encoding="utf-8", errors="ignore")
-        for symbol in (
-            "sanitizeFreestyleFeedConfig",
-            "applySkip",
-            "mergeRefreshQueue",
-            "visibleMountIndices",
-            "createRoundPlan",
-            "reorderRoundPlan",
-            "isSequentialPalaceBlocked",
-        ):
-            if symbol not in public_source:
-                errors.append(
-                    f"{public_ts.relative_to(REPO_ROOT).as_posix()}: practice public "
-                    f"API must export `{symbol}`."
-                )
-    round_plan_path = WEB_SRC / "modules" / "practice" / "domain" / "roundPlan.ts"
-    if not round_plan_path.exists():
-        errors.append(
-            f"{round_plan_path.relative_to(REPO_ROOT).as_posix()}: round-plan reducer is required."
-        )
-    else:
-        round_plan_source = round_plan_path.read_text(encoding="utf-8", errors="ignore")
-        for symbol in (
-            "createRoundPlan",
-            "reorderRoundPlan",
-            "planCardStatus",
-            "shouldReorderUnstartedFreestylePlan",
-        ):
-            if symbol not in round_plan_source:
-                errors.append(
-                    f"{round_plan_path.relative_to(REPO_ROOT).as_posix()}: round-plan domain must define `{symbol}`."
-                )
-        if "targetIndex < currentIndex" not in round_plan_source:
-            errors.append(
-                f"{round_plan_path.relative_to(REPO_ROOT).as_posix()}: "
-                "finish-palace gate must stay forward-only so swipe-back can leave a new palace."
-            )
-    clearance_path = WEB_SRC / "modules" / "practice" / "ui" / "freestyle" / "model" / "freestylePalaceClearance.ts"
-    if not clearance_path.exists():
-        errors.append(
-            f"{clearance_path.relative_to(REPO_ROOT).as_posix()}: palace chapter-clearance copy is required."
-        )
-    leftover_due = API_SRC / "modules" / "practice" / "domain" / "leftover_due.py"
-    if not leftover_due.exists() or "def leftover_due_by_palace" not in leftover_due.read_text(
-        encoding="utf-8", errors="ignore"
-    ):
-        errors.append(
-            f"{leftover_due.relative_to(REPO_ROOT).as_posix()}: "
-            "must report leftover due units per palace for chapter copy."
-        )
-    nav_path = WEB_SRC / "app" / "shell" / "navSections.ts"
-    nav_source = nav_path.read_text(encoding="utf-8", errors="ignore")
-    if "label: '随心'" not in nav_source:
-        errors.append(
-            f"{nav_path.relative_to(REPO_ROOT).as_posix()}: primary freestyle nav "
-            "label must be 随心."
-        )
-    feed_doc = REPO_ROOT / "docs" / "architecture" / "freestyle-immersive-feed.md"
-    if feed_doc.exists():
-        feed_source = feed_doc.read_text(encoding="utf-8", errors="ignore")
-        documented = (
-            "freestyle-backend-authoritative",
-            "freestyle-occurrence-kind",
-            "freestyle-hud-scheduled-base",
-            "freestyle-faint-palace-fill",
-            "freestyle-faint-amber-fill",
-            "freestyle-retry-node-not-only-hud",
-            "freestyle-queue-construction-fields",
-            "freestyle-forgot-keeps-current-card",
-            "freestyle-retry-entered-on-no-orphans",
-            "freestyle-retry-own-encounter",
-            "freestyle-retry-stays-in-viewport",
-            "freestyle-retry-no-root-remount",
-            "freestyle-one-live-retry",
-            "freestyle-retry-no-second-copy",
-            "freestyle-append-today-cards",
-            "freestyle-replan-remaining",
-            "freestyle-entered-on-day-split",
-            "freestyle-drop-vanished-unstarted",
-            "freestyle-list-trusted-due-units",
-            "freestyle-tail-pending-prefix",
-            "freestyle-hydration-not-cover-feed",
-        )
-        for slug in missing_invariants(feed_source, documented):
-            if slug == "freestyle-hud-scheduled-base":
-                errors.append(
-                    f"{feed_doc.relative_to(REPO_ROOT).as_posix()}: "
-                    "HUD denominator must stay `scheduledBase`."
-                )
-            else:
-                errors.append(
-                    f"{feed_doc.relative_to(REPO_ROOT).as_posix()}: "
-                    f"must document invariant `{slug}`."
-                )
-    round_service = API_SRC / "modules" / "practice" / "application" / "round_state_service.py"
-    if not round_service.exists():
-        errors.append(
-            f"{round_service.relative_to(REPO_ROOT).as_posix()}: authoritative round-plan service is required."
-        )
-    else:
-        service_source = round_service.read_text(encoding="utf-8", errors="ignore")
-        for marker in (
-            "expected_version",
-            "operation_id",
-            "plan_json",
-            "queue_construction_signature",
-            "_latest_active_for_workspace",
-            "plan_is_fully_handled",
-            "drop_vanished_unstarted",
-        ):
-            if marker not in service_source:
-                errors.append(
-                    f"{round_service.relative_to(REPO_ROOT).as_posix()}: must keep `{marker}`."
-                )
-        freeze_blocks = [
-            node for node in ast.walk(ast.parse(service_source))
-            if isinstance(node, ast.If)
-            and "plan_is_fully_handled(next_plan)" in ast.unparse(node.test)
-            and "not persist_config" in ast.unparse(node.test)
-        ]
-        if not any(
-            block.body
-            and isinstance(block.body[-1], ast.Return)
-            and isinstance(block.body[-1].value, ast.Call)
-            and isinstance(block.body[-1].value.func, ast.Name)
-            and block.body[-1].value.func.id in {"_serve", "_payload"}
-            for block in freeze_blocks
-        ):
-            errors.append(
-                f"{round_service.relative_to(REPO_ROOT).as_posix()}: "
-                "fully handled rounds must freeze on get_or_create so settlement stays reachable."
-            )
-    round_domain = API_SRC / "modules" / "practice" / "domain" / "round_plan.py"
-    round_rebind = API_SRC / "modules" / "practice" / "domain" / "round_rebind.py"
-    if not round_domain.exists():
-        errors.append(
-            f"{round_domain.relative_to(REPO_ROOT).as_posix()}: round-plan domain is required."
-        )
-    else:
-        domain_source = round_domain.read_text(encoding="utf-8", errors="ignore")
-        if round_rebind.exists():
-            domain_source = f"{domain_source}\n{round_rebind.read_text(encoding='utf-8', errors='ignore')}"
-        for marker in (
-            "leave_card",
-            "retry_attempt",
-            "insert_retry",
-            "_collapse_retries",
-            "append_today_cards",
-            "replan_remaining",
-            "entered_on",
-            "_is_viewable_current",
-            "live_retry_sources",
-            "drop_vanished_unstarted",
-        ):
-            if marker not in domain_source:
-                target = round_rebind if marker in {"append_today_cards", "replan_remaining"} else round_domain
-                errors.append(
-                    f"{target.relative_to(REPO_ROOT).as_posix()}: must define `{marker}`."
-                )
-    router_path = API_SRC / "modules" / "practice" / "presentation" / "router.py"
-    if router_path.exists():
-        router_source = router_path.read_text(encoding="utf-8", errors="ignore")
-        for marker in ("/freestyle/rounds/active", "/freestyle/rounds/start"):
-            if marker not in router_source:
-                errors.append(
-                    f"{router_path.relative_to(REPO_ROOT).as_posix()}: must expose `{marker}`."
-                )
-    progress_path = (
-        WEB_SRC / "modules" / "practice" / "ui" / "freestyle" / "model" / "freestyleProgressSegments.ts"
-    )
-    if progress_path.exists():
-        progress_source = progress_path.read_text(encoding="utf-8", errors="ignore")
-        accent_path = progress_path.with_name("freestylePalaceAccent.ts")
-        if accent_path.exists():
-            progress_source += accent_path.read_text(encoding="utf-8", errors="ignore")
-        for marker in ("scheduledBase", "retryInserted", "progressHudText"):
-            if marker not in progress_source:
-                errors.append(
-                    f"{progress_path.relative_to(REPO_ROOT).as_posix()}: HUD must keep `{marker}`."
-                )
-        # Palace-colored pending ticks only; the neutral (no palace) fallback has its own opacity.
-        pending_fills = re.findall(r"pending:\s*'(bg-\[hsl\([^']+)'", progress_source)
-        if "bg-sky-400/25" not in progress_source and (
-            not pending_fills or not all(fill.endswith("/25") for fill in pending_fills)
-        ):
-            errors.append(
-                f"{progress_path.relative_to(REPO_ROOT).as_posix()}: "
-                "pending rail ticks must stay a faint palace fill."
-            )
-        if "bg-sky-400/70" in progress_source or "bg-sky-400/90" in progress_source:
-            errors.append(
-                f"{progress_path.relative_to(REPO_ROOT).as_posix()}: "
-                "pending vs done rail ticks must not use near-identical opacities."
-            )
-        if "retryNodeToneClass" not in progress_source or (
-            "bg-amber-400/25" not in progress_source and "bg-rate-hard/25" not in progress_source
-        ):
-            errors.append(
-                f"{progress_path.relative_to(REPO_ROOT).as_posix()}: "
-                "unfinished retry ticks must stay a faint amber fill."
-            )
-        if "retryChromeClass" not in progress_source:
-            errors.append(
-                f"{progress_path.relative_to(REPO_ROOT).as_posix()}: "
-                "retry chrome must distinguish completed vs unfinished beyond the rail."
-            )
-    page_path = WEB_SRC / "modules" / "practice" / "ui" / "freestyle" / "ImmersiveFreestylePage.tsx"
-    if page_path.exists():
-        page_source = page_path.read_text(encoding="utf-8", errors="ignore")
-        if "handleRatingSettled" in page_source and "autoAdvance" in page_source:
-            if "plan_version" not in page_source and "planVersion" not in page_source:
-                errors.append(
-                    f"{page_path.relative_to(REPO_ROOT).as_posix()}: auto-advance must re-check plan version."
-                )
-        if "freestyle-retry-corner-badge" in page_source and "retryChromeClass" not in page_source:
-            errors.append(
-                f"{page_path.relative_to(REPO_ROOT).as_posix()}: "
-                "the 重练 card badge must distinguish completed vs unfinished chrome."
-            )
-        if "<FreestyleLoadingState" in page_source and "cards.length > 0 ?" not in page_source.split(
-            "<FreestyleLoadingState", 1
-        )[0]:
-            errors.append(
-                f"{page_path.relative_to(REPO_ROOT).as_posix()}: "
-                "loading must not cover the feed once cards exist."
-            )
-        if "isSequentialPalaceBlocked(" in page_source:
-            errors.append(
-                f"{page_path.relative_to(REPO_ROOT).as_posix()}: "
-                "上一张/下一张 must page without the finish-palace navigation gate."
-            )
-        if "options?.historical || next < currentIndex" in page_source:
-            errors.append(
-                f"{page_path.relative_to(REPO_ROOT).as_posix()}: "
-                "in-round 上一张 / swipe-back must not mark completed units read-only."
-            )
-    queue_hook = (
-        WEB_SRC / "modules" / "practice" / "ui" / "freestyle" / "hooks" / "useImmersiveQueue.ts"
-    )
-    if queue_hook.exists():
-        hook_source = queue_hook.read_text(encoding="utf-8", errors="ignore")
-        if "startNewRound(" in hook_source:
-            errors.append(
-                f"{queue_hook.relative_to(REPO_ROOT).as_posix()}: "
-                "UI must not mint via local startNewRound; fully handled rounds freeze "
-                "on get_or_create, startFreestyleRoundApi advances only after config "
-                "confirm (再来一轮), and 重建本轮 replans remaining."
-            )
-        if "startFreestyleRoundApi" not in hook_source:
-            errors.append(
-                f"{queue_hook.relative_to(REPO_ROOT).as_posix()}: "
-                "settlement 再来一轮 after config confirm must call "
-                "startFreestyleRoundApi (forceStart only)."
-            )
-        if "forceStart" not in hook_source:
-            errors.append(
-                f"{queue_hook.relative_to(REPO_ROOT).as_posix()}: "
-                "new rounds must mint only via forceStart after config confirm; "
-                "refresh/restart/leftover due must not auto-start."
-            )
-        if "planHasNewDueWork" in hook_source:
-            errors.append(
-                f"{queue_hook.relative_to(REPO_ROOT).as_posix()}: "
-                "must not auto-start the next round via planHasNewDueWork on "
-                "refresh, restart, or non-silent rebuild."
-            )
-        if "studyWindow" not in hook_source:
-            errors.append(
-                f"{queue_hook.relative_to(REPO_ROOT).as_posix()}: "
-                "a cold start must request `studyWindow`; an existing round paints first."
-            )
-        if "rebuildKeepingProgress" not in hook_source:
-            errors.append(
-                f"{queue_hook.relative_to(REPO_ROOT).as_posix()}: "
-                "config and palace-scope changes must rebuild without minting a round."
-            )
-        if "syncCompletedIdsToRoundPlan" not in hook_source:
-            errors.append(
-                f"{queue_hook.relative_to(REPO_ROOT).as_posix()}: "
-                "server hydrate must restore completed ticks onto the local plan."
-            )
-        # A pass drops the source's blank 重练 pages but must keep the one just
-        # rated (and every already-answered 重练) under the viewport.
-        if not re.search(
-            r"removeUnansweredRetryOccurrences\(\s*cardsRef\.current,\s*graduatedSourceId,\s*cardId,",
-            hook_source,
-        ):
-            errors.append(
-                f"{queue_hook.relative_to(REPO_ROOT).as_posix()}: "
-                "a passing rate must leave the current retry occurrence in the viewport."
-            )
-    card_view = (
-        WEB_SRC / "modules" / "practice" / "ui" / "freestyle" / "components" / "FreestyleUnitReviewCardView.tsx"
-    )
-    if card_view.exists():
-        card_view_source = card_view.read_text(encoding="utf-8", errors="ignore")
-        if "adoptRatedEncounter" not in card_view_source:
-            errors.append(
-                f"{card_view.relative_to(REPO_ROOT).as_posix()}: "
-                "rating a retry glance must keep its own encounter instead of remounting the map."
-            )
-        if "sameRatedOpenGlance" not in card_view_source:
-            errors.append(
-                f"{card_view.relative_to(REPO_ROOT).as_posix()}: "
-                "a just-rated open glance must not reload when the parent encounter flaps."
-            )
-    renew_path = WEB_SRC / "modules" / "practice" / "domain" / "queueState.ts"
-    if renew_path.exists():
-        renew_source = renew_path.read_text(encoding="utf-8", errors="ignore")
-        if "existing.passed !== true" in renew_source:
-            errors.append(
-                f"{renew_path.relative_to(REPO_ROOT).as_posix()}: "
-                "closed passed units must be reopenable so the learner can re-score."
-            )
-        if "Retry occurrences keep their own encounter" not in renew_source:
-            errors.append(
-                f"{renew_path.relative_to(REPO_ROOT).as_posix()}: "
-                "silent rebuild must keep a retry occurrence's own encounter."
-            )
-        if "keepCardId" not in renew_source:
-            errors.append(
-                f"{renew_path.relative_to(REPO_ROOT).as_posix()}: "
-                "removing retries must be able to keep the card under the viewport."
-            )
-    server_plan = WEB_SRC / "modules" / "practice" / "domain" / "serverRoundPlan.ts"
-    if server_plan.exists():
-        server_source = server_plan.read_text(encoding="utf-8", errors="ignore")
-        if "cardFromOriginalSnapshot" not in server_source:
-            errors.append(
-                f"{server_plan.relative_to(REPO_ROOT).as_posix()}: "
-                "refresh hydrate must reconstruct completed review units from original_cards."
-            )
-    if feed_doc.exists():
-        feed_source = feed_doc.read_text(encoding="utf-8", errors="ignore")
-        if not has_invariant(feed_source, "freestyle-refresh-no-new-round-id"):
-            errors.append(
-                f"{feed_doc.relative_to(REPO_ROOT).as_posix()}: "
-                "must document that refresh does not mint a new round_id."
-            )
-        if not has_invariant(feed_source, "freestyle-scope-change-overlapping-identities"):
-            errors.append(
-                f"{feed_doc.relative_to(REPO_ROOT).as_posix()}: "
-                "must document that a scope change keeps overlapping completed/retry marks."
-            )
-    progress_segments = (
-        WEB_SRC / "modules" / "practice" / "ui" / "freestyle" / "model" / "freestyleProgressSegments.ts"
-    )
-    if progress_segments.exists():
-        progress_seg_source = progress_segments.read_text(encoding="utf-8", errors="ignore")
-        if "orderIds" not in progress_seg_source:
-            errors.append(
-                f"{progress_segments.relative_to(REPO_ROOT).as_posix()}: "
-                "the HUD rail must walk roundPlan.orderIds so omitted completed ticks still render."
             )
 
 
@@ -3201,155 +2677,6 @@ def check_question_practice_has_no_lifecycle_gate(errors: list[str]) -> None:
             errors.append(f"{rel(path)}: removed AI entry must stay deleted.")
 
 
-def check_freestyle_knowledge_entry_scope(errors: list[str]) -> None:
-    """Knowledge-page review must lock this round to the chosen palace."""
-    entry_scope = (
-        WEB_SRC
-        / "modules"
-        / "practice"
-        / "ui"
-        / "freestyle"
-        / "model"
-        / "freestyle-entry-scope.ts"
-    )
-    if not entry_scope.exists():
-        errors.append(
-            f"{entry_scope.relative_to(REPO_ROOT).as_posix()}: "
-            "knowledge-page review must lock the freestyle round to one palace."
-        )
-        return
-    source = entry_scope.read_text(encoding="utf-8", errors="ignore")
-    memory_lock = "lockStreamScope(config.streams.memory_palace, palaceIds, 'all')"
-    quiz_lock = "lockStreamScope(config.streams.quiz, palaceIds, 'all')"
-    single_memory_lock = "lockStreamScope(config.streams.memory_palace, palaceId, 'all')"
-    single_quiz_lock = "lockStreamScope(config.streams.quiz, palaceId, 'all')"
-    streams_share_lock = (memory_lock in source and quiz_lock in source) or (
-        single_memory_lock in source and single_quiz_lock in source
-    )
-    if not streams_share_lock:
-        errors.append(
-            f"{entry_scope.relative_to(REPO_ROOT).as_posix()}: "
-            "entry palace must lock the memory-palace stream, not only legacy specific_palace_ids."
-        )
-        errors.append(
-            f"{entry_scope.relative_to(REPO_ROOT).as_posix()}: "
-            "entry palace must lock the quiz stream to the same palace."
-        )
-    compact = source.replace(" ", "")
-    if "specific_palace_ids.length>0)returnconfig" in compact:
-        errors.append(
-            f"{entry_scope.relative_to(REPO_ROOT).as_posix()}: "
-            "a saved 随心 palace selection must not ignore knowledge-page review."
-        )
-    if "export function persistFreestyleConfigWithoutEntryLock" not in source:
-        errors.append(
-            f"{entry_scope.relative_to(REPO_ROOT).as_posix()}: "
-            "must persist mix/content without writing the knowledge-page palace lock."
-        )
-
-    shelf_actions = (
-        WEB_SRC
-        / "modules"
-        / "content"
-        / "ui"
-        / "palace-catalog"
-        / "components"
-        / "palace-list"
-        / "usePalaceListCardActions.tsx"
-    )
-    if shelf_actions.exists():
-        shelf_source = shelf_actions.read_text(encoding="utf-8", errors="ignore")
-        if "/palaces/${palace.id}/review" not in shelf_source and "palaceReviewPath(" not in shelf_source:
-            errors.append(
-                f"{shelf_actions.relative_to(REPO_ROOT).as_posix()}: "
-                "shelf review must open /palaces/<id>/review, not the global freestyle page."
-            )
-        if "/freestyle?palaceId=" in shelf_source:
-            errors.append(
-                f"{shelf_actions.relative_to(REPO_ROOT).as_posix()}: "
-                "shelf review must not enter the global /freestyle page."
-            )
-    review_page = WEB_SRC / "pages" / "library" / "PalaceReviewPage.tsx"
-    if shelf_actions.exists() and (
-        not review_page.exists()
-        or "ImmersiveFreestylePage" not in review_page.read_text(encoding="utf-8", errors="ignore")
-    ):
-        errors.append(
-            f"{review_page.relative_to(REPO_ROOT).as_posix()}: "
-            "palace review must reuse the freestyle immersive page."
-        )
-
-    queue_hook = (
-        WEB_SRC
-        / "modules"
-        / "practice"
-        / "ui"
-        / "freestyle"
-        / "hooks"
-        / "useImmersiveQueue.ts"
-    )
-    if queue_hook.exists():
-        hook_source = queue_hook.read_text(encoding="utf-8", errors="ignore")
-        if "persistFreestyleConfigWithoutEntryLock" not in hook_source:
-            errors.append(
-                f"{queue_hook.relative_to(REPO_ROOT).as_posix()}: "
-                "must persist without the transient knowledge-page palace lock."
-            )
-
-    feed_doc = REPO_ROOT / "docs" / "architecture" / "freestyle-immersive-feed.md"
-    if feed_doc.exists():
-        feed_source = feed_doc.read_text(encoding="utf-8", errors="ignore")
-        if not has_invariant(feed_source, "freestyle-knowledge-page-locks-streams"):
-            errors.append(
-                f"{feed_doc.relative_to(REPO_ROOT).as_posix()}: "
-                "must document that knowledge-page review locks every stream to one palace."
-            )
-
-
-def check_identity_keyed_progress(errors: list[str]) -> None:
-    """A unit rating and a question answer belong to the entity, not the entry."""
-    direct_source = WEB_SRC / "widgets" / "freestyle-scope-quiz" / "useDirectQuestionSetQuiz.ts"
-    quiz_flow = (
-        WEB_SRC
-        / "modules"
-        / "practice"
-        / "ui"
-        / "freestyle"
-        / "hooks"
-        / "useFreestyleQuizFlow.ts"
-    )
-    feed_doc = REPO_ROOT / "docs" / "architecture" / "freestyle-immersive-feed.md"
-    evidence_doc = REPO_ROOT / "docs" / "architecture" / "unified-training-evidence.md"
-    identity_values = API_SRC / "modules" / "practice" / "domain" / "round_plan_values.py"
-    identity_text = identity_values.read_text(encoding="utf-8", errors="ignore") if identity_values.exists() else ""
-    if 'f"unit:{unit_id}"' not in identity_text:
-        errors.append("round rating must be keyed by the stable unit identity.")
-    if not direct_source.exists() or "writeQuizSessionState" not in direct_source.read_text(encoding="utf-8", errors="ignore"):
-        errors.append("direct question-set quiz must write the shared question progress, not a private ledger.")
-    if not quiz_flow.exists() or "writeQuizSessionState" not in quiz_flow.read_text(encoding="utf-8", errors="ignore"):
-        errors.append("freestyle quiz cards must write the shared question progress.")
-    if not feed_doc.exists() or not has_invariant(
-        feed_doc.read_text(encoding="utf-8", errors="ignore"),
-        "freestyle-unit-identity-keyed-ratings",
-    ):
-        errors.append("freestyle architecture must document identity-keyed unit ratings.")
-    evidence_text = evidence_doc.read_text(encoding="utf-8", errors="ignore") if evidence_doc.exists() else ""
-    if not has_invariant(evidence_text, "evidence-shared-question-progress"):
-        errors.append("quiz evidence must document that entries share question progress.")
-    if not has_invariant(evidence_text, "evidence-refresh-keeps-done"):
-        errors.append("quiz 已做 must survive refresh and clear only on an explicit choice.")
-    sync = WEB_SRC / "modules" / "quiz" / "domain" / "quiz-entity" / "api" / "quizPracticeProgressSync.ts"
-    sync_text = sync.read_text(encoding="utf-8", errors="ignore") if sync.exists() else ""
-    if "remember(readQuizPracticeProgressSnapshot())" in sync_text:
-        errors.append("quiz progress hydration must not acknowledge unsent local answers.")
-    if "remember(snapshot)" not in sync_text or "pushRequested" not in sync_text:
-        errors.append("quiz progress sync must acknowledge remote snapshots and drain in-flight changes.")
-    quiz_api = WEB_SRC / "modules" / "quiz" / "domain" / "quiz-entity" / "api" / "quizApi.ts"
-    api_text = quiz_api.read_text(encoding="utf-8", errors="ignore") if quiz_api.exists() else ""
-    if "coalesceKey: 'quiz-practice-progress'" in api_text:
-        errors.append("different question progress batches must not replace each other in the mutation queue.")
-
-
 def check_freestyle_return_save_ux(errors: list[str]) -> None:
     """Protect local-first return, background reconciliation and retry boundaries."""
     panel = (
@@ -3747,82 +3074,6 @@ def check_freestyle_canvas_pan(errors: list[str]) -> None:
             )
 
 
-def check_wheel_scroll_does_not_snap_back(errors: list[str]) -> None:
-    """Mouse wheel must page the feed and must not be restored off a mind-map pan."""
-    paging = (
-        WEB_SRC
-        / "modules"
-        / "practice"
-        / "ui"
-        / "freestyle"
-        / "model"
-        / "freestyleWheelPaging.ts"
-    )
-    navigation = (
-        WEB_SRC
-        / "modules"
-        / "practice"
-        / "ui"
-        / "freestyle"
-        / "hooks"
-        / "useFreestyleWheelPaging.ts"
-    )
-    viewport = WEB_SRC / "shared" / "ui" / "mindmap-canvas" / "useMindMapViewport.ts"
-    feed_doc = REPO_ROOT / "docs" / "architecture" / "freestyle-immersive-feed.md"
-    mindmap_doc = REPO_ROOT / "docs" / "architecture" / "mindmap.md"
-    if not paging.exists() or "consumeFreestyleWheel" not in paging.read_text(encoding="utf-8", errors="ignore"):
-        errors.append(
-            f"{paging.relative_to(REPO_ROOT).as_posix()}: feed wheel paging must turn a notch into one page."
-        )
-    if navigation.exists():
-        source = navigation.read_text(encoding="utf-8", errors="ignore")
-        if "consumeFreestyleWheel" not in source or "passive: false" not in source or "capture: true" not in source:
-            errors.append(
-                f"{navigation.relative_to(REPO_ROOT).as_posix()}: the feed must own wheel notches "
-                "so mandatory snap cannot pull them back."
-            )
-    feed_navigation = (
-        WEB_SRC
-        / "modules"
-        / "practice"
-        / "ui"
-        / "freestyle"
-        / "hooks"
-        / "useFreestyleFeedNavigation.ts"
-    )
-    if feed_navigation.exists() and "useFreestyleWheelPaging" not in feed_navigation.read_text(encoding="utf-8", errors="ignore"):
-        errors.append(
-            f"{feed_navigation.relative_to(REPO_ROOT).as_posix()}: the feed must page on wheel "
-            "instead of letting snap pull the notch back."
-        )
-    if viewport.exists():
-        source = viewport.read_text(encoding="utf-8", errors="ignore")
-        if "wheelPanUntilRef" not in source or "event.type === 'wheel'" not in source:
-            errors.append(
-                f"{viewport.relative_to(REPO_ROOT).as_posix()}: preserve mode must commit "
-                "a wheel pan reported before move-start."
-            )
-        if "elementBlocksMindMapWheelPan" not in source:
-            errors.append(
-                f"{viewport.relative_to(REPO_ROOT).as_posix()}: edit-card nopan must not swallow wheel pan."
-            )
-    if feed_doc.exists() and not has_invariant(
-        feed_doc.read_text(encoding="utf-8", errors="ignore"),
-        "freestyle-wheel-no-snap-back",
-    ):
-        errors.append(
-            f"{feed_doc.relative_to(REPO_ROOT).as_posix()}: document that wheel must not snap back."
-        )
-    if mindmap_doc.exists() and "panOnScroll" not in mindmap_doc.read_text(encoding="utf-8", errors="ignore"):
-        errors.append(
-            f"{mindmap_doc.relative_to(REPO_ROOT).as_posix()}: document that wheel pan is not restored."
-        )
-    if mindmap_doc.exists() and "不得吃掉滚轮平移" not in mindmap_doc.read_text(encoding="utf-8", errors="ignore"):
-        errors.append(
-            f"{mindmap_doc.relative_to(REPO_ROOT).as_posix()}: document that nopan must not swallow wheel pan."
-        )
-
-
 def check_freestyle_unit_progress_kernel(errors: list[str]) -> None:
     """Scored/passed must come from unitProgressState, not call-site assembly."""
     kernel = WEB_SRC / "modules" / "practice" / "domain" / "unitProgressState.ts"
@@ -3854,193 +3105,6 @@ def check_freestyle_unit_progress_kernel(errors: list[str]) -> None:
             errors.append(
                 f"{path.relative_to(WEB_SRC).as_posix()}: "
                 "source gap writes must be gated on ownsGlance."
-            )
-
-
-def check_freestyle_settled_retry_leaves(errors: list[str]) -> None:
-    """A 结算 must drop live retries of that source, and a missing plan must not mint."""
-    compress = WEB_SRC / "modules" / "practice" / "domain" / "roundPlanCompress.ts"
-    queue = WEB_SRC / "modules" / "practice" / "ui" / "freestyle" / "hooks" / "useImmersiveQueue.ts"
-    rail = WEB_SRC / "modules" / "practice" / "ui" / "freestyle" / "model" / "freestyleProgressSegments.ts"
-    exam = WEB_SRC / "modules" / "exam" / "model" / "useExamOverview.ts"
-    rating = WEB_SRC / "modules" / "practice" / "ui" / "freestyle" / "components" / "FreestyleRatingBar.tsx"
-    doc = REPO_ROOT / "docs" / "architecture" / "freestyle-immersive-feed.md"
-    for path, marker in (
-        (compress, "cardSettledOut"),
-        (queue, "cardSettledOut"),
-        (rail, "cardSettledOut"),
-    ):
-        if not path.exists() or marker not in path.read_text(encoding="utf-8", errors="ignore"):
-            errors.append(
-                f"{path.relative_to(REPO_ROOT).as_posix()}: "
-                "settled cards must leave via cardSettledOut, including retry siblings."
-            )
-    queue_source = queue.read_text(encoding="utf-8", errors="ignore") if queue.exists() else ""
-    hydrate = queue_source[queue_source.find("const hydrateFromServerRound"): queue_source.find("const hydrateFromServerRound") + 2500]
-    if "getActiveFreestyleRoundApi(slot)" not in hydrate or "getOrCreateFreestyleRoundApi" not in hydrate:
-        errors.append(
-            f"{queue.relative_to(REPO_ROOT).as_posix()}: "
-            "a missing local plan must adopt the active round before creating one."
-        )
-    if "isRemoteWindowEvent" not in queue_source:
-        errors.append(
-            f"{queue.relative_to(REPO_ROOT).as_posix()}: "
-            "another window of the same desk must hydrate; do not steal the other desk."
-        )
-    exam_source = exam.read_text(encoding="utf-8", errors="ignore") if exam.exists() else ""
-    if "reviewStateChanged" not in exam_source:
-        errors.append(
-            f"{exam.relative_to(REPO_ROOT).as_posix()}: "
-            "subject progress must reload when a score is saved."
-        )
-    rating_source = rating.read_text(encoding="utf-8", errors="ignore") if rating.exists() else ""
-    if "正在准备评分" in rating_source:
-        errors.append(
-            f"{rating.relative_to(REPO_ROOT).as_posix()}: "
-            "a card on screen must not say it is still preparing a score."
-        )
-    doc_source = doc.read_text(encoding="utf-8", errors="ignore") if doc.exists() else ""
-    if not has_invariant(doc_source, "freestyle-settlement-drops-live-retries"):
-        errors.append(
-            f"{doc.relative_to(REPO_ROOT).as_posix()}: "
-            "must document that a 结算 drops live retries of that source."
-        )
-
-
-def check_freestyle_retry_starts_unrated(errors: list[str]) -> None:
-    """A 重练 card starts blank. 困难 on the parent only schedules it."""
-    plan = WEB_SRC / "modules" / "practice" / "domain" / "roundPlan.ts"
-    server_plan = WEB_SRC / "modules" / "practice" / "domain" / "serverRoundPlan.ts"
-    service = API_SRC / "modules" / "memory" / "application" / "unit_review_service.py"
-    feed_doc = REPO_ROOT / "docs" / "architecture" / "freestyle-immersive-feed.md"
-    for path in (plan, server_plan):
-        if not path.exists():
-            errors.append(f"{path.relative_to(REPO_ROOT).as_posix()}: round plan is required.")
-            continue
-        source = path.read_text(encoding="utf-8", errors="ignore")
-        if "must not prefill the retry rating" not in source:
-            errors.append(
-                f"{path.relative_to(REPO_ROOT).as_posix()}: "
-                "a parent 忘记/困难 must not prefill the retry rating."
-            )
-    if service.exists():
-        service_source = service.read_text(encoding="utf-8", errors="ignore")
-        if "would make the retry card start on 困难" not in service_source:
-            errors.append(
-                f"{service.relative_to(REPO_ROOT).as_posix()}: "
-                "an open parent 困难 glance must not become the retry card's initial score."
-            )
-    if feed_doc.exists():
-        feed_source = feed_doc.read_text(encoding="utf-8", errors="ignore")
-        if not has_invariant(feed_source, "freestyle-retry-starts-blank"):
-            errors.append(
-                f"{feed_doc.relative_to(REPO_ROOT).as_posix()}: "
-                "must document that a retry card starts with a blank rating."
-            )
-
-
-def check_freestyle_rating_retap_clears(errors: list[str]) -> None:
-    """Clicking the selected rating again must undo until the card is unrated."""
-    bar = (
-        WEB_SRC
-        / "modules"
-        / "practice"
-        / "ui"
-        / "freestyle"
-        / "components"
-        / "FreestyleRatingBar.tsx"
-    )
-    card = (
-        WEB_SRC
-        / "modules"
-        / "practice"
-        / "ui"
-        / "freestyle"
-        / "components"
-        / "FreestyleUnitReviewCardView.tsx"
-    )
-    if not bar.exists():
-        errors.append(f"{bar.relative_to(REPO_ROOT).as_posix()}: rating bar is required.")
-        return
-    if not card.exists():
-        errors.append(f"{card.relative_to(REPO_ROOT).as_posix()}: unit review card is required.")
-        return
-    bar_source = bar.read_text(encoding="utf-8", errors="ignore")
-    card_source = card.read_text(encoding="utf-8", errors="ignore")
-    if "disabled={busy || locked || selected || !hasEncounter}" in bar_source:
-        errors.append(
-            f"{bar.relative_to(REPO_ROOT).as_posix()}: "
-            "the selected rating must stay clickable so a second tap can clear it."
-        )
-    if "rating === selectedRating" in bar_source:
-        errors.append(
-            f"{bar.relative_to(REPO_ROOT).as_posix()}: "
-            "shortcuts for the selected rating must still fire so a second press can clear it."
-        )
-    if "undoRating({ clearAll: true })" not in card_source:
-        errors.append(
-            f"{card.relative_to(REPO_ROOT).as_posix()}: "
-            "re-tapping the selected rating must undo until the card is unrated."
-        )
-    feed_doc = REPO_ROOT / "docs" / "architecture" / "freestyle-immersive-feed.md"
-    if feed_doc.exists():
-        feed_source = feed_doc.read_text(encoding="utf-8", errors="ignore")
-        if not has_invariant(feed_source, "freestyle-retap-clears-rating"):
-            errors.append(
-                f"{feed_doc.relative_to(REPO_ROOT).as_posix()}: "
-                "must document that tapping the selected rating again clears it."
-            )
-
-
-def check_freestyle_passed_unit_reopen(errors: list[str]) -> None:
-    """Swipe-back to a passed unit must amend, not 400 the learner."""
-    service = API_SRC / "modules" / "memory" / "application" / "unit_review_service.py"
-    card = (
-        WEB_SRC
-        / "modules"
-        / "practice"
-        / "ui"
-        / "freestyle"
-        / "components"
-        / "FreestyleUnitReviewCardView.tsx"
-    )
-    if not service.exists():
-        errors.append(
-            f"{service.relative_to(REPO_ROOT).as_posix()}: unit review service is required."
-        )
-        return
-    source = service.read_text(encoding="utf-8", errors="ignore")
-    if "def _finish_stale_passed_freestyle_session" not in source:
-        errors.append(
-            f"{service.relative_to(REPO_ROOT).as_posix()}: "
-            "must finish a stale passed session before opening an amend glance."
-        )
-    if not card.exists():
-        errors.append(
-            f"{card.relative_to(WEB_SRC).as_posix()}: freestyle unit card is required."
-        )
-    else:
-        card_source = read_freestyle_composition(FREESTYLE_UNIT_CARD_COMPOSITION)
-        for label in ("重试", "跳过这张", "重建本轮", "只看不评"):
-            if label not in card_source:
-                errors.append(
-                    f"{card.relative_to(WEB_SRC).as_posix()}: "
-                    "unit load failures must offer 重试 / 跳过这张 / 重建本轮 / 只看不评."
-                )
-                break
-        if "onSaveFailed(rawMessage)" in card_source:
-            errors.append(
-                f"{card.relative_to(WEB_SRC).as_posix()}: "
-                "unit load failures must not toast English API text via onSaveFailed."
-            )
-    feed_doc = REPO_ROOT / "docs" / "architecture" / "freestyle-immersive-feed.md"
-    if feed_doc.exists():
-        feed_source = feed_doc.read_text(encoding="utf-8", errors="ignore")
-        if not has_invariant(feed_source, "freestyle-passed-unit-amends-not-400"):
-            errors.append(
-                f"{feed_doc.relative_to(REPO_ROOT).as_posix()}: "
-                "must document that a passed-unit start must amend instead of 400, "
-                "with 只看不评 offered on unfixable load failures."
             )
 
 
@@ -4079,504 +3143,6 @@ def check_freestyle_rating_last_write_wins(errors: list[str]) -> None:
                 f"{feed_doc.relative_to(REPO_ROOT).as_posix()}: "
                 "must document that the latest rating reopens a dead glance."
             )
-
-
-def check_freestyle_settlement_docs(errors: list[str]) -> None:
-    """结算已完成：文档、轮次计划与压缩账本必须保持同一套不变量。
-
-    本轮安排弹层已由随心配置弹窗与进度条取代；这里只保留结算与压缩的契约，
-    不再要求一个已删除的组件。
-    """
-    doc = REPO_ROOT / "docs" / "architecture" / "freestyle-immersive-feed.md"
-    if not doc.exists():
-        errors.append(
-            f"{doc.relative_to(REPO_ROOT).as_posix()}: freestyle feed doc is required."
-        )
-        return
-    doc_source = doc.read_text(encoding="utf-8", errors="ignore")
-    domain = API_SRC / "modules" / "practice" / "domain" / "round_plan.py"
-    normalization = API_SRC / "modules" / "practice" / "domain" / "round_plan_normalization.py"
-    compress = API_SRC / "modules" / "practice" / "domain" / "round_compress.py"
-    domain_source = domain.read_text(encoding="utf-8", errors="ignore") if domain.exists() else ""
-    normalization_source = (
-        normalization.read_text(encoding="utf-8", errors="ignore")
-        if normalization.exists()
-        else ""
-    )
-    compress_source = compress.read_text(encoding="utf-8", errors="ignore") if compress.exists() else ""
-    round_domain_source = f"{domain_source}\n{normalization_source}"
-    if "compressed_ids" not in round_domain_source:
-        errors.append(
-            f"{domain.relative_to(REPO_ROOT).as_posix()}: "
-            "must persist compressed_ids on the round plan."
-        )
-    if "compress_completed" not in compress_source or "compressed_ids" not in compress_source:
-        target = compress if compress.exists() else domain
-        errors.append(
-            f"{target.relative_to(REPO_ROOT).as_posix()}: "
-            "must define compress_completed for 结算已完成单元."
-        )
-    if not has_invariant(doc_source, "freestyle-partial-settlement-compress"):
-        errors.append(
-            f"{doc.relative_to(REPO_ROOT).as_posix()}: "
-            "must document 结算已完成单元 compressing passed cards off the rail."
-        )
-    if not has_invariant(doc_source, "freestyle-partial-settlements-persisted"):
-        errors.append(
-            f"{doc.relative_to(REPO_ROOT).as_posix()}: "
-            "must document 小结算 pages persisted as partial_settlements for 大结算."
-        )
-    if "partial_settlements" not in round_domain_source or "partial_settlements" not in compress_source:
-        errors.append(
-            f"{compress.relative_to(REPO_ROOT).as_posix()}: "
-            "compress_completed must persist partial_settlements for 小结算."
-        )
-    card = WEB_SRC / "modules" / "practice" / "ui" / "freestyle" / "components" / "FreestyleRoundCompleteCard.tsx"
-    page = WEB_SRC / "modules" / "practice" / "ui" / "freestyle" / "ImmersiveFreestylePage.tsx"
-    card_source = card.read_text(encoding="utf-8", errors="ignore") if card.exists() else ""
-    page_source = page.read_text(encoding="utf-8", errors="ignore") if page.exists() else ""
-    if "确认结算" not in card_source or "小结算" not in card_source:
-        errors.append(
-            f"{card.relative_to(REPO_ROOT).as_posix()}: "
-            "结算已完成 must open a 小结算 page with 确认结算."
-        )
-    partial_settlement = page.with_name("FreestylePartialSettlement.tsx")
-    partial_source = partial_settlement.read_text(encoding="utf-8", errors="ignore") if partial_settlement.exists() else ""
-    if "FreestylePartialSettlement" not in page_source:
-        errors.append(
-            f"{page.relative_to(REPO_ROOT).as_posix()}: "
-            "随心 feed must show the 小结算 page before compressing."
-        )
-    if (
-        'data-testid="freestyle-partial-settlement"' not in partial_source
-        or "onExit" not in partial_source
-    ):
-        errors.append(
-            f"{page.relative_to(REPO_ROOT).as_posix()}: "
-            "小结算 must stay dismissible without compressing (data-testid + onExit)."
-        )
-    if "h-auto justify-start" not in card_source:
-        errors.append(
-            f"{card.relative_to(REPO_ROOT).as_posix()}: "
-            "小结算 must grow with its content so a short PWA viewport can scroll to 确认结算."
-        )
-
-
-def check_freestyle_progress_rail_jump(errors: list[str]) -> None:
-    """Clicking a progress-rail tick jumps to that live card; the count still opens 本轮安排."""
-    rail = (
-        WEB_SRC
-        / "modules"
-        / "practice"
-        / "ui"
-        / "freestyle"
-        / "components"
-        / "FreestyleProgressRail.tsx"
-    )
-    page = WEB_SRC / "modules" / "practice" / "ui" / "freestyle" / "ImmersiveFreestylePage.tsx"
-    doc = REPO_ROOT / "docs" / "architecture" / "freestyle-immersive-feed.md"
-    rail_source = rail.read_text(encoding="utf-8", errors="ignore") if rail.exists() else ""
-    rail_item = rail.with_name("FreestyleProgressRailItem.tsx")
-    if rail_item.exists():
-        rail_source += rail_item.read_text(encoding="utf-8", errors="ignore")
-    if "onJump" not in rail_source or "data-rail-slot" not in rail_source:
-        errors.append(
-            f"{rail.relative_to(REPO_ROOT).as_posix()}: "
-            "progress rail must jump from the clicked tick (onJump + data-rail-slot)."
-        )
-    page_source = page.read_text(encoding="utf-8", errors="ignore") if page.exists() else ""
-    if "jumpFromProgressRail" not in page_source or "onJump={jumpFromProgressRail}" not in page_source:
-        errors.append(
-            f"{page.relative_to(REPO_ROOT).as_posix()}: "
-            "immersive page must jump the feed when a progress tick is clicked."
-        )
-    if "navigateToIndex" not in page_source:
-        errors.append(
-            f"{page.relative_to(REPO_ROOT).as_posix()}: "
-            "a live progress-rail tick must call navigateToIndex."
-        )
-    doc_source = doc.read_text(encoding="utf-8", errors="ignore") if doc.exists() else ""
-    if not has_invariant(doc_source, "freestyle-progress-tick-jumps-feed"):
-        errors.append(
-            f"{doc.relative_to(REPO_ROOT).as_posix()}: "
-            "must document that clicking a progress-rail tick jumps the feed."
-        )
-
-
-def check_freestyle_queue_removal_rail(errors: list[str]) -> None:
-    """A confirmed 移除队列 stays a solid rail tick and survives a conflicting cursor write."""
-    segments = (
-        WEB_SRC
-        / "modules"
-        / "practice"
-        / "ui"
-        / "freestyle"
-        / "model"
-        / "freestyleProgressSegments.ts"
-    )
-    round_plan = WEB_SRC / "modules" / "practice" / "domain" / "roundPlan.ts"
-    public = WEB_SRC / "modules" / "practice" / "public.ts"
-    queue_hook = (
-        WEB_SRC
-        / "modules"
-        / "practice"
-        / "ui"
-        / "freestyle"
-        / "hooks"
-        / "useImmersiveQueue.ts"
-    )
-    doc = REPO_ROOT / "docs" / "architecture" / "freestyle-immersive-feed.md"
-    segment_source = segments.read_text(encoding="utf-8", errors="ignore") if segments.exists() else ""
-    plan_source = round_plan.read_text(encoding="utf-8", errors="ignore") if round_plan.exists() else ""
-    public_source = public.read_text(encoding="utf-8", errors="ignore") if public.exists() else ""
-    hook_source = queue_hook.read_text(encoding="utf-8", errors="ignore") if queue_hook.exists() else ""
-    doc_source = doc.read_text(encoding="utf-8", errors="ignore") if doc.exists() else ""
-    tone_at = segment_source.find("export function segmentTone")
-    tone_body = segment_source[tone_at:tone_at + 500] if tone_at >= 0 else ""
-    if "case 'excluded':" not in tone_body or "return 'done'" not in tone_body:
-        errors.append(
-            f"{segments.relative_to(REPO_ROOT).as_posix()}: "
-            "移除队列 must stay on the rail as a solid done tick."
-        )
-    status_at = plan_source.find("export function planCardStatus")
-    status_body = plan_source[status_at:status_at + 1400] if status_at >= 0 else ""
-    excluded_at = status_body.find("status === 'excluded'")
-    active_at = status_body.find("currentCardId === card.id")
-    if excluded_at < 0 or active_at < 0 or excluded_at > active_at:
-        errors.append(
-            f"{round_plan.relative_to(REPO_ROOT).as_posix()}: "
-            "plan status excluded must win over the current-card active shortcut."
-        )
-    if "export function mergeRetainedHiddenIds" not in plan_source or "mergeRetainedHiddenIds" not in public_source:
-        errors.append(
-            f"{public.relative_to(REPO_ROOT).as_posix()}: "
-            "mergeRetainedHiddenIds must be exported for queue hydration."
-        )
-    if "round.conflict" not in hook_source or "action: 'exclude'" not in hook_source:
-        errors.append(
-            f"{queue_hook.relative_to(REPO_ROOT).as_posix()}: "
-            "exclude must retry when the round version conflicts."
-        )
-    ledger = WEB_SRC / "modules" / "practice" / "domain" / "hydrateRoundLedger.ts"
-    ledger_source = ledger.read_text(encoding="utf-8", errors="ignore") if ledger.exists() else ""
-    if "commitHydratedRoundLedger" not in hook_source or "retainLocalRoundLedger" not in ledger_source:
-        errors.append(
-            f"{queue_hook.relative_to(REPO_ROOT).as_posix()}: "
-            "queue hydration must retain this-round scores and removals across a silent rebuild."
-        )
-    if "coalesceHydrationLedger" not in hook_source or "forceExcludedIds" not in hook_source:
-        errors.append(
-            f"{queue_hook.relative_to(REPO_ROOT).as_posix()}: "
-            "a silent rebuild must keep a confirmed 移除队列 when the live ledger was wiped or stale."
-        )
-    if "persistQueueState(plannedState)" in hook_source:
-        errors.append(
-            f"{queue_hook.relative_to(REPO_ROOT).as_posix()}: "
-            "do not persist the pre-hydrate draft plan; retain would treat it as a cancelled rating."
-        )
-    apply_at = plan_source.find("export function applyCompletedIdsToRoundPlan")
-    apply_body = plan_source[apply_at:apply_at + 700] if apply_at >= 0 else ""
-    if "status === 'excluded'" not in apply_body:
-        errors.append(
-            f"{round_plan.relative_to(REPO_ROOT).as_posix()}: "
-            "applyCompletedIdsToRoundPlan must not overwrite status === 'excluded'."
-        )
-    if not has_invariant(doc_source, "freestyle-removal-solid-tick-survives-rebuild"):
-        errors.append(
-            f"{doc.relative_to(REPO_ROOT).as_posix()}: "
-            "the rail must document a solid 已移出队列 tick that survives a silent rebuild."
-        )
-
-
-def check_freestyle_viewing_playhead(errors: list[str]) -> None:
-    """The HUD tick on screen must stay a playhead, and cancelling a rating must un-light it."""
-    segments = (
-        WEB_SRC
-        / "modules"
-        / "practice"
-        / "ui"
-        / "freestyle"
-        / "model"
-        / "freestyleProgressSegments.ts"
-    )
-    pager = (
-        WEB_SRC
-        / "modules"
-        / "practice"
-        / "ui"
-        / "freestyle"
-        / "components"
-        / "FreestyleFeedPager.tsx"
-    )
-    queue_hook = (
-        WEB_SRC
-        / "modules"
-        / "practice"
-        / "ui"
-        / "freestyle"
-        / "hooks"
-        / "useImmersiveQueue.ts"
-    )
-    round_plan = API_SRC / "modules" / "practice" / "domain" / "round_uncomplete.py"
-    if not segments.exists():
-        errors.append(f"{segments.relative_to(REPO_ROOT).as_posix()}: progress segments are required.")
-        return
-    if not pager.exists():
-        errors.append(f"{pager.relative_to(REPO_ROOT).as_posix()}: feed pager is required.")
-        return
-    if not queue_hook.exists():
-        errors.append(f"{queue_hook.relative_to(REPO_ROOT).as_posix()}: immersive queue hook is required.")
-        return
-    if not round_plan.exists():
-        errors.append(f"{round_plan.relative_to(REPO_ROOT).as_posix()}: round plan domain is required.")
-        return
-    segment_source = segments.read_text(encoding="utf-8", errors="ignore")
-    pager_source = pager.read_text(encoding="utf-8", errors="ignore")
-    hook_source = queue_hook.read_text(encoding="utf-8", errors="ignore")
-    plan_source = round_plan.read_text(encoding="utf-8", errors="ignore")
-    if "viewing?: boolean" not in segment_source or "viewing || tone === 'current'" not in segment_source:
-        errors.append(
-            f"{segments.relative_to(WEB_SRC).as_posix()}: "
-            "the viewing playhead must be independent of rating fill."
-        )
-    queue_state = WEB_SRC / "modules" / "practice" / "domain" / "queueState.ts"
-    if queue_state.exists():
-        queue_source = queue_state.read_text(encoding="utf-8", errors="ignore")
-        if "empty amend glance keeps this-round rating" not in queue_source:
-            errors.append(
-                f"{queue_state.relative_to(WEB_SRC).as_posix()}: "
-                "an empty amend glance must keep this-round lastRating."
-            )
-    page = (
-        WEB_SRC
-        / "modules"
-        / "practice"
-        / "ui"
-        / "freestyle"
-        / "ImmersiveFreestylePage.tsx"
-    )
-    if not page.exists():
-        errors.append(
-            f"{page.relative_to(REPO_ROOT).as_posix()}: immersive freestyle page is required."
-        )
-    else:
-        page_source = read_freestyle_composition(FREESTYLE_PAGE_COMPOSITION)
-        # 完成 is one button with two jobs: an open round seeks the earliest
-        # unscored unit, a fully scored round settles what it rated (the same
-        # `compress_completed` write as 结算已完成单元) instead of only scrolling
-        # to the summary. Both paths must stay wired.
-        if (
-            not (
-                "resolveFreestyleCompleteSeek" in page_source
-                or "resolveFreestyleCompleteAction" in page_source
-            )
-            or "onComplete={handlePagerComplete}" not in page_source
-            or "settleCompletedUnits" not in page_source
-            or "compressCompletedPlanCards(snapshot)" not in page_source
-            or "handleCompleteRound()" not in page_source
-        ):
-            errors.append(
-                f"{page.relative_to(WEB_SRC).as_posix()}: "
-                "完成 must settle the round or seek the earliest unrated unit."
-            )
-    if 'aria-label="完成"' not in pager_source or "onComplete" not in pager_source:
-        errors.append(
-            f"{pager.relative_to(WEB_SRC).as_posix()}: "
-            "must expose 完成 that settles the round or seeks the earliest unrated unit."
-        )
-    if 'aria-label="最早未评"' in pager_source or "LocateFixed" in pager_source:
-        errors.append(
-            f"{pager.relative_to(WEB_SRC).as_posix()}: "
-            "定位 is replaced by 完成; do not keep the earliest-unrated icon."
-        )
-    if "action: 'uncomplete'" not in hook_source:
-        errors.append(
-            f"{queue_hook.relative_to(WEB_SRC).as_posix()}: "
-            "cancelling a rating must uncomplete the round-plan tick."
-        )
-    if "def uncomplete_card" not in plan_source:
-        errors.append(
-            f"{round_plan.relative_to(REPO_ROOT).as_posix()}: "
-            "must drop a cancelled rating from completed_ids."
-        )
-    feed_doc = REPO_ROOT / "docs" / "architecture" / "freestyle-immersive-feed.md"
-    if feed_doc.exists():
-        feed_source = feed_doc.read_text(encoding="utf-8", errors="ignore")
-        if not has_invariant(feed_source, "freestyle-viewing-playhead"):
-            errors.append(
-                f"{feed_doc.relative_to(REPO_ROOT).as_posix()}: "
-                "must document the viewing playhead and rating-cancel un-light."
-            )
-
-
-def check_freestyle_complete_slot_reachable(errors: list[str]) -> None:
-    """The last handled unit must still page into the closing card."""
-    page = (
-        WEB_SRC
-        / "modules"
-        / "practice"
-        / "ui"
-        / "freestyle"
-        / "ImmersiveFreestylePage.tsx"
-    )
-    completion = (
-        WEB_SRC
-        / "modules"
-        / "practice"
-        / "ui"
-        / "freestyle"
-        / "model"
-        / "roundCompletion.ts"
-    )
-    if not page.exists():
-        errors.append(
-            f"{page.relative_to(WEB_SRC).as_posix()}: immersive freestyle page is required."
-        )
-        return
-    if not completion.exists():
-        errors.append(
-            f"{completion.relative_to(WEB_SRC).as_posix()}: round completion model is required."
-        )
-        return
-    page_source = read_freestyle_composition(FREESTYLE_PAGE_COMPOSITION)
-    completion_source = completion.read_text(encoding="utf-8", errors="ignore")
-    if "function freestyleFeedSlotCount" not in completion_source:
-        errors.append(
-            f"{completion.relative_to(WEB_SRC).as_posix()}: "
-            "must expose a closing snap slot after the last unit."
-        )
-    if "clampFreestyleFeedIndex" not in page_source or "viewingCompleteSlot" not in page_source:
-        errors.append(
-            f"{page.relative_to(WEB_SRC).as_posix()}: "
-            "下一张 must be able to open the closing slot instead of clamping to the last unit."
-        )
-    if "currentIndex < cards.length - 1" in page_source:
-        errors.append(
-            f"{page.relative_to(WEB_SRC).as_posix()}: "
-            "canGoNext must include the closing slot, not stop at the last card."
-        )
-    feed_doc = REPO_ROOT / "docs" / "architecture" / "freestyle-immersive-feed.md"
-    if feed_doc.exists():
-        feed_source = feed_doc.read_text(encoding="utf-8", errors="ignore")
-        if not has_invariant(feed_source, "freestyle-closing-slot-reachable"):
-            errors.append(
-                f"{feed_doc.relative_to(REPO_ROOT).as_posix()}: "
-                "must document that the last unit still opens the closing slot for 调整配置."
-            )
-        if not has_invariant(feed_source, "freestyle-settlement-mints-via-rounds-start"):
-            errors.append(
-                f"{feed_doc.relative_to(REPO_ROOT).as_posix()}: "
-                "must document settlement 结算 minting the next round via /rounds/start."
-            )
-    complete_card = (
-        WEB_SRC
-        / "modules"
-        / "practice"
-        / "ui"
-        / "freestyle"
-        / "components"
-        / "FreestyleRoundSettlement.tsx"
-    )
-    if complete_card.exists():
-        complete_source = complete_card.read_text(encoding="utf-8", errors="ignore")
-        # The closing page has exactly two actions: clear quiz progress, settle.
-        # 结算 is the next round; the older 再来一轮 / 结束并保留本轮 pair is gone.
-        if (
-            "清空做题进度" not in complete_source
-            or "onClearQuizProgress" not in complete_source
-            or "onSettle" not in complete_source
-            or "再来一轮" in complete_source
-            or "结束并保留本轮" in complete_source
-        ):
-            errors.append(
-                f"{complete_card.relative_to(REPO_ROOT).as_posix()}: "
-                "settlement offers only 清空做题进度 and 结算 (onClearQuizProgress / onSettle)."
-            )
-        if "返回上一张" not in complete_source or "onCancelSettlement" not in complete_source:
-            errors.append(
-                f"{complete_card.relative_to(REPO_ROOT).as_posix()}: "
-                "settlement card must expose 返回上一张 via onCancelSettlement."
-            )
-    if "onCancelSettlement={navigatePrevious}" not in page_source:
-        errors.append(
-            f"{page.relative_to(REPO_ROOT).as_posix()}: "
-            "取消结算 and 上一张 must leave the settlement slot via navigatePrevious."
-        )
-    if feed_doc.exists() and not has_invariant(
-        feed_doc.read_text(encoding="utf-8", errors="ignore"),
-        "freestyle-cancel-settlement-keeps-round",
-    ):
-        errors.append(
-            f"{feed_doc.relative_to(REPO_ROOT).as_posix()}: "
-            "must document that 取消结算 leaves the slot and later dwell still counts."
-        )
-    queue_hook = (
-        WEB_SRC / "modules" / "practice" / "ui" / "freestyle" / "hooks" / "useImmersiveQueue.ts"
-    )
-    if queue_hook.exists():
-        hook_source = queue_hook.read_text(encoding="utf-8", errors="ignore")
-        if "forceStart" not in hook_source or "startNextRound" not in hook_source:
-            errors.append(
-                f"{queue_hook.relative_to(REPO_ROOT).as_posix()}: "
-                "settlement 再来一轮 must expose startNextRound with forceStart minting."
-            )
-
-
-def check_freestyle_config_overlap_choice(errors: list[str]) -> None:
-    """「保存配置并重排」 must ask before keeping overlapping progress or minting a round."""
-    dialog = (
-        WEB_SRC
-        / "modules"
-        / "practice"
-        / "ui"
-        / "freestyle"
-        / "components"
-        / "FreestyleRoundConfigDialog.tsx"
-    )
-    copy_path = (
-        WEB_SRC
-        / "modules"
-        / "practice"
-        / "ui"
-        / "freestyle"
-        / "model"
-        / "overlapProgressChoice.ts"
-    )
-    page = WEB_SRC / "modules" / "practice" / "ui" / "freestyle" / "ImmersiveFreestylePage.tsx"
-    doc = REPO_ROOT / "docs" / "architecture" / "freestyle-immersive-feed.md"
-    if dialog.exists():
-        source = dialog.read_text(encoding="utf-8", errors="ignore")
-        if "start-fresh" not in source or "keep-overlap" not in source:
-            errors.append(
-                f"{dialog.relative_to(REPO_ROOT).as_posix()}: "
-                "保存配置并重排 must ask whether to keep overlapping progress "
-                "or start a fresh round."
-            )
-        if "不保留，开启新一轮" not in source:
-            errors.append(
-                f"{dialog.relative_to(REPO_ROOT).as_posix()}: "
-                "the overlap reminder must offer 不保留，开启新一轮."
-            )
-    if not copy_path.exists() or "保留重复的进度" not in copy_path.read_text(encoding="utf-8", errors="ignore"):
-        errors.append(
-            f"{copy_path.relative_to(REPO_ROOT).as_posix()}: "
-            "the overlap reminder title must ask 保留重复的进度."
-        )
-    if page.exists():
-        source = page.read_text(encoding="utf-8", errors="ignore")
-        if "choice === 'start-fresh'" not in source or "startNextRound" not in source:
-            errors.append(
-                f"{page.relative_to(REPO_ROOT).as_posix()}: "
-                "不保留 must mint the next round via startNextRound, not replan_remaining."
-            )
-    if doc.exists() and not has_invariant(
-        doc.read_text(encoding="utf-8", errors="ignore"),
-        "freestyle-not-keep-starts-new-round",
-    ):
-        errors.append(
-            f"{doc.relative_to(REPO_ROOT).as_posix()}: "
-            "must document that 不保留 on 保存配置并重排 starts a new round."
-        )
 
 
 def check_consumer_context_public_facades(errors: list[str]) -> None:
@@ -6124,7 +4690,6 @@ def check_frontend_runtime_module_boundaries(errors: list[str]) -> None:
                     )
 
 
-
 def check_ai_run_workspace(errors: list[str]) -> None:
     router = API_SRC / "modules" / "ai_learning" / "presentation" / "router.py"
     if router.exists():
@@ -6154,7 +4719,6 @@ def check_retired_palace_knowledge_binding(errors: list[str]) -> None:
         path = REPO_ROOT / relative
         if path.exists() and retired_route in path.read_text(encoding='utf-8', errors="ignore"):
             errors.append(f'{relative}: retired palace chapter write route must not return; use /knowledge-binding.')
-
 
 
 def check_unit_review_boundary(errors: list[str]) -> None:
@@ -6332,7 +4896,6 @@ def check_unit_review_boundary(errors: list[str]) -> None:
                 errors.append(f"permanent-mark review invariant missing {marker!r}: {path.relative_to(REPO_ROOT)}")
 
 
-
 def check_english_reading_gap_loop(errors: list[str]) -> None:
     page_path = WEB_SRC / "modules/english-reading/ui/english-reading/EnglishReadingPage.tsx"
     if page_path.exists():
@@ -6446,9 +5009,6 @@ def check_flip_card_shortcut_settings(errors: list[str]) -> None:
         / "components"
         / "useFreestyleFlipCardShortcuts.ts"
     )
-    feed_hook = (
-        WEB_SRC / "modules" / "practice" / "ui" / "freestyle" / "hooks" / "useFreestyleFeedKeyboard.ts"
-    )
     panel = (
         WEB_SRC
         / "modules"
@@ -6464,7 +5024,6 @@ def check_flip_card_shortcut_settings(errors: list[str]) -> None:
         (dialogue, "翻卡设置 dialog"),
         (page, "shortcut page"),
         (freestyle_hook, "freestyle flip shortcut hook"),
-        (feed_hook, "freestyle feed keyboard hook"),
         (panel, "freestyle flip panel"),
     ):
         if not path.exists():
@@ -6502,12 +5061,6 @@ def check_flip_card_shortcut_settings(errors: list[str]) -> None:
         errors.append(
             f"{panel.relative_to(REPO_ROOT).as_posix()}: must wire the shared flip shortcut hook."
         )
-    feed_source = feed_hook.read_text(encoding="utf-8", errors="ignore")
-    for token in ("resolveFlipCardPageDirection", "useMemoryAnkiShortcutMap"):
-        if token not in feed_source:
-            errors.append(
-                f"{feed_hook.relative_to(REPO_ROOT).as_posix()}: must page from the configured map (`{token}`)."
-            )
     doc_source = doc.read_text(encoding="utf-8", errors="ignore") if doc.exists() else ""
     if not has_invariant(doc_source, "freestyle-flip-shortcut-page"):
         errors.append(
@@ -6592,15 +5145,6 @@ def check_quiz_shortcut_primitive(errors: list[str]) -> None:
             errors.append(
                 f"{rel}: confirmation dialogs must confirm with Enter via `useConfirmEnter`."
             )
-    feed = (
-        WEB_SRC / "modules" / "practice" / "ui" / "freestyle" / "ImmersiveFreestylePage.tsx"
-    )
-    feed_source = read_freestyle_composition(FREESTYLE_PAGE_COMPOSITION) if feed.exists() else ""
-    if "isFreestyleShortcutBlocked(event.target)" not in feed_source or "getFreestyleFeedPageDirection" not in feed_source:
-        errors.append(
-            f"{feed.relative_to(REPO_ROOT).as_posix()}: "
-            "vertical feed paging must stay quiet while a quiz dialog owns the keyboard."
-        )
     boundary_text = boundary.read_text(encoding="utf-8", errors="ignore") if boundary.exists() else ""
     if not has_invariant(boundary_text, "quiz-shortcut-arrowup-marks"):
         errors.append(
@@ -7236,15 +5780,6 @@ def check_mindmap_surface_fill(errors: list[str]) -> None:
     preview opts into `.is-inset`.
     """
     panel = WEB_SRC / "widgets" / "mindmap-review-flow" / "FlipCardMindMapPanel.tsx"
-    card = (
-        WEB_SRC
-        / "modules"
-        / "practice"
-        / "ui"
-        / "freestyle"
-        / "components"
-        / "FreestyleUnitReviewCardView.tsx"
-    )
     types = (
         WEB_SRC
         / "modules"
@@ -7272,12 +5807,6 @@ def check_mindmap_surface_fill(errors: list[str]) -> None:
         errors.append(
             f"{panel.relative_to(REPO_ROOT).as_posix()}: do not cap the live mind map at "
             "h-[64vh]; the leftover viewport paints a second sheet under the canvas."
-        )
-    card_text = read(card)
-    if card_text is not None and "pb-[6.75rem]" in card_text:
-        errors.append(
-            f"{card.relative_to(REPO_ROOT).as_posix()}: do not reserve pb-[6.75rem] under the "
-            "map. The rating dock already overlays the canvas; that padding shows the parent sheet."
         )
     types_text = read(types)
     if types_text is not None and "!bg-zinc-50" in types_text:
@@ -7446,7 +5975,6 @@ def check_session_recorder_boundary(errors: list[str]) -> None:
         errors.append(f"{RECORDER_PRIVACY_DOC}: diagnosis privacy boundary document is missing.")
 
 
-
 def main() -> int:
     errors: list[str] = []
     check_rich_document_renderer_boundary(errors)
@@ -7521,31 +6049,17 @@ def main() -> int:
     check_dashboard_public_facades(errors)
     check_palace_quiz_palace_boundary(errors)
     check_consumer_context_public_facades(errors)
-    check_freestyle_queue_facade_surface(errors)
     check_round_plan_mutation_boundary(errors)
     check_freestyle_scope_quiz_overlay(errors)
     check_round_wrong_units(errors)
     check_question_practice_has_no_lifecycle_gate(errors)
-    check_freestyle_knowledge_entry_scope(errors)
-    check_identity_keyed_progress(errors)
     check_freestyle_return_save_ux(errors)
     check_freestyle_inline_edit_scope(errors)
     check_freestyle_canvas_pan(errors)
     check_card_editor_owns_keys(errors)
-    check_wheel_scroll_does_not_snap_back(errors)
     check_enter_reveal_viewport_follow(errors)
-    check_freestyle_settled_retry_leaves(errors)
-    check_freestyle_retry_starts_unrated(errors)
     check_freestyle_unit_progress_kernel(errors)
-    check_freestyle_rating_retap_clears(errors)
-    check_freestyle_passed_unit_reopen(errors)
     check_freestyle_rating_last_write_wins(errors)
-    check_freestyle_settlement_docs(errors)
-    check_freestyle_progress_rail_jump(errors)
-    check_freestyle_viewing_playhead(errors)
-    check_freestyle_queue_removal_rail(errors)
-    check_freestyle_complete_slot_reachable(errors)
-    check_freestyle_config_overlap_choice(errors)
     check_knowledge_context_boundaries(errors)
     check_contexts_without_persistence_dependency(errors)
     check_exam_context_boundaries(errors)
