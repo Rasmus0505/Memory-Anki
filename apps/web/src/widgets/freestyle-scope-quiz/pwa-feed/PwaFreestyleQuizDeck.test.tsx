@@ -104,15 +104,15 @@ describe('PWA vertical swipe freestyle quiz deck', () => {
     })
   })
 
-  it('renders the TikTok-style vertical swipe deck on PWA with charge bar and next preview', async () => {
+  it('renders the streamlined vertical swipe deck on PWA with slim charge bar and no bottom footer', async () => {
     mockStandalonePwa(true)
     renderScopeQuizDialog({ presentation: 'page', setupDone: true })
 
     expect(await screen.findByTestId('pwa-freestyle-quiz-deck')).toBeTruthy()
     expect(screen.getByTestId('pwa-quiz-charge-bar')).toBeTruthy()
     expect(screen.getByText(/第一题：工作记忆容量大约是多少/)).toBeTruthy()
-    expect(screen.getByTestId('pwa-quiz-stage-footer').textContent).toContain('接下来')
-    expect(screen.getByTestId('pwa-quiz-stage-footer').textContent).toContain('第二题')
+    expect(screen.queryByTestId('pwa-quiz-stage-footer')).toBeNull()
+    expect(screen.queryByText('主观')).toBeNull()
 
     // Swipe up from bottom -> moves to question #2
     const stage = screen.getByTestId('pwa-quiz-swipe-stage')
@@ -134,7 +134,7 @@ describe('PWA vertical swipe freestyle quiz deck', () => {
     })
   })
 
-  it('advances charge bar and shows jelly next CTA after answering without auto-jumping', async () => {
+  it('advances charge bar, shows minimal analysis directly, and exposes jelly next CTA', async () => {
     mockStandalonePwa(true)
     renderScopeQuizDialog({ presentation: 'dialog', setupDone: true })
 
@@ -142,12 +142,14 @@ describe('PWA vertical swipe freestyle quiz deck', () => {
     const optionA = await screen.findByRole('button', { name: /7±2 组块/ })
     fireEvent.click(optionA)
 
-    expect(await screen.findByTestId('pwa-quiz-result-pill')).toBeTruthy()
+    expect(await screen.findByText(/米勒定律指出短时记忆容量约为 7±2 个组块/)).toBeTruthy()
+    expect(screen.queryByText('回答正确')).toBeNull()
+    expect(screen.queryByText(/正确答案：/)).toBeNull()
     expect(screen.getByTestId('pwa-quiz-charge-bar').textContent).toMatch(/1\/[456]/)
     // Stays on question 1 until the user swipes or taps 下一题
     expect(screen.getByText(/第一题：工作记忆容量大约是多少/)).toBeTruthy()
 
-    const nextCta = screen.getAllByRole('button', { name: '下一题' })[0]
+    const nextCta = screen.getByRole('button', { name: '下一题' })
     fireEvent.click(nextCta)
     await waitFor(() => {
       expect(screen.getByText(/第二题：哪一个脑区与长时记忆巩固密切相关/)).toBeTruthy()
@@ -193,16 +195,85 @@ describe('PWA vertical swipe freestyle quiz deck', () => {
     expect(screen.getByRole('button', { name: '清除进度' })).toBeTruthy()
   })
 
-  it('uses an isolated vertical scroll container for the config panel instead of the swipe stage', async () => {
+  it('uses an isolated vertical scroll container for the config panel opened from More sheet', async () => {
     mockStandalonePwa(true)
     renderScopeQuizDialog({ presentation: 'dialog', setupDone: true })
 
     expect(await screen.findByTestId('pwa-freestyle-quiz-deck')).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: '更多操作' }))
+    expect(screen.getByText('选择题答题方式')).toBeTruthy()
     fireEvent.click(screen.getByRole('button', { name: '做题配置' }))
 
     const scroller = await screen.findByTestId('pwa-quiz-config-scroller')
     expect(scroller.className).toContain('qf-scroll-panel')
     expect(scroller.className).not.toContain('qf-card-surface')
     expect(screen.queryByTestId('pwa-quiz-swipe-stage')).toBeNull()
+  })
+
+  it('renders R1 remediation inside the same PWA swipe stage with track switcher and next CTA', async () => {
+    mockStandalonePwa(true)
+    renderScopeQuizDialog({ presentation: 'dialog', setupDone: true })
+
+    // Answer wrong on question #1 to surface weak unit + track switcher
+    const wrongOption = await screen.findByRole('button', { name: /100 组块/ })
+    fireEvent.click(wrongOption)
+
+    const trackBar = await screen.findByTestId('pwa-track-switcher')
+    expect(trackBar).toBeTruthy()
+    fireEvent.click(screen.getByTestId('pwa-remediation-toggle'))
+
+    // Import 2 R1 AI questions
+    const textarea = await screen.findByPlaceholderText(/粘贴外部 AI 返回的 JSON 数组/)
+    fireEvent.change(textarea, {
+      target: {
+        value: JSON.stringify([
+          {
+            palace_id: 1,
+            derived_from_question_id: 501,
+            remediation_tier: 'L2_discriminate',
+            remediation_round: 1,
+            question_type: 'single_choice',
+            stem: 'R1-1：短时记忆的组块上限？',
+            options: [
+              { key: 'A', text: '7±2' },
+              { key: 'B', text: '70±2' },
+            ],
+            answer: ['A'],
+            explanation: '组块理论核心结论。',
+          },
+          {
+            palace_id: 1,
+            derived_from_question_id: 502,
+            remediation_tier: 'L2_discriminate',
+            remediation_round: 1,
+            question_type: 'single_choice',
+            stem: 'R1-2：海马体负责哪种巩固？',
+            options: [
+              { key: 'A', text: '陈述性记忆' },
+              { key: 'B', text: '程序性反射' },
+            ],
+            answer: ['A'],
+            explanation: '海马体主管陈述性记忆巩固。',
+          },
+        ]),
+      },
+    })
+
+    fireEvent.click(screen.getByRole('button', { name: /开始补漏/ }))
+
+    // Immediately enters the exact same PwaQuizSwipeStage with AI chip, 收录, and 下一题
+    expect(await screen.findByTestId('pwa-quiz-swipe-stage')).toBeTruthy()
+    expect(screen.getByTestId('pwa-track-r1')).toBeTruthy()
+    expect(screen.getByTestId('pwa-ai-remediation-chip')).toBeTruthy()
+    expect(screen.getByRole('button', { name: '收录' })).toBeTruthy()
+    expect(screen.getByText(/R1-1：短时记忆的组块上限/)).toBeTruthy()
+
+    fireEvent.click(screen.getByRole('button', { name: /7±2/ }))
+    const nextBtn = await screen.findByRole('button', { name: '下一题' })
+    fireEvent.click(nextBtn)
+
+    await waitFor(() => {
+      expect(screen.getByText(/R1-2：海马体负责哪种巩固/)).toBeTruthy()
+    })
   })
 })

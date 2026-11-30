@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react'
+import { useEffect, type ReactNode } from 'react'
 import {
   ArrowUpToLine,
   BookOpen,
@@ -7,9 +7,10 @@ import {
   ListChecks,
   LoaderCircle,
   Pencil,
-  Receipt,
   RotateCcw,
+  Settings2,
   SkipForward,
+  SlidersHorizontal,
   Sparkles,
   Trash2,
   X,
@@ -17,7 +18,7 @@ import {
 } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import type { PalaceQuizQuestion } from '@/shared/api/contracts'
-import type { QuizRuntimeState } from '@/modules/quiz/public'
+import { useQuizAnswerMode, type QuizRuntimeState } from '@/modules/quiz/public'
 import { QuizCopyQuestionsMenu } from '@/widgets/quiz-wrong-export/QuizCopyQuestionsMenu'
 
 function PwaQuizBottomSheet({
@@ -31,6 +32,18 @@ function PwaQuizBottomSheet({
   onClose: () => void
   children: ReactNode
 }) {
+  useEffect(() => {
+    if (!open) return
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape') return
+      event.preventDefault()
+      event.stopPropagation()
+      onClose()
+    }
+    window.addEventListener('keydown', handleKeyDown, true)
+    return () => window.removeEventListener('keydown', handleKeyDown, true)
+  }, [onClose, open])
+
   if (!open) return null
   return (
     <div
@@ -184,7 +197,11 @@ export function PwaQuizMoreSheet({
   isDirect,
   actionsDisabled,
   canEditCurrent,
+  canDeleteCurrent = true,
   editingQuestion,
+  showConfig = false,
+  configDisabled = false,
+  onToggleConfig,
   prioritizeWrong,
   onPrioritizeWrongChange,
   hasSyncRatings,
@@ -203,7 +220,7 @@ export function PwaQuizMoreSheet({
   onOpenClearProgress,
   onOpenDeleteConfirm,
   onOpenStatusSheet,
-  onOpenReceipt,
+  onPreviewCurrentUnit,
   onOpenClearAi,
   pendingArchiveCount = 0,
   historyLabel,
@@ -219,7 +236,11 @@ export function PwaQuizMoreSheet({
   isDirect: boolean
   actionsDisabled: boolean
   canEditCurrent: boolean
+  canDeleteCurrent?: boolean
   editingQuestion: boolean
+  showConfig?: boolean
+  configDisabled?: boolean
+  onToggleConfig?: () => void
   prioritizeWrong: boolean
   onPrioritizeWrongChange?: (enabled: boolean) => void
   hasSyncRatings: boolean
@@ -238,7 +259,7 @@ export function PwaQuizMoreSheet({
   onOpenClearProgress: () => void
   onOpenDeleteConfirm: () => void
   onOpenStatusSheet?: () => void
-  onOpenReceipt?: () => void
+  onPreviewCurrentUnit?: () => void
   onOpenClearAi?: () => void
   pendingArchiveCount?: number
   historyLabel?: string
@@ -249,17 +270,47 @@ export function PwaQuizMoreSheet({
   questionStates: Readonly<Record<number, QuizRuntimeState>>
   presentation?: 'page' | 'dialog' | 'embedded'
 }) {
+  const { mode: answerMode, updateMode: updateAnswerMode } = useQuizAnswerMode()
   return (
     <PwaQuizBottomSheet open={open} title="更多" onClose={onClose}>
       <div className="flex flex-col gap-1">
         {presentation === 'page' ? (
           <div className="mb-1 grid grid-cols-2 gap-1 border-b border-[var(--color-qf-border)] pb-2">
-            <Link to="/freestyle/quiz" onClick={onClose} aria-current="page" className="qf-action-tile justify-center text-center">随心做题</Link>
+            <Link to="/freestyle/quiz" onClick={onClose} aria-current="page" className="qf-action-tile justify-center text-center">刷题流</Link>
             <Link to="/freestyle" onClick={onClose} className="qf-action-tile justify-center text-center">随心</Link>
             <Link to="/palaces" onClick={onClose} className="qf-action-tile justify-center text-center">知识</Link>
             <Link to="/english" onClick={onClose} className="qf-action-tile justify-center text-center">英语</Link>
             <Link to="/dashboard" onClick={onClose} className="qf-action-tile justify-center text-center">进度</Link>
           </div>
+        ) : null}
+        <SheetActionRow
+          icon={<SlidersHorizontal className="size-4" />}
+          label="选择题答题方式"
+          trailing={
+            <span
+              className="rounded-full px-2.5 py-0.5 text-[11.5px] font-semibold"
+              style={{
+                backgroundColor: answerMode === 'subjective'
+                  ? 'color-mix(in srgb, var(--color-qf-variant) 22%, transparent)'
+                  : 'color-mix(in srgb, var(--color-qf-sky) 22%, transparent)',
+                color: answerMode === 'subjective' ? 'var(--color-qf-variant)' : 'var(--color-qf-sky)',
+              }}
+            >
+              {answerMode === 'subjective' ? '主观' : '选择'}
+            </span>
+          }
+          onClick={() => updateAnswerMode(answerMode === 'subjective' ? 'choice' : 'subjective')}
+        />
+        {onToggleConfig ? (
+          <SheetActionRow
+            icon={<Settings2 className="size-4" />}
+            label={showConfig ? '返回做题' : '做题配置'}
+            disabled={configDisabled}
+            onClick={() => {
+              onClose()
+              onToggleConfig()
+            }}
+          />
         ) : null}
         {!isDirect && onPrioritizeWrongChange ? (
           <SheetActionRow
@@ -329,14 +380,14 @@ export function PwaQuizMoreSheet({
           />
         ) : null}
 
-        {onOpenReceipt ? (
+        {onPreviewCurrentUnit ? (
           <SheetActionRow
-            icon={<Receipt className="size-4" />}
-            label="本轮终评收据"
+            icon={<BookOpen className="size-4" />}
+            label="先预习本节"
             disabled={actionsDisabled}
             onClick={() => {
               onClose()
-              onOpenReceipt()
+              onPreviewCurrentUnit()
             }}
           />
         ) : null}
@@ -442,7 +493,7 @@ export function PwaQuizMoreSheet({
           icon={<Trash2 className="size-4" />}
           label="删除本题"
           danger
-          disabled={!currentQuestion || editingQuestion}
+          disabled={!canDeleteCurrent || !currentQuestion || editingQuestion}
           onClick={() => {
             onClose()
             onOpenDeleteConfirm()

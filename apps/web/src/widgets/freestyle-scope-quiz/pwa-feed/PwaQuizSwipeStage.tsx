@@ -9,11 +9,10 @@ import {
   type TouchEvent,
   type WheelEvent,
 } from 'react'
-import { ArrowDown, Bookmark, Check, X } from 'lucide-react'
+import { ArrowDown, Bookmark, BookmarkCheck, Check } from 'lucide-react'
 import type { PalaceQuizQuestion } from '@/shared/api/contracts'
 import {
   isAiRemediationQuestion,
-  QuizAttemptStatsBadge,
   QuizQuestionAnswerSurface,
   QuizQuestionEditForm,
   type QuizRuntimeState,
@@ -74,7 +73,6 @@ export function PwaQuizSwipeStage({
   editingQuestion,
   savingEdit,
   comboScopeKey,
-  ratingBadge,
   onSaveEdit,
   onCancelEdit,
   onStateChange,
@@ -92,6 +90,8 @@ export function PwaQuizSwipeStage({
   isCollectedAi = false,
   collectingAi = false,
   onCollectAi,
+  showPalaceSubtitle = false,
+  topNoticeSlot,
 }: {
   question: PalaceQuizQuestion
   state: QuizRuntimeState
@@ -104,7 +104,7 @@ export function PwaQuizSwipeStage({
   editingQuestion: boolean
   savingEdit: boolean
   comboScopeKey: string
-  ratingBadge: ReactNode
+  ratingBadge?: ReactNode
   onSaveEdit: Parameters<typeof QuizQuestionEditForm>[0]['onSave']
   onCancelEdit: () => void
   onStateChange: (updater: (current: QuizRuntimeState) => QuizRuntimeState) => void
@@ -122,6 +122,8 @@ export function PwaQuizSwipeStage({
   isCollectedAi?: boolean
   collectingAi?: boolean
   onCollectAi?: () => void
+  showPalaceSubtitle?: boolean
+  topNoticeSlot?: ReactNode
 }) {
   const scrollBodyRef = useRef<HTMLDivElement | null>(null)
   const touchRef = useRef<TouchTrack | null>(null)
@@ -273,62 +275,50 @@ export function PwaQuizSwipeStage({
         <div className="qf-card-glow" aria-hidden="true" />
         <div className="qf-card-hairline" aria-hidden="true" />
 
-        {/* Card header */}
-        <header className="relative z-10 flex shrink-0 items-center justify-between gap-2 border-b border-[var(--color-qf-border)] px-4 py-3">
-          <div className="flex min-w-0 flex-wrap items-center gap-1.5">
-            <span
-              className="qf-chip h-6 px-2.5 text-[11.5px] font-semibold"
-              style={{ '--qf-chip-color': accent } as CSSProperties}
-            >
-              <span className="size-1.5 rounded-full" style={{ backgroundColor: accent }} />
-              {typeLabel}
-            </span>
+        {/* Card header: single left tag + single right action */}
+        <header className="relative z-10 flex shrink-0 items-center justify-between gap-2 border-b border-[var(--color-qf-border)] px-3.5 py-2">
+          <div className="flex min-w-0 items-center gap-1.5">
             {isAiCard ? (
               <span
                 data-testid="pwa-ai-remediation-chip"
-                className="qf-chip h-6 px-2 text-[11px] font-semibold"
+                className="qf-chip h-6 px-2.5 text-[11px] font-semibold"
                 style={{ '--qf-chip-color': 'var(--color-qf-variant)' } as CSSProperties}
               >
                 {formatAiBadgeLabel(question)}
               </span>
-            ) : null}
-            {isTempAi && onCollectAi ? (
-              <button
-                type="button"
-                disabled={isCollectedAi || collectingAi}
-                onClick={onCollectAi}
-                className="qf-chip h-6 px-2 text-[11px] font-semibold disabled:opacity-60"
-                style={{ '--qf-chip-color': isCollectedAi ? 'var(--color-qf-ok)' : 'var(--color-qf-amber)' } as CSSProperties}
+            ) : (
+              <span
+                className="qf-chip h-6 px-2.5 text-[11px] font-semibold"
+                style={{ '--qf-chip-color': accent } as CSSProperties}
               >
-                {isCollectedAi ? '已收录' : collectingAi ? '收录中' : '收录'}
-              </button>
-            ) : null}
-            <span className="qf-answer-theme inline-flex items-center gap-1">
-              <QuizAttemptStatsBadge
-                correctCount={question.correct_count}
-                attemptCount={question.attempt_count}
-              />
-              {ratingBadge}
-            </span>
+                <span className="size-1.5 rounded-full" style={{ backgroundColor: accent }} />
+                {typeLabel}
+              </span>
+            )}
           </div>
 
-          {answered ? (
-            <span
-              data-testid="pwa-quiz-result-pill"
-              className="qf-pill-pop qf-chip h-7 shrink-0 px-2.5 text-[12px] font-semibold"
+          {isTempAi && onCollectAi ? (
+            <button
+              type="button"
+              disabled={isCollectedAi || collectingAi}
+              onClick={() => {
+                playPwaJellyPress()
+                onCollectAi()
+              }}
+              className="inline-flex h-7 shrink-0 items-center gap-1 rounded-full border px-2.5 text-[11.5px] font-medium transition-colors disabled:opacity-60"
               style={{
-                '--qf-chip-color': state.correct === false
-                  ? 'var(--color-qf-bad)'
-                  : 'var(--color-qf-ok)',
-              } as CSSProperties}
+                borderColor: isCollectedAi
+                  ? 'color-mix(in srgb, var(--color-qf-ok) 48%, transparent)'
+                  : 'color-mix(in srgb, var(--color-qf-amber) 48%, transparent)',
+                backgroundColor: isCollectedAi
+                  ? 'color-mix(in srgb, var(--color-qf-ok) 14%, transparent)'
+                  : 'color-mix(in srgb, var(--color-qf-amber) 14%, transparent)',
+                color: isCollectedAi ? 'var(--color-qf-ok)' : 'var(--color-qf-amber)',
+              }}
             >
-              {state.correct === false ? (
-                <X className="size-3.5" strokeWidth={3} />
-              ) : (
-                <Check className="size-3.5" strokeWidth={3} />
-              )}
-              {state.correct === false ? '待加固' : '答对了'}
-            </span>
+              {isCollectedAi ? <BookmarkCheck className="size-3.5" /> : <Bookmark className="size-3.5" />}
+              {isCollectedAi ? '已收录' : collectingAi ? '收录中' : '收录'}
+            </button>
           ) : (
             <button
               type="button"
@@ -338,7 +328,7 @@ export function PwaQuizSwipeStage({
                 playPwaJellyPress()
                 onToggleMark(!question.marked)
               }}
-              className="inline-flex h-7 shrink-0 items-center gap-1 rounded-full border px-2.5 text-[12px] font-medium transition-colors"
+              className="inline-flex h-7 shrink-0 items-center gap-1 rounded-full border px-2.5 text-[11.5px] font-medium transition-colors"
               style={{
                 borderColor: question.marked
                   ? 'color-mix(in srgb, var(--color-qf-rose) 48%, transparent)'
@@ -362,16 +352,17 @@ export function PwaQuizSwipeStage({
         <div
           ref={scrollBodyRef}
           data-qf-scroll=""
-          className="qf-scroll-panel qf-no-scrollbar relative z-10 flex min-h-0 flex-1 flex-col px-4 py-4"
+          className="qf-scroll-panel qf-no-scrollbar relative z-10 flex min-h-0 flex-1 flex-col px-3.5 py-3"
           onPointerDown={(event) => {
             if (event.target instanceof Element && event.target.closest('[data-quiz-option-index]')) {
               playPwaJellyPress()
             }
           }}
         >
-          <div className={answered || editingQuestion ? '' : 'my-auto py-1'}>
-            {palaceTitle ? (
-              <div className="mb-2 truncate text-[12px] font-medium text-[var(--color-qf-muted)]">
+          {topNoticeSlot ? <div className="mb-2.5 shrink-0">{topNoticeSlot}</div> : null}
+          <div className={answered || editingQuestion ? '' : 'my-auto py-0.5'}>
+            {showPalaceSubtitle && palaceTitle ? (
+              <div className="mb-1.5 truncate text-[11.5px] font-medium text-[var(--color-qf-muted)]">
                 {palaceTitle}
               </div>
             ) : null}
@@ -391,6 +382,9 @@ export function PwaQuizSwipeStage({
                 <QuizQuestionAnswerSurface
                   question={question}
                   state={state}
+                  compact
+                  hideModeToggle
+                  minimalFeedback
                   fontScalePercent={fontScalePercent}
                   interactionRef={interactionRef}
                   onStateChange={onStateChange}
@@ -398,10 +392,6 @@ export function PwaQuizSwipeStage({
                   onShortAnswerSubmit={onShortAnswerSubmit}
                   getDurationMs={getDurationMs}
                   comboScopeKey={comboScopeKey}
-                  mark={{
-                    marked: Boolean(question.marked),
-                    onToggle: onToggleMark,
-                  }}
                 />
                 <QuizAiTrapNote question={question} answered={answered} />
                 <QuizCausalReceiptStrip
@@ -415,33 +405,26 @@ export function PwaQuizSwipeStage({
           </div>
         </div>
 
-        {/* Card footer: jelly next CTA when answered, minimal swipe cue when idle */}
-        {!editingQuestion ? (
-          <div className="relative z-10 shrink-0 px-4 pb-3.5 pt-1">
-            {answered ? (
-              <button
-                type="button"
-                data-tone={ctaTone}
-                onClick={() => {
-                  playPwaJellyPress()
-                  if (hasNext) onSwipeNext()
-                  else onFinish()
-                }}
-                className="qf-cta flex h-11 w-full items-center justify-between px-4 text-[14px]"
-              >
-                <span>{hasNext ? '下一题' : '完成'}</span>
-                {hasNext ? (
-                  <ArrowDown className="qf-nudge size-4" />
-                ) : (
-                  <Check className="size-4" />
-                )}
-              </button>
-            ) : (
-              <div className="flex h-8 items-center justify-between border-t border-[var(--color-qf-border)] text-[11.5px] text-[var(--color-qf-faint)]">
-                <span>{hasPrev ? '下滑回看' : ''}</span>
-                <span>{hasNext ? '上滑切题' : '最后一题'}</span>
-              </div>
-            )}
+        {/* Card footer: jelly next CTA when answered */}
+        {!editingQuestion && answered ? (
+          <div className="relative z-10 shrink-0 px-3.5 pb-2.5 pt-1.5">
+            <button
+              type="button"
+              data-tone={ctaTone}
+              onClick={() => {
+                playPwaJellyPress()
+                if (hasNext) onSwipeNext()
+                else onFinish()
+              }}
+              className="qf-cta flex h-11 w-full items-center justify-between px-4 text-[14px]"
+            >
+              <span>{hasNext ? '下一题' : '完成'}</span>
+              {hasNext ? (
+                <ArrowDown className="qf-nudge size-4" />
+              ) : (
+                <Check className="size-4" />
+              )}
+            </button>
           </div>
         ) : null}
       </div>

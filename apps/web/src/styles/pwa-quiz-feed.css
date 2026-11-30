@@ -79,7 +79,7 @@
   width: 100%;
   min-height: 0;
   overflow: hidden;
-  border-radius: 28px;
+  border-radius: 22px;
   background: linear-gradient(180deg, var(--color-qf-surface-top) 0%, var(--color-qf-surface-bottom) 100%);
   border: 1px solid var(--color-qf-border);
   box-shadow:
@@ -292,10 +292,39 @@
   --color-secondary: var(--color-qf-glass-hover);
   --color-secondary-foreground: var(--color-qf-ink);
   --color-success: var(--color-qf-ok);
+  --color-success-soft: color-mix(in srgb, var(--color-qf-ok) 14%, transparent);
+  --color-success-strong: var(--color-qf-ok);
   --color-destructive: var(--color-qf-bad);
+  --color-danger-soft: color-mix(in srgb, var(--color-qf-bad) 14%, transparent);
+  --color-danger-strong: var(--color-qf-bad);
+  --color-mark: var(--color-qf-bad);
+  --color-mark-soft: color-mix(in srgb, var(--color-qf-bad) 14%, transparent);
   --color-warning: var(--color-qf-amber);
+  --color-warning-soft: color-mix(in srgb, var(--color-qf-amber) 14%, transparent);
+  --color-warning-strong: var(--color-qf-amber);
   --color-info: var(--color-qf-sky);
+  --color-info-soft: color-mix(in srgb, var(--color-qf-sky) 14%, transparent);
+  --color-info-strong: var(--color-qf-sky);
+  --color-ai-surface: color-mix(in srgb, var(--color-qf-variant) 10%, var(--color-qf-elevated));
+  --color-ai-accent: var(--color-qf-variant);
+  --color-ai-accent-soft: color-mix(in srgb, var(--color-qf-variant) 16%, transparent);
+  --color-ai-border: color-mix(in srgb, var(--color-qf-variant) 34%, transparent);
+  --color-preview-surface: color-mix(in srgb, var(--color-qf-amber) 9%, var(--color-qf-elevated));
+  --color-preview-accent: var(--color-qf-amber);
+  --color-preview-accent-soft: color-mix(in srgb, var(--color-qf-amber) 16%, transparent);
+  --color-preview-border: color-mix(in srgb, var(--color-qf-amber) 34%, transparent);
   color: var(--color-qf-ink);
+}
+
+.qf-action-tile {
+  border: 1px solid var(--color-qf-border);
+  background: var(--color-qf-glass);
+  transition: background-color 140ms ease, border-color 140ms ease, transform 140ms ease;
+}
+
+.qf-action-tile:hover {
+  background: var(--color-qf-glass-hover);
+  border-color: var(--color-qf-border-strong);
 }
 
 .qf-answer-theme [data-quiz-question-answer-surface] > div > div:first-child {
@@ -368,8 +397,243 @@
   background-image: linear-gradient(90deg, var(--color-qf-sky), var(--color-qf-violet), var(--color-qf-amber));
 }
 
+/* Honest muted clay fill when a slot was filled by a wrong answer (flow preserved, quality distinct) */
+.qf-charge-fill-bad {
+  background-image: linear-gradient(
+    90deg,
+    color-mix(in srgb, var(--color-qf-bad) 52%, var(--color-qf-stone-r2-fill)),
+    color-mix(in srgb, var(--color-qf-amber) 34%, var(--color-qf-stone-r1-fill))
+  );
+}
+
+/* Anticipation state on penultimate slot (1 away from full): restrained intermittent tremor + warm edge */
+@keyframes qf-slot-anticipate {
+  0%, 72%, 100% {
+    transform: translate3d(0, 0, 0);
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--color-qf-amber) 42%, transparent);
+  }
+  77% {
+    transform: translate3d(-1.2px, -0.5px, 0);
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--color-qf-amber) 75%, transparent);
+  }
+  82% {
+    transform: translate3d(1.2px, 0.5px, 0);
+  }
+  87% {
+    transform: translate3d(-0.9px, 0, 0);
+  }
+  92% {
+    transform: translate3d(0.7px, 0, 0);
+  }
+}
+
+.qf-charge-slot-anticipate {
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--color-qf-amber) 45%, transparent);
+  animation: qf-slot-anticipate 2.1s ease-in-out infinite;
+}
+
+@keyframes qf-icon-anticipate {
+  0%, 72%, 100% { transform: scale(1) rotate(0deg); }
+  80% { transform: scale(1.16) rotate(-7deg); }
+  88% { transform: scale(1.12) rotate(6deg); }
+}
+
+.qf-charge-icon-anticipate {
+  animation: qf-icon-anticipate 2.1s ease-in-out infinite;
+}
+
+/* 130ms tight rising pre-burst tremor right before the charge bar explodes */
+@keyframes qf-charge-tremor {
+  0% { transform: translate3d(0, 0, 0) scaleY(1); }
+  20% { transform: translate3d(-2px, -0.6px, 0) scaleY(1.06); }
+  40% { transform: translate3d(2.2px, 0.6px, 0) scaleY(1.1); }
+  60% { transform: translate3d(-2.5px, 0.4px, 0) scaleY(1.14); }
+  80% { transform: translate3d(2.6px, -0.5px, 0) scaleY(1.18); }
+  100% { transform: translate3d(0, 0, 0) scaleY(1.22); }
+}
+
+.qf-charge-tremor {
+  animation: qf-charge-tremor 130ms linear both;
+}
+
 .qf-charge-burst-glow {
-  box-shadow: 0 0 22px 2px color-mix(in srgb, var(--color-qf-amber) 45%, transparent);
+  box-shadow: 0 0 24px 3px color-mix(in srgb, var(--color-qf-amber) 50%, transparent);
+}
+
+.qf-charge-burst-perfect {
+  box-shadow:
+    0 0 28px 4px color-mix(in srgb, var(--color-qf-amber) 68%, transparent),
+    0 0 12px 1px color-mix(in srgb, var(--color-qf-ok) 45%, transparent);
+}
+
+/* Synchronized card top-hairline pulse when the 4-6 charge bar bursts */
+@keyframes qf-card-hairline-burst {
+  0% {
+    opacity: 0.7;
+    transform: scaleX(0.45);
+    filter: brightness(1);
+  }
+  38% {
+    opacity: 1;
+    transform: scaleX(1.06);
+    filter: brightness(1.65);
+  }
+  100% {
+    opacity: 0.85;
+    transform: scaleX(1);
+    filter: brightness(1);
+  }
+}
+
+.qf-shell[data-charge-burst] .qf-card-hairline {
+  height: 2px;
+  background: linear-gradient(
+    90deg,
+    transparent,
+    var(--color-qf-amber) 30%,
+    var(--color-qf-sky) 70%,
+    transparent
+  );
+  animation: qf-card-hairline-burst 620ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.qf-shell[data-charge-burst='perfect'] .qf-card-hairline {
+  background: linear-gradient(
+    90deg,
+    transparent,
+    var(--color-qf-amber) 25%,
+    var(--color-qf-ok) 50%,
+    var(--color-qf-amber) 75%,
+    transparent
+  );
+}
+
+/* -------------------------------------------------------------------------- */
+/* Left-edge Rough Stone / Clay R-Level Wrong-Question Shatter System         */
+/* -------------------------------------------------------------------------- */
+
+/* 1. Birth fly-in from the answer zone to the left edge */
+@keyframes qf-stone-fly-in {
+  0% {
+    transform: translate3d(140px, -22px, 0) scale(0.66) rotate(18deg);
+    opacity: 0;
+  }
+  32% {
+    opacity: 1;
+  }
+  78% {
+    transform: translate3d(-3px, 2px, 0) scale(1.06) rotate(-4deg);
+    opacity: 1;
+  }
+  100% {
+    transform: translate3d(0, 0, 0) scale(1) rotate(0deg);
+    opacity: 1;
+  }
+}
+
+.qf-stone-fly-in {
+  animation: qf-stone-fly-in 460ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+/* 2. Target stone idle anticipation tremor (subtle, intermittent, does not distract reading) */
+@keyframes qf-stone-target-tremor {
+  0%, 74%, 100% { transform: translate3d(0, 0, 0) rotate(0deg); }
+  79% { transform: translate3d(-1.4px, -0.7px, 0) rotate(-2deg); }
+  84% { transform: translate3d(1.6px, 0.6px, 0) rotate(2.2deg); }
+  89% { transform: translate3d(-1.1px, 0.5px, 0) rotate(-1.5deg); }
+  94% { transform: translate3d(0.9px, -0.4px, 0) rotate(1deg); }
+}
+
+.qf-stone-target-tremor {
+  animation: qf-stone-target-tremor 2.4s ease-in-out infinite;
+}
+
+/* 3. Blunt heavy thud-shake when missed again in R1/R2 (stone hardens) */
+@keyframes qf-stone-harden-shake {
+  0% { transform: translate3d(0, 0, 0) scale(1); }
+  18% { transform: translate3d(-5px, 1px, 0) scale(1.08); }
+  38% { transform: translate3d(4.5px, -1px, 0) scale(1.06); }
+  58% { transform: translate3d(-3px, 0.5px, 0) scale(1.04); }
+  78% { transform: translate3d(2px, 0, 0) scale(1.02); }
+  100% { transform: translate3d(0, 0, 0) scale(1); }
+}
+
+.qf-stone-harden-shake {
+  animation: qf-stone-harden-shake 420ms ease-in-out both;
+}
+
+/* 4. Escalating high-frequency crack-tremor → critical swell right before shatter */
+@keyframes qf-stone-crack-tremor {
+  0% { transform: translate3d(0, 0, 0) scale(1) rotate(0deg); }
+  14% { transform: translate3d(-2px, -1px, 0) scale(1.03) rotate(-2deg); }
+  28% { transform: translate3d(2.5px, 1px, 0) scale(1.05) rotate(2.5deg); }
+  42% { transform: translate3d(-3px, 1.5px, 0) scale(1.08) rotate(-3.5deg); }
+  56% { transform: translate3d(3.4px, -1.5px, 0) scale(1.11) rotate(3.8deg); }
+  70% { transform: translate3d(-3.8px, -1.8px, 0) scale(1.15) rotate(-4.2deg); }
+  84% { transform: translate3d(3.2px, 1.6px, 0) scale(1.2) rotate(3deg); }
+  100% { transform: translate3d(0, 0, 0) scale(1.26) rotate(0deg); }
+}
+
+.qf-stone-crack-tremor {
+  animation: qf-stone-crack-tremor 220ms linear both;
+}
+
+/* Heavier, deeper crack-tremor for R2/R3 hardened stones */
+.qf-stone-crack-tremor-heavy {
+  animation: qf-stone-crack-tremor 270ms linear both;
+}
+
+/* Tiny sand grains shaking loose during crack-tremor */
+@keyframes qf-stone-grit {
+  0% {
+    transform: translate3d(0, 0, 0) scale(1);
+    opacity: 0.9;
+  }
+  100% {
+    transform: translate3d(var(--qf-gx, 8px), var(--qf-gy, 14px), 0) scale(0.3);
+    opacity: 0;
+  }
+}
+
+.qf-stone-grit {
+  animation: qf-stone-grit 240ms ease-out forwards;
+}
+
+/* 5. Jagged clay shards bursting outward with spin & gravity */
+@keyframes qf-stone-shard {
+  0% {
+    transform: translate3d(-50%, -50%, 0) scale(1.15) rotate(0deg);
+    opacity: 1;
+  }
+  65% {
+    opacity: 0.92;
+  }
+  100% {
+    transform: translate3d(calc(-50% + var(--qf-sx, 36px)), calc(-50% + var(--qf-sy, 12px) + 18px), 0)
+      scale(0.35)
+      rotate(var(--qf-sr, 60deg));
+    opacity: 0;
+  }
+}
+
+.qf-stone-shard {
+  animation: qf-stone-shard 460ms cubic-bezier(0.18, 0.88, 0.32, 1) forwards;
+}
+
+/* Soft matte clay dust puff expanding and fading */
+@keyframes qf-stone-dust {
+  0% {
+    transform: translate3d(-50%, -50%, 0) scale(0.45);
+    opacity: 0.72;
+  }
+  100% {
+    transform: translate3d(-50%, -50%, 0) scale(2.2);
+    opacity: 0;
+  }
+}
+
+.qf-stone-dust {
+  animation: qf-stone-dust 420ms ease-out forwards;
 }
 
 .qf-sheet-scrim {
@@ -412,58 +676,32 @@
   );
 }
 
-/* 24px live unit pulse strip under the charge bar */
-.qf-pulse-bar {
-  border: 1px solid var(--color-qf-border);
-  background-color: var(--color-qf-glass);
-  color: var(--color-qf-ink);
-  transition: background-color 240ms ease, border-color 240ms ease, color 240ms ease;
-}
-
-.qf-pulse-bar[data-tone='final'] {
-  border-color: color-mix(in srgb, var(--color-qf-ok) 58%, transparent);
-  background-color: color-mix(in srgb, var(--color-qf-ok) 20%, transparent);
-  color: var(--color-qf-ok);
-}
-
-.qf-pulse-bar[data-tone='weak'] {
-  border-color: color-mix(in srgb, var(--color-qf-bad) 52%, transparent);
-  background-color: color-mix(in srgb, var(--color-qf-bad) 16%, transparent);
-  color: var(--color-qf-bad);
-}
-
-.qf-pulse-bar[data-tone='flip'] {
-  border-color: color-mix(in srgb, var(--color-qf-amber) 60%, transparent);
-  background: linear-gradient(
-    90deg,
-    color-mix(in srgb, var(--color-qf-amber) 22%, transparent),
-    color-mix(in srgb, var(--color-qf-ok) 24%, transparent)
-  );
-  color: var(--color-qf-ok);
-}
-
-@keyframes qf-pulse-flip {
-  0% { transform: scaleY(0.82); opacity: 0.55; }
-  55% { transform: scaleY(1.04); opacity: 1; }
-  100% { transform: scaleY(1); opacity: 1; }
-}
-
-.qf-pulse-flip {
-  animation: qf-pulse-flip 320ms cubic-bezier(0.22, 1, 0.36, 1) both;
-}
-
 @media (prefers-reduced-motion: reduce) {
-  .qf-pulse-flip,
   .qf-anim-next,
   .qf-anim-prev,
   .qf-anim-fade,
   .qf-shimmer-sweep,
-  .qf-spark,
   .qf-pill-pop,
   .qf-nudge,
+  .qf-charge-slot-anticipate,
+  .qf-charge-icon-anticipate,
+  .qf-charge-tremor,
+  .qf-shell[data-charge-burst] .qf-card-hairline,
+  .qf-stone-fly-in,
+  .qf-stone-target-tremor,
+  .qf-stone-harden-shake,
+  .qf-stone-crack-tremor,
+  .qf-stone-crack-tremor-heavy,
   .qf-answer-theme [data-quiz-option-index].border-success\/30,
   .qf-answer-theme [data-quiz-option-index].border-destructive\/30 {
     animation: none !important;
+  }
+
+  .qf-spark,
+  .qf-stone-grit,
+  .qf-stone-shard,
+  .qf-stone-dust {
+    display: none !important;
   }
 
   .qf-cta:active,
