@@ -1,7 +1,7 @@
 """随心刷卡的开始概览 / 昨日回顾 / 本轮小结。
 
 - 今天：待复习、第一次学、近期里程碑 —— 沿用旧概览（读的是排期表，新核心会镜像回去）。
-- 昨天：旧版的评分记录 + 新核心 review_log 里的评分（刷卡、刷题自动入排期），合在一起才完整。
+- 昨天：旧版评分记录（新核心每次评分都镜像了一条进去，见 legacy_op_mirror）。
 - 本轮：按新刷卡队列算（几个宫殿几个单元、新学/复习、评完多少、还有几张重练在等）。
 """
 
@@ -12,31 +12,9 @@ from typing import Any
 
 from sqlalchemy.orm import Session
 
-from memory_anki.infrastructure.db._tables.study import ReviewLog
 from memory_anki.modules.practice.api import build_freestyle_overview
 
 from .card_flow_service import read_card_session
-
-NEW_CORE_SOURCES = ("card", "quiz_auto")
-
-
-def _review_log_ratings(session: Session, start: datetime, end: datetime) -> list[tuple[str, int]]:
-    rows = (
-        session.query(ReviewLog)
-        .filter(
-            ReviewLog.occurred_at >= start,
-            ReviewLog.occurred_at < end,
-            ReviewLog.source.in_(NEW_CORE_SOURCES),
-        )
-        .order_by(ReviewLog.seq.asc())
-        .all()
-    )
-    undone = {r.target_event_id for r in rows if r.kind == "undo"}
-    return [
-        (r.unit_id, int(r.rating or 0))
-        for r in rows
-        if r.kind == "rating" and r.event_id not in undone and r.rating
-    ]
 
 
 def round_summary(card_session: dict[str, Any]) -> dict[str, Any]:
@@ -99,10 +77,7 @@ def read_card_overview(
     session: Session, *, workspace: str, now: datetime, tz_name: str | None
 ) -> dict[str, Any]:
     card_session = read_card_session(session, workspace=workspace, now=now)
-    overview = build_freestyle_overview(
-        session,
-        tz_name=tz_name,
-        extra_yesterday=lambda start, end: _review_log_ratings(session, start, end),
-    )
+    # 昨天的回顾：新核心的评分已镜像进旧版评分记录（legacy_op_mirror），旧概览直接读得到
+    overview = build_freestyle_overview(session, tz_name=tz_name)
     overview["round"] = round_summary(card_session)
     return overview

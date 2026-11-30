@@ -3,8 +3,8 @@
 from __future__ import annotations
 
 from collections import defaultdict
-from collections.abc import Callable, Sequence
-from datetime import date, datetime, timedelta, tzinfo
+from collections.abc import Sequence
+from datetime import date, timedelta, tzinfo
 from typing import Any
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
@@ -58,7 +58,11 @@ def _states_by_id(session: Session, unit_ids: set[str]) -> dict[str, ReviewUnitS
 def _palace_titles(session: Session, palace_ids: set[int]) -> dict[int, str]:
     if not palace_ids:
         return {}
-    rows = session.query(Palace.id, Palace.title).filter(Palace.id.in_(sorted(palace_ids))).all()
+    rows = (
+        session.query(Palace.id, Palace.title)
+        .filter(Palace.id.in_(sorted(palace_ids)))
+        .all()
+    )
     return {int(pid): title or "" for pid, title in rows}
 
 
@@ -196,12 +200,8 @@ def _today_block(session: Session, day: date) -> dict[str, Any]:
     }
 
 
-def _yesterday_block(
-    session: Session,
-    day: date,
-    zone: tzinfo,
-    extra: Callable[[datetime, datetime], list[tuple[str, int]]] | None = None,
-) -> dict[str, Any]:
+
+def _yesterday_block(session: Session, day: date, zone: tzinfo) -> dict[str, Any]:
     yesterday = day - timedelta(days=1)
     start = local_calendar_day_bounds_as_utc_naive(yesterday, zone)[0]
     end = local_calendar_day_bounds_as_utc_naive(day, zone)[0]
@@ -215,9 +215,6 @@ def _yesterday_block(
         )
         .all()
     )
-    if extra is not None:
-        # 新核心的评分在 review_log 里，旧表看不到；合起来才是昨天学了什么
-        rows = [*rows, *extra(start, end)]
     totals: dict[str, int] = defaultdict(int)
     agains: dict[str, int] = defaultdict(int)
     for unit_id, rating in rows:
@@ -290,7 +287,6 @@ def build_freestyle_overview(
     day_text: str | None = None,
     tz_name: str | None = None,
     round_id: str | None = None,
-    extra_yesterday: Callable[[datetime, datetime], list[tuple[str, int]]] | None = None,
 ) -> dict[str, Any]:
     zone = _zone(tz_name)
     day = date.fromisoformat(day_text) if day_text else local_day(tz_name)
@@ -299,6 +295,6 @@ def build_freestyle_overview(
         "round": _round_block(session, payload) if payload is not None else None,
         "milestones": milestone_upcoming(session, today=day),
         "today": _today_block(session, day),
-        "yesterday": _yesterday_block(session, day, zone, extra_yesterday),
+        "yesterday": _yesterday_block(session, day, zone),
         "next_reviews": _next_reviews_block(session, day),
     }

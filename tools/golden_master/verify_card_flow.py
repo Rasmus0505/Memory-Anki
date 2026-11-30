@@ -92,6 +92,37 @@ def main() -> int:
             r3 = cards.rate_card(session, round_id=rid, unit_id=uid, occurrence=0, rating=3, index=0, now=now)
             if any(i["unit_id"] == uid and i["occurrence"] == 1 for i in r3["queue"]):
                 failures.append("re-rating to 记得 kept the retry card")
+            # 旧版评分记录镜像：忘记→记得 之后只剩一条有效记录（记得），前一条标记被替换
+            ops = session.execute(
+                text(
+                    "SELECT rating, replaced_at IS NULL AS live, passed FROM review_unit_rating_operations "
+                    "WHERE unit_id=:id AND id LIKE 'core-%' ORDER BY created_at, id"
+                ),
+                {"id": uid},
+            ).all()
+            live_ops = [o for o in ops if o.live]
+            if len(ops) != 2 or len(live_ops) != 1 or live_ops[0].rating != 3:
+                failures.append(f"legacy op mirror wrong after 忘记→记得: {[tuple(o) for o in ops]}")
+            hidden = session.execute(
+                text("SELECT COUNT(*) FROM study_sessions WHERE id LIKE 'core-%' AND deleted_at IS NULL")
+            ).scalar()
+            if hidden:
+                failures.append("mirror study session visible in history")
+            # 刷题自动入排期这条路也要镜像：同一轮改评分只留最后一条有效
+            from memory_anki.modules.study.application.unit_rating import apply_quiz_unit_rating
+
+            qu = next(i["unit_id"] for i in payload["queue"] if i["status"] == "unrated" and i["unit_id"] != uid)
+            apply_quiz_unit_rating(session, unit_id=qu, rating=1, round_id=rid, now=now)
+            apply_quiz_unit_rating(session, unit_id=qu, rating=3, round_id=rid, now=now)
+            qops = session.execute(
+                text(
+                    "SELECT rating, replaced_at IS NULL AS live FROM review_unit_rating_operations "
+                    "WHERE unit_id=:id AND study_session_id LIKE 'core-quiz-%'"
+                ),
+                {"id": qu},
+            ).all()
+            if [o.rating for o in qops if o.live] != [3] or len(qops) != 2:
+                failures.append(f"quiz op mirror wrong: {[tuple(o) for o in qops]}")
             # 已评的卡：按钮预览仍是「这次评分之前」的效果，不是在新排期上再评一次
             if r3["previews"][uid] != payload["previews"][uid]:
                 failures.append(f"rated card previews drifted: {r3['previews'][uid]} vs {payload['previews'][uid]}")
