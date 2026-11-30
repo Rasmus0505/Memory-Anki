@@ -181,3 +181,38 @@ def api_remediation_doc_write(
     except ValueError as exc:
         session.rollback()
         raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+@router.get("/card-flow/session")
+def api_card_flow_session(
+    workspace: str = Query("primary"), session: Session = Depends(session_dep)
+) -> dict[str, Any]:
+    from memory_anki.modules.study.application.card_flow_service import read_card_session
+
+    return read_card_session(session, workspace=workspace, now=_now())
+
+
+@router.post("/card-flow/rounds/{round_id}/rate")
+def api_card_flow_rate(
+    round_id: str, data: dict[str, Any] = Body(...), session: Session = Depends(session_dep)
+) -> dict[str, Any]:
+    from memory_anki.modules.study.application.card_flow_service import rate_card
+
+    try:
+        return rate_card(
+            session,
+            round_id=round_id,
+            unit_id=str(data.get("unit_id") or ""),
+            occurrence=int(data.get("occurrence") or 0),
+            rating=int(data.get("rating") or 0),
+            index=int(data.get("index") or 0),
+            now=_now(),
+        )
+    except ValueError as exc:
+        session.rollback()
+        raise HTTPException(
+            status_code=409
+            if "不能再改" in str(exc) or "不能再改" in str(exc) or "not active" in str(exc)
+            else 400,
+            detail=str(exc),
+        ) from exc

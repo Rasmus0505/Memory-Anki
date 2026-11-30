@@ -191,3 +191,131 @@ def apply_quiz_unit_rating(
         "changed": True,
         "due_date": outcome.due_date.isoformat(),
     }
+
+
+def card_event_prefix(round_id: str, unit_id: str, occurrence: int) -> str:
+    return f"card:{round_id}:{unit_id}:{occurrence}:"
+
+
+def apply_card_rating(
+    session: Session,
+    *,
+    unit_id: str,
+    occurrence: int,
+    rating: int,
+    round_id: str,
+    now: datetime,
+) -> dict[str, Any]:
+    """刷卡评分。同一张卡（同一次出现）改评分＝撤销上一次、从它之前的排期重排（后写覆盖）。"""
+    current = _legacy_schedule(session, unit_id)
+    if current is None:
+        raise ValueError("unit not found")
+    rows = (
+        session.query(ReviewLog)
+        .filter(
+            ReviewLog.unit_id == unit_id, ReviewLog.round_id == round_id, ReviewLog.source == "card"
+        )
+        .order_by(ReviewLog.seq.asc())
+        .all()
+    )
+    undone = {r.target_event_id for r in rows if r.kind == "undo"}
+    live = [r for r in rows if r.kind == "rating" and r.event_id not in undone]
+    prefix = card_event_prefix(round_id, unit_id, occurrence)
+    later = card_event_prefix(round_id, unit_id, occurrence + 1)
+    if any(r.event_id.startswith(later) for r in live):
+        raise ValueError("这张卡的重练已经做过了，之前那次的评分不能再改")
+    previous = next((r for r in reversed(live) if r.event_id.startswith(prefix)), None)
+    base = current
+    if previous is not None:
+        if previous.rating == rating:
+            return _card_outcome_payload(
+                unit_id, rating, decode(json.loads(previous.schedule_json)), now, changed=False
+            )
+        if decode(json.loads(previous.schedule_json)) == current:
+            base = _previous_effective(session, unit_id, previous.seq) or current
+        _append(
+            session,
+            event_id=f"undo:{uuid.uuid4().hex}",
+            unit_id=unit_id,
+            kind="undo",
+            source="card",
+            round_id=round_id,
+            target_event_id=previous.event_id,
+            occurred_at=_naive(now),
+            schedule_json=json.dumps(encode(base), ensure_ascii=False, sort_keys=True),
+        )
+    elif session.query(ReviewLog.seq).filter(ReviewLog.unit_id == unit_id).first() is None:
+        _append(
+            session,
+            event_id=f"baseline:{unit_id}:{uuid.uuid4().hex[:8]}",
+            unit_id=unit_id,
+            kind="baseline",
+            source="migration",
+            occurred_at=_naive(now),
+            schedule_json=json.dumps(encode(current), ensure_ascii=False, sort_keys=True),
+        )
+    outcome = rate(base, rating, now=now, horizon=exam_horizon(session, now))
+    log = _append(
+        session,
+        event_id=f"{prefix}{uuid.uuid4().hex}",
+        unit_id=unit_id,
+        kind="rating",
+        rating=rating,
+        source="card",
+        round_id=round_id,
+        occurred_at=_naive(now),
+        schedule_json=json.dumps(encode(outcome.schedule), ensure_ascii=False, sort_keys=True),
+    )
+    write_schedule_row(session, outcome.schedule, log_seq=log.seq)
+    _mirror_to_legacy(session, outcome.schedule, now)
+    return _card_outcome_payload(unit_id, rating, outcome.schedule, now, changed=True)
+
+
+def _card_outcome_payload(
+    unit_id: str, rating: int, schedule: UnitSchedule, now: datetime, *, changed: bool
+) -> dict[str, Any]:
+    due_at = schedule.intraday.due_at
+    minutes = None
+    if due_at is not None and as_utc(due_at) > as_utc(now):
+        minutes = max(1, round((as_utc(due_at) - as_utc(now)).total_seconds() / 60))
+    return {
+        "unit_id": unit_id,
+        "rating": rating,
+        "changed": changed,
+        "due_date": schedule.due_date.isoformat(),
+        "again_in_minutes": minutes,
+    }
+
+
+def card_ratings(session: Session, round_id: str) -> list[dict[str, Any]]:
+    """本轮刷卡的有效评分（按先后），供队列计算。"""
+    rows = (
+        session.query(ReviewLog)
+        .filter(ReviewLog.round_id == round_id, ReviewLog.source == "card")
+        .order_by(ReviewLog.seq.asc())
+        .all()
+    )
+    undone = {r.target_event_id for r in rows if r.kind == "undo"}
+    result = []
+    for r in rows:
+        if r.kind != "rating" or r.event_id in undone:
+            continue
+        parts = r.event_id.split(":")
+        try:
+            occurrence = int(parts[-2])
+        except (IndexError, ValueError):
+            occurrence = 0
+        schedule = decode(json.loads(r.schedule_json))
+        due_at = schedule.intraday.due_at
+        result.append(
+            {
+                "unit_id": r.unit_id,
+                "occurrence": occurrence,
+                "rating": int(r.rating or 0),
+                "reappear": ("step" if schedule.intraday.step_pending else "retry")
+                if due_at
+                else None,
+                "reappear_at": due_at,
+            }
+        )
+    return result

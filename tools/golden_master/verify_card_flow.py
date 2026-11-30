@@ -1,0 +1,87 @@
+"""第 5 阶段核对：新刷卡接口在基线副本上的评分预览 = 旧版快照；改评分 = 后写覆盖。
+
+用法（在 apps/api 下）::
+
+    $env:PYTHONPATH="src"; python ../../tools/golden_master/verify_card_flow.py --snapshot D:/MemoryAnkiRebuild/golden/old
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import shutil
+import sys
+import tempfile
+from datetime import UTC, datetime
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+
+from frozen_clock import frozen_at  # noqa: E402
+from record_old_behavior import BASELINE, INSTANTS, _copy_db, _session_for  # noqa: E402
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--snapshot", required=True)
+    args = parser.parse_args()
+    snap = Path(args.snapshot)
+    import memory_anki.app.main  # noqa: F401
+    from sqlalchemy import text
+
+    from memory_anki.infrastructure.db._tables import Base
+    from memory_anki.modules.study.api import import_legacy
+    from memory_anki.modules.study.application import card_flow_service as cards
+
+    failures: list[str] = []
+    work = Path(tempfile.mkdtemp(prefix="verify-cards-", dir="D:/MemoryAnkiRebuild"))
+    try:
+        db = work / "cards.db"
+        _copy_db(BASELINE, db)
+        engine, session = _session_for(db)
+        names = ("review_log", "unit_schedule", "study_round", "study_round_event", "question_attempt", "remediation_job")
+        Base.metadata.create_all(engine, tables=[Base.metadata.tables[n] for n in names])
+        import_legacy(session, migrated_at=datetime(2026, 11, 30, 2, tzinfo=UTC).replace(tzinfo=None))
+        session.commit()
+        label = "d0_1000"
+        now = datetime.fromisoformat(INSTANTS[label])
+        expected = json.loads((snap / f"unit_effects.{label}.json").read_text(encoding="utf-8"))
+        with frozen_at(now):
+            payload = cards.read_card_session(session, workspace="primary", now=now)
+            checked = 0
+            for unit_id, buttons in payload["previews"].items():
+                want = {e["rating"]: e for e in expected.get(unit_id, [])}
+                for button in buttons:
+                    w = want.get(button["rating"])
+                    if w is None:
+                        continue
+                    checked += 1
+                    if (button["due_date"], button["again_in_minutes"]) != (w["target_due_date"], w["retry_after_minutes"]):
+                        failures.append(f"preview {unit_id} r{button['rating']}: {button} vs {w}")
+            print(f"queue {len(payload['queue'])} cards, open at {payload['open_index']}, previews checked {checked}")
+            first = next(item for item in payload["queue"] if item["status"] == "unrated")
+            uid, rid = first["unit_id"], payload["round"]["round_id"]
+            r1 = cards.rate_card(session, round_id=rid, unit_id=uid, occurrence=0, rating=1, index=0, now=now)
+            follow = [i for i in r1["queue"] if i["unit_id"] == uid and i["occurrence"] == 1]
+            if not follow or follow[0]["status"] != "waiting":
+                failures.append(f"forgot did not add a waiting retry: {follow}")
+            r3 = cards.rate_card(session, round_id=rid, unit_id=uid, occurrence=0, rating=3, index=0, now=now)
+            if any(i["unit_id"] == uid and i["occurrence"] == 1 for i in r3["queue"]):
+                failures.append("re-rating to 记得 kept the retry card")
+            stored = session.execute(text("SELECT due_date FROM review_unit_states WHERE id=:id"), {"id": uid}).scalar()
+            want3 = next(e for e in expected[uid] if e["rating"] == 3)["target_due_date"]
+            # 记得 may schedule a same-day 20-minute step; the day-level due must match a direct 记得
+            if str(stored)[:10] != want3:
+                failures.append(f"after 忘记→记得 due {stored} != direct 记得 {want3}")
+        session.close()
+        engine.dispose()
+    finally:
+        shutil.rmtree(work, ignore_errors=True)
+    print(f"card flow verification: {len(failures)} problems")
+    for line in failures[:10]:
+        print(" ", line)
+    return 1 if failures else 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
