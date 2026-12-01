@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import { Check, X } from 'lucide-react'
 import type { PalaceQuizQuestion, PalaceQuizQuestionDraft } from '@/shared/api/contracts'
 import { Button } from '@/shared/components/ui/button'
@@ -348,6 +348,39 @@ export function CategorizationJellyBlock({
 
   const isDraggingAssigned = Boolean(draggingItemId && assignments[draggingItemId])
 
+  // 键盘与点选完全等价：数字键选第 N 个还没归类的词，再按字母键（A = 第一个分类）放进去。
+  // 只在没作答时响应；数字/字母没有修饰键，输入框里打字不会触发。
+  useEffect(() => {
+    if (currentState.resolved) return undefined
+    const onKey = (event: KeyboardEvent) => {
+      if (event.ctrlKey || event.metaKey || event.altKey || event.isComposing) return
+      const target = event.target
+      if (target instanceof HTMLElement && (target.isContentEditable || target.closest('input, textarea, select'))) return
+      if (/^[1-9]$/.test(event.key)) {
+        const item = unassignedItems[Number(event.key) - 1]
+        if (!item) return
+        event.preventDefault()
+        event.stopPropagation()
+        triggerHaptic('tap')
+        onStateChange((current) => ({
+          ...current,
+          selectedCategorizationItemId: selectedItemId === item.id ? null : item.id,
+        }))
+        return
+      }
+      if (/^[a-z]$/i.test(event.key) && selectedItemId) {
+        const category = categories[event.key.toLowerCase().charCodeAt(0) - 97]
+        if (!category || assignments[selectedItemId] === category.id) return
+        event.preventDefault()
+        event.stopPropagation()
+        assignItemToCategory(selectedItemId, category.id)
+      }
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [currentState.resolved, unassignedItems.length, selectedItemId, categories.length, assignments, onStateChange])
+
   return (
     <div className="space-y-3" data-quiz-question-interaction="categorization">
       {!currentState.resolved && (unassignedItems.length > 0 || isDraggingAssigned) ? (
@@ -371,7 +404,7 @@ export function CategorizationJellyBlock({
               : 'border-border/70 bg-muted/25',
           )}
         >
-          {unassignedItems.map((item) => (
+          {unassignedItems.map((item, itemIdx) => (
             <button
               key={item.id}
               type="button"
@@ -399,6 +432,7 @@ export function CategorizationJellyBlock({
                   : 'border-border/80 bg-background hover:border-primary/45',
               )}
             >
+              <span aria-hidden="true" className="mr-1.5 font-mono text-[11px] tabular-nums text-muted-foreground">{itemIdx + 1}</span>
               {item.text}
             </button>
           ))}
@@ -457,6 +491,7 @@ export function CategorizationJellyBlock({
                     aria-hidden="true"
                     className={cn('size-2.5 shrink-0 rounded-full border', `ma-pair-tone-${catIdx % 6}`)}
                   />
+                  <span aria-hidden="true" className="shrink-0 font-mono text-[11px] text-muted-foreground">{String.fromCharCode(65 + catIdx)}</span>
                   <span className="truncate">{category.name}</span>
                 </span>
                 <span

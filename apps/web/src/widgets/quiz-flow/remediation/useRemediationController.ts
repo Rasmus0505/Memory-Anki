@@ -5,6 +5,7 @@ import { useSavedQuizAiConfig } from '@/modules/settings/public'
 import { upsertAiTask } from '@/shared/ai-tasks/aiTaskCenter'
 import type { PalaceQuizQuestion } from '@/shared/api/contracts'
 import { toast } from '@/shared/feedback/toast'
+import { playAllStonesCleared, playStoneShatter } from '@/widgets/freestyle-scope-quiz/pwa-feed/pwaQuizJellyAudio'
 import {
   createRemediationJobsApi,
   getRemediationDocApi,
@@ -274,8 +275,12 @@ export function useRemediationController(store: QuizFlowStore, snapshot: QuizFlo
     for (const root of now) {
       if (cleared.current.has(root)) continue
       const chain = chains.find((item) => item.rootId === root)
-      toast.success(`${LEVEL_NAME(chain?.levels.at(-1)?.level ?? 1)} 击碎：这道错题的补漏全部做对了`)
+      const tier = chain?.levels.at(-1)?.level ?? 1
+      playStoneShatter(tier)
+      toast.success(`${LEVEL_NAME(tier)} 击碎：这道错题的补漏全部做对了`)
     }
+    // 整批错题全部击碎时，再来一声结算音（与刷题流错题清空一致）。
+    if (now.size > 0 && chains.length > 0 && chains.every((chain) => chain.status === 'cleared')) playAllStonesCleared()
     cleared.current = now
     const passed = unitsFullyCleared(chains).filter((unit) => !doc.passed_unit_ids.includes(unit) && !unit.startsWith('palace:'))
     if (!passed.length) return

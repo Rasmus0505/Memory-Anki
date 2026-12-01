@@ -1,8 +1,9 @@
-import { useRef } from 'react'
+import { useCallback, useRef, type RefObject } from 'react'
 import { Sparkles } from 'lucide-react'
-import { QuizQuestionAnswerSurface, type QuizRuntimeState } from '@/modules/quiz/public'
+import { emitQuizResultFeedback, QuizQuestionAnswerSurface, type QuizRuntimeState } from '@/modules/quiz/public'
 import type { PalaceQuizQuestion } from '@/shared/api/contracts'
 import { cn } from '@/shared/lib/utils'
+import { playStoneHarden } from '@/widgets/freestyle-scope-quiz/pwa-feed/pwaQuizJellyAudio'
 import { MAX_LEVEL, type RemediationQuestion } from './remediationModel'
 
 function trapNote(question: PalaceQuizQuestion) {
@@ -22,6 +23,7 @@ export function RemediationQuestionView({
   position,
   inserted = false,
   fontScalePercent = 100,
+  interactionRef: externalInteractionRef,
 }: {
   item: RemediationQuestion
   parentStem: string
@@ -30,9 +32,16 @@ export function RemediationQuestionView({
   position?: string
   inserted?: boolean
   fontScalePercent?: number
+  interactionRef?: RefObject<HTMLDivElement | null>
 }) {
-  const interactionRef = useRef<HTMLDivElement | null>(null)
+  const internalInteractionRef = useRef<HTMLDivElement | null>(null)
+  const interactionRef = externalInteractionRef ?? internalInteractionRef
   const resolved = state?.resolved === true
+  // 与真题同一套作答音效：答对/答错的结果声；答错时这块石头再硬一级，敲一下沉闷的「变硬」声。
+  const handleChoiceResolve = useCallback((_optionId: string | string[], correct: boolean) => {
+    emitQuizResultFeedback({ correct })
+    if (!correct) playStoneHarden(item.level)
+  }, [item.level])
   const trap = trapNote(item.question)
   const consequence = !resolved
     ? null
@@ -65,6 +74,7 @@ export function RemediationQuestionView({
           fontScalePercent={fontScalePercent}
           interactionRef={interactionRef}
           onStateChange={onStateChange}
+          onChoiceResolve={handleChoiceResolve}
           comboScopeKey={`remediation:${item.rootId}`}
           hideModeToggle
         />

@@ -149,6 +149,40 @@ describe('QuizJellyStructuredTypes & QuizJellyAdvancedTypes', () => {
     expect(view.getLatestState().correct).toBe(true)
   })
 
+  it('sorts categorization items by keyboard: digit picks an unassigned item, letter drops it into that category', () => {
+    const question: PalaceQuizQuestionDraft = {
+      question_type: 'categorization',
+      stem: '键盘归类',
+      options: [],
+      answer_payload: {
+        categories: [
+          { id: 'C1', name: '制度派' },
+          { id: 'C2', name: '实践派' },
+        ],
+        items: [
+          { id: 'I1', text: '学制改革', category_id: 'C1' },
+          { id: 'I2', text: '晓庄师范', category_id: 'C2' },
+        ],
+      },
+      analysis: '分类如上。',
+      source_meta: MANUAL_SOURCE,
+    }
+
+    const view = renderStatefulInteraction(question)
+    // 1 = 第一个未归类的词（学制改革），B = 第二个分类（实践派）。按键与点选等价。
+    fireEvent.keyDown(window, { key: '1', code: 'Digit1' })
+    expect(view.getLatestState().selectedCategorizationItemId).toBe('I1')
+    fireEvent.keyDown(window, { key: 'b', code: 'KeyB' })
+    expect(view.getLatestState().categorizationAssignments).toEqual({ I1: 'C2' })
+    // 归完后未归类的只剩晓庄师范，它现在是 1 号
+    fireEvent.keyDown(window, { key: '1', code: 'Digit1' })
+    fireEvent.keyDown(window, { key: 'a', code: 'KeyA' })
+    expect(view.getLatestState().categorizationAssignments).toEqual({ I1: 'C2', I2: 'C1' })
+    fireEvent.click(screen.getByRole('button', { name: '提交归类' }))
+    expect(view.getLatestState().resolved).toBe(true)
+    expect(view.getLatestState().correct).toBe(false)
+  })
+
   it('gives immediate per-row feedback for statement_set and auto-resolves on last row', () => {
     const question: PalaceQuizQuestionDraft = {
       question_type: 'statement_set',
