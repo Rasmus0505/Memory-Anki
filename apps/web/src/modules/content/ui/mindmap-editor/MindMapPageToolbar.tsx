@@ -241,10 +241,10 @@ export function MindMapPageToolbar(props: MindMapPageToolbarProps) {
   // Embedded: this group is the one that yields width (its search box shrinks),
   // so the canvas tools after it stay on the row instead of scrolling off.
   return (
-    <div className={cn(embedded ? 'flex min-w-0 flex-1 flex-wrap items-center gap-1.5 sm:flex-nowrap sm:gap-2' : 'rounded-2xl border border-border/70 bg-background/90 p-3', !embedded && (compact ? 'space-y-2.5' : 'space-y-3'), className)}>
+    <div className={cn(embedded ? cn('flex flex-wrap items-center gap-1 sm:min-w-0 sm:flex-1 sm:flex-nowrap sm:gap-2', searchControl ? 'min-w-0 flex-1' : 'shrink-0') : 'rounded-2xl border border-border/70 bg-background/90 p-3', !embedded && (compact ? 'space-y-2.5' : 'space-y-3'), className)}>
       {/* Phones wrap the embedded flip-card strip instead of hiding scrollable
           tools; from sm up it stays one line beside the canvas tools. */}
-      <div className={cn('flex min-w-0 items-center gap-1.5 sm:gap-2', embedded ? 'flex-wrap sm:flex-nowrap' : 'flex-wrap')}>
+      <div className={cn('flex min-w-0 items-center gap-1 sm:gap-2', embedded ? cn('sm:flex-nowrap', searchControl ? 'flex-wrap' : 'flex-nowrap') : 'flex-wrap')}>
         {quizAction ? (
           <Button
             type="button"

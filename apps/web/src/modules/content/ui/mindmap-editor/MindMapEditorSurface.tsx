@@ -44,9 +44,11 @@ import {
   collectRevealMap,
   focusMindMapNodeText,
 } from './mindMapEditorSurfaceDom'
+import { useMindMapSelection } from './hooks/useMindMapSelection'
+import { useMindMapViewMode } from './hooks/useMindMapViewMode'
+import { MindMapArticleView } from './article'
 import {
   createMindMapCanvasKeyDownHandler,
-  selectedInteraction,
   type MindMapInteractionState,
 } from './mindMapEditorSurfaceKeyboard'
 import {
@@ -124,6 +126,8 @@ export const MindMapEditorSurface = forwardRef<MindMapEditorSurfaceHandle, MindM
   onFullscreenToggle,
   delegateFullscreenToHost = false,
   onUiClearedChange,
+  defaultViewMode = 'map',
+  onViewModeChange,
   onReady,
 }: MindMapEditorSurfaceProps, ref) {
   const frameRef = useRef<HTMLDivElement | null>(null)
@@ -316,32 +320,6 @@ export const MindMapEditorSurface = forwardRef<MindMapEditorSurfaceHandle, MindM
   }, [])
 
   useEffect(() => {
-    if (selectedNodeIds.length === 0) return
-    const validIds = new Set(graphData.nodes.map((node) => node.id))
-    const nextIds = selectedNodeIds.filter((id) => validIds.has(id))
-    if (nextIds.length === selectedNodeIds.length && selectedNodeId && validIds.has(selectedNodeId)) {
-      return
-    }
-    if (nextIds.length === 0) {
-      replaceInteraction({ mode: 'idle' })
-      onNodeActiveRef.current?.([])
-      return
-    }
-    const primaryId =
-      selectedNodeId && nextIds.includes(selectedNodeId)
-        ? selectedNodeId
-        : nextIds[nextIds.length - 1]!
-    replaceInteraction(selectedInteraction(primaryId, nextIds))
-    onNodeActiveRef.current?.(buildSelectionFromDoc(getCurrentEditorDoc(), primaryId))
-  }, [
-    getCurrentEditorDoc,
-    graphData.nodes,
-    replaceInteraction,
-    selectedNodeId,
-    selectedNodeIds,
-  ])
-
-  useEffect(() => {
     const nodeId = pendingKeyboardFocusNodeIdRef.current
     if (!nodeId) return
     const timer = window.setTimeout(() => {
@@ -371,61 +349,10 @@ export const MindMapEditorSurface = forwardRef<MindMapEditorSurfaceHandle, MindM
     [editingStatsStore, updateEditingDraft],
   )
 
-  const selectNode = useCallback(
-    (nodeId: string | null, options?: { additive?: boolean }) => {
-      const current = interactionRef.current
-      if (current.mode === 'editing' && current.nodeId === nodeId && !options?.additive) return
-      if (current.mode === 'editing') commitEditingDraft()
-      if (!nodeId) {
-        replaceInteraction({ mode: 'idle' })
-        onNodeActive?.([])
-        return
-      }
-      // Skip redundant select→re-render on the second click of a double-click;
-      // remounting yellow-emphasis markup mid-gesture can drop the dblclick event.
-      if (
-        !options?.additive &&
-        current.mode === 'selected' &&
-        current.primaryId === nodeId &&
-        current.nodeIds.length === 1 &&
-        current.nodeIds[0] === nodeId
-      ) {
-        return
-      }
-      if (options?.additive) {
-        const existing =
-          current.mode === 'selected'
-            ? current.nodeIds
-            : current.mode === 'editing'
-              ? [current.nodeId]
-              : []
-        const set = new Set(existing)
-        if (set.has(nodeId)) {
-          set.delete(nodeId)
-          if (set.size === 0) {
-            replaceInteraction({ mode: 'idle' })
-            onNodeActive?.([])
-            return
-          }
-          const nodeIds = [...set]
-          const primaryId =
-            current.mode === 'selected' && set.has(current.primaryId)
-              ? current.primaryId
-              : nodeIds[nodeIds.length - 1]!
-          replaceInteraction(selectedInteraction(primaryId, nodeIds))
-          onNodeActive?.(buildSelectionFromDoc(getCurrentEditorDoc(), primaryId))
-          return
-        }
-        set.add(nodeId)
-        replaceInteraction(selectedInteraction(nodeId, [...set]))
-        onNodeActive?.(buildSelectionFromDoc(getCurrentEditorDoc(), nodeId))
-        return
-      }
-      replaceInteraction(selectedInteraction(nodeId))
-      onNodeActive?.(buildSelectionFromDoc(getCurrentEditorDoc(), nodeId))
-    },
-    [commitEditingDraft, getCurrentEditorDoc, onNodeActive, replaceInteraction],
-  )
+  const selectNode = useMindMapSelection({
+    interactionRef, replaceInteraction, commitEditingDraft, getCurrentEditorDoc,
+    nodes: graphData.nodes, selectedNodeId, selectedNodeIds, onNodeActive, onNodeActiveRef,
+  })
 
   const { viewCommand, requestFocusNode, requestFitView } = useMindMapSurfaceViewCommands({
     focusRequestNodeUid,
@@ -490,19 +417,32 @@ export const MindMapEditorSurface = forwardRef<MindMapEditorSurfaceHandle, MindM
     [capabilities, graphData.nodes, normalizedEditorState.editor_doc, practiceModeActive, readonly],
   )
 
+  const {
+    viewMode, viewModeRef, switchViewMode, articleLocateTarget, mapReturnFocusNodeId,
+    locateInArticle, trackArticleReadingNode,
+  } = useMindMapViewMode({
+    defaultViewMode, onViewModeChange, frameRef, interactionRef, commitEditingDraft, selectNode,
+    selectedNodeId, focusRequestNodeUid, focusRequestNonce, initialFocusNodeUid, highlightedNodeUids,
+  })
+
   useImperativeHandle(
     ref,
     () => ({
       setUiCleared: setUiCleared,
       toggleUiCleared: () => setUiCleared((current) => !current),
-      focusNode: requestFocusNode,
+      setViewMode: (mode) => switchViewMode(mode),
+      getViewMode: () => viewModeRef.current,
+      focusNode: (nodeUid) => {
+        if (viewModeRef.current === 'article' && nodeUid) locateInArticle(nodeUid)
+        requestFocusNode(nodeUid)
+      },
       fitView: requestFitView,
       enterFullscreen: enterNativeFullscreen,
       exitFullscreen: exitNativeFullscreen,
       enterNativeFullscreen,
       exitNativeFullscreen,
     }),
-    [enterNativeFullscreen, exitNativeFullscreen, requestFitView, requestFocusNode],
+    [enterNativeFullscreen, exitNativeFullscreen, locateInArticle, requestFitView, requestFocusNode, switchViewMode, viewModeRef],
   )
 
   const canEdit = !readonly && !practiceModeActive && !capabilities.some((capability) => capability.locksEditing)
@@ -639,6 +579,8 @@ export const MindMapEditorSurface = forwardRef<MindMapEditorSurfaceHandle, MindM
     toggleCanvasFullscreen,
     toggleViewportFullscreen,
   })
+  const resolvedInitialFocusNodeId = mapReturnFocusNodeId ?? initialFocusNodeUid
+
   const canvas = (
     <WidgetErrorBoundary label="思维导图">
       <MindMapCanvas
@@ -649,9 +591,9 @@ export const MindMapEditorSurface = forwardRef<MindMapEditorSurfaceHandle, MindM
         readonly={!canEdit} practiceModeActive={practiceModeActive} forceExpanded={forceExpanded}
         revealCollapsedNodeIds={revealCollapsedNodeIds}
         collapseResetKey={collapseResetKey}
-        sceneTransitionFit={initialViewPolicy === 'reset'}
+        sceneTransitionFit={initialViewPolicy === 'reset' && !mapReturnFocusNodeId}
         sceneTransitionFallbackNodeId={sceneTransitionFallbackNodeId}
-        initialFocusNodeId={initialFocusNodeUid}
+        initialFocusNodeId={resolvedInitialFocusNodeId}
         englishInteractionActive={englishInteractionActive} onEnglishWordClick={onEnglishWordClick}
         textSelectionModeActive={textSelectionModeActive}
         keyboardViewPan={keyboardViewPan}
@@ -660,6 +602,8 @@ export const MindMapEditorSurface = forwardRef<MindMapEditorSurfaceHandle, MindM
         showSystemFullscreenControl={showSystemFullscreenControl}
         showToolbar={!uiCleared} flushChrome={flushCanvas} toolbarContent={toolbarContent} toolbarCenterContent={toolbarCenterContent}
         belowToolbarSlot={belowToolbarSlot}
+        viewMode="map"
+        onViewModeChange={(nextMode) => switchViewMode(nextMode)}
         mobileViewPolicy={mobileViewPolicy}
         nodeClickViewportPolicy={resolvedNodeClickViewportPolicy}
         contentChangeViewportPolicy={resolvedContentChangeViewportPolicy}
@@ -694,6 +638,57 @@ export const MindMapEditorSurface = forwardRef<MindMapEditorSurfaceHandle, MindM
     </WidgetErrorBoundary>
   )
 
+  const articleView = (
+    <WidgetErrorBoundary label="讲义文章视图">
+      <MindMapArticleView
+        editorDoc={normalizedEditorState.editor_doc}
+        scopeBranchUid={scopeBranchUid}
+        practiceModeActive={practiceModeActive}
+        revealMap={practiceModeActive ? revealMap : undefined}
+        highlightedNodeUids={highlightedNodeUids}
+        outlinedNodeUids={outlinedNodeUids}
+        mutedNodeUids={mutedNodeUids}
+        statusChipsByNodeUid={statusChipsByNodeUid}
+        countBadgeByNodeUid={countBadgeByNodeUid}
+        nodeProgressByNodeUid={nodeProgressByNodeUid}
+        masteryByNodeUid={masteryByNodeUid}
+        selectedNodeId={selectedNodeId}
+        editingNodeId={editingNodeId}
+        canEdit={canEdit}
+        canUndo={canUndo}
+        canRedo={canRedo}
+        onUndo={canEdit ? undoEditorDoc : undefined}
+        onRedo={canEdit ? redoEditorDoc : undefined}
+        englishInteractionActive={englishInteractionActive}
+        onEnglishWordClick={onEnglishWordClick}
+        showToolbar={!uiCleared}
+        flushChrome={flushCanvas}
+        toolbarContent={toolbarContent}
+        toolbarCenterContent={toolbarCenterContent}
+        belowToolbarSlot={belowToolbarSlot}
+        focusMode={nativeFullscreenActive}
+        presentationMode={delegateFullscreenToHost ? (immersiveModeActive ? 'viewport' : 'embedded') : fullscreen.mode}
+        showSystemFullscreenControl={showSystemFullscreenControl}
+        onToggleSystemFullscreen={handleSystemFullscreenToggle}
+        onToggleWebpageFullscreen={handleWebpageFullscreenToggle}
+        locateNodeUid={articleLocateTarget.uid}
+        locateNonce={articleLocateTarget.nonce}
+        onSelectNode={(uid) => selectNode(uid)}
+        onActivateNode={activateNode}
+        onBeginEditNode={beginEditingNode}
+        onCommitEditNode={handleEditNode}
+        onCancelEditNode={cancelEditing}
+        onDraftChange={handleEditingDraftChange}
+        onHighlightNode={(uid) => handleHighlightNodes([uid])}
+        onCountBadgeClick={onCountBadgeClick}
+        onStatusChipClick={onStatusChipClick}
+        onActiveReadingNodeChange={trackArticleReadingNode}
+        onSwitchToMap={(focusUid) => switchViewMode('map', focusUid)}
+        className="h-full min-h-0 w-full border-0 shadow-none"
+      />
+    </WidgetErrorBoundary>
+  )
+
   return (
     <div
       ref={frameRef}
@@ -701,15 +696,19 @@ export const MindMapEditorSurface = forwardRef<MindMapEditorSurfaceHandle, MindM
       data-fullscreen={nativeFullscreenActive ? 'true' : 'false'}
       data-presentation-mode={fullscreen.mode}
       data-scene-chrome={sceneChrome}
+      data-view-mode={viewMode}
+      data-mindmap-view-host="true"
       data-testid="mindmap-frame-native"
     >
-      {sceneLabel ? (
+      {sceneLabel && viewMode === 'map' ? (
         <span className="memory-anki-mindmap-scene-label" data-testid="mindmap-scene-label">
           {sceneLabel}
         </span>
       ) : null}
-      <div className="h-full w-full">{canvas}</div>
-      {uiCleared ? null : <MindMapTextStats stats={textStats} editingStore={editingStatsStore} />}
+      <div className="h-full w-full">{viewMode === 'article' ? articleView : canvas}</div>
+      {uiCleared || viewMode === 'article' ? null : (
+        <MindMapTextStats stats={textStats} editingStore={editingStatsStore} />
+      )}
       {frameOverlay}
     </div>
   )

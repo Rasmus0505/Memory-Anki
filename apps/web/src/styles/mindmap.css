@@ -702,3 +702,56 @@
     font-size: 0.62rem;
   }
 }
+
+/*
+ * 精排讲义文章阅读视图（纸与灯体系）：
+ * - 白天：暖白纸页 + 墨色字 + 松墨章节号；
+ * - 深夜（.dark）：暖黑书桌 + 米白字 + 琥珀荧光高亮，保证低光下正文与重点都高对比度可读。
+ */
+.mindmap-article-surface {
+  background-image: var(--ma-grain);
+}
+
+.mindmap-article-sheet {
+  font-kerning: normal;
+  text-wrap: pretty;
+  line-break: strict;
+}
+
+.dark .mindmap-article-surface [data-emphasis='highlight'] {
+  background:
+    linear-gradient(
+      104deg,
+      var(--color-article-mark-start) 0.4%,
+      var(--color-article-mark-head) 2.5%,
+      var(--color-article-mark-body) 60%,
+      var(--color-article-mark-tail) 96%,
+      var(--color-article-mark-end) 99.6%
+    ) 0 72% / 100% 56% no-repeat !important;
+  color: var(--color-article-mark-ink);
+}
+
+@keyframes mindmap-article-locate-pulse {
+  0% {
+    box-shadow: 0 0 0 0 color-mix(in oklab, var(--color-primary) 42%, transparent);
+    background-color: color-mix(in oklab, var(--color-primary) 16%, transparent);
+  }
+  45% {
+    box-shadow: 0 0 0 4px color-mix(in oklab, var(--color-primary) 18%, transparent);
+    background-color: color-mix(in oklab, var(--color-primary) 11%, transparent);
+  }
+  100% {
+    box-shadow: 0 0 0 0 transparent;
+  }
+}
+
+.mindmap-article-locate-pulse {
+  animation: mindmap-article-locate-pulse 1.5s var(--ease-out-expo) 1;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mindmap-article-locate-pulse {
+    animation: none;
+    outline: 1.5px solid var(--color-primary);
+  }
+}

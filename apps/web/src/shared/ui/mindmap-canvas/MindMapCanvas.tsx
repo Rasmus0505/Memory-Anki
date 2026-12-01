@@ -120,11 +120,13 @@ export interface MindMapCanvasProps {
   toolbarContent?: ReactNode
   /** Product host chrome after canvas tools (e.g. ladder progress). */
   toolbarCenterContent?: ReactNode
-  /**
-   * Host content between the canvas toolbar and the canvas itself. Freestyle
+  /** Host content between the canvas toolbar and the canvas itself. Freestyle
    * draws its unit title row here: the toolbar owns the sheet's top edge.
    */
   belowToolbarSlot?: ReactNode
+  /** Optional map ↔ article handout quick-switch mode surfaced in the toolbar. */
+  viewMode?: 'map' | 'article'
+  onViewModeChange?: (mode: 'map' | 'article') => void
   onNodeActivate?: (nodeId: string) => void
   onPaneDoubleClick?: () => void
   onPaneLongPress?: () => void
@@ -416,6 +418,8 @@ function MindMapCanvasInner({
           showHistoryControls={state.canShowHistoryControls}
           leadingContent={props.toolbarContent}
           centerContent={props.toolbarCenterContent}
+          viewMode={props.viewMode}
+          onViewModeChange={props.onViewModeChange}
           onRefreshHost={onHostRefresh}
           onFitWholeTree={() => state.runFitView(240)}
           onFitSelectionBranch={state.fitSelectionBranch}

@@ -177,6 +177,10 @@ export interface MindMapEditorSurfaceProps {
   /** When true, both canvas fullscreen toolbar actions are owned by the host. */
   delegateFullscreenToHost?: boolean
   onUiClearedChange?: (active: boolean) => void
+  /** Initial view mode: 'map' (2D mind map) or 'article' (formatted handout reader). */
+  defaultViewMode?: 'map' | 'article'
+  /** Called whenever the user toggles between 'map' and 'article'. */
+  onViewModeChange?: (mode: 'map' | 'article') => void
   onReady?: () => void
   onReadyTimeout?: () => void
 }
@@ -184,6 +188,8 @@ export interface MindMapEditorSurfaceProps {
 export interface MindMapEditorSurfaceHandle {
   setUiCleared: (nextValue: boolean) => void
   toggleUiCleared: () => void
+  setViewMode: (mode: 'map' | 'article') => void
+  getViewMode: () => 'map' | 'article'
   focusNode: (nodeUid: string | null) => void
   fitView: () => void
   enterFullscreen: () => Promise<void>
