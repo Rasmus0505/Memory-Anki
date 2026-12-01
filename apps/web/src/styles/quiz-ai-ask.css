@@ -1,0 +1,189 @@
+/*
+ * 刷题流「AI 问」面板：深色粘土配色，AI 回答的 Markdown 排版。
+ * 滚动区不用 .qf-scroll-panel —— 手机弹层锁会把它整个停掉（foundation.css）。
+ */
+
+.qf-ai-scroll {
+  scrollbar-width: thin;
+  scrollbar-color: var(--color-qf-border-strong) transparent;
+}
+
+.qf-ai-panel {
+  animation: qf-ai-panel-in 260ms var(--ease-spring, cubic-bezier(0.2, 0.9, 0.3, 1.2));
+}
+
+@media (max-width: 1023px) {
+  .qf-ai-panel {
+    animation-name: qf-ai-sheet-in;
+  }
+}
+
+@keyframes qf-ai-panel-in {
+  from {
+    transform: translateX(24px);
+    opacity: 0;
+  }
+}
+
+@keyframes qf-ai-sheet-in {
+  from {
+    transform: translateY(32px);
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .qf-ai-panel {
+    animation: none;
+  }
+}
+
+.qf-ai-action {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  min-height: 2rem;
+  padding: 0 0.5rem;
+  border-radius: 0.6rem;
+  color: var(--color-qf-muted);
+  transition: color 140ms ease, background-color 140ms ease;
+}
+
+.qf-ai-action:hover:not(:disabled) {
+  color: var(--color-qf-ink);
+  background-color: var(--color-qf-glass-hover);
+}
+
+.qf-ai-action:disabled {
+  opacity: 0.6;
+}
+
+.qf-ai-md {
+  font-size: 14.5px;
+  line-height: 1.72;
+  color: var(--color-qf-ink);
+  overflow-wrap: anywhere;
+}
+
+.qf-ai-md > :first-child {
+  margin-top: 0;
+}
+
+.qf-ai-md > :last-child {
+  margin-bottom: 0;
+}
+
+.qf-ai-md p,
+.qf-ai-md ul,
+.qf-ai-md ol,
+.qf-ai-md pre,
+.qf-ai-md blockquote {
+  margin: 0.55em 0;
+}
+
+.qf-ai-md h1,
+.qf-ai-md h2,
+.qf-ai-md h3,
+.qf-ai-md h4 {
+  margin: 0.9em 0 0.35em;
+  font-size: 1em;
+  font-weight: 700;
+  color: var(--color-qf-ink-strong);
+}
+
+.qf-ai-md strong {
+  font-weight: 700;
+  color: var(--color-qf-ink-strong);
+}
+
+.qf-ai-md ul,
+.qf-ai-md ol {
+  padding-left: 1.35em;
+}
+
+.qf-ai-md ul {
+  list-style: disc;
+}
+
+.qf-ai-md ol {
+  list-style: decimal;
+}
+
+.qf-ai-md li + li {
+  margin-top: 0.2em;
+}
+
+.qf-ai-md li::marker {
+  color: var(--color-qf-amber);
+}
+
+.qf-ai-md code {
+  padding: 0.1em 0.35em;
+  border-radius: 0.35em;
+  background-color: var(--color-qf-glass-hover);
+  font-size: 0.92em;
+}
+
+.qf-ai-md pre {
+  padding: 0.7em 0.85em;
+  border-radius: 0.8em;
+  background-color: var(--color-qf-inset-dark);
+  overflow-x: auto;
+}
+
+.qf-ai-md pre code {
+  padding: 0;
+  background: none;
+}
+
+.qf-ai-md blockquote {
+  padding: 0.45em 0.8em;
+  border-radius: 0.7em;
+  background-color: var(--color-qf-glass);
+  color: var(--color-qf-ink-soft);
+}
+
+.qf-ai-md a {
+  color: var(--color-qf-sky);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.qf-ai-md hr {
+  margin: 0.9em 0;
+  border: 0;
+  border-top: 1px solid var(--color-qf-border-strong);
+}
+
+.qf-ai-md table {
+  display: block;
+  max-width: 100%;
+  overflow-x: auto;
+  border-collapse: collapse;
+  font-size: 0.92em;
+}
+
+.qf-ai-md th,
+.qf-ai-md td {
+  padding: 0.3em 0.6em;
+  border: 1px solid var(--color-qf-border-strong);
+}
+
+/* 流式输出时末尾一个呼吸的光标 */
+.qf-ai-md-streaming > :last-child::after {
+  content: "";
+  display: inline-block;
+  width: 0.5em;
+  height: 1em;
+  margin-left: 0.15em;
+  vertical-align: -0.12em;
+  border-radius: 2px;
+  background-color: var(--color-qf-amber);
+  animation: qf-ai-caret 1s ease-in-out infinite;
+}
+
+@keyframes qf-ai-caret {
+  50% {
+    opacity: 0.2;
+  }
+}
