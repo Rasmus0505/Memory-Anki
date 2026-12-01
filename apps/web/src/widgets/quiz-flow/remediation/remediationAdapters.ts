@@ -127,7 +127,12 @@ export function importGenerated(
       rootId: lineage.rootId,
       parentId: lineage.parentId,
       unitId: item.remediationMeta.unitId || '',
-      palaceId: item.remediationMeta.palaceId || context.palaceId || 0,
+      // 宫殿归属优先看 AI 标的，其次看这条链的根题在哪座宫殿（手动攻坚包可能跨多座宫殿）。
+      palaceId: item.remediationMeta.palaceId
+        || session.question_palace_ids[String(lineage.rootId)]
+        || doc.questions[lineage.rootId]?.palaceId
+        || doc.carried_roots.find((root) => root.id === lineage.rootId)?.palaceId
+        || context.palaceId || 0,
       jobId: context.jobId,
       createdAt: new Date().toISOString(),
     })

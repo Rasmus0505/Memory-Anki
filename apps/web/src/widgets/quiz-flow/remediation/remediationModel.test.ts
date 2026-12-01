@@ -8,6 +8,7 @@ import {
   lineageOf,
   planInsertions,
   planJobs,
+  rearrangeInsertions,
   unitsFullyCleared,
   type JobLike,
   type RemediationDoc,
@@ -123,5 +124,74 @@ describe('remediation batches and carry-over', () => {
     const carried = carryOver(doc, buildChains(doc, two, []), two)
     expect(carried?.carried_roots.map((r) => r.id)).toEqual([101, 102])
     expect(Object.keys(carried?.questions ?? {})).toEqual(['-2'])
+  })
+})
+
+describe('withSettings', () => {
+  it('切到 AI 自动出题时，手动模式下没出题的错题也交给 AI', async () => {
+    const { withSettings } = await import('./remediationModel')
+    const doc = { ...emptyRemediationDoc(), mode: 'manual' as const, preexisting_roots: [101, 102], manual_pack: { batch_number: 1, root_ids: [101], copied_at: 'x' } }
+    const next = withSettings(doc, { mode: 'ai' })
+    expect(next.mode).toBe('ai')
+    expect(next.preexisting_roots).toEqual([])
+    expect(next.manual_pack).toBeNull()
+  })
+
+  it('其他设置改动不动错题登记', async () => {
+    const { withSettings } = await import('./remediationModel')
+    const doc = { ...emptyRemediationDoc(), preexisting_roots: [101] }
+    expect(withSettings(doc, { placement: 'block' }).preexisting_roots).toEqual([101])
+  })
+})
+
+describe('switching where remediation questions go', () => {
+  function docWithThree() {
+    const doc = emptyRemediationDoc()
+    addQuestion(doc, -1, 1, 100)
+    addQuestion(doc, -2, 1, 100)
+    addQuestion(doc, -3, 1, 200)
+    doc.insertions = { '-1': 5, '-2': 6, '-3': 1 }
+    doc.states[-1] = { resolved: true, correct: true }
+    return doc
+  }
+
+  it('block pulls unanswered questions out of the main flow and keeps the answered ones on record', () => {
+    const doc = docWithThree()
+    const result = rearrangeInsertions(doc, 'block', [5, 6, 7], null, 1)
+    expect(result.insertions).toEqual({ '-1': 5 })
+    expect(result.moved).toBe(2)
+    const blocked = { ...doc, placement: 'block' as const, insertions: result.insertions }
+    expect(interludesAfter(blocked, 6)).toEqual([])
+  })
+
+  it('stored positions stay hidden while placement is block', () => {
+    const doc = { ...docWithThree(), placement: 'block' as const }
+    expect(interludesAfter(doc, 6)).toEqual([])
+    expect(interludesAfter({ ...doc, placement: 'insert' }, 6)).toEqual([-2])
+  })
+
+  it('insert puts every unanswered question back ahead of you; valid positions are kept', () => {
+    const doc = { ...docWithThree(), insertions: { '-1': 5, '-2': 6 } as Record<string, number>, placement: 'insert' as const }
+    // 真题 1 已经做过、不在接下来的题里：-3 要重新穿插；-2 的位置 6 仍在前面，不动
+    const result = rearrangeInsertions(doc, 'insert', [6, 7, 8], 5, 3)
+    expect(result.insertions['-2']).toBe(6)
+    expect([6, 7, 8]).toContain(result.insertions['-3'])
+    expect(result.insertions['-1']).toBe(5)
+    expect(result.moved).toBe(1)
+  })
+
+  it('round trip: block then insert brings the questions back', () => {
+    const doc = docWithThree()
+    const blocked = rearrangeInsertions(doc, 'block', [5, 6, 7], null, 1)
+    const back = rearrangeInsertions({ ...doc, insertions: blocked.insertions }, 'insert', [5, 6, 7], null, 1)
+    expect(Object.keys(back.insertions).sort()).toEqual(['-1', '-2', '-3'])
+    expect(back.moved).toBe(2)
+  })
+
+  it('reports questions that cannot be placed when no main questions are left', () => {
+    const doc = { ...docWithThree(), insertions: {} }
+    const result = rearrangeInsertions(doc, 'insert', [], null, 1)
+    expect(result.moved).toBe(0)
+    expect(result.unplaced).toBe(2)
   })
 })

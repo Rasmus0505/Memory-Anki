@@ -24,6 +24,8 @@ export interface RemediationQuestion {
   palaceId: number
   jobId: string | null
   createdAt: string
+  /** 分批补漏时属于第几批（全部一起时没有） */
+  batchNumber?: number
 }
 
 export interface RemediationDoc {
@@ -84,6 +86,15 @@ export function emptyRemediationDoc(): RemediationDoc {
     manual_pack: null,
     preview: { questions: {}, states: {} },
   }
+}
+
+/**
+ * 改补漏方式。从「外部 AI」切到「AI 自动出题」：之前手动模式下没出题的错题也交给 AI
+ * （清掉「切换前就错」的登记与攻坚包记录，自动出题会接上）。
+ */
+export function withSettings(doc: RemediationDoc, patch: Partial<RemediationDoc>): RemediationDoc {
+  const switchingToAi = patch.mode === 'ai' && doc.mode !== 'ai'
+  return { ...doc, ...patch, ...(switchingToAi ? { preexisting_roots: [], manual_pack: null } : {}) }
 }
 
 export interface JobLike {
@@ -224,9 +235,56 @@ export function planInsertions(newIds: readonly number[], upcomingMainIds: reado
 }
 
 export function interludesAfter(doc: RemediationDoc, mainId: number): number[] {
+  // 「集中在补漏页」时真题里不插播（已记下的位置留着，切回「穿插」还能接上）。
+  if (doc.placement !== 'insert') return []
   return Object.entries(doc.insertions)
     .filter(([id, anchor]) => anchor === mainId && !doc.states[id]?.resolved && doc.questions[id])
     .map(([id]) => Number(id))
+}
+
+/** 还要做的补漏题：没作答、所在链没被放下/掌握/跳过。 */
+function openRemediationIds(doc: RemediationDoc, eligible?: (item: RemediationQuestion) => boolean): number[] {
+  return Object.values(doc.questions)
+    .filter((item) => !doc.states[item.question.id]?.resolved && (!eligible || eligible(item)))
+    .filter((item) => (doc.chains[item.rootId]?.disposition ?? 'open') === 'open')
+    .sort((a, b) => a.level - b.level || (a.createdAt ?? '').localeCompare(b.createdAt ?? '') || b.question.id - a.question.id)
+    .map((item) => item.question.id)
+}
+
+/**
+ * 「新题放哪」改了立即作用到已经出好的题：
+ * - 切到「穿插进真题」：还没做的补漏题里，没有位置、或挂在已经做过/跳过的真题后面（再也轮不到）的，
+ *   重新穿插进接下来的真题；位置还有效的不动。
+ * - 切到「集中在补漏页」：还没做的补漏题从真题里收回（做过的保留记录）。
+ * 返回新的插播表和挪动的题数。
+ */
+export function rearrangeInsertions(
+  doc: RemediationDoc,
+  placement: RemediationPlacement,
+  upcomingMainIds: readonly number[],
+  currentMainId: number | null,
+  seed: number,
+  /** 只挪这些题（例如当前做题范围里的链）；不传 = 全部 */
+  eligible?: (item: RemediationQuestion) => boolean,
+): { insertions: Record<string, number>; moved: number; unplaced: number } {
+  const open = openRemediationIds(doc, placement === 'insert' ? eligible : undefined)
+  const openSet = new Set(open.map(String))
+  if (placement === 'block') {
+    const insertions = Object.fromEntries(Object.entries(doc.insertions).filter(([id]) => !openSet.has(id)))
+    return { insertions, moved: Object.keys(doc.insertions).length - Object.keys(insertions).length, unplaced: 0 }
+  }
+  const reachable = new Set<number>(upcomingMainIds)
+  if (currentMainId != null) reachable.add(currentMainId)
+  const stale = open.filter((id) => {
+    const anchor = doc.insertions[id]
+    return anchor == null || !reachable.has(anchor)
+  })
+  const planned = planInsertions(stale, upcomingMainIds, seed)
+  const insertions = { ...doc.insertions }
+  for (const id of stale) delete insertions[id]
+  Object.assign(insertions, planned)
+  const moved = Object.keys(planned).length
+  return { insertions, moved, unplaced: stale.length - moved }
 }
 
 export function unitsFullyCleared(chains: readonly ChainView[]): string[] {

@@ -18,6 +18,7 @@ function trapNote(question: PalaceQuizQuestion) {
 export function RemediationQuestionView({
   item,
   parentStem,
+  context,
   state,
   onStateChange,
   position,
@@ -27,6 +28,8 @@ export function RemediationQuestionView({
 }: {
   item: RemediationQuestion
   parentStem: string
+  /** 这道题补的是哪里：「宫殿 · 单元 · 第几批」 */
+  context?: string
   state: QuizRuntimeState | undefined
   onStateChange: (updater: (state: QuizRuntimeState) => QuizRuntimeState) => void
   position?: string
@@ -66,9 +69,15 @@ export function RemediationQuestionView({
         <span className="flex items-center gap-1 rounded-full bg-qf-violet/20 px-2 py-0.5 font-semibold text-qf-violet">
           <Sparkles className="size-3" /> {inserted ? `插播 · R${item.level}` : `R${item.level}`}
         </span>
+        {context ? <span className="min-w-0 max-w-[45%] truncate rounded-full border border-qf-border px-2 py-0.5 text-qf-ink-soft" title={context}>{context}</span> : null}
         {position ? <span className="tabular-nums">{position}</span> : null}
-        {parentStem.trim() ? <span className="min-w-0 flex-1 truncate text-qf-faint">源自：{parentStem.replace(/\s+/g, ' ')}</span> : <span className="flex-1" />}
+        <span className="flex-1" />
       </header>
+      {parentStem.trim() ? (
+        <p className="mx-5 mt-2 line-clamp-2 border-l-2 border-qf-violet/50 pl-2 text-[12px] leading-snug text-qf-faint">
+          <span className="text-qf-muted">补的是这道错题：</span>{parentStem.replace(/\s+/g, ' ')}
+        </p>
+      ) : null}
       <div className="min-h-0 flex-1 overflow-y-auto px-5 pb-4 pt-3 text-qf-ink">
         <QuizFeelProvider flavor="remediation" result="correct">
         <QuizQuestionAnswerSurface

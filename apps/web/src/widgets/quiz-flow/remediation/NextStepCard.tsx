@@ -95,6 +95,14 @@ export function NextStepCard({
   const maxed = byStatus('maxed')
   const level = needsNext[0]?.nextLevel ?? 2
   const roots = (list: ChainView[]) => list.map((chain) => chain.rootId)
+  /** 「补的是哪里」：宫殿名，多于两座时写「等 N 座」；分批时带上第几批。 */
+  const where = (list: ChainView[]) => {
+    const names = [...new Set(list.map((chain) => controller.palaceTitle(chain.palaceId)))]
+    const text = names.length <= 2 ? names.join('、') : `${names.slice(0, 2).join('、')} 等 ${names.length} 座宫殿`
+    return `${batch.total > 1 ? `第 ${batch.number} 批 · ` : ''}${text}`
+  }
+  const answering = byStatus('answering')
+  const generating = byStatus('generating')
   const parkChoices = (list: ChainView[]): Choice[] => [
     { label: '先跳过，稍后再补', hint: '这些错题挪到最后，补漏列表里一直留着，随时回来继续。', onSelect: () => controller.dispose(roots(list), 'deferred') },
     { label: '不补了', hint: '这些错题不再出补漏题。单元的评分保持现在的（不会变好）。', onSelect: () => controller.dispose(roots(list), 'let_go') },
@@ -102,7 +110,15 @@ export function NextStepCard({
   ]
 
   if (!controller.overall.total) {
-    return <Card tone="sky" title="还没有错题" detail="真题里做错的题会自动出现在这里，AI 会按你的设置出补漏题。" />
+    return (
+      <Card
+        tone="sky"
+        title={controller.outOfScope ? '当前范围里没有错题' : '还没有错题'}
+        detail={controller.outOfScope
+          ? `右侧勾选范围之外还有 ${controller.outOfScope} 道错题。补漏只做勾选范围里的。`
+          : '真题里做错的题会自动出现在这里，AI 会按你的设置出补漏题。'}
+      />
+    )
   }
   if (batch.done && batch.canAdvance) {
     return (
@@ -127,14 +143,14 @@ export function NextStepCard({
   }
   if (summary.pendingQuestions) {
     return (
-      <Card tone="amber" title={`有 ${summary.pendingQuestions} 道补漏题等你做`} detail={activeJobs.length ? `另外 AI 还在出 ${activeJobs.length} 组题，出好会接着排进来。` : '做对就击碎；做错的题会进入下一级。'}>
+      <Card tone="amber" title={`有 ${summary.pendingQuestions} 道补漏题等你做`} detail={`${where(answering)}。${activeJobs.length ? `另外 AI 还在出 ${activeJobs.length} 组题，出好会接着排进来。` : '做对就击碎；做错的题会进入下一级。'}`}>
         <Primary onClick={onPractice}>开始补漏</Primary>
       </Card>
     )
   }
   if (activeJobs.length || summary.generating) {
     return (
-      <Card tone="sky" title={`AI 正在为 ${summary.generating} 道错题出题`} detail={doc.placement === 'insert' ? '不用等：出好的题会穿插进真题里，继续做真题就行。关掉页面也不会中断。' : '不用等：出好的题会放在这里，可以先回去做真题。关掉页面也不会中断。'}>
+      <Card tone="sky" title={`AI 正在为 ${summary.generating} 道错题出题`} detail={(generating.length ? `${where(generating)}。` : '') + (doc.placement === 'insert' ? '不用等：出好的题会穿插进真题里，继续做真题就行。关掉页面也不会中断。' : '不用等：出好的题会放在这里，可以先回去做真题。关掉页面也不会中断。')}>
         <button type="button" onClick={onBackToMain} className="rounded-xl px-3 py-2 text-sm text-qf-ink hover:bg-qf-glass-hover">先做真题</button>
       </Card>
     )
@@ -142,7 +158,7 @@ export function NextStepCard({
   if (needsNext.length) {
     const wrong = needsNext.reduce((sum, chain) => sum + chain.nextSourceIds.length, 0)
     return (
-      <Card tone="amber" title={`R${level - 1} 还有 ${wrong} 道没做对`} detail={`让 AI 针对这 ${wrong} 道再出一级（R${level}），换个角度练。`}>
+      <Card tone="amber" title={`R${level - 1} 还有 ${wrong} 道没做对`} detail={`${where(needsNext)}。让 AI 针对这 ${wrong} 道再出一级（R${level}），换个角度练。`}>
         <Primary onClick={() => void controller.generate(controllerPlan(needsNext), 'manual')}>
           <Sparkles className="size-4" /> 出 R{level} 题
         </Primary>
@@ -160,7 +176,7 @@ export function NextStepCard({
   if (needsGen.length) {
     const later = doc.mode === 'ai' && doc.trigger === 'after_main'
     return (
-      <Card tone="amber" title={`${needsGen.length} 道错题还没有补漏题`} detail={later ? '按你的设置，真题全部做完后会一起出题。也可以现在就出。' : doc.mode === 'manual' ? '复制攻坚包给外部 AI，再把它的回复导入。' : '让 AI 为这些错题出 R1 题。'}>
+      <Card tone="amber" title={`${needsGen.length} 道错题还没有补漏题`} detail={`${where(needsGen)}。` + (later ? '按你的设置，真题全部做完后会一起出题。也可以现在就出。' : doc.mode === 'manual' ? '复制攻坚包给外部 AI，再把它的回复导入。' : '让 AI 为这些错题出 R1 题。')}>
         {doc.mode === 'manual' ? null : (
           <Primary onClick={() => void controller.generate(controllerPlan(needsGen), 'manual')}>
             <Sparkles className="size-4" /> {later ? '现在就出' : '出 R1 题'}

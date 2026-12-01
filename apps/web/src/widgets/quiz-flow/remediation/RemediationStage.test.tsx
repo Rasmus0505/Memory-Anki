@@ -88,8 +88,13 @@ function makeHarness() {
         doc = change(doc)
         onChange()
       }),
+      changeSettings: vi.fn(),
       jobs: [],
       chains,
+      allChains: chains,
+      outOfScope: 0,
+      scope: null,
+      palaceTitle: () => '民国教育宫',
       batch,
       batchChains: batch.chains,
       summary: chainSummary(batch.chains),
@@ -211,5 +216,18 @@ describe('RemediationStage', () => {
     await waitFor(() => {
       expect(getDoc().questions['-1'].question.marked).toBe(false)
     })
+  })
+})
+
+describe('RemediationStage 补的是哪里', () => {
+  it('错题按宫殿分组，做题时题头写明宫殿与单元、补的是哪道错题', () => {
+    const { store, snapshot, buildController } = makeHarness()
+    render(<RemediationStage controller={buildController(() => undefined)} store={store} snapshot={snapshot} onBackToMain={vi.fn()} />)
+    const group = screen.getByTestId('remediation-palace-group')
+    expect(group.textContent).toContain('民国教育宫')
+    expect(group.textContent).toContain('2 道')
+    fireEvent.click(screen.getByRole('button', { name: '开始补漏' }))
+    expect(screen.getByText('民国教育宫 · 国民政府时期的教育')).toBeTruthy()
+    expect(screen.getByText('补的是这道错题：')).toBeTruthy()
   })
 })
