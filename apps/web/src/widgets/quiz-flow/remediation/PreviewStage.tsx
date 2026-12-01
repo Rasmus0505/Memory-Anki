@@ -89,6 +89,38 @@ export function PreviewStage({
     toast.info(marked ? '已标记这道预习题（↑ 取消）' : '已取消标记')
   }, [controller, current])
 
+  // Backspace 删除本题：先移走并带「撤销」，与补漏、真题一致。
+  const deleteCurrent = useCallback(() => {
+    if (!current) return
+    const id = current.question.id
+    const removed = doc.preview.questions[id]
+    const removedState = doc.preview.states[id]
+    if (!removed) return
+    void controller.mutate((d) => {
+      const questions = { ...d.preview.questions }
+      delete questions[id]
+      const states = { ...d.preview.states }
+      delete states[id]
+      return { ...d, preview: { ...d.preview, questions, states } }
+    })
+    toast.success('已删除这道预习题', {
+      duration: 8000,
+      action: {
+        label: '撤销',
+        onClick: () => {
+          void controller.mutate((d) => ({
+            ...d,
+            preview: {
+              ...d.preview,
+              questions: { ...d.preview.questions, [id]: removed },
+              states: removedState ? { ...d.preview.states, [id]: removedState } : d.preview.states,
+            },
+          }))
+        },
+      },
+    })
+  }, [controller, current, doc.preview.questions, doc.preview.states])
+
   useQuizAnsweringShortcuts({
     enabled: !shortcutsDisabled && !showingSummary && current != null,
     questionCount: items.length,
@@ -107,6 +139,7 @@ export function PreviewStage({
     },
     onSelectOption: () => undefined,
     onToggleMark: toggleMark,
+    onDeleteQuestion: deleteCurrent,
     onResetAnswer: () => {
       if (!current) return
       void controller.mutate((d) => ({ ...d, preview: { ...d.preview, states: { ...d.preview.states, [current.question.id]: {} } } }))
@@ -262,7 +295,7 @@ export function PreviewStage({
         <button type="button" onClick={() => setOverview(true)} className="flex shrink-0 items-center gap-1 rounded-xl border border-qf-border px-3 py-2 text-sm text-qf-ink-soft transition hover:bg-qf-glass-hover">
           <ArrowLeft className="size-4" /> 预习列表
         </button>
-        <span className="min-w-0 truncate text-xs text-qf-faint">← → 切题 · ↑ 标记 · 数字 / 字母 选答 · 空格 下一题 · Ctrl+Z 重答</span>
+        <span className="min-w-0 truncate text-xs text-qf-faint">← → 切题 · ↑ 标记 · 数字 / 字母 选答 · 空格 下一题 · Backspace 删除 · Ctrl+Z 重答</span>
       </div>
       {body}
     </div>,

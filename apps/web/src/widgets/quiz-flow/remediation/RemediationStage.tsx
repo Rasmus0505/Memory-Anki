@@ -106,6 +106,35 @@ export function RemediationStage({
     toast.info(marked ? '已标记这道补漏题（↑ 取消）' : '已取消标记')
   }, [controller, current])
 
+  // Backspace 删除本题：与真题一致先移走、带「撤销」；补漏题只存在本地文档里，撤销就是原样放回。
+  const deleteCurrent = useCallback(() => {
+    if (!current) return
+    const id = current.question.id
+    const removed = doc.questions[id]
+    const removedState = doc.states[id]
+    if (!removed) return
+    void controller.mutate((d) => {
+      const questions = { ...d.questions }
+      delete questions[id]
+      const states = { ...d.states }
+      delete states[id]
+      return { ...d, questions, states }
+    })
+    toast.success('已删除这道补漏题', {
+      duration: 8000,
+      action: {
+        label: '撤销',
+        onClick: () => {
+          void controller.mutate((d) => ({
+            ...d,
+            questions: { ...d.questions, [id]: removed },
+            states: removedState ? { ...d.states, [id]: removedState } : d.states,
+          }))
+        },
+      },
+    })
+  }, [controller, current, doc.questions, doc.states])
+
   const exitPractice = useCallback(() => {
     setPracticing(false)
     setSessionRoots([])
@@ -137,6 +166,7 @@ export function RemediationStage({
     onNextQuestion: goNext,
     onSelectOption: () => undefined,
     onToggleMark: toggleMark,
+    onDeleteQuestion: deleteCurrent,
     onResetAnswer: () => {
       if (!current) return
       controller.updateState(current.question.id, () => ({}))
@@ -245,7 +275,7 @@ export function RemediationStage({
         interactionRef={interactionRef}
       />
       <div className="flex items-center justify-between gap-3">
-        <span className="min-w-0 truncate text-xs text-qf-faint">← → 切题 · ↑ 标记 · 数字 / 字母 选答 · 空格 下一题 · Ctrl+Z 重答</span>
+        <span className="min-w-0 truncate text-xs text-qf-faint">← → 切题 · ↑ 标记 · 数字 / 字母 选答 · 空格 下一题 · Backspace 删除 · Ctrl+Z 重答</span>
         <div className="flex shrink-0 gap-2">
           <button type="button" disabled={safeCursor <= 0} onClick={goPrev} className="flex items-center gap-1 rounded-xl border border-qf-border px-4 py-2 text-sm text-qf-ink-soft disabled:opacity-40"><ArrowLeft className="size-4" /> 上一题</button>
           <button type="button" disabled={safeCursor >= list.length - 1} onClick={goNext} className="flex items-center gap-1 rounded-xl bg-qf-amber px-5 py-2 text-sm font-semibold text-qf-ink-on-accent disabled:opacity-40">下一题 <ArrowRight className="size-4" /></button>

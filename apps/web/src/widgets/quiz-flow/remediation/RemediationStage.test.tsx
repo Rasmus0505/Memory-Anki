@@ -177,6 +177,23 @@ describe('RemediationStage', () => {
     expect(screen.queryByTestId('remediation-practice')).toBeNull()
   })
 
+  it('Backspace 删除当前补漏题，之后的题照常做', async () => {
+    const { store, snapshot, buildController, getDoc } = makeHarness()
+    let rerenderSelf: (() => void) | null = null
+    const renderStage = () => (
+      <RemediationStage controller={buildController(() => rerenderSelf?.())} store={store} snapshot={snapshot} onBackToMain={vi.fn()} />
+    )
+    const view = render(renderStage())
+    rerenderSelf = () => view.rerender(renderStage())
+    fireEvent.click(screen.getByRole('button', { name: '开始补漏' }))
+    fireEvent.keyDown(window, { key: 'Backspace', code: 'Backspace' })
+    await waitFor(() => {
+      expect(getDoc().questions['-1']).toBeUndefined()
+    })
+    expect(getDoc().questions['-2']).toBeDefined()
+    expect(screen.getByText('补漏题二')).toBeTruthy()
+  })
+
   it('↑ 标记当前补漏题，再按一次取消', async () => {
     const { store, snapshot, buildController, getDoc } = makeHarness()
     let rerenderSelf: (() => void) | null = null
