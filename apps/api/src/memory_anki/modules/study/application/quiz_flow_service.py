@@ -401,6 +401,7 @@ def update_settings(
     """改了立即生效：存进本轮设置，重算做题池，返回完整新会话。"""
     row = _require_round(session, round_id)
     stored = round_settings(row)
+    before = flow_settings(session, row)
     if quiz is not None:
         merged = {**encode_settings(quiz_settings(row)), **quiz}
         stored["quiz"] = encode_settings(decode_settings(merged))
@@ -415,9 +416,29 @@ def update_settings(
             session, round_id=round_id, state=c.state, events=[event], device="server", now=now
         )
         c.state = state
+    ratings = _resync_after_settings(session, row, c, now, before)
     session.commit()
     c.last_seq = load_quiz_round(session, round_id)[1]
-    return _payload(session, row, c, with_questions=True)
+    return {**_payload(session, row, c, with_questions=True), "unit_ratings": ratings}
+
+
+def _resync_after_settings(
+    session: Session, row: StudyRound, c: Computed, now: datetime, before: dict[str, Any]
+) -> list[dict[str, Any]]:
+    """评分规则一变，已经做完的单元立刻按新规则重算并改写本轮的自动评分（可来回切换）。
+
+    - 改了「严格评分」：已自动写入排期的单元按新规则重评（替换本轮上一次自动评分）。
+    - 打开「自动入排期」：本轮之前已做完的单元补写排期。
+    - 关掉「自动入排期」：已写入的保留，之后不再自动写。
+    """
+    after = flow_settings(session, row)
+    if not after.get("auto_schedule"):
+        return []
+    strict_changed = bool(before.get("strict")) != bool(after.get("strict"))
+    turned_on = not before.get("auto_schedule")
+    if not (strict_changed or turned_on):
+        return []
+    return _auto_schedule(session, row, c, now, set(c.progress.question_ids))
 
 
 def rate_unit_manually(

@@ -211,7 +211,9 @@ export class QuizFlowStore {
       },
     })
     await this.flush()
-    this.adoptSession(await putQuizFlowSettingsApi(session.round.round_id, patch))
+    const result = await putQuizFlowSettingsApi(session.round.round_id, patch)
+    this.adoptSession(result)
+    return result
   }
 
   async startNextRound(carryRemediation?: unknown) {

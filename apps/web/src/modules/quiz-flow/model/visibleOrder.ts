@@ -20,6 +20,66 @@ export function batchQuestionIds(session: QuizFlowSession, keys: readonly BatchK
   return ids
 }
 
+/**
+ * 做题范围：右侧章节地图勾选的宫殿/单元。预习、真题、补漏三段都只看这个范围；
+ * 什么都没勾 = 全部。
+ */
+export interface StudyScope {
+  all: boolean
+  questionIds: ReadonlySet<number> | null
+  unitIds: ReadonlySet<string>
+  palaceIds: ReadonlySet<number>
+  /** 「整座宫殿」（没有单元）被勾选的宫殿 */
+  wholePalaceIds: ReadonlySet<number>
+  label: string
+}
+
+export function studyScope(session: QuizFlowSession, keys: readonly BatchKey[]): StudyScope {
+  const wanted = new Set(keys)
+  const unitIds = new Set<string>()
+  const palaceIds = new Set<number>()
+  const wholePalaceIds = new Set<number>()
+  const titles: string[] = []
+  for (const subject of session.map.subjects) {
+    for (const chapter of subject.chapters) {
+      for (const palace of chapter.palaces) {
+        if (wanted.has(`p:${palace.palace_id}`)) {
+          palaceIds.add(palace.palace_id)
+          wholePalaceIds.add(palace.palace_id)
+          titles.push(palace.title)
+        }
+        const picked = palace.units.filter((unit) => wanted.has(`u:${unit.unit_id}`))
+        if (!picked.length) continue
+        palaceIds.add(palace.palace_id)
+        picked.forEach((unit) => unitIds.add(unit.unit_id))
+        titles.push(picked.length === palace.units.length || palace.units.length <= 1 ? palace.title : `${palace.title}（${picked.length} 个单元）`)
+      }
+    }
+  }
+  const all = !wanted.size || (!unitIds.size && !palaceIds.size)
+  const label = all ? '全部题目'
+    : titles.length <= 2 ? titles.join('、')
+      : `${titles.slice(0, 2).join('、')} 等 ${palaceIds.size} 座宫殿`
+  return {
+    all,
+    questionIds: all ? null : batchQuestionIds(session, keys),
+    unitIds,
+    palaceIds,
+    wholePalaceIds,
+    label,
+  }
+}
+
+/** 一道题（或一条补漏链的根）在不在范围里：按题号、单元、整宫三种归属判断。 */
+export function inStudyScope(scope: StudyScope, item: { id?: number; unitId?: string | null; palaceId?: number | null }) {
+  if (scope.all) return true
+  if (item.id != null && scope.questionIds?.has(item.id)) return true
+  if (item.unitId && scope.unitIds.has(item.unitId)) return true
+  if (item.palaceId != null && scope.wholePalaceIds.has(item.palaceId)) return true
+  if (item.unitId?.startsWith('palace:') && item.palaceId != null && scope.palaceIds.has(item.palaceId)) return true
+  return false
+}
+
 function wrongUnitQuestionIds(units: readonly QuizFlowUnit[], progress: QuizFlowProgress) {
   const result = new Set<number>()
   for (const unit of units) {
@@ -52,6 +112,28 @@ export function visibleQuestionIds(
     ids = [...ids.filter((id) => !deferred.has(id)), ...ids.filter((id) => deferred.has(id))]
   }
   return ids
+}
+
+/** 第一道还没做的题在当前题序里的位置（中途跳过的题靠它找回来）。 */
+export function firstOpenIndex(progress: QuizFlowProgress, visible: readonly number[]): number | null {
+  const at = visible.findIndex((id) => !progress.states[id]?.resolved)
+  return at >= 0 ? at : null
+}
+
+/**
+ * 「接着做」的位置：做得最靠后的那道题之后的第一道空题。
+ * 后面已经没有空题时，回到最早漏掉的那道；全做完返回 null。
+ */
+export function resumeIndex(progress: QuizFlowProgress, visible: readonly number[]): number | null {
+  let frontier = -1
+  for (let index = visible.length - 1; index >= 0; index -= 1) {
+    if (progress.states[visible[index]]?.resolved) {
+      frontier = index
+      break
+    }
+  }
+  const after = visible.findIndex((id, index) => index > frontier && !progress.states[id]?.resolved)
+  return after >= 0 ? after : firstOpenIndex(progress, visible)
 }
 
 export function questionOutcome(progress: QuizFlowProgress, id: number): 'ok' | 'bad' | 'open' {

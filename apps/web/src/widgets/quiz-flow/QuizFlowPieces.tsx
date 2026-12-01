@@ -1,6 +1,5 @@
 import { LoaderCircle } from 'lucide-react'
 import { PalaceMemoryLookupDialog } from '@/widgets/palace-memory-lookup'
-import { SettingsSheet } from '@/modules/quiz-flow/public'
 import { toast } from '@/shared/feedback/toast'
 import { QuizFlowHistorySheet } from './QuizFlowHistorySheet'
 import { RemediationQuestionView } from './remediation/RemediationQuestionView'
@@ -11,7 +10,7 @@ import type { QuizFlowWorkspaceModel } from './useQuizFlowWorkspace'
 export function InlineWaitBanner({ vm }: { vm: QuizFlowWorkspaceModel }) {
   const { currentId, currentState, remediation } = vm
   const waiting = currentId != null && currentState?.resolved && currentState.correct === false
-    && remediation.doc.mode === 'ai' && remediation.doc.trigger === 'inline'
+    && remediation.doc.mode === 'ai' && remediation.doc.trigger === 'inline' && remediation.doc.placement === 'insert'
     && remediation.chains.find((chain) => chain.rootId === currentId)?.status === 'generating'
   if (!waiting) return null
   return (
@@ -28,11 +27,11 @@ export function BatchDoneBanner({ vm }: { vm: QuizFlowWorkspaceModel }) {
   const wrong = vm.visible.filter((id) => vm.progress?.states[id]?.correct === false).length
   return (
     <div className="flex flex-wrap items-center gap-2 rounded-2xl border border-qf-ok/40 bg-qf-ok/10 px-4 py-2 text-sm">
-      <span className="font-semibold text-qf-ok">这一批真题做完了</span>
+      <span className="font-semibold text-qf-ok">勾选范围的真题做完了</span>
       <span className="text-qf-muted">错 {wrong} 题</span>
       <span className="flex-1" />
       {wrong ? <button type="button" onClick={() => vm.setStage('remediation')} className="rounded-lg px-3 py-1 text-qf-bad hover:bg-qf-glass">去补漏</button> : null}
-      <button type="button" onClick={vm.railActions.onClearBatch} className="rounded-lg px-3 py-1 text-qf-ink hover:bg-qf-glass">回到全部题目</button>
+      <button type="button" onClick={vm.railActions.onClearBatch} className="rounded-lg px-3 py-1 text-qf-ink hover:bg-qf-glass">做全部题目</button>
     </div>
   )
 }
@@ -46,9 +45,11 @@ export function InterludeCard({ vm }: { vm: QuizFlowWorkspaceModel }) {
       item={item}
       inserted
       parentStem={parent?.stem ?? ''}
+      context={[vm.remediation.palaceTitle(item.palaceId), item.batchNumber != null ? `第 ${item.batchNumber} 批` : null].filter(Boolean).join(' · ')}
       state={vm.remediation.doc.states[item.question.id]}
       onStateChange={(updater) => vm.remediation.updateState(item.question.id, updater)}
       fontScalePercent={vm.fontScale.percent}
+      interactionRef={vm.interactionRef}
     />
   )
 }
@@ -59,13 +60,12 @@ export function QuizFlowOverlays({ vm }: { vm: QuizFlowWorkspaceModel }) {
   if (!session || !progress) return null
   return (
     <>
-      {panel === 'settings' ? <SettingsSheet session={session} onChange={(patch) => void store.updateSettings(patch)} onClose={() => setPanel(null)} /> : null}
       {panel === 'settle' ? (
         <SettleDialog
           session={session}
           progress={progress}
           onClose={() => setPanel(null)}
-          remediationOpen={remediation.chains.filter((chain) => !['cleared', 'mastered', 'let_go', 'maxed'].includes(chain.status)).length}
+          remediationOpen={remediation.allChains.filter((chain) => !['cleared', 'mastered', 'let_go', 'maxed'].includes(chain.status)).length}
           onConfirm={async () => {
             await store.startNextRound(remediation.carryForNextRound())
             setPanel(null)

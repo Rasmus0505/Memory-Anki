@@ -35,6 +35,7 @@ import {
 } from '@/shared/components/ui/sheet'
 import { AppLogDrawer } from '@/shared/logs/components/AppLogDrawer'
 import { SessionRecorderHost, SessionRecorderMenu } from '@/shared/debug/session-recorder'
+import { OPEN_APP_NAV_EVENT } from '@/shared/lib/appNav'
 import { useRunningTaskCountBySection, type BackgroundTaskSection } from '@/shared/background-tasks/backgroundTaskRegistry'
 import { BackgroundTaskBar } from '@/shared/background-tasks/BackgroundTaskBar'
 import { cn } from '@/shared/lib/utils'
@@ -379,7 +380,12 @@ const mobileOverflowSections = navSections.filter(
   (section) => !(MOBILE_PRIMARY_SECTION_KEYS as readonly string[]).includes(section.key),
 )
 
-function MobileMoreSheet({ open, onOpenChange }: { open: boolean; onOpenChange: (open: boolean) => void }) {
+function MobileMoreSheet({ open, onOpenChange, sections = mobileOverflowSections, title = '更多' }: {
+  open: boolean
+  onOpenChange: (open: boolean) => void
+  sections?: typeof navSections
+  title?: string
+}) {
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
       <SheetContent
@@ -389,10 +395,10 @@ function MobileMoreSheet({ open, onOpenChange }: { open: boolean; onOpenChange: 
         aria-describedby={undefined}
       >
         <SheetHeader className="border-b border-border/70 px-5 pb-3 pr-14 pt-5">
-          <SheetTitle>更多</SheetTitle>
+          <SheetTitle>{title}</SheetTitle>
         </SheetHeader>
-        <nav className="flex flex-col gap-1 px-3 py-3" aria-label="更多入口列表">
-          {mobileOverflowSections.map((section) => {
+        <nav className="flex max-h-[70dvh] flex-col gap-1 overflow-y-auto px-3 py-3" aria-label="更多入口列表">
+          {sections.map((section) => {
             const Icon = section.icon
             return (
               <SheetClose asChild key={section.key}>
@@ -435,8 +441,16 @@ function MobileBottomNav({ layoutMode }: { layoutMode: AppLayoutMode }) {
 
   useRememberNavSectionVisit()
 
-  // Freestyle owns full-screen chrome; section switch lives in the freestyle HUD menu.
-  if (layoutMode === 'immersive') return null
+  useEffect(() => {
+    const open = () => setMoreOpen(true)
+    window.addEventListener(OPEN_APP_NAV_EVENT, open)
+    return () => window.removeEventListener(OPEN_APP_NAV_EVENT, open)
+  }, [])
+
+  // 沉浸页没有底栏，各页面自带按钮发事件打开全部分区。
+  if (layoutMode === 'immersive') {
+    return <MobileMoreSheet open={moreOpen} onOpenChange={setMoreOpen} sections={navSections} title="切换页面" />
+  }
 
   const primarySections = navSections.filter((section) => (
     MOBILE_PRIMARY_SECTION_KEYS as readonly string[]

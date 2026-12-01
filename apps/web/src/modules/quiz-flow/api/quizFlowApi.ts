@@ -3,6 +3,7 @@ import type {
   QuizFlowEvent,
   QuizFlowEventsResponse,
   QuizFlowHistoryItem,
+  QuizFlowUnitRatingChange,
   QuizFlowSession,
   QuizFlowSettings,
   QuizPoolSettings,
@@ -23,7 +24,8 @@ export function putQuizFlowSettingsApi(
   roundId: string,
   patch: { quiz?: Partial<QuizPoolSettings>; flow?: Partial<QuizFlowSettings> },
 ) {
-  return request<QuizFlowSession>(`/quiz-flow/rounds/${encodeURIComponent(roundId)}/settings`, {
+  // 改了评分规则时，服务器会顺带改写已做完单元的排期，结果放在 unit_ratings 里。
+  return request<QuizFlowSession & { unit_ratings?: QuizFlowUnitRatingChange[] }>(`/quiz-flow/rounds/${encodeURIComponent(roundId)}/settings`, {
     method: 'PUT',
     body: JSON.stringify(patch),
   })

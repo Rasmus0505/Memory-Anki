@@ -38,7 +38,7 @@ export const NumberStrip = memo(function NumberStrip({
 
   useEffect(() => {
     const node = ref.current
-    if (!node) return
+    if (!node || typeof node.scrollTo !== 'function') return
     const target = current * CELL - node.clientWidth / 2 + CELL / 2
     node.scrollTo({ left: Math.max(0, target), behavior: Math.abs(node.scrollLeft - target) > width * 2 ? 'auto' : 'smooth' })
   }, [current, width])

@@ -69,7 +69,14 @@ export function AppProviders({ children }: PropsWithChildren) {
                 <QuizLauncherProvider>
                   {children}
                   <NativeDialogProvider />
-                  <Toaster position="bottom-right" richColors closeButton={false} gap={10} offset={20} />
+                  <Toaster
+                    position={window.matchMedia?.('(max-width: 767px)').matches ? 'top-center' : 'bottom-right'}
+                    richColors
+                    closeButton={false}
+                    gap={10}
+                    offset={20}
+                    mobileOffset={{ top: 'calc(var(--safe-top) + 12px)', left: 16, right: 16 }}
+                  />
                 </QuizLauncherProvider>
               </GlobalFeedbackProvider>
             </GlobalErrorBoundary>

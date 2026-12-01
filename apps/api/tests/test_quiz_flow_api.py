@@ -33,3 +33,33 @@ def test_quiz_flow_session_events_and_settings(make_client) -> None:
     assert restarted["round"]["round_id"] != rid
     history = client.get("/api/v1/quiz-flow/history").json()["items"]
     assert [item["round_id"] for item in history] == [rid]
+
+
+def test_rating_rule_changes_resync_finished_units(make_client, monkeypatch) -> None:
+    """改「严格评分」或打开「自动入排期」：已做完的单元立刻按新规则重评；其它设置不碰排期。"""
+    from memory_anki.modules.study.application import quiz_flow_service
+
+    calls: list[set[int]] = []
+
+    def fake_auto_schedule(session, row, c, now, touched):
+        calls.append(set(touched))
+        return [{"unit_id": "u-1", "title": "单元", "rating": 1, "changed": True}]
+
+    monkeypatch.setattr(quiz_flow_service, "_auto_schedule", fake_auto_schedule)
+    client = make_client(study_router)
+    rid = client.get("/api/v1/quiz-flow/session").json()["round"]["round_id"]
+    put = lambda flow: client.put(  # noqa: E731
+        f"/api/v1/quiz-flow/rounds/{rid}/settings", json={"flow": flow}
+    ).json()
+
+    assert put({"strict": True})["unit_ratings"] == []  # 自动入排期没开：不写排期
+    assert calls == []
+    turned_on = put({"auto_schedule": True})
+    assert turned_on["unit_ratings"][0]["unit_id"] == "u-1"
+    assert len(calls) == 1
+    put({"wrong_first": True})
+    assert len(calls) == 1
+    put({"strict": False})
+    assert len(calls) == 2
+    put({"auto_schedule": False})
+    assert len(calls) == 2

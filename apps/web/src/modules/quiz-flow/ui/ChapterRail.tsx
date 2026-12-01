@@ -48,6 +48,7 @@ export interface RailActions {
   onDefer: (unit: QuizFlowUnit) => void
   onSkipPalace: (palace: QuizFlowPalace) => void
   onFocusPalace: (palace: QuizFlowPalace) => void
+  onFocusUnit: (unit: QuizFlowUnit) => void
   onSettle: () => void
 }
 
@@ -58,7 +59,7 @@ const UnitRow = memo(function UnitRow({
   return (
     <div tabIndex={0} className="group/unit flex items-center gap-2 outline-none rounded-lg py-1 pl-7 pr-2 hover:bg-qf-glass-hover">
       <Check state={selected ? 'on' : 'off'} onToggle={() => actions.onToggleBatch([`u:${unit.unit_id}`], !selected)} label={`选择单元 ${unit.title}`} />
-      <span className={cn('min-w-0 flex-1 truncate text-[12.5px]', deferred ? 'text-qf-faint line-through decoration-qf-faint/50' : 'text-qf-ink-soft')}>{unit.title}</span>
+      <button type="button" onClick={() => actions.onFocusUnit(unit)} className={cn('min-w-0 flex-1 truncate py-0.5 text-left text-[12.5px]', deferred ? 'text-qf-faint line-through decoration-qf-faint/50' : 'text-qf-ink-soft')}>{unit.title}</button>
       {rating ? (
         <span className="rounded-full bg-qf-glass px-1.5 text-[10px] text-qf-amber" title="已写入排期">{RATING_LABEL[rating]}</span>
       ) : null}
@@ -111,10 +112,16 @@ export const ChapterRail = memo(function ChapterRail({
         <span className="text-xs tabular-nums text-qf-muted">{totals.done}/{totals.units} 单元</span>
       </div>
       {batchKeys.length ? (
-        <button type="button" onClick={actions.onClearBatch} className="mx-1 rounded-lg border border-qf-amber/40 bg-qf-amber/10 px-2 py-1 text-left text-xs text-qf-amber hover:bg-qf-amber/20">
-          正在分批 · 点此回到全部题目
-        </button>
-      ) : null}
+        <div data-testid="quiz-flow-scope" className="mx-1 flex items-center gap-2 rounded-xl border border-qf-amber/40 bg-qf-amber/10 px-2.5 py-1.5">
+          <div className="min-w-0 flex-1">
+            <p className="text-xs font-semibold text-qf-amber">只做勾选的范围</p>
+            <p className="text-[11px] leading-snug text-qf-muted">预习、真题、补漏都只看这里勾选的</p>
+          </div>
+          <button type="button" onClick={actions.onClearBatch} className="shrink-0 rounded-lg px-2 py-1 text-xs text-qf-ink hover:bg-qf-glass-hover">做全部</button>
+        </div>
+      ) : (
+        <p className="mx-1 text-[11px] leading-snug text-qf-faint">勾选宫殿或单元 = 只做这些；预习、真题、补漏会一起跟着变</p>
+      )}
       <div className="min-h-0 flex-1 space-y-1 overflow-y-auto pr-1">
         {session.map.subjects.map((subject) => {
           const subjectKeys = subject.chapters.flatMap((c) => c.palaces.flatMap(keysOf))

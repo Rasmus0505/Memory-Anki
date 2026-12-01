@@ -1,13 +1,19 @@
 import { useEffect, useRef, useState } from 'react'
-import { ArrowRight, CloudOff, ListTree, MoreHorizontal, X } from 'lucide-react'
+import { createPortal } from 'react-dom'
+import { ArrowRight, ChevronsRight, CloudOff, LayoutGrid, ListTree, MoreHorizontal, X } from 'lucide-react'
 import { ChapterRail } from '@/modules/quiz-flow/public'
+import { QuizFlowListPanel } from './QuizFlowListPanel'
 import { QuizFlowCoins } from './QuizFlowCoins'
 import { AiTaskCenterButton } from '@/shared/ai-tasks/AiTaskCenterButton'
+import { openAppNav } from '@/shared/lib/appNav'
+import { usePhoneOverlayLock } from '@/shared/lib/phoneOverlay'
 import { cn } from '@/shared/lib/utils'
 import { PwaQuizSwipeStage } from '@/widgets/freestyle-scope-quiz/pwa-feed/PwaQuizSwipeStage'
 import { QuizFlowCharge } from './QuizFlowCharge'
+import { QuizAiAskButton } from '@/widgets/quiz-ai-ask'
+import { mainStageAiTarget } from './quizFlowAiTarget'
 import { BatchDoneBanner, InlineWaitBanner, InterludeCard } from './QuizFlowPieces'
-import type { MenuItem, QuizStage } from './QuizFlowTopBar'
+import { ScopeChip, type MenuItem, type QuizStage } from './QuizFlowTopBar'
 import { PreviewStage } from './remediation/PreviewStage'
 import { RemediationStage } from './remediation/RemediationStage'
 import type { QuizFlowWorkspaceModel } from './useQuizFlowWorkspace'
@@ -20,7 +26,7 @@ function StagePill({ active, name, detail, badge, onClick }: { active: boolean; 
       aria-pressed={active}
       aria-label={`${name} ${detail}`.trim()}
       onClick={onClick}
-      className={cn('relative h-8 shrink-0 rounded-full px-3 text-xs font-semibold transition', active ? 'bg-qf-elevated text-qf-ink' : 'text-qf-muted')}
+      className={cn('relative h-8 shrink-0 rounded-full px-2.5 text-xs font-semibold tabular-nums transition', active ? 'bg-qf-elevated text-qf-ink' : 'text-qf-muted')}
     >
       {active && detail ? `${name} ${detail}` : name}
       {!active && badge ? <span className="ml-1 rounded-full bg-qf-bad px-1.5 text-[10px] text-qf-ink-on-accent">{badge}</span> : null}
@@ -73,6 +79,7 @@ function PhoneMenu({ items }: { items: MenuItem[] }) {
  */
 export function QuizFlowPhone({ vm }: { vm: QuizFlowWorkspaceModel }) {
   const { session, progress, snapshot, answering, current, currentState, position, visible } = vm
+  usePhoneOverlayLock(vm.panel !== null)
   if (!session || !progress) return null
   const flow = session.settings.flow
   const stages: { key: QuizStage; name: string; detail: string; badge?: number }[] = [
@@ -82,18 +89,19 @@ export function QuizFlowPhone({ vm }: { vm: QuizFlowWorkspaceModel }) {
   ]
   const menu: MenuItem[] = [
     { label: '查看宫殿', onSelect: () => vm.setPanel('lookup'), disabled: !current },
-    { label: '做题设置', onSelect: () => vm.setPanel('settings') },
+    { label: '做题配置', onSelect: () => vm.setPanel('settings') },
     ...vm.menu,
     { label: '结算本轮', onSelect: () => vm.setPanel('settle') },
+    { label: '切换页面（随心、英语…）', onSelect: openAppNav },
   ]
   const prevId = visible[position - 1]
   const nextId = visible[position + 1]
   const offline = snapshot.sync === 'offline' || snapshot.sync === 'error'
   return (
-    <div className="flex h-full min-h-0 flex-col bg-qf-bg text-qf-ink" style={{ paddingTop: 'env(safe-area-inset-top)' }}>
+    <div className="flex h-full min-h-0 flex-col bg-qf-bg text-qf-ink" style={{ paddingTop: 'var(--safe-top)' }}>
       {/* 右侧留出位置给全局悬浮录制按钮 */}
       <header className="flex items-center gap-1 py-1.5 pl-2 pr-12">
-        <nav className="flex min-w-0 flex-1 items-center gap-1 overflow-x-auto rounded-full bg-qf-glass p-0.5" aria-label="学习阶段">
+        <nav className="flex min-w-0 flex-1 items-center gap-1 overflow-x-auto rounded-full bg-qf-glass p-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" aria-label="学习阶段">
           {stages.map((item) => (
             <StagePill key={item.key} active={vm.stage === item.key} name={item.name} detail={item.detail} badge={item.badge} onClick={() => vm.setStage(item.key)} />
           ))}
@@ -104,21 +112,44 @@ export function QuizFlowPhone({ vm }: { vm: QuizFlowWorkspaceModel }) {
           </span>
         ) : null}
         <QuizFlowCoins compact />
-        <AiTaskCenterButton />
+        <AiTaskCenterButton compact />
+        {vm.stage === 'main' ? (
+          <QuizAiAskButton target={mainStageAiTarget(vm)} onQuestionUpdated={(question) => vm.store.putQuestion(question)} />
+        ) : null}
         <button type="button" aria-label="章节地图" onClick={() => vm.setPanel('map')} className="flex size-9 items-center justify-center rounded-xl text-qf-muted">
           <ListTree className="size-5" />
         </button>
         <PhoneMenu items={menu} />
       </header>
+      {vm.scope && !vm.scope.all ? (
+        <div className="flex px-2 pb-1">
+          <ScopeChip compact label={vm.scope.label} scoped onClear={vm.railActions.onClearBatch} />
+        </div>
+      ) : null}
       <div className="flex min-h-0 flex-1 flex-col gap-2 px-2 pb-[max(env(safe-area-inset-bottom),8px)]">
         {vm.stage === 'preview' ? (
-          <PreviewStage controller={vm.remediation} session={session} onEnterMain={() => vm.setStage('main')} />
+          <PreviewStage controller={vm.remediation} session={session} onEnterMain={() => vm.setStage('main')} shortcutsDisabled={vm.panel !== null} fontScalePercent={vm.fontScale.percent} />
         ) : vm.stage === 'remediation' ? (
-          <RemediationStage controller={vm.remediation} store={vm.store} snapshot={snapshot} onBackToMain={() => vm.setStage('main')} />
+          <RemediationStage controller={vm.remediation} store={vm.store} snapshot={snapshot} onBackToMain={() => vm.setStage('main')} shortcutsDisabled={vm.panel !== null} fontScalePercent={vm.fontScale.percent} />
         ) : (
           <>
-            <div className="shrink-0 pt-1">
-              <QuizFlowCharge size="compact" activeId={vm.currentId} activeState={currentState} questionIds={progress.question_ids} states={progress.states} roundId={session.round.round_id} />
+            {/* 题单和「接着做」放在进度条两侧，不多占一行 */}
+            <div className="flex shrink-0 items-center gap-1 pt-1">
+              <button type="button" aria-label="题单" onClick={() => vm.setPanel('list')} className="flex h-9 shrink-0 items-center gap-1 rounded-xl bg-qf-glass px-2.5 text-xs font-semibold text-qf-ink-soft active:scale-95">
+                <LayoutGrid className="size-4" /> 题单
+              </button>
+              <div className="min-w-0 flex-1">
+                <QuizFlowCharge size="compact" activeId={vm.currentId} activeState={currentState} questionIds={progress.question_ids} states={progress.states} roundId={session.round.round_id} />
+              </div>
+              <button
+                type="button"
+                aria-label={vm.resumeAt == null ? '没有未做的题' : `接着做第 ${vm.resumeAt + 1} 题`}
+                disabled={vm.resumeAt == null || (vm.resumeAt === position && !vm.interludeItem)}
+                onClick={() => vm.resumeAt != null && vm.jumpTo(vm.resumeAt)}
+                className="flex h-9 shrink-0 items-center gap-0.5 rounded-xl bg-qf-amber px-2.5 text-xs font-semibold text-qf-ink-on-accent active:scale-95 disabled:bg-qf-glass disabled:text-qf-faint"
+              >
+                接着做 <ChevronsRight className="size-4" />
+              </button>
             </div>
             <BatchDoneBanner vm={vm} />
             <InlineWaitBanner vm={vm} />
@@ -154,6 +185,7 @@ export function QuizFlowPhone({ vm }: { vm: QuizFlowWorkspaceModel }) {
                 getDurationMs={answering.dwell.elapsedMs}
                 onToggleMark={(marked) => void answering.toggleMark(current, marked)}
                 onDeleteQuestion={() => void answering.deleteQuestion(current)}
+                onResetAnswer={vm.resetCurrentAnswer}
                 onSwipeNext={vm.advance}
                 onSwipePrev={vm.back}
                 onFinish={() => vm.setPanel('settle')}
@@ -168,9 +200,10 @@ export function QuizFlowPhone({ vm }: { vm: QuizFlowWorkspaceModel }) {
           </>
         )}
       </div>
-      {vm.panel === 'map' ? (
-        <div className="fixed inset-0 z-50 flex justify-end bg-qf-scrim" onClick={() => vm.setPanel(null)} role="presentation">
-          <div onClick={(event) => event.stopPropagation()} className="flex h-full w-[88vw] max-w-[380px] flex-col bg-qf-sheet p-3" style={{ paddingTop: 'max(env(safe-area-inset-top), 12px)' }}>
+      {vm.panel === 'list' || vm.panel === 'settings' ? createPortal(<QuizFlowListPanel key={vm.panel} vm={vm} variant="phone" />, document.body) : null}
+      {vm.panel === 'map' ? createPortal(
+        <div className="qf-phone-layer fixed inset-0 z-[120] flex justify-end bg-qf-scrim" onClick={() => vm.setPanel(null)} role="presentation">
+          <div onClick={(event) => event.stopPropagation()} className="flex h-full min-h-0 w-[88vw] max-w-[380px] flex-col bg-qf-sheet px-3 text-qf-ink" style={{ paddingTop: 'max(var(--safe-top), 12px)', paddingBottom: 'max(var(--safe-bottom), 12px)' }}>
             <div className="mb-1 flex justify-end">
               <button type="button" aria-label="收起章节地图" onClick={() => vm.setPanel(null)} className="rounded-lg p-2 text-qf-muted"><X className="size-4" /></button>
             </div>
@@ -183,7 +216,8 @@ export function QuizFlowPhone({ vm }: { vm: QuizFlowWorkspaceModel }) {
               actions={vm.railActions}
             />
           </div>
-        </div>
+        </div>,
+        document.body,
       ) : null}
     </div>
   )

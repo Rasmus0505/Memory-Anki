@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
-import { BookOpen, CloudOff, LoaderCircle, MoreHorizontal, Settings2 } from 'lucide-react'
+import { BookOpen, CloudOff, Crosshair, LoaderCircle, MoreHorizontal, Settings2, X } from 'lucide-react'
 import type { SyncState } from '@/modules/quiz-flow/public'
 import { AiTaskCenterButton } from '@/shared/ai-tasks/AiTaskCenterButton'
 import { QuizFlowCoins } from './QuizFlowCoins'
@@ -49,6 +49,30 @@ function SyncChip({ sync, pending }: { sync: SyncState; pending: number }) {
   return <span className="text-[11px] text-qf-faint">已同步</span>
 }
 
+/** 当前做题范围：预习、真题、补漏三段共用（右侧章节地图勾选）。 */
+export function ScopeChip({ label, scoped, onClear, compact = false }: { label: string; scoped: boolean; onClear: () => void; compact?: boolean }) {
+  return (
+    <span
+      data-testid="quiz-flow-scope-chip"
+      title={scoped ? `预习、真题、补漏都只做：${label}` : '预习、真题、补漏覆盖本轮全部题目；在章节地图勾选可缩小范围'}
+      className={cn(
+        'flex h-8 min-w-0 items-center gap-1.5 rounded-full border pl-2.5 text-[11.5px]',
+        scoped ? 'border-qf-amber/50 bg-qf-amber/10 pr-1 text-qf-amber' : 'border-qf-border pr-2.5 text-qf-muted',
+        compact && 'h-7',
+      )}
+    >
+      <Crosshair className="size-3.5 shrink-0" />
+      <span className="shrink-0 text-qf-muted">范围</span>
+      <span className={cn('min-w-0 truncate font-semibold', compact ? 'max-w-[52vw]' : 'max-w-[260px]')}>{label}</span>
+      {scoped ? (
+        <button type="button" aria-label="做全部题目" title="做全部题目" onClick={onClear} className="flex size-6 shrink-0 items-center justify-center rounded-full text-qf-amber hover:bg-qf-amber/20">
+          <X className="size-3.5" />
+        </button>
+      ) : null}
+    </span>
+  )
+}
+
 export function QuizFlowTopBar({
   stage,
   onStage,
@@ -58,7 +82,14 @@ export function QuizFlowTopBar({
   onLookup,
   onSettings,
   menu,
+  scope,
+  onClearScope,
+  aiSlot,
 }: {
+  /** 「AI 问」 for the question on screen (真题 stage only). */
+  aiSlot?: ReactNode
+  scope?: { label: string; all: boolean } | null
+  onClearScope?: () => void
   stage: QuizStage
   onStage: (stage: QuizStage) => void
   counts: { preview: string; main: string; remediation: string }
@@ -87,14 +118,16 @@ export function QuizFlowTopBar({
         <Stage active={stage === 'main'} onClick={() => onStage('main')} tone="bg-qf-amber">真题 {counts.main}</Stage>
         <Stage active={stage === 'remediation'} onClick={() => onStage('remediation')} tone="bg-qf-bad">补漏 {counts.remediation}</Stage>
       </nav>
+      {scope ? <ScopeChip label={scope.label} scoped={!scope.all} onClear={() => onClearScope?.()} /> : null}
       <span className="flex-1" />
       <SyncChip sync={sync} pending={pending} />
       <QuizFlowCoins />
       <AiTaskCenterButton />
+      {aiSlot}
       <button type="button" aria-label="查看宫殿" onClick={onLookup} className={iconButton}>
         <BookOpen className="size-4" />
       </button>
-      <button type="button" aria-label="做题设置" onClick={onSettings} className={iconButton}>
+      <button type="button" aria-label="做题配置" title="题单与做题配置" onClick={onSettings} className={iconButton}>
         <Settings2 className="size-4" />
       </button>
       <div ref={ref} className="relative">

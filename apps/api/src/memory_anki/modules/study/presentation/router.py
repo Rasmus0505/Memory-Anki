@@ -131,7 +131,6 @@ def api_remediation_create_jobs(
             session,
             round_id=round_id,
             jobs=[j for j in jobs if isinstance(j, dict)] if isinstance(jobs, list) else [],
-            ai_options=data.get("ai_options") if isinstance(data.get("ai_options"), dict) else None,
             effort=data.get("effort"),
         )
     except ValueError as exc:

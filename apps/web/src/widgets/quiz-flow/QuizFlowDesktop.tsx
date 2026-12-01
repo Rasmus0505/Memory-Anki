@@ -1,8 +1,11 @@
-import { ArrowLeft, ArrowRight, LoaderCircle } from 'lucide-react'
+import { ArrowLeft, ArrowRight, LayoutGrid, LoaderCircle } from 'lucide-react'
 import { ChapterRail, NumberStrip, QuestionCard, questionOutcome } from '@/modules/quiz-flow/public'
 import { QuizFlowCharge } from './QuizFlowCharge'
+import { QuizFlowListPanel } from './QuizFlowListPanel'
 import { BatchDoneBanner, InlineWaitBanner, InterludeCard } from './QuizFlowPieces'
 import { QuizFlowTopBar } from './QuizFlowTopBar'
+import { QuizAiAskButton } from '@/widgets/quiz-ai-ask'
+import { mainStageAiTarget } from './quizFlowAiTarget'
 import { PreviewStage } from './remediation/PreviewStage'
 import { RemediationStage } from './remediation/RemediationStage'
 import type { QuizFlowWorkspaceModel } from './useQuizFlowWorkspace'
@@ -22,23 +25,35 @@ export function QuizFlowDesktop({ vm }: { vm: QuizFlowWorkspaceModel }) {
         onLookup={() => vm.setPanel('lookup')}
         onSettings={() => vm.setPanel('settings')}
         menu={vm.menu}
+        scope={vm.scope}
+        onClearScope={vm.railActions.onClearBatch}
+        aiSlot={vm.stage === 'main' ? (
+          <QuizAiAskButton variant="pill" target={mainStageAiTarget(vm)} onQuestionUpdated={(question) => vm.store.putQuestion(question)} />
+        ) : null}
       />
       <div className="flex min-h-0 flex-1 gap-4">
         <main className="flex min-h-0 min-w-0 flex-1 flex-col gap-2">
           {vm.stage === 'preview' ? (
-            <PreviewStage controller={vm.remediation} session={session} onEnterMain={() => vm.setStage('main')} />
+            <PreviewStage controller={vm.remediation} session={session} onEnterMain={() => vm.setStage('main')} shortcutsDisabled={vm.panel !== null} fontScalePercent={vm.fontScale.percent} />
           ) : vm.stage === 'remediation' ? (
-            <RemediationStage controller={vm.remediation} store={vm.store} snapshot={snapshot} onBackToMain={() => vm.setStage('main')} />
+            <RemediationStage controller={vm.remediation} store={vm.store} snapshot={snapshot} onBackToMain={() => vm.setStage('main')} shortcutsDisabled={vm.panel !== null} fontScalePercent={vm.fontScale.percent} />
           ) : (
             <>
               <QuizFlowCharge activeId={vm.currentId} activeState={currentState} questionIds={progress.question_ids} states={progress.states} roundId={session.round.round_id} />
-              <NumberStrip
-                count={visible.length}
-                current={position}
-                toneOf={(index) => questionOutcome(progress, visible[index])}
-                markedOf={(index) => Boolean(snapshot.questions.get(visible[index])?.marked)}
-                onJump={vm.goTo}
-              />
+              <div className="flex items-center gap-2">
+                <button type="button" aria-label="题单" title="题单与做题配置" onClick={() => vm.setPanel('list')} className="flex h-8 shrink-0 items-center gap-1 rounded-xl border border-qf-border px-2.5 text-xs font-semibold text-qf-ink-soft transition hover:-translate-y-px hover:text-qf-ink">
+                  <LayoutGrid className="size-3.5" /> 题单
+                </button>
+                <div className="min-w-0 flex-1">
+                  <NumberStrip
+                    count={visible.length}
+                    current={position}
+                    toneOf={(index) => questionOutcome(progress, visible[index])}
+                    markedOf={(index) => Boolean(snapshot.questions.get(visible[index])?.marked)}
+                    onJump={vm.jumpTo}
+                  />
+                </div>
+              </div>
               <BatchDoneBanner vm={vm} />
               <InlineWaitBanner vm={vm} />
               {vm.interludeItem ? (
@@ -76,8 +91,15 @@ export function QuizFlowDesktop({ vm }: { vm: QuizFlowWorkspaceModel }) {
                 </div>
               )}
               <footer className="flex items-center justify-between">
-                <span className="text-xs text-qf-faint">{progress.completed_ids.length} / {progress.question_ids.length} 已做</span>
+                <span className="text-xs tabular-nums text-qf-faint">
+                  {vm.scope?.all === false
+                    ? `范围内 ${visible.filter((id) => progress.states[id]?.resolved).length} / ${visible.length} 已做 · 全部 ${progress.completed_ids.length} / ${progress.question_ids.length}`
+                    : `${progress.completed_ids.length} / ${progress.question_ids.length} 已做`}
+                </span>
                 <div className="flex gap-2">
+                  <button type="button" onClick={() => vm.resumeAt != null && vm.jumpTo(vm.resumeAt)} disabled={vm.resumeAt == null || (vm.resumeAt === position && !vm.interludeItem)} className="rounded-xl border border-qf-amber/50 px-4 py-2 text-sm text-qf-amber transition hover:-translate-y-px disabled:opacity-40">
+                    接着做
+                  </button>
                   <button type="button" onClick={vm.back} disabled={position <= 0} className="flex items-center gap-1 rounded-xl border border-qf-border px-4 py-2 text-sm text-qf-ink-soft transition hover:-translate-y-px disabled:opacity-40">
                     <ArrowLeft className="size-4" /> 上一题
                   </button>
@@ -100,6 +122,7 @@ export function QuizFlowDesktop({ vm }: { vm: QuizFlowWorkspaceModel }) {
           />
         </div>
       </div>
+      {vm.panel === 'list' || vm.panel === 'settings' ? <QuizFlowListPanel key={vm.panel} vm={vm} variant="drawer" /> : null}
     </div>
   )
 }

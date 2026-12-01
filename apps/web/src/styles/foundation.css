@@ -378,6 +378,48 @@
 
 * { border-color: var(--color-border); }
 
+/* 夜间讲义的琥珀荧光笔：一笔从左到右的深浅，和压在上面的字色。 */
+.dark {
+  --color-article-mark-start: hsl(42 86% 52% / 0);
+  --color-article-mark-head: hsl(42 86% 52% / 0.34);
+  --color-article-mark-body: hsl(40 88% 54% / 0.26);
+  --color-article-mark-tail: hsl(38 84% 50% / 0.34);
+  --color-article-mark-end: hsl(38 84% 50% / 0);
+  --color-article-mark-ink: hsl(44 92% 94%);
+}
+
+/* 手机安全区：状态栏 / 灵动岛与底部手势条。iOS 主屏应用是 black-translucent，页面顶到屏幕最上面。 */
+:root {
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+}
+
+/* 手机弹层打开时停掉下层题卡的滑动层，见 shared/lib/phoneOverlay.ts。 */
+html[data-phone-overlay] .qf-swipe-track {
+  will-change: auto;
+  transform: none !important;
+  pointer-events: none;
+}
+
+html[data-phone-overlay] .qf-scroll-panel {
+  overflow: hidden !important;
+}
+
+/* 悬浮录制按钮会正好盖住弹层右上角的关闭键。 */
+html[data-phone-overlay] [data-session-recorder-float] {
+  display: none;
+}
+
+.qf-phone-layer {
+  transform: translateZ(0);
+}
+
+.qf-phone-layer .overflow-y-auto {
+  overscroll-behavior: contain;
+  touch-action: pan-y;
+  -webkit-overflow-scrolling: touch;
+}
+
 html {
   -webkit-tap-highlight-color: transparent;
 }

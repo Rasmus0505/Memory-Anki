@@ -63,8 +63,8 @@ export function useQuizFlowAnswering(store: QuizFlowStore, snapshot: QuizFlowSna
 
   const orchestration = useQuizAttemptOrchestration({
     adapter,
-    shortAnswerEntrypointKey: 'quiz-flow.short-answer',
-    resultFeedbackMode: 'immediate',
+    // 刷题流顶部 4–6 格进度条承担作答音效的逐格递进，这里用 external 避免固定和弦盖掉进度条层级。
+    resultFeedbackMode: 'external',
     emitFeedback: dispatchGlobalFeedback,
     getDurationMs: dwell.elapsedMs,
   })
