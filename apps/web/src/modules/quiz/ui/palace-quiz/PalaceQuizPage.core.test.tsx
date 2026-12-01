@@ -227,7 +227,7 @@ describe('PalaceQuizPage core flows', () => {
     await startPractice('细胞的控制中心是？')
 
     fireEvent.click(await screen.findByRole('button', { name: /^(B\. )?细胞核$/ }))
-    expect(await screen.findByText('回答正确')).toBeTruthy()
+    expect(await screen.findByText('答对了')).toBeTruthy()
     await waitFor(() => {
       expect(screen.getByText('已完成 1 / 3 题')).toBeTruthy()
     })
@@ -273,7 +273,7 @@ describe('PalaceQuizPage core flows', () => {
 
     fireEvent.click(await screen.findByRole('button', { name: /^(A\. )?细胞膜$/ }))
 
-    expect(await screen.findByText('回答错误')).toBeTruthy()
+    expect(await screen.findByText('这题记下来')).toBeTruthy()
     await waitFor(() => {
       expect(dispatchGlobalFeedbackMock).toHaveBeenCalledWith(
         'quiz_result_incorrect',
@@ -337,7 +337,7 @@ describe('PalaceQuizPage core flows', () => {
     await startPractice('细胞的控制中心是？')
 
     fireEvent.click(await screen.findByRole('button', { name: /^(B\. )?细胞核$/ }))
-    expect(await screen.findByText('回答正确')).toBeTruthy()
+    expect(await screen.findByText('答对了')).toBeTruthy()
     // Scope every query to the shared window: the palace list behind it is
     // aria-hidden, and its rows are not navigation targets while the window owns
     // the keyboard.

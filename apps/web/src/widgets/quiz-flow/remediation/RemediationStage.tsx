@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { ArrowLeft, ArrowRight, ClipboardPaste, Copy } from 'lucide-react'
-import {
+import { soundMark, soundTurn,
   getQuizChoiceShortcutOptionCount,
   isQuizChoiceAttemptClosed,
   isQuizChoiceShortcutActive,
@@ -82,8 +82,10 @@ export function RemediationStage({
   const goTo = useCallback((index: number) => {
     if (!list.length) return
     setKeyboardOption(0)
-    setCursor(Math.max(0, Math.min(index, list.length - 1)))
-  }, [list.length])
+    const target = Math.max(0, Math.min(index, list.length - 1))
+    if (target !== safeCursor) soundTurn('remediation', target > safeCursor ? 'next' : 'prev')
+    setCursor(target)
+  }, [list.length, safeCursor])
 
   const goPrev = useCallback(() => {
     goTo(safeCursor - 1)
@@ -98,6 +100,7 @@ export function RemediationStage({
     if (!current) return
     const id = current.question.id
     const marked = !current.question.marked
+    soundMark('remediation', marked)
     void controller.mutate((d) => {
       const item = d.questions[id]
       if (!item) return d
@@ -242,7 +245,7 @@ export function RemediationStage({
 
   // 做题时铺满整个窗口（与看全貌互斥）：题目卡占满高度，不再被设置、错题列表挤成一小条。
   const practiceOverlay = practicing && current ? (
-    <div data-testid="remediation-practice" className="fixed inset-0 z-[70] flex flex-col gap-3 bg-qf-bg px-6 py-4 text-qf-ink">
+    <div data-testid="remediation-practice" className="qf-ink-scope fixed inset-0 z-[70] flex flex-col gap-3 bg-qf-bg px-6 py-4 text-qf-ink">
       <div className="flex items-center gap-3">
         <button type="button" onClick={exitPractice} className="flex shrink-0 items-center gap-1 rounded-xl border border-qf-border px-3 py-2 text-sm text-qf-ink-soft transition hover:bg-qf-glass-hover">
           <ArrowLeft className="size-4" /> 看补漏全貌

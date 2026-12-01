@@ -56,6 +56,6 @@ describe('QuizQuestionAnswerSurface', () => {
         }}
       />,
     )
-    expect(screen.getByText('回答正确')).toBeTruthy()
+    expect(screen.getByText('答对了')).toBeTruthy()
   })
 })

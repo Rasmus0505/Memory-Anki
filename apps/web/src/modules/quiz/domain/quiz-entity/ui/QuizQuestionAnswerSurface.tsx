@@ -64,7 +64,7 @@ export function QuizQuestionAnswerSurface({
     <div className={cn('space-y-3', className)} data-quiz-question-answer-surface="">
       {before}
       <QuizFontScaleBody percent={fontScalePercent}>
-        <div className={cn('font-semibold leading-7 text-foreground', compact ? 'text-sm' : 'text-base')}>
+        <div data-quiz-stem="" className={cn('font-semibold leading-7 text-foreground', compact ? 'text-sm' : 'text-base')}>
           <QuizQuestionStem question={question} />
         </div>
         <div ref={interactionRef}>

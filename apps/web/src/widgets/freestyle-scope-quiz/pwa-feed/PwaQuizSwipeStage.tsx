@@ -281,11 +281,6 @@ export function PwaQuizSwipeStage({
           ref={scrollBodyRef}
           data-qf-scroll=""
           className="qf-scroll-panel qf-no-scrollbar relative z-10 flex min-h-0 flex-1 flex-col px-3.5 py-3"
-          onPointerDown={(event) => {
-            if (event.target instanceof Element && event.target.closest('[data-quiz-option-index]')) {
-              playPwaJellyPress()
-            }
-          }}
         >
           {topNoticeSlot ? <div className="mb-2.5 shrink-0">{topNoticeSlot}</div> : null}
           <div className={answered || editingQuestion ? '' : 'my-auto py-0.5'}>

@@ -115,9 +115,9 @@ export function useQuizAttemptOrchestration({
 
   const handleShortAnswerSubmit = useCallback(
     (questionId: number) => {
+      // 简答提交后先对照「要点灯」，自评（记住了 / 有点模糊 / 忘了）那一刻才算判定。
       adapter.updateQuestionState(questionId, (state) => ({
         ...state,
-        resolved: true,
         shortAnswerSubmitted: true,
         shortAnswerFeedback: null,
       }))

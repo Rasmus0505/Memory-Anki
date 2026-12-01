@@ -83,7 +83,7 @@ describe('QuizJellyStructuredTypes & QuizJellyAdvancedTypes', () => {
 
     expect(view.getLatestState().resolved).toBe(true)
     expect(view.getLatestState().correct).toBe(true)
-    expect(screen.getByText('回答正确')).toBeTruthy()
+    expect(screen.getByText('答对了')).toBeTruthy()
   })
 
   it('grades ordering sequence with jelly move buttons', () => {
@@ -271,7 +271,7 @@ describe('QuizJellyStructuredTypes & QuizJellyAdvancedTypes', () => {
     fireEvent.click(screen.getByRole('button', { name: '第2条对' }))
     expect(view.getLatestState().resolved).toBe(true)
     expect(view.getLatestState().correct).toBe(false)
-    expect(screen.getByText('再调整一下')).toBeTruthy()
+    expect(screen.getByText('这题记下来')).toBeTruthy()
   })
 
   it('fills inline blanks with word bank chips for cloze_choice and grades correctly', () => {
@@ -298,6 +298,6 @@ describe('QuizJellyStructuredTypes & QuizJellyAdvancedTypes', () => {
 
     expect(view.getLatestState().resolved).toBe(true)
     expect(view.getLatestState().correct).toBe(true)
-    expect(screen.getByText('回答正确')).toBeTruthy()
+    expect(screen.getByText('答对了')).toBeTruthy()
   })
 })

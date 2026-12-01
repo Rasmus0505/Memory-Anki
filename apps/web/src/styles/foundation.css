@@ -197,6 +197,27 @@
   --color-qf-stone-badge-bg: rgb(58 47 38 / 0.92);
   --color-qf-stone-badge-ink: #e3d3c0;
   --color-qf-stone-shadow: rgb(0 0 0 / 0.5);
+  /* 做题手感（quiz-feel.css）：揭晓字色、配对泥色、金豆与喜报。 */
+  --color-qf-ok-ink: #c4ecbf;
+  --color-qf-bad-ink: #f7c2b1;
+  --color-qf-sky-ink: #a6e0d6;
+  --color-qf-amber-ink: #f8d79e;
+  --color-qf-info-ink: #b5e4dc;
+  --color-qf-pair-blue: #8fb4e8;
+  --color-qf-gold: #f6c86a;
+  --color-qf-gold-ink: #ffd88a;
+  --color-qf-gold-bright: #ffe3a3;
+  --color-qf-gold-pale: #fff3c4;
+  --color-qf-gold-deep: #c98b2d;
+  --color-qf-gold-ember: #e39b3a;
+  --color-qf-toast-top: #3a3128;
+  --color-qf-toast-bottom: #2a231c;
+  --color-qf-text-shadow: rgb(0 0 0 / 0.35);
+  --color-qf-glass-soft: rgb(255 236 210 / 0.07);
+  --color-qf-glass-strong: rgb(255 236 210 / 0.08);
+  --color-qf-neutral-soft: rgb(127 127 127 / 0.1);
+  --color-qf-neutral: rgb(127 127 127 / 0.16);
+  --color-qf-neutral-strong: rgb(127 127 127 / 0.4);
 
   /* App shell geometry: md rail, lg sidebar and its collapsed rail, the floating inset, and the content gutter. */
   --spacing-shell-rail: 5.5rem;

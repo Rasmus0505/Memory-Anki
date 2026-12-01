@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { BookOpen, CloudOff, LoaderCircle, MoreHorizontal, Settings2 } from 'lucide-react'
 import type { SyncState } from '@/modules/quiz-flow/public'
 import { AiTaskCenterButton } from '@/shared/ai-tasks/AiTaskCenterButton'
+import { QuizFlowCoins } from './QuizFlowCoins'
 import { cn } from '@/shared/lib/utils'
 
 export type QuizStage = 'preview' | 'main' | 'remediation'
@@ -88,6 +89,7 @@ export function QuizFlowTopBar({
       </nav>
       <span className="flex-1" />
       <SyncChip sync={sync} pending={pending} />
+      <QuizFlowCoins />
       <AiTaskCenterButton />
       <button type="button" aria-label="查看宫殿" onClick={onLookup} className={iconButton}>
         <BookOpen className="size-4" />

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { ArrowRight, CloudOff, ListTree, MoreHorizontal, X } from 'lucide-react'
 import { ChapterRail } from '@/modules/quiz-flow/public'
+import { QuizFlowCoins } from './QuizFlowCoins'
 import { AiTaskCenterButton } from '@/shared/ai-tasks/AiTaskCenterButton'
 import { cn } from '@/shared/lib/utils'
 import { PwaQuizSwipeStage } from '@/widgets/freestyle-scope-quiz/pwa-feed/PwaQuizSwipeStage'
@@ -102,6 +103,7 @@ export function QuizFlowPhone({ vm }: { vm: QuizFlowWorkspaceModel }) {
             <CloudOff className="size-3.5" />{snapshot.pendingCount}
           </span>
         ) : null}
+        <QuizFlowCoins compact />
         <AiTaskCenterButton />
         <button type="button" aria-label="章节地图" onClick={() => vm.setPanel('map')} className="flex size-9 items-center justify-center rounded-xl text-qf-muted">
           <ListTree className="size-5" />

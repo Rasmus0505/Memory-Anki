@@ -273,12 +273,11 @@ PALACE_QUIZ_STANDARD_QUESTIONS_OUTPUT_RULES = """输出必须是唯一标准格�
   }
 ]}。
 只允许输出 JSON，不要 markdown，不要解释，不要返回候选字段，不要额外包裹别的顶层字段。
-允许题型：multiple_choice、short_answer、true_false、fill_blank、matching、ordering、categorization。
+允许题型：multiple_choice、short_answer、true_false、matching、ordering、categorization。
 字段约束：
 - multiple_choice: 至少 2 个 options；每个 option 只能是 {\"id\":\"A\",\"text\":\"...\"}；correct_option_id 必须严格等于某个 option.id。
 - short_answer: 必须提供 reference_answer。
 - true_false: correct_answer 必须为布尔值；false_explanation 用于说明错误点。
-- fill_blank: stem 使用 {{blank_1}} 这类占位符；blanks 为 [{\"id\":\"blank_1\",\"answer\":\"...\",\"aliases\":[...]}]。
 - matching: pairs 为 [{\"left_id\":\"L1\",\"left\":\"...\",\"right_id\":\"R1\",\"right\":\"...\"}]，至少 2 组。
 - ordering: items 为 [{\"id\":\"I1\",\"text\":\"...\"}]；correct_order_ids 必须覆盖全部 item id。
 - categorization: categories 为 [{\"id\":\"C1\",\"name\":\"...\"}]；items 为 [{\"id\":\"I1\",\"text\":\"...\",\"category_id\":\"C1\"}]。
@@ -348,7 +347,6 @@ def build_palace_quiz_review_mindmap_prompt() -> str:
 字段约束：
 - multiple_choice: options[{id,text}], correct_option_id 必须等于某个选项 id。
 - true_false: correct_answer 必须为布尔值，false_explanation 写错误点。
-- fill_blank: stem 用 {{blank_1}} 占位，blanks[{id,answer,aliases}]，最多 3 空。
 - matching: pairs[{left_id,left,right_id,right}]，至少 2 组。
 - ordering: items[{id,text}], correct_order_ids 覆盖全部 item id。
 - categorization: categories[{id,name}], items[{id,text,category_id}]。

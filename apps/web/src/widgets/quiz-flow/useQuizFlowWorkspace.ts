@@ -6,7 +6,7 @@ import {
   type BatchKey,
   type RailActions,
 } from '@/modules/quiz-flow/public'
-import {
+import { soundTurn,
   getQuizChoiceShortcutOptionCount,
   isQuizChoiceAttemptClosed,
   isQuizChoiceShortcutActive,
@@ -82,6 +82,7 @@ export function useQuizFlowWorkspace() {
     const id = visible[target]
     if (id == null) return
     setDirection(target > position ? 1 : target < position ? -1 : 0)
+    if (target !== position) soundTurn('real', target > position ? 'next' : 'prev')
     setKeyboardOption(0)
     store.dispatch({ kind: 'moved', index: progress.question_ids.indexOf(id) })
   }, [position, progress, store, visible])
@@ -107,6 +108,7 @@ export function useQuizFlowWorkspace() {
       const queued = interludesAfter(remediation.doc, currentId).filter((id) => id !== interlude)
       if (queued.length) {
         setDirection(1)
+        soundTurn('real', 'next')
         setInterlude(queued[0])
         return
       }

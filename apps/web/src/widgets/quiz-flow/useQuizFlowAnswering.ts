@@ -8,6 +8,7 @@ import {
   buildDraftFromForm,
   useQuizAttemptOrchestration,
   useQuizDwellMs,
+  soundMark,
   type QuizAttemptStateAdapter,
   type QuizQuestionFormState,
   type QuizRuntimeState,
@@ -74,6 +75,7 @@ export function useQuizFlowAnswering(store: QuizFlowStore, snapshot: QuizFlowSna
   }, [orchestration])
 
   const toggleMark = useCallback(async (question: PalaceQuizQuestion, marked: boolean) => {
+    soundMark('real', marked)
     const token = beginQuizQuestionMarkRequest(question.id)
     try {
       await commitQuizQuestionMark({

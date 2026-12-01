@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, type ReactNode } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import type {
   PalaceQuizQuestion,
   PalaceQuizQuestionDraft,
@@ -15,6 +15,56 @@ import {
   type QuizAnswerMode,
 } from '@/modules/quiz/domain/quiz-entity/model/quizAnswerMode'
 import type { QuizRuntimeState } from '@/modules/quiz/domain/quiz-entity/model/quizRuntime'
+import {
+  gradeShortAnswerKeypoints,
+  suggestSelfRating,
+  type ShortAnswerKeypoint,
+} from '@/modules/quiz/domain/quiz-entity/model/shortAnswerKeypoints'
+import { useQuizFeelConfig } from '@/modules/quiz/domain/quiz-entity/feel/QuizFeelContext'
+import { soundKeywordHit, soundKeywordMiss, soundSelfRate } from '@/modules/quiz/domain/quiz-entity/feel/quizFeelSound'
+import { flourish } from '@/modules/quiz/domain/quiz-entity/feel/quizFeelFx'
+
+type SelfRating = NonNullable<QuizRuntimeState['selfRating']>
+const SELF_RATINGS: { value: SelfRating; label: string; hint: string }[] = [
+  { value: 'remembered', label: '记住了', hint: '算答对' },
+  { value: 'fuzzy', label: '有点模糊', hint: '进补漏' },
+  { value: 'forgot', label: '忘了', hint: '进补漏' },
+]
+
+/** 要点灯：提交后逐个点亮命中的要点（一个比一个高的音），漏掉的留虚线框。 */
+function KeypointLamps({ points, animate }: { points: ShortAnswerKeypoint[]; animate: boolean }) {
+  const { flavor } = useQuizFeelConfig()
+  const [lit, setLit] = useState(animate ? 0 : points.length)
+  useEffect(() => {
+    if (!animate) return
+    let hitIndex = 0
+    const timers = points.map((point, index) =>
+      window.setTimeout(() => {
+        setLit(index + 1)
+        if (point.hit) soundKeywordHit(flavor, hitIndex++)
+        else soundKeywordMiss(flavor)
+      }, 220 + index * 170),
+    )
+    return () => timers.forEach((timer) => window.clearTimeout(timer))
+  }, [animate, flavor, points])
+  const litHits = points.slice(0, lit).filter((point) => point.hit).length
+  return (
+    <div className="space-y-2">
+      <div className="flex items-center justify-between text-xs font-semibold text-muted-foreground">
+        <span>要点对照</span>
+        <span className="tabular-nums">命中 {litHits} / {points.length}</span>
+      </div>
+      <div data-feel-points="">
+        {points.map((point, index) => (
+          <span key={`${index}-${point.text}`} data-feel-point="" data-lit={index < lit ? (point.hit ? 'hit' : 'miss') : undefined}>
+            <span aria-hidden="true">{index < lit ? (point.hit ? '●' : '○') : '·'}</span>
+            <span>{point.text}</span>
+          </span>
+        ))}
+      </div>
+    </div>
+  )
+}
 
 function renderShortAnswerFeedback(feedback: PalaceShortAnswerFeedback, compact: boolean) {
   const verdictLabel =
@@ -173,14 +223,16 @@ export function ShortAnswerBlock({
   const submittedRef = useRef(submitted)
   submittedRef.current = submitted
   const answerText = currentState.shortAnswerText || ''
+  const { flavor } = useQuizFeelConfig()
+  const justSubmittedRef = useRef(false)
 
   const submit = useCallback(
     (anchor?: Element | null) => {
       if (submittedRef.current) return
       submittedRef.current = true
+      justSubmittedRef.current = true
       onStateChange((current) => ({
         ...current,
-        resolved: true,
         shortAnswerSubmitted: true,
         shortAnswerFeedback: null,
       }))
@@ -201,6 +253,43 @@ export function ShortAnswerBlock({
           correctOptionId: question.answer_payload?.correct_option_id,
         })
       : null
+
+  const lampReference = subjectiveRewrite?.referenceAnswer || referenceAnswer
+  const keypoints = useMemo(
+    () => (submitted ? gradeShortAnswerKeypoints(lampReference, answerText) : []),
+    [answerText, lampReference, submitted],
+  )
+  const needsRating = submitted && !currentState.resolved
+  const suggested = keypoints.length > 0 ? suggestSelfRating(keypoints) : null
+  const rate = useCallback(
+    (rating: SelfRating, anchor?: Element | null) => {
+      if (rating === 'fuzzy') soundSelfRate(flavor, 'fuzzy')
+      flourish(anchor ?? null, rating === 'remembered' ? 'pop' : 'squish')
+      onStateChange((current) => ({
+        ...current,
+        shortAnswerSubmitted: true,
+        selfRating: rating,
+        resolved: true,
+        correct: rating === 'remembered',
+      }))
+    },
+    [flavor, onStateChange],
+  )
+  useEffect(() => {
+    if (!needsRating || !captureShortcuts) return
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey) return
+      const target = event.target
+      if (target instanceof HTMLElement && (target.isContentEditable || TEXT_ENTRY_TAGS.has(target.tagName))) return
+      const index = ['1', '2', '3'].indexOf(event.key)
+      if (index < 0) return
+      event.preventDefault()
+      const rating = SELF_RATINGS[index]!.value
+      rate(rating, rootRef.current?.querySelector(`[data-feel-rate="${rating}"]`))
+    }
+    window.addEventListener('keydown', handleKeyDown)
+    return () => window.removeEventListener('keydown', handleKeyDown)
+  }, [captureShortcuts, needsRating, rate])
 
   useEffect(() => {
     if (submitted || !captureShortcuts) return
@@ -254,20 +343,54 @@ export function ShortAnswerBlock({
         placeholder="先写下你的答案，再点击提交"
       />
       <div className="flex flex-wrap items-center gap-2">
-        <Button
-          type="button"
-          onClick={(event) => submit(event.currentTarget)}
-          disabled={submitted}
-        >
-          提交答案
-        </Button>
+        {!submitted ? (
+          <Button
+            type="button"
+            data-feel-submit=""
+            onClick={(event) => submit(event.currentTarget)}
+          >
+            提交答案
+          </Button>
+        ) : null}
         {extraAction}
         {!submitted ? (
           <span className="text-xs text-muted-foreground">Enter 提交，Shift+Enter 换行</span>
         ) : null}
       </div>
+      {submitted && keypoints.length > 0 ? (
+        <KeypointLamps points={keypoints} animate={justSubmittedRef.current} />
+      ) : null}
+      {needsRating ? (
+        <div className="space-y-1.5">
+          <div className="text-xs font-semibold text-muted-foreground">对照要点，自己判一下<span className="hidden lg:inline">（键盘 1 / 2 / 3）</span></div>
+          <div data-feel-selfrate="">
+            {SELF_RATINGS.map((option) => (
+              <button
+                key={option.value}
+                type="button"
+                data-feel-item=""
+                data-feel-rate={option.value}
+                data-feel-picked={suggested === option.value ? 'true' : undefined}
+                onClick={(event) => rate(option.value, event.currentTarget)}
+                className={cn(
+                  'border transition-colors',
+                  option.value === 'remembered' ? 'border-success/40 bg-success/10' : option.value === 'fuzzy' ? 'border-warning/40 bg-warning/10' : 'border-border/70 bg-background/80',
+                )}
+              >
+                {option.label}
+                <small>{suggested === option.value ? '建议 · ' : ''}{option.hint}</small>
+              </button>
+            ))}
+          </div>
+        </div>
+      ) : currentState.selfRating ? (
+        <div data-feel-explain="" className="text-xs font-semibold text-muted-foreground">
+          自评：{SELF_RATINGS.find((option) => option.value === currentState.selfRating)?.label}
+        </div>
+      ) : null}
       {currentState.shortAnswerSubmitted ? (
-        <div
+        <div data-feel-explain=""
+
           className={cn(
             'border border-border/70 bg-background/70 text-sm',
             compact ? 'rounded-xl px-3 py-3' : 'rounded-lg px-4 py-4',

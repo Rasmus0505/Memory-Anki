@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { ArrowLeft, ArrowRight, LoaderCircle, Sparkles } from 'lucide-react'
-import {
+import { QuizFeelProvider, soundMark, soundTurn,
   getQuizChoiceShortcutOptionCount,
   isQuizChoiceAttemptClosed,
   isQuizChoiceShortcutActive,
@@ -73,14 +73,17 @@ export function PreviewStage({
 
   const goTo = useCallback((index: number) => {
     setKeyboardOption(0)
-    setCursor(Math.max(0, Math.min(index, items.length - 1)))
-  }, [items.length])
+    const target = Math.max(0, Math.min(index, items.length - 1))
+    if (target !== cursor) soundTurn('preview', target > cursor ? 'next' : 'prev')
+    setCursor(target)
+  }, [cursor, items.length])
 
   // ↑ 标记：写进预习文档里这道题，题号条上显示角标。
   const toggleMark = useCallback(() => {
     if (!current) return
     const id = current.question.id
     const marked = !current.question.marked
+    soundMark('preview', marked)
     void controller.mutate((d) => {
       const item = d.preview.questions[id]
       if (!item) return d
@@ -269,6 +272,7 @@ export function PreviewStage({
           <span className="truncate text-qf-faint">{session.map.units.find((u) => u.unit_id === current.unitId)?.title}</span>
         </header>
         <div className="min-h-0 flex-1 overflow-y-auto px-5 pb-4 pt-3">
+          <QuizFeelProvider flavor="preview" result="all">
           <QuizQuestionAnswerSurface
             key={current.question.id}
             question={current.question}
@@ -279,18 +283,19 @@ export function PreviewStage({
             hideModeToggle
             onStateChange={(updater) => void controller.mutate((d) => ({ ...d, preview: { ...d.preview, states: { ...d.preview.states, [current.question.id]: updater(d.preview.states[current.question.id] ?? {}) } } }))}
           />
+          </QuizFeelProvider>
         </div>
       </article>
       <div className="flex justify-end gap-2">
         <button type="button" disabled={safeCursor <= 0} onClick={() => goTo(safeCursor - 1)} className="flex items-center gap-1 rounded-xl border border-qf-border px-4 py-2 text-sm disabled:opacity-40"><ArrowLeft className="size-4" /> 上一题</button>
-        <button type="button" onClick={() => { setKeyboardOption(0); setCursor((c) => c + 1) }} className="flex items-center gap-1 rounded-xl bg-qf-amber px-5 py-2 text-sm font-semibold text-qf-ink-on-accent">{safeCursor >= items.length - 1 ? '看小结' : '下一题'} <ArrowRight className="size-4" /></button>
+        <button type="button" onClick={() => { setKeyboardOption(0); soundTurn('preview', 'next'); setCursor((c) => c + 1) }} className="flex items-center gap-1 rounded-xl bg-qf-amber px-5 py-2 text-sm font-semibold text-qf-ink-on-accent">{safeCursor >= items.length - 1 ? '看小结' : '下一题'} <ArrowRight className="size-4" /></button>
       </div>
     </div>
   )
 
   // 做题时铺满整个窗口（与补漏一致），题目卡占满高度。
   return createPortal(
-    <div data-testid="preview-practice" className="fixed inset-0 z-[70] flex flex-col gap-3 bg-qf-bg px-6 py-4 text-qf-ink">
+    <div data-testid="preview-practice" className="qf-ink-scope fixed inset-0 z-[70] flex flex-col gap-3 bg-qf-bg px-6 py-4 text-qf-ink">
       <div className="flex items-center gap-3">
         <button type="button" onClick={() => setOverview(true)} className="flex shrink-0 items-center gap-1 rounded-xl border border-qf-border px-3 py-2 text-sm text-qf-ink-soft transition hover:bg-qf-glass-hover">
           <ArrowLeft className="size-4" /> 预习列表

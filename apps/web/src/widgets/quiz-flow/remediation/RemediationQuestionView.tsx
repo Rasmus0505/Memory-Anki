@@ -1,6 +1,6 @@
-import { useCallback, useRef, type RefObject } from 'react'
+import { useEffect, useRef, type RefObject } from 'react'
 import { Sparkles } from 'lucide-react'
-import { emitQuizResultFeedback, QuizQuestionAnswerSurface, type QuizRuntimeState } from '@/modules/quiz/public'
+import { QuizFeelProvider, QuizQuestionAnswerSurface, type QuizRuntimeState } from '@/modules/quiz/public'
 import type { PalaceQuizQuestion } from '@/shared/api/contracts'
 import { cn } from '@/shared/lib/utils'
 import { playStoneHarden } from '@/widgets/freestyle-scope-quiz/pwa-feed/pwaQuizJellyAudio'
@@ -37,11 +37,14 @@ export function RemediationQuestionView({
   const internalInteractionRef = useRef<HTMLDivElement | null>(null)
   const interactionRef = externalInteractionRef ?? internalInteractionRef
   const resolved = state?.resolved === true
-  // 与真题同一套作答音效：答对/答错的结果声；答错时这块石头再硬一级，敲一下沉闷的「变硬」声。
-  const handleChoiceResolve = useCallback((_optionId: string | string[], correct: boolean) => {
-    emitQuizResultFeedback({ correct })
-    if (!correct) playStoneHarden(item.level)
-  }, [item.level])
+  // 答对的声音、连击、彩蛋由手感外壳统一放（所有题型）；答错时这块石头再硬一级，敲一下沉闷的「变硬」声。
+  const resolvedRef = useRef({ id: item.question.id, resolved })
+  useEffect(() => {
+    const prev = resolvedRef.current
+    resolvedRef.current = { id: item.question.id, resolved }
+    if (prev.id !== item.question.id || prev.resolved || !resolved) return
+    if (state?.correct === false) playStoneHarden(item.level)
+  }, [item.level, item.question.id, resolved, state?.correct])
   const trap = trapNote(item.question)
   const consequence = !resolved
     ? null
@@ -64,9 +67,10 @@ export function RemediationQuestionView({
           <Sparkles className="size-3" /> {inserted ? `插播 · R${item.level}` : `R${item.level}`}
         </span>
         {position ? <span className="tabular-nums">{position}</span> : null}
-        <span className="min-w-0 flex-1 truncate text-qf-faint">源自：{parentStem.replace(/\s+/g, ' ')}</span>
+        {parentStem.trim() ? <span className="min-w-0 flex-1 truncate text-qf-faint">源自：{parentStem.replace(/\s+/g, ' ')}</span> : <span className="flex-1" />}
       </header>
       <div className="min-h-0 flex-1 overflow-y-auto px-5 pb-4 pt-3 text-qf-ink">
+        <QuizFeelProvider flavor="remediation" result="correct">
         <QuizQuestionAnswerSurface
           key={item.question.id}
           question={item.question}
@@ -74,10 +78,10 @@ export function RemediationQuestionView({
           fontScalePercent={fontScalePercent}
           interactionRef={interactionRef}
           onStateChange={onStateChange}
-          onChoiceResolve={handleChoiceResolve}
           comboScopeKey={`remediation:${item.rootId}`}
           hideModeToggle
         />
+        </QuizFeelProvider>
         {resolved && trap ? (
           <p className="mt-3 rounded-xl bg-qf-glass px-3 py-2 text-[12.5px] text-qf-ink-soft">
             <span className="font-semibold text-qf-amber">易错点：</span>{trap}

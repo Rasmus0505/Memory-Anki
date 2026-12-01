@@ -3,13 +3,9 @@ import { clickJellySubmit, digitIndex, letterIndex, useJellyKeyboard } from './u
 import { Check, X } from 'lucide-react'
 import type { PalaceQuizQuestion, PalaceQuizQuestionDraft } from '@/shared/api/contracts'
 import { Button } from '@/shared/components/ui/button'
-import { dispatchGlobalFeedback } from '@/shared/feedback/globalFeedbackModel'
-import { triggerHaptic } from '@/shared/feedback/haptics'
 import { cn } from '@/shared/lib/utils'
 import type { AnswerDurationBubbleOptions } from './answerDurationBubble'
 import type { QuizRuntimeState } from '../model/quizRuntime'
-
-const CIRCLED_NUMS = ['①', '②', '③', '④', '⑤', '⑥', '⑦', '⑧']
 
 export interface JellyBlockProps {
   question: PalaceQuizQuestion | PalaceQuizQuestionDraft
@@ -83,11 +79,12 @@ export function MatchingJellyBlock({
   return (
     <div ref={rootRef} className="space-y-3" data-quiz-question-interaction="matching">
       <div className="flex items-center justify-between text-xs text-muted-foreground">
-        <span>先点左侧再点右侧配对（键盘：数字选左 · 字母选右 · Enter 提交）</span>
-        <span className="font-mono tabular-nums">已连 {pairedCount}/{pairs.length}</span>
+        <span>先点左边，再点右边配成一对<span className="hidden lg:inline">（数字选左 · 字母选右 · Enter 提交）</span></span>
+        <span className="tabular-nums">已连 {pairedCount}/{pairs.length}</span>
       </div>
-      <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
-        <div className="space-y-2">
+      <div data-feel-match="">
+        <div data-feel-match-col="">
+          <span>条目</span>
           {pairs.map((pair, idx) => {
             const linkedRightId = matchingPairs[pair.left_id]
             const isSelected = selectedLeftId === pair.left_id
@@ -99,10 +96,12 @@ export function MatchingJellyBlock({
                 key={pair.left_id}
                 type="button"
                 data-jelly-left={idx}
+                data-feel-picked={!currentState.resolved && isSelected ? 'true' : undefined}
+                data-pair-tone={!currentState.resolved && !isSelected && linkedRightId ? idx % 6 : undefined}
+                data-feel-verdict={isRightPair ? 'ok' : isWrongPair ? 'bad' : undefined}
                 aria-label={pair.left}
                 disabled={currentState.resolved}
                 onClick={() => {
-                  triggerHaptic('tap')
                   if (linkedRightId && !isSelected) {
                     onStateChange((current) => {
                       const nextPairs = { ...(current.matchingPairs || {}) }
@@ -117,26 +116,23 @@ export function MatchingJellyBlock({
                   }))
                 }}
                 className={cn(
-                  'ma-jelly-chip flex w-full items-center justify-between gap-2 rounded-xl border px-3 py-2.5 text-left text-sm font-medium',
+                  'ma-jelly-chip flex w-full items-start gap-2 rounded-2xl border px-3 py-2.5 text-left text-sm font-medium',
                   !currentState.resolved && isSelected && 'border-primary bg-primary-soft ring-2 ring-primary/30',
                   !currentState.resolved && !isSelected && linkedRightId && toneClass,
                   !currentState.resolved && !isSelected && !linkedRightId && 'border-border/70 bg-background/80 hover:border-primary/40',
-                  isRightPair && 'border-success/50 bg-success-soft text-success-strong ma-jelly-pop',
-                  isWrongPair && 'border-destructive/50 bg-danger-soft text-danger-strong ma-jelly-shake',
+                  isRightPair && 'border-success/50 bg-success-soft text-success-strong',
+                  isWrongPair && 'border-destructive/50 bg-danger-soft text-danger-strong',
                 )}
               >
-                <span className="flex min-w-0 items-center gap-2">
-                  <span aria-hidden="true" className="shrink-0 font-mono text-xs opacity-80">
-                    {CIRCLED_NUMS[idx] ?? `${idx + 1}.`}
-                  </span>
-                  <span className="truncate">{pair.left}</span>
-                </span>
-                {isRightPair ? <Check className="size-4 shrink-0" /> : isWrongPair ? <X className="size-4 shrink-0" /> : null}
+                <span aria-hidden="true" data-feel-badge="">{idx + 1}</span>
+                <span className="min-w-0 flex-1">{pair.left}</span>
+                {isRightPair ? <Check className="size-4 shrink-0 self-center" /> : isWrongPair ? <X className="size-4 shrink-0 self-center" /> : null}
               </button>
             )
           })}
         </div>
-        <div className="space-y-2">
+        <div data-feel-match-col="">
+          <span>对应</span>
           {rightItems.map((pair, rIdx) => {
             const ownerLeftId = leftByRight.get(pair.right_id)
             const ownerIdx = ownerLeftId != null ? pairIndexByLeft.get(ownerLeftId) : undefined
@@ -148,13 +144,14 @@ export function MatchingJellyBlock({
                 key={pair.right_id}
                 type="button"
                 data-jelly-right={rIdx}
+                data-pair-tone={!currentState.resolved && ownerIdx != null ? ownerIdx % 6 : undefined}
+                data-feel-verdict={isRightPair ? 'ok' : isWrongPair ? 'bad' : undefined}
                 aria-label={pair.right}
                 disabled={currentState.resolved}
                 onClick={() => {
                   if (currentState.resolved) return
                   if (!selectedLeftId) {
                     if (ownerLeftId) {
-                      triggerHaptic('tap')
                       onStateChange((current) => {
                         const nextPairs = { ...(current.matchingPairs || {}) }
                         delete nextPairs[ownerLeftId]
@@ -163,8 +160,6 @@ export function MatchingJellyBlock({
                     }
                     return
                   }
-                  triggerHaptic('select')
-                  dispatchGlobalFeedback('node_select', { label: '完成配对', audioScope: 'local' })
                   onStateChange((current) => {
                     const nextPairs = { ...(current.matchingPairs || {}) }
                     for (const [k, v] of Object.entries(nextPairs)) {
@@ -179,19 +174,15 @@ export function MatchingJellyBlock({
                   })
                 }}
                 className={cn(
-                  'ma-jelly-chip flex w-full items-center justify-between gap-2 rounded-xl border px-3 py-2.5 text-left text-sm',
-                  !currentState.resolved && ownerIdx != null && `${toneClass} ma-jelly-pop`,
+                  'ma-jelly-chip flex w-full items-start gap-2 rounded-2xl border px-3 py-2.5 text-left text-sm',
+                  !currentState.resolved && ownerIdx != null && toneClass,
                   !currentState.resolved && ownerIdx == null && 'border-border/70 bg-background/80 hover:border-primary/40',
                   isRightPair && 'border-success/50 bg-success-soft text-success-strong',
                   isWrongPair && 'border-destructive/50 bg-danger-soft text-danger-strong',
                 )}
               >
-                <span className="truncate">{pair.right}</span>
-                {ownerIdx != null ? (
-                  <span aria-hidden="true" className="shrink-0 font-mono text-xs font-semibold">
-                    {CIRCLED_NUMS[ownerIdx] ?? `${ownerIdx + 1}`}
-                  </span>
-                ) : null}
+                <span aria-hidden="true" data-feel-badge="">{ownerIdx != null ? ownerIdx + 1 : String.fromCharCode(65 + rIdx)}</span>
+                <span className="min-w-0 flex-1">{pair.right}</span>
               </button>
             )
           })}
@@ -210,8 +201,14 @@ export function MatchingJellyBlock({
           提交连线
         </Button>
       ) : !currentState.correct ? (
-        <div className="rounded-xl border border-border/70 bg-muted/40 px-3.5 py-2.5 text-xs leading-relaxed">
-          正确配对：{pairs.map((p) => `${p.left} → ${p.right}`).join('；')}
+        <div data-feel-explain="" className="space-y-1 rounded-2xl border border-border/70 bg-muted/40 px-3.5 py-3 text-sm leading-relaxed">
+          <div className="text-xs font-semibold text-muted-foreground">正确配对</div>
+          {pairs.map((p, i) => (
+            <div key={p.left_id} className="flex items-start gap-2">
+              <span data-feel-badge="">{i + 1}</span>
+              <span className="min-w-0 flex-1">{p.left} <span className="text-muted-foreground">→</span> {p.right}</span>
+            </div>
+          ))}
         </div>
       ) : null}
       {renderResolvedFeedback(currentState.resolved ? currentState.correct : undefined, question.analysis, compact)}
@@ -260,7 +257,7 @@ export function OrderingJellyBlock({
   return (
     <div ref={rootRef} className="space-y-2.5" data-quiz-question-interaction="ordering">
       {!currentState.resolved ? (
-        <p className="text-xs text-muted-foreground">键盘：数字选中一行 · U 上移 · D 下移 · Enter 提交</p>
+        <p className="text-xs text-muted-foreground">用 ↑↓ 调整顺序<span className="hidden lg:inline">（键盘：数字选中一行 · U 上移 · D 下移 · Enter 提交）</span></p>
       ) : null}
       {orderIds.map((id, index) => {
         const isCorrectSlot = currentState.resolved && correctOrder[index] === id
@@ -269,6 +266,13 @@ export function OrderingJellyBlock({
           <div
             key={id}
             data-jelly-order-row={index}
+            data-feel-item=""
+            data-feel-picked={!currentState.resolved && selectedRow === index ? 'true' : undefined}
+            data-feel-verdict={isCorrectSlot ? 'ok' : isWrongSlot ? 'bad' : undefined}
+            onClick={(event) => {
+              if (currentState.resolved || (event.target as Element).closest('button')) return
+              setSelectedRow((prev) => (prev === index ? null : index))
+            }}
             draggable={!currentState.resolved}
             onDragStart={(event) => event.dataTransfer.setData('text/plain', id)}
             onDragOver={(event) => event.preventDefault()}
@@ -276,7 +280,6 @@ export function OrderingJellyBlock({
               const draggedId = event.dataTransfer.getData('text/plain')
               const fromIndex = orderIds.indexOf(draggedId)
               if (fromIndex < 0 || currentState.resolved) return
-              triggerHaptic('select')
               const next = [...orderIds]
               next.splice(fromIndex, 1)
               next.splice(index, 0, draggedId)
@@ -286,15 +289,13 @@ export function OrderingJellyBlock({
               'ma-jelly-chip flex items-center justify-between gap-3 rounded-xl border px-3.5 py-2.5 text-sm',
               !currentState.resolved && 'border-border/70 bg-background/80',
               !currentState.resolved && selectedRow === index && 'border-primary bg-primary-soft ring-2 ring-primary/30',
-              isCorrectSlot && 'border-success/50 bg-success-soft text-success-strong ma-jelly-pop',
-              isWrongSlot && 'border-destructive/50 bg-danger-soft text-danger-strong ma-jelly-shake',
+              isCorrectSlot && 'border-success/50 bg-success-soft text-success-strong',
+              isWrongSlot && 'border-destructive/50 bg-danger-soft text-danger-strong',
             )}
           >
-            <span className="flex min-w-0 items-center gap-2">
-              <span className="inline-flex size-5 shrink-0 items-center justify-center rounded-md border border-border/70 font-mono text-xs font-semibold">
-                {index + 1}
-              </span>
-              <span className="truncate font-medium">{itemById[id]?.text || id}</span>
+            <span className="flex min-w-0 items-start gap-2">
+              <span data-feel-badge="">{index + 1}</span>
+              <span className="min-w-0 font-medium leading-relaxed">{itemById[id]?.text || id}</span>
             </span>
             <span className="flex shrink-0 gap-1">
               <Button
@@ -302,8 +303,9 @@ export function OrderingJellyBlock({
                 variant="outline"
                 size="sm"
                 disabled={currentState.resolved || index === 0}
+                data-feel-move={index - 1}
+                aria-label="上移"
                 onClick={() => {
-                  triggerHaptic('tap')
                   onStateChange((current) => ({
                     ...current,
                     orderingIds: moveItem(orderIds, index, -1),
@@ -317,8 +319,9 @@ export function OrderingJellyBlock({
                 variant="outline"
                 size="sm"
                 disabled={currentState.resolved || index === orderIds.length - 1}
+                data-feel-move={index + 1}
+                aria-label="下移"
                 onClick={() => {
-                  triggerHaptic('tap')
                   onStateChange((current) => ({
                     ...current,
                     orderingIds: moveItem(orderIds, index, 1),
@@ -343,7 +346,7 @@ export function OrderingJellyBlock({
           提交排序
         </Button>
       ) : (
-        <div className="rounded-xl border border-border/70 bg-muted/40 px-4 py-3 text-sm">
+        <div data-feel-explain="" className="rounded-2xl border border-border/70 bg-muted/40 px-4 py-3 text-sm">
           正确顺序：{correctOrder.map((id) => itemById[id]?.text || id).join(' → ')}
         </div>
       )}
@@ -372,8 +375,6 @@ export function CategorizationJellyBlock({
 
   const assignItemToCategory = (itemId: string, categoryId: string) => {
     if (!itemId || currentState.resolved) return
-    triggerHaptic('select')
-    dispatchGlobalFeedback('node_select', { label: '放入分类', audioScope: 'local' })
     onStateChange((current) => ({
       ...current,
       categorizationAssignments: {
@@ -386,7 +387,6 @@ export function CategorizationJellyBlock({
 
   const unassignItem = (itemId: string) => {
     if (!itemId || currentState.resolved) return
-    triggerHaptic('tap')
     onStateChange((current) => {
       const next = { ...(current.categorizationAssignments || {}) }
       delete next[itemId]
@@ -409,7 +409,6 @@ export function CategorizationJellyBlock({
     if (digit != null) {
       const item = unassignedItems[digit]
       if (!item) return false
-      triggerHaptic('tap')
       onStateChange((current) => ({
         ...current,
         selectedCategorizationItemId: selectedItemId === item.id ? null : item.id,
@@ -464,8 +463,8 @@ export function CategorizationJellyBlock({
                 setDragOverCategoryId(null)
                 setDragOverTray(false)
               }}
+              data-feel-picked={selectedItemId === item.id ? 'true' : undefined}
               onClick={() => {
-                triggerHaptic('tap')
                 onStateChange((current) => ({
                   ...current,
                   selectedCategorizationItemId: selectedItemId === item.id ? null : item.id,
@@ -522,6 +521,7 @@ export function CategorizationJellyBlock({
               <button
                 type="button"
                 aria-label={category.name}
+                data-feel-drop=""
                 disabled={currentState.resolved}
                 className={cn(
                   'ma-jelly-chip mb-2.5 flex w-full items-center justify-between gap-2 rounded-xl border border-border/60 bg-muted/40 px-3 py-2 text-left text-sm font-semibold text-foreground transition-colors',
@@ -561,12 +561,14 @@ export function CategorizationJellyBlock({
                     return (
                       <div
                         key={item.id}
+                        data-feel-picked={isSelected ? 'true' : undefined}
+                        data-feel-verdict={isOk ? 'ok' : isBad ? 'bad' : undefined}
                         className={cn(
                           'ma-jelly-pop inline-flex max-w-full items-center gap-1 rounded-xl border text-xs font-medium transition-all',
                           !currentState.resolved && !isSelected && 'border-border/75 bg-background/90 text-foreground hover:border-primary/45',
                           isSelected && 'border-primary bg-primary-soft text-primary ring-2 ring-primary/30',
                           isOk && 'border-success/50 bg-success-soft text-success-strong',
-                          isBad && 'border-destructive/50 bg-danger-soft text-danger-strong ma-jelly-shake',
+                          isBad && 'border-destructive/50 bg-danger-soft text-danger-strong',
                         )}
                       >
                         <button
@@ -587,7 +589,6 @@ export function CategorizationJellyBlock({
                             if (isSelected) {
                               unassignItem(item.id)
                             } else {
-                              triggerHaptic('tap')
                               onStateChange((current) => ({
                                 ...current,
                                 selectedCategorizationItemId: item.id,
@@ -630,7 +631,7 @@ export function CategorizationJellyBlock({
           提交归类
         </Button>
       ) : (
-        <div className="rounded-xl border border-border/70 bg-muted/40 px-4 py-3 text-sm">
+        <div data-feel-explain="" className="rounded-2xl border border-border/70 bg-muted/40 px-4 py-3 text-sm">
           正确归类：
           {items
             .map((item) => `${item.text} → ${categories.find((c) => c.id === item.category_id)?.name || item.category_id}`)

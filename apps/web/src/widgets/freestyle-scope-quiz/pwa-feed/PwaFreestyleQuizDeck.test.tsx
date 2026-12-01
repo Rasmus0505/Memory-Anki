@@ -151,7 +151,7 @@ describe('PWA vertical swipe freestyle quiz deck', () => {
     fireEvent.click(optionA)
 
     expect(await screen.findByText(/米勒定律指出短时记忆容量约为 7±2 个组块/)).toBeTruthy()
-    expect(screen.queryByText('回答正确')).toBeNull()
+    expect(screen.queryByText('答对了')).toBeNull()
     expect(screen.queryByText(/正确答案：/)).toBeNull()
     expect(screen.getByTestId('pwa-quiz-charge-bar').textContent).toMatch(/1\/[456]/)
     // Stays on question 1 until the user swipes or taps 下一题

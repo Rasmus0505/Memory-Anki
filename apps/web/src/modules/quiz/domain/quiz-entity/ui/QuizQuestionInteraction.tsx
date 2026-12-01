@@ -1,8 +1,7 @@
-import { useCallback, useLayoutEffect, useRef, type ComponentType } from 'react'
+import { useCallback, useLayoutEffect, useRef, type ComponentType, type ReactNode } from 'react'
+import { Check, X } from 'lucide-react'
 import type { PalaceQuizQuestion, PalaceQuizQuestionDraft } from '@/shared/api/contracts'
 import { Button } from '@/shared/components/ui/button'
-import { Input } from '@/shared/components/ui/input'
-import { Badge } from '@/shared/components/ui/badge'
 import { cn } from '@/shared/lib/utils'
 import {
   ClozeChoiceJellyBlock,
@@ -33,40 +32,54 @@ import {
   type AnswerDurationBubbleOptions,
 } from '@/modules/quiz/domain/quiz-entity/ui/answerDurationBubble'
 import { useQuizAnswerMode } from '@/modules/quiz/domain/quiz-entity/ui/useQuizAnswerMode'
-import { recordQuizAnswer } from '@/modules/quiz/domain/quiz-entity/model/quizComboStore'
-function normalizeText(value: string) {
-  return value.trim().toLowerCase().replace(/\s+/g, '')
+import { QuizFeelSurface } from '@/modules/quiz/domain/quiz-entity/feel/QuizFeelSurface'
+
+export type FeelVerdict = 'ok' | 'bad' | 'miss' | 'answer' | 'idle'
+
+/** 揭晓后的浅色页面兜底配色（深色刷题流里由 quiz-feel.css 按 data-feel-verdict 覆盖）。 */
+export const VERDICT_CLASS: Record<FeelVerdict, string> = {
+  ok: 'border-success/40 bg-success/10 text-success',
+  bad: 'border-destructive/40 bg-destructive/10 text-destructive',
+  miss: 'border-dashed border-success/50 bg-success/5',
+  answer: 'border-dashed border-success/50 bg-success/5',
+  idle: 'border-border/60 bg-background/60 text-muted-foreground',
 }
-function answerMatches(input: string, answer: string, aliases: string[] = []) {
-  const normalizedInput = normalizeText(input)
-  return [answer, ...aliases].some((candidate) => normalizeText(candidate) === normalizedInput)
-}
-function renderResolvedFeedback(
+
+export function renderResolvedFeedback(
   correct: boolean | undefined,
   analysis: string,
   compact: boolean,
   minimal = false,
+  answerLine?: ReactNode,
 ) {
   if (correct === undefined) return null
   return (
     <div
+      data-feel-explain=""
       className={cn(
         'border text-sm',
-        minimal ? 'rounded-xl px-3 py-2.5' : compact ? 'rounded-xl px-4 py-3' : 'rounded-lg px-4 py-3',
+        minimal ? 'rounded-xl px-3 py-2.5' : compact ? 'rounded-xl px-4 py-3' : 'rounded-2xl px-4 py-3.5',
         correct ? 'border-success/20 bg-success/5' : 'border-destructive/20 bg-destructive/5',
       )}
     >
       {minimal ? null : (
-        <div className={cn('font-medium', correct ? 'text-success' : 'text-destructive')}>
-          {correct ? '回答正确' : '再调整一下'}
+        <div className={cn('flex items-center gap-1.5 font-semibold', correct ? 'text-success' : 'text-destructive')}>
+          {correct ? <Check className="size-4" /> : <X className="size-4" />}
+          {correct ? '答对了' : '这题记下来'}
+          {answerLine ? <span className="ml-1 font-medium text-foreground/80">· {answerLine}</span> : null}
         </div>
       )}
-      <div className={cn(minimal ? 'leading-relaxed text-foreground/90' : 'mt-2 text-muted-foreground')}>
+      <div className={cn('whitespace-pre-wrap leading-relaxed', minimal ? 'text-foreground/90' : 'mt-1.5 text-foreground/80')}>
         {analysis || '暂无解析'}
       </div>
     </div>
   )
 }
+
+function OptionBadge({ children }: { children: ReactNode }) {
+  return <span data-feel-badge="">{children}</span>
+}
+
 export function QuizQuestionInteraction({
   question,
   state,
@@ -116,12 +129,10 @@ export function QuizQuestionInteraction({
     },
     [getDurationMs, questionId],
   )
+  // 连对计数改由手感外壳在判定瞬间统一记录（所有题型一处），这里只返回气泡参数。
   const answerFeedback = useCallback(
-    (correct: boolean, placement: NonNullable<AnswerDurationBubbleOptions['placement']>) => {
-      if (comboScopeKey) recordQuizAnswer(comboScopeKey, correct)
-      return { correct, placement }
-    },
-    [comboScopeKey],
+    (correct: boolean, placement: NonNullable<AnswerDurationBubbleOptions['placement']>) => ({ correct, placement }),
+    [],
   )
   const surfaceRef = useRef<HTMLDivElement | null>(null)
   const restoreKey = quizInteractionRestoreKey(question, mode)
@@ -141,6 +152,14 @@ export function QuizQuestionInteraction({
     if (!captureShortcuts) return
     surfaceRef.current?.focus({ preventScroll: true })
   }, [captureShortcuts, restoreKey])
+
+  const optionClass = (verdict: FeelVerdict | null, picked: boolean) =>
+    cn(
+      'group flex w-full items-start gap-2.5 border text-left text-[15px] leading-relaxed transition-colors',
+      compact ? 'rounded-xl px-3 py-2.5' : 'rounded-2xl px-4 py-3',
+      verdict ? VERDICT_CLASS[verdict] : picked ? 'border-primary/50 bg-primary/10' : 'border-border/70 bg-background/80 hover:border-primary/40 hover:bg-primary/5',
+    )
+
   function renderBody() {
     if (isQuizSubjectivePresentation(question.question_type, mode) && question.question_type === 'multiple_choice') {
       return (
@@ -158,325 +177,230 @@ export function QuizQuestionInteraction({
         />
       )
     }
-  if (question.question_type === 'multiple_choice') {
-    const correctOptionIds = (question.answer_payload.correct_option_ids || []).map(String)
-    if (correctOptionIds.length > 1) {
-      const selectedIds = currentState.selectedOptionIds || []
+    if (question.question_type === 'multiple_choice') {
+      const correctOptionIds = (question.answer_payload.correct_option_ids || []).map(String)
+      if (correctOptionIds.length > 1) {
+        const selectedIds = currentState.selectedOptionIds || []
+        const choiceAnswered = isQuizChoiceAttemptClosed(currentState)
+        const toggle = (optionId: string) => {
+          if (choiceAnswered) return
+          onStateChange((current) => {
+            const picked = current.selectedOptionIds || []
+            return {
+              ...current,
+              selectedOptionIds: picked.includes(optionId)
+                ? picked.filter((item) => item !== optionId)
+                : [...picked, optionId].sort(),
+            }
+          })
+        }
+        const submit = (): boolean | null => {
+          if (choiceAnswered || selectedIds.length === 0) return null
+          const correct =
+            selectedIds.length === correctOptionIds.length &&
+            selectedIds.every((item) => correctOptionIds.includes(item))
+          onStateChange((current) => ({ ...current, resolved: true, correct }))
+          onChoiceResolve?.(selectedIds, correct)
+          return correct
+        }
+        return (
+          <div className={cn('grid', compact ? 'gap-2' : 'gap-2.5')} data-quiz-question-interaction="multi-choice">
+            {modeToggle}
+            {!choiceAnswered ? (
+              <div className="flex items-center justify-between px-1 text-xs text-muted-foreground">
+                <span>多选 · 选好后提交</span>
+                <span className="tabular-nums">已选 {selectedIds.length}</span>
+              </div>
+            ) : null}
+            {displayedOptions.map((option, index) => {
+              const selected = selectedIds.includes(option.id)
+              const correct = correctOptionIds.includes(option.id)
+              const verdict: FeelVerdict | null = !choiceAnswered
+                ? null
+                : selected
+                  ? correct ? 'ok' : 'bad'
+                  : correct ? 'miss' : 'idle'
+              return (
+                <button
+                  key={option.id}
+                  type="button"
+                  data-quiz-option-index={index}
+                  data-quiz-option-id={option.id}
+                  aria-label={`${option.id}. ${option.text}`}
+                  data-feel-picked={!choiceAnswered && selected ? 'true' : undefined}
+                  data-feel-verdict={verdict ?? undefined}
+                  aria-pressed={selected}
+                  disabled={choiceAnswered}
+                  onClick={() => toggle(option.id)}
+                  className={optionClass(verdict, selected)}
+                >
+                  <OptionBadge>{option.id}</OptionBadge>
+                  <span className="min-w-0 flex-1">{option.text}</span>
+                  {verdict === 'miss' ? <span className="shrink-0 self-center text-xs font-semibold text-success">漏选</span> : null}
+                  {verdict === 'ok' ? <Check className="size-4 shrink-0 self-center" /> : verdict === 'bad' ? <X className="size-4 shrink-0 self-center" /> : null}
+                </button>
+              )
+            })}
+            {!choiceAnswered ? (
+              <Button
+                type="button"
+                size={compact ? 'sm' : 'default'}
+                disabled={selectedIds.length === 0}
+                data-quiz-submit="true"
+                onClick={(event) => {
+                  const correct = submit()
+                  if (correct == null) return
+                  showDuration(event.currentTarget, answerFeedback(correct, 'above'))
+                }}
+              >
+                提交答案
+              </Button>
+            ) : (
+              renderResolvedFeedback(Boolean(currentState.correct), question.analysis, compact, minimalFeedback, `正确答案 ${correctOptionIds.join('')}`)
+            )}
+          </div>
+        )
+      }
+      const correctOptionId = question.answer_payload.correct_option_id || ''
       const choiceAnswered = isQuizChoiceAttemptClosed(currentState)
-      const toggle = (optionId: string) => {
-        if (choiceAnswered) return
-        onStateChange((current) => {
-          const picked = current.selectedOptionIds || []
-          return {
-            ...current,
-            selectedOptionIds: picked.includes(optionId)
-              ? picked.filter((item) => item !== optionId)
-              : [...picked, optionId].sort(),
-          }
-        })
-      }
-      const submit = (): boolean | null => {
-        if (choiceAnswered || selectedIds.length === 0) return null
-        const correct =
-          selectedIds.length === correctOptionIds.length &&
-          selectedIds.every((item) => correctOptionIds.includes(item))
-        onStateChange((current) => ({ ...current, resolved: true, correct }))
-        onChoiceResolve?.(selectedIds, correct)
-        return correct
-      }
       return (
-        <div className={cn('grid', compact ? 'gap-2' : 'gap-3')} data-quiz-question-interaction="multi-choice">
+        <div className={cn('grid', compact ? 'gap-2' : 'gap-2.5')} data-quiz-question-interaction="choice">
           {modeToggle}
           {displayedOptions.map((option, index) => {
-            const selected = selectedIds.includes(option.id)
-            const correct = correctOptionIds.includes(option.id)
+            const selected = currentState.selectedOptionId === option.id
+            const correct = option.id === correctOptionId
+            const verdict: FeelVerdict | null = !choiceAnswered
+              ? null
+              : selected
+                ? correct ? 'ok' : 'bad'
+                : correct ? 'answer' : 'idle'
             return (
               <button
                 key={option.id}
                 type="button"
                 data-quiz-option-index={index}
                 data-quiz-option-id={option.id}
+                aria-label={`${option.id}. ${option.text}`}
+                data-feel-verdict={verdict ?? undefined}
                 disabled={choiceAnswered}
-                onClick={() => toggle(option.id)}
-                className={cn(
-                  'border text-left text-sm transition-colors',
-                  compact ? 'rounded-xl px-3 py-2' : 'rounded-lg px-4 py-3',
-                  choiceAnswered && correct && 'border-success/30 bg-success/5 text-success',
-                  choiceAnswered && selected && !correct && 'border-destructive/30 bg-destructive/5 text-destructive',
-                  choiceAnswered && !selected && !correct && 'border-border/70 bg-background/60 text-muted-foreground',
-                  !choiceAnswered && selected && 'border-primary/40 bg-primary/10',
-                  !choiceAnswered && !selected && 'border-border/70 bg-background/80 hover:border-primary/40 hover:bg-primary/5',
-                )}
+                onClick={(event) => {
+                  if (choiceAnswered) return
+                  onStateChange((current) => ({
+                    ...current,
+                    selectedOptionId: option.id,
+                    resolved: true,
+                    correct,
+                  }))
+                  onChoiceResolve?.(option.id, correct)
+                  showDuration(event.currentTarget, answerFeedback(correct, 'left-top'))
+                }}
+                className={optionClass(verdict, false)}
               >
-                <span className="mr-1 inline-block w-[1.25rem] shrink-0 whitespace-pre font-medium">{`${option.id}. `}</span>
-                {option.text}
-                {selected && !choiceAnswered ? <span className="ml-2 text-xs text-primary">已选</span> : null}
+                <OptionBadge>{option.id}</OptionBadge>
+                <span className="min-w-0 flex-1">{option.text}</span>
+                {verdict === 'ok' ? <Check className="size-4 shrink-0 self-center" /> : verdict === 'bad' ? <X className="size-4 shrink-0 self-center" /> : null}
               </button>
             )
           })}
-          {!choiceAnswered ? (
-            <Button
-              type="button"
-              size={compact ? 'sm' : 'default'}
-              disabled={selectedIds.length === 0}
-              data-quiz-submit="true"
-              onClick={(event) => {
-                const correct = submit()
-                if (correct == null) return
-                showDuration(event.currentTarget, answerFeedback(correct, 'above'))
-              }}
-            >
-              提交答案
-            </Button>
-          ) : (
-            <div
-              className={cn(
-                'border border-border/70 bg-background/70',
-                minimalFeedback ? 'rounded-xl px-3 py-2.5' : compact ? 'rounded-xl px-3 py-3' : 'rounded-lg px-4 py-4',
-              )}
-            >
-              {minimalFeedback ? (
-                <div className="text-sm leading-relaxed">
-                  {question.analysis || '暂无解析'}
-                </div>
-              ) : (
-                <>
-                  <div className="text-sm font-medium">{currentState.correct ? '回答正确' : '回答错误'}</div>
-                  <div className={cn('text-sm text-muted-foreground', compact ? 'mt-1.5' : 'mt-2')}>
-                    正确答案：{correctOptionIds.join('')}
-                  </div>
-                  <div className={cn('text-sm', compact ? 'mt-2' : 'mt-3')}>
-                    解析：{question.analysis || '暂无解析'}
-                  </div>
-                </>
-              )}
-            </div>
-          )}
+          {choiceAnswered
+            ? renderResolvedFeedback(Boolean(currentState.correct), question.analysis, compact, minimalFeedback, currentState.correct ? null : `正确答案 ${correctOptionId || '暂无'}`)
+            : null}
         </div>
       )
     }
-    const correctOptionId = question.answer_payload.correct_option_id || ''
-    const choiceAnswered = isQuizChoiceAttemptClosed(currentState)
-    return (
-      <div className={cn('grid', compact ? 'gap-2' : 'gap-3')} data-quiz-question-interaction="choice">
-        {modeToggle}
-        {displayedOptions.map((option, index) => {
-          const selected = currentState.selectedOptionId === option.id
-          const correct = option.id === correctOptionId
-          return (
-            <button
-              key={option.id}
-              type="button"
-              data-quiz-option-index={index}
-              data-quiz-option-id={option.id}
-              disabled={choiceAnswered}
-              onClick={(event) => {
-                if (choiceAnswered) return
-                onStateChange((current) => ({
-                  ...current,
-                  selectedOptionId: option.id,
-                  resolved: true,
-                  correct,
-                }))
-                onChoiceResolve?.(option.id, correct)
-                showDuration(event.currentTarget, answerFeedback(correct, 'left-top'))
-              }}
-              className={cn(
-                'border text-left text-sm transition-colors',
-                compact ? 'rounded-xl px-3 py-2' : 'rounded-lg px-4 py-3',
-                choiceAnswered && correct && 'border-success/30 bg-success/5 text-success',
-                choiceAnswered && selected && !correct && 'border-destructive/30 bg-destructive/5 text-destructive',
-                choiceAnswered && !selected && !correct && 'border-border/70 bg-background/60 text-muted-foreground',
-                !choiceAnswered && 'border-border/70 bg-background/80 hover:border-primary/40 hover:bg-primary/5',
-              )}
-            >
-              <span className="mr-1 inline-block w-[1.25rem] shrink-0 whitespace-pre font-medium">{`${option.id}. `}</span>
-              {option.text}
-            </button>
-          )
-        })}
-        {choiceAnswered ? (
-          <div
-            className={cn(
-              'border border-border/70 bg-background/70',
-              minimalFeedback ? 'rounded-xl px-3 py-2.5' : compact ? 'rounded-xl px-3 py-3' : 'rounded-lg px-4 py-4',
-            )}
-          >
-            {minimalFeedback ? (
-              <div className="text-sm leading-relaxed">
-                {question.analysis || '暂无解析'}
-              </div>
-            ) : (
-              <>
-                <div className="text-sm font-medium">
-                  {currentState.correct ? '回答正确' : '回答错误'}
-                </div>
-                <div className={cn('text-sm text-muted-foreground', compact ? 'mt-1.5' : 'mt-2')}>
-                  正确答案：{correctOptionId || '暂无'}
-                </div>
-                <div className={cn('text-sm', compact ? 'mt-2' : 'mt-3')}>
-                  解析：{question.analysis || '暂无解析'}
-                </div>
-              </>
-            )}
-          </div>
-        ) : null}
-      </div>
-    )
-  }
-  if (question.question_type === 'true_false') {
-    const correctAnswer = Boolean(question.answer_payload.correct_answer)
-    const resolved = currentState.trueFalseAnswer !== undefined
-    return (
-      <div className="space-y-3">
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-          {[true, false].map((value, index) => (
-            <button
-              key={String(value)}
-              type="button"
-              data-quiz-option-index={index}
-              disabled={resolved}
-              onClick={(event) => {
-                const correct = value === correctAnswer
-                onStateChange((current) => ({
-                  ...current,
-                  trueFalseAnswer: value,
-                  resolved: true,
-                  correct,
-                }))
-                showDuration(event.currentTarget, answerFeedback(correct, 'left-top'))
-              }}
-              className={cn(
-                'rounded-lg border px-4 py-4 text-base font-semibold',
-                resolved && value === correctAnswer && 'border-success/30 bg-success/5 text-success',
-                resolved &&
-                  currentState.trueFalseAnswer === value &&
-                  value !== correctAnswer &&
-                  'border-destructive/30 bg-destructive/5 text-destructive',
-                !resolved && 'hover:bg-muted',
-              )}
-            >
-              {value ? '对' : '错'}
-            </button>
-          ))}
-        </div>
-        {resolved && !currentState.correct && question.answer_payload.false_explanation ? (
-          <div className="rounded-lg border border-warning/20 bg-warning/5 px-4 py-3 text-sm text-warning">
-            错误点：{question.answer_payload.false_explanation}
-          </div>
-        ) : null}
-        {renderResolvedFeedback(resolved ? currentState.correct : undefined, question.analysis, compact, minimalFeedback)}
-      </div>
-    )
-  }
-  if (question.question_type === 'fill_blank') {
-    const blankInputs = currentState.blankInputs || {}
-    const submittedBlankIds = currentState.submittedBlankIds || []
-    const blanks = question.answer_payload.blanks || []
-    const submitAll = () => {
-      const allCorrect = blanks.every((blank) =>
-        answerMatches(blankInputs[blank.id] || '', blank.answer, blank.aliases),
-      )
-      onStateChange((current) => ({
-        ...current,
-        submittedBlankIds: blanks.map((blank) => blank.id),
-        resolved: true,
-        correct: allCorrect,
-      }))
-      return allCorrect
-    }
-    return (
-      <div className="space-y-3">
-        {blanks.map((blank) => {
-          const submitted = submittedBlankIds.includes(blank.id)
-          const correct = answerMatches(blankInputs[blank.id] || '', blank.answer, blank.aliases)
-          return (
-            <div key={blank.id} className="rounded-lg border border-border/70 px-4 py-3">
-              <div className="text-sm font-medium">{blank.id}</div>
-              <div className="mt-2 flex gap-2">
-                <Input
-                  value={blankInputs[blank.id] || ''}
-                  onChange={(event) =>
+    if (question.question_type === 'true_false') {
+      const correctAnswer = Boolean(question.answer_payload.correct_answer)
+      const resolved = currentState.trueFalseAnswer !== undefined
+      return (
+        <div className="space-y-3" data-quiz-question-interaction="true-false">
+          <div data-feel-tf="">
+            {[true, false].map((value, index) => {
+              const picked = currentState.trueFalseAnswer === value
+              const isAnswer = value === correctAnswer
+              const verdict: FeelVerdict | null = !resolved
+                ? null
+                : picked
+                  ? isAnswer ? 'ok' : 'bad'
+                  : isAnswer ? 'answer' : 'idle'
+              return (
+                <button
+                  key={String(value)}
+                  type="button"
+                  data-quiz-option-index={index}
+                  aria-label={value ? '对' : '错'}
+                  data-feel-verdict={verdict ?? undefined}
+                  disabled={resolved}
+                  onClick={(event) => {
+                    const correct = value === correctAnswer
                     onStateChange((current) => ({
                       ...current,
-                      blankInputs: {
-                        ...(current.blankInputs || {}),
-                        [blank.id]: event.target.value,
-                      },
+                      trueFalseAnswer: value,
+                      resolved: true,
+                      correct,
                     }))
-                  }
-                  onKeyDown={(event) => {
-                    if (event.key !== 'Enter') return
-                    event.preventDefault()
-                    onStateChange((current) => ({
-                      ...current,
-                      submittedBlankIds: Array.from(
-                        new Set([...(current.submittedBlankIds || []), blank.id]),
-                      ),
-                    }))
+                    showDuration(event.currentTarget, answerFeedback(correct, 'left-top'))
                   }}
-                  placeholder="输入后按 Enter 提交此空"
-                />
-                {submitted ? (
-                  <Badge variant={correct ? 'secondary' : 'destructive'}>
-                    {correct ? '正确' : `答案：${blank.answer}`}
-                  </Badge>
-                ) : null}
-              </div>
+                  className={cn('border', verdict ? VERDICT_CLASS[verdict] : 'border-border/70 bg-background/80 hover:bg-muted')}
+                >
+                  {value ? <Check /> : <X />}
+                  <span>{value ? '对' : '错'}</span>
+                  <kbd>{index + 1}</kbd>
+                </button>
+              )
+            })}
+          </div>
+          {resolved && !currentState.correct && question.answer_payload.false_explanation ? (
+            <div data-feel-explain="" className="rounded-2xl border border-warning/30 bg-warning/10 px-4 py-3 text-sm">
+              错在哪：{question.answer_payload.false_explanation}
             </div>
-          )
-        })}
-        <Button
-          type="button"
-          onClick={(event) => {
-            const correct = submitAll()
-            showDuration(event.currentTarget, answerFeedback(correct, 'above'))
-          }}
-        >
-          提交全部
-        </Button>
-        {renderResolvedFeedback(currentState.resolved ? currentState.correct : undefined, question.analysis, compact, minimalFeedback)}
-      </div>
-    )
-  }
+          ) : null}
+          {renderResolvedFeedback(resolved ? currentState.correct : undefined, question.analysis, compact, minimalFeedback)}
+        </div>
+      )
+    }
 
-  const JELLY_BLOCK_BY_TYPE: Record<string, ComponentType<JellyBlockProps>> = {
-    matching: MatchingJellyBlock,
-    ordering: OrderingJellyBlock,
-    categorization: CategorizationJellyBlock,
-    statement_set: StatementSetJellyBlock,
-    cloze_choice: ClozeChoiceJellyBlock,
-  }
-  const JellyBlock = JELLY_BLOCK_BY_TYPE[question.question_type]
-  if (JellyBlock) {
+    const JELLY_BLOCK_BY_TYPE: Record<string, ComponentType<JellyBlockProps>> = {
+      matching: MatchingJellyBlock,
+      ordering: OrderingJellyBlock,
+      categorization: CategorizationJellyBlock,
+      statement_set: StatementSetJellyBlock,
+      cloze_choice: ClozeChoiceJellyBlock,
+    }
+    const JellyBlock = JELLY_BLOCK_BY_TYPE[question.question_type]
+    if (JellyBlock) {
+      return (
+        <JellyBlock
+          question={question}
+          currentState={currentState}
+          compact={compact}
+          onStateChange={onStateChange}
+          showDuration={showDuration}
+          answerFeedback={answerFeedback}
+          renderResolvedFeedback={(correct, analysis, isCompact) =>
+            renderResolvedFeedback(correct, analysis, isCompact, minimalFeedback)
+          }
+        />
+      )
+    }
+
+    // 简答；以及已下线的「填空」旧题：按简答作答、对照参考答案自评，数据不丢。
+    const legacyBlankAnswer =
+      question.question_type === 'fill_blank'
+        ? (question.answer_payload.blanks || []).map((blank) => blank.answer).filter(Boolean).join('；')
+        : ''
     return (
-      <JellyBlock
+      <ShortAnswerBlock
         question={question}
-        currentState={currentState}
+        state={state}
         compact={compact}
+        referenceAnswer={question.answer_payload.reference_answer || legacyBlankAnswer}
+        captureShortcuts={captureShortcuts}
+        modeToggle={null}
+        extraAction={markControl}
         onStateChange={onStateChange}
-        showDuration={showDuration}
-        answerFeedback={answerFeedback}
-        renderResolvedFeedback={(correct, analysis, isCompact) =>
-          renderResolvedFeedback(correct, analysis, isCompact, minimalFeedback)
-        }
+        onShortAnswerSubmit={handleShortAnswerSubmit}
+        onSubmitted={showDuration}
       />
-    )
-  }
-
-  return (
-    <ShortAnswerBlock
-      question={question}
-      state={state}
-      compact={compact}
-      referenceAnswer={question.answer_payload.reference_answer || ''}
-      captureShortcuts={captureShortcuts}
-      modeToggle={null}
-      extraAction={markControl}
-      onStateChange={onStateChange}
-      onShortAnswerSubmit={handleShortAnswerSubmit}
-      onSubmitted={showDuration}
-    />
     )
   }
 
@@ -487,7 +411,15 @@ export function QuizQuestionInteraction({
       className="outline-none"
       data-quiz-shortcut-surface=""
     >
-      {renderBody()}
+      <QuizFeelSurface
+        question={question}
+        state={state}
+        subjective={subjective || question.question_type === 'short_answer' || question.question_type === 'fill_blank'}
+        comboScopeKey={comboScopeKey}
+        getDurationMs={getDurationMs}
+      >
+        {renderBody()}
+      </QuizFeelSurface>
       {subjective ? null : markControl}
     </div>
   )

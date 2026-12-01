@@ -1,6 +1,12 @@
 import type { ReactNode } from 'react'
 import { X } from 'lucide-react'
-import { QuizShortcutSettingsSection, useQuizAnswerMode } from '@/modules/quiz/public'
+import {
+  QUIZ_TIMED_SECONDS_CHOICES,
+  QuizShortcutSettingsSection,
+  updateQuizFeelSettings,
+  useQuizAnswerMode,
+  useQuizFeelSettings,
+} from '@/modules/quiz/public'
 import { cn } from '@/shared/lib/utils'
 import type { QuizFlowSession, QuizFlowSettings, QuizPoolSettings } from '../model/types'
 
@@ -80,6 +86,7 @@ export function SettingsSheet({
 }) {
   const { quiz, flow } = session.settings
   const answerMode = useQuizAnswerMode()
+  const feel = useQuizFeelSettings()
   const kinds = new Set(quiz.kinds)
   const setKind = (kind: string, on: boolean) => {
     const next = new Set(kinds)
@@ -155,6 +162,18 @@ export function SettingsSheet({
                 { value: 'subjective', label: '先回忆再看选项' },
               ]}
             />
+          </Section>
+          <Section title="手感与奖励">
+            <Toggle on={feel.rewards} onChange={(on) => updateQuizFeelSettings({ rewards: on })} label="连击庆祝与随机彩蛋" hint="连对 3 / 5 / 10… 题有庆祝；答对偶尔掉金豆、称号。不影响排期和统计" />
+            <Toggle on={feel.timed} onChange={(on) => updateQuizFeelSettings({ timed: on })} label="限时速答" hint="真题和补漏的客观题显示倒计时；到点不扣分，限时内答对更容易掉彩蛋。预习永远不限时" />
+            {feel.timed ? (
+              <Segmented
+                label="每题秒数"
+                value={String(feel.timedSeconds)}
+                onChange={(value) => updateQuizFeelSettings({ timedSeconds: Number(value) })}
+                options={QUIZ_TIMED_SECONDS_CHOICES.map((sec) => ({ value: String(sec), label: `${sec} 秒` }))}
+              />
+            ) : null}
           </Section>
           <Section title="排期与顺序">
             <Toggle on={flow.auto_schedule} onChange={(on) => onChange({ flow: { auto_schedule: on } })} label="自动入排期" hint="单元的题做完或做错时，按结果写入复习排期" />

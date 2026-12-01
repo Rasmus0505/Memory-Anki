@@ -1,0 +1,486 @@
+/*
+ * 做题手感（电脑 + PWA 共用）
+ *
+ * 1. .qf-ink-scope：刷题流（真题 / 预习 / 补漏）整页的「语义色重映射」。
+ *    题型组件用的是全站语义色（bg-background、text-foreground、border-border…），
+ *    放在深色粘土底上会出现「深字压深底 / 浅灰块配浅灰字」。在这个作用域里把语义色
+ *    一次性换成粘土色，所有题型（含以后新增的）自动清楚，不必逐个组件改颜色。
+ * 2. [data-quiz-feel]：作答区的粘土手感——按压、选中、逐项揭晓、正确答案提示、解析展开。
+ * 3. .qfeel-*：手感引擎临时挂上的特效（粒子、飘字、金豆、计时条）。
+ */
+
+.qf-ink-scope {
+  color-scheme: dark;
+  --color-background: var(--color-qf-bg);
+  --color-foreground: var(--color-qf-ink);
+  --color-card: var(--color-qf-elevated);
+  --color-card-foreground: var(--color-qf-ink);
+  --color-popover: var(--color-qf-sheet);
+  --color-popover-foreground: var(--color-qf-ink);
+  --color-muted: var(--color-qf-glass-soft);
+  --color-muted-foreground: var(--color-qf-muted);
+  --color-secondary: var(--color-qf-glass-strong);
+  --color-secondary-foreground: var(--color-qf-ink);
+  --color-accent: var(--color-qf-glass-strong);
+  --color-accent-foreground: var(--color-qf-ink);
+  --color-border: var(--color-qf-border-strong);
+  --color-input: var(--color-qf-border-strong);
+  --color-ring: var(--color-qf-sky);
+  --color-primary: var(--color-qf-sky);
+  --color-primary-foreground: var(--color-qf-ink-on-accent);
+  --color-primary-soft: color-mix(in srgb, var(--color-qf-sky) 22%, var(--color-qf-elevated));
+  --color-primary-strong: var(--color-qf-sky-ink);
+  --color-success: var(--color-qf-ok);
+  --color-success-foreground: var(--color-qf-ink-on-accent);
+  --color-success-soft: color-mix(in srgb, var(--color-qf-ok) 26%, var(--color-qf-elevated));
+  --color-success-strong: var(--color-qf-ok-ink);
+  --color-destructive: var(--color-qf-bad);
+  --color-destructive-foreground: var(--color-qf-ink-on-accent);
+  --color-danger-soft: color-mix(in srgb, var(--color-qf-bad) 26%, var(--color-qf-elevated));
+  --color-danger-strong: var(--color-qf-bad-ink);
+  --color-warning: var(--color-qf-amber);
+  --color-warning-soft: color-mix(in srgb, var(--color-qf-amber) 22%, var(--color-qf-elevated));
+  --color-warning-strong: var(--color-qf-amber-ink);
+  --color-info: var(--color-qf-sky);
+  --color-info-soft: color-mix(in srgb, var(--color-qf-sky) 20%, var(--color-qf-elevated));
+  --color-info-strong: var(--color-qf-info-ink);
+}
+
+/* ---------------------------------------------------------------------------
+ * 题干：大一号、实心墨色、行距放松——第一眼就能读。
+ * ------------------------------------------------------------------------- */
+.qf-ink-scope [data-quiz-question-answer-surface] > div > div:first-child,
+.qf-ink-scope [data-quiz-stem] {
+  color: var(--color-qf-ink-strong);
+  font-size: 1.0625rem;
+  line-height: 1.62;
+  font-weight: 500;
+  letter-spacing: 0.005em;
+}
+
+@media (min-width: 1024px) {
+  .qf-ink-scope [data-quiz-question-answer-surface] > div > div:first-child,
+  .qf-ink-scope [data-quiz-stem] {
+    font-size: 1.125rem;
+  }
+}
+
+/* ---------------------------------------------------------------------------
+ * 作答区：所有可点的选项 / 词卡 / 行，统一成粘土块
+ * ------------------------------------------------------------------------- */
+[data-quiz-feel] {
+  --qfeel-ok: var(--color-qf-ok, var(--color-success));
+  --qfeel-bad: var(--color-qf-bad, var(--color-destructive));
+  --qfeel-pick: var(--color-qf-sky, var(--color-primary));
+  --qfeel-gold: var(--color-qf-amber);
+  position: relative;
+}
+
+.qf-ink-scope [data-quiz-feel] :is([data-quiz-option-index], .ma-jelly-chip, [data-feel-item]) {
+  border-color: transparent;
+  background-color: var(--color-qf-elevated);
+  color: var(--color-qf-ink);
+  box-shadow: var(--shadow-qf-clay);
+  line-height: 1.5;
+  transition:
+    transform 320ms var(--ease-spring, cubic-bezier(0.34, 1.56, 0.64, 1)),
+    background-color 180ms ease,
+    box-shadow 220ms ease,
+    opacity 200ms ease,
+    color 180ms ease;
+}
+
+.qf-ink-scope [data-quiz-feel] [data-quiz-option-index] {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.6rem;
+  width: 100%;
+  border-radius: 18px;
+  padding: 0.85rem 1rem;
+  font-size: 0.96875rem;
+}
+
+.qf-ink-scope [data-quiz-feel] :is([data-quiz-option-index], .ma-jelly-chip, [data-feel-item]):hover:not(:disabled) {
+  background-color: color-mix(in srgb, var(--color-qf-ink) 6%, var(--color-qf-elevated));
+}
+
+/* 按下去：像按一块软泥（横向摊开、纵向压扁、阴影收进去） */
+[data-quiz-feel] :is([data-quiz-option-index], .ma-jelly-chip, [data-feel-item], [data-quiz-submit], [data-jelly-submit]):active:not(:disabled) {
+  transform: scaleX(1.02) scaleY(0.94) translateY(2px);
+  transition-duration: 70ms;
+}
+.qf-ink-scope [data-quiz-feel] :is([data-quiz-option-index], .ma-jelly-chip, [data-feel-item]):active:not(:disabled) {
+  box-shadow: var(--shadow-qf-clay-pressed);
+}
+
+/* 选中（未提交）：天青色泥面 + 微微鼓起 */
+.qf-ink-scope [data-quiz-feel] [data-feel-picked='true'] {
+  background-color: color-mix(in srgb, var(--qfeel-pick) 30%, var(--color-qf-elevated)) !important;
+  color: var(--color-qf-ink-strong) !important;
+  box-shadow:
+    inset 0 0 0 1.5px color-mix(in srgb, var(--qfeel-pick) 70%, transparent),
+    inset 2px 3px 0 var(--color-qf-clay-light),
+    0 8px 18px -10px color-mix(in srgb, var(--qfeel-pick) 60%, transparent) !important;
+}
+
+/* 选项序号徽章：不再是一个小灰字，而是一颗看得清的小泥丸 */
+[data-feel-badge] {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  min-width: 1.6rem;
+  height: 1.6rem;
+  padding: 0 0.3rem;
+  border-radius: 999px;
+  font-size: 0.78rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+}
+.qf-ink-scope [data-feel-badge] {
+  background: var(--color-qf-glass-hover);
+  color: var(--color-qf-ink-soft);
+  box-shadow: inset 0 1px 0 var(--color-qf-clay-light);
+}
+[data-feel-picked='true'] [data-feel-badge] {
+  background: var(--qfeel-pick);
+  color: var(--color-qf-ink-on-accent);
+}
+
+/* ---------------------------------------------------------------------------
+ * 揭晓：对 / 错 / 漏选 / 正确答案提示
+ * ------------------------------------------------------------------------- */
+.qf-ink-scope [data-quiz-feel] [data-feel-verdict='ok'] {
+  background-color: color-mix(in srgb, var(--qfeel-ok) 32%, var(--color-qf-elevated)) !important;
+  color: var(--color-qf-ink-strong) !important;
+  box-shadow:
+    inset 0 0 0 1.5px color-mix(in srgb, var(--qfeel-ok) 75%, transparent),
+    inset 2px 3px 0 var(--color-qf-clay-light),
+    0 10px 22px -10px color-mix(in srgb, var(--qfeel-ok) 55%, transparent) !important;
+  opacity: 1 !important;
+}
+.qf-ink-scope [data-quiz-feel] [data-feel-verdict='bad'] {
+  background-color: color-mix(in srgb, var(--qfeel-bad) 28%, var(--color-qf-elevated)) !important;
+  color: var(--color-qf-ink-strong) !important;
+  box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--qfeel-bad) 70%, transparent), var(--shadow-qf-clay-pressed) !important;
+  opacity: 1 !important;
+}
+/* 漏选 / 正确答案：虚线描边 + 呼吸，提醒「这里才是」 */
+.qf-ink-scope [data-quiz-feel] :is([data-feel-verdict='miss'], [data-feel-verdict='answer']) {
+  background-color: color-mix(in srgb, var(--qfeel-ok) 16%, var(--color-qf-elevated)) !important;
+  color: var(--color-qf-ink-strong) !important;
+  box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--qfeel-ok) 60%, transparent), var(--shadow-qf-clay) !important;
+  opacity: 1 !important;
+}
+/* 没被选、也不是答案的选项：退到背景里 */
+.qf-ink-scope [data-quiz-feel] [data-feel-verdict='idle'] {
+  opacity: 0.66;
+  box-shadow: none !important;
+}
+
+/* 浅色页面（宫殿编辑、英语）也有基本的揭晓色，只是不改底色体系 */
+[data-quiz-feel] [data-feel-verdict='ok'] { outline: 2px solid color-mix(in srgb, var(--qfeel-ok) 55%, transparent); outline-offset: -2px; }
+[data-quiz-feel] [data-feel-verdict='bad'] { outline: 2px solid color-mix(in srgb, var(--qfeel-bad) 55%, transparent); outline-offset: -2px; }
+[data-quiz-feel] [data-feel-verdict='miss'],
+[data-quiz-feel] [data-feel-verdict='answer'] { outline: 2px dashed color-mix(in srgb, var(--qfeel-ok) 60%, transparent); outline-offset: -2px; }
+.qf-ink-scope [data-quiz-feel] [data-feel-verdict] { outline: none; }
+
+/* 引擎逐个点亮时挂上的瞬时动画 */
+.qfeel-pop { animation: qfeel-pop 520ms cubic-bezier(0.22, 1.4, 0.36, 1) both; }
+.qfeel-dent { animation: qfeel-dent 460ms cubic-bezier(0.3, 0.7, 0.4, 1) both; }
+.qfeel-breathe { animation: qfeel-breathe 1.6s ease-in-out 2; }
+.qfeel-squish { animation: qfeel-squish 300ms cubic-bezier(0.34, 1.56, 0.64, 1) both; }
+
+@keyframes qfeel-pop {
+  0% { transform: scale(0.96); }
+  40% { transform: scale(1.045, 1.03); }
+  70% { transform: scale(0.99, 1.005); }
+  100% { transform: none; }
+}
+/* 答错：往里凹一下（不甩、不抖） */
+@keyframes qfeel-dent {
+  0% { transform: none; }
+  35% { transform: scale(0.965) translateY(2px); }
+  100% { transform: none; }
+}
+@keyframes qfeel-breathe {
+  0%, 100% { filter: none; }
+  50% { filter: brightness(1.18) saturate(1.15); }
+}
+@keyframes qfeel-squish {
+  0% { transform: scale(1); }
+  35% { transform: scale(1.06, 0.92); }
+  65% { transform: scale(0.97, 1.03); }
+  100% { transform: none; }
+}
+
+/* 结果 / 解析面板：从下面软软地浮上来 */
+[data-feel-explain] {
+  animation: qfeel-rise 420ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.qf-ink-scope [data-feel-explain] {
+  border-color: transparent !important;
+  background: var(--color-qf-glass) !important;
+  box-shadow: var(--shadow-qf-clay-pressed);
+  color: var(--color-qf-ink-soft);
+  line-height: 1.65;
+}
+@keyframes qfeel-rise {
+  from { opacity: 0; transform: translateY(10px) scale(0.985); }
+  to { opacity: 1; transform: none; }
+}
+
+/* 提交按钮：大一号的粘土按钮 */
+.qf-ink-scope [data-quiz-feel] :is([data-quiz-submit], [data-jelly-submit], [data-feel-submit]) {
+  min-height: 2.75rem;
+  border-radius: 16px;
+  background: var(--color-qf-amber);
+  color: var(--color-qf-ink-on-accent);
+  font-weight: 700;
+  box-shadow: inset 0 2px 0 var(--color-qf-sheen), inset 0 -3px 0 var(--color-qf-cta-shade), 0 8px 18px -10px var(--color-qf-shadow);
+  transition: transform 260ms var(--ease-spring, cubic-bezier(0.34, 1.56, 0.64, 1)), opacity 160ms ease;
+}
+.qf-ink-scope [data-quiz-feel] :is([data-quiz-submit], [data-jelly-submit], [data-feel-submit]):disabled {
+  opacity: 0.4;
+}
+
+/* ---------------------------------------------------------------------------
+ * 判断题：两块大泥板
+ * ------------------------------------------------------------------------- */
+[data-feel-tf] {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.75rem;
+}
+[data-feel-tf] > button {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.25rem;
+  min-height: 5.5rem;
+  border-radius: 22px;
+  font-size: 1.05rem;
+  font-weight: 700;
+}
+[data-feel-tf] > button svg { width: 1.6rem; height: 1.6rem; }
+[data-feel-tf] kbd {
+  font: inherit;
+  font-size: 0.7rem;
+  font-weight: 600;
+  opacity: 0.55;
+}
+
+/* ---------------------------------------------------------------------------
+ * 连线题：两列并排（手机也并排），每组配对一种泥色
+ * ------------------------------------------------------------------------- */
+[data-feel-match] {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 0.5rem 0.6rem;
+}
+[data-feel-match-col] {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+[data-feel-match-col] > span {
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  opacity: 0.6;
+  padding: 0 0.25rem;
+}
+[data-feel-match] .ma-jelly-chip {
+  min-height: 3rem;
+  white-space: normal;
+  word-break: break-word;
+  font-size: 0.9rem;
+  line-height: 1.42;
+}
+@media (max-width: 480px) {
+  [data-feel-match] .ma-jelly-chip { font-size: 0.86rem; padding: 0.55rem 0.6rem; }
+}
+[data-pair-tone] { --qfeel-tone: var(--qfeel-pick); }
+[data-pair-tone='0'] { --qfeel-tone: var(--color-qf-sky); }
+[data-pair-tone='1'] { --qfeel-tone: var(--color-qf-amber); }
+[data-pair-tone='2'] { --qfeel-tone: var(--color-qf-violet); }
+[data-pair-tone='3'] { --qfeel-tone: var(--color-qf-rose); }
+[data-pair-tone='4'] { --qfeel-tone: var(--color-qf-ok); }
+[data-pair-tone='5'] { --qfeel-tone: var(--color-qf-pair-blue); }
+[data-quiz-feel] [data-pair-tone]:not([data-feel-verdict]) {
+  background-color: color-mix(in srgb, var(--qfeel-tone) 26%, var(--color-qf-elevated, var(--color-card))) !important;
+  box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--qfeel-tone) 65%, transparent), var(--shadow-qf-clay, none) !important;
+}
+[data-pair-tone] [data-feel-badge] {
+  background: var(--qfeel-tone) !important;
+  color: var(--color-qf-ink-on-accent) !important;
+}
+
+/* ---------------------------------------------------------------------------
+ * 简答：要点灯
+ * ------------------------------------------------------------------------- */
+[data-feel-points] {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+}
+[data-feel-point] {
+  display: inline-flex;
+  align-items: flex-start;
+  gap: 0.4rem;
+  max-width: 100%;
+  border-radius: 14px;
+  padding: 0.45rem 0.7rem;
+  font-size: 0.875rem;
+  line-height: 1.5;
+  background: var(--color-qf-neutral-soft);
+  color: var(--color-muted-foreground);
+  transition: background-color 260ms ease, color 260ms ease, box-shadow 260ms ease, opacity 260ms ease;
+  opacity: 0.55;
+}
+[data-feel-point][data-lit='hit'] {
+  opacity: 1;
+  background: color-mix(in srgb, var(--qfeel-ok) 28%, transparent);
+  color: var(--color-foreground);
+  box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--qfeel-ok) 65%, transparent), 0 0 18px -6px color-mix(in srgb, var(--qfeel-ok) 70%, transparent);
+  animation: qfeel-pop 480ms cubic-bezier(0.22, 1.4, 0.36, 1) both;
+}
+[data-feel-point][data-lit='miss'] {
+  opacity: 0.85;
+  background: transparent;
+  color: var(--color-muted-foreground);
+  outline: 1.5px dashed color-mix(in srgb, var(--color-muted-foreground) 45%, transparent);
+  outline-offset: -1.5px;
+}
+[data-feel-selfrate] {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.5rem;
+}
+[data-feel-selfrate] > button {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.15rem;
+  min-height: 3.6rem;
+  border-radius: 18px;
+  font-weight: 700;
+  font-size: 0.95rem;
+}
+[data-feel-selfrate] > button small {
+  font-size: 0.68rem;
+  font-weight: 500;
+  opacity: 0.65;
+}
+
+/* ---------------------------------------------------------------------------
+ * 特效层：粒子、飘字、金豆、限时条
+ * ------------------------------------------------------------------------- */
+.qfeel-layer {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 90;
+  overflow: hidden;
+}
+.qfeel-spark {
+  position: absolute;
+  width: 8px;
+  height: 8px;
+  border-radius: 999px;
+  will-change: transform, opacity;
+}
+.qfeel-float {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  white-space: nowrap;
+  font-weight: 800;
+  font-size: 0.95rem;
+  letter-spacing: 0.02em;
+  color: var(--color-qf-ink-strong);
+  text-shadow: 0 2px 0 var(--color-qf-text-shadow), 0 0 16px var(--color-qf-text-shadow);
+  will-change: transform, opacity;
+}
+.qfeel-float[data-tone='gold'] { color: var(--color-qf-gold-ink); }
+.qfeel-float[data-tone='ok'] { color: var(--color-qf-ok-ink); }
+.qfeel-float[data-tone='big'] { font-size: 1.35rem; color: var(--color-qf-gold-bright); }
+.qfeel-coin {
+  position: absolute;
+  width: 18px;
+  height: 18px;
+  border-radius: 999px;
+  background: radial-gradient(circle at 35% 30%, var(--color-qf-gold-pale) 0 18%, var(--color-qf-gold) 40%, var(--color-qf-gold-deep) 100%);
+  box-shadow: inset 0 -2px 0 var(--color-qf-shade), 0 3px 6px var(--color-qf-text-shadow);
+  will-change: transform, opacity;
+}
+.qfeel-coin-dot {
+  background: radial-gradient(circle at 35% 30%, var(--color-qf-gold-pale) 0 18%, var(--color-qf-gold) 40%, var(--color-qf-gold-deep) 100%);
+}
+.qfeel-toast {
+  position: absolute;
+  left: 50%;
+  top: 18%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 0.7rem 1.1rem;
+  border-radius: 20px;
+  background: linear-gradient(180deg, var(--color-qf-toast-top), var(--color-qf-toast-bottom));
+  color: var(--color-qf-ink-strong);
+  box-shadow: inset 0 1px 0 var(--color-qf-sheen-soft), 0 18px 40px -14px var(--color-qf-shadow);
+  font-size: 0.9rem;
+  animation: qfeel-toast 2.4s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.qfeel-toast b { color: var(--color-qf-gold-ink); font-size: 1rem; }
+.qfeel-toast span:first-child { font-size: 1.5rem; }
+@keyframes qfeel-toast {
+  0% { opacity: 0; transform: translate(-50%, -14px) scale(0.9); }
+  12% { opacity: 1; transform: translate(-50%, 0) scale(1.04); }
+  20% { transform: translate(-50%, 0) scale(1); }
+  82% { opacity: 1; transform: translate(-50%, 0); }
+  100% { opacity: 0; transform: translate(-50%, -10px); }
+}
+
+/* 限时速答：题卡顶部一条会变短的泥条，最后 3 秒变暖色 */
+[data-feel-timer] {
+  position: relative;
+  height: 5px;
+  border-radius: 999px;
+  background: var(--color-qf-neutral);
+  margin: 1.1rem 0 0.75rem;
+}
+[data-feel-timer] > i {
+  position: absolute;
+  inset: 0;
+  transform-origin: left center;
+  border-radius: inherit;
+  background: var(--qfeel-pick);
+  transition: background-color 300ms ease;
+}
+[data-feel-timer][data-urgent='true'] > i { background: var(--qfeel-gold); }
+[data-feel-timer][data-done='true'] > i { background: var(--color-qf-neutral-strong); }
+[data-feel-timer-label] {
+  position: absolute;
+  right: 0;
+  top: -1.1rem;
+  font-size: 0.7rem;
+  font-variant-numeric: tabular-nums;
+  opacity: 0.7;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .qfeel-pop,
+  .qfeel-dent,
+  .qfeel-breathe,
+  .qfeel-squish,
+  [data-feel-explain],
+  [data-feel-point][data-lit='hit'] {
+    animation: none !important;
+  }
+  [data-quiz-feel] :is([data-quiz-option-index], .ma-jelly-chip, [data-feel-item]):active:not(:disabled) {
+    transform: none;
+  }
+}

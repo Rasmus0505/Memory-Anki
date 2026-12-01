@@ -1,5 +1,6 @@
 import { lazy, Suspense, useSyncExternalStore } from 'react'
 import { LoaderCircle } from 'lucide-react'
+import { QuizFeelProvider } from '@/modules/quiz/public'
 import { QuizFlowDesktop } from './QuizFlowDesktop'
 // 手机布局带着上下滑舞台（约 370KB），电脑上用不到：按需加载
 const QuizFlowPhone = lazy(() => import('./QuizFlowPhone').then((m) => ({ default: m.QuizFlowPhone })))
@@ -34,8 +35,10 @@ export function QuizFlowWorkspace() {
   if (!session || !progress) {
     return <div className="flex h-full items-center justify-center bg-qf-bg text-qf-muted"><LoaderCircle className="size-5 animate-spin" /></div>
   }
+  // 刷题流整页：真题口味的手感（判定音交给顶部进度条），语义色统一换成深色粘土，所有题型都清楚。
   return (
-    <>
+    <QuizFeelProvider flavor="real" result="none">
+    <div className="qf-ink-scope contents">
       {phone ? (
         <Suspense fallback={<div className="flex h-full items-center justify-center bg-qf-bg text-qf-muted"><LoaderCircle className="size-5 animate-spin" /></div>}>
           <QuizFlowPhone vm={vm} />
@@ -44,6 +47,7 @@ export function QuizFlowWorkspace() {
         <QuizFlowDesktop vm={vm} />
       )}
       <QuizFlowOverlays vm={vm} />
-    </>
+    </div>
+    </QuizFeelProvider>
   )
 }

@@ -27,6 +27,7 @@ function renderInteraction(question: PalaceQuizQuestionDraft, initialState: Quiz
   const view = render(<Harness />)
   return {
     ...view,
+    latestState: () => latestState,
     rerenderWithLatestState: () =>
       view.rerender(
         <QuizQuestionInteraction
@@ -86,8 +87,8 @@ describe('QuizQuestionInteraction', () => {
     fireEvent.click(screen.getByRole('button', { name: '对' }))
     rerenderWithLatestState()
 
-    expect(screen.getByText('错误点：DNA 复制发生在间期。')).toBeTruthy()
-    expect(screen.getByText('再调整一下')).toBeTruthy()
+    expect(screen.getByText('错在哪：DNA 复制发生在间期。')).toBeTruthy()
+    expect(screen.getByText('这题记下来')).toBeTruthy()
   })
 
   it('supports multi-select choice questions with set-equality grading', () => {
@@ -114,12 +115,12 @@ describe('QuizQuestionInteraction', () => {
     fireEvent.click(screen.getByRole('button', { name: '提交答案' }))
     rerenderWithLatestState()
 
-    expect(screen.getByText('回答正确')).toBeTruthy()
-    expect(screen.getByText('正确答案：ABD')).toBeTruthy()
+    expect(screen.getByText('答对了')).toBeTruthy()
+    expect(screen.getByText(/正确答案 ABD/)).toBeTruthy()
   })
 
-  it('supports fill_blank questions and validates all blanks together', () => {
-    const { rerenderWithLatestState } = renderInteraction({
+  it('renders retired fill_blank questions as recall with a self-rating', () => {
+    const { rerenderWithLatestState, latestState } = renderInteraction({
       question_type: 'fill_blank',
       stem: '写出细胞中的供能结构。',
       options: [],
@@ -127,25 +128,19 @@ describe('QuizQuestionInteraction', () => {
         blanks: [{ id: '空1', answer: '线粒体', aliases: ['mitochondria'] }],
       },
       analysis: '线粒体是细胞主要供能结构。',
-      source_meta: {
-        source_kind: 'manual',
-        page_numbers: null,
-        image_names: null,
-        extra_prompt: '',
-        ai_call_log_id: null,
-        generated_at: '2026-06-15T00:00:00',
-        generation_mode: 'manual',
-      },
+      source_meta: MANUAL_SOURCE,
     })
 
-    fireEvent.change(screen.getByPlaceholderText('输入后按 Enter 提交此空'), {
+    fireEvent.change(screen.getByPlaceholderText('先写下你的答案，再点击提交'), {
       target: { value: '线粒体' },
     })
     rerenderWithLatestState()
-    fireEvent.click(screen.getByRole('button', { name: '提交全部' }))
+    fireEvent.click(screen.getByRole('button', { name: '提交答案' }))
     rerenderWithLatestState()
-
-    expect(screen.getByText('回答正确')).toBeTruthy()
+    expect(screen.getByText('要点对照')).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: /记住了/ }))
+    rerenderWithLatestState()
+    expect(latestState()).toMatchObject({ resolved: true, correct: true, selfRating: 'remembered' })
   })
 
   it('supports matching questions', () => {
@@ -182,7 +177,7 @@ describe('QuizQuestionInteraction', () => {
     fireEvent.click(screen.getByRole('button', { name: '提交连线' }))
     rerenderWithLatestState()
 
-    expect(screen.getByText('回答正确')).toBeTruthy()
+    expect(screen.getByText('答对了')).toBeTruthy()
   })
 
   it('supports ordering questions', () => {
@@ -214,7 +209,7 @@ describe('QuizQuestionInteraction', () => {
     fireEvent.click(screen.getByRole('button', { name: '提交排序' }))
     rerenderWithLatestState()
 
-    expect(screen.getByText('回答正确')).toBeTruthy()
+    expect(screen.getByText('答对了')).toBeTruthy()
     expect(screen.getByText(/正确顺序：DNA 复制 → 细胞分裂/)).toBeTruthy()
   })
 
@@ -256,7 +251,7 @@ describe('QuizQuestionInteraction', () => {
     fireEvent.click(screen.getByRole('button', { name: '提交归类' }))
     rerenderWithLatestState()
 
-    expect(screen.getByText('回答正确')).toBeTruthy()
+    expect(screen.getByText('答对了')).toBeTruthy()
     expect(screen.getByText(/正确归类：线粒体 → 细胞器；细胞膜 → 细胞结构/)).toBeTruthy()
   })
 
@@ -374,10 +369,10 @@ describe('QuizQuestionInteraction', () => {
 
     const option = screen.getByRole('button', { name: 'B. 线粒体' })
     expect((option as HTMLButtonElement).disabled).toBe(false)
-    expect(screen.queryByText('回答错误')).toBeNull()
+    expect(screen.queryByText('这题记下来')).toBeNull()
     fireEvent.click(option)
     rerenderWithLatestState()
-    expect(screen.getByText('回答正确')).toBeTruthy()
+    expect(screen.getByText('答对了')).toBeTruthy()
 
     expect((screen.getByRole('button', { name: '主观' }) as HTMLButtonElement).disabled).toBe(false)
   })

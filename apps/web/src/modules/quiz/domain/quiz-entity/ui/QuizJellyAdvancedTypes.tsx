@@ -1,8 +1,9 @@
 import { Check, X } from 'lucide-react'
 import { Button } from '@/shared/components/ui/button'
-import { dispatchGlobalFeedback } from '@/shared/feedback/globalFeedbackModel'
-import { triggerHaptic } from '@/shared/feedback/haptics'
 import { cn } from '@/shared/lib/utils'
+import { useQuizFeelConfig } from '../feel/QuizFeelContext'
+import { flourish } from '../feel/quizFeelFx'
+import { soundVerdictTick } from '../feel/quizFeelSound'
 import type { JellyBlockProps } from './QuizJellyStructuredTypes'
 
 export function StatementSetJellyBlock({
@@ -18,17 +19,16 @@ export function StatementSetJellyBlock({
   const answers = currentState.statementAnswers || {}
   const judgedCount = statements.filter((s) => typeof answers[s.id] === 'boolean').length
   const correctCount = statements.filter((s) => answers[s.id] === s.is_true).length
+  const { flavor } = useQuizFeelConfig()
 
   const handleJudge = (stmtId: string, picked: boolean, targetEl: Element | null) => {
     if (currentState.resolved || typeof answers[stmtId] === 'boolean') return
     const targetStmt = statements.find((s) => s.id === stmtId)
     if (!targetStmt) return
     const rowCorrect = picked === targetStmt.is_true
-    triggerHaptic(rowCorrect ? 'select' : 'soft-fail')
-    dispatchGlobalFeedback(rowCorrect ? 'quiz_result_correct' : 'quiz_result_incorrect', {
-      label: rowCorrect ? '判断正确' : '判断有误',
-      audioScope: 'local',
-    })
+    // 每判一条就当场揭晓：对的叮一声（越往后越高），错的轻敲，整行软软一弹 / 一凹。
+    soundVerdictTick(flavor, judgedCount, rowCorrect)
+    flourish(targetEl?.closest('[data-feel-row]'), rowCorrect ? 'pop' : 'dent')
 
     const nextAnswers = { ...answers, [stmtId]: picked }
     const allJudged = statements.every((s) => typeof nextAnswers[s.id] === 'boolean')
@@ -67,16 +67,18 @@ export function StatementSetJellyBlock({
           return (
             <div
               key={stmt.id}
+              data-feel-row=""
               className={cn(
-                'rounded-xl border px-3.5 py-2.5 transition-colors',
-                !judged && 'border-border/70 bg-background/80',
-                rowCorrect && 'border-success/45 bg-success-soft ma-jelly-pop',
-                rowWrong && 'border-destructive/45 bg-danger-soft ma-jelly-shake',
+                'rounded-2xl border px-3.5 py-2.5 transition-colors',
+                !judged && 'border-border/70 bg-card',
+                isActiveRow && 'ring-1 ring-primary/40',
+                rowCorrect && 'border-success/45 bg-success-soft',
+                rowWrong && 'border-destructive/45 bg-danger-soft',
               )}
             >
               <div className="flex items-start justify-between gap-3">
                 <p className="min-w-0 flex-1 text-sm leading-relaxed">
-                  <span className="mr-1.5 font-mono text-xs text-muted-foreground">{idx + 1}.</span>
+                  <span data-feel-badge="" className="mr-2 align-middle">{idx + 1}</span>
                   {stmt.text}
                 </p>
                 <div className="flex shrink-0 items-center gap-1.5">
@@ -91,8 +93,9 @@ export function StatementSetJellyBlock({
                         aria-label={`第${idx + 1}条${val ? '对' : '错'}`}
                         disabled={judged}
                         onClick={(event) => handleJudge(stmt.id, val, event.currentTarget)}
+                        data-feel-item=""
                         className={cn(
-                          'ma-jelly-chip inline-flex h-8 min-w-11 items-center justify-center gap-1 rounded-lg border px-2.5 text-xs font-semibold',
+                          'inline-flex h-9 min-w-12 items-center justify-center gap-1 rounded-lg border px-2.5 text-xs font-semibold',
                           !judged && 'border-border/80 bg-background hover:border-primary/40 hover:bg-primary/5',
                           judged && isTruth && 'border-success bg-success text-success-foreground',
                           judged && isPicked && !isTruth && 'border-destructive bg-destructive text-destructive-foreground',
@@ -145,8 +148,6 @@ export function ClozeChoiceJellyBlock({
 
   const assignWord = (word: string) => {
     if (currentState.resolved || !activeBlankId) return
-    triggerHaptic('select')
-    dispatchGlobalFeedback('node_select', { label: '填入词卡', audioScope: 'local' })
     const nextChoices = { ...choices, [activeBlankId]: word }
     const nextEmpty = blanks.find((b) => !nextChoices[b.id])?.id ?? null
     onStateChange((current) => ({
@@ -158,7 +159,6 @@ export function ClozeChoiceJellyBlock({
 
   const clearBlank = (blankId: string) => {
     if (currentState.resolved) return
-    triggerHaptic('tap')
     onStateChange((current) => {
       const next = { ...(current.clozeChoices || {}) }
       delete next[blankId]
@@ -178,15 +178,17 @@ export function ClozeChoiceJellyBlock({
         key={`${blank.id}-${idx}`}
         type="button"
         aria-label={`空${idx + 1}`}
+        data-feel-picked={isActive ? 'true' : undefined}
+        data-feel-verdict={isOk ? 'ok' : isBad ? 'bad' : undefined}
         disabled={currentState.resolved}
         onClick={() => (filled ? clearBlank(blank.id) : onStateChange((c) => ({ ...c, activeClozeBlankId: blank.id })))}
         className={cn(
           'ma-jelly-chip mx-1 inline-flex min-w-16 items-center justify-center rounded-lg border px-2.5 py-0.5 text-sm font-semibold align-baseline',
           isActive && 'border-primary bg-primary-soft text-primary ring-2 ring-primary/30',
-          !isActive && filled && !currentState.resolved && 'border-primary/50 bg-primary/10 text-foreground ma-jelly-pop',
+          !isActive && filled && !currentState.resolved && 'border-primary/50 bg-primary/10 text-foreground',
           !isActive && !filled && !currentState.resolved && 'border-dashed border-border bg-muted/40 text-muted-foreground',
           isOk && 'border-success bg-success-soft text-success-strong',
-          isBad && 'border-destructive bg-danger-soft text-danger-strong ma-jelly-shake',
+          isBad && 'border-destructive bg-danger-soft text-danger-strong',
         )}
       >
         {filled || `空 ${idx + 1}`}
@@ -196,7 +198,7 @@ export function ClozeChoiceJellyBlock({
 
   return (
     <div className="space-y-3" data-quiz-question-interaction="cloze-choice">
-      <div className="rounded-xl border border-border/70 bg-background/80 p-3.5 text-sm leading-loose">
+      <div className="rounded-2xl border border-border/70 bg-card p-3.5 text-[15px] leading-loose">
         {hasInlineTokens
           ? parts.map((part, idx) => {
               const tokenMatch = part.match(/^\{\{([^}]+)\}\}$/)
@@ -226,6 +228,7 @@ export function ClozeChoiceJellyBlock({
                 key={word}
                 type="button"
                 disabled={used}
+                data-feel-drop=""
                 onClick={() => assignWord(word)}
                 className={cn(
                   'ma-jelly-chip rounded-full border px-3 py-1.5 text-sm font-medium',
@@ -240,7 +243,7 @@ export function ClozeChoiceJellyBlock({
           })}
         </div>
       ) : !currentState.correct ? (
-        <div className="rounded-xl border border-border/70 bg-muted/40 px-3.5 py-2.5 text-xs">
+        <div data-feel-explain="" className="rounded-2xl border border-border/70 bg-muted/40 px-3.5 py-2.5 text-sm">
           正确答案：{blanks.map((b, idx) => `空${idx + 1}「${b.answer}」`).join(' · ')}
         </div>
       ) : null}
@@ -248,6 +251,7 @@ export function ClozeChoiceJellyBlock({
       {!currentState.resolved ? (
         <Button
           type="button"
+          data-jelly-submit="true"
           disabled={blanks.some((b) => !choices[b.id])}
           onClick={(event) => {
             const correct = blanks.every((b) => choices[b.id] === b.answer)
