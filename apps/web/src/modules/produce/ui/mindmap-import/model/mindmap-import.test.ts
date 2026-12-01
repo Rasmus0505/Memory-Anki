@@ -341,14 +341,6 @@ describe('mindmap import helpers', () => {
     expect(restored?.editor_doc).toEqual(editorState.editor_doc)
   })
 
-  it('formats connection refused error with troubleshooting guidance', () => {
-    const formatted = formatMindMapImportError(
-      '百炼接口连接被拒绝：[WinError 10061] 由于目标计算机积极拒绝，无法连接。当前目标地址：https://dashscope.aliyuncs.com/compatible-mode/v1/chat/completions',
-    )
-    expect(formatted).toContain('DASHSCOPE_BASE_URL')
-    expect(formatted).toContain('目标主机和端口是否可达')
-  })
-
   it('keeps enhanced invalid-json error details intact', () => {
     const formatted = formatMindMapImportError(
       '模型返回内容不是有效的脑图 JSON。 返回摘要：抱歉，我无法直接输出标准 JSON，但我看到图片里像是章节层级结构。',

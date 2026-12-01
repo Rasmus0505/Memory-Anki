@@ -7,7 +7,6 @@
   expectedNodeCount?: number | null
 }
 
-import type { AiRuntimeOptions, ResolvedAiRuntimeMeta } from './profile'
 import type { MindMapDoc } from './mindmap'
 
 export interface MindMapImportSourceNode {
@@ -58,7 +57,6 @@ export interface MindMapImportPreviewResponse {
   warnings?: string[]
   ocr_grounding_used?: boolean
   ocr_text_chars?: number | null
-  resolved_ai?: ResolvedAiRuntimeMeta | null
   review_preview?: MindMapReviewPreview | null
 }
 export interface MindMapBatchImportPreviewResponse {
@@ -67,7 +65,6 @@ export interface MindMapBatchImportPreviewResponse {
   source_tree?: MindMapImportSourceTree
   editor_doc?: MindMapDoc | string | null
   image_count?: number
-  resolved_ai?: ResolvedAiRuntimeMeta | null
   review_preview?: MindMapReviewPreview | null
 }
 export interface ImageTextPreviewResponse {
@@ -75,7 +72,6 @@ export interface ImageTextPreviewResponse {
   error?: string
   extracted_text?: string
   selected_pages?: number[]
-  resolved_ai?: ResolvedAiRuntimeMeta | null
   review_preview?: MindMapReviewPreview | null
 }
 /** Replacement split modes, plus add_children for intermediate grouping under a parent. */
@@ -88,7 +84,6 @@ export interface MindMapAiSplitRequest {
   target_card_count?: number | null
   owner_id?: string
   operation_id?: string
-  ai_options?: AiRuntimeOptions
 }
 export interface MindMapAiSplitReplacementNode {
   data?: {
@@ -112,7 +107,6 @@ export interface MindMapAiSplitResponse {
   ai_call_log_id?: string | null
   error?: string
   request_id?: string
-  resolved_ai?: ResolvedAiRuntimeMeta | null
   review_preview?: MindMapReviewPreview | null
   split_mode?: MindMapAiSplitMode
   replacement_node_count?: number
@@ -160,8 +154,6 @@ export interface MindMapImportJobResult {
   ocr_text_chars?: number | null
   review_preview?: MindMapReviewPreview | null
   pipeline_strategy?: 'vision_direct' | 'vision_ocr_fallback' | 'ocr_first' | 'explicit_structure'
-  vision_resolved_ai?: ResolvedAiRuntimeMeta | null
-  formatter_resolved_ai?: ResolvedAiRuntimeMeta | null
   fallback_reason?: string | null
   ocr_pages?: Array<{
     page_number: number
@@ -185,10 +177,7 @@ export interface MindMapImportJob {
   mode: 'mindmap' | 'text'
   source_meta?: Record<string, unknown>
   result?: MindMapImportJobResult | null
-  resolved_ai?: ResolvedAiRuntimeMeta | null
   pipeline_strategy?: MindMapImportJobResult['pipeline_strategy'] | null
-  vision_resolved_ai?: ResolvedAiRuntimeMeta | null
-  formatter_resolved_ai?: ResolvedAiRuntimeMeta | null
   fallback_reason?: string | null
   ocr_pages?: NonNullable<MindMapImportJobResult['ocr_pages']>
   stage_usage?: Record<string, unknown>

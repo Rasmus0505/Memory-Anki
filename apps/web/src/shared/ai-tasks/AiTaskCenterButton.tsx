@@ -63,7 +63,7 @@ function TaskRow({ task }: { task: AiTask }) {
 }
 
 /** 顶栏上的 AI 任务按钮：有任务在跑时转圈并显示数量，点开看每个任务的进度与结果。 */
-export function AiTaskCenterButton({ className }: { className?: string }) {
+export function AiTaskCenterButton({ className, compact = false }: { className?: string; compact?: boolean }) {
   const tasks = useAiTasks()
   const [open, setOpen] = useState(false)
   const [, tick] = useState(0)
@@ -97,10 +97,10 @@ export function AiTaskCenterButton({ className }: { className?: string }) {
         className={cn('flex h-9 items-center gap-1.5 rounded-xl border px-2.5 text-xs font-semibold transition hover:-translate-y-px', tone)}
       >
         {running ? <LoaderCircle className="size-4 animate-spin" /> : <Sparkles className="size-4" />}
-        {running ? `AI ${running}` : failed ? `失败 ${failed}` : 'AI'}
+        {running ? `AI ${running}` : failed ? `失败 ${failed}` : compact ? null : 'AI'}
       </button>
       {open ? (
-        <div className="absolute right-0 top-11 z-50 w-[340px] max-w-[90vw] rounded-2xl border border-qf-border-strong bg-qf-sheet p-3 shadow-[0_24px_60px_-20px_var(--color-qf-shadow)]">
+        <div className="absolute right-0 top-11 z-50 w-[340px] max-w-[90vw] max-sm:fixed max-sm:inset-x-2 max-sm:top-[calc(var(--safe-top)+3.25rem)] max-sm:w-auto max-sm:max-w-none rounded-2xl border border-qf-border-strong bg-qf-sheet p-3 shadow-[0_24px_60px_-20px_var(--color-qf-shadow)]">
           <div className="mb-2 flex items-center justify-between px-1">
             <span className="text-sm font-semibold text-qf-ink">AI 任务</span>
             {tasks.some((task) => !isAiTaskActive(task)) ? (

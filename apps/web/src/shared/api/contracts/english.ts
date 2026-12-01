@@ -1,23 +1,5 @@
-import type { AiCallLogDetail } from './aiLogs'
 import type { DashboardResponse } from './dashboard'
-import type { ResolvedAiRuntimeMeta } from './profile'
 
-export interface EnglishGenerationTask {
-  id: string
-  status: 'queued' | 'running' | 'failed' | 'completed'
-  stage: string
-  progressPercent: number
-  message: string
-  sourceFilename: string
-  fileSize: number
-  errorMessage: string
-  courseId: number | null
-  resolved_ai?: ResolvedAiRuntimeMeta | null
-  createdAt: string | null
-  updatedAt: string | null
-  startedAt: string | null
-  completedAt: string | null
-}
 export interface EnglishCourseSummary {
   id: number
   title: string
@@ -51,7 +33,6 @@ export interface EnglishCourseDetail extends EnglishCourseSummary {
   progress: EnglishCourseProgress
 }
 export interface EnglishWorkspaceResponse {
-  currentTask: EnglishGenerationTask | null
   continueCourse: EnglishCourseSummary | null
   recentCourses: EnglishCourseSummary[]
   stats: DashboardResponse['english_stats']
@@ -71,20 +52,6 @@ export interface EnglishSentenceCheckResponse {
   normalizedInput: string[]
   tokenCount: number
 }
-export interface EnglishGenerationLogEvent {
-  id: string
-  timestamp: string
-  stage: string
-  kind: string
-  message: string
-  data: Record<string, unknown>
-}
-export interface EnglishGenerationLogResponse {
-  task: EnglishGenerationTask | null
-  events: EnglishGenerationLogEvent[]
-  aiLogs: AiCallLogDetail[]
-}
-
 export type EnglishPatternStatus =
   | 'draft'
   | 'learning'

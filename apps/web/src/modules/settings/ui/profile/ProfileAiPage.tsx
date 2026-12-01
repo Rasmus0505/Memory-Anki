@@ -1,214 +1,207 @@
-import { useState } from 'react'
-import { Plus, Save, Sparkles } from 'lucide-react'
-import { CreateAiProviderDialog } from '@/modules/settings/ui/profile/components/CreateAiProviderDialog'
-import { QuizAiProviderCard } from '@/modules/settings/ui/profile/components/QuizAiProviderCard'
+import { useEffect, useState } from 'react'
+import { CheckCircle2, LoaderCircle, Save, Sparkles, XCircle } from 'lucide-react'
 import {
-  isGemini3ProModel,
-  useQuizAiSettings,
-} from '@/modules/settings/ui/profile/hooks/useQuizAiSettings'
+  getAiSettingsApi,
+  testAiSettingsApi,
+  updateAiSettingsApi,
+} from '@/modules/settings/domain/preferences-entity/api'
 import { ProfileLayout } from '@/modules/settings/ui/profile/ProfileLayout'
-import type { AiReasoningEffort } from '@/shared/api/contracts'
+import type { AiConnectionTestResult, AiSettings } from '@/shared/api/contracts'
 import { LoadingState } from '@/shared/components/state-placeholders'
 import { Badge } from '@/shared/components/ui/badge'
 import { Button } from '@/shared/components/ui/button'
 import { Card, CardContent } from '@/shared/components/ui/card'
+import { Input } from '@/shared/components/ui/input'
 import { Label } from '@/shared/components/ui/label'
 import { Switch } from '@/shared/components/ui/switch'
+import { toast } from '@/shared/feedback/toast'
 
-const EFFORT_OPTIONS: ReadonlyArray<{ value: AiReasoningEffort; label: string }> = [
-  { value: 'default', label: '模型默认' },
-  { value: 'low', label: '低' },
-  { value: 'medium', label: '中' },
-  { value: 'high', label: '高' },
-]
-
+/**
+ * AI 设置只有一张卡片：全应用唯一的模型（默认 gpt-6.1-sol），
+ * 刷题流的补漏/预习出题和「AI 问」都用它。密钥只写不读。
+ */
 export default function ProfileAiPage() {
-  const ai = useQuizAiSettings()
-  const [createOpen, setCreateOpen] = useState(false)
+  const [settings, setSettings] = useState<AiSettings | null>(null)
+  const [error, setError] = useState('')
+  const [baseUrl, setBaseUrl] = useState('')
+  const [model, setModel] = useState('')
+  const [protocol, setProtocol] = useState<AiSettings['protocol']>('gemini')
+  const [thinking, setThinking] = useState(false)
+  const [apiKey, setApiKey] = useState('')
+  const [saving, setSaving] = useState(false)
+  const [testing, setTesting] = useState(false)
+  const [testResult, setTestResult] = useState<AiConnectionTestResult | null>(null)
 
-  const hideMediumEffort = isGemini3ProModel(ai.selectedModel?.api_model ?? ai.selectedModelKey)
-  const effortOptions = hideMediumEffort
-    ? EFFORT_OPTIONS.filter((item) => item.value !== 'medium')
-    : EFFORT_OPTIONS
+  const apply = (next: AiSettings) => {
+    setSettings(next)
+    setBaseUrl(next.base_url)
+    setModel(next.model)
+    setProtocol(next.protocol)
+    setThinking(next.thinking_enabled)
+    setApiKey('')
+  }
+
+  const load = () => {
+    setError('')
+    void getAiSettingsApi()
+      .then(apply)
+      .catch((err) => setError(err instanceof Error ? err.message : '读取 AI 设置失败'))
+  }
+  useEffect(load, [])
+
+  const dirty = settings != null && (
+    baseUrl.trim() !== settings.base_url
+    || model.trim() !== settings.model
+    || protocol !== settings.protocol
+    || thinking !== settings.thinking_enabled
+    || apiKey.trim() !== ''
+  )
+
+  const save = async () => {
+    setSaving(true)
+    setTestResult(null)
+    try {
+      apply(await updateAiSettingsApi({
+        base_url: baseUrl.trim(),
+        model: model.trim(),
+        protocol,
+        thinking_enabled: thinking,
+        ...(apiKey.trim() ? { api_key: apiKey.trim() } : {}),
+      }))
+      toast.success('AI 设置已保存')
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : '保存失败')
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  const test = async () => {
+    setTesting(true)
+    setTestResult(null)
+    try {
+      setTestResult(await testAiSettingsApi())
+    } catch (err) {
+      setTestResult({ ok: false, message: err instanceof Error ? err.message : '测试失败' })
+    } finally {
+      setTesting(false)
+    }
+  }
 
   return (
-    <ProfileLayout title="AI 管理">
-      {ai.loading ? (
-        <LoadingState text="正在加载 AI 配置…" />
-      ) : ai.error ? (
+    <ProfileLayout title="AI">
+      {error ? (
         <div className="flex flex-col items-center justify-center gap-3 py-24">
-          <p className="text-sm text-destructive">{ai.error}</p>
-          <Button type="button" variant="outline" size="sm" onClick={() => void ai.reload()}>
-            重试
-          </Button>
+          <p className="text-sm text-destructive">{error}</p>
+          <Button type="button" variant="outline" size="sm" onClick={load}>重试</Button>
         </div>
+      ) : !settings ? (
+        <LoadingState text="正在读取 AI 设置…" />
       ) : (
-        <div className="space-y-6">
-          <Card className="border-border/80">
-            <CardContent className="space-y-4 pt-5">
-              <div className="flex items-center justify-between gap-2">
+        <Card className="max-w-2xl border-border/80">
+          <CardContent className="space-y-5 pt-5">
+            <div className="flex items-start justify-between gap-3">
+              <div className="space-y-1">
                 <div className="flex items-center gap-2">
                   <Sparkles className="size-4 text-primary" />
-                  <h2 className="text-base font-semibold text-foreground">刷题自动补漏</h2>
+                  <h2 className="text-base font-semibold text-foreground">刷题流 AI</h2>
                 </div>
-                <Badge variant={ai.selectedModelConfigured ? 'secondary' : 'outline'}>
-                  {ai.selectedModelConfigured ? '已配置' : '未配置'}
-                </Badge>
+                <p className="text-sm text-muted-foreground">
+                  全应用只用这一个模型：刷题流的补漏 / 预习出题和做题时的「AI 问」。
+                </p>
               </div>
-
-              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                <div className="space-y-1.5">
-                  <Label htmlFor="quiz-ai-model">模型</Label>
-                  <select
-                    id="quiz-ai-model"
-                    value={ai.selectedModelKey}
-                    onChange={(event) => ai.setSelectedModelKey(event.target.value)}
-                    disabled={ai.availableModels.length === 0}
-                    className="flex h-9 w-full rounded-md border border-input bg-background px-3 text-sm disabled:opacity-50"
-                  >
-                    {ai.availableModels.length === 0 ? (
-                      <option value="">请先添加服务商和模型</option>
-                    ) : (
-                      ai.availableModels.map((model) => (
-                        <option key={model.key} value={model.key}>
-                          {model.display_name || model.api_model || model.key} · {model.provider_label}
-                        </option>
-                      ))
-                    )}
-                  </select>
-                </div>
-
-                <div className="space-y-1.5">
-                  <Label htmlFor="quiz-ai-effort">思考强度</Label>
-                  <select
-                    id="quiz-ai-effort"
-                    value={hideMediumEffort && ai.reasoningEffort === 'medium' ? 'high' : ai.reasoningEffort}
-                    onChange={(event) =>
-                      ai.setReasoningEffort(event.target.value as AiReasoningEffort)
-                    }
-                    disabled={!ai.selectedModel || !ai.selectedModel.supports_thinking || !ai.thinkingEnabled}
-                    className="flex h-9 w-full rounded-md border border-input bg-background px-3 text-sm disabled:opacity-50"
-                  >
-                    {effortOptions.map((option) => (
-                      <option key={option.value} value={option.value}>
-                        {option.label}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-              </div>
-
-              {ai.selectedModel?.supports_thinking ? (
-                <div className="flex items-center justify-between rounded-lg border border-border/60 px-3 py-2">
-                  <Label htmlFor="quiz-ai-thinking" className="cursor-pointer text-sm">
-                    开启思考
-                  </Label>
-                  <Switch
-                    id="quiz-ai-thinking"
-                    checked={ai.thinkingEnabled}
-                    onCheckedChange={ai.setThinkingEnabled}
-                  />
-                </div>
-              ) : null}
-
-              <div className="flex flex-wrap items-center gap-2 pt-1">
-                <Button
-                  type="button"
-                  size="sm"
-                  className="gap-1.5"
-                  disabled={!ai.selectedModelKey || !ai.isDirtyQuizConfig || Boolean(ai.savingKeys['quiz:save'])}
-                  onClick={() => void ai.handleSaveQuizConfig()}
-                >
-                  <Save className="size-3.5" />
-                  {ai.savingKeys['quiz:save'] ? '保存中…' : '保存配置'}
-                </Button>
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="outline"
-                  disabled={!ai.selectedModelKey || Boolean(ai.savingKeys['quiz:test'])}
-                  onClick={() => void ai.handleTestSelectedModel()}
-                >
-                  {ai.savingKeys['quiz:test'] ? '测试中…' : '测试连接'}
-                </Button>
-              </div>
-            </CardContent>
-          </Card>
-
-          <section className="space-y-3">
-            <div className="flex items-center justify-between gap-2">
-              <h2 className="text-base font-semibold text-foreground">服务商</h2>
-              {ai.visibleProviders.length > 0 ? (
-                <Button
-                  type="button"
-                  size="sm"
-                  className="gap-1.5"
-                  onClick={() => setCreateOpen(true)}
-                >
-                  <Plus className="size-3.5" />
-                  新增服务商
-                </Button>
-              ) : null}
+              <Badge variant={settings.configured ? 'secondary' : 'outline'} className="shrink-0 whitespace-nowrap">
+                {settings.configured ? '已配置' : '未配置'}
+              </Badge>
             </div>
 
-            {ai.visibleProviders.length === 0 ? (
-              <Card className="border-dashed border-border/80">
-                <CardContent className="flex flex-col items-center justify-center gap-3 py-10">
-                  <Button
-                    type="button"
-                    variant="outline"
-                    className="gap-1.5"
-                    onClick={() => setCreateOpen(true)}
-                  >
-                    <Plus className="size-4" />
-                    新增服务商
-                  </Button>
-                </CardContent>
-              </Card>
-            ) : (
-              <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-                {ai.visibleProviders.map((provider) => {
-                  const draft = ai.providerDrafts[provider.key] ?? {
-                    label: provider.label,
-                    protocol: provider.protocol ?? 'openai',
-                    baseUrl: provider.base_url,
-                    apiKeyInput: '',
-                  }
-                  return (
-                    <QuizAiProviderCard
-                      key={provider.key}
-                      provider={provider}
-                      draft={draft}
-                      models={ai.modelsByProvider[provider.key] ?? []}
-                      discovered={ai.discoveredModels[provider.key]}
-                      discoveryError={ai.discoveryErrors[provider.key]}
-                      savingKeys={ai.savingKeys}
-                      onDraftChange={(next) =>
-                        ai.setProviderDrafts((current) => ({ ...current, [provider.key]: next }))
-                      }
-                      onSave={() => void ai.handleSaveProvider(provider.key)}
-                      onClearKey={() => void ai.handleClearProviderKey(provider.key)}
-                      onDelete={() => void ai.handleDeleteProvider(provider.key)}
-                      onDiscover={() => void ai.handleDiscoverModels(provider.key)}
-                      onAddModel={(modelId, displayName) =>
-                        void ai.handleAddModel(provider.key, modelId, displayName)
-                      }
-                      onDeleteModel={(modelKey) => void ai.handleDeleteModel(modelKey)}
-                      onTest={() => void ai.handleTestProvider(provider.key)}
-                    />
-                  )
-                })}
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <div className="space-y-1.5 sm:col-span-2">
+                <Label htmlFor="ai-base-url">中转站地址</Label>
+                <Input
+                  id="ai-base-url"
+                  value={baseUrl}
+                  onChange={(event) => setBaseUrl(event.target.value)}
+                  placeholder="https://…/v1beta"
+                  autoComplete="off"
+                  spellCheck={false}
+                />
               </div>
-            )}
-          </section>
+              <div className="space-y-1.5">
+                <Label htmlFor="ai-model">模型名</Label>
+                <Input
+                  id="ai-model"
+                  value={model}
+                  onChange={(event) => setModel(event.target.value)}
+                  placeholder="gpt-6.1-sol"
+                  autoComplete="off"
+                  spellCheck={false}
+                />
+              </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="ai-protocol">接口格式</Label>
+                <select
+                  id="ai-protocol"
+                  value={protocol}
+                  onChange={(event) => setProtocol(event.target.value as AiSettings['protocol'])}
+                  className="flex h-9 w-full rounded-md border border-input bg-background px-3 text-sm"
+                >
+                  <option value="gemini">Gemini 格式（generateContent）</option>
+                  <option value="openai">OpenAI 格式（chat/completions）</option>
+                </select>
+              </div>
+              <div className="space-y-1.5 sm:col-span-2">
+                <Label htmlFor="ai-key">密钥</Label>
+                <Input
+                  id="ai-key"
+                  type="password"
+                  value={apiKey}
+                  onChange={(event) => setApiKey(event.target.value)}
+                  placeholder={settings.has_api_key
+                    ? `已保存${settings.api_key_hint ? `（末尾 ${settings.api_key_hint}）` : ''}，留空表示不修改`
+                    : '粘贴中转站密钥'}
+                  autoComplete="new-password"
+                  spellCheck={false}
+                />
+              </div>
+              <label className="flex items-center justify-between gap-3 rounded-lg border border-border/70 px-3 py-2.5 sm:col-span-2">
+                <span className="space-y-0.5">
+                  <span className="block text-sm font-medium text-foreground">深度思考</span>
+                  <span className="block text-xs text-muted-foreground">更准但更慢；模型不支持时自动忽略</span>
+                </span>
+                <Switch checked={thinking} onCheckedChange={setThinking} aria-label="深度思考" />
+              </label>
+            </div>
 
-          <CreateAiProviderDialog
-            open={createOpen}
-            onOpenChange={setCreateOpen}
-            saving={Boolean(ai.savingKeys['provider:create'])}
-            onSubmit={ai.handleCreateProvider}
-          />
-        </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <Button type="button" onClick={() => void save()} disabled={!dirty || saving}>
+                {saving ? <LoaderCircle className="size-4 animate-spin" /> : <Save className="size-4" />}
+                保存
+              </Button>
+              <Button type="button" variant="outline" onClick={() => void test()} disabled={testing || dirty || !settings.configured}>
+                {testing ? <LoaderCircle className="size-4 animate-spin" /> : null}
+                测试连接
+              </Button>
+              {dirty ? <span className="text-xs text-muted-foreground">先保存再测试</span> : null}
+            </div>
+
+            {testResult ? (
+              <div
+                role="status"
+                className={testResult.ok
+                  ? 'flex items-start gap-2 rounded-lg border border-success/40 bg-success/10 px-3 py-2 text-sm'
+                  : 'flex items-start gap-2 rounded-lg border border-destructive/40 bg-destructive/10 px-3 py-2 text-sm'}
+              >
+                {testResult.ok ? <CheckCircle2 className="mt-0.5 size-4 shrink-0 text-success" /> : <XCircle className="mt-0.5 size-4 shrink-0 text-destructive" />}
+                <span>
+                  {testResult.message}
+                  {testResult.ok && testResult.latency_ms != null ? ` · ${(testResult.latency_ms / 1000).toFixed(1)} 秒` : ''}
+                  {testResult.reply ? ` · 回复：${testResult.reply}` : ''}
+                </span>
+              </div>
+            ) : null}
+          </CardContent>
+        </Card>
       )}
     </ProfileLayout>
   )
