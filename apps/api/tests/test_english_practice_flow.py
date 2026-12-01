@@ -5,16 +5,13 @@ from datetime import date
 from pathlib import Path
 
 from memory_anki.modules.english.application.practice_flow_service import (
-    export_passage_ai_pack,
     get_passage_detail,
     get_practice_overview,
     get_review_pool,
-    import_passage_ai_response,
     import_practice_passages,
     rate_review_pool_item,
     reset_passage_for_second_run,
     save_passage_state,
-    update_remediation_round,
 )
 from memory_anki.modules.english.domain.practice_flow import (
     adapt_cloze_corpus_to_passages,
@@ -47,7 +44,7 @@ def test_cloze_corpus_adapter_builds_cloze_passage():
     assert len(passages[0]["questions"][0]["options"]) == 4
 
 
-def test_full_practice_blind_mark_ai_remediation_and_review_pool_flow(tmp_path: Path):
+def test_full_practice_blind_mark_and_review_pool_flow(tmp_path: Path):
     store_path = tmp_path / "english-practice" / "store.json"
     cloze_path = tmp_path / "english-cloze" / "corpus.json"
     cloze_path.parent.mkdir(parents=True, exist_ok=True)
@@ -99,103 +96,13 @@ def test_full_practice_blind_mark_ai_remediation_and_review_pool_flow(tmp_path: 
     assert saved["summary"]["wrongCount"] == 1
     assert saved["summary"]["status"] == "needs_remediation"
 
-    # 3. Export external AI prompt pack with evidence & marks.
-    pack = export_passage_ai_pack(
-        passage_id,
-        mode="both",
-        max_drills=4,
-        store_path=store_path,
-        cloze_corpus_path=cloze_path,
-    )
-    assert pack["wrongCount"] == 1
-    assert pack["markCount"] == 1
-    assert "curb" in pack["promptText"]
-    assert "熟词僻义" in pack["promptText"]
-
-    # 4. Import external AI response wrapped in markdown code fence.
-    ai_json = {
-        "schema": "english-remediation.v1",
-        "roundNumber": 1,
-        "explanations": {
-            "marks": [
-                {
-                    "markId": "m-curb",
-                    "contextMeaning": "遏制/限制（对应选项 limit，非全面禁止）",
-                    "structureSkeleton": "",
-                }
-            ],
-            "questions": [
-                {
-                    "questionId": "demo-r1-q1",
-                    "evidenceSentence": "forced some major retailers to curb free returns",
-                    "distractorTrap": "范围绝对化：curb 被偷换成 Ban all",
-                    "summary": "注意限定词与程度动词的同义替换。",
-                }
-            ],
-        },
-        "drills": [
-            {
-                "id": "r1-span",
-                "stage": "R1",
-                "type": "span_select",
-                "targetLayers": ["L2"],
-                "title": "点出主谓宾核心词",
-                "prompt": "点击句中主干关键词",
-                "payload": {
-                    "mode": "tokens",
-                    "text": "Rising costs forced retailers to curb returns.",
-                    "correctIndices": [1, 2, 3, 5, 6],
-                },
-                "explanation": "costs forced retailers to curb returns.",
-            },
-            {
-                "id": "r2-mcq",
-                "stage": "R2",
-                "type": "single_choice",
-                "targetLayers": ["L1", "L4"],
-                "title": "换话题排雷：航空行李费",
-                "prompt": "What have a handful of airlines begun to do?",
-                "passage": "Faced with tighter cabin space, a handful of airlines have moved to rein in free carry-on bags by adding small gate fees.",
-                "payload": {
-                    "options": [
-                        {"id": "A", "text": "Prohibit all passengers from bringing carry-on luggage."},
-                        {"id": "B", "text": "Restrict free carry-on bags through modest fees."},
-                    ],
-                    "answer": "B",
-                },
-                "explanation": "rein in = curb = restrict，A 项把少数限制偷换为全部禁止。",
-            },
-        ],
-    }
-    imported = import_passage_ai_response(
-        passage_id,
-        f"```json\n{json.dumps(ai_json, ensure_ascii=False)}\n```",
-        store_path=store_path,
-        cloze_corpus_path=cloze_path,
-    )
-    assert imported["imported"]["attachedMarkExplanations"] == 1
-    assert imported["imported"]["attachedQuestionExplanations"] == 1
-    assert imported["imported"]["drillCount"] == 2
-    round_id = imported["imported"]["roundId"]
-    assert round_id is not None
-
-    # 5. Complete R1 + R2 drills -> flips passage to mastered!
-    completed = update_remediation_round(
-        passage_id,
-        round_id,
-        results={"r1-span": True, "r2-mcq": True},
-        store_path=store_path,
-        cloze_corpus_path=cloze_path,
-    )
-    assert completed["summary"]["status"] == "mastered"
-
     # 6. Independent review pool captured both the marked word and wrong-question trap.
     pool = get_review_pool(only_due=False, store_path=store_path)
     assert pool["totalCount"] == 2
     rated = rate_review_pool_item(pool["items"][0]["id"], "good", store_path=store_path)
     assert rated["item"]["reps"] == 1
 
-    # 7. Reset for second run archives history and preserves AI question & text mark explanations.
+    # 7. Reset for second run archives history; marks start fresh (only AI-explained marks used to carry over).
     rerun = reset_passage_for_second_run(
         passage_id,
         store_path=store_path,
@@ -204,10 +111,7 @@ def test_full_practice_blind_mark_ai_remediation_and_review_pool_flow(tmp_path: 
     assert rerun["summary"]["status"] == "unstarted"
     assert rerun["summary"]["markCount"] == 0
     assert rerun["summary"]["historyCount"] == 1
-    assert rerun["attempt"]["questionMarks"]["demo-r1-q1"]["aiDistractorTrap"]
-    assert len(rerun["attempt"]["textMarks"]) == 1
-    assert rerun["attempt"]["textMarks"][0]["archivedFromPriorRun"] is True
-    assert rerun["attempt"]["textMarks"][0]["aiExplanation"]["contextMeaning"]
+    assert rerun["attempt"]["textMarks"] == []
 
 
 def test_import_custom_reading_passage_and_schedule(tmp_path: Path):

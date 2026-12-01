@@ -2,18 +2,7 @@ export type EnglishPassageKind = 'cloze' | 'reading'
 export type EnglishGradingMode = 'immediate' | 'submit_all'
 export type EnglishPassageStatus = 'unstarted' | 'in_progress' | 'needs_remediation' | 'mastered'
 export type EnglishTextMarkScope = 'word' | 'phrase' | 'sentence'
-export type EnglishAiPackMode = 'both' | 'explain_only' | 'drill_only'
-export type EnglishDrillStage = 'R1' | 'R2' | 'R3' | 'R4' | 'R5'
 export type EnglishErrorLayer = 'L1' | 'L2' | 'L3' | 'L4' | 'L5'
-
-export type EnglishDrillType =
-  | 'span_select'
-  | 'matching'
-  | 'categorization'
-  | 'ordering'
-  | 'statement_set'
-  | 'cloze_choice'
-  | 'single_choice'
 
 export const WORD_MARK_REASONS = ['不认识', '熟词僻义', '搭配不懂', '不知指代谁'] as const
 export const SENTENCE_MARK_REASONS = ['看不懂意思', '拆不开结构', '长难句绕晕', '逻辑没转过来'] as const
@@ -60,12 +49,6 @@ export interface EnglishPracticePassage {
   questions: EnglishPassageQuestion[]
 }
 
-export interface EnglishMarkAiExplanation {
-  markId?: string
-  contextMeaning?: string
-  structureSkeleton?: string
-}
-
 export interface EnglishTextMark {
   id: string
   scope: EnglishTextMarkScope
@@ -78,38 +61,12 @@ export interface EnglishTextMark {
   reasons: string[]
   note?: string
   archivedFromPriorRun?: boolean
-  aiExplanation?: EnglishMarkAiExplanation | null
 }
 
 export interface EnglishQuestionMark {
   reasons: string[]
   note?: string
   uncertain?: boolean
-  aiEvidenceSentence?: string
-  aiDistractorTrap?: string
-  aiSummary?: string
-}
-
-export interface EnglishRemediationDrill {
-  id: string
-  stage: EnglishDrillStage
-  type: EnglishDrillType
-  targetLayers: EnglishErrorLayer[]
-  title: string
-  prompt: string
-  passage?: string
-  payload: Record<string, unknown>
-  explanation?: string
-}
-
-export interface EnglishRemediationRound {
-  id: string
-  roundNumber: number
-  createdAt: string
-  drills: EnglishRemediationDrill[]
-  results: Record<string, boolean>
-  passed: boolean
-  skipped: boolean
 }
 
 export interface EnglishAttemptHistoryItem {
@@ -131,7 +88,6 @@ export interface EnglishPassageAttempt {
   elapsedMs: number
   textMarks: EnglishTextMark[]
   questionMarks: Record<string, EnglishQuestionMark>
-  remediationRounds: EnglishRemediationRound[]
   mastered: boolean
   attemptHistory: EnglishAttemptHistoryItem[]
   updatedAt: string | null
@@ -182,25 +138,6 @@ export interface EnglishPassageDetailResponse {
   summary: EnglishPassageSummary
 }
 
-export interface EnglishAiPackResponse {
-  schema: string
-  mode: EnglishAiPackMode
-  roundNumber: number
-  wrongCount: number
-  markCount: number
-  promptText: string
-  evidence: Record<string, unknown>
-}
-
-export interface EnglishAiImportResponse extends EnglishPassageDetailResponse {
-  imported: {
-    attachedMarkExplanations: number
-    attachedQuestionExplanations: number
-    drillCount: number
-    roundId: string | null
-  }
-}
-
 export interface EnglishReviewPoolItem {
   id: string
   sourceKey: string
@@ -213,7 +150,6 @@ export interface EnglishReviewPoolItem {
   reasons: string[]
   note?: string
   archivedFromPriorRun?: boolean
-  aiExplanation?: EnglishMarkAiExplanation | null
   dueDate: string
   intervalDays: number
   reps: number

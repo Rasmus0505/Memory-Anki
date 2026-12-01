@@ -1,11 +1,9 @@
 from __future__ import annotations
 
-import json
 import re
 import shutil
 import tempfile
 from pathlib import Path
-from typing import Literal
 from urllib.parse import quote
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, UploadFile
@@ -15,8 +13,6 @@ from sqlalchemy.orm import Session
 
 from memory_anki.core.concurrency_limits import concurrency_slot
 from memory_anki.infrastructure.db.deps import session_dep
-from memory_anki.infrastructure.llm import GeminiUpstreamError, OpenAICompatibleError
-from memory_anki.modules.english.application.ai_dependencies import EnglishAiDependencies
 from memory_anki.modules.english.application.cloze_corpus import load_cloze_corpus
 from memory_anki.modules.english.application.course_service import (
     check_sentence_input,
@@ -25,47 +21,31 @@ from memory_anki.modules.english.application.course_service import (
     get_course_media_file,
     get_course_progress,
     get_recent_unfinished_course_payload,
+    get_workspace_summary,
     repair_all_course_durations,
     serialize_course_summary,
     update_course_progress,
 )
-from memory_anki.modules.english.application.practice_ai_generation import (
-    generate_english_practice_ai,
-)
 from memory_anki.modules.english.application.practice_flow_service import (
-    export_passage_ai_pack,
     get_passage_detail,
     get_practice_overview,
     get_review_pool,
-    import_passage_ai_response,
     import_practice_passages,
     rate_review_pool_item,
     reset_passage_for_second_run,
     save_passage_state,
-    update_remediation_round,
 )
 from memory_anki.modules.english.application.subtitle_import import (
     MAX_SUBTITLE_BYTES,
+    MAX_UPLOAD_BYTES,
     SubtitleTrack,
     create_course_from_subtitles,
     decode_subtitle_bytes,
     parse_subtitle_text,
     safe_suffix,
 )
-from memory_anki.modules.english.application.task_service import (
-    MAX_UPLOAD_BYTES,
-    clear_current_task,
-    create_generation_task,
-    get_course_generation_log,
-    get_current_task_payload,
-    get_task_generation_log,
-    get_workspace_summary,
-    retry_current_task,
-    stream_task_events,
-)
 from memory_anki.modules.english.domain.errors import EnglishCourseError
 from memory_anki.modules.english.infrastructure import paths as english_paths
-from memory_anki.modules.settings.api import SettingsAiRuntimeProvider, SettingsPromptCatalog
 
 router = APIRouter(tags=["english"])
 
@@ -83,58 +63,6 @@ class EnglishSentenceCheckRequest(BaseModel):
 @router.get("/english")
 def api_get_english_workspace(session: Session = Depends(session_dep)):
     return get_workspace_summary(session)
-
-
-@router.get("/english/current-task")
-def api_get_english_current_task(session: Session = Depends(session_dep)):
-    return {"task": get_current_task_payload(session)}
-
-
-@router.get("/english/tasks/{task_id}/stream")
-def api_stream_english_task(task_id: str):
-    return StreamingResponse(
-        stream_task_events(task_id),
-        media_type="text/event-stream",
-        headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
-    )
-
-
-@router.get("/english/tasks/{task_id}/generation-log")
-def api_get_english_task_generation_log(task_id: str, session: Session = Depends(session_dep)):
-    try:
-        return get_task_generation_log(session, task_id)
-    except EnglishCourseError as exc:
-        raise HTTPException(status_code=404, detail=str(exc)) from exc
-
-
-@router.post("/english/upload")
-async def api_upload_english_video(
-    ai_options: str = Form(default=""),
-    video_file: UploadFile = File(...),
-    session: Session = Depends(session_dep),
-):
-    try:
-        with concurrency_slot("heavy_upload"):
-            file_bytes = await video_file.read()
-            request_ai = EnglishAiDependencies(
-                SettingsAiRuntimeProvider(session),
-                SettingsPromptCatalog(session),
-            )
-            task = create_generation_task(
-                session,
-                filename=str(video_file.filename or ""),
-                content_type=str(video_file.content_type or "video/mp4"),
-                file_bytes=file_bytes,
-                asr_ai_options=request_ai.runtime.normalize_options(
-                    json.loads(ai_options) if ai_options else None
-                ),
-                ai_dependencies=request_ai,
-            )
-        return {"task": task}
-    except EnglishCourseError as exc:
-        raise HTTPException(status_code=400, detail=str(exc)) from exc
-    finally:
-        await video_file.close()
 
 
 def _validate_uploaded_video(video_file: UploadFile) -> None:
@@ -259,23 +187,6 @@ async def api_import_english_course(
             shutil.rmtree(staging_dir, ignore_errors=True)
 
 
-@router.post("/english/current-task/retry")
-def api_retry_english_current_task(session: Session = Depends(session_dep)):
-    try:
-        return {"task": retry_current_task(session)}
-    except EnglishCourseError as exc:
-        raise HTTPException(status_code=400, detail=str(exc)) from exc
-
-
-@router.delete("/english/current-task")
-def api_clear_english_current_task(session: Session = Depends(session_dep)):
-    try:
-        clear_current_task(session)
-        return {"ok": True}
-    except EnglishCourseError as exc:
-        raise HTTPException(status_code=400, detail=str(exc)) from exc
-
-
 @router.get("/english/continue")
 def api_get_english_continue(session: Session = Depends(session_dep)):
     return {"course": get_recent_unfinished_course_payload(session)}
@@ -297,14 +208,6 @@ def api_repair_english_course_durations(session: Session = Depends(session_dep))
 def api_get_english_course(course_id: int, session: Session = Depends(session_dep)):
     try:
         return get_course_detail(session, course_id)
-    except EnglishCourseError as exc:
-        raise HTTPException(status_code=404, detail=str(exc)) from exc
-
-
-@router.get("/english/courses/{course_id}/generation-log")
-def api_get_english_course_generation_log(course_id: int, session: Session = Depends(session_dep)):
-    try:
-        return get_course_generation_log(session, course_id)
     except EnglishCourseError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
 
@@ -469,20 +372,8 @@ class EnglishPracticeStateRequest(BaseModel):
     questionMarks: dict[str, dict] | None = None
 
 
-class EnglishPracticeAiPackRequest(BaseModel):
-    mode: str = "both"
-    maxDrills: int = 4
-    onlyWrongOrMarked: bool = True
-
-
 class EnglishPracticeRawTextRequest(BaseModel):
     rawText: str
-
-
-class EnglishPracticeRemediationUpdateRequest(BaseModel):
-    results: dict[str, bool] | None = None
-    skipped: bool | None = None
-    markMastered: bool | None = None
 
 
 class EnglishPracticeReviewRateRequest(BaseModel):
@@ -515,89 +406,6 @@ def api_save_english_practice_state(passage_id: str, body: EnglishPracticeStateR
 def api_reset_english_practice_passage(passage_id: str):
     try:
         return reset_passage_for_second_run(passage_id)
-    except EnglishCourseError as exc:
-        raise HTTPException(status_code=404, detail=str(exc)) from exc
-
-
-@router.post("/english/practice/passages/{passage_id}/ai-pack")
-def api_export_english_practice_ai_pack(passage_id: str, body: EnglishPracticeAiPackRequest):
-    try:
-        return export_passage_ai_pack(
-            passage_id,
-            mode=body.mode,
-            max_drills=body.maxDrills,
-            only_wrong_or_marked=body.onlyWrongOrMarked,
-        )
-    except EnglishCourseError as exc:
-        raise HTTPException(status_code=404, detail=str(exc)) from exc
-
-
-@router.post("/english/practice/passages/{passage_id}/ai-import")
-def api_import_english_practice_ai_response(passage_id: str, body: EnglishPracticeRawTextRequest):
-    try:
-        return import_passage_ai_response(passage_id, body.rawText)
-    except EnglishCourseError as exc:
-        raise HTTPException(status_code=400, detail=str(exc)) from exc
-
-
-class EnglishPracticeAiGenerateRequest(BaseModel):
-    mode: Literal["both", "explain_only", "drill_only"] = "both"
-    maxDrills: int = Field(default=4, ge=1, le=8)
-    onlyWrongOrMarked: bool = True
-    ai_options: dict | None = None
-    reasoning_effort: Literal["low", "medium", "high"] | None = None
-    sourceRoundId: str | None = None
-    questionIds: list[str] | None = None
-
-
-@router.post("/english/practice/passages/{passage_id}/ai-generate")
-def api_generate_english_practice_ai(
-    passage_id: str,
-    body: EnglishPracticeAiGenerateRequest,
-    session: Session = Depends(session_dep),
-):
-    def _release_db() -> None:
-        session.rollback()
-        session.close()
-
-    try:
-        with concurrency_slot("ai_generation", rate_limited=True):
-            return generate_english_practice_ai(
-                SettingsAiRuntimeProvider(session),
-                passage_id=passage_id,
-                mode=body.mode,
-                max_drills=body.maxDrills,
-                only_wrong_or_marked=body.onlyWrongOrMarked,
-                ai_options=body.ai_options,
-                reasoning_effort=body.reasoning_effort,
-                source_round_id=body.sourceRoundId,
-                question_ids=body.questionIds,
-                release_db=_release_db,
-            )
-    except ValueError as exc:
-        raise HTTPException(status_code=400, detail=str(exc)) from exc
-    except EnglishCourseError as exc:
-        raise HTTPException(status_code=400, detail=str(exc)) from exc
-    except GeminiUpstreamError as exc:
-        raise HTTPException(status_code=502, detail=str(exc)) from exc
-    except OpenAICompatibleError as exc:
-        raise HTTPException(status_code=502, detail="AI 生成失败，请检查模型配置后重试。") from exc
-
-
-@router.put("/english/practice/passages/{passage_id}/remediation/{round_id}")
-def api_update_english_practice_remediation(
-    passage_id: str,
-    round_id: str,
-    body: EnglishPracticeRemediationUpdateRequest,
-):
-    try:
-        return update_remediation_round(
-            passage_id,
-            round_id,
-            results=body.results,
-            skipped=body.skipped,
-            mark_mastered=body.markMastered,
-        )
     except EnglishCourseError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
 

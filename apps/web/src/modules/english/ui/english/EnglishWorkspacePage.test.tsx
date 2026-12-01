@@ -43,7 +43,6 @@ function buildCourse(overrides: Partial<EnglishCourseSummary> = {}): EnglishCour
 
 function buildWorkspace(overrides: Partial<EnglishWorkspaceResponse> = {}): EnglishWorkspaceResponse {
   return {
-    currentTask: null,
     continueCourse: buildCourse(),
     recentCourses: [
       buildCourse(),

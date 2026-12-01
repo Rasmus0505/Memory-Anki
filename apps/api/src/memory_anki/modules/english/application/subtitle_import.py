@@ -27,6 +27,7 @@ from memory_anki.modules.english.infrastructure.media import probe_media_duratio
 from memory_anki.modules.english.infrastructure.paths import course_dir
 
 MAX_SUBTITLE_BYTES = 8 * 1024 * 1024
+MAX_UPLOAD_BYTES = 1024 * 1024 * 1024
 MAX_CUES = 6000
 MAX_MERGED_WORDS = 64
 MAX_MERGED_DURATION_MS = 22_000

@@ -207,17 +207,7 @@ export default function EnglishPracticeReviewView() {
               </Button>
             ) : (
               <div className="flex flex-col gap-3">
-                <div className="rounded-xl border border-ai-border/60 bg-ai-surface p-3.5 text-sm">
-                  {current.aiExplanation?.contextMeaning ? (
-                    <div className="font-medium text-ai-accent">
-                      {current.aiExplanation.contextMeaning}
-                    </div>
-                  ) : null}
-                  {current.aiExplanation?.structureSkeleton ? (
-                    <div className="mt-1 leading-relaxed text-foreground">
-                      {current.aiExplanation.structureSkeleton}
-                    </div>
-                  ) : null}
+                <div className="rounded-xl border border-border/70 bg-muted/40 p-3.5 text-sm">
                   {current.itemType === 'trap' ? (
                     <div className="font-medium text-foreground">{current.text}</div>
                   ) : null}

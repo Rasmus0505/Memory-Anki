@@ -1,11 +1,8 @@
 import type { ClozeCorpus } from '@/modules/english/domain/english-cloze/clozeReading'
 import { API_BASE, request, uploadWithFormData } from '@/shared/api/http'
-import { logAppError } from '@/shared/logs/model/appLogs'
 import type {
   EnglishCourseDetail,
   EnglishCourseImportResponse,
-  EnglishGenerationLogEvent,
-  EnglishGenerationLogResponse,
   EnglishCourseProgress,
   EnglishPatternCollectRequest,
   EnglishPatternCollectResponse,
@@ -23,111 +20,6 @@ import type {
 
 export function getEnglishWorkspaceApi() {
   return request<EnglishWorkspaceResponse>('/english')
-}
-
-export function getEnglishCurrentTaskApi() {
-  return request<{ task: EnglishWorkspaceResponse['currentTask'] }>('/english/current-task')
-}
-
-export function getEnglishTaskGenerationLogApi(taskId: string) {
-  return request<EnglishGenerationLogResponse>(`/english/tasks/${taskId}/generation-log`)
-}
-
-export function getEnglishCourseGenerationLogApi(courseId: number) {
-  return request<EnglishGenerationLogResponse>(`/english/courses/${courseId}/generation-log`)
-}
-
-interface EnglishTaskStreamHandlers {
-  onStatus?: (payload: { task: NonNullable<EnglishWorkspaceResponse['currentTask']> }) => void
-  onLog?: (payload: { event: EnglishGenerationLogEvent }) => void
-  onDone?: (payload: { task: NonNullable<EnglishWorkspaceResponse['currentTask']> }) => void
-  onError?: (payload: { task?: NonNullable<EnglishWorkspaceResponse['currentTask']>; error: string }) => void
-}
-
-function parseEnglishTaskStreamPayload(raw: string) {
-  try {
-    return JSON.parse(raw) as Record<string, unknown>
-  } catch (error) {
-    logAppError({
-      feature: '英语任务流',
-      stage: 'json_parse_error',
-      error,
-      responseSummary: raw.slice(0, 1200),
-    })
-    return null
-  }
-}
-
-export function subscribeEnglishTaskStream(taskId: string, handlers: EnglishTaskStreamHandlers) {
-  if (typeof EventSource === 'undefined') {
-    handlers.onError?.({ error: '当前浏览器不支持实时任务流。' })
-    return () => {}
-  }
-  const streamUrl = `${API_BASE}/english/tasks/${taskId}/stream`
-  const eventSource = new EventSource(streamUrl)
-  let closed = false
-
-  const bind = (name: 'status' | 'log' | 'done' | 'error', handler: (payload: Record<string, unknown>) => void) => {
-    eventSource.addEventListener(name, (event) => {
-      if (!(event instanceof MessageEvent)) return
-      const payload = parseEnglishTaskStreamPayload(event.data)
-      if (!payload) return
-      handler(payload)
-    })
-  }
-
-  bind('status', (payload) => {
-    handlers.onStatus?.(payload as { task: NonNullable<EnglishWorkspaceResponse['currentTask']> })
-  })
-  bind('log', (payload) => {
-    handlers.onLog?.(payload as { event: EnglishGenerationLogEvent })
-  })
-  bind('done', (payload) => {
-    handlers.onDone?.(payload as { task: NonNullable<EnglishWorkspaceResponse['currentTask']> })
-    if (!closed) {
-      closed = true
-      eventSource.close()
-    }
-  })
-  bind('error', (payload) => {
-    handlers.onError?.(payload as { task?: NonNullable<EnglishWorkspaceResponse['currentTask']>; error: string })
-    if (!closed) {
-      closed = true
-      eventSource.close()
-    }
-  })
-
-  eventSource.onerror = () => {
-    if (closed) return
-    handlers.onError?.({ error: '英语任务实时连接已断开。' })
-    closed = true
-    eventSource.close()
-  }
-
-  return () => {
-    if (closed) return
-    closed = true
-    eventSource.close()
-  }
-}
-
-export async function uploadEnglishVideoApi(
-  file: File,
-  aiOptions?: import('@/shared/api/contracts').AiRuntimeOptions,
-) {
-  const formData = new FormData()
-  formData.append('video_file', file)
-  if (aiOptions) {
-    formData.append('ai_options', JSON.stringify(aiOptions))
-  }
-  return uploadWithFormData<{ task: NonNullable<EnglishWorkspaceResponse['currentTask']> }>(
-    '/english/upload',
-    formData,
-    {
-      resourceKey: `english:upload:${file.name || 'video'}`,
-      description: '上传英语视频',
-    },
-  )
 }
 
 export async function importEnglishCourseApi(payload: {
@@ -148,31 +40,6 @@ export async function importEnglishCourseApi(payload: {
   return uploadWithFormData<EnglishCourseImportResponse>('/english/import', formData, {
     resourceKey: `english:import:${payload.videoFile.name || 'video'}:${payload.englishSubtitle.name || 'subtitle'}`,
     description: '导入英语课程',
-  })
-}
-
-export function retryEnglishCurrentTaskApi() {
-  return request<{ task: NonNullable<EnglishWorkspaceResponse['currentTask']> }>(
-    '/english/current-task/retry',
-    {
-      method: 'POST',
-      persistence: {
-        resourceKey: 'english:current-task:retry',
-        description: '重试英语任务',
-        replayMode: 'manual',
-      },
-    },
-  )
-}
-
-export function clearEnglishCurrentTaskApi() {
-  return request<{ ok: boolean }>('/english/current-task', {
-    method: 'DELETE',
-    persistence: {
-      resourceKey: 'english:current-task:clear',
-      description: '清除英语任务',
-      replayMode: 'manual',
-    },
   })
 }
 

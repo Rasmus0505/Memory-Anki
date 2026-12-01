@@ -1,5 +1,5 @@
-import type { RefObject } from 'react'
-import { CheckCircle2, Clock, HelpCircle, Sparkles } from 'lucide-react'
+import { useEffect, useRef, type RefObject } from 'react'
+import { CheckCircle2, Clock, HelpCircle } from 'lucide-react'
 import { Button } from '@/shared/components/ui/button'
 import { cn } from '@/shared/lib/utils'
 import {
@@ -20,7 +20,6 @@ interface EnglishQuestionPaneProps {
   onSelectOption: (optionId: string) => void
   onUpdateQuestionMark: (updater: (cur: EnglishQuestionMark) => EnglishQuestionMark) => void
   onSubmitAll: () => void
-  onOpenAiPanel: () => void
 }
 
 export function EnglishQuestionPane({
@@ -33,7 +32,6 @@ export function EnglishQuestionPane({
   onSelectOption,
   onUpdateQuestionMark,
   onSubmitAll,
-  onOpenAiPanel,
 }: EnglishQuestionPaneProps) {
   const currentQuestion = questions[activeIndex] ?? null
   const answeredCount = questions.filter((q) => Boolean(attempt.answers[q.id])).length
@@ -48,10 +46,36 @@ export function EnglishQuestionPane({
     ? attempt.questionMarks[currentQuestion.id] || { reasons: [], note: '', uncertain: false }
     : { reasons: [], note: '', uncertain: false }
 
+  const stripRef = useRef<HTMLDivElement | null>(null)
+  // 题号条跟着当前题走（完形自动跳下一空、点文中空格都会换题）。
+  const stripSettled = useRef(false)
+  useEffect(() => {
+    // 刚打开时等版面排好再瞬间定位；之后换题才用平滑滚动。
+    const timer = window.setTimeout(() => {
+      const strip = stripRef.current
+      const cell = strip?.children[activeIndex] as HTMLElement | undefined
+      if (!strip || !cell || typeof strip.scrollTo !== 'function') return
+      const offset = cell.getBoundingClientRect().left - strip.getBoundingClientRect().left
+      strip.scrollTo({
+        left: Math.max(0, strip.scrollLeft + offset - strip.clientWidth / 2 + cell.offsetWidth / 2),
+        behavior: stripSettled.current ? 'smooth' : 'auto',
+      })
+      stripSettled.current = true
+    }, stripSettled.current ? 0 : 80)
+    return () => window.clearTimeout(timer)
+  }, [activeIndex])
+
+  // 交卷前跳下一道没做的题；交卷后跳下一道错题。到末尾从头找。
+  const needsVisit = (q: EnglishPassageQuestion) => attempt.graded
+    ? (attempt.answers[q.id] || '').toUpperCase() !== q.answer.toUpperCase()
+    : !attempt.answers[q.id]
+  const order = questions.map((_, offset) => (activeIndex + 1 + offset) % questions.length)
+  const jumpIndex = order.find((index) => index !== activeIndex && needsVisit(questions[index]))
+
   return (
     <section className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-background">
       {/* Question number strip */}
-      <div className="flex shrink-0 items-center gap-1 overflow-x-auto border-b border-border/60 px-3 py-2">
+      <div ref={stripRef} className="flex shrink-0 items-center gap-1 overflow-x-auto border-b border-border/60 px-3 py-2">
         {questions.map((q, idx) => {
           const ans = attempt.answers[q.id]
           const revealed = revealedQuestionIds.has(q.id)
@@ -63,7 +87,7 @@ export function EnglishQuestionPane({
               type="button"
               onClick={() => onSelectIndex(idx)}
               className={cn(
-                'relative min-h-8 min-w-8 shrink-0 rounded-lg border px-2 text-xs font-medium tabular-nums transition-colors',
+                'relative min-h-9 min-w-9 shrink-0 rounded-lg border px-2 text-xs font-medium tabular-nums transition-colors lg:min-h-8 lg:min-w-8',
                 idx === activeIndex
                   ? 'border-primary bg-primary text-primary-foreground'
                   : revealed && ans
@@ -109,12 +133,6 @@ export function EnglishQuestionPane({
               </span>
               {attempt.textMarks.length > 0 ? <span>· 标黄 {attempt.textMarks.length} 处</span> : null}
             </div>
-            {(wrongCount > 0 || attempt.textMarks.length > 0) && !attempt.mastered ? (
-              <Button size="sm" onClick={onOpenAiPanel} className="h-7 gap-1 px-2.5 text-xs">
-                <Sparkles className="size-3.5" />
-                复制求 AI 解析与补漏
-              </Button>
-            ) : null}
           </div>
         ) : null}
 
@@ -176,26 +194,6 @@ export function EnglishQuestionPane({
 
             {currentRevealed ? (
               <div className="flex flex-col gap-2.5 rounded-xl border border-border/80 bg-card p-3.5">
-                {currentQMark.aiDistractorTrap ||
-                currentQMark.aiSummary ||
-                currentQMark.aiEvidenceSentence ? (
-                  <div className="rounded-lg border border-ai-border/60 bg-ai-surface p-2.5 text-xs">
-                    {currentQMark.aiDistractorTrap ? (
-                      <div className="font-semibold text-destructive">
-                        {currentQMark.aiDistractorTrap}
-                      </div>
-                    ) : null}
-                    {currentQMark.aiEvidenceSentence ? (
-                      <div className="mt-1 text-foreground/90">
-                        证据句：{currentQMark.aiEvidenceSentence}
-                      </div>
-                    ) : null}
-                    {currentQMark.aiSummary ? (
-                      <div className="mt-1 text-ai-accent">{currentQMark.aiSummary}</div>
-                    ) : null}
-                  </div>
-                ) : null}
-
                 {currentQuestion.explanation ? (
                   <p className="text-xs leading-relaxed text-foreground/90">
                     {currentQuestion.explanation}
@@ -250,7 +248,7 @@ export function EnglishQuestionPane({
       </div>
 
       {/* Bottom action footer */}
-      <div className="flex shrink-0 items-center justify-between gap-2 border-t border-border/70 bg-card px-3.5 py-2.5">
+      <div className="flex shrink-0 items-center justify-between gap-2 border-t border-border/70 bg-card px-3 pb-[max(var(--safe-bottom),0.625rem)] pt-2.5">
         <div className="flex items-center gap-1.5">
           <Button
             size="sm"
@@ -268,6 +266,15 @@ export function EnglishQuestionPane({
           >
             下一题
           </Button>
+          <Button
+            size="sm"
+            variant="ghost"
+            disabled={jumpIndex === undefined}
+            onClick={() => jumpIndex !== undefined && onSelectIndex(jumpIndex)}
+            className="px-2 text-primary-strong"
+          >
+            {attempt.graded ? '下个错题' : '跳到未做'}
+          </Button>
         </div>
 
         {!attempt.graded ? (
@@ -279,12 +286,7 @@ export function EnglishQuestionPane({
           >
             交卷批改（{answeredCount}/{questions.length}）
           </Button>
-        ) : (
-          <Button size="sm" onClick={onOpenAiPanel} className="gap-1">
-            <Sparkles className="size-3.5" />
-            AI 解析与补漏
-          </Button>
-        )}
+        ) : null}
       </div>
     </section>
   )

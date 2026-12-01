@@ -1,9 +1,5 @@
 import { request } from '@/shared/api/http'
-import type { AiRuntimeOptions } from '@/shared/api/contracts'
 import type {
-  EnglishAiImportResponse,
-  EnglishAiPackMode,
-  EnglishAiPackResponse,
   EnglishGradingMode,
   EnglishPassageDetailResponse,
   EnglishPracticeOverviewResponse,
@@ -48,74 +44,6 @@ export function resetEnglishPracticePassageApi(passageId: string) {
     `/english/practice/passages/${encodeURIComponent(passageId)}/reset`,
     {
       method: 'POST',
-    },
-  )
-}
-
-export function exportEnglishPracticeAiPackApi(
-  passageId: string,
-  payload: {
-    mode?: EnglishAiPackMode
-    maxDrills?: number
-    onlyWrongOrMarked?: boolean
-  },
-) {
-  return request<EnglishAiPackResponse>(
-    `/english/practice/passages/${encodeURIComponent(passageId)}/ai-pack`,
-    {
-      method: 'POST',
-      body: JSON.stringify(payload),
-    },
-  )
-}
-
-export function importEnglishPracticeAiResponseApi(passageId: string, rawText: string) {
-  return request<EnglishAiImportResponse>(
-    `/english/practice/passages/${encodeURIComponent(passageId)}/ai-import`,
-    {
-      method: 'POST',
-      body: JSON.stringify({ rawText }),
-    },
-  )
-}
-
-export function generateEnglishPracticeAiApi(
-  passageId: string,
-  payload: {
-    mode?: EnglishAiPackMode
-    maxDrills?: number
-    onlyWrongOrMarked?: boolean
-    ai_options?: AiRuntimeOptions
-    reasoning_effort?: 'low' | 'medium' | 'high'
-    sourceRoundId?: string
-    questionIds?: string[]
-  },
-) {
-  return request<EnglishAiImportResponse>(
-    `/english/practice/passages/${encodeURIComponent(passageId)}/ai-generate`,
-    {
-      method: 'POST',
-      body: JSON.stringify(payload),
-      persistence: false,
-      timeoutMs: 200_000,
-    },
-  )
-}
-
-export function updateEnglishRemediationRoundApi(
-  passageId: string,
-  roundId: string,
-  payload: {
-    results?: Record<string, boolean>
-    skipped?: boolean
-    markMastered?: boolean
-  },
-) {
-  return request<EnglishPassageDetailResponse>(
-    `/english/practice/passages/${encodeURIComponent(passageId)}/remediation/${encodeURIComponent(roundId)}`,
-    {
-      method: 'PUT',
-      body: JSON.stringify(payload),
     },
   )
 }

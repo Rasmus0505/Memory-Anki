@@ -7,11 +7,9 @@ import {
 } from '../../domain/english-practice/textTokenizer'
 import type {
   EnglishPracticePassage,
-  EnglishRemediationRound,
   EnglishTextMark,
 } from '../../domain/english-practice/types'
 import { InteractivePassageArticle } from './InteractivePassageArticle'
-import { EnglishRemediationStage } from './EnglishRemediationStage'
 
 describe('english practice tokenizer', () => {
   it('parses sentences, words, and cloze blanks with stable indices', () => {
@@ -105,53 +103,5 @@ describe('InteractivePassageArticle zero-drag blind mark', () => {
     expect(marks[0].reasons).toContain('熟词僻义')
     // Blind-mark mode: dictionary button stays hidden before grading!
     expect(screen.queryByRole('button', { name: '查词释义' })).toBeNull()
-  })
-})
-
-describe('EnglishRemediationStage span_select drill', () => {
-  it('resolves span_select drill when exact main-clause tokens are tapped', () => {
-    const onRecordResult = vi.fn()
-    const round: EnglishRemediationRound = {
-      id: 'round-1',
-      roundNumber: 1,
-      createdAt: '2026-11-30T00:00:00Z',
-      results: {},
-      passed: false,
-      skipped: false,
-      drills: [
-        {
-          id: 'd1',
-          stage: 'R1',
-          type: 'span_select',
-          targetLayers: ['L2'],
-          title: '点出主谓宾核心',
-          prompt: '点选主干词',
-          payload: {
-            mode: 'tokens',
-            text: 'Costs forced retailers.',
-            correctIndices: [0, 1, 2],
-          },
-          explanation: 'Costs forced retailers.',
-        },
-      ],
-    }
-
-    render(
-      <EnglishRemediationStage
-        round={round}
-        onRecordResult={onRecordResult}
-        onRequestNextRound={vi.fn()}
-        onSkipRound={vi.fn()}
-        onMarkMastered={vi.fn()}
-        onBackToPassage={vi.fn()}
-      />,
-    )
-
-    fireEvent.click(screen.getByTestId('span-token-0'))
-    fireEvent.click(screen.getByTestId('span-token-1'))
-    fireEvent.click(screen.getByTestId('span-token-2'))
-    fireEvent.click(screen.getByRole('button', { name: /确认点选/ }))
-
-    expect(onRecordResult).toHaveBeenCalledWith('d1', true)
   })
 })

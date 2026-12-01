@@ -19,15 +19,21 @@ from memory_anki.infrastructure.db._tables.english import (
 from memory_anki.infrastructure.db._tables.misc import StudySession
 from memory_anki.modules.english.domain.errors import EnglishCourseError
 from memory_anki.modules.english.domain.text import check_sentence_tokens
-from memory_anki.modules.english.infrastructure.generation_log_store import (
-    move_generation_log_to_course,
-)
 from memory_anki.modules.english.infrastructure.media import probe_media_duration_seconds
-from memory_anki.modules.english.infrastructure.paths import course_dir
 
 logger = logging.getLogger(__name__)
 
 MAX_REASONABLE_MEDIA_DURATION_SECONDS = 60 * 60 * 24 * 30
+
+
+def get_workspace_summary(session: Session) -> dict[str, Any]:
+    from memory_anki.modules.english.application.study_stats import get_english_study_stats
+
+    return {
+        "continueCourse": get_recent_unfinished_course_payload(session),
+        "recentCourses": list_recent_courses(session),
+        "stats": get_english_study_stats(session),
+    }
 
 
 def list_recent_courses(session: Session, limit: int = 12) -> list[dict[str, Any]]:
@@ -175,73 +181,6 @@ def get_course_media_file(session: Session, course_id: int) -> dict[str, Any]:
         "media_type": course.media_mime_type or "video/mp4",
         "filename": course.original_filename or media_path.name,
     }
-
-
-def finalize_course_from_task(
-    session: Session,
-    *,
-    task_id: str,
-    task: Any,
-    source_path: Path,
-    source_mime_type: str,
-    file_size: int,
-    duration_seconds: int,
-    sentences: list[dict[str, Any]],
-) -> EnglishCourse | None:
-    if task is None:
-        return None
-    title = derive_course_title(task.source_filename)
-    course = EnglishCourse(
-        title=title,
-        original_filename=task.source_filename or source_path.name,
-        media_filename="",
-        media_relative_path="",
-        media_mime_type=source_mime_type or guess_media_type(task.source_filename),
-        file_size=max(0, int(file_size)),
-        duration_seconds=max(0, int(duration_seconds)),
-        sentence_count=len(sentences),
-    )
-    session.add(course)
-    session.flush()
-
-    target_course_dir = course_dir(course.id)
-    target_course_dir.mkdir(parents=True, exist_ok=True)
-    media_filename = f"source{source_path.suffix or '.mp4'}"
-    target_media_path = target_course_dir / media_filename
-    shutil.move(str(source_path), str(target_media_path))
-    course.media_filename = media_filename
-    course.media_relative_path = f"{target_course_dir.name}/{media_filename}"
-
-    for index, sentence in enumerate(sentences):
-        course.sentences.append(
-            EnglishSentence(
-                sentence_index=index,
-                text_en=str(sentence.get("text_en") or ""),
-                text_zh=str(sentence.get("text_zh") or ""),
-                start_ms=max(0, int(sentence.get("start_ms") or 0)),
-                end_ms=max(0, int(sentence.get("end_ms") or 0)),
-                tokens_json=json.dumps(sentence.get("tokens") or [], ensure_ascii=False),
-                vocabulary_json="[]",
-            )
-        )
-    progress = EnglishCourseProgress(
-        course=course,
-        current_sentence_index=0,
-        completed_sentence_indexes_json="[]",
-        is_completed=False,
-    )
-    session.add(progress)
-    task.course_id = course.id
-    task.status = "completed"
-    task.stage = "completed"
-    task.progress_percent = 100
-    task.message = "课程已生成"
-    task.error_message = ""
-    task.completed_at = utc_now_naive()
-    task.updated_at = utc_now_naive()
-    session.commit()
-    move_generation_log_to_course(task_id=task_id, course_id=course.id)
-    return course
 
 
 def serialize_course_summary(course: EnglishCourse) -> dict[str, Any]:

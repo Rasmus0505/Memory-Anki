@@ -45,6 +45,7 @@ export function InteractivePassageArticle({
   const [speakingKey, setSpeakingKey] = useState<string | null>(null)
   const paragraphRefs = useRef<Array<HTMLDivElement | null>>([])
   const markIdSeqRef = useRef(0)
+  const bodyRef = useRef<HTMLDivElement | null>(null)
 
   const activeQuestion = passage.questions[activeQuestionIndex] ?? null
   const activeParagraphIndex = activeQuestion?.paragraphIndex ?? 0
@@ -62,12 +63,27 @@ export function InteractivePassageArticle({
     return map
   }, [passage.questions])
 
+  // 换题时只滚文章自己：完形定位到当前空格，阅读定位到对应段落；已经看得见就不动。
+  const articleSettled = useRef(false)
   useEffect(() => {
-    const el = paragraphRefs.current[activeParagraphIndex]
-    if (el && typeof el.scrollIntoView === 'function') {
-      el.scrollIntoView({ behavior: 'smooth', block: 'nearest' })
-    }
-  }, [activeParagraphIndex, activeQuestionIndex])
+    const timer = window.setTimeout(() => {
+      const body = bodyRef.current
+      if (!body || typeof body.scrollTo !== 'function') return
+      const behavior: ScrollBehavior = articleSettled.current ? 'smooth' : 'auto'
+      articleSettled.current = true
+      const blank = activeQuestion
+      ? body.querySelector<HTMLElement>(`[data-testid="practice-cloze-blank-${activeQuestion.number}"]`)
+      : null
+      const target = blank ?? paragraphRefs.current[activeParagraphIndex]
+      if (!target) return
+      const view = body.getBoundingClientRect()
+      const box = target.getBoundingClientRect()
+      if (box.top >= view.top && box.bottom <= view.bottom) return
+      const room = Math.max(0, view.height - box.height)
+      body.scrollTo({ top: body.scrollTop + box.top - view.top - Math.min(room / 2, 96), behavior })
+    }, articleSettled.current ? 0 : 80)
+    return () => window.clearTimeout(timer)
+  }, [activeParagraphIndex, activeQuestion])
 
   useEffect(() => {
     return () => stopEnglishSpeech()
@@ -251,7 +267,8 @@ export function InteractivePassageArticle({
 
       {/* Scrollable full passage body */}
       <div
-        className="flex-1 overflow-y-auto px-4 py-4 sm:px-6"
+        ref={bodyRef}
+        className="min-h-0 flex-1 overflow-y-auto px-4 py-4 sm:px-6"
         onClick={() => {
           setActiveMarkId(null)
           setPhraseStart(null)
@@ -389,12 +406,12 @@ export function InteractivePassageArticle({
       {/* Zero-drag floating capsule bar for active blind mark */}
       {activeMark ? (
         <div
-          className="border-t border-warning/40 bg-popover px-3.5 py-3 shadow-soft"
+          className="shrink-0 border-t border-warning/40 bg-popover px-3.5 py-2 shadow-soft lg:py-3"
           data-testid="english-mark-popover"
           onClick={(e) => e.stopPropagation()}
         >
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex min-w-0 items-center gap-2">
+          <div className="flex items-center justify-between gap-2 lg:flex-wrap">
+            <div className="flex min-w-0 items-center gap-2 overflow-x-auto [scrollbar-width:none] [&>button]:shrink-0 [&>button]:whitespace-nowrap">
               <span className="truncate text-sm font-semibold text-warning-strong">
                 {activeMark.text}
               </span>
@@ -441,7 +458,7 @@ export function InteractivePassageArticle({
               ) : null}
             </div>
 
-            <div className="flex items-center gap-1">
+            <div className="flex shrink-0 items-center gap-1">
               <button
                 type="button"
                 onClick={removeActiveMark}
@@ -462,7 +479,7 @@ export function InteractivePassageArticle({
           </div>
 
           {/* Multi-select reason chips */}
-          <div className="mt-2.5 flex flex-wrap gap-1.5">
+          <div className="mt-2 flex gap-1.5 overflow-x-auto [scrollbar-width:none] lg:flex-wrap [&>button]:shrink-0 [&>button]:whitespace-nowrap">
             {reasonChoices.map((reason) => {
               const selected = activeMark.reasons.includes(reason)
               return (
@@ -491,23 +508,6 @@ export function InteractivePassageArticle({
             placeholder="一句话备注（可选）"
             className="mt-2 h-9 w-full rounded-lg border border-border bg-background px-2.5 text-sm text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           />
-
-          {/* Attached surgical AI explanation (unlocked after import) */}
-          {activeMark.aiExplanation &&
-          (activeMark.aiExplanation.contextMeaning || activeMark.aiExplanation.structureSkeleton) ? (
-            <div className="mt-2.5 rounded-xl border border-ai-border/60 bg-ai-surface p-2.5 text-xs text-foreground">
-              {activeMark.aiExplanation.contextMeaning ? (
-                <div className="font-medium text-ai-accent">
-                  {activeMark.aiExplanation.contextMeaning}
-                </div>
-              ) : null}
-              {activeMark.aiExplanation.structureSkeleton ? (
-                <div className="mt-1 leading-relaxed text-foreground/90">
-                  {activeMark.aiExplanation.structureSkeleton}
-                </div>
-              ) : null}
-            </div>
-          ) : null}
         </div>
       ) : null}
     </div>
