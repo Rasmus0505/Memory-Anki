@@ -1,7 +1,15 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { ArrowLeft, ArrowRight, LoaderCircle, Sparkles } from 'lucide-react'
-import { QuizQuestionAnswerSurface } from '@/modules/quiz/public'
-import type { QuizFlowSession } from '@/modules/quiz-flow/public'
+import {
+  getQuizChoiceShortcutOptionCount,
+  isQuizChoiceAttemptClosed,
+  isQuizChoiceShortcutActive,
+  QuizQuestionAnswerSurface,
+  useQuizAnswerMode,
+  useQuizAnsweringShortcuts,
+} from '@/modules/quiz/public'
+import { NumberStrip, type QuizFlowSession } from '@/modules/quiz-flow/public'
 import { useSavedQuizAiConfig } from '@/modules/settings/public'
 import type { PalaceQuizQuestion } from '@/shared/api/contracts'
 import { toast } from '@/shared/feedback/toast'
@@ -22,15 +30,23 @@ export function PreviewStage({
   controller,
   session,
   onEnterMain,
+  shortcutsDisabled = false,
+  fontScalePercent = 100,
 }: {
   controller: RemediationController
   session: QuizFlowSession
   onEnterMain: () => void
+  shortcutsDisabled?: boolean
+  fontScalePercent?: number
 }) {
   const { doc, jobs } = controller
   const ai = useSavedQuizAiConfig(true)
   const [cursor, setCursor] = useState(0)
+  // 做题时铺满窗口；点「预习列表」退回总览（再点「继续做预习题」回到原来的题）。
+  const [overview, setOverview] = useState(false)
+  const [keyboardOption, setKeyboardOption] = useState(0)
   const interactionRef = useRef<HTMLDivElement | null>(null)
+  const answerMode = useQuizAnswerMode()
   const importing = useRef(new Set<string>())
   const unitsWithQuestions = session.map.units.filter((unit) => unit.question_ids.length)
   const [selected, setSelected] = useState<Set<string>>(() => new Set(unitsWithQuestions.filter((u) => u.answered === 0).slice(0, 6).map((u) => u.unit_id)))
@@ -41,7 +57,61 @@ export function PreviewStage({
   const answered = items.filter((item) => doc.preview.states[item.question.id]?.resolved)
   const wrong = answered.filter((item) => doc.preview.states[item.question.id]?.correct === false)
   const done = items.length > 0 && answered.length === items.length
-  const current = items[Math.min(cursor, Math.max(0, items.length - 1))]
+  const safeCursor = items.length ? Math.max(0, Math.min(cursor, items.length - 1)) : 0
+  const current = items[safeCursor]
+  const showingSummary = done && cursor >= items.length
+
+  // 重新进预习时直接停在第一道没做的题上。
+  const resumed = useRef(false)
+  useEffect(() => {
+    if (resumed.current || !items.length) return
+    resumed.current = true
+    const open = items.findIndex((item) => !doc.preview.states[item.question.id]?.resolved)
+    if (open > 0) setCursor(open)
+  }, [doc.preview.states, items])
+  const currentState = current ? doc.preview.states[current.question.id] : undefined
+
+  const goTo = useCallback((index: number) => {
+    setKeyboardOption(0)
+    setCursor(Math.max(0, Math.min(index, items.length - 1)))
+  }, [items.length])
+
+  // ↑ 标记：写进预习文档里这道题，题号条上显示角标。
+  const toggleMark = useCallback(() => {
+    if (!current) return
+    const id = current.question.id
+    const marked = !current.question.marked
+    void controller.mutate((d) => {
+      const item = d.preview.questions[id]
+      if (!item) return d
+      return { ...d, preview: { ...d.preview, questions: { ...d.preview.questions, [id]: { ...item, question: { ...item.question, marked } } } } }
+    })
+    toast.info(marked ? '已标记这道预习题（↑ 取消）' : '已取消标记')
+  }, [controller, current])
+
+  useQuizAnsweringShortcuts({
+    enabled: !shortcutsDisabled && !showingSummary && current != null,
+    questionCount: items.length,
+    optionCount: getQuizChoiceShortcutOptionCount(current?.question ?? null),
+    choiceShortcutsActive: current != null && isQuizChoiceShortcutActive(current.question.question_type, answerMode.mode),
+    attemptClosed: isQuizChoiceAttemptClosed(currentState ?? {}),
+    answerRevealed: Boolean(currentState?.resolved),
+    hasNextQuestion: safeCursor < items.length - 1,
+    keyboardOptionIndex: keyboardOption,
+    setKeyboardOptionIndex: setKeyboardOption,
+    interactionRootRef: interactionRef,
+    onPreviousQuestion: () => goTo(safeCursor - 1),
+    onNextQuestion: () => {
+      setKeyboardOption(0)
+      setCursor((c) => (c >= items.length - 1 ? (done ? items.length : items.length - 1) : c + 1))
+    },
+    onSelectOption: () => undefined,
+    onToggleMark: toggleMark,
+    onResetAnswer: () => {
+      if (!current) return
+      void controller.mutate((d) => ({ ...d, preview: { ...d.preview, states: { ...d.preview.states, [current.question.id]: {} } } }))
+    },
+  })
 
   // 生成好的预习任务自动导入。
   useEffect(() => {
@@ -92,9 +162,14 @@ export function PreviewStage({
     toast.info(`已交给 AI 出预习题（${chosen.length} 个单元），出好会出现在这里`)
   }
 
-  if (!items.length || (!done && !current)) {
+  if (!items.length || (!done && !current) || overview) {
     return (
       <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto">
+        {items.length && !done ? (
+          <button type="button" onClick={() => setOverview(false)} className="flex items-center gap-1.5 self-start rounded-xl bg-qf-amber px-4 py-2 text-sm font-semibold text-qf-ink-on-accent">
+            <ArrowRight className="size-4" /> 继续做预习题（第 {safeCursor + 1} / {items.length} 题）
+          </button>
+        ) : null}
         <section className="rounded-2xl border border-qf-sky/40 bg-qf-sky/[0.07] px-4 py-3">
           <p className="text-[15px] font-semibold">{running.length ? 'AI 正在出预习题' : failed.length ? '预习题没出成功' : '先预习，再做真题'}</p>
           <p className="mt-0.5 text-[12.5px] text-qf-muted">
@@ -140,13 +215,24 @@ export function PreviewStage({
     )
   }
 
-  const state = doc.preview.states[current.question.id]
-  return (
+  const state = currentState
+  const body = (
     <div className="flex min-h-0 flex-1 flex-col gap-2">
+      <NumberStrip
+        count={items.length}
+        current={safeCursor}
+        toneOf={(index) => {
+          const st = doc.preview.states[items[index].question.id]
+          if (!st?.resolved) return 'open'
+          return st.correct === false ? 'bad' : 'ok'
+        }}
+        markedOf={(index) => Boolean(items[index]?.question.marked)}
+        onJump={goTo}
+      />
       <article className={cn('flex min-h-0 flex-1 flex-col rounded-[22px] border border-qf-sky/40 bg-[linear-gradient(180deg,var(--color-qf-surface-top),var(--color-qf-surface-bottom))]')}>
         <header className="flex items-center gap-2 px-5 pt-4 text-xs text-qf-muted">
           <span className="rounded-full bg-qf-sky/20 px-2 py-0.5 font-semibold text-qf-sky">预习</span>
-          <span className="tabular-nums">{cursor + 1} / {items.length}</span>
+          <span className="tabular-nums">{safeCursor + 1} / {items.length}</span>
           <span className="truncate text-qf-faint">{session.map.units.find((u) => u.unit_id === current.unitId)?.title}</span>
         </header>
         <div className="min-h-0 flex-1 overflow-y-auto px-5 pb-4 pt-3">
@@ -154,6 +240,7 @@ export function PreviewStage({
             key={current.question.id}
             question={current.question}
             state={state}
+            fontScalePercent={fontScalePercent}
             interactionRef={interactionRef}
             comboScopeKey="quiz-flow-preview"
             hideModeToggle
@@ -162,9 +249,23 @@ export function PreviewStage({
         </div>
       </article>
       <div className="flex justify-end gap-2">
-        <button type="button" disabled={cursor <= 0} onClick={() => setCursor((c) => c - 1)} className="flex items-center gap-1 rounded-xl border border-qf-border px-4 py-2 text-sm disabled:opacity-40"><ArrowLeft className="size-4" /> 上一题</button>
-        <button type="button" onClick={() => setCursor((c) => c + 1)} className="flex items-center gap-1 rounded-xl bg-qf-amber px-5 py-2 text-sm font-semibold text-qf-ink-on-accent">{cursor >= items.length - 1 ? '看小结' : '下一题'} <ArrowRight className="size-4" /></button>
+        <button type="button" disabled={safeCursor <= 0} onClick={() => goTo(safeCursor - 1)} className="flex items-center gap-1 rounded-xl border border-qf-border px-4 py-2 text-sm disabled:opacity-40"><ArrowLeft className="size-4" /> 上一题</button>
+        <button type="button" onClick={() => { setKeyboardOption(0); setCursor((c) => c + 1) }} className="flex items-center gap-1 rounded-xl bg-qf-amber px-5 py-2 text-sm font-semibold text-qf-ink-on-accent">{safeCursor >= items.length - 1 ? '看小结' : '下一题'} <ArrowRight className="size-4" /></button>
       </div>
     </div>
+  )
+
+  // 做题时铺满整个窗口（与补漏一致），题目卡占满高度。
+  return createPortal(
+    <div data-testid="preview-practice" className="fixed inset-0 z-[70] flex flex-col gap-3 bg-qf-bg px-6 py-4 text-qf-ink">
+      <div className="flex items-center gap-3">
+        <button type="button" onClick={() => setOverview(true)} className="flex shrink-0 items-center gap-1 rounded-xl border border-qf-border px-3 py-2 text-sm text-qf-ink-soft transition hover:bg-qf-glass-hover">
+          <ArrowLeft className="size-4" /> 预习列表
+        </button>
+        <span className="min-w-0 truncate text-xs text-qf-faint">← → 切题 · ↑ 标记 · 数字 / 字母 选答 · 空格 下一题 · Ctrl+Z 重答</span>
+      </div>
+      {body}
+    </div>,
+    document.body,
   )
 }

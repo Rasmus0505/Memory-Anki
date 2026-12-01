@@ -1,4 +1,5 @@
-import { useEffect, useState, type ReactNode } from 'react'
+import { useRef, useState, type ReactNode } from 'react'
+import { clickJellySubmit, digitIndex, letterIndex, useJellyKeyboard } from './useJellyKeyboard'
 import { Check, X } from 'lucide-react'
 import type { PalaceQuizQuestion, PalaceQuizQuestionDraft } from '@/shared/api/contracts'
 import { Button } from '@/shared/components/ui/button'
@@ -58,10 +59,31 @@ export function MatchingJellyBlock({
     if (rid) leftByRight.set(rid, lid)
   }
 
+  // 键盘与点选等价：数字选左侧第 N 项，字母选右侧第 N 项（A = 第一项）完成配对，Enter 提交。
+  const rootRef = useRef<HTMLDivElement | null>(null)
+  useJellyKeyboard(!currentState.resolved, rootRef, (event, root) => {
+    const digit = digitIndex(event.key)
+    if (digit != null) {
+      const left = root.querySelector<HTMLButtonElement>(`[data-jelly-left="${digit}"]`)
+      if (!left || left.disabled) return false
+      left.click()
+      return true
+    }
+    const letter = letterIndex(event.key)
+    if (letter != null && selectedLeftId) {
+      const right = root.querySelector<HTMLButtonElement>(`[data-jelly-right="${letter}"]`)
+      if (!right || right.disabled) return false
+      right.click()
+      return true
+    }
+    if (event.key === 'Enter') return clickJellySubmit(root)
+    return false
+  })
+
   return (
-    <div className="space-y-3" data-quiz-question-interaction="matching">
+    <div ref={rootRef} className="space-y-3" data-quiz-question-interaction="matching">
       <div className="flex items-center justify-between text-xs text-muted-foreground">
-        <span>先点左侧再点右侧配对</span>
+        <span>先点左侧再点右侧配对（键盘：数字选左 · 字母选右 · Enter 提交）</span>
         <span className="font-mono tabular-nums">已连 {pairedCount}/{pairs.length}</span>
       </div>
       <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
@@ -76,6 +98,7 @@ export function MatchingJellyBlock({
               <button
                 key={pair.left_id}
                 type="button"
+                data-jelly-left={idx}
                 aria-label={pair.left}
                 disabled={currentState.resolved}
                 onClick={() => {
@@ -114,7 +137,7 @@ export function MatchingJellyBlock({
           })}
         </div>
         <div className="space-y-2">
-          {rightItems.map((pair) => {
+          {rightItems.map((pair, rIdx) => {
             const ownerLeftId = leftByRight.get(pair.right_id)
             const ownerIdx = ownerLeftId != null ? pairIndexByLeft.get(ownerLeftId) : undefined
             const toneClass = ownerIdx != null ? `ma-pair-tone-${ownerIdx % 6}` : ''
@@ -124,6 +147,7 @@ export function MatchingJellyBlock({
               <button
                 key={pair.right_id}
                 type="button"
+                data-jelly-right={rIdx}
                 aria-label={pair.right}
                 disabled={currentState.resolved}
                 onClick={() => {
@@ -176,7 +200,7 @@ export function MatchingJellyBlock({
 
       {!currentState.resolved ? (
         <Button
-          type="button"
+          type="button" data-jelly-submit="true"
           onClick={(event) => {
             const correct = pairs.every((pair) => (matchingPairs[pair.left_id] || null) === pair.right_id)
             onStateChange((current) => ({ ...current, resolved: true, correct }))
@@ -209,14 +233,42 @@ export function OrderingJellyBlock({
   const itemById = Object.fromEntries(items.map((item) => [item.id, item]))
   const correctOrder = question.answer_payload.correct_order_ids || []
 
+  // 键盘：数字选中一行（再按取消），U 上移、D 下移，Enter 提交。选中的行跟着它移动。
+  const rootRef = useRef<HTMLDivElement | null>(null)
+  const [selectedRow, setSelectedRow] = useState<number | null>(null)
+  useJellyKeyboard(!currentState.resolved, rootRef, (event, root) => {
+    const digit = digitIndex(event.key)
+    if (digit != null) {
+      if (digit >= orderIds.length) return false
+      setSelectedRow((prev) => (prev === digit ? null : digit))
+      return true
+    }
+    if ((event.key === 'u' || event.key === 'U' || event.key === 'd' || event.key === 'D') && selectedRow != null) {
+      const up = event.key === 'u' || event.key === 'U'
+      const target = up ? selectedRow - 1 : selectedRow + 1
+      if (target < 0 || target >= orderIds.length) return false
+      const button = root.querySelectorAll<HTMLButtonElement>(`[data-jelly-order-row="${selectedRow}"] button`)[up ? 0 : 1]
+      if (!button || button.disabled) return false
+      button.click()
+      setSelectedRow(target)
+      return true
+    }
+    if (event.key === 'Enter') return clickJellySubmit(root)
+    return false
+  })
+
   return (
-    <div className="space-y-2.5" data-quiz-question-interaction="ordering">
+    <div ref={rootRef} className="space-y-2.5" data-quiz-question-interaction="ordering">
+      {!currentState.resolved ? (
+        <p className="text-xs text-muted-foreground">键盘：数字选中一行 · U 上移 · D 下移 · Enter 提交</p>
+      ) : null}
       {orderIds.map((id, index) => {
         const isCorrectSlot = currentState.resolved && correctOrder[index] === id
         const isWrongSlot = currentState.resolved && correctOrder[index] !== id
         return (
           <div
             key={id}
+            data-jelly-order-row={index}
             draggable={!currentState.resolved}
             onDragStart={(event) => event.dataTransfer.setData('text/plain', id)}
             onDragOver={(event) => event.preventDefault()}
@@ -233,6 +285,7 @@ export function OrderingJellyBlock({
             className={cn(
               'ma-jelly-chip flex items-center justify-between gap-3 rounded-xl border px-3.5 py-2.5 text-sm',
               !currentState.resolved && 'border-border/70 bg-background/80',
+              !currentState.resolved && selectedRow === index && 'border-primary bg-primary-soft ring-2 ring-primary/30',
               isCorrectSlot && 'border-success/50 bg-success-soft text-success-strong ma-jelly-pop',
               isWrongSlot && 'border-destructive/50 bg-danger-soft text-danger-strong ma-jelly-shake',
             )}
@@ -280,7 +333,7 @@ export function OrderingJellyBlock({
       })}
       {!currentState.resolved ? (
         <Button
-          type="button"
+          type="button" data-jelly-submit="true"
           onClick={(event) => {
             const correct = JSON.stringify(orderIds) === JSON.stringify(correctOrder)
             onStateChange((current) => ({ ...current, orderingIds: orderIds, resolved: true, correct }))
@@ -350,39 +403,32 @@ export function CategorizationJellyBlock({
 
   // 键盘与点选完全等价：数字键选第 N 个还没归类的词，再按字母键（A = 第一个分类）放进去。
   // 只在没作答时响应；数字/字母没有修饰键，输入框里打字不会触发。
-  useEffect(() => {
-    if (currentState.resolved) return undefined
-    const onKey = (event: KeyboardEvent) => {
-      if (event.ctrlKey || event.metaKey || event.altKey || event.isComposing) return
-      const target = event.target
-      if (target instanceof HTMLElement && (target.isContentEditable || target.closest('input, textarea, select'))) return
-      if (/^[1-9]$/.test(event.key)) {
-        const item = unassignedItems[Number(event.key) - 1]
-        if (!item) return
-        event.preventDefault()
-        event.stopPropagation()
-        triggerHaptic('tap')
-        onStateChange((current) => ({
-          ...current,
-          selectedCategorizationItemId: selectedItemId === item.id ? null : item.id,
-        }))
-        return
-      }
-      if (/^[a-z]$/i.test(event.key) && selectedItemId) {
-        const category = categories[event.key.toLowerCase().charCodeAt(0) - 97]
-        if (!category || assignments[selectedItemId] === category.id) return
-        event.preventDefault()
-        event.stopPropagation()
-        assignItemToCategory(selectedItemId, category.id)
-      }
+  const rootRef = useRef<HTMLDivElement | null>(null)
+  useJellyKeyboard(!currentState.resolved, rootRef, (event, root) => {
+    const digit = digitIndex(event.key)
+    if (digit != null) {
+      const item = unassignedItems[digit]
+      if (!item) return false
+      triggerHaptic('tap')
+      onStateChange((current) => ({
+        ...current,
+        selectedCategorizationItemId: selectedItemId === item.id ? null : item.id,
+      }))
+      return true
     }
-    window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [currentState.resolved, unassignedItems.length, selectedItemId, categories.length, assignments, onStateChange])
+    const letter = letterIndex(event.key)
+    if (letter != null && selectedItemId) {
+      const category = categories[letter]
+      if (!category || assignments[selectedItemId] === category.id) return false
+      assignItemToCategory(selectedItemId, category.id)
+      return true
+    }
+    if (event.key === 'Enter') return clickJellySubmit(root)
+    return false
+  })
 
   return (
-    <div className="space-y-3" data-quiz-question-interaction="categorization">
+    <div ref={rootRef} className="space-y-3" data-quiz-question-interaction="categorization">
       {!currentState.resolved && (unassignedItems.length > 0 || isDraggingAssigned) ? (
         <div
           onDragOver={(event) => {
@@ -574,7 +620,7 @@ export function CategorizationJellyBlock({
 
       {!currentState.resolved ? (
         <Button
-          type="button"
+          type="button" data-jelly-submit="true"
           onClick={(event) => {
             const correct = items.every((item) => assignments[item.id] === item.category_id)
             onStateChange((current) => ({ ...current, resolved: true, correct }))

@@ -183,6 +183,69 @@ describe('QuizJellyStructuredTypes & QuizJellyAdvancedTypes', () => {
     expect(view.getLatestState().correct).toBe(false)
   })
 
+  it('pairs matching items by keyboard (digit left, letter right) and submits with Enter', () => {
+    const question: PalaceQuizQuestionDraft = {
+      question_type: 'matching',
+      stem: '键盘连线',
+      options: [],
+      answer_payload: {
+        pairs: [
+          { left_id: 'L1', left: '壬戌学制', right_id: 'R1', right: '1922 年' },
+          { left_id: 'L2', left: '癸卯学制', right_id: 'R2', right: '1904 年' },
+        ],
+      },
+      analysis: '按年份对应。',
+      source_meta: MANUAL_SOURCE,
+    }
+
+    const view = renderStatefulInteraction(question)
+    // 右侧显示顺序是倒序：A = 第 2 对的右项（1904 年），B = 第 1 对的右项（1922 年）
+    fireEvent.keyDown(window, { key: '1', code: 'Digit1' })
+    expect(view.getLatestState().selectedLeftId).toBe('L1')
+    fireEvent.keyDown(window, { key: 'b', code: 'KeyB' })
+    expect(view.getLatestState().matchingPairs).toEqual({ L1: 'R1' })
+    fireEvent.keyDown(window, { key: '2', code: 'Digit2' })
+    fireEvent.keyDown(window, { key: 'a', code: 'KeyA' })
+    expect(view.getLatestState().matchingPairs).toEqual({ L1: 'R1', L2: 'R2' })
+    fireEvent.keyDown(window, { key: 'Enter', code: 'Enter' })
+    expect(view.getLatestState().resolved).toBe(true)
+    expect(view.getLatestState().correct).toBe(true)
+  })
+
+  it('reorders ordering rows by keyboard (digit selects, U/D moves) and submits with Enter', () => {
+    const question: PalaceQuizQuestionDraft = {
+      question_type: 'ordering',
+      stem: '键盘排序',
+      options: [],
+      answer_payload: {
+        items: [
+          { id: 'O1', text: '壬戌学制' },
+          { id: 'O2', text: '癸卯学制' },
+          { id: 'O3', text: '壬寅学制' },
+        ],
+        correct_order_ids: ['O3', 'O2', 'O1'],
+      },
+      analysis: '按时间排。',
+      source_meta: MANUAL_SOURCE,
+    }
+
+    const view = renderStatefulInteraction(question)
+    // 初始顺序 [O2, O1, O3]：选第 1 行（O2）后按 D 下移到第 2 行 → [O1, O2, O3]，再 U 上移到第 1 行 → [O2, O1, O3]
+    fireEvent.keyDown(window, { key: '1', code: 'Digit1' })
+    fireEvent.keyDown(window, { key: 'd', code: 'KeyD' })
+    expect(view.getLatestState().orderingIds).toEqual(['O1', 'O2', 'O3'])
+    fireEvent.keyDown(window, { key: 'u', code: 'KeyU' })
+    expect(view.getLatestState().orderingIds).toEqual(['O2', 'O1', 'O3'])
+    // 把 O3 移到最前，再提交：[O3, O2, O1] 正确
+    fireEvent.keyDown(window, { key: '3', code: 'Digit3' })
+    fireEvent.keyDown(window, { key: 'u', code: 'KeyU' })
+    fireEvent.keyDown(window, { key: 'u', code: 'KeyU' })
+    expect(view.getLatestState().orderingIds).toEqual(['O3', 'O2', 'O1'])
+    fireEvent.keyDown(window, { key: 'Enter', code: 'Enter' })
+    expect(view.getLatestState().resolved).toBe(true)
+    expect(view.getLatestState().correct).toBe(true)
+  })
+
   it('gives immediate per-row feedback for statement_set and auto-resolves on last row', () => {
     const question: PalaceQuizQuestionDraft = {
       question_type: 'statement_set',
