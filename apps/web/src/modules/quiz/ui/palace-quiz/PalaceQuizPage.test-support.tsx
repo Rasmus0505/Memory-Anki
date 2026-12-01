@@ -18,13 +18,11 @@ export const recordPalaceQuizChoiceAttemptApiMock = vi.fn()
 export const setPalaceQuizQuestionMarkedApiMock = vi.fn()
 export const resetPalaceQuizQuestionAttemptsApiMock = vi.fn()
 export const listQuestionNodeBindingsApiMock = vi.fn()
-export const requestPalaceShortAnswerFeedbackApiMock = vi.fn()
 export const deletePalaceQuizQuestionApiMock = vi.fn()
 export const dispatchGlobalFeedbackMock = vi.fn()
 export const emitReviewCelebrationMock = vi.fn()
 export const getSubjectsApiMock = vi.fn()
 export const getSubjectTreeApiMock = vi.fn()
-export const promptForAiOptionsMock = vi.fn()
 export const promptForScenarioAiOptionsMock = vi.fn()
 export const mindMapFramePropsMock = vi.fn()
 
@@ -118,8 +116,6 @@ vi.mock('@/modules/quiz/domain/quiz-entity/api', async (importOriginal) => {
       listQuestionNodeBindingsApiMock(...args),
     listPalaceQuizNodeBindingsApi: vi.fn(async () => ({ items: [] })),
     listPalaceUnitPassStatesApi: vi.fn(async () => ({ items: [] })),
-    requestPalaceShortAnswerFeedbackApi: (...args: unknown[]) =>
-      requestPalaceShortAnswerFeedbackApiMock(...args),
   }
 })
 
@@ -452,7 +448,6 @@ export function setupPalaceQuizPageTest() {
       },
     ],
   })
-  promptForAiOptionsMock.mockResolvedValue({})
   promptForScenarioAiOptionsMock.mockImplementation(
     (request: { entries?: Array<{ scenarioKey: string }> }) =>
       Object.fromEntries((request.entries || []).map((entry) => [entry.scenarioKey, {}])),
@@ -471,9 +466,4 @@ export function setupPalaceQuizPageTest() {
     is_correct: true,
   })
   resetPalaceQuizQuestionAttemptsApiMock.mockResolvedValue({ ok: true, reset_count: 1 })
-  requestPalaceShortAnswerFeedbackApiMock.mockResolvedValue({
-    question_id: 12,
-    feedback_text: '你的答案方向是对的，还可以补充遗传稳定性。',
-    ai_call_log_id: 'log-12',
-  })
 }

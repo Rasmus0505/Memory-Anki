@@ -76,6 +76,7 @@ export function PwaFreestyleQuizDeck({
   onCancelEdit,
   onToggleEdit,
   onStateChange,
+  onResetAnswer,
   onChoiceResolve,
   onShortAnswerSubmit,
   getDurationMs,
@@ -625,6 +626,7 @@ export function PwaFreestyleQuizDeck({
             onSaveEdit={onSaveEdit}
             onCancelEdit={onCancelEdit}
             onStateChange={onStateChange}
+            onResetAnswer={historyMode ? undefined : onResetAnswer}
             onChoiceResolve={onChoiceResolve}
             onShortAnswerSubmit={onShortAnswerSubmit}
             getDurationMs={getDurationMs}

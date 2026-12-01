@@ -118,6 +118,7 @@ describe('PWA vertical swipe freestyle quiz deck', () => {
 
     expect(await screen.findByTestId('pwa-freestyle-quiz-deck')).toBeTruthy()
     expect(screen.getByTestId('pwa-quiz-charge-bar')).toBeTruthy()
+    expect(screen.getByTestId('pwa-quiz-position').textContent).toBe('1 / 2')
     expect(screen.getByText(/第一题：工作记忆容量大约是多少/)).toBeTruthy()
     expect(screen.queryByTestId('pwa-quiz-stage-footer')).toBeNull()
     expect(screen.queryByText('主观')).toBeNull()
@@ -130,6 +131,7 @@ describe('PWA vertical swipe freestyle quiz deck', () => {
 
     await waitFor(() => {
       expect(screen.getByText(/第二题：哪一个脑区与长时记忆巩固密切相关/)).toBeTruthy()
+      expect(screen.getByTestId('pwa-quiz-position').textContent).toBe('2 / 2')
     })
 
     // Swipe down -> returns to question #1

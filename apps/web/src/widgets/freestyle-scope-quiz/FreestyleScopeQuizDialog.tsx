@@ -1017,7 +1017,7 @@ function FreestyleScopeQuizLiveView(props: FreestyleScopeQuizDialogProps & {
     async (sourceQuestions: readonly PalaceQuizQuestion[], roundNum: number, signal?: AbortSignal) => {
       const resolvedAi = savedQuizAi.config ?? await savedQuizAi.reload()
       if (!resolvedAi) {
-        toast.info('请先在 AI 管理中配置刷题模型与密钥。')
+        toast.info('请先在「设置 → AI」填写中转站地址和密钥。')
         return null
       }
       signal?.throwIfAborted()
@@ -1211,9 +1211,6 @@ function FreestyleScopeQuizLiveView(props: FreestyleScopeQuizDialogProps & {
 
   const orchestration = useQuizAttemptOrchestration({
     adapter,
-    shortAnswerEntrypointKey: isDirect
-      ? 'quiz.direct-question-set.short-answer'
-      : 'freestyle.scope-quiz.short-answer',
     resultFeedbackMode: 'immediate',
     emitFeedback: dispatchGlobalFeedback,
     onChoiceStart: isDirect
@@ -1374,6 +1371,27 @@ function FreestyleScopeQuizLiveView(props: FreestyleScopeQuizDialogProps & {
     telemetry: quizTelemetry.telemetry,
   })
 
+  // 撤销本题作答：PC 的 Ctrl+Z 与手机撤销按钮共用这一个入口，按当前轨道（真题/补漏/预习）分别处理。
+  const resetCurrentAnswer = () => {
+    if (isRemediationTrack) {
+      if (!remediationCurrentItem) return
+      remediation.updateRemediationState(remediationCurrentItem.id, () => ({}))
+      setKeyboardOptionIndex(0)
+      return
+    }
+    if (isPreviewTrack) {
+      if (!previewCurrentItem) return
+      remediation.updatePreviewState(previewCurrentItem.id, () => ({}))
+      setKeyboardOptionIndex(0)
+      return
+    }
+    if (!current) return
+    orchestration.invalidateQuestion(current.id)
+    resetLocalAnswer(current.id)
+    dwell.restart(current.id)
+    setKeyboardOptionIndex(0)
+  }
+
   useQuizAnsweringShortcuts({
     // The open editor or sub-dialog owns the keyboard; route arrows and digit/letter
     // shortcuts to whichever track (preview / main / remediation) is currently visible.
@@ -1431,25 +1449,7 @@ function FreestyleScopeQuizLiveView(props: FreestyleScopeQuizDialogProps & {
       void handleToggleMark(!current.marked)
     },
     onDeleteQuestion: isHistory || isRemediationTrack || isPreviewTrack ? noop : openDeleteConfirm,
-    onResetAnswer: () => {
-      if (isRemediationTrack) {
-        if (!remediationCurrentItem) return
-        remediation.updateRemediationState(remediationCurrentItem.id, () => ({}))
-        setKeyboardOptionIndex(0)
-        return
-      }
-      if (isPreviewTrack) {
-        if (!previewCurrentItem) return
-        remediation.updatePreviewState(previewCurrentItem.id, () => ({}))
-        setKeyboardOptionIndex(0)
-        return
-      }
-      if (!current) return
-      orchestration.invalidateQuestion(current.id)
-      resetLocalAnswer(current.id)
-      dwell.restart(current.id)
-      setKeyboardOptionIndex(0)
-    },
+    onResetAnswer: resetCurrentAnswer,
   })
 
   const knownRemediationUnits = useMemo(
@@ -2034,7 +2034,7 @@ function FreestyleScopeQuizLiveView(props: FreestyleScopeQuizDialogProps & {
     void (async () => {
       const resolvedAi = savedQuizAi.config ?? await savedQuizAi.reload()
       if (!resolvedAi) {
-        toast.info('请先在 AI 管理中配置刷题模型与密钥。')
+        toast.info('请先在「设置 → AI」填写中转站地址和密钥。')
         openQuizAiSettings()
         return
       }
@@ -2132,7 +2132,7 @@ function FreestyleScopeQuizLiveView(props: FreestyleScopeQuizDialogProps & {
       onGenerate={(unitIds, roundNum) => { void (async () => {
         const resolvedAi = savedQuizAi.config ?? await savedQuizAi.reload()
         if (!resolvedAi) {
-          toast.info('请先在 AI 管理中配置刷题模型与密钥。')
+          toast.info('请先在「设置 → AI」填写中转站地址和密钥。')
           openQuizAiSettings()
           return
         }
@@ -2439,6 +2439,7 @@ function FreestyleScopeQuizLiveView(props: FreestyleScopeQuizDialogProps & {
               if (!current) return
               updateLocalState(current.id, updater)
             }}
+            onResetAnswer={resetCurrentAnswer}
             onChoiceResolve={handleChoiceResolve}
             onShortAnswerSubmit={() => {
               if (!current) return

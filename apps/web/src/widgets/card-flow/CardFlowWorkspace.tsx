@@ -1,10 +1,11 @@
 import { useEffect, useMemo, useState } from 'react'
-import { ArrowLeft, ArrowRight, Clock, CloudOff, LoaderCircle, X } from 'lucide-react'
+import { ArrowLeft, ArrowRight, Clock, CloudOff, LayoutGrid, LoaderCircle, X } from 'lucide-react'
 import { Link, useNavigate } from 'react-router-dom'
 import { getPalaceEditorApi } from '@/modules/content/public'
 import { FreestyleUnitReviewFlipPanel } from '@/modules/practice/ui/freestyle/components/FreestyleUnitReviewFlipPanel'
 import { NumberStrip, type StripTone } from '@/modules/quiz-flow/public'
 import type { FreestyleReviewUnitCard, MindMapEditorState } from '@/shared/api/contracts'
+import { openAppNav } from '@/shared/lib/appNav'
 import { isKeyboardShortcutSuspended } from '@/shared/keyboard/keyboardTargets'
 import { coerceEditorDoc } from '@/shared/lib/mindmap-split-marks/splitMarks'
 import { useFreestyleDisplayPrefs } from '@/modules/practice/ui/freestyle/hooks/useFreestyleDisplayPrefs'
@@ -159,9 +160,12 @@ export function CardFlowWorkspace({ focus = {} }: { focus?: CardFocusRequest }) 
   const waitingNext = shown.filter((card) => card.status === 'waiting').sort((a, b) => (a.available_at ?? '').localeCompare(b.available_at ?? ''))[0]
 
   return (
-    <div className="relative flex h-full min-h-0 flex-col gap-2 bg-qf-bg px-3 py-3 text-qf-ink lg:px-6">
+    <div className="relative flex h-full min-h-0 flex-col gap-2 bg-qf-bg px-3 pb-[max(var(--safe-bottom),0.75rem)] pt-[calc(var(--safe-top)+0.5rem)] text-qf-ink lg:px-6">
       {gateOpen ? <CardFlowGate overview={overview} showYesterday={recapPending} onStart={startStudy} /> : null}
       <header className="flex flex-wrap items-center gap-2 pr-12 lg:pr-0">
+        <button type="button" aria-label="切换页面" onClick={openAppNav} className="-ml-1 flex size-9 items-center justify-center rounded-xl text-qf-muted md:hidden">
+          <LayoutGrid className="size-5" />
+        </button>
         <h1 className="font-serif text-lg font-semibold text-qf-ink-strong">随心</h1>
         <span className="text-xs tabular-nums text-qf-muted">已评 {rated} / {visible.length}</span>
         {flow.focus ? (
@@ -183,7 +187,7 @@ export function CardFlowWorkspace({ focus = {} }: { focus?: CardFocusRequest }) 
             onChange={(event) => prefs.updateAutoAdvance(event.target.checked)}
             className="size-3.5 accent-[var(--color-qf-amber)]"
           />
-          评完自动翻
+          <span className="hidden sm:inline">评完</span>自动翻
         </label>
         {flow.pendingCount ? (
           <span className="flex items-center gap-1 text-[11px] text-qf-bad"><CloudOff className="size-3.5" /> {flow.pendingCount} 条待送达</span>
@@ -229,7 +233,7 @@ export function CardFlowWorkspace({ focus = {} }: { focus?: CardFocusRequest }) 
           />
         ) : item && unit ? (
           <>
-            <div className="flex items-center gap-2 px-4 pt-3 text-xs text-qf-muted">
+            <div className="flex shrink-0 items-center gap-2 px-4 py-2.5 text-xs text-qf-muted">
               {KIND[item.kind] ? <span className="rounded-full bg-qf-violet/20 px-2 py-0.5 font-semibold text-qf-violet">{KIND[item.kind]} · 第 {item.occurrence} 次</span> : null}
               <span className="truncate">{unit.subject_name} · {unit.palace_title}</span>
             </div>

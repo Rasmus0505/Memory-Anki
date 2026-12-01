@@ -35,12 +35,16 @@ export function PwaSwipeNeighborCard({
   position,
   question,
   state,
+  index,
+  questionCount = 0,
   isTempAi = false,
   fontScalePercent,
 }: {
   position: 'prev' | 'next'
   question: PalaceQuizQuestion
   state: QuizRuntimeState
+  index?: number
+  questionCount?: number
   isTempAi?: boolean
   fontScalePercent: number
 }) {
@@ -69,22 +73,29 @@ export function PwaSwipeNeighborCard({
         <div className="qf-card-hairline" />
 
         <div className="relative z-10 flex shrink-0 items-center justify-between gap-2 border-b border-[var(--color-qf-border)] px-3.5 py-2">
-          {isAiCard ? (
-            <span
-              className="qf-chip h-6 px-2.5 text-[11px] font-semibold"
-              style={{ '--qf-chip-color': 'var(--color-qf-variant)' } as CSSProperties}
-            >
-              {formatAiBadgeLabel(question)}
-            </span>
-          ) : (
-            <span
-              className="qf-chip h-6 px-2.5 text-[11px] font-semibold"
-              style={{ '--qf-chip-color': accent } as CSSProperties}
-            >
-              <span className="size-1.5 rounded-full" style={{ backgroundColor: accent }} />
-              {typeLabel}
-            </span>
-          )}
+          <div className="flex min-w-0 items-center gap-1.5">
+            {index != null && questionCount > 0 ? (
+              <span className="inline-flex h-6 shrink-0 items-center rounded-full bg-[var(--color-qf-glass)] px-2 text-[11px] font-semibold tabular-nums text-[var(--color-qf-ink-soft)]">
+                {index + 1} / {questionCount}
+              </span>
+            ) : null}
+            {isAiCard ? (
+              <span
+                className="qf-chip h-6 shrink-0 px-2.5 text-[11px] font-semibold"
+                style={{ '--qf-chip-color': 'var(--color-qf-variant)' } as CSSProperties}
+              >
+                {formatAiBadgeLabel(question)}
+              </span>
+            ) : (
+              <span
+                className="qf-chip h-6 shrink-0 px-2.5 text-[11px] font-semibold"
+                style={{ '--qf-chip-color': accent } as CSSProperties}
+              >
+                <span className="size-1.5 rounded-full" style={{ backgroundColor: accent }} />
+                {typeLabel}
+              </span>
+            )}
+          </div>
         </div>
 
         <div

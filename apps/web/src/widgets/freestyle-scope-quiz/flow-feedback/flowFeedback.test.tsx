@@ -2,7 +2,7 @@ import { describe, expect, it, vi, beforeEach } from 'vitest'
 import { act, render, renderHook, screen } from '@testing-library/react'
 import type { PalaceQuizQuestion } from '@/shared/api/contracts'
 import { buildWrongStones } from '../pwa-feed/pwaWrongStoneModel'
-import { chargeStepRate } from '../pwa-feed/pwaQuizJellyAudio'
+import { buildChargeStepPlan, chargeStepRate } from '../pwa-feed/pwaQuizJellyAudio'
 import { stoneCrackDurationMs, stoneHitCount } from './stoneTiming'
 import { useQuizFlowCharge } from './useQuizFlowCharge'
 import { StoneShatterHero } from './StoneShatterHero'
@@ -75,6 +75,23 @@ describe('R 级硬度节奏', () => {
     const rates = [1, 2, 3, 4, 5, 6].map(chargeStepRate)
     expect(rates[0]).toBe(1)
     for (let i = 1; i < rates.length; i += 1) expect(rates[i]).toBeGreaterThan(rates[i - 1])
+  })
+
+  it('4–6 格充能音频随格数递增音高、音色层与临爆档位', () => {
+    for (const target of [4, 5, 6]) {
+      const plans = Array.from({ length: target - 1 }, (_, i) => buildChargeStepPlan(i + 1, target))
+      expect(plans[0].tier).toBe('action')
+      expect(plans[0].spec.layers).toHaveLength(1)
+      for (let i = 1; i < plans.length; i += 1) {
+        expect(plans[i].degree).toBeGreaterThan(plans[i - 1].degree)
+        expect(plans[i].velocity).toBeGreaterThan(plans[i - 1].velocity)
+        expect(plans[i].spec.layers.length).toBeGreaterThanOrEqual(plans[i - 1].spec.layers.length)
+      }
+      const penultimate = plans.at(-1)!
+      expect(penultimate.tier).toBe('result')
+      expect(penultimate.spec.layers).toHaveLength(3)
+      expect(penultimate.overtoneDegree).toBeGreaterThan(penultimate.degree)
+    }
   })
 })
 

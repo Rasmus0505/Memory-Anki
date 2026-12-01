@@ -14,7 +14,6 @@ import type {
   PalaceQuizOcrSourceDraft,
   PalaceQuizQuestion,
   PalaceQuizQuestionDraft,
-  PalaceShortAnswerFeedback,
   QuizNodeBindingEdge,
 } from '@/shared/api/contracts'
 
@@ -326,25 +325,6 @@ export function recordPalaceQuizObjectiveAttemptApi(
     if (response.question) rememberPalaceQuestion(response.question)
     return response
   })
-}
-
-export function requestPalaceShortAnswerFeedbackApi(
-  questionId: number,
-  userAnswer: string,
-  aiOptions?: import('@/shared/api/contracts').AiRuntimeOptions,
-) {
-  return request<PalaceShortAnswerFeedback>(
-    `/palace-quiz-questions/${questionId}/short-answer-feedback`,
-    {
-      method: 'POST',
-      body: JSON.stringify({ user_answer: userAnswer, ai_options: aiOptions }),
-      persistence: {
-        resourceKey: `palace-quiz-question:${questionId}:short-feedback`,
-        description: '生成简答题 AI 点评',
-        replayMode: 'manual',
-      },
-    },
-  )
 }
 
 export function listPalaceQuizNodeBindingsApi(palaceId: number) {

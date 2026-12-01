@@ -47,8 +47,8 @@ export function CardFlowGate({
   const milestones = overview?.milestones?.groups ?? []
   const hasWork = !overview || (round?.remaining ?? 0) > 0 || (round?.waiting ?? 0) > 0
   return (
-    <div className="absolute inset-0 z-30 flex flex-col justify-center overflow-y-auto bg-qf-bg/95 px-3 py-6 backdrop-blur-sm">
-      <div className="mx-auto flex w-full max-w-2xl flex-col gap-3">
+    <div className="absolute inset-0 z-30 flex flex-col overflow-y-auto bg-qf-bg/95 px-3 pb-[calc(var(--safe-bottom)+1rem)] pt-[calc(var(--safe-top)+3rem)] backdrop-blur-sm">
+      <div className="m-auto flex w-full max-w-2xl flex-col gap-3">
         <div className="flex items-baseline justify-between px-1">
           <h2 className="font-serif text-2xl font-semibold text-qf-ink-strong">今天的刷卡</h2>
           <span className="text-xs tabular-nums text-qf-muted">

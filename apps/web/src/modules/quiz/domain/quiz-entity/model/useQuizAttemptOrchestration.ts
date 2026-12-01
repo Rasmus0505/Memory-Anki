@@ -1,10 +1,10 @@
 import { useCallback, useRef } from 'react'
-import { recordPalaceQuizChoiceAttemptApi, requestPalaceShortAnswerFeedbackApi } from '@/modules/quiz/domain/quiz-entity/api'
+import { recordPalaceQuizChoiceAttemptApi } from '@/modules/quiz/domain/quiz-entity/api'
 import { isQuizChoiceAttemptClosed } from '@/modules/quiz/domain/quiz-entity/model/quizAnswerMode'
 import { withOptimisticQuizAttempt } from '@/modules/quiz/domain/quiz-entity/model/quizAttemptStats'
 import { emitQuizResultFeedback } from '@/modules/quiz/domain/quiz-entity/model/quizResultFeedback'
 import type { QuizRuntimeState } from '@/modules/quiz/domain/quiz-entity/model/quizRuntime'
-import type { AiRuntimeOptions, PalaceQuizQuestion } from '@/shared/api/contracts'
+import type { PalaceQuizQuestion } from '@/shared/api/contracts'
 import type { dispatchGlobalFeedback } from '@/shared/feedback/globalFeedbackModel'
 import { toast } from '@/shared/feedback/toast'
 
@@ -22,8 +22,6 @@ export interface QuizAttemptStateAdapter {
 
 export function useQuizAttemptOrchestration({
   adapter,
-  promptForAiOptions,
-  shortAnswerEntrypointKey = '',
   resultFeedbackMode,
   emitFeedback,
   onChoiceStart,
@@ -33,12 +31,6 @@ export function useQuizAttemptOrchestration({
   applyQuestionUpdates = true,
 }: {
   adapter: QuizAttemptStateAdapter
-  promptForAiOptions?: (options: {
-    scenarioKey: string
-    entrypointKey: string
-    title: string
-  }) => Promise<AiRuntimeOptions | null | undefined>
-  shortAnswerEntrypointKey?: string
   resultFeedbackMode: 'immediate' | 'external'
   emitFeedback: (event: QuizFeedbackEvent, options?: QuizFeedbackOptions) => void
   onChoiceStart?: (options: {
@@ -119,71 +111,14 @@ export function useQuizAttemptOrchestration({
       adapter.updateQuestionState(questionId, (state) => ({
         ...state,
         shortAnswerSubmitted: true,
-        shortAnswerFeedback: null,
       }))
     },
     [adapter],
-  )
-
-  const handleShortAnswerFeedback = useCallback(
-    async (question: PalaceQuizQuestion) => {
-      const state = adapter.readQuestionState(question.id)
-      const userAnswer = state.shortAnswerText?.trim() || ''
-      if (!userAnswer) {
-        emitFeedback('quiz_error_missing_input', { label: '先写答案', audioScope: 'local' })
-        toast.error('请先填写你的答案。')
-        return
-      }
-      const generation = (feedbackGeneration.current.get(question.id) ?? 0) + 1
-      feedbackGeneration.current.set(question.id, generation)
-      const isCurrent = () => feedbackGeneration.current.get(question.id) === generation
-      emitFeedback('quiz_generate_start', { label: 'AI点评', audioScope: 'global' })
-      adapter.updateQuestionState(question.id, (current) => ({
-        ...current,
-        shortAnswerFeedbackLoading: true,
-      }))
-      try {
-        const aiOptions = promptForAiOptions
-          ? await promptForAiOptions({
-              scenarioKey: 'quiz_short_answer_feedback',
-              entrypointKey: shortAnswerEntrypointKey,
-              title: '简答题 AI 点评配置',
-            })
-          : null
-        if (!isCurrent()) return
-        if (!aiOptions) {
-          adapter.updateQuestionState(question.id, (current) => ({
-            ...current,
-            shortAnswerFeedbackLoading: false,
-          }))
-          emitFeedback('quiz_generate_cancel', { label: '取消AI', audioScope: 'global' })
-          return
-        }
-        const feedback = await requestPalaceShortAnswerFeedbackApi(question.id, userAnswer, aiOptions)
-        if (!isCurrent()) return
-        adapter.updateQuestionState(question.id, (current) => ({
-          ...current,
-          shortAnswerFeedback: feedback,
-          shortAnswerFeedbackLoading: false,
-        }))
-        emitFeedback('quiz_result_ai_feedback_ready', { label: 'AI完成', audioScope: 'global' })
-      } catch (error) {
-        if (!isCurrent()) return
-        adapter.updateQuestionState(question.id, (current) => ({
-          ...current,
-          shortAnswerFeedbackLoading: false,
-        }))
-        emitFeedback('quiz_error_ai_failed', { label: 'AI失败', audioScope: 'global' })
-        toast.error(error instanceof Error ? error.message : 'AI 点评失败。')
-      }
-    },
-    [adapter, emitFeedback, promptForAiOptions, shortAnswerEntrypointKey],
   )
 
   return {
     invalidateQuestion,
     handleChoiceSelect,
     handleShortAnswerSubmit,
-    handleShortAnswerFeedback,
   }
 }

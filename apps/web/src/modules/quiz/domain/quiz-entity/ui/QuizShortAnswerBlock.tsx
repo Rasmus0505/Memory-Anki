@@ -2,9 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } fro
 import type {
   PalaceQuizQuestion,
   PalaceQuizQuestionDraft,
-  PalaceShortAnswerFeedback,
 } from '@/shared/api/contracts'
-import { Badge } from '@/shared/components/ui/badge'
 import { Button } from '@/shared/components/ui/button'
 import { Textarea } from '@/shared/components/ui/textarea'
 import { cn } from '@/shared/lib/utils'
@@ -62,76 +60,6 @@ function KeypointLamps({ points, animate }: { points: ShortAnswerKeypoint[]; ani
           </span>
         ))}
       </div>
-    </div>
-  )
-}
-
-function renderShortAnswerFeedback(feedback: PalaceShortAnswerFeedback, compact: boolean) {
-  const verdictLabel =
-    feedback.verdict === 'correct'
-      ? '基本正确'
-      : feedback.verdict === 'partial'
-        ? '部分正确'
-        : '需要重学'
-  const verdictVariant =
-    feedback.verdict === 'correct'
-      ? 'success'
-      : feedback.verdict === 'partial'
-        ? 'secondary'
-        : 'destructive'
-  const hitPoints = feedback.hit_points || []
-  const missedPoints = feedback.missed_points || []
-
-  return (
-    <div
-      className={cn(
-        'rounded-xl border border-primary/20 bg-primary/5 px-3 py-3',
-        compact ? 'mt-3' : 'mt-4',
-      )}
-    >
-      <div className="mb-2 flex items-center gap-2 text-sm font-medium">
-        AI点评
-        {feedback.verdict ? <Badge variant={verdictVariant}>{verdictLabel}</Badge> : null}
-      </div>
-      {feedback.resolved_ai?.model_label ? (
-        <div className="mb-2 text-xs text-muted-foreground">
-          实际模型：{feedback.resolved_ai.model_label}
-        </div>
-      ) : null}
-      {feedback.verdict ? (
-        <div className="space-y-2 text-sm">
-          {hitPoints.length > 0 ? (
-            <div>
-              <div className="font-medium text-success">答到的要点</div>
-              <ul className="mt-1 list-disc pl-5 text-muted-foreground">
-                {hitPoints.map((point) => (
-                  <li key={point}>{point}</li>
-                ))}
-              </ul>
-            </div>
-          ) : null}
-          {missedPoints.length > 0 ? (
-            <div>
-              <div className="font-medium text-destructive">遗漏或有偏差</div>
-              <ul className="mt-1 list-disc pl-5 text-muted-foreground">
-                {missedPoints.map((point) => (
-                  <li key={point}>{point}</li>
-                ))}
-              </ul>
-            </div>
-          ) : null}
-          {feedback.suggestion ? (
-            <div>
-              <div className="font-medium">建议</div>
-              <p className="mt-1 text-muted-foreground">{feedback.suggestion}</p>
-            </div>
-          ) : null}
-        </div>
-      ) : (
-        <div className="whitespace-pre-wrap text-sm text-muted-foreground">
-          {feedback.feedback_text}
-        </div>
-      )}
     </div>
   )
 }
@@ -234,7 +162,6 @@ export function ShortAnswerBlock({
       onStateChange((current) => ({
         ...current,
         shortAnswerSubmitted: true,
-        shortAnswerFeedback: null,
       }))
       onShortAnswerSubmit?.()
       onSubmitted?.(anchor ?? rootRef.current)
@@ -424,9 +351,6 @@ export function ShortAnswerBlock({
                 )
               : question.analysis || '暂无解析'}
           </div>
-          {currentState.shortAnswerFeedback
-            ? renderShortAnswerFeedback(currentState.shortAnswerFeedback, compact)
-            : null}
         </div>
       ) : null}
     </div>

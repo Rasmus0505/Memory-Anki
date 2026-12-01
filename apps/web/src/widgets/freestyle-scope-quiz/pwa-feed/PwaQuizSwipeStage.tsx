@@ -4,7 +4,7 @@ import {
   type ReactNode,
   type RefObject,
 } from 'react'
-import { ArrowDown, Bookmark, BookmarkCheck, Check, Trash2 } from 'lucide-react'
+import { ArrowDown, Bookmark, BookmarkCheck, Check, Trash2, Undo2 } from 'lucide-react'
 import type { PalaceQuizQuestion } from '@/shared/api/contracts'
 import {
   isAiRemediationQuestion,
@@ -70,6 +70,7 @@ export function PwaQuizSwipeStage({
   getDurationMs,
   onToggleMark,
   onDeleteQuestion,
+  onResetAnswer,
   onSwipeNext,
   onSwipePrev,
   onFinish,
@@ -108,6 +109,8 @@ export function PwaQuizSwipeStage({
   getDurationMs: (questionId: number) => number | null
   onToggleMark: (marked: boolean) => void
   onDeleteQuestion?: () => void
+  /** 撤销本题作答（手机上对应 PC 的 Ctrl+Z）。不传则不显示按钮。 */
+  onResetAnswer?: () => void
   onSwipeNext: () => void
   onSwipePrev: () => void
   onFinish: () => void
@@ -168,6 +171,8 @@ export function PwaQuizSwipeStage({
             position="prev"
             question={prevQuestion}
             state={prevState ?? {}}
+            index={index - 1}
+            questionCount={questionCount}
             isTempAi={isTempAi}
             fontScalePercent={fontScalePercent}
           />
@@ -180,26 +185,39 @@ export function PwaQuizSwipeStage({
         <div className="qf-card-glow" aria-hidden="true" />
         <div className="qf-card-hairline" aria-hidden="true" />
 
-        {/* Card header: single left tag + single right action */}
+        {/* Card header: progress + type tag on left, mark/delete actions on right */}
         <header className="relative z-10 flex shrink-0 items-center justify-between gap-2 border-b border-[var(--color-qf-border)] px-3.5 py-2">
           <div className="flex min-w-0 items-center gap-1.5">
+            {questionCount > 0 ? (
+              <span
+                data-testid="pwa-quiz-position"
+                className="inline-flex h-6 shrink-0 items-center rounded-full bg-[var(--color-qf-glass)] px-2 text-[11px] font-semibold tabular-nums text-[var(--color-qf-ink-soft)]"
+              >
+                {index + 1} / {questionCount}
+              </span>
+            ) : null}
             {isAiCard ? (
               <span
                 data-testid="pwa-ai-remediation-chip"
-                className="qf-chip h-6 px-2.5 text-[11px] font-semibold"
+                className="qf-chip h-6 shrink-0 px-2.5 text-[11px] font-semibold"
                 style={{ '--qf-chip-color': 'var(--color-qf-variant)' } as CSSProperties}
               >
                 {formatAiBadgeLabel(question)}
               </span>
             ) : (
               <span
-                className="qf-chip h-6 px-2.5 text-[11px] font-semibold"
+                className="qf-chip h-6 shrink-0 px-2.5 text-[11px] font-semibold"
                 style={{ '--qf-chip-color': accent } as CSSProperties}
               >
                 <span className="size-1.5 rounded-full" style={{ backgroundColor: accent }} />
                 {typeLabel}
               </span>
             )}
+            {!showPalaceSubtitle && palaceTitle ? (
+              <span className="hidden min-w-0 truncate text-[11px] text-[var(--color-qf-faint)] sm:inline">
+                · {palaceTitle}
+              </span>
+            ) : null}
           </div>
 
           <div className="flex shrink-0 items-center gap-1.5">
@@ -227,6 +245,27 @@ export function PwaQuizSwipeStage({
               </button>
             ) : (
               <>
+                {onResetAnswer ? (
+                  <button
+                    type="button"
+                    aria-label="撤销本题作答"
+                    title="撤销作答（PC 快捷键 Ctrl+Z）"
+                    disabled={!answered && Object.keys(state).length === 0}
+                    onClick={() => {
+                      playPwaJellyPress()
+                      onResetAnswer()
+                    }}
+                    className="inline-flex h-7 shrink-0 items-center gap-1 rounded-full border px-2.5 text-[11.5px] font-medium transition-colors disabled:opacity-40"
+                    style={{
+                      borderColor: 'var(--color-qf-border)',
+                      backgroundColor: 'var(--color-qf-glass)',
+                      color: 'var(--color-qf-muted)',
+                    }}
+                  >
+                    <Undo2 className="size-3.5" />
+                    撤销
+                  </button>
+                ) : null}
                 <button
                   type="button"
                   aria-label={question.marked ? '取消标记' : '标记本题'}
@@ -357,6 +396,8 @@ export function PwaQuizSwipeStage({
             position="next"
             question={nextQuestion}
             state={nextState ?? {}}
+            index={index + 1}
+            questionCount={questionCount}
             isTempAi={isTempAi}
             fontScalePercent={fontScalePercent}
           />

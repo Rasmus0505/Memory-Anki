@@ -70,6 +70,8 @@ export interface PwaFreestyleQuizDeckProps {
   onCancelEdit: () => void
   onToggleEdit: () => void
   onStateChange: (updater: (current: QuizRuntimeState) => QuizRuntimeState) => void
+  /** 撤销当前题作答（手机上对应 PC 的 Ctrl+Z）。 */
+  onResetAnswer?: () => void
   onChoiceResolve: (optionId: string | string[], isCorrect: boolean) => void
   onShortAnswerSubmit: () => void
   getDurationMs: (questionId: number) => number | null
@@ -245,6 +247,7 @@ export function PwaPreviewSwipePanel({
       onSaveEdit={onSaveEdit}
       onCancelEdit={onCancelEdit}
       onStateChange={(updater) => previewDeck.onUpdateState(currentItem.id, updater)}
+      onResetAnswer={() => previewDeck.onUpdateState(currentItem.id, () => ({}))}
       onChoiceResolve={(optionId, isCorrect) => {
         const selectedIds = Array.isArray(optionId) ? optionId : [optionId]
         previewDeck.onUpdateState(currentItem.id, (prev) => ({
@@ -379,6 +382,7 @@ export function PwaRemediationSwipePanel({
       onSaveEdit={onSaveEdit}
       onCancelEdit={onCancelEdit}
       onStateChange={(updater) => remediationDeck.onUpdateState(currentItem.id, updater)}
+      onResetAnswer={() => remediationDeck.onUpdateState(currentItem.id, () => ({}))}
       onChoiceResolve={(optionId, isCorrect) => {
         const selectedIds = Array.isArray(optionId) ? optionId : [optionId]
         remediationDeck.onUpdateState(currentItem.id, (prev) => ({

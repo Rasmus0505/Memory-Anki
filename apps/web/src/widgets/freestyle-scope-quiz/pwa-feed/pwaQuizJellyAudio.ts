@@ -3,7 +3,13 @@ import {
   getReviewFeedbackEffectiveVolume,
   readReviewFeedbackSettings,
 } from '@/shared/feedback/reviewFeedbackSettings'
-import { SOUND_LAYERS, playLayeredSound, type SoundPlayer } from '@/shared/feedback/soundEngine'
+import {
+  SOUND_LAYERS,
+  playLayeredSound,
+  type MixSpec,
+  type SoundPlayer,
+  type SoundTier,
+} from '@/shared/feedback/soundEngine'
 import { stoneCrackDurationMs, stoneHitCount } from '../flow-feedback/stoneTiming'
 
 function currentVolume(): number {
@@ -46,8 +52,96 @@ export function playPwaSwipeTick() {
 }
 
 /* -------------------------------------------------------------------------- */
-/* L2: 456 充能（果冻上行）与答错（温木）                                        */
+/* L2→L3: 456 充能（音高 + 音色层 + 响度逐格递进）与答错（温木）                  */
 /* -------------------------------------------------------------------------- */
+
+export interface ChargeStepAcousticPlan {
+  degree: number
+  tier: SoundTier
+  spec: MixSpec
+  velocity: number
+  duration: number
+  overtoneDegree: number | null
+  overtoneDelayMs: number
+  overtoneVelocity: number
+  overtoneDuration: number
+}
+
+const CHARGE_DEGREE_LADDER: Record<number, readonly number[]> = {
+  4: [-3, 0, 3],
+  5: [-3, -1, 1, 3],
+  6: [-4, -2, 0, 1, 3],
+}
+
+/**
+ * 为 4–6 格进度条的每一格计算音高、音色层数与响度档位：
+ * - 第 1 格：纯果冻轻落（单层）
+ * - 中段：渐进抬升音高并叠入卡林巴木质共鸣，后半段带轻微五度回声
+ * - 倒数第 1 格（差一格满）：升至 result 档并叠入晶透高音 + 悬留双音，拉满临爆预期
+ */
+export function buildChargeStepPlan(stepIndex: number, target: number): ChargeStepAcousticPlan {
+  const safeTarget = Math.max(2, Math.round(target))
+  const clampedStep = Math.max(1, Math.min(safeTarget - 1, Math.round(stepIndex)))
+  const ladder = CHARGE_DEGREE_LADDER[safeTarget]
+  const progress = safeTarget <= 2 ? 1 : (clampedStep - 1) / Math.max(1, safeTarget - 2)
+  const degree = ladder?.[clampedStep - 1] ?? Math.round(-3 + progress * 6)
+  const isAnticipating = safeTarget > 1 && clampedStep === safeTarget - 1
+
+  if (isAnticipating) {
+    return {
+      degree,
+      tier: 'result',
+      spec: {
+        layers: [
+          { timbre: 'bubble', vel: 0.65 },
+          { timbre: 'kalimba', vel: 0.78 },
+          { timbre: 'glass', min: 2, vel: 0.52 },
+        ],
+      },
+      velocity: 0.72,
+      duration: 0.28,
+      overtoneDegree: degree + 2,
+      overtoneDelayMs: 58,
+      overtoneVelocity: 0.48,
+      overtoneDuration: 0.34,
+    }
+  }
+
+  if (clampedStep === 1) {
+    return {
+      degree,
+      tier: 'action',
+      spec: SOUND_LAYERS.act('bubble'),
+      velocity: safeTarget >= 6 ? 0.44 : 0.46,
+      duration: 0.14,
+      overtoneDegree: null,
+      overtoneDelayMs: 0,
+      overtoneVelocity: 0,
+      overtoneDuration: 0,
+    }
+  }
+
+  const upperMid = progress >= 0.55
+  const kalimbaVel = Number((0.35 + progress * 0.45).toFixed(2))
+  const velocity = Number((0.46 + progress * 0.28).toFixed(2))
+  const duration = Number((0.15 + progress * 0.12).toFixed(2))
+  return {
+    degree,
+    tier: 'action',
+    spec: {
+      layers: [
+        { timbre: 'bubble', vel: upperMid ? 0.85 : 0.92 },
+        { timbre: 'kalimba', vel: kalimbaVel },
+      ],
+    },
+    velocity,
+    duration,
+    overtoneDegree: upperMid ? degree + 2 : null,
+    overtoneDelayMs: 48,
+    overtoneVelocity: 0.26,
+    overtoneDuration: 0.18,
+  }
+}
 
 export function playPwaChargeStep({
   stepIndex,
@@ -58,23 +152,24 @@ export function playPwaChargeStep({
   target: number
   correct: boolean
 }) {
+  if (correct) triggerHaptic('success')
   const volume = currentVolume()
   if (volume <= 0) return
 
   if (!correct) {
     playLayeredSound(SOUND_LAYERS.act('marimba'), 'action', volume, (p) => {
-      p.fx.thump(0, 130, 0.55)
-      p.n(-8, 10, 0.3, 0.08)
+      p.fx.thump(0, 125, 0.5)
+      p.n(-6, 8, 0.36, 0.1)
+      p.n(-8, 65, 0.28, 0.14)
     })
     return
   }
 
-  const idx = Math.max(0, Math.min(5, stepIndex - 1))
-  const isAnticipating = target > 1 && stepIndex === target - 1
-  playLayeredSound(SOUND_LAYERS.act('bubble'), 'action', volume, (p) => {
-    p.n(-5 + idx, 0, 0.5 + idx * 0.05, 0.18)
-    if (isAnticipating) {
-      p.n(-2 + idx, 70, 0.25, 0.25)
+  const plan = buildChargeStepPlan(stepIndex, target)
+  playLayeredSound(plan.spec, plan.tier, volume, (p) => {
+    p.n(plan.degree, 0, plan.velocity, plan.duration)
+    if (plan.overtoneDegree != null) {
+      p.n(plan.overtoneDegree, plan.overtoneDelayMs, plan.overtoneVelocity, plan.overtoneDuration)
     }
   })
 }
@@ -83,15 +178,18 @@ export function playPwaChargeStep({
 /* L4: 充满爆发 / 全对爆发（温木低音 + 卡林巴 + 晶透高音）                       */
 /* -------------------------------------------------------------------------- */
 
-function burstRecipe(p: SoundPlayer) {
-  ;[-2, -1, 0].forEach((d, i) => p.n(d, i * 40, 0.35 + i * 0.1, 0.05))
-  p.fx.thump(130, 110, 0.6)
-  p.fx.whoosh(120, 260, 'up', 0.3)
-  ;[-5, -2, 0, 2].forEach((d, i) => p.n(d, 130 + i * 26, 0.55, 0.6))
+function burstRecipe(p: SoundPlayer, lift: number) {
+  const tremorShift = lift >= 2 ? 1 : 0
+  ;[-2, -1, 0].forEach((d, i) => p.n(d + tremorShift, i * 40, 0.36 + i * 0.1, 0.055))
+  p.fx.thump(130, 110, 0.62)
+  p.fx.whoosh(120, 260, 'up', 0.32)
+  const release = lift >= 1 ? [-5, -2, 0, 3] : [-5, -2, 0, 2]
+  release.forEach((d, i) => p.n(d, 130 + i * 26, 0.56, 0.62))
 }
 
 export function playPwaChargeBurst({
   perfect = false,
+  burstCount = 1,
 }: {
   perfect?: boolean
   burstCount?: number
@@ -99,11 +197,13 @@ export function playPwaChargeBurst({
   triggerHaptic('milestone')
   const volume = currentVolume()
   if (volume <= 0) return
+  const lift = Math.min(2, Math.max(0, Math.round(burstCount) - 1))
   playLayeredSound(SOUND_LAYERS.celebrate, 'celebrate', volume, (p) => {
-    burstRecipe(p)
+    burstRecipe(p, lift)
     if (perfect) {
-      ;[5, 7, 8].forEach((d, i) => p.n(d, 220 + i * 55, 0.4, 0.6))
-      p.fx.shimmer(400, 0.25)
+      const sparkle = lift >= 1 ? [5, 7, 10] : [5, 7, 8]
+      sparkle.forEach((d, i) => p.n(d, 220 + i * 55, 0.42, 0.6))
+      p.fx.shimmer(400, 0.28)
     }
   })
 }
