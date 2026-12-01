@@ -23,7 +23,7 @@ def write_file(path: Path, content: str) -> None:
 
 
 SIX_NAV_LABELS = ("随心", "随心 2", "知识", "英语", "创建", "洞察")
-PROGRESS_NAV_LABELS = ("刷题流", "随心", "知识", "英语刷题流", "英语", "创建", "进度", "复制导出")
+PROGRESS_NAV_LABELS = ("刷题流", "随心", "知识", "英语刷题流", "英语", "创建", "进度")
 
 
 def write_unified_training_fixture(root: Path, *, labels: tuple[str, ...]) -> tuple[Path, Path]:
@@ -123,16 +123,11 @@ def test_freestyle_rating_last_write_wins_requires_reopen_helper(
         api_src / "modules" / "memory" / "application" / "unit_review_service.py",
         "def rate_review_unit():\n    raise ValueError('active unit review session required')\n",
     )
-    write_file(
-        tmp_path / "docs" / "architecture" / "freestyle-immersive-feed.md",
-        "Re-scoring a completed unit amends from that round's original baseline.\n",
-    )
 
     errors: list[str] = []
     check_architecture.check_freestyle_rating_last_write_wins(errors)
 
     assert any("reopen a dead freestyle glance" in error for error in errors)
-    assert any("latest rating reopens a dead glance" in error for error in errors)
     assert any("idempotent rating replay must stay on this retry glance" in error for error in errors)
 
 
@@ -148,10 +143,6 @@ def test_freestyle_rating_last_write_wins_accepts_reopen_helper(
         "    return start_freestyle_unit_review_session()\n"
         "own_previous_id = encounter.effective_operation_id\n"
         "return json.loads(own_previous.after_state_json)\n",
-    )
-    write_file(
-        tmp_path / "docs" / "architecture" / "freestyle-immersive-feed.md",
-        "<!-- invariant: freestyle-latest-rating-reopens-glance -->\n",
     )
 
     errors: list[str] = []
@@ -338,10 +329,6 @@ def _write_flip_shortcut_fixture(tmp_path: Path, model_source: str) -> None:
         / "FreestyleUnitReviewFlipPanel.tsx",
         "useFreestyleFlipCardShortcuts\n",
     )
-    write_file(
-        tmp_path / "docs" / "architecture" / "freestyle-immersive-feed.md",
-        "<!-- invariant: freestyle-flip-shortcut-page -->\n",
-    )
 
 
 def test_flip_card_shortcut_settings_accepts_shared_page(tmp_path: Path, monkeypatch) -> None:
@@ -396,10 +383,6 @@ def test_freestyle_inline_edit_scope_requires_config_and_settings(
         web_src / "modules" / "settings" / "ui" / "flip-card" / "FlipCardRevealSettingsDialog.tsx",
         "export function FlipCardRevealSettingsDialog() { return null }\n",
     )
-    write_file(
-        tmp_path / "docs" / "architecture" / "freestyle-immersive-feed.md",
-        "Freestyle inline edit stays on the current unit.\n",
-    )
 
     errors: list[str] = []
     check_architecture.check_freestyle_inline_edit_scope(errors)
@@ -408,7 +391,6 @@ def test_freestyle_inline_edit_scope_requires_config_and_settings(
     assert any("honor `editScope`" in error for error in errors)
     assert any("follow flip progress" in error for error in errors)
     assert any("expose edit scope" in error for error in errors)
-    assert any("configurable `editScope`" in error for error in errors)
 
 
 def test_freestyle_inline_edit_expansion_requires_flip_progress_fold(
@@ -440,10 +422,6 @@ def test_freestyle_inline_edit_expansion_requires_flip_progress_fold(
     write_file(
         web_src / "shared" / "ui" / "mindmap-canvas" / "mindMapCollapse.ts",
         "export function reconcileCollapsedNodeIds() {}\n",
-    )
-    write_file(
-        tmp_path / "docs" / "architecture" / "freestyle-immersive-feed.md",
-        "<!-- invariant: freestyle-edit-scope-configurable -->\n",
     )
 
     errors: list[str] = []
@@ -481,10 +459,6 @@ def test_freestyle_inline_edit_scope_accepts_unit_or_palace(
     write_file(
         web_src / "modules" / "settings" / "ui" / "flip-card" / "FlipCardRevealSettingsDialog.tsx",
         "进入编辑 当前专线 整座宫殿\n",
-    )
-    write_file(
-        tmp_path / "docs" / "architecture" / "freestyle-immersive-feed.md",
-        "<!-- invariant: freestyle-edit-scope-configurable -->\n",
     )
 
     errors: list[str] = []
@@ -1930,7 +1904,7 @@ def test_palaces_must_use_backups_public_facade(tmp_path: Path, monkeypatch) -> 
     ]
 
 
-def test_removed_ai_entries_stay_deleted_and_listening_pipeline_stays(
+def test_removed_ai_entries_stay_deleted_and_only_quiz_flow_ai_stays(
     tmp_path: Path, monkeypatch
 ) -> None:
     api_src = tmp_path / "apps" / "api" / "src" / "memory_anki"
@@ -1945,19 +1919,19 @@ def test_removed_ai_entries_stay_deleted_and_listening_pipeline_stays(
         "def transcribe():\n    return None\n",
     )
     write_file(api_src / "infrastructure" / "llm" / "openai_compatible.py", "def call():\n    return None\n")
-    write_file(
-        api_src / "infrastructure" / "llm" / "external_ai_call_logs.py",
-        "def log_call():\n    return None\n",
-    )
+    write_file(api_src / "infrastructure" / "llm" / "gemini_compatible.py", "def call():\n    return None\n")
+    write_file(api_src / "modules" / "settings" / "application" / "ai_settings.py", "X = 1\n")
 
     errors: list[str] = []
     check_architecture.check_removed_ai_entries_stay_deleted(errors)
 
     assert any("english_reading" in error and "must stay deleted" in error for error in errors)
+    # The old listening AI pipeline is a removed entry now (2026-12-01: only 刷题流 AI stays).
+    assert any("dashscope_gateway.py" in error and "must stay deleted" in error for error in errors)
     assert not any("must stay." in error for error in errors)
 
 
-def test_removed_ai_entries_require_listening_pipeline(tmp_path: Path, monkeypatch) -> None:
+def test_removed_ai_entries_require_single_quiz_flow_ai_runtime(tmp_path: Path, monkeypatch) -> None:
     api_src = tmp_path / "apps" / "api" / "src" / "memory_anki"
     monkeypatch.setattr(check_architecture, "REPO_ROOT", tmp_path)
     monkeypatch.setattr(check_architecture, "API_SRC", api_src)
@@ -1965,9 +1939,9 @@ def test_removed_ai_entries_require_listening_pipeline(tmp_path: Path, monkeypat
     errors: list[str] = []
     check_architecture.check_removed_ai_entries_stay_deleted(errors)
 
-    assert any("dashscope_gateway.py" in error for error in errors)
     assert any("openai_compatible.py" in error for error in errors)
-    assert any("external_ai_call_logs.py" in error for error in errors)
+    assert any("gemini_compatible.py" in error for error in errors)
+    assert any("ai_settings.py" in error for error in errors)
 
 
 def test_reviews_must_use_sessions_public_facade(tmp_path: Path, monkeypatch) -> None:
@@ -2650,17 +2624,12 @@ def test_freestyle_scope_quiz_overlay_requires_parked_progress_and_carry(
         "list_active_palace_ids_by_subject_ids(session, [5])\n"
         "question_node_ratings = _resolve_question_node_ratings()\n",
     )
-    write_file(
-        tmp_path / "docs" / "architecture" / "freestyle-immersive-feed.md",
-        "英语 is immediately left of **文字**.\n",
-    )
     errors: list[str] = []
     check_architecture.check_freestyle_scope_quiz_overlay(errors)
     assert any("park out-of-scope progress" in error for error in errors)
     assert any("empty overlay quiz progress" in error for error in errors)
     assert any("this round's review palaces" in error for error in errors)
     assert any("must not resolve subjects into palaces" in error for error in errors)
-    assert any("not the subject union" in error for error in errors)
 
 
 def test_overlay_quiz_never_resolves_subjects_into_palaces(tmp_path: Path, monkeypatch) -> None:
@@ -3448,11 +3417,6 @@ def test_freestyle_overlay_clear_is_settlement_not_per_palace(
         "def build_overlay_question_pack():\n    return {}\n",
     )
     write_file(
-        tmp_path / "docs" / "architecture" / "freestyle-immersive-feed.md",
-        "英语 is immediately left of **文字**.\nnot the subject union\n"
-        "When a palace's review units in the current round are all scored, the UI asks\n",
-    )
-    write_file(
         web_src / "modules" / "practice" / "ui" / "freestyle" / "hooks" / "useImmersiveQueue.ts",
         "function promptOverlayPalaceClear() { overlayClearConfirmLabel() }\n",
     )
@@ -3475,7 +3439,6 @@ def test_freestyle_overlay_clear_is_settlement_not_per_palace(
     assert any("when one palace finishes scoring" in error for error in errors)
     assert any("settlement page must ask" in error for error in errors)
     assert any("settlement 完成 slot" in error for error in errors)
-    assert any("settlement page, not when one palace" in error for error in errors)
 
 
 def test_question_practice_has_no_lifecycle_gate(tmp_path: Path, monkeypatch) -> None:
@@ -3538,16 +3501,11 @@ def test_freestyle_scope_quiz_overlay_requires_inline_english_and_no_zoom_chrome
         / "FreestyleUnitReviewFlipPanel.tsx",
         "englishInOverflow\n",
     )
-    write_file(
-        tmp_path / "docs" / "architecture" / "freestyle-immersive-feed.md",
-        "The immersive mind-map toolbar leads with 做题 and puts **英语** in ⋯.\n",
-    )
     errors: list[str] = []
     check_architecture.check_freestyle_scope_quiz_overlay(errors)
     assert any("zoom in/out buttons" in error for error in errors)
     assert any("ClipboardList icon" in error for error in errors)
     assert any("keep 英语 inline" in error for error in errors)
-    assert any("immediately left of 文字" in error for error in errors)
 
 
 def test_backup_snapshot_policy_blocks_full_create_on_router(

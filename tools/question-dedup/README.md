@@ -94,4 +94,4 @@ python clean_ocr_tails.py --apply    # 备份后写入
 
 - 脚本默认连真实库，`--apply` 前先跑干跑；`apply_plan.py` 自带备份和校验，校验不过会拒绝写入。
 - 回滚：`update palace_quiz_questions set deleted_at = null where id in (...)`，id 见 `rollback-*.json`。
-- 2026-11-06 首次执行：7222 → 5738，删 1484，另修 2 道答案、13 道单选多答案。详见 `deliverables/题库去重-2026-11-06.md`。
+- 2026-11-06 首次执行：7222 → 5738，删 1484，另修 2 道答案、13 道单选多答案。详细报告已于 2026-11-30 删除。

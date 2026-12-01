@@ -8,7 +8,7 @@
 
 ## 1. 项目定位
 
-Memory Anki 是一个自用的本地学习产品，核心是“记忆宫殿 + 间隔重复 + AI 辅助知识生产”。PWA 使用完整桌面端前端，默认入口是 `/freestyle`，不再维护单独移动端应用或 `/m` 功能面。
+Memory Anki 是一个自用的本地学习产品，核心是“记忆宫殿 + 间隔重复 + AI 辅助知识生产”。PWA 使用完整桌面端前端，默认入口是 `/freestyle/quiz`（刷题流），不再维护单独移动端应用或 `/m` 功能面。主导航首项与默认首页为「刷题流」。
 
 它不是公开 SaaS，不面向多用户，也不需要把数据上传到云服务。主要运行在两台 Windows 电脑上，运行时数据（数据库与附件）放在每台电脑各自的同步数据文件夹中；**不要**使用固定盘符、`MemoryAnki-Sync` 或百度同步目录作为运行时约束。设备间由应用外的同步工具同步文件，应用本身不实现文件同步。PWA 通过本机后端和 Tailscale 私有网络访问，不是独立后端或公网服务。因此代码修改时最重要的隐含约束是：**不能写出只能在当前电脑运行的路径、配置或数据假设**。
 
@@ -16,19 +16,23 @@ Memory Anki 是一个自用的本地学习产品，核心是“记忆宫殿 + �
 
 | 能力域 | 说明 |
 |---|---|
-| 记忆宫殿 `palaces` | 宫殿、挂钩、分段、迷你宫殿、附件、版本快照、结构编辑。宫殿焦点练习已退役。根节点永久标记会生成「整宫」单元（整座宫殿一个复习单元） |
-| 复习 `reviews` | 每个记忆单元独立排期：新卡采用二段定锚（当天 20 分钟复查 → 第 2 天隔夜检验），之后交给受控 FSRS（目标记忆率 90%，基准最长 365 天，叠加 ±5% 抖动后实际最多约 383 天）；具体评分分支见 `docs/复习排期设计.md`。保留同日重试、提前复习不改期等产品规则；「睡前复习」追加今天已评分的复习单元，只记录不改排期。宫殿/分段/迷你宫殿多粒度复习、队列与进度。`stage_index` 只是间隔的兼容投影，界面显示真实间隔 |
+| 记忆宫殿 `content`（宫殿）| 宫殿、挂钩、附件、版本快照、结构编辑。根节点永久标记会生成「整宫」单元（整座宫殿一个复习单元）。分段、迷你宫殿、睡前复习、宫殿焦点练习均已删除（功能与数据都已清理） |
+| 复习排期 `study_engine` + `study` | 每个记忆单元独立排期：新卡二段定锚（当天 20 分钟复查 → 第 2 天隔夜检验），之后交给官方 `fsrs` 库（目标记忆率 90%，基准最长 365 天，±5% 抖动后实际最多约 383 天）；凌晨 3 点换学习日。`study_engine` 为纯计算（零依赖、不读系统时钟）；`review_log` 只追加不改写，`unit_schedule` 由最后一条有效记录算出。规则依据见 `docs/architecture/` 与 `核心重构方案`（百度同步盘 docs 目录） |
+| 刷题流 `freestyle` / quiz-flow | 默认首页 `/freestyle/quiz`：预习 / 真题 / 补漏三段，R1–R5 补漏链，AI 后台自动出题（服务器端续跑），分批（章节地图勾选）、结算本轮。电脑与手机共用一个做题窗口（手机宽度 <1024 自动切换布局）。做题配置统一放在「题单」顶部（电脑右侧抽屉、手机全屏），**每项改了立即生效并回溯修正已有记录、来回切可还原**：顺序/范围由服务器 `rescope` 重排且保留作答；「补漏题放哪」用 `rearrangeInsertions` 挪动已出好未做的补漏题；改「严格评分」或打开「自动入排期」会按新规则改写本轮已做完单元的自动评分（`_resync_after_settings`）。新增配置项必须遵守这一条 |
+| 随心刷卡 `freestyle`（`/freestyle`） | 与刷题流共用同一轮范围的刷卡流：一次一张导图卡，1–4 评分，重练队列由引擎 `card_queue` 计算。宫殿/章节/记忆阶梯入口可限定只看某几座宫殿 |
+| 一轮进度（新核心）| 一轮刷题/刷卡的进度只在服务器存一份（`study_round` + `study_round_event`，事件编号全局唯一，重发只算一次）；前端是唯一状态仓库 + 离线发件箱，先在界面生效、后台送达 |
+| 做题记录 `question_attempt` | 统一的做题记录（替代旧 `quiz_attempt_events` / `freestyle_quiz_attempts`）；错题、历史战绩基于此表 |
+| 旧后端层（过渡期） | `practice` / 旧 `memory` 轮次与评分层仍在，`review_unit_states` 与 `legacy_op_mirror` 镜像仍为考试总览、导出、复习汇总的读数来源；计划把这些读数改读新表后撤镜像、删旧后端（见核心重构方案第九节）|
 | 测验 `quiz` | 选择题、简答题、手动增删改查、答题与做题叠加层 |
 | 思维导图导入 `produce` | 手动 JSON、Markdown、整库导入导出；“文字转脑图”走 JSON 路径 |
 | 知识体系 `knowledge` | 学科、章节树、知识导入、章节与宫殿/题目联动 |
-| 英语学习 `english` / `english_lookup` | 英语刷题流（`/english/practice` 独立导航入口，含二刷、盲标与独立卡点回访池）；听力课程与看视频敲字幕、完形阅读（`/english/listening`、`/english/cloze`）；查词翻译 |
-| 随心模式 `freestyle` | 面向当天训练的沉浸刷卡流（`/freestyle`）与刷题流（`/freestyle/quiz`）；PWA 默认入口为 `/freestyle/quiz` |
-| 学习会话 `session` | 宫殿练习、分段、迷你宫殿、复习等会话进度 |
+| 英语学习 `english` / `english_lookup` | 英语刷题流（`/english/practice` 独立导航入口，含二刷、盲标与独立卡点回访池）；听力课程（只能导入自带字幕创建，AI 转写/翻译已删除）与看视频敲字幕、完形阅读（`/english/listening`、`/english/cloze`）；查词翻译。英语刷题流的 AI 补漏（攻坚包/导入/自动生成/R 轮）已删除 |
+| 学习会话 `session` | 复习等会话进度；开始页每次进入显示概览，每天第一次另附昨天的回顾 |
 | 仪表盘 `dashboard` | 今日复习、近期状态、新宫殿概览；不统计学习时长 |
 | 反馈导演 `shared/fx` | 统一反馈运行时：`cue()` → 配方 → 声音 / 震动 / CSS 果冻动效 / DOM 小动效，owner 作用域取消。无粒子、无 WebGL、无 FX Lab |
 | 主题包 `shared/theme` | 单一 `study` 主题（纸墨书房），只含翻页/翻开时长与 `theme-color`；不随成长解锁 |
 | PWA `pwa` | 通过 Tailscale 访问完整桌面端前端，默认进入 `/freestyle` |
-| 设置 `settings` | AI 模型注册、场景模型、提示词、复习参数、客户端偏好 |
+| 设置 `settings` | 唯一的 AI 设置（中转站地址 + 密钥 + 模型名，默认 gpt-6.1-sol）、复习参数、客户端偏好 |
 | 备份 `backups` | 启动/关闭/周期备份、宫殿版本、数据库恢复 |
 
 ---
@@ -91,7 +95,7 @@ Memory Anki/
 │   ├── web/                    React + Vite 前端
 │   └── shared/                 跨应用静态数据
 ├── tools/                      启动、停止、配置、自启、备份、迁移、架构检查、内容处理脚本
-├── docs/                      产品说明、排期文档、故障档案、门禁资产（索引见 docs/README.md）
+├── docs/                      架构门禁资产（见 docs/architecture/README.md）
 ├── local-config/               每台电脑自己的本地配置
 ├── runtime-data/               本地运行数据目录，原则上不提交用户数据
 ├── ralph/                      Ralph 自动化代理使用的 PRD 数据
@@ -183,17 +187,20 @@ modules/<feature>/
 
 | 模块 | 主要职责 |
 |---|---|
-| `content` | 宫殿、分段、迷你宫殿、导入导出、标题同步、宫殿编辑器 |
+| `study_engine` | 纯计算核心（零依赖）：排期规则、到期集合、做题池组题与排序、一轮事件归约、卡片队列、新宫殿冲刺排期。单文件 ≤ 400 行，由架构检查强制 |
+| `study` | 新核心的持久化与接口：单元排期、`review_log`、一轮事件流、做题记录；刷题流与随心刷卡的唯一后端入口 |
+| `legacy_import` | 一次性从旧库导入新表（旧表只读，可重复运行） |
+| `content` | 宫殿、挂钩、导入导出、标题同步、宫殿编辑器（分段/迷你宫殿已删除） |
 | `quiz` | 题目手动增删改查、答题、做题叠加层 |
-| `memory` | 复习队列、提交结果、调度策略、进度投影 |
+| `memory` | 旧复习层（过渡期保留，见第 12 节） |
 | `session` | 学习会话进度 |
 | `knowledge` | 学科、章节、知识导入 |
 | `mindmap_document` | 思维导图文档规则与快照 |
-| `practice` | 随心训练 feed、轮次与卡片队列 |
+| `practice` | 旧随心训练 feed 与轮次（过渡期保留，待撤除） |
 | `produce` | JSON、Markdown、整库导入导出 |
-| `settings` | AI 模型注册表、提示词、复习设置 |
+| `settings` | 唯一的 AI 设置 `application/ai_settings.py`（`/settings/ai`）、复习设置 |
 | `dashboard` | 聚合页面数据 |
-| `english` | 英语听写课程、本地字幕导入与句级拼写；听力课程生成会经 AI 运行时调用 ASR 与翻译（本地字幕导入路径不调用） |
+| `english` | 英语听写课程、本地字幕导入与句级拼写（不再调用任何 AI） |
 | `english_lookup` | 词典查词与翻译引擎 |
 | `exam` | 考试日期、星级权重、导图抽查 |
 | `backups` | 启停备份、版本快照、恢复 |
@@ -231,7 +238,8 @@ apps/web/src/
 
 前端业务能力统一放在 `apps/web/src/modules/*`，当前模块包括：
 
-`backup`、`content`、`dashboard`、`english`、`english-lookup`、`exam`、`memory`、`mindmap`、`practice`、`produce`、`quiz`、`search`、`session`、`settings`。
+`backup`、`content`、`dashboard`、`english`、`english-lookup`、`exam`、`memory`、`mindmap`、`practice`、`produce`、`quiz`、`quiz-flow`（刷题流新做题窗口）、`search`、`session`、`settings`。
+新核心前端：`widgets/quiz-flow`（刷题流）与 `widgets/freestyle-scope-quiz`、`widgets/card-flow`（随心刷卡）；旧随心页与旧刷题页已删除（2026-11-30，提交 `1d0d0776`），`/freestyle-legacy`、`/freestyle/quiz-legacy` 仅作重定向。
 
 模块内部按 `domain`、`application`、`ui`、`api` 组织；模块之间通过 `public.ts`、共享端口或页面/组件组合通信。
 
@@ -288,7 +296,7 @@ apps/web/src/
 - 快速检查：`python tools/quality_gate.py`
 - 完整交付：`python tools/quality_gate.py --full`
 - 启动器冒烟（改动运行时启动、打包、迁移、依赖、前端构建产物或启动脚本后）：`python tools/quality_gate.py --launchers`
-- 当前架构地图与迁移顺序：`docs/architecture/README.md`（2026-11-04 后只保留门禁消费的最小集；整体架构以本文档与各模块 `MODULE.md` 为准，文档索引见 `docs/README.md`）
+- 当前架构地图与迁移顺序：`docs/architecture/README.md`（只保留门禁消费的最小集；整体架构以本文档与各模块 `MODULE.md` 为准）
 
 ## 6. 架构边界和修改原则
 
@@ -322,7 +330,7 @@ apps/web/src/
 - `AGENTS.md`
 - `apps/api/pyproject.toml` 的 import-linter 配置
 - `tools/check_architecture.py`
-- `docs/README.md`：文档索引（现行 / 历史 / 门禁资产）
+- `docs/architecture/`：门禁资产，索引见其 README
 - `docs/architecture/`：只保留 `tools/check_architecture.py` 直接消费的 10 份门禁资产；架构性修改前必须阅读其中的 README 与对应守卫文档
 - `apps/**/MODULE.md`：模块级职责与边界
 
@@ -457,29 +465,18 @@ npm run openapi:types
 
 ## 10. AI 功能与配置线索
 
-项目通过 OpenAI-compatible 协议接入多家模型供应商。常见供应商和配置在 `.env.example`、`core/config.py`、`settings` 模块、前端 AI 配置页面中体现。
+**2026-12-01 起全应用只保留一个 AI 模型（gpt-6.1-sol），只服务刷题流**；旧的 AI 设计（模型目录、多厂商、按场景选模型、提示词库与版本、AI 调用日志、质量统计、记忆桩联想、英语听力 ASR/翻译、英语刷题 AI 补漏、随心 AI 讲解、简答 AI 点评）已整体删除，数据库由迁移 `0094_single_ai_model` 清掉。用户之后会重新设计，不要从历史提交恢复旧设计；`tools/check_architecture.py` 的 `REMOVED_AI_ENTRY_FILES` 会拦截。
 
-AI 相关功能分布较广：
+- 配置：Config 表 `ai.base_url` / `ai.api_key` / `ai.model` / `ai.protocol`（`gemini` 或 `openai`）/ `ai.thinking_enabled`；读写只走 `/settings/ai`（密钥只写不读，`/settings` 通用接口跳过 `ai.` 前缀）。前端设置页 `/profile/ai` 只有一张卡片（地址、模型名、接口格式、密钥、深度思考、测试连接）。
+- 运行时：`platform.application.ResolvedAiRuntime` + `AiRuntimeProvider.resolve()`（无参数），实现是 `settings/infrastructure/ai_runtime_provider.py`；调用层 `infrastructure/llm/openai_compatible.py`、`gemini_compatible.py`（含 `stream_gemini_text` 流式）。
+- 用到 AI 的只有：刷题流补漏/预习出题（`quiz/application/ai_remediation_generation.py`、`study/application/remediation_jobs.py`）和做题时的「AI 问」（`quiz/application/ai_question_chat.py`、`/quiz-ai-chat/*`、前端 `widgets/quiz-ai-ask`）。
+- 前端 `useSavedQuizAiConfig` 只剩「配好了没有 + 模型名」，`options`/`effort` 是兼容旧调用方的空壳，服务器不再读 `ai_options`。
 
-- 思维导图导入：`modules/produce/application/mindmap_import`
-- 题目生成：`modules/quiz/application/quiz_generation_*`
-- AI 模型注册表：`modules/settings/application/ai_model_registry_*`
-- 前端模型配置：`modules/settings/domain/ai-runtime-entity` 与 `modules/settings/ui/profile`
-- AI 调用日志：`infrastructure/llm/external_ai_call_logs.py`
+修改 AI 调用时要注意：不要把 API key 写入代码或文档。
 
-修改 AI 调用时要注意：
+### 刷题流「AI 问」
 
-- 不要把 API key 写入代码或文档。
-- 场景模型、thinking 开关、供应商 base URL 可能来自配置表或本地环境。
-- 需要保留跨供应商兼容性，避免只适配某一家 provider。
-
----
-
-### 刷题 AI 管理与自定义服务商
-
-设置 → AI 管理（`/profile/ai`）已收口为单页聚焦的「刷题自动补漏」AI 配置：
-- 顶部直接配置刷题自动补漏（`quiz_remediation`）的模型、思考开关与思考强度（`reasoning_effort`：`default` / `low` / `medium` / `high`，持久化在服务端 Config 表），支持测试连接与保存；刷题窗口的 AI 攻坚面板仅展示当前生效模型与思考强度，点击可跳转回 AI 管理修改，不再在刷题窗口内弹模型配置框。
-- 下方仅管理用户添加的自定义服务商（及已配置密钥的旧服务商），不再默认堆出未配置的固定厂商卡片，也不再保留接入/模型/场景/提示词块/观测五标签页。每个自定义服务商有独立名称、API Key、Base URL 与协议（OpenAI 兼容或 Gemini 原生兼容），支持拉取模型、手动添加/移除模型、测试连接与清空密钥；删除自定义服务商时会自动先移除其关联模型。密钥保存在服务端 Config 数据中，列表仅返回掩码。
+做题时点「AI 问」（电脑顶栏药丸按钮；手机顶栏问号气泡；预习/补漏的全屏做题顶栏也有）：电脑右侧抽屉、手机底部弹层（贴着键盘、系统返回键先关弹层）。输入框上方两个开关：「题目+选项」（默认开，含答案、解析和我的作答）与「附带本宫殿导图」（记住选择）；同一段对话里相同背景只发一次（显示「已在对话中」）。一键提问按钮（我错在哪/讲透这题/其他选项错在哪/记忆口诀/举个例子/对应导图哪里/出道变式题）。流式回答，可停止、重试/重新回答、复制、「追加到解析」（只对题库里的题，写进 `analysis` 末尾「【AI 问答补充】」）。对话存服务器（`quiz_ai_chat_thread` / `quiz_ai_chat_message`），打开同一道题自动接上最近一段；历史记录可按本题/全部题目查看、搜索（问题、题干、宫殿、回答内容）、逐条删除或清空。面板带 `data-quiz-shortcut-settings`，输入时做题快捷键（如 Backspace 删除本题）不会触发。
 
 ## 11. 数据与运行时目录
 
@@ -518,3 +515,7 @@ AI 相关功能分布较广：
 - 2026-11-29：主导航以「刷题流」为首项与默认首页；补漏工作台支持手动攻坚包（紧凑 JSON 协议，向下兼容旧展开字段）与自动 AI 出题双模式、分批导出与收尾条批次结单（`先放后面，切下一批` / `放过本批` / `标已掌握`），并与单元处置在桌面/PWA 双向同步；AI 设置支持自定义 OpenAI/Gemini 原生协议中转商，场景级 `allow_gemini` 控制协议边界。
 
 - 2026-11-29（`rebuild/core` 分支）：核心重构第 1 阶段——删除复习提醒推送（Bark）、复制导出工作台、Electron 桌面窗口；成长等级后端此前已删除。方案见百度同步盘 `docs/核心重构方案.md`。
+- 2026-11-30：核心重构完成并正式切换（合并 `74e21c46`，之后 `1d0d0776`）——新增 `study_engine`（纯计算）与 `study` / `legacy_import`，新表 `review_log`、`unit_schedule`、`study_round`、`study_round_event`、`question_attempt`；旧随心页与旧刷题页及其前端约 4.3 万行删除，旧 URL 重定向到新页；R 级补漏改为服务器后台出题（关页面不中断、重启续跑）；随心刷卡接同一引擎；`legacy_op_mirror` 镜像新评分到旧表，供考试总览等读数过渡。
+- 2026-11-30：文档大更新——本节与第 1、4、5.2 节按新核心重写；删除已被取代的 `doc/交互/01-随心-开始页.md`、`02-随心-轮次配置.md`、`10-做题-做题窗口.md`、`docs/architecture/database-handoff-disabled.md`（该工具入口即拒绝执行）与临时摘要文件。`docs/architecture/freestyle-immersive-feed.md`、`doc/PRD.md`、`doc/01`、`doc/02`、`deliverables/` 已删除，对应门禁检查与测试同步移除。`live-study-presence.md` 仍对应在用代码，保留。
+- 2026-11-30：刷题流「做题范围」统一——右侧章节地图勾选的宫殿/单元（`flow.batch_unit_ids`，前端 `studyScope`）同时约束预习、真题、补漏（出题、分批、计数）；范围外错题结算时照常带走。补漏按宫殿分组、题头标明宫殿/单元/第几批；从「外部 AI」切到「AI 自动出题」时清掉 `preexisting_roots`，手动期没出题的错题自动补出。预习支持无单元的整座宫殿。
+- 注意：分段、迷你宫殿、睡前复习已彻底删除（数据与功能），不要再引用 `bedtime` 字段或相关入口。

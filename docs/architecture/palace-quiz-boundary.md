@@ -63,5 +63,5 @@ quiz.application -> platform.application UnitOfWork
 
 统计侧兜底：绑定指向的 `node_uid` 在导图中已不存在时，这道题按宫殿根节点计入（`buildSubtreeQuestionMap` 把孤儿边并入根集合），因此「后端回收尚未落库」的瞬间，删卡也不会让题从任何角标计数里消失。
 
-这覆盖正式编辑器、随心编辑、剪空删卡、版本恢复和导入应用等所有走保存接口的路径。离线修复用 `tools/repair_orphaned_quiz_bindings.py`（默认只审计，`--apply` 先整库备份）；审计报告在 `deliverables/题目绑定丢失审计-2026-11-07.md`。
+这覆盖正式编辑器、随心编辑、剪空删卡、版本恢复和导入应用等所有走保存接口的路径。离线修复用 `tools/repair_orphaned_quiz_bindings.py`（默认只审计，`--apply` 先整库备份）；审计报告已于 2026-11-30 随 `deliverables/` 删除。
 <!-- invariant: palace-quiz-deleted-node-rehomes-to-root -->

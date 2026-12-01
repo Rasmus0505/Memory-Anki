@@ -45,6 +45,17 @@ REMOVED_AI_ENTRY_FILES = (
     "apps/api/src/memory_anki/infrastructure/llm/gateway.py",
     "apps/web/src/modules/english-reading",
     "apps/web/src/pages/create/BatchGenerationWorkspacePage.tsx",
+    # 2026-12-01：AI 只保留刷题流（补漏/预习出题 + AI 问）一个模型 gpt-6.1-sol。
+    "apps/api/src/memory_anki/modules/english/infrastructure/dashscope_gateway.py",
+    "apps/api/src/memory_anki/modules/english/application/task_service.py",
+    "apps/api/src/memory_anki/modules/english/application/practice_ai_generation.py",
+    "apps/api/src/memory_anki/modules/content/application/peg_association_service.py",
+    "apps/api/src/memory_anki/infrastructure/llm/external_ai_call_logs.py",
+    "apps/api/src/memory_anki/modules/settings/application/ai_model_registry.py",
+    "apps/api/src/memory_anki/modules/settings/application/ai_custom_providers.py",
+    "apps/api/src/memory_anki/modules/settings/application/ai_prompt_composition.py",
+    "apps/api/src/memory_anki/modules/settings/application/ai_prompt_templates",
+    "apps/api/src/memory_anki/platform/application/prompt_catalog.py",
 )
 
 FORBIDDEN_WEB_IMPORTS = {
@@ -232,6 +243,10 @@ DESTRUCTIVE_MIGRATION_PATTERNS = {
     "rename table ": "rename tables",
 }
 HISTORICAL_DESTRUCTIVE_UPGRADE_EXCEPTIONS = {
+    "0094_single_ai_model.py": (
+        "User-approved (2026-12-01): keep only the 刷题流 AI model gpt-6.1-sol; drop the model catalog, "
+        "prompt library, AI call logs and the removed AI features' tables."
+    ),
     "0090_remove_reminders.py": (
         "User-approved removal of the Bark reminder feature: only the delivery log and the settings row holding the device key."
     ),
@@ -1715,20 +1730,20 @@ def check_ai_credential_tombstones(errors: list[str]) -> None:
             )
 
 def check_removed_ai_entries_stay_deleted(errors: list[str]) -> None:
-    """In-app AI features and the PDF library stay deleted. Listening ASR/translation stays."""
+    """Only the 刷题流 AI stays (one model). Everything in REMOVED_AI_ENTRY_FILES stays deleted."""
     for relative in REMOVED_AI_ENTRY_FILES:
         path = REPO_ROOT / relative
         if path.exists():
             errors.append(f"{relative}: removed AI/PDF entry must stay deleted.")
-    listening = (
-        API_SRC / "modules" / "english" / "infrastructure" / "dashscope_gateway.py",
+    kept = (
         API_SRC / "infrastructure" / "llm" / "openai_compatible.py",
-        API_SRC / "infrastructure" / "llm" / "external_ai_call_logs.py",
+        API_SRC / "infrastructure" / "llm" / "gemini_compatible.py",
+        API_SRC / "modules" / "settings" / "application" / "ai_settings.py",
     )
-    for path in listening:
+    for path in kept:
         if not path.exists():
             errors.append(
-                f"{path.relative_to(REPO_ROOT).as_posix()}: English listening AI pipeline must stay."
+                f"{path.relative_to(REPO_ROOT).as_posix()}: the single 刷题流 AI runtime must stay."
             )
 
 def check_review_application_boundary(errors: list[str]) -> None:
@@ -2504,29 +2519,6 @@ def check_freestyle_scope_quiz_overlay(errors: list[str]) -> None:
                 f"{contract_path.relative_to(REPO_ROOT).as_posix()}: "
                 "must not re-declare the removed `cleared_review_palace_ids` field."
             )
-    feed_doc = REPO_ROOT / "docs" / "architecture" / "freestyle-immersive-feed.md"
-    if feed_doc.exists():
-        feed_source = feed_doc.read_text(encoding="utf-8", errors="ignore")
-        if not has_invariant(feed_source, "freestyle-english-nav-beside-text"):
-            errors.append(
-                f"{feed_doc.relative_to(REPO_ROOT).as_posix()}: "
-                "must document 英语 immediately left of 文字, not buried in the overflow menu."
-            )
-        if not has_invariant(feed_source, "freestyle-overlay-round-units-not-subject-union"):
-            errors.append(
-                f"{feed_doc.relative_to(REPO_ROOT).as_posix()}: "
-                "overlay quiz must document round review palaces, not the subject union."
-            )
-        if not has_invariant(feed_source, "freestyle-overlay-objective-subjective-mix"):
-            errors.append(
-                f"{feed_doc.relative_to(REPO_ROOT).as_posix()}: "
-                "overlay quiz config must document 客观/主观 selection and 混合插入."
-            )
-        if not has_invariant(feed_source, "freestyle-overlay-clear-on-settlement-page"):
-            errors.append(
-                f"{feed_doc.relative_to(REPO_ROOT).as_posix()}: "
-                "overlay clear must happen on the settlement page, not when one palace finishes scoring."
-            )
     queue_hook = (
         WEB_SRC / "modules" / "practice" / "ui" / "freestyle" / "hooks" / "useImmersiveQueue.ts"
     )
@@ -2860,13 +2852,6 @@ def check_freestyle_inline_edit_scope(errors: list[str]) -> None:
                 f"{dialog.relative_to(REPO_ROOT).as_posix()}: flip-card settings must expose edit scope."
             )
 
-    feed_doc = REPO_ROOT / "docs" / "architecture" / "freestyle-immersive-feed.md"
-    if feed_doc.exists():
-        feed_source = feed_doc.read_text(encoding="utf-8", errors="ignore")
-        if not has_invariant(feed_source, "freestyle-edit-scope-configurable"):
-            errors.append(
-                f"{feed_doc.relative_to(REPO_ROOT).as_posix()}: must document configurable `editScope`."
-            )
 
 
 def check_enter_reveal_viewport_follow(errors: list[str]) -> None:
@@ -3064,14 +3049,6 @@ def check_freestyle_canvas_pan(errors: list[str]) -> None:
             errors.append(
                 f"{pager.relative_to(WEB_SRC).as_posix()}: chevrons must stay 上一张 / 下一张."
             )
-    feed_doc = REPO_ROOT / "docs" / "architecture" / "freestyle-immersive-feed.md"
-    if feed_doc.exists():
-        feed_source = feed_doc.read_text(encoding="utf-8", errors="ignore")
-        if not has_invariant(feed_source, "freestyle-review-map-stays-pannable"):
-            errors.append(
-                f"{feed_doc.relative_to(REPO_ROOT).as_posix()}: review maps must stay pannable "
-                "instead of yielding one-finger map pan to the snap scroller."
-            )
 
 
 def check_freestyle_unit_progress_kernel(errors: list[str]) -> None:
@@ -3135,14 +3112,6 @@ def check_freestyle_rating_last_write_wins(errors: list[str]) -> None:
             f"{service.relative_to(REPO_ROOT).as_posix()}: "
             "idempotent rating replay must stay on this retry glance."
         )
-    feed_doc = REPO_ROOT / "docs" / "architecture" / "freestyle-immersive-feed.md"
-    if feed_doc.exists():
-        feed_source = feed_doc.read_text(encoding="utf-8", errors="ignore")
-        if not has_invariant(feed_source, "freestyle-latest-rating-reopens-glance"):
-            errors.append(
-                f"{feed_doc.relative_to(REPO_ROOT).as_posix()}: "
-                "must document that the latest rating reopens a dead glance."
-            )
 
 
 def check_consumer_context_public_facades(errors: list[str]) -> None:
@@ -4511,19 +4480,6 @@ def check_prompt_catalog_boundaries(errors: list[str]) -> None:
                 f"{path.relative_to(REPO_ROOT)}: business application code must depend on platform PromptCatalog, not settings implementations."
             )
 
-    prompt_models = API_SRC / "infrastructure" / "db" / "_tables" / "misc.py"
-    if prompt_models.exists():
-        source = prompt_models.read_text(encoding="utf-8", errors="ignore")
-        for model_name in (
-            "AiPromptBlock",
-            "AiPromptBlockVersion",
-            "AiPromptSceneDefault",
-            "AiPromptSceneVersion",
-        ):
-            if f"class {model_name}" not in source:
-                errors.append(
-                    f"{prompt_models.relative_to(REPO_ROOT)}: missing settings-owned `{model_name}` model."
-                )
 
 def check_unified_training_evidence(errors: list[str]) -> None:
     nav_path = WEB_SRC / "app" / "shell" / "navSections.ts"
@@ -5018,7 +4974,6 @@ def check_flip_card_shortcut_settings(errors: list[str]) -> None:
         / "components"
         / "FreestyleUnitReviewFlipPanel.tsx"
     )
-    doc = REPO_ROOT / "docs" / "architecture" / "freestyle-immersive-feed.md"
     for path, label in (
         (model, "flip shortcut model"),
         (dialogue, "翻卡设置 dialog"),
@@ -5060,11 +5015,6 @@ def check_flip_card_shortcut_settings(errors: list[str]) -> None:
     if "useFreestyleFlipCardShortcuts" not in panel_source:
         errors.append(
             f"{panel.relative_to(REPO_ROOT).as_posix()}: must wire the shared flip shortcut hook."
-        )
-    doc_source = doc.read_text(encoding="utf-8", errors="ignore") if doc.exists() else ""
-    if not has_invariant(doc_source, "freestyle-flip-shortcut-page"):
-        errors.append(
-            f"{doc.relative_to(REPO_ROOT).as_posix()}: must document the flip shortcut page and 收卡."
         )
 
 
@@ -5321,7 +5271,7 @@ def check_learning_progress_read_only(errors: list[str]) -> None:
 BASELINE_STAGED_THEN_READ: set[str] = {
     # Startup seed: the loop reads-then-inserts, so iteration 2 flushes iteration
     # 1's row. Runs once at boot, not on the request path.
-    "app/startup_runtime.py:50",
+    "app/startup_runtime.py:44",
     # Palette snapshot restore: already inside one long explicit transaction that
     # is expected to be exclusive.
     "modules/backups/application/backup_palace_restore.py:183",
@@ -5330,10 +5280,6 @@ BASELINE_STAGED_THEN_READ: set[str] = {
     "modules/quiz/application/practice_progress.py:103",
     # AI prompt/scene seeds and admin edits: settings writes made by one person from
     # one settings page, none on the study hot path.
-    "modules/settings/application/ai_prompt_composition.py:52",
-    "modules/settings/application/ai_prompt_composition.py:99",
-    "modules/settings/application/ai_prompt_composition.py:124",
-    "modules/settings/application/ai_prompt_composition.py:398",
 }
 
 

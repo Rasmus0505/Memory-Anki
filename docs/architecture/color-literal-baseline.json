@@ -28,7 +28,7 @@
   "apps/web/src/shared/feedback/FeedbackStatus.tsx": 12,
   "apps/web/src/shared/lib/mindmap-split-marks/splitMarks.ts": 12,
   "apps/web/src/shared/lib/mindmapRichText.ts": 1,
-  "apps/web/src/shared/logs/components/AppLogDrawer.tsx": 13,
+  "apps/web/src/shared/logs/components/AppLogDrawer.tsx": 3,
   "apps/web/src/shared/preferences/markColorLabels.ts": 7,
   "apps/web/src/shared/theme/packs/study.ts": 2,
   "apps/web/src/shared/theme/themePreference.ts": 2,

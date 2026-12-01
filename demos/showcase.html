@@ -1,0 +1,404 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>记忆，是一座宫殿</title>
+<style>
+  :root{
+    --bg:#07070d;
+    --ink:#ece8df;
+    --mute:#8a8794;
+    --gold:#f2c27b;
+    --teal:#7fe3d2;
+    --violet:#9b8cff;
+    --line:rgba(236,232,223,.12);
+    --serif:"Noto Serif SC","Source Han Serif SC","Songti SC","STSong","SimSun",serif;
+    --sans:"Inter","PingFang SC","Microsoft YaHei",system-ui,sans-serif;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  html{scroll-behavior:smooth}
+  body{background:var(--bg);color:var(--ink);font-family:var(--sans);overflow-x:hidden;cursor:none}
+  ::selection{background:var(--gold);color:var(--bg)}
+
+  /* ---------- 背景：极光 + 颗粒 ---------- */
+  .aurora{position:fixed;inset:0;z-index:-2;overflow:hidden;pointer-events:none}
+  .aurora i{position:absolute;width:60vmax;height:60vmax;border-radius:50%;filter:blur(90px);opacity:.22;mix-blend-mode:screen}
+  .aurora i:nth-child(1){background:var(--violet);top:-20vmax;left:-15vmax;animation:drift1 26s ease-in-out infinite alternate}
+  .aurora i:nth-child(2){background:var(--teal);bottom:-25vmax;right:-15vmax;animation:drift2 32s ease-in-out infinite alternate}
+  .aurora i:nth-child(3){background:var(--gold);top:40%;left:40%;width:35vmax;height:35vmax;opacity:.12;animation:drift3 22s ease-in-out infinite alternate}
+  @keyframes drift1{to{transform:translate(20vw,25vh) scale(1.2)}}
+  @keyframes drift2{to{transform:translate(-25vw,-20vh) scale(.9)}}
+  @keyframes drift3{to{transform:translate(-30vw,20vh) scale(1.3)}}
+  .grain{position:fixed;inset:-50%;z-index:50;pointer-events:none;opacity:.06;
+    background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='3'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+    animation:grain 1s steps(6) infinite}
+  @keyframes grain{0%{transform:translate(0,0)}20%{transform:translate(-3%,2%)}40%{transform:translate(2%,-4%)}60%{transform:translate(-4%,-1%)}80%{transform:translate(3%,3%)}100%{transform:translate(0,0)}}
+
+  /* ---------- 光标 ---------- */
+  .cursor,.cursor-dot{position:fixed;top:0;left:0;pointer-events:none;z-index:100;border-radius:50%;transform:translate(-50%,-50%)}
+  .cursor{width:38px;height:38px;border:1px solid rgba(242,194,123,.6);transition:width .3s,height .3s,background .3s,border-color .3s}
+  .cursor.hover{width:70px;height:70px;background:rgba(242,194,123,.08);border-color:var(--gold)}
+  .cursor-dot{width:5px;height:5px;background:var(--gold)}
+  @media (hover:none){body{cursor:auto}.cursor,.cursor-dot{display:none}}
+
+  /* ---------- 进度条 & 导航 ---------- */
+  .progress{position:fixed;top:0;left:0;height:2px;width:100%;transform-origin:left;transform:scaleX(0);
+    background:linear-gradient(90deg,var(--violet),var(--teal),var(--gold));z-index:60}
+  nav{position:fixed;top:28px;left:0;right:0;display:flex;justify-content:space-between;padding:0 5vw;z-index:40;font-size:12px;letter-spacing:.3em;text-transform:uppercase;color:var(--mute);mix-blend-mode:difference}
+  nav b{color:var(--ink);font-weight:500}
+
+  /* ---------- Hero ---------- */
+  .hero{position:relative;height:100vh;display:grid;place-items:center;text-align:center;overflow:hidden}
+  #stars{position:absolute;inset:0;z-index:-1}
+  .eyebrow{font-size:12px;letter-spacing:.5em;color:var(--teal);margin-bottom:28px;opacity:0;animation:fadeUp 1s .2s forwards}
+  h1{font-family:var(--serif);font-weight:600;font-size:clamp(48px,10vw,150px);line-height:1.05;letter-spacing:.04em}
+  h1 .ch{display:inline-block;opacity:0;transform:translateY(.6em) rotate(8deg);filter:blur(12px);
+    animation:chIn 1.1s cubic-bezier(.2,.8,.2,1) forwards;animation-delay:calc(.5s + var(--i)*.09s)}
+  h1 .gold{background:linear-gradient(120deg,var(--gold),#fff3d6 40%,var(--gold) 60%);background-size:200% 100%;
+    -webkit-background-clip:text;background-clip:text;color:transparent;animation:chIn 1.1s cubic-bezier(.2,.8,.2,1) forwards,shine 4s 2.5s linear infinite;animation-delay:calc(.5s + var(--i)*.09s),2.5s}
+  @keyframes chIn{to{opacity:1;transform:none;filter:none}}
+  @keyframes shine{to{background-position:-200% 0}}
+  .sub{margin-top:30px;color:var(--mute);font-size:clamp(14px,1.4vw,18px);line-height:1.9;opacity:0;animation:fadeUp 1.2s 1.8s forwards}
+  @keyframes fadeUp{from{opacity:0;transform:translateY(20px)}to{opacity:1;transform:none}}
+  .scroll-hint{position:absolute;bottom:40px;left:50%;transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;gap:12px;font-size:11px;letter-spacing:.4em;color:var(--mute);opacity:0;animation:fadeUp 1s 2.4s forwards}
+  .scroll-hint span{width:1px;height:60px;background:linear-gradient(var(--gold),transparent);position:relative;overflow:hidden}
+  .scroll-hint span::after{content:"";position:absolute;left:0;top:-30px;width:1px;height:30px;background:#fff;animation:drop 2s infinite}
+  @keyframes drop{to{top:60px}}
+
+  /* ---------- 通用区块 ---------- */
+  section.block{min-height:100vh;padding:16vh 6vw;position:relative}
+  .label{font-size:12px;letter-spacing:.4em;color:var(--gold);display:flex;align-items:center;gap:14px}
+  .label::before{content:"";width:40px;height:1px;background:var(--gold)}
+  h2{font-family:var(--serif);font-weight:500;font-size:clamp(32px,5vw,68px);margin:22px 0 18px;line-height:1.2}
+  .desc{color:var(--mute);max-width:520px;line-height:1.9}
+  .reveal{opacity:0;transform:translateY(40px);transition:opacity 1s cubic-bezier(.2,.8,.2,1),transform 1s cubic-bezier(.2,.8,.2,1)}
+  .reveal.in{opacity:1;transform:none}
+
+  /* ---------- 卡片 ---------- */
+  .cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:36px;margin-top:70px;perspective:1400px}
+  .card{height:380px;transform-style:preserve-3d;transition:transform .2s ease-out}
+  .card-inner{position:relative;width:100%;height:100%;transform-style:preserve-3d;transition:transform 1s cubic-bezier(.3,1.4,.5,1)}
+  .card.flipped .card-inner{transform:rotateY(180deg)}
+  .face{position:absolute;inset:0;border-radius:22px;padding:34px;backface-visibility:hidden;-webkit-backface-visibility:hidden;
+    border:1px solid var(--line);background:linear-gradient(160deg,rgba(255,255,255,.06),rgba(255,255,255,.01));
+    backdrop-filter:blur(14px);display:flex;flex-direction:column;justify-content:space-between;overflow:hidden}
+  .face::before{content:"";position:absolute;inset:0;background:radial-gradient(400px circle at var(--mx,50%) var(--my,50%),rgba(242,194,123,.18),transparent 45%);opacity:0;transition:opacity .4s}
+  .card:hover .face::before{opacity:1}
+  .face.back{transform:rotateY(180deg);background:linear-gradient(160deg,rgba(127,227,210,.12),rgba(155,140,255,.06))}
+  .face .num{font-family:var(--serif);font-size:84px;line-height:1;color:transparent;-webkit-text-stroke:1px rgba(242,194,123,.5)}
+  .face .q{font-family:var(--serif);font-size:24px;line-height:1.5}
+  .face .tip{font-size:12px;letter-spacing:.3em;color:var(--mute)}
+  .face.back .a{font-size:16px;line-height:1.9;color:var(--ink)}
+  .face.back .tag{font-size:12px;letter-spacing:.3em;color:var(--teal)}
+
+  /* ---------- 导图 ---------- */
+  .map-wrap{margin-top:40px;width:100%;max-width:1100px;margin-inline:auto}
+  #mindmap{width:100%;height:auto;overflow:visible}
+  #mindmap path{fill:none;stroke-width:1.4;stroke-dasharray:1;stroke-dashoffset:1;transition:stroke-dashoffset 1.4s cubic-bezier(.6,0,.2,1)}
+  #mindmap .node{opacity:0;transform:scale(.4);transform-box:fill-box;transform-origin:center;transition:opacity .7s,transform .9s cubic-bezier(.3,1.6,.5,1)}
+  #mindmap.in path{stroke-dashoffset:0}
+  #mindmap.in .node{opacity:1;transform:none}
+  #mindmap text{font-family:var(--serif);fill:var(--ink);font-size:17px;text-anchor:middle;dominant-baseline:middle}
+  #mindmap .leaf text{font-family:var(--sans);font-size:12px;fill:var(--mute)}
+  #mindmap .pulse{animation:pulse 3s ease-in-out infinite}
+  @keyframes pulse{50%{r:58;opacity:.15}}
+
+  /* ---------- 曲线 ---------- */
+  .curve-box{margin-top:60px;border:1px solid var(--line);border-radius:24px;padding:40px 3vw 30px;background:rgba(255,255,255,.02);position:relative}
+  #curve{width:100%;height:auto;overflow:visible}
+  #curve .draw{fill:none;stroke-dasharray:1;stroke-dashoffset:1}
+  #curve.in .draw{transition:stroke-dashoffset 3.2s cubic-bezier(.5,0,.2,1);stroke-dashoffset:0}
+  #curve .dot{opacity:0;transition:opacity .4s, r .4s}
+  #curve.in .dot{opacity:1}
+  #curve .axis{stroke:var(--line)}
+  #curve .lbl{fill:var(--mute);font-size:12px;font-family:var(--sans)}
+  .legend{display:flex;gap:30px;margin-top:20px;font-size:13px;color:var(--mute);flex-wrap:wrap}
+  .legend i{display:inline-block;width:22px;height:2px;vertical-align:middle;margin-right:8px}
+  .stats{display:flex;gap:6vw;margin-top:60px;flex-wrap:wrap}
+  .stat b{display:block;font-family:var(--serif);font-size:clamp(44px,6vw,80px);font-weight:500;color:var(--gold)}
+  .stat span{color:var(--mute);font-size:13px;letter-spacing:.2em}
+
+  /* ---------- 跑马灯 ---------- */
+  .marquee{overflow:hidden;border-block:1px solid var(--line);padding:28px 0;white-space:nowrap}
+  .marquee div{display:inline-flex;gap:60px;animation:marquee 30s linear infinite;font-family:var(--serif);font-size:clamp(28px,4vw,54px)}
+  .marquee em{font-style:normal;color:transparent;-webkit-text-stroke:1px rgba(236,232,223,.4)}
+  .marquee .s{color:var(--gold)}
+  @keyframes marquee{to{transform:translateX(-50%)}}
+
+  /* ---------- 结尾 ---------- */
+  .end{min-height:90vh;display:grid;place-items:center;text-align:center;padding:10vh 6vw}
+  .end h2{font-size:clamp(40px,7vw,110px)}
+  .magnet{margin-top:50px;display:inline-grid;place-items:center;width:170px;height:170px;border-radius:50%;
+    border:1px solid var(--gold);color:var(--gold);font-size:14px;letter-spacing:.3em;text-decoration:none;position:relative;overflow:hidden;transition:transform .25s ease-out,color .5s}
+  .magnet::before{content:"";position:absolute;inset:0;background:var(--gold);border-radius:50%;transform:scale(0);transition:transform .5s cubic-bezier(.2,.8,.2,1)}
+  .magnet:hover{color:var(--bg)}
+  .magnet:hover::before{transform:scale(1)}
+  .magnet span{position:relative}
+  footer{text-align:center;padding:40px;color:var(--mute);font-size:12px;letter-spacing:.3em}
+
+  @media (prefers-reduced-motion:reduce){
+    *,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}
+  }
+</style>
+</head>
+<body>
+
+<div class="aurora"><i></i><i></i><i></i></div>
+<div class="grain"></div>
+<div class="cursor"></div><div class="cursor-dot"></div>
+<div class="progress"></div>
+
+<nav><b>Memory · Palace</b><span>Vol. 01 — 2026</span></nav>
+
+<!-- ============ HERO ============ -->
+<header class="hero">
+  <canvas id="stars"></canvas>
+  <div>
+    <p class="eyebrow">ARS MEMORIAE</p>
+    <h1 id="title" data-text="记忆，是一座|宫殿"></h1>
+    <p class="sub">每一个知识点都是一颗星。<br>移动鼠标，把它们连成你的星图。</p>
+  </div>
+  <div class="scroll-hint">SCROLL<span></span></div>
+</header>
+
+<!-- ============ CARDS ============ -->
+<section class="block">
+  <p class="label reveal">01 / 主动回忆</p>
+  <h2 class="reveal">先想，再翻面。</h2>
+  <p class="desc reveal">提取比重读更能加固记忆。把鼠标移到卡片上感受倾斜，点击翻转查看答案。</p>
+  <div class="cards">
+    <div class="card reveal"><div class="card-inner">
+      <div class="face"><span class="num">01</span><p class="q">“记忆宫殿”最早出自谁的故事？</p><span class="tip">点击翻面 ↻</span></div>
+      <div class="face back"><span class="tag">ANSWER</span><p class="a">古希腊诗人西摩尼得斯。宴会厅倒塌后，他凭座位顺序认出了每一位遇难者。</p><span class="tip">再点一次 ↺</span></div>
+    </div></div>
+    <div class="card reveal" style="transition-delay:.12s"><div class="card-inner">
+      <div class="face"><span class="num">02</span><p class="q">为什么空间位置能帮助记忆？</p><span class="tip">点击翻面 ↻</span></div>
+      <div class="face back"><span class="tag">ANSWER</span><p class="a">海马体同时负责空间导航与情景记忆，把信息挂在“地点”上，就借用了大脑最古老的索引系统。</p><span class="tip">再点一次 ↺</span></div>
+    </div></div>
+    <div class="card reveal" style="transition-delay:.24s"><div class="card-inner">
+      <div class="face"><span class="num">03</span><p class="q">间隔重复的核心思想是什么？</p><span class="tip">点击翻面 ↻</span></div>
+      <div class="face back"><span class="tag">ANSWER</span><p class="a">在快要遗忘的时候复习。每次成功回忆后，下一次的间隔就拉得更长。</p><span class="tip">再点一次 ↺</span></div>
+    </div></div>
+  </div>
+</section>
+
+<div class="marquee"><div id="mq"></div></div>
+
+<!-- ============ MINDMAP ============ -->
+<section class="block">
+  <p class="label reveal">02 / 结构化</p>
+  <h2 class="reveal">知识是一张网，不是一张单子。</h2>
+  <p class="desc reveal">滚动到这里时，导图会从中心生长出来。</p>
+  <div class="map-wrap"><svg id="mindmap" viewBox="0 0 1100 620"></svg></div>
+</section>
+
+<!-- ============ CURVE ============ -->
+<section class="block">
+  <p class="label reveal">03 / 对抗遗忘</p>
+  <h2 class="reveal">每一次复习，都把曲线托回顶点。</h2>
+  <p class="desc reveal">艾宾浩斯遗忘曲线：不复习，一周后只剩不到三成；按间隔复习，记忆衰减越来越慢。</p>
+  <div class="curve-box reveal">
+    <svg id="curve" viewBox="0 0 900 340"></svg>
+    <div class="legend">
+      <span><i style="background:var(--mute)"></i>不复习</span>
+      <span><i style="background:linear-gradient(90deg,var(--teal),var(--gold))"></i>间隔复习（第 1 / 3 / 7 / 15 天）</span>
+    </div>
+  </div>
+  <div class="stats">
+    <div class="stat reveal"><b data-count="4">0</b><span>次复习</span></div>
+    <div class="stat reveal"><b data-count="90" data-suffix="%">0</b><span>30 天后保留率</span></div>
+    <div class="stat reveal"><b data-count="3" data-suffix="×">0</b><span>相比不复习</span></div>
+  </div>
+</section>
+
+<!-- ============ END ============ -->
+<section class="end">
+  <div>
+    <p class="label reveal" style="justify-content:center">04 / 开始</p>
+    <h2 class="reveal">建造你的<br><span style="color:var(--gold)">第一座宫殿</span></h2>
+    <a href="#" class="magnet reveal" id="magnet"><span>回到顶部 ↑</span></a>
+  </div>
+</section>
+<footer>MADE WITH CANVAS · SVG · CSS — NO LIBRARIES</footer>
+
+<script>
+const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+/* ---------- 标题逐字拆分 ---------- */
+(() => {
+  const h = document.getElementById('title');
+  const [a, b] = h.dataset.text.split('|');
+  let i = 0;
+  const wrap = (s, cls = '') => [...s].map(c => `<span class="ch ${cls}" style="--i:${i++}">${c}</span>`).join('');
+  h.innerHTML = wrap(a) + '<br>' + wrap(b, 'gold');
+})();
+
+/* ---------- 自定义光标 ---------- */
+const cur = document.querySelector('.cursor'), dot = document.querySelector('.cursor-dot');
+let mx = innerWidth / 2, my = innerHeight / 2, cx = mx, cy = my;
+addEventListener('mousemove', e => { mx = e.clientX; my = e.clientY; dot.style.transform = `translate(${mx}px,${my}px) translate(-50%,-50%)`; });
+(function loop() { cx += (mx - cx) * .15; cy += (my - cy) * .15; cur.style.transform = `translate(${cx}px,${cy}px) translate(-50%,-50%)`; requestAnimationFrame(loop); })();
+document.addEventListener('mouseover', e => cur.classList.toggle('hover', !!e.target.closest('a,.card')));
+
+/* ---------- 星空连线 ---------- */
+(() => {
+  const cv = document.getElementById('stars'), ctx = cv.getContext('2d');
+  let W, H, pts = [], dpr = Math.min(devicePixelRatio || 1, 2);
+  const mouse = { x: -999, y: -999 };
+  function resize() {
+    W = cv.width = cv.offsetWidth * dpr; H = cv.height = cv.offsetHeight * dpr;
+    const n = Math.min(160, Math.floor(cv.offsetWidth * cv.offsetHeight / 9000));
+    pts = Array.from({ length: n }, () => ({
+      x: Math.random() * W, y: Math.random() * H,
+      vx: (Math.random() - .5) * .3 * dpr, vy: (Math.random() - .5) * .3 * dpr,
+      r: (Math.random() * 1.6 + .4) * dpr, hue: Math.random()
+    }));
+  }
+  resize(); addEventListener('resize', resize);
+  cv.parentElement.addEventListener('mousemove', e => { const r = cv.getBoundingClientRect(); mouse.x = (e.clientX - r.left) * dpr; mouse.y = (e.clientY - r.top) * dpr; });
+  cv.parentElement.addEventListener('mouseleave', () => mouse.x = mouse.y = -999);
+  const color = h => h < .33 ? '242,194,123' : h < .66 ? '127,227,210' : '155,140,255';
+  const LINK = 120 * dpr, REACH = 180 * dpr;
+  function frame() {
+    ctx.clearRect(0, 0, W, H);
+    for (const p of pts) {
+      const dx = mouse.x - p.x, dy = mouse.y - p.y, d = Math.hypot(dx, dy);
+      if (d < REACH) { p.vx += dx / d * .03 * dpr; p.vy += dy / d * .03 * dpr; }
+      p.vx *= .985; p.vy *= .985;
+      p.x += p.vx + Math.sin(performance.now() / 3000 + p.hue * 10) * .08;
+      p.y += p.vy;
+      if (p.x < 0 || p.x > W) p.vx *= -1;
+      if (p.y < 0 || p.y > H) p.vy *= -1;
+    }
+    for (let i = 0; i < pts.length; i++) {
+      const a = pts[i];
+      for (let j = i + 1; j < pts.length; j++) {
+        const b = pts[j], d = Math.hypot(a.x - b.x, a.y - b.y);
+        if (d < LINK) { ctx.strokeStyle = `rgba(236,232,223,${(1 - d / LINK) * .18})`; ctx.lineWidth = dpr * .6; ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke(); }
+      }
+      const dm = Math.hypot(a.x - mouse.x, a.y - mouse.y);
+      if (dm < REACH) { ctx.strokeStyle = `rgba(242,194,123,${(1 - dm / REACH) * .5})`; ctx.lineWidth = dpr; ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(mouse.x, mouse.y); ctx.stroke(); }
+      ctx.fillStyle = `rgba(${color(a.hue)},.9)`; ctx.shadowColor = `rgba(${color(a.hue)},1)`; ctx.shadowBlur = 8 * dpr;
+      ctx.beginPath(); ctx.arc(a.x, a.y, a.r, 0, 7); ctx.fill(); ctx.shadowBlur = 0;
+    }
+    if (!reduce) requestAnimationFrame(frame);
+  }
+  frame();
+})();
+
+/* ---------- 滚动进度 ---------- */
+const bar = document.querySelector('.progress');
+addEventListener('scroll', () => bar.style.transform = `scaleX(${scrollY / (document.documentElement.scrollHeight - innerHeight)})`, { passive: true });
+
+/* ---------- 卡片：倾斜 + 翻转 ---------- */
+document.querySelectorAll('.card').forEach(c => {
+  c.addEventListener('mousemove', e => {
+    const r = c.getBoundingClientRect(), x = (e.clientX - r.left) / r.width, y = (e.clientY - r.top) / r.height;
+    c.style.transform = `rotateX(${(.5 - y) * 14}deg) rotateY(${(x - .5) * 14}deg)`;
+    c.querySelectorAll('.face').forEach(f => { f.style.setProperty('--mx', x * 100 + '%'); f.style.setProperty('--my', y * 100 + '%'); });
+  });
+  c.addEventListener('mouseleave', () => c.style.transform = '');
+  c.addEventListener('click', () => c.classList.toggle('flipped'));
+});
+
+/* ---------- 跑马灯 ---------- */
+(() => {
+  const words = ['间隔重复', '主动回忆', '记忆宫殿', '思维导图', '联想', '提取练习', '编码', '巩固'];
+  const html = words.map((w, i) => `<span class="${i % 3 === 0 ? 's' : ''}">${i % 2 ? `<em>${w}</em>` : w}</span><span style="color:var(--mute)">✦</span>`).join('');
+  document.getElementById('mq').innerHTML = html + html;
+})();
+
+/* ---------- 思维导图 ---------- */
+(() => {
+  const svg = document.getElementById('mindmap'), NS = 'http://www.w3.org/2000/svg';
+  const C = { x: 550, y: 310 };
+  const data = [
+    { t: '地点', c: '#f2c27b', leaves: ['卧室', '厨房', '书房'] },
+    { t: '图像', c: '#7fe3d2', leaves: ['夸张', '动态'] },
+    { t: '顺序', c: '#9b8cff', leaves: ['路线', '编号', '节奏'] },
+    { t: '联想', c: '#f2c27b', leaves: ['谐音', '故事'] },
+    { t: '复习', c: '#7fe3d2', leaves: ['1 天', '7 天', '30 天'] },
+    { t: '情绪', c: '#9b8cff', leaves: ['好笑', '惊讶'] },
+  ];
+  const el = (tag, attrs, parent = svg) => { const e = document.createElementNS(NS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); parent.appendChild(e); return e; };
+  const defs = el('defs', {});
+  defs.innerHTML = `<radialGradient id="core"><stop offset="0" stop-color="#f2c27b" stop-opacity=".9"/><stop offset="1" stop-color="#f2c27b" stop-opacity="0"/></radialGradient>
+    <filter id="glow"><feGaussianBlur stdDeviation="4" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>`;
+  const lines = el('g', {}), nodes = el('g', {});
+  const curve = (a, b) => { const mx = (a.x + b.x) / 2; return `M${a.x},${a.y} C${mx},${a.y} ${mx},${b.y} ${b.x},${b.y}`; };
+  data.forEach((d, i) => {
+    const ang = -Math.PI / 2 + i * Math.PI * 2 / data.length + .25;
+    const B = { x: C.x + Math.cos(ang) * 240, y: C.y + Math.sin(ang) * 190 };
+    const delay = .3 + i * .12;
+    el('path', { d: curve(C, B), stroke: d.c, 'stroke-opacity': .7, pathLength: 1, style: `transition-delay:${delay}s` }, lines);
+    const g = el('g', { class: 'node', style: `transition-delay:${delay + .9}s` }, nodes);
+    el('circle', { cx: B.x, cy: B.y, r: 34, fill: '#0d0d16', stroke: d.c, 'stroke-width': 1.2, filter: 'url(#glow)' }, g);
+    el('text', { x: B.x, y: B.y }, g).textContent = d.t;
+    d.leaves.forEach((l, j) => {
+      const spread = (j - (d.leaves.length - 1) / 2) * .38;
+      const L = { x: B.x + Math.cos(ang + spread) * 130, y: B.y + Math.sin(ang + spread) * 95 };
+      const ld = delay + 1.1 + j * .1;
+      el('path', { d: curve(B, L), stroke: d.c, 'stroke-opacity': .35, pathLength: 1, style: `transition-delay:${ld}s` }, lines);
+      const lg = el('g', { class: 'node leaf', style: `transition-delay:${ld + .8}s` }, nodes);
+      el('circle', { cx: L.x, cy: L.y, r: 4, fill: d.c }, lg);
+      el('text', { x: L.x, y: L.y + 18 }, lg).textContent = l;
+    });
+  });
+  el('circle', { cx: C.x, cy: C.y, r: 46, fill: 'url(#core)', class: 'pulse', opacity: .35 }, nodes);
+  const cg = el('g', { class: 'node', style: 'transition-delay:0s' }, nodes);
+  el('circle', { cx: C.x, cy: C.y, r: 46, fill: '#14131c', stroke: '#f2c27b', 'stroke-width': 1.5, filter: 'url(#glow)' }, cg);
+  el('text', { x: C.x, y: C.y, style: 'font-size:20px;fill:#f2c27b' }, cg).textContent = '记忆宫殿';
+})();
+
+/* ---------- 遗忘曲线 ---------- */
+(() => {
+  const svg = document.getElementById('curve'), NS = 'http://www.w3.org/2000/svg';
+  const X0 = 50, X1 = 880, Y0 = 300, Y1 = 20, DAYS = 30;
+  const sx = d => X0 + d / DAYS * (X1 - X0), sy = r => Y0 - r * (Y0 - Y1);
+  const el = (tag, attrs) => { const e = document.createElementNS(NS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); svg.appendChild(e); return e; };
+  el('defs', {}).innerHTML = `<linearGradient id="cg" x1="0" x2="1"><stop offset="0" stop-color="#7fe3d2"/><stop offset="1" stop-color="#f2c27b"/></linearGradient>
+    <linearGradient id="area" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#f2c27b" stop-opacity=".18"/><stop offset="1" stop-color="#f2c27b" stop-opacity="0"/></linearGradient>`;
+  [0, .25, .5, .75, 1].forEach(r => { el('line', { x1: X0, x2: X1, y1: sy(r), y2: sy(r), class: 'axis', 'stroke-dasharray': r ? '3 6' : '' }); el('text', { x: X0 - 12, y: sy(r) + 4, class: 'lbl', 'text-anchor': 'end' }).textContent = r * 100 + '%'; });
+  [0, 1, 3, 7, 15, 30].forEach(d => el('text', { x: sx(d), y: Y0 + 26, class: 'lbl', 'text-anchor': 'middle' }).textContent = d ? `第${d}天` : '学习');
+  // 无复习
+  let p = '';
+  for (let d = 0; d <= DAYS; d += .2) { const r = .2 + .8 * Math.exp(-d / 1.6); p += (p ? 'L' : 'M') + sx(d).toFixed(1) + ',' + sy(r).toFixed(1); }
+  el('path', { d: p, class: 'draw', stroke: '#8a8794', 'stroke-width': 1.5, 'stroke-opacity': .7, pathLength: 1 });
+  // 间隔复习
+  const reviews = [0, 1, 3, 7, 15]; let q = '', S = 1.2, pts = [];
+  reviews.forEach((start, k) => {
+    const end = reviews[k + 1] ?? DAYS;
+    for (let d = start; d <= end + .001; d += .1) {
+      const r = .2 + .8 * Math.exp(-(d - start) / S);
+      q += (q ? 'L' : 'M') + sx(d).toFixed(1) + ',' + sy(r).toFixed(1);
+    }
+    if (k + 1 < reviews.length) { q += `L${sx(end)},${sy(1)}`; pts.push(end); }
+    S *= 2.6;
+  });
+  el('path', { d: q + `L${sx(DAYS)},${Y0}L${X0},${Y0}Z`, fill: 'url(#area)', class: 'dot', style: 'transition-delay:2.6s;transition-duration:1.2s' });
+  el('path', { d: q, class: 'draw', stroke: 'url(#cg)', 'stroke-width': 2.5, pathLength: 1, style: 'transition-delay:.4s' });
+  pts.forEach((d, i) => {
+    el('circle', { cx: sx(d), cy: sy(1), r: 5, fill: '#07070d', stroke: '#f2c27b', 'stroke-width': 2, class: 'dot', style: `transition-delay:${.6 + d / DAYS * 3}s` });
+  });
+})();
+
+/* ---------- 进入视口 ---------- */
+const io = new IntersectionObserver(es => es.forEach(e => {
+  if (!e.isIntersecting) return;
+  e.target.classList.add('in');
+  const b = e.target.querySelector?.('[data-count]');
+  if (b && !b.done) { b.done = 1; const n = +b.dataset.count, s = b.dataset.suffix || '', t0 = performance.now();
+    (function tick(t) { const k = Math.min(1, (t - t0) / 1600), v = Math.round(n * (1 - Math.pow(1 - k, 4))); b.textContent = v + s; if (k < 1) requestAnimationFrame(tick); })(t0); }
+  io.unobserve(e.target);
+}), { threshold: .25 });
+document.querySelectorAll('.reveal,#mindmap,#curve').forEach(n => io.observe(n));
+
+/* ---------- 磁吸按钮 ---------- */
+const mag = document.getElementById('magnet');
+mag.addEventListener('mousemove', e => { const r = mag.getBoundingClientRect(); mag.style.transform = `translate(${(e.clientX - r.left - r.width / 2) * .35}px,${(e.clientY - r.top - r.height / 2) * .35}px)`; });
+mag.addEventListener('mouseleave', () => mag.style.transform = '');
+mag.addEventListener('click', e => { e.preventDefault(); scrollTo({ top: 0, behavior: 'smooth' }); });
+</script>
+</body>
+</html>
