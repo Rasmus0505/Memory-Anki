@@ -14,9 +14,7 @@ from memory_anki.modules.practice.application.freestyle_overview import build_fr
 from memory_anki.modules.practice.application.history_service import (
     build_history_summary,
     create_question_attempt,
-    create_question_explanation,
     list_question_attempts,
-    list_question_explanations,
 )
 from memory_anki.modules.practice.application.new_palace_sprint_service import (
     get_or_create_sprint_plan,
@@ -61,7 +59,6 @@ from memory_anki.modules.practice.domain.schemas import (
     FreestyleOverlayQuizProgressRequest,
     FreestyleOverlayQuizSkipPalacesRequest,
     FreestyleQuestionAttemptCreate,
-    FreestyleQuestionExplanationCreate,
     FreestyleQueueBuildRequest,
     FreestyleRatingIntentRequest,
     FreestyleRemediationSaveRequest,
@@ -516,39 +513,6 @@ def api_list_freestyle_question_attempts(
         }
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
-
-
-@router.post("/freestyle/question-explanations")
-def api_create_freestyle_question_explanation(
-    data: FreestyleQuestionExplanationCreate,
-    session: Session = Depends(session_dep),
-):
-    try:
-        return {
-            "item": create_question_explanation(
-                session,
-                data.model_dump(exclude_unset=True, exclude_none=False),
-            )
-        }
-    except ValueError as exc:
-        raise HTTPException(status_code=400, detail=str(exc)) from exc
-
-
-@router.get("/freestyle/question-explanations")
-def api_list_freestyle_question_explanations(
-    limit: int = Query(50),
-    palace_id: int | None = Query(None),
-    question_id: int | None = Query(None),
-    session: Session = Depends(session_dep),
-):
-    return {
-        "items": list_question_explanations(
-            session,
-            limit=limit,
-            palace_id=palace_id,
-            question_id=question_id,
-        )
-    }
 
 
 @router.get("/freestyle/history-summary")

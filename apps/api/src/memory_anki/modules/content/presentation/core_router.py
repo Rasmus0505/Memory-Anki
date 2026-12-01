@@ -1,8 +1,7 @@
-from typing import Any
 
 from fastapi import APIRouter, Depends, Request
 from fastapi.responses import JSONResponse
-from pydantic import BaseModel, Field
+from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
 from memory_anki.infrastructure.db.deps import session_dep
@@ -22,10 +21,6 @@ from memory_anki.modules.content.application.palace_service import (
     set_palace_favorite,
     update_palace,
 )
-from memory_anki.modules.content.application.peg_association_service import (
-    MAX_SUGGESTIONS_LIMIT,
-    suggest_peg_associations,
-)
 from memory_anki.modules.content.domain.schemas import (
     PalaceCreate,
     PalaceKnowledgeBindingUpdate,
@@ -38,7 +33,6 @@ from memory_anki.modules.content.presentation.response_models import (
     PalaceFavoriteUpdateResponse,
     PalaceSummaryResponse,
 )
-from memory_anki.modules.settings.api import SettingsAiRuntimeProvider, SettingsPromptCatalog
 from memory_anki.platform.application import open_mutation_replay
 from memory_anki.platform.persistence import (
     SqlAlchemyMutationResponseStore,
@@ -46,14 +40,6 @@ from memory_anki.platform.persistence import (
 )
 
 router = APIRouter()
-
-
-class PegAssociationSuggestionRequest(BaseModel):
-    knowledge_text: str = ""
-    chapter_ids: list[int] = Field(default_factory=list)
-    max_suggestions: int = Field(default=5, ge=1, le=MAX_SUGGESTIONS_LIMIT)
-    use_ai: bool = True
-    ai_options: dict[str, Any] | None = None
 
 
 class PalaceFavoriteUpdateRequest(BaseModel):
@@ -66,29 +52,6 @@ def api_get(palace_id: int, s: Session = Depends(session_dep)):
     if not p:
         raise_not_found()
     return palace_json(p, s)
-
-
-@router.post("/palaces/{palace_id}/peg-association-suggestions")
-def api_suggest_peg_associations(
-    palace_id: int,
-    data: PegAssociationSuggestionRequest,
-    s: Session = Depends(session_dep),
-):
-    ai_runtime = SettingsAiRuntimeProvider(s)
-    result = suggest_peg_associations(
-        s,
-        palace_id,
-        knowledge_text=data.knowledge_text,
-        chapter_ids=data.chapter_ids,
-        max_suggestions=data.max_suggestions,
-        use_ai=data.use_ai,
-        ai_options=ai_runtime.normalize_options(data.ai_options),
-        ai_runtime=ai_runtime,
-        prompt_catalog=SettingsPromptCatalog(s),
-    )
-    if result is None:
-        raise_not_found()
-    return result
 
 
 @router.post("/palaces", response_model=PalaceSummaryResponse)

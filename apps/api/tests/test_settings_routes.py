@@ -241,36 +241,40 @@ class TestClientPreferences:
         ] is None
 
 
-class TestAiModels:
-    def test_get_scenarios_shape(self, client):
-        response = client.get("/api/v1/settings/ai-models")
+class TestSingleAiSetting:
+    """只有一个 AI 模型：中转站地址 + 密钥 + 模型名，密钥只写不读。"""
 
-        assert response.status_code == 200
-        body = response.json()
-        assert set(body) >= {"providers", "categories", "models", "scenes", "summary"}
-        assert body["summary"]["scene_count"] == len(body["scenes"])
+    def test_defaults_to_gpt_61_sol_unconfigured(self, client):
+        body = client.get("/api/v1/settings/ai").json()
+        assert body["model"] == "gpt-6.1-sol"
+        assert body["protocol"] == "gemini"
+        assert body["configured"] is False and body["has_api_key"] is False
 
-    def test_catalog_upsert_invalid_payload_400(self, client):
-        response = client.post("/api/v1/settings/ai-models/models", json={})
+    def test_save_masks_key_and_hides_it_from_generic_settings(self, client):
+        saved = client.put(
+            "/api/v1/settings/ai",
+            json={"base_url": "https://relay.example/v1beta/", "api_key": "sk-secret-1234"},
+        ).json()
+        assert saved["base_url"] == "https://relay.example/v1beta"
+        assert saved["has_api_key"] is True and saved["api_key_hint"] == "1234"
+        assert "sk-secret" not in str(saved)
+        assert "sk-secret" not in client.get("/api/v1/settings").text
+        # Blank key keeps the stored one; clear_api_key removes it.
+        assert client.put("/api/v1/settings/ai", json={"api_key": ""}).json()["has_api_key"] is True
+        assert client.put("/api/v1/settings/ai", json={"clear_api_key": True}).json()["has_api_key"] is False
 
-        assert response.status_code == 400
-        assert response.json()["detail"]["message"] == "模型 key 不能为空。"
+    def test_rejects_bad_values(self, client):
+        assert client.put("/api/v1/settings/ai", json={"base_url": "relay.example"}).status_code == 400
+        assert client.put("/api/v1/settings/ai", json={"base_url": "https://r.example/?key=x"}).status_code == 400
+        assert client.put("/api/v1/settings/ai", json={"protocol": "anthropic"}).status_code == 400
+        assert client.put("/api/v1/settings/ai", json={"model": " "}).status_code == 400
 
-    def test_provider_test_invalid_provider_400(self, client):
-        response = client.post("/api/v1/settings/ai-models/providers/not-a-provider/test")
+    def test_connection_test_without_config_explains(self, client):
+        body = client.post("/api/v1/settings/ai/test").json()
+        assert body["ok"] is False and "设置" in body["message"]
 
-        assert response.status_code == 400
-        assert response.json()["detail"]["code"] == "provider_invalid"
+    def test_removed_ai_routes_are_gone(self, client):
+        for path in ("/api/v1/settings/ai-models", "/api/v1/ai-call-logs", "/api/v1/settings/ai-prompt-blocks"):
+            assert client.get(path).status_code == 404
 
 
-class TestAiCallLogs:
-    def test_list_empty(self, client):
-        response = client.get("/api/v1/ai-call-logs")
-
-        assert response.status_code == 200
-        assert response.json()["items"] == []
-
-    def test_get_missing_404(self, client):
-        response = client.get("/api/v1/ai-call-logs/nope")
-
-        assert response.status_code == 404

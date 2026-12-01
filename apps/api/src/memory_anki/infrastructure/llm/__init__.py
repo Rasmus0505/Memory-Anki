@@ -1,4 +1,9 @@
-from .gemini_compatible import GeminiUpstreamError, build_gemini_request, call_gemini_text
+from .gemini_compatible import (
+    GeminiUpstreamError,
+    build_gemini_request,
+    call_gemini_text,
+    stream_gemini_text,
+)
 from .openai_compatible import (
     DEFAULT_EMPTY_RESPONSE_MESSAGE,
     DEFAULT_PROTOCOL_ERROR_MESSAGE,
@@ -20,6 +25,7 @@ __all__ = [
     "GeminiUpstreamError",
     "build_gemini_request",
     "call_gemini_text",
+    "stream_gemini_text",
     "DEFAULT_EMPTY_RESPONSE_MESSAGE",
     "DEFAULT_PROTOCOL_ERROR_MESSAGE",
     "OpenAICompatibleChatConfig",

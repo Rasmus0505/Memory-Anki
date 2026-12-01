@@ -97,34 +97,6 @@ class EnglishCourseProgress(Base):
     course: Mapped[EnglishCourse] = relationship("EnglishCourse", back_populates="progress")
 
 
-class EnglishGenerationTask(Base):
-    __tablename__ = "english_generation_tasks"
-    __table_args__ = (
-        Index("ix_english_generation_tasks_status_created", "status", "created_at"),
-        Index("ix_english_generation_tasks_course_id", "course_id"),
-    )
-
-    id: Mapped[str] = mapped_column(String(64), primary_key=True)
-    status: Mapped[str] = mapped_column(String(24), nullable=False, default="queued")
-    stage: Mapped[str] = mapped_column(String(40), nullable=False, default="queued")
-    progress_percent: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
-    message: Mapped[str] = mapped_column(Text, default="")
-    source_filename: Mapped[str] = mapped_column(String(320), nullable=False, default="")
-    source_media_path: Mapped[str] = mapped_column(String(600), nullable=False, default="")
-    source_mime_type: Mapped[str] = mapped_column(String(120), nullable=False, default="video/mp4")
-    file_size: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
-    error_message: Mapped[str] = mapped_column(Text, default="")
-    course_id: Mapped[int | None] = mapped_column(Integer, nullable=True)
-    created_at: Mapped[datetime | None] = mapped_column(DateTime, default=utc_now_naive)
-    updated_at: Mapped[datetime | None] = mapped_column(
-        DateTime,
-        default=utc_now_naive,
-        onupdate=utc_now_naive,
-    )
-    started_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
-    completed_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
-
-
 class EnglishTopicPattern(Base):
     """Topic-level sentence pattern pond (句模)."""
 

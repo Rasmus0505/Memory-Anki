@@ -10,7 +10,6 @@ def test_build_metrics_shape(db_session):
     assert "size_bytes" in payload["database"]
     assert isinstance(payload["table_row_counts"], dict)
     assert "palaces" in payload["table_row_counts"]
-    assert set(payload["ai_calls_last_24h"]) == {"total", "failed"}
     assert "latest_backup" in payload
 
 
@@ -23,4 +22,3 @@ def test_metrics_endpoint_shape(make_client):
     payload = response.json()
     assert "database" in payload
     assert "palaces" in payload["table_row_counts"]
-    assert set(payload["ai_calls_last_24h"]) == {"total", "failed"}

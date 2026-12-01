@@ -616,7 +616,7 @@ def api_generate_remediation(data: dict = Body(...), s: Session = Depends(sessio
     try:
         text = generate_remediation(
             SettingsAiRuntimeProvider(s), prompt=str(data.get("prompt") or ""),
-            ai_options=data.get("ai_options"), reasoning_effort=data.get("reasoning_effort"),
+            reasoning_effort=data.get("reasoning_effort"),
             release_db=_release_db,
         )
         return {"text": text}

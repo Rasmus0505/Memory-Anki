@@ -80,7 +80,6 @@ def _run_one(job_id: str, session_factory=_session_factory) -> None:
         job.attempts += 1
         session.commit()
         prompt, effort = job.prompt, job.effort
-        ai_options = json.loads(job.ai_options_json or "{}")
 
         def release() -> None:
             # AI 调用可能要一两分钟：先把数据库连接还回去，别占着写锁。
@@ -90,7 +89,6 @@ def _run_one(job_id: str, session_factory=_session_factory) -> None:
             text = generate_remediation(
                 SettingsAiRuntimeProvider(session),
                 prompt=prompt,
-                ai_options=ai_options or None,
                 reasoning_effort=effort,
                 release_db=release,
             )
@@ -160,7 +158,6 @@ def create_jobs(
     *,
     round_id: str,
     jobs: list[dict[str, Any]],
-    ai_options: dict[str, Any] | None,
     effort: str | None,
 ) -> list[dict[str, Any]]:
     if not jobs or len(jobs) > MAX_JOBS_PER_REQUEST:
@@ -184,7 +181,6 @@ def create_jobs(
                 [int(q) for q in raw.get("source_question_ids") or []]
             ),
             prompt=prompt,
-            ai_options_json=json.dumps(ai_options or {}, ensure_ascii=False),
             effort=effort if effort in ("low", "medium", "high") else None,
             created_at=_now(),
         )

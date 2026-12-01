@@ -26,12 +26,6 @@ class FreestyleQuestionAttemptCreate(FreestyleQuestionBase):
     duration_ms: int | None = None
 
 
-class FreestyleQuestionExplanationCreate(FreestyleQuestionBase):
-    user_question: str | None = None
-    explanation_text: str | None = None
-    ai_call_log_id: str | None = None
-
-
 class FreestyleQueueBuildRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
 

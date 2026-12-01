@@ -13,6 +13,7 @@ from . import (  # noqa: F401
     knowledge,
     misc,
     palaces,
+    quiz_ai_chat,
     quiz_generation,
     quiz_practice,
     study,

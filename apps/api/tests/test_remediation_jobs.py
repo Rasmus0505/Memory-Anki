@@ -49,7 +49,6 @@ def test_job_runs_in_background_and_reports_outcome(
             },
             {"prompt": "boom", "level": 2, "title": "R2 · 宫殿 B"},
         ],
-        ai_options=None,
         effort="low",
     )
     assert [j["status"] for j in created] == ["queued", "queued"]

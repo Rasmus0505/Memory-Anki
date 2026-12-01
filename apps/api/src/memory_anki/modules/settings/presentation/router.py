@@ -1,10 +1,8 @@
 import json
 import os
-from pathlib import Path
 from typing import Any
 
 from fastapi import APIRouter, Depends, HTTPException
-from fastapi.responses import FileResponse
 from sqlalchemy.orm import Session
 
 from memory_anki.core.config import DEFAULTS
@@ -13,38 +11,14 @@ from memory_anki.core.runtime import build_runtime_health, build_runtime_info
 from memory_anki.core.time import utc_now_naive
 from memory_anki.infrastructure.db._tables.misc import Config
 from memory_anki.infrastructure.db.deps import session_dep
-from memory_anki.infrastructure.llm.external_ai_call_logs import (
-    get_external_ai_call_log,
-    list_external_ai_call_logs,
-    resolve_external_ai_call_log_artifact,
-)
 from memory_anki.modules.session.public import notify_client_preferences_updated
-from memory_anki.modules.settings.application.ai_model_registry import (
-    AiModelRegistryError,
-    delete_ai_model_catalog_item,
-    get_ai_model_impact,
-    list_model_scenarios,
-    save_ai_model_settings,
-    test_model_connection,
-    test_provider_connection,
-    upsert_ai_model_catalog_item,
+from memory_anki.modules.settings.application.ai_settings import KEY_PREFIX as AI_KEY_PREFIX
+from memory_anki.modules.settings.application.ai_settings import (
+    AiSettingsError,
+    public_ai_settings,
+    test_ai_connection,
+    update_ai_settings,
 )
-from memory_anki.modules.settings.application.ai_model_registry_catalog import (
-    normalize_provider_key,
-)
-from memory_anki.modules.settings.application.ai_prompt_composition import (
-    activate_block_version,
-    activate_scene_version,
-    compile_prompt,
-    list_block_versions,
-    list_prompt_blocks,
-    list_scene_defaults,
-    list_scene_versions,
-    save_prompt_block,
-    save_scene_default,
-)
-from memory_anki.modules.settings.application.ai_prompts import AiPromptValidationError
-from memory_anki.modules.settings.application.ai_quality import build_ai_quality_summary
 from memory_anki.modules.settings.application.metrics_service import build_metrics
 from memory_anki.modules.settings.presentation.response_models import (
     RuntimeHealthResponse,
@@ -97,8 +71,8 @@ CLIENT_PREFERENCE_KEY_PREFIX = "client_preferences."
 _SETTINGS_EXCLUDED_PREFIXES = (
     "api_mutation.",
     CLIENT_PREFERENCE_KEY_PREFIX,
-    "ai_provider_private.",
-    "ai_model_private.",
+    # 唯一的 AI 设置（含密钥）只走 /settings/ai，不能从通用设置接口读出来。
+    AI_KEY_PREFIX,
 )
 
 
@@ -279,250 +253,20 @@ def api_update_client_preferences(data: dict, s: Session = Depends(session_dep))
     return {"items": write_client_preferences(data if isinstance(data, dict) else {}, s)}
 
 
-@router.get("/settings/ai-prompt-blocks")
-def api_ai_prompt_blocks(s: Session = Depends(session_dep)):
-    return {"items": list_prompt_blocks(s)}
+@router.get("/settings/ai")
+def api_ai_settings(s: Session = Depends(session_dep)):
+    return public_ai_settings(s)
 
 
-@router.put("/settings/ai-prompt-blocks/{block_key}")
-def api_ai_prompt_block_update(block_key: str, data: dict, s: Session = Depends(session_dep)):
+@router.put("/settings/ai")
+def api_ai_settings_update(data: dict, s: Session = Depends(session_dep)):
     try:
-        return save_prompt_block(s, block_key, data)
-    except AiPromptValidationError as exc:
+        return update_ai_settings(s, data if isinstance(data, dict) else {})
+    except AiSettingsError as exc:
+        s.rollback()
         raise HTTPException(status_code=400, detail=str(exc)) from exc
 
 
-@router.get("/settings/ai-prompt-blocks/{block_key}/versions")
-def api_ai_prompt_block_versions(block_key: str, s: Session = Depends(session_dep)):
-    try:
-        return {"items": list_block_versions(s, block_key)}
-    except AiPromptValidationError as exc:
-        raise HTTPException(status_code=400, detail=str(exc)) from exc
-
-
-@router.post("/settings/ai-prompt-blocks/{block_key}/versions/{version_id}/activate")
-def api_ai_prompt_block_version_activate(
-    block_key: str,
-    version_id: str,
-    s: Session = Depends(session_dep),
-):
-    try:
-        return activate_block_version(s, block_key, version_id)
-    except AiPromptValidationError as exc:
-        raise HTTPException(status_code=400, detail=str(exc)) from exc
-
-
-@router.get("/settings/ai-prompt-scenes")
-def api_ai_prompt_scenes(s: Session = Depends(session_dep)):
-    return {"items": list_scene_defaults(s)}
-
-
-@router.put("/settings/ai-prompt-scenes/{scene_key}/default")
-def api_ai_prompt_scene_default_update(
-    scene_key: str,
-    data: dict,
-    s: Session = Depends(session_dep),
-):
-    try:
-        return save_scene_default(s, scene_key, data)
-    except AiPromptValidationError as exc:
-        raise HTTPException(status_code=400, detail=str(exc)) from exc
-
-
-@router.get("/settings/ai-prompt-scenes/{scene_key}/versions")
-def api_ai_prompt_scene_versions(scene_key: str, s: Session = Depends(session_dep)):
-    try:
-        return {"items": list_scene_versions(s, scene_key)}
-    except AiPromptValidationError as exc:
-        raise HTTPException(status_code=400, detail=str(exc)) from exc
-
-
-@router.post("/settings/ai-prompt-scenes/{scene_key}/versions/{version_id}/activate")
-def api_ai_prompt_scene_version_activate(
-    scene_key: str,
-    version_id: str,
-    s: Session = Depends(session_dep),
-):
-    try:
-        return activate_scene_version(s, scene_key, version_id)
-    except AiPromptValidationError as exc:
-        raise HTTPException(status_code=400, detail=str(exc)) from exc
-
-
-@router.post("/settings/ai-prompt-compose/preview")
-def api_ai_prompt_compose_preview(data: dict, s: Session = Depends(session_dep)):
-    try:
-        scene_key = str(data.get("scene_key") or "")
-        variables = data.get("variables") if isinstance(data.get("variables"), dict) else {}
-        selection = data.get("selection") if isinstance(data.get("selection"), dict) else None
-        return compile_prompt(scene_key, variables, session=s, selection=selection)
-    except AiPromptValidationError as exc:
-        raise HTTPException(status_code=400, detail=str(exc)) from exc
-
-
-@router.get("/settings/ai-quality/summary")
-def api_ai_quality_summary(
-    days: int = 7,
-    scene: str | None = None,
-    provider: str | None = None,
-    model: str | None = None,
-    s: Session = Depends(session_dep),
-):
-    return build_ai_quality_summary(
-        s,
-        days=days,
-        scene=scene,
-        provider=provider,
-        model=model,
-    )
-
-
-@router.get("/settings/ai-models")
-def api_ai_model_scenarios(s: Session = Depends(session_dep)):
-    return list_model_scenarios(s)
-
-
-@router.put("/settings/ai-models")
-def api_ai_model_scenarios_update(data: dict, s: Session = Depends(session_dep)):
-    scene_updates = data.get("scene_updates") if isinstance(data.get("scene_updates"), dict) else None
-    scenario_updates = data.get("scenario_updates") if isinstance(data.get("scenario_updates"), dict) else None
-    category_updates = data.get("category_updates") if isinstance(data.get("category_updates"), dict) else None
-    provider_updates = data.get("provider_updates") if isinstance(data.get("provider_updates"), dict) else None
-    clear_all_api_keys = data.get("clear_all_api_keys") is True
-    if (
-        scene_updates is None
-        and scenario_updates is None
-        and category_updates is None
-        and provider_updates is None
-        and not clear_all_api_keys
-    ):
-        legacy_updates = data.get("updates") if isinstance(data.get("updates"), dict) else data
-        normalized_legacy_updates: dict[str, dict[str, Any]] = {}
-        for key, value in dict(legacy_updates or {}).items():
-            scenario_key = str(key)
-            if isinstance(value, dict):
-                normalized_legacy_updates[scenario_key] = value
-            else:
-                normalized_legacy_updates[scenario_key] = {"default_model": str(value)}
-        scene_updates = normalized_legacy_updates
-    try:
-        return save_ai_model_settings(
-            s,
-            scene_updates=scene_updates or scenario_updates,
-            category_updates=category_updates,
-            provider_updates=provider_updates,
-            clear_all_api_keys=clear_all_api_keys,
-        )
-    except AiModelRegistryError as exc:
-        raise HTTPException(status_code=400, detail={"message": str(exc), "code": exc.code}) from exc
-
-
-@router.post("/settings/ai-models/models")
-def api_ai_model_catalog_upsert(data: dict, s: Session = Depends(session_dep)):
-    try:
-        return upsert_ai_model_catalog_item(s, data if isinstance(data, dict) else {})
-    except AiModelRegistryError as exc:
-        raise HTTPException(
-            status_code=400,
-            detail={"message": str(exc), "code": exc.code, **(exc.details or {})},
-        ) from exc
-
-
-@router.get("/settings/ai-models/models/{model_key}/impact")
-def api_ai_model_catalog_impact(model_key: str, s: Session = Depends(session_dep)):
-    return get_ai_model_impact(s, model_key)
-
-
-@router.post("/settings/ai-models/models/{model_key}/test")
-def api_ai_model_catalog_test(model_key: str, s: Session = Depends(session_dep)):
-    try:
-        return test_model_connection(s, model_key)
-    except AiModelRegistryError as exc:
-        raise HTTPException(
-            status_code=400,
-            detail={"message": str(exc), "code": exc.code, **(exc.details or {})},
-        ) from exc
-
-
-@router.post("/settings/ai-models/providers/{provider_key}/models/discover")
-def api_ai_provider_models_discover(provider_key: str, s: Session = Depends(session_dep)):
-    from memory_anki.modules.settings.application.ai_custom_providers import (
-        discover_provider_models,
-    )
-
-    try:
-        return {"items": discover_provider_models(s, provider_key)}
-    except AiModelRegistryError as exc:
-        raise HTTPException(status_code=400, detail={"message": str(exc), "code": exc.code}) from exc
-
-
-@router.post("/settings/ai-models/providers/{provider_key}/test")
-def api_ai_provider_test(provider_key: str, data: dict | None = None, s: Session = Depends(session_dep)):
-    normalized_provider = normalize_provider_key(provider_key)
-    if normalized_provider is None:
-        raise HTTPException(status_code=400, detail={"message": "Provider 无效。", "code": "provider_invalid"})
-    model_key = None
-    if isinstance(data, dict):
-        model_key = data.get("model_key")
-    try:
-        return test_provider_connection(s, normalized_provider, model_key=model_key)
-    except AiModelRegistryError as exc:
-        raise HTTPException(
-            status_code=400,
-            detail={"message": str(exc), "code": exc.code, **(exc.details or {})},
-        ) from exc
-
-
-@router.delete("/settings/ai-models/models/{model_key}")
-def api_ai_model_catalog_delete(model_key: str, s: Session = Depends(session_dep)):
-    try:
-        return delete_ai_model_catalog_item(s, model_key)
-    except AiModelRegistryError as exc:
-        raise HTTPException(
-            status_code=400,
-            detail={"message": str(exc), "code": exc.code, **(exc.details or {})},
-        ) from exc
-
-
-@router.get("/ai-call-logs")
-def api_list_ai_call_logs(
-    job_id: str | None = None,
-    palace_id: int | None = None,
-    provider: str | None = None,
-    model: str | None = None,
-    feature: str | None = None,
-    status: str | None = None,
-    limit: int = 50,
-    s: Session = Depends(session_dep),
-):
-    return {
-        "items": list_external_ai_call_logs(
-            s,
-            job_id=job_id,
-            palace_id=palace_id,
-            provider=provider,
-            model=model,
-            feature=feature,
-            status=status,
-            limit=limit,
-        )
-    }
-
-
-@router.get("/ai-call-logs/{log_id}")
-def api_get_ai_call_log(log_id: str, s: Session = Depends(session_dep)):
-    payload = get_external_ai_call_log(s, log_id)
-    if not payload:
-        raise HTTPException(status_code=404, detail="AI 调用日志不存在。")
-    return payload
-
-
-@router.get("/ai-call-logs/{log_id}/artifacts/{artifact_name}")
-def api_get_ai_call_log_artifact(log_id: str, artifact_name: str):
-    if Path(artifact_name).name != artifact_name:
-        raise HTTPException(status_code=400, detail="工件名无效。")
-    resolved = resolve_external_ai_call_log_artifact(log_id, artifact_name)
-    if not resolved:
-        raise HTTPException(status_code=404, detail="AI 调用日志工件不存在。")
-    path, mime_type = resolved
-    return FileResponse(path, media_type=mime_type, filename=path.name)
+@router.post("/settings/ai/test")
+def api_ai_settings_test(s: Session = Depends(session_dep)):
+    return test_ai_connection(s)

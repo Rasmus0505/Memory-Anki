@@ -2,7 +2,6 @@
 from __future__ import annotations
 
 from collections.abc import Callable
-from typing import Any
 
 from memory_anki.infrastructure.llm import (
     OpenAICompatibleChatConfig,
@@ -13,7 +12,7 @@ from memory_anki.platform.application import AiRuntimeProvider
 
 
 def generate_remediation(
-    provider: AiRuntimeProvider, *, prompt: str, ai_options: Any = None,
+    provider: AiRuntimeProvider, *, prompt: str,
     reasoning_effort: str | None = None,
     release_db: Callable[[], None] | None = None,
 ) -> str:
@@ -21,7 +20,7 @@ def generate_remediation(
         raise ValueError("攻坚素材不能为空，且每个宫殿不能超过 120000 字符；请缩小素材范围。")
     if reasoning_effort not in {None, "low", "medium", "high"}:
         raise ValueError("不支持的思考强度。")
-    runtime = provider.resolve("quiz_remediation", options=provider.normalize_options(ai_options))
+    runtime = provider.resolve()
     if release_db is not None:
         release_db()
     payload = dict(runtime.extra_payload or {})

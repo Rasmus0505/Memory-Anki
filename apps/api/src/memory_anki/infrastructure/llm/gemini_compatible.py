@@ -5,6 +5,7 @@ import json
 import urllib.error
 import urllib.parse
 import urllib.request
+from collections.abc import Iterator
 
 from .openai_compatible import OpenAICompatibleError, OpenAICompatibleProtocolError
 
@@ -82,3 +83,69 @@ def call_gemini_text(*, timeout: int = 180, **kwargs) -> str:
     if not text.strip():
         raise OpenAICompatibleProtocolError('Gemini 没有返回题目，可能触发安全拦截或响应格式异常。')
     return text
+
+
+def _gemini_text_parts(body: object) -> str:
+    if not isinstance(body, dict):
+        return ''
+    candidates = body.get('candidates') or []
+    parts = (candidates[0].get('content') or {}).get('parts', []) if candidates else []
+    return ''.join(str(part.get('text') or '') for part in parts if not part.get('thought'))
+
+
+def stream_gemini_text(*, timeout: int = 180, **kwargs) -> Iterator[str]:
+    """Stream plain text via ``streamGenerateContent?alt=sse``.
+
+    Relays that do not offer the streaming endpoint (HTTP 400/404/405) fall back
+    to one non-streaming call; a relay that answers with a whole JSON body
+    instead of SSE frames is read as one chunk.
+    """
+    base_request = build_gemini_request(**kwargs)
+    request = urllib.request.Request(
+        base_request.full_url.replace(':generateContent', ':streamGenerateContent') + '?alt=sse',
+        data=base_request.data,
+        headers=dict(base_request.header_items()),
+        method='POST',
+    )
+    try:
+        response = urllib.request.urlopen(request, timeout=timeout)
+    except urllib.error.HTTPError as exc:
+        if exc.code in {400, 404, 405, 501}:
+            yield call_gemini_text(timeout=timeout, **kwargs)
+            return
+        raise GeminiUpstreamError(exc.code) from None
+    except (urllib.error.URLError, TimeoutError, OSError) as exc:
+        raise OpenAICompatibleError('Gemini 请求失败，请检查中转站与模型配置。') from exc
+    produced = False
+    fallback: list[str] = []
+    try:
+        with response:
+            for raw_line in response:
+                line = raw_line.decode('utf-8', errors='ignore').strip()
+                if not line.startswith('data:'):
+                    if line:
+                        fallback.append(line)
+                    continue
+                payload = line[5:].strip()
+                if not payload or payload == '[DONE]':
+                    continue
+                try:
+                    text = _gemini_text_parts(json.loads(payload))
+                except json.JSONDecodeError:
+                    continue
+                if text:
+                    produced = True
+                    yield text
+    except (urllib.error.URLError, TimeoutError, OSError) as exc:
+        raise OpenAICompatibleError('Gemini 连接中断，请稍后重试。') from exc
+    if produced:
+        return
+    try:
+        body = json.loads(''.join(fallback)) if fallback else None
+    except json.JSONDecodeError:
+        body = None
+    chunks = body if isinstance(body, list) else [body]
+    text = ''.join(_gemini_text_parts(chunk) for chunk in chunks)
+    if not text.strip():
+        raise OpenAICompatibleProtocolError('Gemini 没有返回内容，可能触发安全拦截或响应格式异常。')
+    yield text

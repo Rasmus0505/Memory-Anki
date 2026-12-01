@@ -56,6 +56,7 @@ from memory_anki.modules.memory.application.unit_reconcile_scheduler import (
 from memory_anki.modules.memory.presentation import router as review_router
 from memory_anki.modules.practice.presentation import router as freestyle_router
 from memory_anki.modules.produce.presentation import import_router
+from memory_anki.modules.quiz.presentation import ai_chat_router as quiz_ai_chat_router
 from memory_anki.modules.quiz.presentation import router as palace_quiz_router
 from memory_anki.modules.search.presentation import router as search_router
 from memory_anki.modules.session.presentation import router as sessions_router
@@ -229,6 +230,7 @@ app.mount("/api/attachments", StaticFiles(directory=str(ATTACHMENTS_DIR)), name=
 app.include_router(palace_router.router, prefix="/api/v1")
 app.include_router(backups_router.router, prefix="/api/v1")
 app.include_router(palace_quiz_router.router, prefix="/api/v1")
+app.include_router(quiz_ai_chat_router.router, prefix="/api/v1")
 app.include_router(review_router.router, prefix="/api/v1")
 app.include_router(sessions_router.router, prefix="/api/v1")
 app.include_router(settings_router.router, prefix="/api/v1")

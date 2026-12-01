@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from datetime import datetime
 
-from sqlalchemy import Boolean, DateTime, Float, ForeignKey, Index, Integer, String, Text
+from sqlalchemy import Boolean, DateTime, ForeignKey, Index, Integer, String, Text
 from sqlalchemy.orm import Mapped, mapped_column
 
 from memory_anki.core.time import utc_now_naive
@@ -210,115 +210,6 @@ class PdfDocument(Base):
     created_at: Mapped[datetime | None] = mapped_column(DateTime, default=utc_now_naive)
 
 
-class ExternalAiCallLog(Base):
-    __tablename__ = "external_ai_call_logs"
-    __table_args__ = (
-        Index("ix_external_ai_call_logs_job_created", "job_id", "created_at"),
-        Index("ix_external_ai_call_logs_palace_created", "palace_id", "created_at"),
-        Index("ix_external_ai_call_logs_created", "created_at"),
-    )
-
-    id: Mapped[str] = mapped_column(String(64), primary_key=True)
-    feature: Mapped[str] = mapped_column(String(120), nullable=False, default="")
-    operation: Mapped[str] = mapped_column(String(120), nullable=False, default="")
-    job_id: Mapped[str | None] = mapped_column(String(64), nullable=True)
-    palace_id: Mapped[int | None] = mapped_column(Integer, nullable=True)
-    status: Mapped[str] = mapped_column(String(24), nullable=False, default="started")
-    provider: Mapped[str] = mapped_column(String(80), nullable=False, default="")
-    base_url: Mapped[str] = mapped_column(Text, nullable=False, default="")
-    model: Mapped[str] = mapped_column(String(120), nullable=False, default="")
-    request_id: Mapped[str] = mapped_column(String(128), nullable=False, default="")
-    scene: Mapped[str] = mapped_column(String(120), nullable=False, default="")
-    structured_output_mode: Mapped[str] = mapped_column(String(24), nullable=False, default="")
-    finish_reason: Mapped[str] = mapped_column(String(40), nullable=False, default="")
-    input_tokens: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
-    output_tokens: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
-    cached_input_tokens: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
-    estimated_cost: Mapped[float | None] = mapped_column(Float, nullable=True)
-    first_token_ms: Mapped[int | None] = mapped_column(Integer, nullable=True)
-    duration_ms: Mapped[int | None] = mapped_column(Integer, nullable=True)
-    attempt_count: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
-    error_kind: Mapped[str] = mapped_column(String(40), nullable=False, default="")
-    repaired_from_log_id: Mapped[str | None] = mapped_column(String(64), nullable=True)
-    request_json: Mapped[str] = mapped_column(Text, default="{}")
-    response_json: Mapped[str] = mapped_column(Text, default="{}")
-    error_json: Mapped[str] = mapped_column(Text, default="{}")
-    created_at: Mapped[datetime | None] = mapped_column(DateTime, default=utc_now_naive)
-    updated_at: Mapped[datetime | None] = mapped_column(
-        DateTime,
-        default=utc_now_naive,
-        onupdate=utc_now_naive,
-    )
-
-
-class AiPromptBlock(Base):
-    __tablename__ = "ai_prompt_blocks"
-
-    key: Mapped[str] = mapped_column(String(120), primary_key=True)
-    label: Mapped[str] = mapped_column(String(200), nullable=False)
-    description: Mapped[str] = mapped_column(Text, nullable=False, default="")
-    layer: Mapped[str] = mapped_column(String(40), nullable=False)
-    sort_order: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
-    applicable_scenes_json: Mapped[str] = mapped_column(Text, nullable=False, default="[]")
-    placeholders_json: Mapped[str] = mapped_column(Text, nullable=False, default="[]")
-    active_version_id: Mapped[str | None] = mapped_column(String(64), nullable=True)
-    is_builtin: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
-    is_active: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
-    created_at: Mapped[datetime | None] = mapped_column(DateTime, default=utc_now_naive)
-    updated_at: Mapped[datetime | None] = mapped_column(
-        DateTime,
-        default=utc_now_naive,
-        onupdate=utc_now_naive,
-    )
-
-
-class AiPromptBlockVersion(Base):
-    __tablename__ = "ai_prompt_block_versions"
-    __table_args__ = (
-        Index("ix_ai_prompt_block_versions_key_created", "block_key", "created_at"),
-        Index("ix_ai_prompt_block_versions_key_status", "block_key", "status"),
-    )
-
-    id: Mapped[str] = mapped_column(String(64), primary_key=True)
-    block_key: Mapped[str] = mapped_column(String(120), nullable=False)
-    template: Mapped[str] = mapped_column(Text, nullable=False)
-    status: Mapped[str] = mapped_column(String(24), nullable=False, default="active")
-    source: Mapped[str] = mapped_column(String(24), nullable=False, default="custom")
-    created_at: Mapped[datetime | None] = mapped_column(DateTime, default=utc_now_naive)
-    activated_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
-
-
-class AiPromptSceneDefault(Base):
-    __tablename__ = "ai_prompt_scene_defaults"
-
-    scene_key: Mapped[str] = mapped_column(String(120), primary_key=True)
-    prompt_key: Mapped[str] = mapped_column(String(120), nullable=False)
-    active_version_id: Mapped[str | None] = mapped_column(String(64), nullable=True)
-    created_at: Mapped[datetime | None] = mapped_column(DateTime, default=utc_now_naive)
-    updated_at: Mapped[datetime | None] = mapped_column(
-        DateTime,
-        default=utc_now_naive,
-        onupdate=utc_now_naive,
-    )
-
-
-class AiPromptSceneVersion(Base):
-    __tablename__ = "ai_prompt_scene_versions"
-    __table_args__ = (
-        Index("ix_ai_prompt_scene_versions_scene_created", "scene_key", "created_at"),
-        Index("ix_ai_prompt_scene_versions_scene_status", "scene_key", "status"),
-    )
-
-    id: Mapped[str] = mapped_column(String(64), primary_key=True)
-    scene_key: Mapped[str] = mapped_column(String(120), nullable=False)
-    block_keys_json: Mapped[str] = mapped_column(Text, nullable=False, default="[]")
-    scene_instruction: Mapped[str] = mapped_column(Text, nullable=False, default="")
-    status: Mapped[str] = mapped_column(String(24), nullable=False, default="active")
-    source: Mapped[str] = mapped_column(String(24), nullable=False, default="builtin")
-    created_at: Mapped[datetime | None] = mapped_column(DateTime, default=utc_now_naive)
-    activated_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
-
-
 class Config(Base):
     __tablename__ = "config"
 
@@ -326,37 +217,6 @@ class Config(Base):
     key: Mapped[str] = mapped_column(String(100), unique=True, nullable=False)
     value: Mapped[str] = mapped_column(Text, default="")
     updated_at: Mapped[datetime | None] = mapped_column(DateTime, default=utc_now_naive)
-
-
-class AiModelCatalog(Base):
-    __tablename__ = "ai_model_catalog"
-    __table_args__ = (
-        Index("ix_ai_model_catalog_type_active", "model_type", "is_active"),
-        Index("ix_ai_model_catalog_provider_active", "provider", "is_active"),
-    )
-
-    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
-    key: Mapped[str] = mapped_column(String(120), nullable=False, unique=True)
-    display_name: Mapped[str] = mapped_column(String(240), nullable=False, default="")
-    provider: Mapped[str] = mapped_column(String(40), nullable=False, default="dashscope")
-    model_type: Mapped[str] = mapped_column(String(24), nullable=False, default="llm")
-    has_vision: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
-    supports_thinking: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
-    supports_temperature: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
-    structured_output_mode: Mapped[str] = mapped_column(
-        String(24), nullable=False, default="json_object"
-    )
-    input_price_per_million: Mapped[float | None] = mapped_column(Float, nullable=True)
-    output_price_per_million: Mapped[float | None] = mapped_column(Float, nullable=True)
-    cached_input_price_per_million: Mapped[float | None] = mapped_column(Float, nullable=True)
-    is_builtin: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
-    is_active: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
-    created_at: Mapped[datetime | None] = mapped_column(DateTime, default=utc_now_naive)
-    updated_at: Mapped[datetime | None] = mapped_column(
-        DateTime,
-        default=utc_now_naive,
-        onupdate=utc_now_naive,
-    )
 
 
 class FreestyleRatingIntent(Base):

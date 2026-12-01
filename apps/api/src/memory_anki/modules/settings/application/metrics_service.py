@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-from datetime import timedelta
 from typing import Any
 
 from sqlalchemy import func, select
@@ -9,7 +8,6 @@ from sqlalchemy.orm import Session
 
 from memory_anki.core.config import DB_PATH
 from memory_anki.core.time import utc_now_naive
-from memory_anki.infrastructure.db._tables.misc import ExternalAiCallLog
 from memory_anki.modules.backups.api import list_backups
 
 # User-facing core tables only. Names come from infrastructure/db/_tables.
@@ -23,7 +21,6 @@ METRIC_TABLES = [
 
     "review_logs",
     "study_sessions",
-    "external_ai_call_logs",
     "english_courses",
     "english_reading_materials",
 ]
@@ -49,14 +46,6 @@ def _table_row_counts(session: Session) -> dict[str, int]:
     return counts
 
 
-def _ai_calls_last_24h(session: Session) -> dict[str, int]:
-    since = utc_now_naive() - timedelta(hours=24)
-    base = session.query(ExternalAiCallLog).filter(ExternalAiCallLog.created_at >= since)
-    total = base.count()
-    failed = base.filter(ExternalAiCallLog.status == "error").count()
-    return {"total": total, "failed": failed}
-
-
 def _latest_backup() -> dict[str, Any] | None:
     backups = list_backups()
     if not backups:
@@ -79,6 +68,5 @@ def build_metrics(session: Session) -> dict[str, Any]:
             "size_bytes": _database_size_bytes(),
         },
         "table_row_counts": _table_row_counts(session),
-        "ai_calls_last_24h": _ai_calls_last_24h(session),
         "latest_backup": _latest_backup(),
     }

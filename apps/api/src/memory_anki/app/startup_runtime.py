@@ -13,12 +13,6 @@ from memory_anki.core.migration import ensure_legacy_repo_data_migrated
 from memory_anki.core.runtime import build_runtime_info, record_runtime_start
 from memory_anki.infrastructure.db._tables._base import get_session, init_db
 from memory_anki.infrastructure.db._tables.misc import Config
-from memory_anki.modules.english.application.startup import (
-    prepare_english_runtime,
-)
-from memory_anki.modules.settings.application.ai_model_registry import (
-    ensure_ai_model_catalog_seed,
-)
 from memory_anki.platform.persistence import purge_expired_mutation_responses
 
 STARTUP_MODE_PREPARE = "prepare"
@@ -99,21 +93,10 @@ def run_prepare_runtime() -> StartupState:
     _run_review_scheduler_switch()
     session = get_session()
     try:
-        prepare_english_runtime(session)
-        ensure_ai_model_catalog_seed(session)
         _seed_default_config_rows(session)
         session.commit()
         # Each device only deletes expired local cache rows; repeated cleanup is safe.
         purge_expired_mutation_responses(session)
-        try:
-            from memory_anki.infrastructure.llm.external_ai_call_logs import (
-                prune_old_ai_call_log_files,
-            )
-
-            prune_old_ai_call_log_files()
-        except Exception:
-            # File retention is best-effort; never block startup.
-            pass
     finally:
         session.close()
     runtime_info = build_runtime_info(shared_state, channel="prepare")
