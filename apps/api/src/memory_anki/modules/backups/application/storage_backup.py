@@ -4,7 +4,6 @@ import json
 import logging
 import shutil
 import sqlite3
-import tempfile
 import time
 from datetime import datetime
 from pathlib import Path, PurePosixPath
@@ -18,6 +17,7 @@ from memory_anki.core.config import (
     STORAGE_ROOT_LEARNING,
     ensure_runtime_dirs,
 )
+from memory_anki.core.files import make_shared_temp_dir, shared_temp_dir
 from memory_anki.core.runtime import build_runtime_info
 from memory_anki.core.storage_layout import (
     ManagedStorageItem,
@@ -288,8 +288,7 @@ def write_storage_backup(
         raise FileExistsError(f"backup destination is not empty: {destination_root}")
     destination_root.parent.mkdir(parents=True, exist_ok=True)
     staging_root().mkdir(parents=True, exist_ok=True)
-    with tempfile.TemporaryDirectory(prefix=".backup-stage-", dir=staging_root()) as stage_dir:
-        stage = Path(stage_dir)
+    with shared_temp_dir(prefix=".backup-stage-", dir=staging_root()) as stage:
         # Phase 1: consistent database snapshot. Online backup does not take the
         # study lock, so a progress save can commit while the copy is still running.
         captured = _snapshot_databases(stage, items)
@@ -389,7 +388,7 @@ def restore_storage_backup(backup_root: Path) -> list[str]:
         for key, kind, source, destination in plan:
             destination.parent.mkdir(parents=True, exist_ok=True)
             stage_name = key.replace(":", "-")
-            stage = Path(tempfile.mkdtemp(prefix=f"restore-{stage_name}-", dir=destination.parent))
+            stage = make_shared_temp_dir(prefix=f"restore-{stage_name}-", dir=destination.parent)
             staged_copy = stage / destination.name
             if kind == "directory":
                 shutil.copytree(source, staged_copy)

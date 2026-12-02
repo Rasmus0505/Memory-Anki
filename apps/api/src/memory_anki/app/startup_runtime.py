@@ -13,6 +13,9 @@ from memory_anki.core.migration import ensure_legacy_repo_data_migrated
 from memory_anki.core.runtime import build_runtime_info, record_runtime_start
 from memory_anki.infrastructure.db._tables._base import get_session, init_db
 from memory_anki.infrastructure.db._tables.misc import Config
+from memory_anki.modules.backups.application.usb_courier_service import (
+    prepare_courier_on_startup,
+)
 from memory_anki.platform.persistence import purge_expired_mutation_responses
 
 STARTUP_MODE_PREPARE = "prepare"
@@ -86,6 +89,9 @@ def run_prepare_runtime() -> StartupState:
     configure_logging()
     shared_state: dict[str, Any] = {}
     ensure_legacy_repo_data_migrated()
+    # Before the ORM opens the file: load the USB snapshot if the other computer
+    # studied since this one last synced (core/usb_courier.py).
+    prepare_courier_on_startup()
     init_db()
     # Alembic's fileConfig reconfigures the root logger while applying
     # migrations, so re-apply ours afterwards (see core.logging).
@@ -112,6 +118,9 @@ def initialize_service_runtime(app: FastAPI, *, mode: str | None = None) -> Star
     startup_mode = mode or resolve_startup_mode()
     shared_state: dict[str, Any] = {}
     ensure_legacy_repo_data_migrated()
+    # Before the ORM opens the file: load the USB snapshot if the other computer
+    # studied since this one last synced (core/usb_courier.py).
+    prepare_courier_on_startup()
     init_db()
     # Alembic's fileConfig reconfigures the root logger while applying
     # migrations, so re-apply ours afterwards (see core.logging).

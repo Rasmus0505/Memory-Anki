@@ -3,12 +3,12 @@ from __future__ import annotations
 import json
 import shutil
 import sqlite3
-import tempfile
 from datetime import datetime
 from pathlib import Path
 from typing import Any
 
 from memory_anki.core.config import APP_HOME, BACKUP_VERIFY_REPORTS_DIR, DB_PATH
+from memory_anki.core.files import make_shared_temp_dir
 from memory_anki.modules.backups.application.backup_lifecycle import list_backups
 from memory_anki.modules.backups.application.storage_backup import read_storage_backup_manifest
 
@@ -52,7 +52,7 @@ def verify_backup(backup_dir: Path | None = None) -> tuple[dict[str, Any], Path 
     if not backup_db.exists():
         return _failure_report(selected_backup, f"备份中缺少数据库文件：{backup_db}"), None
 
-    temp_dir = Path(tempfile.mkdtemp(prefix="memory-anki-verify-"))
+    temp_dir = make_shared_temp_dir(prefix="memory-anki-verify-")
     report: dict[str, Any] = {
         "backup_dir": str(selected_backup),
         "backup_database": str(backup_db),

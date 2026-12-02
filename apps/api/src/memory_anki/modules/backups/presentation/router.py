@@ -15,8 +15,37 @@ from memory_anki.modules.backups.application.backup_palace_restore import (
 from memory_anki.modules.backups.application.backup_palace_snapshots import (
     export_palace_snapshot_comparison,
 )
+from memory_anki.modules.backups.application.usb_courier_service import (
+    courier_resolve,
+    courier_save_now,
+    courier_status,
+)
 
 router = APIRouter(tags=["backups"])
+
+
+@router.get("/courier/status")
+def api_courier_status():
+    return courier_status()
+
+
+@router.post("/courier/save-now")
+def api_courier_save_now():
+    try:
+        return courier_save_now()
+    except RuntimeError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+
+
+@router.post("/courier/resolve")
+def api_courier_resolve(data: dict):
+    keep = str((data or {}).get("keep") or "")
+    try:
+        return courier_resolve(keep)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    except RuntimeError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
 
 
 def _request_int(value: object) -> int:

@@ -16,6 +16,7 @@ from sqlalchemy import create_engine, event
 from sqlalchemy.orm import DeclarativeBase, Session
 
 from memory_anki.core.config import DATABASE_URL, ensure_runtime_dirs
+from memory_anki.core.usb_courier import note_db_write
 from memory_anki.infrastructure.db.diagnostics import (
     finish_connection_timer,
     install_query_diagnostics,
@@ -79,7 +80,11 @@ def _configure_sqlite_pragmas(dbapi_connection, _connection_record) -> None:
     try:
         cursor.execute("PRAGMA foreign_keys=ON")
         cursor.execute(f"PRAGMA busy_timeout={SQLITE_LOCK_WAIT_SECONDS * 1000}")
-        cursor.execute("PRAGMA synchronous=NORMAL")
+        # FULL: each commit is flushed to the disk before it returns, so pulling
+        # the power right after an answer cannot drop it. NORMAL in WAL mode could
+        # lose the last commits on power loss (the learner closes the laptop lid /
+        # cuts power instead of quitting). Costs one fsync per commit on an SSD.
+        cursor.execute("PRAGMA synchronous=FULL")
         cursor.execute("PRAGMA journal_mode=WAL")
         # ~64MB page cache reduces USB random reads for hot indexes.
         cursor.execute("PRAGMA cache_size=-64000")
@@ -91,6 +96,16 @@ def _configure_sqlite_pragmas(dbapi_connection, _connection_record) -> None:
 
 
 install_query_diagnostics(engine)
+
+_WRITE_VERBS = ("INSERT", "UPDATE", "DELETE", "REPLACE")
+
+
+@event.listens_for(engine, "after_cursor_execute")
+def _note_real_writes(_conn, cursor, statement, _parameters, _context, _executemany) -> None:
+    # Feeds the USB courier: a request only counts as "new study data" when it
+    # actually changed rows (core/usb_courier.py).
+    if statement.lstrip()[:7].upper().startswith(_WRITE_VERBS) and getattr(cursor, "rowcount", 0) != 0:
+        note_db_write()
 
 
 # ── Open-write-transaction watchdog ───────────────────────────────────────────

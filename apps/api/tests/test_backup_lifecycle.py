@@ -293,13 +293,13 @@ def test_stale_staging_is_not_a_backup_and_is_cleaned(backup_env):
 
 def test_backup_stage_lives_outside_rolling_dir(backup_env, monkeypatch):
     seen: list = []
-    real = storage_backup.tempfile.TemporaryDirectory
+    real = storage_backup.shared_temp_dir
 
     def spy(*args, **kwargs):
         seen.append(kwargs.get("dir"))
         return real(*args, **kwargs)
 
-    monkeypatch.setattr(storage_backup.tempfile, "TemporaryDirectory", spy)
+    monkeypatch.setattr(storage_backup, "shared_temp_dir", spy)
     backup_lifecycle.create_rolling_backup("stage-location")
     assert seen == [storage_backup.staging_root()]
     assert not any(p.name.startswith(".") for p in backup_env["rolling"].iterdir())

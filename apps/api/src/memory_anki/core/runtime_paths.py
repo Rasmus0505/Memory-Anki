@@ -48,8 +48,30 @@ def resolve_app_home() -> AppHomeResolution:
         return AppHomeResolution(_expand_path(configured.strip()), "env")
     from_local_config = _local_config_app_home()
     if from_local_config is not None:
+        if _points_at_usb(from_local_config):
+            # The live database must never sit on the USB: pulling the stick or a
+            # power cut mid-write corrupted it repeatedly. Run on the local disk;
+            # the USB becomes the courier (core/usb_courier.py) and seeds it.
+            from memory_anki.core.usb_courier import local_home_for_removable_config
+
+            return AppHomeResolution(local_home_for_removable_config(), RELOCATED_FROM_USB)
         return AppHomeResolution(from_local_config, "local-config")
     return AppHomeResolution(default_app_home(), "default")
+
+
+RELOCATED_FROM_USB = "relocated-from-usb"
+_USB_MARKER = Path("<usb-volume-not-mounted>")
+
+
+def _points_at_usb(path: Path) -> bool:
+    if path == _USB_MARKER:
+        return True
+    from memory_anki.core.usb_courier import is_removable_drive
+
+    try:
+        return is_removable_drive(path)
+    except OSError:
+        return False
 
 
 def _local_config_app_home() -> Path | None:
@@ -61,8 +83,20 @@ def _local_config_app_home() -> Path | None:
     silently falling back to a stale C:-drive database.
     """
     from memory_anki.core.local_config import load_local_runtime_config
+    from memory_anki.core.usb_courier import relocate_usb_local_config
 
-    loaded = load_local_runtime_config(write_device_id=False)
+    try:
+        relocate_usb_local_config()
+    except Exception:  # noqa: BLE001 - fall through to the in-memory relocation below
+        pass
+    try:
+        loaded = load_local_runtime_config(write_device_id=False)
+    except RuntimeError as exc:
+        # "vol:MemoryAnki/..." with the stick unplugged used to refuse to start.
+        # The USB is only the courier now, so that is not an error any more.
+        if "卷标" in str(exc):
+            return _USB_MARKER
+        raise
     return loaded.local_app_home if loaded.config_exists else None
 
 

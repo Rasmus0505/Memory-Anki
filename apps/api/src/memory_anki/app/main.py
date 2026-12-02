@@ -34,10 +34,16 @@ from memory_anki.core.runtime_activity import (
     start_runtime_activity_heartbeat,
     stop_runtime_activity_heartbeat,
 )
+from memory_anki.core.usb_courier import begin_write_probe
 from memory_anki.infrastructure.db._tables._base import get_session as _get_session
 from memory_anki.modules.backups.application.backup_lifecycle import (
     start_startup_backups,
     stop_startup_backups,
+)
+from memory_anki.modules.backups.application.usb_courier_service import (
+    mark_courier_dirty,
+    start_courier_loop,
+    stop_courier_loop,
 )
 from memory_anki.modules.backups.presentation import router as backups_router
 from memory_anki.modules.content.application.study_text_library_cache import (
@@ -149,9 +155,14 @@ class DashboardInvalidationMiddleware:
             await self.app(scope, receive, send)
             return
 
+        probe = begin_write_probe()
+
         async def send_and_invalidate(message: Message) -> None:
             if message["type"] == "http.response.start" and int(message.get("status") or 500) < 400:
                 request_dashboard_refresh()
+                if probe[0] and not path.startswith("/api/v1/courier"):
+                    # Rows really changed: the USB courier saves them shortly.
+                    mark_courier_dirty()
             await send(message)
 
         await self.app(scope, receive, send_and_invalidate)
@@ -187,6 +198,7 @@ async def lifespan(app: FastAPI):
     # process serves in healthcheck mode, and it is the process that stays open all day.
     start_mutation_response_purge_loop()
     start_startup_backups()
+    start_courier_loop()
     if startup_mode == STARTUP_MODE_SERVE:
         runtime_activity_handle = start_runtime_activity_heartbeat(
             channel=str(startup_state.runtime_info.get("channel") or "production"),
@@ -202,6 +214,7 @@ async def lifespan(app: FastAPI):
         yield
     finally:
         stop_startup_backups()
+        stop_courier_loop()
         stop_mutation_response_purge_loop()
         if startup_mode == STARTUP_MODE_SERVE:
             stop_runtime_activity_heartbeat(runtime_activity_handle)

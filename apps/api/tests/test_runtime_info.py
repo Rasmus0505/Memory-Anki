@@ -22,7 +22,7 @@ class RuntimeInfoTests(unittest.TestCase):
         This is what keeps a manual/bare ``uvicorn`` launch on the real database
         instead of silently opening the stale ``%LOCALAPPDATA%`` copy.
         """
-        configured_home = Path("F:/configured-runtime")
+        configured_home = Path(tempfile.gettempdir()) / "configured-runtime"
         with patch.dict(os.environ, {}, clear=False), patch.object(
             runtime_paths_module,
             "_local_config_app_home",
