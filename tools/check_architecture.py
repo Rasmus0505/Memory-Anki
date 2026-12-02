@@ -5271,7 +5271,7 @@ def check_learning_progress_read_only(errors: list[str]) -> None:
 BASELINE_STAGED_THEN_READ: set[str] = {
     # Startup seed: the loop reads-then-inserts, so iteration 2 flushes iteration
     # 1's row. Runs once at boot, not on the request path.
-    "app/startup_runtime.py:44",
+    "app/startup_runtime.py:47",
     # Palette snapshot restore: already inside one long explicit transaction that
     # is expected to be exclusive.
     "modules/backups/application/backup_palace_restore.py:183",

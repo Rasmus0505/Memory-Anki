@@ -753,6 +753,16 @@ def ensure_backend_migrations_applied(env: dict | None = None) -> None:
 
 
 def _runtime_config():
+    # A device that used to run straight off the USB moves to its local disk
+    # once; the USB becomes the courier (memory_anki.core.usb_courier).
+    from memory_anki.core.usb_courier import relocate_usb_local_config
+
+    try:
+        moved = relocate_usb_local_config()
+        if moved is not None:
+            print(f"[i] 数据库改放本机硬盘：{moved}（U 盘只负责搬运，启动时自动载入 U 盘数据）")
+    except Exception as exc:
+        print(f"[!] 未能把数据库目录从 U 盘移到本机：{exc}")
     return load_local_runtime_config()
 
 
