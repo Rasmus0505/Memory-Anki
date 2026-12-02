@@ -1,3 +1,4 @@
+import { definePersonalPref } from '@/shared/preferences/personalPrefs'
 import { getPalaceEditorApi } from '@/modules/content/public'
 import { REVIEW_CONDENSED_SOURCE_KIND } from '@/modules/quiz/public'
 import type {
@@ -77,24 +78,19 @@ export function sanitizeCondensedConfig(
   return { style, maxPointsPerPack }
 }
 
+const condensedStore = definePersonalPref<CondensedReviewConfig>({
+  subKey: 'condensed_review',
+  localKey: STYLE_STORAGE_KEY,
+  fallback: DEFAULT_CONDENSED_CONFIG,
+  sanitize: (value) => sanitizeCondensedConfig((value ?? {}) as Partial<CondensedReviewConfig>),
+})
+
 export function readCondensedConfig(): CondensedReviewConfig {
-  if (typeof window === 'undefined') return { ...DEFAULT_CONDENSED_CONFIG }
-  try {
-    const raw = window.localStorage.getItem(STYLE_STORAGE_KEY)
-    if (!raw) return { ...DEFAULT_CONDENSED_CONFIG }
-    return sanitizeCondensedConfig(JSON.parse(raw) as Partial<CondensedReviewConfig>)
-  } catch {
-    return { ...DEFAULT_CONDENSED_CONFIG }
-  }
+  return { ...condensedStore.read() }
 }
 
 export function saveCondensedConfig(config: CondensedReviewConfig): void {
-  if (typeof window === 'undefined') return
-  try {
-    window.localStorage.setItem(STYLE_STORAGE_KEY, JSON.stringify(sanitizeCondensedConfig(config)))
-  } catch {
-    // Ignore storage quota failures.
-  }
+  condensedStore.write(config)
 }
 
 function buildStyleDirective(style: CondensedReviewStyle): string {

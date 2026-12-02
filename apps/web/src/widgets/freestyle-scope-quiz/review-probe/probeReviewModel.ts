@@ -1,3 +1,4 @@
+import { definePersonalPref } from '@/shared/preferences/personalPrefs'
 import { isReviewCondensedQuestion, type QuizRuntimeState } from '@/modules/quiz/public'
 import type { FreestyleCard, PalaceQuizQuestion } from '@/shared/api/contracts'
 import type { QuizUnitBindingData } from '../quizUnitBindingData'
@@ -90,23 +91,20 @@ export function isMainQuestionDesensitized(question: PalaceQuizQuestion): boolea
   return question.incorrect_count === 0 && question.correct_count >= STALE_FAST_STREAK
 }
 
+const reviewModeStore = definePersonalPref<QuizReviewMode | null>({
+  subKey: 'quiz_review_mode',
+  localKey: MODE_STORAGE_KEY,
+  fallback: null,
+  sanitize: (value) => (value === 'probe' || value === 'full' ? value : null),
+  parseLocal: (raw) => raw,
+})
+
 export function readStoredDefaultReviewMode(): QuizReviewMode | null {
-  if (typeof window === 'undefined') return null
-  try {
-    const raw = window.localStorage.getItem(MODE_STORAGE_KEY)
-    return raw === 'probe' || raw === 'full' ? raw : null
-  } catch {
-    return null
-  }
+  return reviewModeStore.read()
 }
 
 export function writeStoredDefaultReviewMode(mode: QuizReviewMode): void {
-  if (typeof window === 'undefined') return
-  try {
-    window.localStorage.setItem(MODE_STORAGE_KEY, mode)
-  } catch {
-    // Ignore storage quota or private-mode failures.
-  }
+  reviewModeStore.write(mode)
 }
 
 export function resolveInitialReviewMode(
