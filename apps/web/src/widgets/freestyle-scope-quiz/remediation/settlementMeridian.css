@@ -1,0 +1,141 @@
+/* 结算页学习经脉：通道按顺序「导气」推进，穴位随后亮起。仅用 transform / opacity / stroke-dashoffset。 */
+
+.sm-link {
+  fill: none;
+  stroke-width: 3;
+  stroke-linecap: round;
+  pathLength: 1;
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  transition: stroke-dashoffset 0.9s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.sm-link.sm-dark {
+  stroke: var(--border-strong);
+  stroke-width: 1.5;
+  stroke-dasharray: 0.02 0.05;
+  stroke-dashoffset: 0;
+}
+
+.sm-link.sm-lit {
+  stroke: #1d9e75;
+}
+
+.sm-link.sm-lit.sm-shown {
+  stroke-dashoffset: 0;
+}
+
+.sm-link.sm-stall {
+  stroke: #ba7517;
+  stroke-dasharray: 0.06 0.06;
+  stroke-dashoffset: 0;
+}
+
+.sm-link.sm-stall.sm-shown {
+  animation: sm-stall-pulse 1.6s ease-in-out infinite;
+}
+
+@keyframes sm-stall-pulse {
+  50% {
+    opacity: 0.35;
+  }
+}
+
+.sm-node {
+  opacity: 0;
+  transform: scale(0.5);
+  transform-box: fill-box;
+  transform-origin: center;
+  transition:
+    opacity 0.5s ease,
+    transform 0.6s cubic-bezier(0.34, 1.56, 0.64, 1);
+  cursor: pointer;
+  outline: none;
+}
+
+.sm-node.sm-shown {
+  opacity: 1;
+  transform: scale(1);
+}
+
+.sm-node:focus-visible .sm-core {
+  stroke: var(--text-accent);
+  stroke-width: 2.5;
+}
+
+.sm-core {
+  stroke-width: 1.5;
+  fill: var(--surface-2);
+  stroke: var(--border-strong);
+}
+
+.sm-learning .sm-core {
+  stroke: #ba7517;
+  stroke-width: 2.5;
+}
+
+.sm-mastered .sm-core {
+  fill: #1d9e75;
+  stroke: #0f6e56;
+}
+
+.sm-conquered .sm-core {
+  fill: #7f77dd;
+  stroke: #534ab7;
+}
+
+.sm-pulse,
+.sm-halo {
+  fill: none;
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+.sm-pulse {
+  stroke: #ba7517;
+  stroke-width: 1.5;
+  animation: sm-ring 1.8s ease-out infinite;
+}
+
+.sm-halo {
+  stroke: #7f77dd;
+  stroke-width: 1.5;
+  animation: sm-ring 2.4s ease-out infinite;
+}
+
+@keyframes sm-ring {
+  0% {
+    transform: scale(0.8);
+    opacity: 0.8;
+  }
+  100% {
+    transform: scale(1.9);
+    opacity: 0;
+  }
+}
+
+.sm-label {
+  font-size: 12px;
+  fill: var(--text-secondary);
+}
+
+.sm-mastered .sm-label,
+.sm-conquered .sm-label {
+  fill: var(--text-primary);
+}
+
+.sm-node-selected .sm-core {
+  stroke: var(--text-accent);
+  stroke-width: 2.5;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sm-link,
+  .sm-node,
+  .sm-pulse,
+  .sm-halo,
+  .sm-link.sm-stall.sm-shown {
+    transition: none;
+    animation: none;
+  }
+}

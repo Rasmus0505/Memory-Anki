@@ -130,6 +130,7 @@ import {
 import { PalaceSupplementQuestionsDialog } from './remediation/PalaceSupplementQuestionsDialog'
 import { parseExternalAiRemediationJson } from './remediation/remediationJsonParser'
 import { QuizRoundPassDialog } from './remediation/QuizRoundPassDialog'
+import { SettlementMeridian } from './remediation/SettlementMeridian'
 import { QuizStageFlowRail } from './remediation/QuizStageFlowRail'
 import { findNextPreviewUnit } from './remediation/previewNextSection'
 import { RemediationWorkbench } from './remediation/RemediationWorkbench'
@@ -2973,6 +2974,13 @@ function FreestyleScopeQuizLiveView(props: FreestyleScopeQuizDialogProps & {
             }}
           />
           {!isDirect ? palaceSkip.confirmDialog : null}
+          <SettlementMeridian
+            palace={quizTelemetry.settlementPalace}
+            open={quizTelemetry.settlementPalace !== null}
+            onOpenChange={(next) => {
+              if (!next) quizTelemetry.dismissSettlement()
+            }}
+          />
           {!isHistory && props.onSettleAndStartNextRound ? (
             <QuizRoundPassDialog
               open={endRoundOpen}

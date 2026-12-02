@@ -95,6 +95,7 @@ export function useFreestyleQuizTelemetry({
   const [receiptByUnit, setReceiptByUnit] = useState<Record<string, CausalEvent>>({})
   const [flashedUnitIds, setFlashedUnitIds] = useState<Set<string>>(() => new Set())
   const [palaceClearedNotice, setPalaceClearedNotice] = useState<CausalEvent | null>(null)
+  const [settlementPalaceId, setSettlementPalaceId] = useState<number | null>(null)
 
   useEffect(() => {
     prevTelemetryRef.current = null
@@ -103,6 +104,7 @@ export function useFreestyleQuizTelemetry({
     setReceiptByUnit({})
     setFlashedUnitIds(new Set())
     setPalaceClearedNotice(null)
+    setSettlementPalaceId(null)
   }, [roundId])
 
   useEffect(() => {
@@ -140,6 +142,7 @@ export function useFreestyleQuizTelemetry({
     }
     if (cleared) {
       setPalaceClearedNotice(cleared)
+      setSettlementPalaceId(cleared.palaceId)
     }
 
     const hasFlipOrFinal = events.some((e) => e.kind === 'remediation_flipped_remembered' || e.kind === 'unit_final_remembered')
@@ -168,6 +171,9 @@ export function useFreestyleQuizTelemetry({
       ? telemetry.unitByQuestionId.get(activeQuestionId) ?? null
       : null
   const activeReceipt = activeUnit ? receiptByUnit[activeUnit.unitId] ?? null : null
+  const settlementPalace = settlementPalaceId != null
+    ? telemetry.palaces.find((palace) => palace.palaceId === settlementPalaceId) ?? null
+    : null
 
   return {
     telemetry,
@@ -177,5 +183,8 @@ export function useFreestyleQuizTelemetry({
     flashedUnitIds,
     palaceClearedNotice,
     dismissPalaceClearedNotice: () => setPalaceClearedNotice(null),
+    /** 宫殿全部通过时打开的学习经脉结算页所对应的宫殿；关闭即置空。 */
+    settlementPalace,
+    dismissSettlement: () => setSettlementPalaceId(null),
   }
 }
