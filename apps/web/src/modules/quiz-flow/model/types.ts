@@ -72,6 +72,42 @@ export interface QuizFlowSettings {
   deferred_unit_ids: string[]
   manual_ratings: Record<string, number>
   stage: 'preview' | 'main' | 'remediation'
+  /** 本轮里提前结算掉的范围（章节地图右键「结算」）；这些题不再出，地图上算做完。 */
+  settled_scopes?: SettledScope[]
+}
+
+export interface SettlementUnitLine {
+  unit_id: string
+  title: string
+  rating: number | null
+}
+
+/** 一次结算（整轮或某个范围）的成绩单：确认弹窗和结算页共用。 */
+export interface SettlementSummary {
+  title: string
+  /** 「学科」「章节」「宫殿」「单元」「勾选范围」「本轮」 */
+  scope_kind?: string
+  /** 范围构成：「1 个学科 · 13 座宫殿」 */
+  scope_detail?: string
+  questions: number
+  answered: number
+  correct: number
+  wrong: number
+  /** 错题里补漏已经补完的 */
+  wrong_cleared: number
+  units: number
+  /** 写进排期的单元 */
+  rated: SettlementUnitLine[]
+  /** 做了题但没写进排期的单元数 */
+  unrated_touched: number
+}
+
+export interface SettledScope {
+  id: string
+  title: string
+  keys: string[]
+  settled_at: string
+  summary: SettlementSummary
 }
 
 export interface QuizFlowSession {

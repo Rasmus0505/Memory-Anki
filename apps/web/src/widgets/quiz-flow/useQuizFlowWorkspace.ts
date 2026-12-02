@@ -7,8 +7,12 @@ import {
   resumeIndex,
   inStudyScope,
   studyScope,
+  settledKeySet,
+  summarizeSettlement,
+  unsettleKeys,
   type BatchKey,
   type RailActions,
+  type SettlementSummary,
 } from '@/modules/quiz-flow/public'
 import { soundTurn,
   getQuizChoiceShortcutOptionCount,
@@ -24,11 +28,17 @@ import { toast } from '@/shared/feedback/toast'
 import { useCopyPalaceMindMapOutline, useQuestionLookupFocus } from '@/widgets/palace-memory-lookup'
 import { useExportWrongQuestions } from '@/widgets/quiz-wrong-export/useExportWrongQuestions'
 import type { MenuItem, QuizStage } from './QuizFlowTopBar'
-import { interludesAfter } from './remediation/remediationModel'
+import { interludesAfter, isChainOpen } from './remediation/remediationModel'
 import { useRemediationController } from './remediation/useRemediationController'
 import { useQuizFlowAnswering } from './useQuizFlowAnswering'
 
-export type QuizFlowPanel = 'settings' | 'settle' | 'history' | 'lookup' | 'map' | 'list' | null
+export type QuizFlowPanel = 'settings' | 'settle' | 'range-settle' | 'history' | 'lookup' | 'map' | 'list' | null
+
+/** 结算页要展示的那一份成绩单 */
+export interface SettlementShow {
+  kind: 'range' | 'round'
+  summary: SettlementSummary
+}
 
 /**
  * 刷题流的全部状态与操作（电脑和手机共用一份，只是摆法不同）。
@@ -60,13 +70,16 @@ export function useQuizFlowWorkspace() {
   const exportWrong = useExportWrongQuestions()
   const flow = session?.settings.flow
 
+  const settledScopes = flow?.settled_scopes
+  const settledKeys = useMemo(() => [...settledKeySet(settledScopes)], [settledScopes])
   const visible = useMemo(() => (session && progress
     ? visibleQuestionIds(session, progress, {
       batchKeys: flow?.batch_unit_ids ?? [],
       wrongFirst: Boolean(flow?.wrong_first),
       deferredUnitIds: flow?.deferred_unit_ids ?? [],
+      settledKeys,
     })
-    : []), [flow?.batch_unit_ids, flow?.deferred_unit_ids, flow?.wrong_first, progress, session])
+    : []), [flow?.batch_unit_ids, flow?.deferred_unit_ids, flow?.wrong_first, progress, session, settledKeys])
 
   const serverCurrent = progress?.question_ids[progress.current_index] ?? null
   const position = useMemo(() => {
@@ -186,11 +199,71 @@ export function useQuizFlowWorkspace() {
   const batchDone = Boolean(flow?.batch_unit_ids.length) && visible.length > 0
     && visible.every((id) => progress?.states[id]?.resolved)
 
+  /** 错题里补漏还没补完的（补完 = 改对 / 掌握 / 放过 / 到顶）；章节地图的「有错」只看这些。 */
+  const openWrongIds = useMemo(() => {
+    const byRoot = new Map(remediation.allChains.map((chain) => [chain.rootId, chain]))
+    const ids = new Set<number>()
+    for (const [key, state] of Object.entries(progress?.states ?? {})) {
+      if (!state?.resolved || state.correct !== false) continue
+      const chain = byRoot.get(Number(key))
+      if (!chain || isChainOpen(chain)) ids.add(Number(key))
+    }
+    return ids
+  }, [progress?.states, remediation.allChains])
+
+  const ratingOfUnit = useCallback((unit: { unit_id: string; synced_rating: number | null }) => (
+    flow?.manual_ratings?.[unit.unit_id] ?? unit.synced_rating ?? null
+  ), [flow?.manual_ratings])
+  /** 范围结算：确认弹窗里的范围；结算页的成绩单。 */
+  const [rangeSettle, setRangeSettle] = useState<{ keys: BatchKey[]; title: string } | null>(null)
+  const [settlement, setSettlement] = useState<SettlementShow | null>(null)
+  const summarize = useCallback((keys: BatchKey[] | null, title: string) => {
+    const live = store.getSnapshot()
+    if (!live.session || !live.progress) return null
+    return summarizeSettlement(live.session, live.progress, keys, { title, openWrongIds, ratingOf: ratingOfUnit })
+  }, [openWrongIds, ratingOfUnit, store])
+  const confirmRangeSettle = useCallback(async () => {
+    if (!rangeSettle) return
+    const summary = summarize(rangeSettle.keys, rangeSettle.title)
+    if (!summary) return
+    const settledNow = new Set(rangeSettle.keys)
+    // 先放结算页（爽感不等网络），保存在后台进行。
+    setPanel(null)
+    setRangeSettle(null)
+    setSettlement({ kind: 'range', summary })
+    await store.updateSettings({
+      flow: {
+        settled_scopes: [
+          ...(flow?.settled_scopes ?? []),
+          { id: `s-${Date.now().toString(36)}`, title: summary.title, keys: rangeSettle.keys, settled_at: new Date().toISOString(), summary },
+        ],
+        batch_unit_ids: (flow?.batch_unit_ids ?? []).filter((key) => !settledNow.has(key)),
+      },
+    })
+  }, [flow?.batch_unit_ids, flow?.settled_scopes, rangeSettle, store, summarize])
+  /** 整轮结算：结算前先把成绩单算好，开了新一轮再放结算页。 */
+  const confirmRoundSettle = useCallback(async () => {
+    const summary = summarize(null, '本轮')
+    await store.startNextRound(remediation.carryForNextRound())
+    setPanel(null)
+    if (summary) setSettlement({ kind: 'round', summary })
+  }, [remediation, store, summarize])
+
+  /** 章节地图「查看宫殿」：在当前页打开宫殿导图并定位到那个单元；关掉后回到跟随当前题。 */
+  const [lookupTarget, setLookupTarget] = useState<{ palaceId: number; nodeUids: readonly string[] } | null>(null)
+  useEffect(() => {
+    if (panel !== 'lookup') setLookupTarget(null)
+  }, [panel])
+
   const railActions = useMemo<RailActions>(() => ({
     onToggleBatch: (keys: BatchKey[], on: boolean) => {
       const next = new Set(flow?.batch_unit_ids ?? [])
       keys.forEach((key) => (on ? next.add(key) : next.delete(key)))
       void store.updateSettings({ flow: { batch_unit_ids: [...next] } })
+    },
+    onOnlyBatch: (keys: BatchKey[]) => {
+      void store.updateSettings({ flow: { batch_unit_ids: [...keys] } })
+      toast.info('只做这里勾选的范围，点「做全部」恢复')
     },
     onClearBatch: () => void store.updateSettings({ flow: { batch_unit_ids: [] } }),
     onMastered: (unit) => {
@@ -208,15 +281,50 @@ export function useQuizFlowWorkspace() {
       void store.updateSettings({ flow: { deferred_unit_ids: [...deferred] } })
       toast.info(on ? `「${unit.title}」的题挪到最后做` : `「${unit.title}」恢复原来的顺序`)
     },
-    onSkipPalace: (palace) => {
-      store.dispatch({ kind: palace.skipped ? 'palaces_unskipped' : 'palaces_skipped', palace_ids: [palace.palace_id] }, { immediate: true })
+    onSkipPalaces: (palaces, skip, title) => {
+      const ids = palaces.filter((palace) => palace.skipped !== skip).map((palace) => palace.palace_id)
+      if (!ids.length) return
+      store.dispatch({ kind: skip ? 'palaces_skipped' : 'palaces_unskipped', palace_ids: ids }, { immediate: true })
       window.setTimeout(() => void store.load(), 600)
-      toast.info(palace.skipped ? `「${palace.title}」恢复出题` : `「${palace.title}」本轮不再出题，排期不受影响`)
+      toast.info(skip ? `「${title}」本轮不再出题，排期不受影响` : `「${title}」恢复出题`)
     },
-    onFocusPalace: (palace) => focusQuestions(palace.question_ids),
-    onFocusUnit: (unit) => focusQuestions(unit.question_ids),
+    onRedoWrong: (questionIds, title) => {
+      const states = store.getSnapshot().progress?.states ?? {}
+      const wrong = questionIds.filter((id) => states[id]?.resolved && states[id]?.correct === false)
+      if (!wrong.length) {
+        toast.info('这里没有要重做的错题')
+        return
+      }
+      wrong.forEach((id) => store.dispatch({ kind: 'answer_undone', question_id: id }))
+      window.setTimeout(() => void store.load(), 600)
+      focusQuestions(wrong)
+      toast.info(`「${title}」的 ${wrong.length} 道错题已清空作答，重做一遍`)
+    },
+    onFocusQuestions: (questionIds) => focusQuestions(questionIds),
+    onOpenPalace: (palaceId, nodeUids) => {
+      setLookupTarget({ palaceId, nodeUids: nodeUids ?? [] })
+      setPanel('lookup')
+    },
+    onEditPalace: (palaceId) => {
+      window.open(`/palaces/${palaceId}/edit`, '_blank', 'noopener')
+    },
+    onCopyQuestions: (questionIds) => {
+      const ids = [...questionIds]
+      void store.ensureQuestions(ids).then(() => copyQuestions.copyQuestions(ids.map((id) => store.getSnapshot().questions.get(id)).filter((q) => q != null)))
+    },
+    onCopyOutline: (palaceId) => void copyOutline.copyOutline(palaceId),
     onSettle: () => setPanel('settle'),
-  }), [flow?.batch_unit_ids, flow?.deferred_unit_ids, focusQuestions, session, store])
+    onSettleScope: (keys, title) => {
+      const picked = keys ?? flow?.batch_unit_ids ?? []
+      if (!picked.length) return
+      setRangeSettle({ keys: [...picked], title: keys ? title : (session ? studyScope(session, picked).label : title) })
+      setPanel('range-settle')
+    },
+    onUnsettle: (keys, title) => {
+      void store.updateSettings({ flow: { settled_scopes: unsettleKeys(flow?.settled_scopes, keys) } })
+      toast.info(`「${title}」已撤销结算，没做的题放回本轮`)
+    },
+  }), [copyOutline, copyQuestions, flow?.batch_unit_ids, flow?.deferred_unit_ids, flow?.settled_scopes, focusQuestions, session, store])
 
   const shortcutQuestion = interludeItem?.question ?? current
   const shortcutState = interludeItem ? remediation.doc.states[interludeItem.question.id] : currentState
@@ -279,7 +387,7 @@ export function useQuizFlowWorkspace() {
   const previewDone = previewItems.filter((id) => remediation.doc.preview.states[id]?.resolved).length
   const counts = progress ? {
     preview: previewItems.length ? `${previewDone}/${previewItems.length}` : '',
-    main: scope?.all === false
+    main: scope?.all === false || settledKeys.length
       ? `${visible.filter((id) => progress.states[id]?.resolved).length}/${visible.length}`
       : `${progress.completed_ids.length}/${progress.question_ids.length}`,
     remediation: remediation.summary.pendingQuestions
@@ -293,7 +401,8 @@ export function useQuizFlowWorkspace() {
     visible, position, currentId, current, currentState, goTo, advance, back, jumpTo, resumeAt, firstOpenAt,
     resetCurrentAnswer,
     interlude, interludeItem, pendingInterludes,
-    interactionRef, fontScale, lookupFocus, palaceTitle, batchDone, railActions, menu, counts, scope,
+    interactionRef, fontScale, lookupFocus, lookupTarget, palaceTitle,
+    settledKeys, openWrongIds, rangeSettle, summarize, confirmRangeSettle, confirmRoundSettle, settlement, setSettlement, batchDone, railActions, menu, counts, scope,
   }
 }
 

@@ -61,11 +61,14 @@ FLOW_DEFAULTS: dict[str, Any] = {
     "deferred_unit_ids": [],
     "manual_ratings": {},
     "stage": "main",
+    "settled_scopes": [],
 }
 WINDOW = 12
 # Flow keys that describe *this* round (its chapter selection, manual ratings,
 # phase), not the learner's preferences. They must never leak into the next round.
-ROUND_ONLY_FLOW_KEYS = frozenset({"batch_unit_ids", "deferred_unit_ids", "manual_ratings", "stage"})
+ROUND_ONLY_FLOW_KEYS = frozenset(
+    {"batch_unit_ids", "deferred_unit_ids", "manual_ratings", "stage", "settled_scopes"}
+)
 # The learner's last chosen 做题配置, stored in the database so a new round — on
 # this or the other computer (the DB travels via the USB courier) — starts with
 # it instead of the factory defaults.

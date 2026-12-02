@@ -1,0 +1,104 @@
+/* 结算页：彩纸炸开 → 圆环走到正确率 → 评语盖章 → 数字与单元依次落下。 */
+
+.qf-settle-backdrop {
+  animation: qf-settle-fade 260ms ease-out both;
+}
+
+.qf-settle-card {
+  animation: qf-settle-rise 520ms cubic-bezier(0.2, 0.9, 0.25, 1.15) both;
+}
+
+.qf-settle-glow {
+  background: radial-gradient(closest-side, rgb(242 185 92 / 0.28), transparent 70%);
+  animation: qf-settle-glow 2.4s ease-in-out 400ms infinite alternate;
+}
+
+.qf-settle-ring {
+  transition: stroke-dashoffset 1100ms cubic-bezier(0.25, 0.8, 0.25, 1) 250ms;
+}
+
+.qf-settle-stamp {
+  animation: qf-settle-stamp 520ms cubic-bezier(0.3, 1.6, 0.5, 1) both;
+  animation-delay: var(--qf-stamp-delay, 1250ms);
+}
+
+.qf-settle-up {
+  animation: qf-settle-up 420ms cubic-bezier(0.2, 0.9, 0.3, 1.1) both;
+  animation-delay: var(--qf-delay, 0ms);
+}
+
+.qf-settle-pop {
+  animation: qf-settle-pop 360ms cubic-bezier(0.3, 1.6, 0.5, 1) both;
+  animation-delay: var(--qf-delay, 0ms);
+}
+
+.qf-confetti {
+  position: absolute;
+  left: 50%;
+  top: 34%;
+  width: var(--qf-w, 7px);
+  height: var(--qf-h, 12px);
+  border-radius: 2px;
+  background: var(--qf-c);
+  opacity: 0;
+  pointer-events: none;
+  animation: qf-confetti 1500ms cubic-bezier(0.15, 0.7, 0.35, 1) both;
+  animation-delay: var(--qf-delay, 0ms);
+}
+
+@keyframes qf-settle-fade {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes qf-settle-rise {
+  from { opacity: 0; transform: translateY(28px) scale(0.94); }
+  to { opacity: 1; transform: none; }
+}
+
+@keyframes qf-settle-glow {
+  from { opacity: 0.55; transform: scale(0.92); }
+  to { opacity: 1; transform: scale(1.08); }
+}
+
+@keyframes qf-settle-stamp {
+  0% { opacity: 0; transform: scale(2.1) rotate(-14deg); filter: blur(3px); }
+  60% { opacity: 1; transform: scale(0.94) rotate(-6deg); filter: none; }
+  100% { opacity: 1; transform: scale(1) rotate(-6deg); }
+}
+
+@keyframes qf-settle-up {
+  from { opacity: 0; transform: translateY(12px); }
+  to { opacity: 1; transform: none; }
+}
+
+@keyframes qf-settle-pop {
+  from { opacity: 0; transform: scale(0.6); }
+  to { opacity: 1; transform: none; }
+}
+
+@keyframes qf-confetti {
+  0% { opacity: 1; transform: translate(-50%, -50%) rotate(0deg) scale(0.4); }
+  70% { opacity: 1; }
+  100% {
+    opacity: 0;
+    transform: translate(calc(-50% + var(--qf-dx)), calc(-50% + var(--qf-dy))) rotate(var(--qf-r)) scale(1);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .qf-settle-backdrop,
+  .qf-settle-card,
+  .qf-settle-stamp,
+  .qf-settle-up,
+  .qf-settle-pop,
+  .qf-settle-glow {
+    animation: none;
+  }
+  .qf-settle-ring {
+    transition: none;
+  }
+  .qf-confetti {
+    display: none;
+  }
+}

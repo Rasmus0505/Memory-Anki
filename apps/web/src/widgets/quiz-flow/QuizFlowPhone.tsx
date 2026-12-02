@@ -10,7 +10,7 @@ import { usePhoneOverlayLock } from '@/shared/lib/phoneOverlay'
 import { cn } from '@/shared/lib/utils'
 import { PwaQuizSwipeStage } from '@/widgets/freestyle-scope-quiz/pwa-feed/PwaQuizSwipeStage'
 import { QuizFlowCharge } from './QuizFlowCharge'
-import { QuizAiAskButton } from '@/widgets/quiz-ai-ask'
+import { QuizAiAskButton, QuizAiSheetSpacer } from '@/widgets/quiz-ai-ask'
 import { mainStageAiTarget } from './quizFlowAiTarget'
 import { BatchDoneBanner, InlineWaitBanner, InterludeCard } from './QuizFlowPieces'
 import { ScopeChip, type MenuItem, type QuizStage } from './QuizFlowTopBar'
@@ -212,6 +212,8 @@ export function QuizFlowPhone({ vm }: { vm: QuizFlowWorkspaceModel }) {
               batchKeys={flow.batch_unit_ids ?? []}
               deferredUnitIds={flow.deferred_unit_ids ?? []}
               manualRatings={flow.manual_ratings ?? {}}
+              settledKeys={vm.settledKeys}
+              openWrongIds={vm.openWrongIds}
               activePalaceId={current?.palace_id ?? null}
               actions={vm.railActions}
             />
@@ -219,6 +221,7 @@ export function QuizFlowPhone({ vm }: { vm: QuizFlowWorkspaceModel }) {
         </div>,
         document.body,
       ) : null}
+      <QuizAiSheetSpacer />
     </div>
   )
 }

@@ -1,21 +1,50 @@
-import { ArrowLeft, ArrowRight, LayoutGrid, LoaderCircle } from 'lucide-react'
+import { useState } from 'react'
+import { ArrowLeft, ArrowRight, ChevronsLeft, LayoutGrid, LoaderCircle } from 'lucide-react'
 import { ChapterRail, NumberStrip, QuestionCard, questionOutcome } from '@/modules/quiz-flow/public'
 import { QuizFlowCharge } from './QuizFlowCharge'
 import { QuizFlowListPanel } from './QuizFlowListPanel'
 import { BatchDoneBanner, InlineWaitBanner, InterludeCard } from './QuizFlowPieces'
 import { QuizFlowTopBar } from './QuizFlowTopBar'
-import { QuizAiAskButton } from '@/widgets/quiz-ai-ask'
+import { QuizAiAskButton, QuizAiSheetSpacer } from '@/widgets/quiz-ai-ask'
 import { mainStageAiTarget } from './quizFlowAiTarget'
 import { PreviewStage } from './remediation/PreviewStage'
 import { RemediationStage } from './remediation/RemediationStage'
 import type { QuizFlowWorkspaceModel } from './useQuizFlowWorkspace'
 
+const RAIL_COLLAPSED_KEY = 'memory_anki.quiz_flow.rail_collapsed.v1'
+
+/** 章节地图收起与否：记住学习者的选择，默认展开（保持原来的布局）。 */
+function useRailCollapsed(): [boolean, () => void] {
+  const [collapsed, setCollapsed] = useState(() => {
+    try {
+      return window.localStorage.getItem(RAIL_COLLAPSED_KEY) === '1'
+    } catch {
+      return false
+    }
+  })
+  const toggle = () => {
+    const next = !collapsed
+    setCollapsed(next)
+    try {
+      window.localStorage.setItem(RAIL_COLLAPSED_KEY, next ? '1' : '0')
+    } catch {
+      // private mode: remembered for this session only
+    }
+  }
+  return [collapsed, toggle]
+}
+
 export function QuizFlowDesktop({ vm }: { vm: QuizFlowWorkspaceModel }) {
   const { session, progress, snapshot, answering, current, currentState, position, visible } = vm
+  const [railCollapsed, toggleRail] = useRailCollapsed()
   if (!session || !progress) return null
   const flow = session.settings.flow
   return (
-    <div className="flex h-full min-h-0 flex-col gap-3 bg-qf-bg px-6 py-3 text-qf-ink">
+    // While the AI 问 dock is open on the right, the page gives up its width (--qf-ai-dock-w).
+    <div
+      className="flex h-full min-h-0 flex-col gap-3 bg-qf-bg py-3 pl-6 text-qf-ink transition-[padding] duration-200"
+      style={{ paddingRight: 'calc(var(--qf-ai-dock-w, 0px) + 1.5rem)' }}
+    >
       <QuizFlowTopBar
         stage={vm.stage}
         onStage={vm.setStage}
@@ -111,17 +140,35 @@ export function QuizFlowDesktop({ vm }: { vm: QuizFlowWorkspaceModel }) {
             </>
           )}
         </main>
-        <div className="flex w-[320px] shrink-0 rounded-[22px] border border-qf-border bg-qf-sheet p-3">
-          <ChapterRail
-            session={session}
-            batchKeys={flow.batch_unit_ids ?? []}
-            deferredUnitIds={flow.deferred_unit_ids ?? []}
-            manualRatings={flow.manual_ratings ?? {}}
-            activePalaceId={current?.palace_id ?? null}
-            actions={vm.railActions}
-          />
-        </div>
+        {railCollapsed ? (
+          <button
+            type="button"
+            onClick={toggleRail}
+            aria-label="展开章节地图"
+            title="展开章节地图"
+            className="flex w-11 shrink-0 flex-col items-center gap-3 rounded-[22px] border border-qf-border bg-qf-sheet py-3 text-qf-muted transition hover:text-qf-ink"
+          >
+            <ChevronsLeft className="size-4" />
+            <span className="text-xs font-semibold [writing-mode:vertical-rl]">章节地图</span>
+            <span className="text-[11px] tabular-nums text-qf-faint [writing-mode:vertical-rl]">{progress.completed_ids.length}/{progress.question_ids.length}</span>
+          </button>
+        ) : (
+          <div className="flex w-[320px] shrink-0 rounded-[22px] border border-qf-border bg-qf-sheet p-3">
+            <ChapterRail
+              session={session}
+              batchKeys={flow.batch_unit_ids ?? []}
+              deferredUnitIds={flow.deferred_unit_ids ?? []}
+              manualRatings={flow.manual_ratings ?? {}}
+              settledKeys={vm.settledKeys}
+              openWrongIds={vm.openWrongIds}
+              activePalaceId={current?.palace_id ?? null}
+              actions={vm.railActions}
+              onCollapse={toggleRail}
+            />
+          </div>
+        )}
       </div>
+      <QuizAiSheetSpacer />
       {vm.panel === 'list' || vm.panel === 'settings' ? <QuizFlowListPanel key={vm.panel} vm={vm} variant="drawer" /> : null}
     </div>
   )

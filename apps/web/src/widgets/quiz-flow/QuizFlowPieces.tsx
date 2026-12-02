@@ -1,9 +1,11 @@
 import { LoaderCircle } from 'lucide-react'
 import { PalaceMemoryLookupDialog } from '@/widgets/palace-memory-lookup'
-import { toast } from '@/shared/feedback/toast'
+import { questionIdsInKeys } from '@/modules/quiz-flow/public'
 import { QuizFlowHistorySheet } from './QuizFlowHistorySheet'
 import { RemediationQuestionView } from './remediation/RemediationQuestionView'
+import { RangeSettleDialog } from './RangeSettleDialog'
 import { SettleDialog } from './SettleDialog'
+import { SettlementShow } from './SettlementShow'
 import type { QuizFlowWorkspaceModel } from './useQuizFlowWorkspace'
 
 /** 「答错当场等」模式下，AI 正在为这道错题出题时的提示条。 */
@@ -56,7 +58,7 @@ export function InterludeCard({ vm }: { vm: QuizFlowWorkspaceModel }) {
 
 /** 设置、结算、历史、查看宫殿：电脑和手机共用。 */
 export function QuizFlowOverlays({ vm }: { vm: QuizFlowWorkspaceModel }) {
-  const { session, progress, panel, setPanel, store, remediation, lookupFocus, current, currentId } = vm
+  const { session, progress, panel, setPanel, remediation, lookupFocus, lookupTarget, current, currentId } = vm
   if (!session || !progress) return null
   return (
     <>
@@ -66,23 +68,37 @@ export function QuizFlowOverlays({ vm }: { vm: QuizFlowWorkspaceModel }) {
           progress={progress}
           onClose={() => setPanel(null)}
           remediationOpen={remediation.allChains.filter((chain) => !['cleared', 'mastered', 'let_go', 'maxed'].includes(chain.status)).length}
-          onConfirm={async () => {
-            await store.startNextRound(remediation.carryForNextRound())
-            setPanel(null)
-            toast.success('本轮已结算，开始新一轮')
-          }}
+          onConfirm={vm.confirmRoundSettle}
         />
       ) : null}
+      {panel === 'range-settle' && vm.rangeSettle ? (() => {
+        const summary = vm.summarize(vm.rangeSettle.keys, vm.rangeSettle.title)
+        if (!summary) return null
+        const scopeIds = questionIdsInKeys(session, vm.rangeSettle.keys)
+        return (
+          <RangeSettleDialog
+            summary={summary}
+            onClose={() => setPanel(null)}
+            onConfirm={vm.confirmRangeSettle}
+            onGoUnfinished={() => {
+              setPanel(null)
+              vm.railActions.onOnlyBatch(vm.rangeSettle?.keys ?? [])
+              vm.railActions.onFocusQuestions(scopeIds.filter((id) => !progress.states[id]?.resolved))
+            }}
+          />
+        )
+      })() : null}
+      {vm.settlement ? <SettlementShow kind={vm.settlement.kind} summary={vm.settlement.summary} onClose={() => vm.setSettlement(null)} /> : null}
       {panel === 'history' ? <QuizFlowHistorySheet onClose={() => setPanel(null)} /> : null}
       <PalaceMemoryLookupDialog
-        key={panel === 'lookup' ? `lookup-${currentId}` : 'lookup-closed'}
+        key={panel !== 'lookup' ? 'lookup-closed' : lookupTarget ? `lookup-rail-${lookupTarget.palaceId}-${lookupTarget.nodeUids[0] ?? ''}` : `lookup-${currentId}`}
         open={panel === 'lookup'}
         onOpenChange={(open) => setPanel(open ? 'lookup' : null)}
-        currentPalaceId={lookupFocus.palaceIdOverride ?? current?.palace_id ?? null}
+        currentPalaceId={lookupTarget?.palaceId ?? lookupFocus.palaceIdOverride ?? current?.palace_id ?? null}
         followCurrentPalace
-        focusNodeUid={lookupFocus.focusNodeUids[0] ?? null}
-        focusNodeUids={lookupFocus.focusNodeUids}
-        focusPending={lookupFocus.pending}
+        focusNodeUid={lookupTarget ? lookupTarget.nodeUids[0] ?? null : lookupFocus.focusNodeUids[0] ?? null}
+        focusNodeUids={lookupTarget ? lookupTarget.nodeUids : lookupFocus.focusNodeUids}
+        focusPending={lookupTarget ? false : lookupFocus.pending}
       />
     </>
   )

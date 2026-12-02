@@ -90,16 +90,19 @@ function wrongUnitQuestionIds(units: readonly QuizFlowUnit[], progress: QuizFlow
 }
 
 /**
- * 这一屏按什么顺序做题：本轮题序 → 分批过滤 → （错题优先时）有错题的单元的题提前
+ * 这一屏按什么顺序做题：本轮题序 → 分批过滤 → 去掉已结算的范围 → （错题优先时）有错题的单元的题提前
  * → 「留后补」的单元放到最后。只是浏览顺序，不改服务器上的题序。
  */
 export function visibleQuestionIds(
   session: QuizFlowSession,
   progress: QuizFlowProgress,
-  options: { batchKeys: readonly BatchKey[]; wrongFirst: boolean; deferredUnitIds: readonly string[] },
+  options: { batchKeys: readonly BatchKey[]; wrongFirst: boolean; deferredUnitIds: readonly string[]; settledKeys?: readonly BatchKey[] },
 ): number[] {
   const batch = batchQuestionIds(session, options.batchKeys)
   let ids = batch ? progress.question_ids.filter((id) => batch.has(id)) : [...progress.question_ids]
+  // 提前结算掉的范围：这一轮不再出它的题。
+  const settled = options.settledKeys?.length ? batchQuestionIds(session, options.settledKeys) : null
+  if (settled) ids = ids.filter((id) => !settled.has(id))
   if (options.wrongFirst) {
     const hoisted = wrongUnitQuestionIds(session.map.units, progress)
     const open = (id: number) => hoisted.has(id) && !progress.states[id]?.resolved
