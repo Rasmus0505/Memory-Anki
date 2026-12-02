@@ -18,6 +18,7 @@ from typing import Any
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
+from memory_anki.core.time import utc_now_naive
 from memory_anki.infrastructure.db._tables.study import QuestionAttempt, ReviewLog, StudyRound
 from memory_anki.modules.study_engine import as_utc
 from memory_anki.modules.study_engine.calendar import DEFAULT_CALENDAR
@@ -62,6 +63,44 @@ FLOW_DEFAULTS: dict[str, Any] = {
     "stage": "main",
 }
 WINDOW = 12
+# Flow keys that describe *this* round (its chapter selection, manual ratings,
+# phase), not the learner's preferences. They must never leak into the next round.
+ROUND_ONLY_FLOW_KEYS = frozenset({"batch_unit_ids", "deferred_unit_ids", "manual_ratings", "stage"})
+# The learner's last chosen 做题配置, stored in the database so a new round — on
+# this or the other computer (the DB travels via the USB courier) — starts with
+# it instead of the factory defaults.
+DEFAULT_SETTINGS_KEY = "client_preferences.quiz_flow_defaults"
+
+
+def _preference_part(stored: dict[str, Any]) -> dict[str, Any]:
+    result: dict[str, Any] = {}
+    quiz = stored.get("quiz")
+    if isinstance(quiz, dict):
+        result["quiz"] = {k: v for k, v in quiz.items() if k != "seed"}
+    flow = stored.get("flow")
+    if isinstance(flow, dict):
+        result["flow"] = {k: v for k, v in flow.items() if k not in ROUND_ONLY_FLOW_KEYS}
+    return result
+
+
+def _read_default_settings(session: Session) -> dict[str, Any]:
+    row = session.execute(text("SELECT value FROM config WHERE key = :k"), {"k": DEFAULT_SETTINGS_KEY}).first()
+    try:
+        value = json.loads(row[0]) if row and row[0] else {}
+    except (TypeError, ValueError):
+        value = {}
+    return value if isinstance(value, dict) else {}
+
+
+def _write_default_settings(session: Session, stored: dict[str, Any]) -> None:
+    payload = json.dumps(_preference_part(stored), ensure_ascii=False, sort_keys=True)
+    session.execute(
+        text(
+            "INSERT INTO config (key, value, updated_at) VALUES (:k, :v, :t) "
+            "ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at"
+        ),
+        {"k": DEFAULT_SETTINGS_KEY, "v": payload, "t": utc_now_naive()},
+    )
 
 
 @dataclass
@@ -241,18 +280,27 @@ def start_round(session: Session, *, workspace: str, now: datetime, settle: bool
             {"review_unit_ids": [str(r.id) for r in units], "palace_ids": palaces},
             ensure_ascii=False,
         ),
-        settings_json=json.dumps(
-            {
-                "quiz": carry.get("quiz") or encode_settings(PoolSettings()),
-                "flow": carry.get("flow"),
-            },
-            ensure_ascii=False,
-        ),
+        settings_json=json.dumps(_new_round_settings(session, carry), ensure_ascii=False),
         created_at=_naive(now),
     )
     session.add(new_row)
     session.flush()
     return new_row
+
+
+def _new_round_settings(session: Session, carry: dict[str, Any]) -> dict[str, Any]:
+    """设置沿用上一轮；没有上一轮（新设备、刚清空）就用最后一次保存的做题配置。"""
+    saved = _read_default_settings(session)
+    source = _preference_part(carry) if carry else {}
+    quiz = source.get("quiz") or saved.get("quiz")
+    flow = source.get("flow") if "flow" in source else saved.get("flow")
+    base = encode_settings(PoolSettings())
+    if source and not saved:
+        _write_default_settings(session, carry)  # older databases: remember it now
+    return {
+        "quiz": encode_settings(decode_settings({**base, **quiz})) if isinstance(quiz, dict) else base,
+        "flow": dict(flow) if isinstance(flow, dict) else None,
+    }
 
 
 def read_session(session: Session, *, workspace: str, now: datetime) -> dict[str, Any]:
@@ -408,6 +456,7 @@ def update_settings(
     if flow is not None:
         stored["flow"] = {**flow_settings(session, row), **flow}
     row.settings_json = json.dumps(stored, ensure_ascii=False, sort_keys=True)
+    _write_default_settings(session, stored)
     session.flush()
     c = compute(session, row, now)
     event = _rescope_event(c)

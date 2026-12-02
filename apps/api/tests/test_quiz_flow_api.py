@@ -63,3 +63,34 @@ def test_rating_rule_changes_resync_finished_units(make_client, monkeypatch) -> 
     assert len(calls) == 2
     put({"auto_schedule": False})
     assert len(calls) == 2
+
+
+def test_quiz_settings_survive_new_rounds_and_new_databases(make_client, session_factory) -> None:
+    """做题配置跟着人走：结算开新轮沿用；连上一轮都没有（新设备）也用最后一次的配置。
+    本轮专属的章节勾选、手动评分不带进下一轮。"""
+    from memory_anki.infrastructure.db._tables.study import StudyRound
+
+    client = make_client(study_router)
+    rid = client.get("/api/v1/quiz-flow/session").json()["round"]["round_id"]
+    client.put(
+        f"/api/v1/quiz-flow/rounds/{rid}/settings",
+        json={
+            "quiz": {"quiz_scope": "single_palace_random", "type_order": "objective_then_subjective"},
+            "flow": {"wrong_first": True, "batch_unit_ids": ["u-1"]},
+        },
+    )
+    next_round = client.post("/api/v1/quiz-flow/rounds", json={}).json()
+    assert next_round["settings"]["quiz"]["quiz_scope"] == "single_palace_random"
+    assert next_round["settings"]["quiz"]["type_order"] == "objective_then_subjective"
+    assert next_round["settings"]["flow"]["wrong_first"] is True
+    assert next_round["settings"]["flow"]["batch_unit_ids"] == []
+
+    session = session_factory()
+    try:
+        session.query(StudyRound).delete()
+        session.commit()
+    finally:
+        session.close()
+    fresh = client.get("/api/v1/quiz-flow/session").json()
+    assert fresh["settings"]["quiz"]["quiz_scope"] == "single_palace_random"
+    assert fresh["settings"]["flow"]["wrong_first"] is True

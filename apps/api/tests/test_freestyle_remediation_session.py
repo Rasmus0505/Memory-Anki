@@ -154,16 +154,22 @@ def test_persists_diagnosis_entries_and_preview_session_across_devices(make_clie
     assert fetched_ap["payload"]["activeTrack"] == "remediation"
 
 
-def test_local_config_unplugged_usb_fails_closed(tmp_path, monkeypatch):
-    """When local-config specifies a missing USB volume, runtime_paths must raise rather than silently opening C: drive."""
-    import pytest
-    from memory_anki.core import local_config, runtime_paths
+def test_local_config_unplugged_usb_moves_to_local_disk(tmp_path, monkeypatch):
+    """A config that points at the USB no longer opens the USB at all (2026-12-01):
+    the live database moves to the local disk and the USB becomes the courier.
+    It must still never fall back to the stale %LOCALAPPDATA% copy."""
+    from memory_anki.core import local_config, runtime_paths, usb_courier
 
     cfg = tmp_path / "local-config" / "memory-anki.local.json"
     cfg.parent.mkdir(parents=True, exist_ok=True)
     cfg.write_text('{"local_app_home": "vol:__NONEXISTENT_USB_VOL__/data"}', encoding="utf-8")
     monkeypatch.delenv("MEMORY_ANKI_HOME", raising=False)
     monkeypatch.setattr(local_config, "REPO_ROOT", tmp_path)
+    monkeypatch.setattr(usb_courier, "REPO_ROOT", tmp_path)
     monkeypatch.setattr(local_config, "_windows_volume_root_by_label", lambda _label: None)
-    with pytest.raises(RuntimeError, match="__NONEXISTENT_USB_VOL__"):
-        runtime_paths.resolve_app_home()
+    target = tmp_path / "local-home"
+    monkeypatch.setattr(usb_courier, "local_home_for_removable_config", lambda: target)
+    resolution = runtime_paths.resolve_app_home()
+    assert resolution.app_home.resolve() == target.resolve()
+    assert resolution.app_home != runtime_paths.default_app_home()
+    assert (target / usb_courier.SEED_MARKER_NAME).exists()
