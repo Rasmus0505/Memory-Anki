@@ -853,6 +853,9 @@ def start_backend() -> subprocess.Popen:
         "memory_anki.app.main:app",
         "--host", BACKEND_HOST,
         "--port", str(BACKEND_PORT),
+        # 改 Python 代码后自动重启后端，学习时不用手动重跑脚本。
+        "--reload",
+        "--reload-dir", str(API_SRC),
     ]
     log_file = api_log.open("ab")
     proc = subprocess.Popen(
@@ -957,13 +960,12 @@ def main() -> int:
         pass
 
     print()
-    print("  前端 (vite dev, HMR 已关闭): " + FRONTEND_URL)
-    print(f"  后端 (API): http://{BACKEND_HOST}:{BACKEND_PORT}")
+    print("  前端 (vite dev, 实时热更新): " + FRONTEND_URL)
+    print(f"  后端 (API, 自动重载): http://{BACKEND_HOST}:{BACKEND_PORT}")
     print(f"  日志: {LOGS_DIR / 'api.log'} / {LOGS_DIR / 'web-dev.log'}")
     print("  停止所有服务: 运行 start-all.bat stop")
     print()
-    print("  提示：改前端代码后，在浏览器按 F5 手动刷新即可看到更新（不会自动刷新打断）。")
-    print("        改后端代码后，重跑 start.bat 以重启服务。")
+    print("  提示：改代码保存后页面会自动更新，无需重跑脚本。")
     return 0
 
 

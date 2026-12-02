@@ -52,8 +52,10 @@ function delivered(socket: FakeWebSocket, payload: unknown): boolean {
 }
 
 describe('manual refresh guard config', () => {
-  it('configures vite dev to require manual refresh', () => {
+  it('keeps the guard opt-in via MEMORY_ANKI_MANUAL_REFRESH so dev is live by default', () => {
     expect(viteConfigSource).toContain("name: 'memory-anki-manual-refresh-guard'")
+    expect(viteConfigSource).toContain("process.env.MEMORY_ANKI_MANUAL_REFRESH === '1'")
+    expect(viteConfigSource).not.toContain("apply: 'serve',")
     expect(viteConfigSource).toContain("injectTo: 'head-prepend'")
     expect(viteConfigSource).toContain("suppressedTypes = new Set(['update'])")
     expect(viteConfigSource).toContain("suppressedCustomEvents = new Set(['vite:ws:disconnect'])")

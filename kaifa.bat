@@ -1,29 +1,27 @@
 @echo off
 setlocal EnableExtensions
-rem One-click dev page: starts the Vite dev server for apps\web and opens /freestyle-2.
-rem Dev mode proxies /api to the local live service on 8012, so the desktop app must be running.
-rem Do NOT set MEMORY_ANKI_E2E here: that disables the proxy and turns every API call into 503.
+rem One-click live dev mode (for studying while coding).
+rem Starts the API on 8012 with auto-reload (Python edits restart it) and the Vite dev server on 5173
+rem (frontend edits hot-update the open page), then opens http://localhost:5173/freestyle-2.
+rem It takes over port 8012 from the shared service, so run "start-all.bat stop" first if that is running.
+rem Do NOT set MEMORY_ANKI_E2E here: that disables the /api proxy.
 
-cd /d "%~dp0apps\web" || (
-  echo [ERROR] apps\web not found next to this script.
+cd /d "%~dp0" || (
+  echo [ERROR] Repo root not found.
   pause
   exit /b 1
 )
 
-if not exist "node_modules\" (
-  echo [ERROR] node_modules is missing. Run "npm install" inside apps\web first.
+python tools\dev_server.py
+set "EXIT_CODE=%ERRORLEVEL%"
+if not "%EXIT_CODE%"=="0" (
+  echo.
+  echo [ERROR] Dev mode failed. See logs\api.log and logs\web-dev.log
   pause
-  exit /b 1
+  exit /b %EXIT_CODE%
 )
 
-echo Starting web dev server on http://localhost:5173 ...
-start "Memory Anki web dev" cmd /k "cd /d "%~dp0apps\web" && npm run dev -- --port 5173 --strictPort"
-
-rem Give Vite a few seconds to bind the port before opening the browser.
-timeout /t 6 /nobreak >nul
-start "" "http://localhost:5173/freestyle-2"
-
-echo Opened http://localhost:5173/freestyle-2
-echo In the browser press F12 and open the Console tab. Keep "Preserve log" on.
-echo To stop the dev server, close the "Memory Anki web dev" window or press Ctrl+C there.
+echo.
+echo Dev mode is running. Close this window or run "start-all.bat stop" to stop it.
+pause
 endlocal

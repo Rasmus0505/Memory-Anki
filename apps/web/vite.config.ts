@@ -237,7 +237,10 @@ export default defineConfig({
   plugins: [
     {
       name: 'memory-anki-manual-refresh-guard',
-      apply: 'serve',
+      // 默认实时热更新（改代码保存即生效，学习页面不用手动刷新）。
+      // 如需恢复“改代码后手动 F5”，设置环境变量 MEMORY_ANKI_MANUAL_REFRESH=1。
+      apply: (_config, { command }) =>
+        command === 'serve' && process.env.MEMORY_ANKI_MANUAL_REFRESH === '1',
       transformIndexHtml: {
         order: 'pre',
         handler(html) {
