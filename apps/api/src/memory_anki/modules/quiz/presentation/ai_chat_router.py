@@ -1,10 +1,10 @@
-"""刷题流「AI 问」接口：流式提问、对话历史的查看与删除、把回答追加到题目解析。"""
+"""刷题流「AI 问」接口：后台生成 + 流式推送（可断开重连、只有点停止才停）、对话历史的查看与删除、把回答追加到题目解析。"""
 
 from __future__ import annotations
 
 import json
-import logging
-from collections.abc import Callable, Iterator
+import re
+from collections.abc import Iterator
 from typing import Any
 
 from fastapi import APIRouter, Body, Depends, HTTPException, Query
@@ -12,7 +12,13 @@ from fastapi.responses import StreamingResponse
 from sqlalchemy.orm import Session
 
 from memory_anki.infrastructure.db.deps import session_dep
-from memory_anki.infrastructure.llm import GeminiUpstreamError, OpenAICompatibleError
+from memory_anki.infrastructure.llm import (
+    OpenAICompatibleError,
+    OpenAICompatibleHttpError,
+    OpenAICompatibleNetworkError,
+    OpenAICompatibleProtocolError,
+)
+from memory_anki.modules.quiz.application import ai_chat_jobs as jobs
 from memory_anki.modules.quiz.application import ai_question_chat as chat
 from memory_anki.modules.quiz.application.question_contracts import (
     PalaceQuizNotFoundError,
@@ -21,7 +27,8 @@ from memory_anki.modules.quiz.application.question_contracts import (
 from memory_anki.modules.settings.api import SettingsAiRuntimeProvider
 
 router = APIRouter(tags=["quiz_ai_chat"])
-logger = logging.getLogger(__name__)
+# Tests run the job on the request thread so the whole reply is in the response body.
+RUN_JOBS_INLINE = False
 
 
 def _http_error(error: Exception) -> HTTPException:
@@ -36,52 +43,90 @@ def _sse(event: str, payload: dict[str, Any]) -> str:
     return f"event: {event}\ndata: {json.dumps(payload, ensure_ascii=False)}\n\n"
 
 
-def _friendly_error(exc: Exception) -> str:
-    if isinstance(exc, GeminiUpstreamError):
-        return f"AI 服务返回错误：{exc}"
-    if isinstance(exc, OpenAICompatibleError):
-        # Never surface provider response bodies or credentials to the browser.
-        return "AI 回答失败，请检查「设置 → AI」里的中转站地址、密钥和模型名后重试。"
-    return "AI 回答失败，请稍后重试。"
+_SECRETISH = re.compile(r"(sk-[A-Za-z0-9_\-]{6,}|Bearer\s+\S+|[A-Za-z0-9_\-]{32,})")
+
+_HTTP_HINTS = {
+    400: "请求被拒绝，多半是模型名不对或这个模型不支持当前参数",
+    401: "密钥无效或已过期",
+    402: "账户余额不足",
+    403: "没有权限使用这个模型",
+    404: "地址或模型名不存在，检查中转站地址是否要带 /v1",
+    408: "中转站等上游超时",
+    413: "这次发送的内容太长（可以关掉「附带本宫殿导图」再试）",
+    429: "请求太频繁或额度用完了",
+    500: "中转站内部错误",
+    502: "中转站连不上上游模型",
+    503: "模型暂时不可用或过载",
+    504: "中转站等上游超时",
+    524: "中转站等上游超时",
+}
 
 
-def _stream(plan: chat.AskPlan, new_session: Callable[[], Session]) -> Iterator[str]:
-    parts: list[str] = []
+def _redact(text: str, secret: str = "") -> str:
+    if secret:
+        text = text.replace(secret, "***")
+    return _SECRETISH.sub("***", text)
+
+
+def _provider_message(body: str) -> str:
+    """Only the provider's own short error message from a JSON body — never the raw body."""
     try:
-        yield _sse(
-            "meta",
-            {
-                "thread": plan.thread,
-                "user_message": plan.user_message,
-                "assistant_message_id": plan.assistant_message_id,
-            },
-        )
-        try:
-            for delta in chat.iter_reply(plan):
-                if delta:
-                    parts.append(delta)
-                    yield _sse("delta", {"text": delta})
-        except GeneratorExit:
-            raise
-        except Exception as exc:  # noqa: BLE001 - mapped to a friendly message below
-            logger.warning("quiz ai chat failed: %s", exc.__class__.__name__)
-            detail = _friendly_error(exc)
-            message = chat.finish_reply(
-                new_session, plan, content="".join(parts), status="error", error=detail
+        data = json.loads(body)
+    except (TypeError, ValueError):
+        return ""
+    candidates: list[Any] = []
+    if isinstance(data, dict):
+        error = data.get("error")
+        if isinstance(error, dict):
+            candidates.append(error.get("message"))
+        candidates += [error, data.get("message"), data.get("detail")]
+    for item in candidates:
+        if isinstance(item, str) and item.strip():
+            return item.strip()[:200]
+    return ""
+
+
+def _friendly_error(exc: Exception, *, secret: str = "") -> str:
+    """A reason the user can act on: what failed, why if we know, and where to fix it."""
+    where = "可以在「设置 → AI」检查中转站地址、密钥和模型名后重试。"
+    if isinstance(exc, OpenAICompatibleHttpError):
+        hint = _HTTP_HINTS.get(exc.status_code) or ("中转站出错" if exc.status_code >= 500 else "请求被拒绝")
+        said = _redact(_provider_message(exc.response_body), secret)
+        return f"AI 服务返回 HTTP {exc.status_code}：{hint}。" + (f"\n对方说：{said}" if said else "") + f"\n{where}"
+    if isinstance(exc, OpenAICompatibleNetworkError):
+        reason = _redact(exc.reason, secret)
+        if "timed out" in reason.lower() or "timeout" in reason.lower():
+            return (
+                f"等了 {chat.REPLY_TIMEOUT_SECONDS} 秒模型都没有任何输出（超时）。"
+                "可能是中转站拥堵或模型思考太久，稍后点重试；一直这样就换个模型。"
             )
-            yield _sse("error", {"detail": detail, "message": message})
-            return
-        message = chat.finish_reply(new_session, plan, content="".join(parts).strip(), status="done")
-        yield _sse("done", {"message": message})
-    except GeneratorExit:
-        # Client pressed 停止 or the connection dropped: keep what we have.
-        chat.finish_reply(new_session, plan, content="".join(parts).strip(), status="stopped")
-        raise
+        return f"连不上 AI 服务：{reason[:160]}。{where}"
+    if isinstance(exc, OpenAICompatibleProtocolError):
+        code = f"（{exc.code}）" if exc.code else ""
+        return f"AI 返回的内容有问题{code}：{_redact(str(exc), secret)[:200]}"
+    if isinstance(exc, OpenAICompatibleError):  # Gemini errors carry fixed, safe Chinese messages
+        return f"{_redact(str(exc), secret)[:240]}\n{where}"
+    if isinstance(exc, TimeoutError):
+        return f"等了 {chat.REPLY_TIMEOUT_SECONDS} 秒模型都没有任何输出（超时），请稍后重试。"
+    return f"AI 回答失败（{exc.__class__.__name__}），请稍后重试。"
+
+
+def _sse_stream(job: jobs.ReplyJob) -> Iterator[str]:
+    # The browser leaving only ends this stream; the job keeps generating.
+    for event, payload in job.iter_events():
+        yield _sse(event, payload)
+
+
+_SSE_HEADERS = {"Cache-Control": "no-cache, no-store, must-revalidate", "X-Accel-Buffering": "no"}
 
 
 @router.post("/quiz-ai-chat/ask")
 def api_quiz_ai_chat_ask(data: dict = Body(...), s: Session = Depends(session_dep)):
     bind = s.get_bind()
+    thread_id = str(data.get("thread_id") or "").strip()
+    if thread_id and jobs.live_job_for_thread(thread_id) is not None:
+        s.close()
+        raise HTTPException(status_code=409, detail="这段对话上一条回答还在生成，等它答完或先点停止。")
     try:
         plan = chat.prepare_ask(s, SettingsAiRuntimeProvider(s), data)
     except (PalaceQuizNotFoundError, ValueError) as exc:
@@ -89,14 +134,31 @@ def api_quiz_ai_chat_ask(data: dict = Body(...), s: Session = Depends(session_de
         raise _http_error(exc) from exc
     finally:
         s.close()
-    return StreamingResponse(
-        _stream(plan, lambda: Session(bind)),
-        media_type="text/event-stream",
-        headers={
-            "Cache-Control": "no-cache, no-store, must-revalidate",
-            "X-Accel-Buffering": "no",
-        },
+    secret = str(getattr(plan.runtime, "api_key", "") or "")
+    job = jobs.start(
+        plan,
+        lambda: Session(bind),
+        friendly_error=lambda exc: _friendly_error(exc, secret=secret),
+        run_inline=RUN_JOBS_INLINE,
     )
+    return StreamingResponse(_sse_stream(job), media_type="text/event-stream", headers=_SSE_HEADERS)
+
+
+@router.get("/quiz-ai-chat/replies/{message_id}/stream")
+def api_quiz_ai_chat_reply_stream(message_id: int):
+    """Reattach to a reply still generating in the background (replays what is already there)."""
+    job = jobs.get_job(message_id)
+    if job is None:
+        raise HTTPException(status_code=404, detail="这条回答已经不在生成了。")
+    return StreamingResponse(_sse_stream(job), media_type="text/event-stream", headers=_SSE_HEADERS)
+
+
+@router.post("/quiz-ai-chat/replies/{message_id}/stop")
+def api_quiz_ai_chat_reply_stop(message_id: int, s: Session = Depends(session_dep)):
+    bind = s.get_bind()
+    s.close()
+    message = jobs.stop(message_id, lambda: Session(bind))
+    return {"stopped": message is not None, "message": message}
 
 
 @router.get("/quiz-ai-chat/threads")
@@ -113,9 +175,13 @@ def api_quiz_ai_chat_threads(
 @router.get("/quiz-ai-chat/threads/{thread_id}")
 def api_quiz_ai_chat_thread(thread_id: str, s: Session = Depends(session_dep)):
     try:
-        return chat.get_thread(s, thread_id)
+        detail = chat.get_thread(s, thread_id)
     except PalaceQuizNotFoundError as exc:
         raise _http_error(exc) from exc
+    for message in detail["messages"]:
+        # live = still generating in the background; the browser can reattach to it.
+        message["live"] = message["status"] == "streaming" and jobs.is_live(message["id"])
+    return detail
 
 
 @router.delete("/quiz-ai-chat/threads/{thread_id}")

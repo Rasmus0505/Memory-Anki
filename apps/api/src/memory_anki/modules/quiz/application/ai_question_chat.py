@@ -4,8 +4,9 @@
 - 每条用户消息可以附带「题目+选项」「宫殿导图」两类背景，正文由前端拼好发来。
   同一段对话里内容完全相同的背景只发给 AI 一次（后面标记为「已在对话中」），
   避免每次追问都重复塞一整张导图。
-- 回答先占一行「生成中」，流式结束后写回正文；中途停止或断线就以「已停止」保存已生成的部分，
-  所以消息顺序永远正确，换设备打开也能看到半截回答。
+- 回答先占一行「生成中」，在后台任务里生成（见 ai_chat_jobs），边生成边写回正文；
+  关掉面板、断线都不会停，只有用户点停止才以「已停止」保存已生成的部分，
+  所以消息顺序永远正确，换设备打开也能看到进度。
 """
 
 from __future__ import annotations
@@ -36,6 +37,8 @@ MAX_ATTACHMENT_CHARS = {"question": 20_000, "mindmap": 80_000}
 ATTACHMENT_LABELS = {"question": "题目+选项", "mindmap": "宫殿导图"}
 MAX_HISTORY_MESSAGES = 40
 MAX_APPEND_CHARS = 20_000
+# Socket read timeout: how long the model may stay completely silent before we give up.
+REPLY_TIMEOUT_SECONDS = 180
 
 SYSTEM_PROMPT = (
     "你是用户刷题时身边的学习助教。用户会给你一道题（题干、选项、正确答案、解析、他自己的作答），"
@@ -377,7 +380,14 @@ def prepare_ask(session: Session, provider: AiRuntimeProvider, data: dict[str, A
     )
 
 
-def iter_reply(plan: AskPlan) -> Iterator[str]:
+def iter_reply(
+    plan: AskPlan,
+    *,
+    on_thinking: Callable[[str], None] | None = None,
+    on_status: Callable[[str], None] | None = None,
+) -> Iterator[str]:
+    """Yield answer text. ``on_thinking`` receives the model's reasoning text when the
+    provider streams it, so a long think shows progress instead of a silent wait."""
     runtime = plan.runtime
     instructions = SYSTEM_PROMPT
     if runtime.prompt_override:
@@ -390,18 +400,35 @@ def iter_reply(plan: AskPlan) -> Iterator[str]:
             base_url=runtime.base_url, api_key=runtime.api_key, model=runtime.model,
             instruction=instructions, prompt=transcript, thinking=runtime.thinking_enabled,
             effort=None, response_mime_type=None,
+            on_thought=on_thinking, on_status=on_status,
         )
         return
     payload = dict(runtime.extra_payload or {})
+    metadata: dict[str, Any] = {}
+    if on_thinking is not None:
+        metadata["on_reasoning"] = on_thinking
     yield from stream_chat_completion_text(
         config=OpenAICompatibleChatConfig(
             api_key=runtime.api_key, base_url=runtime.base_url, model=runtime.model,
             temperature=0.4 if runtime.supports_temperature else None,
-            timeout_seconds=180, max_retries=1,
+            timeout_seconds=REPLY_TIMEOUT_SECONDS, max_retries=0,
         ),
         messages=[{"role": "system", "content": instructions}, *plan.messages],
         extra_payload=payload or None,
+        stream_metadata=metadata,
     )
+
+
+def save_partial(session_factory: Callable[[], Session], plan: AskPlan, *, content: str) -> None:
+    """Progress snapshot while still generating; never touches a row that already finished."""
+    session = session_factory()
+    try:
+        row = session.get(QuizAiChatMessage, plan.assistant_message_id)
+        if row is not None and row.status == "streaming":
+            row.content = content
+            session.commit()
+    finally:
+        session.close()
 
 
 def finish_reply(

@@ -9,11 +9,14 @@ import pytest
 
 from memory_anki.infrastructure.db._tables.palaces import Palace, PalaceQuizQuestion
 from memory_anki.infrastructure.llm import OpenAICompatibleHttpError
+from memory_anki.modules.quiz.application import ai_chat_jobs as jobs
 from memory_anki.modules.quiz.application import ai_question_chat as chat
 from memory_anki.modules.quiz.presentation import ai_chat_router
 
+PROGRESS_EVENTS = {"status", "thinking", "ping"}
 
-def _events(text: str) -> list[tuple[str, dict]]:
+
+def _events(text: str, *, progress: bool = False) -> list[tuple[str, dict]]:
     out: list[tuple[str, dict]] = []
     for block in text.split("\n\n"):
         lines = [line for line in block.splitlines() if line]
@@ -21,7 +24,8 @@ def _events(text: str) -> list[tuple[str, dict]]:
             continue
         event = lines[0].removeprefix("event: ")
         data = json.loads(lines[1].removeprefix("data: "))
-        out.append((event, data))
+        if progress or event not in PROGRESS_EVENTS:
+            out.append((event, data))
     return out
 
 
@@ -30,6 +34,11 @@ def _enforce_foreign_keys(test_engine):
     # Production SQLite runs with foreign_keys=ON; the shared test engine does not.
     with test_engine.connect() as conn:
         conn.exec_driver_sql("PRAGMA foreign_keys=ON")
+
+
+@pytest.fixture(autouse=True)
+def _inline_jobs(monkeypatch):
+    monkeypatch.setattr(ai_chat_router, "RUN_JOBS_INLINE", True)
 
 
 @pytest.fixture()
@@ -153,19 +162,104 @@ def test_validation_and_delete(make_client, fake_ai) -> None:
     assert client.get("/api/v1/quiz-ai-chat/threads").json()["total"] == 0
 
 
-def test_stopped_stream_keeps_partial(session_factory, fake_ai) -> None:
+def test_stop_keeps_partial_and_only_stop_stops(session_factory, fake_ai, monkeypatch) -> None:
+    """后台生成：浏览器断开不影响；点停止立刻以「已停止」保存已生成的部分。"""
+    import threading
+
+    gate = threading.Event()
+
+    def slow(**_):
+        yield "第一段"
+        gate.wait(5)
+        yield "不该出现"
+
+    monkeypatch.setattr(chat, "stream_chat_completion_text", slow)
     session = session_factory()
     plan = chat.prepare_ask(session, ai_chat_router.SettingsAiRuntimeProvider(session), {"message": "停一下"})
     session.close()
-    stream = ai_chat_router._stream(plan, session_factory)
-    next(stream)  # meta
-    next(stream)  # first delta
-    stream.close()  # client disconnected
+    job = jobs.start(plan, session_factory, friendly_error=str)
+    listener = job.iter_events(heartbeat=0.05)
+    seen = []
+    for event, _payload in listener:
+        seen.append(event)
+        if event == "delta":
+            break
+    listener.close()  # browser went away: the job must keep running
+    assert jobs.is_live(plan.assistant_message_id)
+    assert jobs.live_job_for_thread(plan.thread_id) is job
+
+    message = jobs.stop(plan.assistant_message_id, session_factory)
+    gate.set()
+    assert message is not None and message["status"] == "stopped" and message["content"] == "第一段"
+    assert not jobs.is_live(plan.assistant_message_id)
+    # A reattach after stopping replays to the end and finishes with the stopped message.
+    replay = list(job.iter_events(heartbeat=0.05))
+    assert replay[-1][0] == "done" and replay[-1][1]["message"]["status"] == "stopped"
+    assert all(payload.get("text") != "不该出现" for _, payload in replay)
     check = session_factory()
     detail = chat.get_thread(check, plan.thread_id)
     assert detail["messages"][-1]["status"] == "stopped"
     assert detail["messages"][-1]["content"] == "第一段"
     check.close()
+    assert jobs.stop(plan.assistant_message_id, session_factory) is None
+
+
+def test_reattach_stop_endpoint_and_busy_thread(make_client, fake_ai, monkeypatch) -> None:
+    client = make_client(ai_chat_router)
+    events = _events(client.post("/api/v1/quiz-ai-chat/ask", json={"message": "讲讲"}).text)
+    meta = events[0][1]
+    message_id = meta["assistant_message_id"]
+    # Finished jobs stay replayable for a while, so a late reattach still gets the answer.
+    replay = _events(client.get(f"/api/v1/quiz-ai-chat/replies/{message_id}/stream").text)
+    assert replay[-1][0] == "done" and replay[-1][1]["message"]["content"] == "第一段第二段"
+    assert client.get("/api/v1/quiz-ai-chat/replies/999999/stream").status_code == 404
+    assert client.post(f"/api/v1/quiz-ai-chat/replies/{message_id}/stop").json()["stopped"] is False
+    detail = client.get(f"/api/v1/quiz-ai-chat/threads/{meta['thread']['id']}").json()
+    assert detail["messages"][-1]["live"] is False
+
+    monkeypatch.setattr(jobs, "live_job_for_thread", lambda thread_id: object())
+    busy = client.post("/api/v1/quiz-ai-chat/ask", json={"thread_id": meta["thread"]["id"], "message": "再问"})
+    assert busy.status_code == 409 and "停止" in busy.json()["detail"]
+
+
+def test_progress_events_and_reasoning(make_client, fake_ai, monkeypatch) -> None:
+    def thinking_stream(*, stream_metadata=None, **_):
+        stream_metadata["on_reasoning"]("先想一想")
+        yield "答案"
+
+    monkeypatch.setattr(chat, "stream_chat_completion_text", thinking_stream)
+    client = make_client(ai_chat_router)
+    events = _events(client.post("/api/v1/quiz-ai-chat/ask", json={"message": "讲讲"}).text, progress=True)
+    names = [name for name, _ in events]
+    assert names[0] == "meta" and names[-1] == "done"
+    stages = [payload["stage"] for name, payload in events if name == "status"]
+    assert stages == ["connecting", "thinking", "writing"]
+    assert ("thinking", {"text": "先想一想"}) in events
+
+
+def test_empty_reply_is_an_error(make_client, fake_ai, monkeypatch) -> None:
+    monkeypatch.setattr(chat, "stream_chat_completion_text", lambda **_: iter([]))
+    client = make_client(ai_chat_router)
+    events = _events(client.post("/api/v1/quiz-ai-chat/ask", json={"message": "讲讲"}).text)
+    assert events[-1][0] == "error" and "没有返回任何内容" in events[-1][1]["detail"]
+
+
+def test_friendly_errors_explain_the_reason() -> None:
+    from memory_anki.infrastructure.llm import OpenAICompatibleNetworkError
+
+    body = json.dumps({"error": {"message": "model gpt-x not found for key sk-abcdef123456"}})
+    detail = ai_chat_router._friendly_error(
+        OpenAICompatibleHttpError(status_code=404, request_url="http://x", response_body=body)
+    )
+    assert "HTTP 404" in detail and "模型名" in detail and "gpt-x not found" in detail
+    assert "sk-abcdef123456" not in detail
+    timeout = ai_chat_router._friendly_error(OpenAICompatibleNetworkError(request_url="u", reason="timed out"))
+    assert "超时" in timeout
+    secret = ai_chat_router._friendly_error(
+        OpenAICompatibleHttpError(status_code=401, request_url="u", response_body='{"message":"bad key k3y"}'),
+        secret="k3y",
+    )
+    assert "k3y" not in secret and "密钥" in secret
 
 
 def test_append_to_analysis(make_client, session_factory) -> None:

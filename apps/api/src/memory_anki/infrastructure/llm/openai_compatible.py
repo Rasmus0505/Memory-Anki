@@ -301,6 +301,13 @@ def parse_chat_completion_stream(
         finish_reason = choice.get("finish_reason")
         if finish_reason and metadata is not None:
             metadata["finish_reason"] = str(finish_reason)
+        on_reasoning = metadata.get("on_reasoning") if metadata is not None else None
+        if callable(on_reasoning):
+            delta = choice.get("delta")
+            if isinstance(delta, dict):
+                reasoning = delta.get("reasoning_content") or delta.get("reasoning")
+                if isinstance(reasoning, str) and reasoning:
+                    on_reasoning(reasoning)
         delta_text = extract_chat_completion_stream_delta(
             payload_text,
             protocol_error_message=protocol_error_message,

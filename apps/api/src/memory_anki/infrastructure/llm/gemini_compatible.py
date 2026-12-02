@@ -5,7 +5,7 @@ import json
 import urllib.error
 import urllib.parse
 import urllib.request
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 
 from .openai_compatible import OpenAICompatibleError, OpenAICompatibleProtocolError
 
@@ -73,8 +73,10 @@ def call_gemini_text(*, timeout: int = 180, **kwargs) -> str:
     except urllib.error.HTTPError as exc:
         # Never read or forward provider bodies, request URLs, headers, or secrets.
         raise GeminiUpstreamError(exc.code) from None
-    except (urllib.error.URLError, TimeoutError, UnicodeDecodeError, json.JSONDecodeError, OSError) as exc:
-        raise OpenAICompatibleError('Gemini 请求失败，请检查中转站与模型配置。') from exc
+    except (urllib.error.URLError, TimeoutError, OSError) as exc:
+        raise OpenAICompatibleError(f'Gemini 请求失败：{_network_reason(exc, timeout)}。') from exc
+    except (UnicodeDecodeError, json.JSONDecodeError) as exc:
+        raise OpenAICompatibleError('Gemini 返回的内容不是合法 JSON，请检查中转站地址是否正确。') from exc
     if not isinstance(body, dict):
         raise OpenAICompatibleProtocolError('Gemini 响应格式异常。')
     candidates = body.get('candidates') or []
@@ -85,6 +87,14 @@ def call_gemini_text(*, timeout: int = 180, **kwargs) -> str:
     return text
 
 
+def _gemini_thought_parts(body: object) -> str:
+    if not isinstance(body, dict):
+        return ''
+    candidates = body.get('candidates') or []
+    parts = (candidates[0].get('content') or {}).get('parts', []) if candidates else []
+    return ''.join(str(part.get('text') or '') for part in parts if part.get('thought'))
+
+
 def _gemini_text_parts(body: object) -> str:
     if not isinstance(body, dict):
         return ''
@@ -93,12 +103,23 @@ def _gemini_text_parts(body: object) -> str:
     return ''.join(str(part.get('text') or '') for part in parts if not part.get('thought'))
 
 
-def stream_gemini_text(*, timeout: int = 180, **kwargs) -> Iterator[str]:
+def _network_reason(exc: BaseException, timeout: int) -> str:
+    if isinstance(exc, TimeoutError) or isinstance(getattr(exc, 'reason', None), TimeoutError):
+        return f'等了 {timeout} 秒中转站都没有回应（超时）'
+    reason = getattr(exc, 'reason', None) or exc
+    text = str(reason).strip() or exc.__class__.__name__
+    return f'连不上中转站（{text[:120]}）'
+
+
+def stream_gemini_text(*, timeout: int = 180, on_thought: Callable[[str], None] | None = None,
+                       on_status: Callable[[str], None] | None = None, **kwargs) -> Iterator[str]:
     """Stream plain text via ``streamGenerateContent?alt=sse``.
 
     Relays that do not offer the streaming endpoint (HTTP 400/404/405) fall back
     to one non-streaming call; a relay that answers with a whole JSON body
-    instead of SSE frames is read as one chunk.
+    instead of SSE frames is read as one chunk. ``on_thought`` receives thought
+    parts when the model streams them; ``on_status('waiting_full')`` tells the
+    caller the answer will arrive in one piece.
     """
     base_request = build_gemini_request(**kwargs)
     request = urllib.request.Request(
@@ -111,11 +132,13 @@ def stream_gemini_text(*, timeout: int = 180, **kwargs) -> Iterator[str]:
         response = urllib.request.urlopen(request, timeout=timeout)
     except urllib.error.HTTPError as exc:
         if exc.code in {400, 404, 405, 501}:
+            if on_status is not None:
+                on_status('waiting_full')
             yield call_gemini_text(timeout=timeout, **kwargs)
             return
         raise GeminiUpstreamError(exc.code) from None
     except (urllib.error.URLError, TimeoutError, OSError) as exc:
-        raise OpenAICompatibleError('Gemini 请求失败，请检查中转站与模型配置。') from exc
+        raise OpenAICompatibleError(f'Gemini 请求失败：{_network_reason(exc, timeout)}。') from exc
     produced = False
     fallback: list[str] = []
     try:
@@ -130,14 +153,21 @@ def stream_gemini_text(*, timeout: int = 180, **kwargs) -> Iterator[str]:
                 if not payload or payload == '[DONE]':
                     continue
                 try:
-                    text = _gemini_text_parts(json.loads(payload))
+                    body = json.loads(payload)
                 except json.JSONDecodeError:
                     continue
+                if on_thought is not None:
+                    thought = _gemini_thought_parts(body)
+                    if thought:
+                        on_thought(thought)
+                text = _gemini_text_parts(body)
                 if text:
                     produced = True
                     yield text
     except (urllib.error.URLError, TimeoutError, OSError) as exc:
-        raise OpenAICompatibleError('Gemini 连接中断，请稍后重试。') from exc
+        if produced:
+            raise OpenAICompatibleError('Gemini 回答到一半连接断了，已保存收到的部分，可以点重试。') from exc
+        raise OpenAICompatibleError(f'Gemini 请求失败：{_network_reason(exc, timeout)}。') from exc
     if produced:
         return
     try:
