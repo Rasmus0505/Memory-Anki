@@ -1,6 +1,7 @@
 import { useSyncExternalStore } from 'react'
+import { definePersonalPref } from '@/shared/preferences/personalPrefs'
 
-/** 做题手感的个人开关（本机保存）。 */
+/** 做题手感的个人开关（存在数据库里，各设备共用）。 */
 export interface QuizFeelSettings {
   /** 限时速答：真题与补漏的客观题显示倒计时；到点不扣分，提前答对有额外奖励。预习永远不限时。 */
   timed: boolean
@@ -14,9 +15,6 @@ const KEY = 'memory-anki.quiz-feel.settings.v1'
 export const DEFAULT_QUIZ_FEEL_SETTINGS: QuizFeelSettings = { timed: false, timedSeconds: 20, rewards: true }
 export const QUIZ_TIMED_SECONDS_CHOICES = [10, 15, 20, 30, 45] as const
 
-let cache: QuizFeelSettings | null = null
-const listeners = new Set<() => void>()
-
 function sanitize(raw: unknown): QuizFeelSettings {
   const value = (raw && typeof raw === 'object' ? raw : {}) as Partial<QuizFeelSettings>
   const seconds = Number(value.timedSeconds)
@@ -27,37 +25,26 @@ function sanitize(raw: unknown): QuizFeelSettings {
   }
 }
 
+// Saved in the database (personal_prefs), so every device and the phone share it.
+const store = definePersonalPref<QuizFeelSettings>({
+  subKey: 'quiz_feel',
+  localKey: KEY,
+  fallback: DEFAULT_QUIZ_FEEL_SETTINGS,
+  sanitize,
+})
+
 export function readQuizFeelSettings(): QuizFeelSettings {
-  if (cache) return cache
-  try {
-    cache = sanitize(typeof localStorage === 'undefined' ? null : JSON.parse(localStorage.getItem(KEY) || 'null'))
-  } catch {
-    cache = { ...DEFAULT_QUIZ_FEEL_SETTINGS }
-  }
-  return cache
+  return store.read()
 }
 
 export function updateQuizFeelSettings(patch: Partial<QuizFeelSettings>) {
-  cache = sanitize({ ...readQuizFeelSettings(), ...patch })
-  try {
-    localStorage.setItem(KEY, JSON.stringify(cache))
-  } catch {
-    // 存不下也照样生效到本次会话。
-  }
-  listeners.forEach((listener) => listener())
-}
-
-function subscribe(listener: () => void) {
-  listeners.add(listener)
-  return () => {
-    listeners.delete(listener)
-  }
+  store.write({ ...store.read(), ...patch })
 }
 
 export function useQuizFeelSettings(): QuizFeelSettings {
-  return useSyncExternalStore(subscribe, readQuizFeelSettings, () => DEFAULT_QUIZ_FEEL_SETTINGS)
+  return useSyncExternalStore(store.subscribe, store.read, () => DEFAULT_QUIZ_FEEL_SETTINGS)
 }
 
 export function __resetQuizFeelSettingsForTests() {
-  cache = null
+  // The store re-reads its sources on every call; nothing to reset.
 }

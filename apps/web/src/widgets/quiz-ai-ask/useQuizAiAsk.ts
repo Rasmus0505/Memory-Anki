@@ -1,7 +1,7 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import type { PalaceQuizQuestion } from '@/shared/api/contracts'
 import { toast } from '@/shared/feedback/toast'
-import { isStoredBoolean, useLocalStorageState } from '@/shared/lib/localStorage'
+import { definePersonalPref } from '@/shared/preferences/personalPrefs'
 import {
   appendQuizAiAnswerToAnalysis,
   deleteQuizAiThreads,
@@ -16,6 +16,12 @@ import {
 import { buildQuestionAttachment, loadMindMapAttachment, type QuizAiAskTarget } from './quizAiAskContext'
 
 const INCLUDE_MINDMAP_KEY = 'memory_anki.quiz_ai_ask.include_mindmap.v1'
+const includeMindmapPref = definePersonalPref<boolean>({
+  subKey: 'quiz_ai_include_mindmap',
+  localKey: INCLUDE_MINDMAP_KEY,
+  fallback: false,
+  sanitize: (value) => value === true,
+})
 
 let tempId = -1
 
@@ -39,7 +45,10 @@ export function useQuizAiAsk({
   const [preparing, setPreparing] = useState(false)
   const [lastError, setLastError] = useState('')
   const [includeQuestion, setIncludeQuestion] = useState(true)
-  const [includeMindmap, setIncludeMindmap] = useLocalStorageState(INCLUDE_MINDMAP_KEY, false, isStoredBoolean)
+  const includeMindmap = useSyncExternalStore(includeMindmapPref.subscribe, includeMindmapPref.read, () => false)
+  const setIncludeMindmap = useCallback((next: boolean | ((value: boolean) => boolean)) => {
+    includeMindmapPref.write(typeof next === 'function' ? next(includeMindmapPref.read()) : next)
+  }, [])
   const [appendedIds, setAppendedIds] = useState<Set<number>>(() => new Set())
   const abortRef = useRef<AbortController | null>(null)
   const targetRef = useRef(target)

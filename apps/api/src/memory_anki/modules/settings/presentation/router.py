@@ -65,6 +65,9 @@ CLIENT_PREFERENCE_GROUPS = {
     "attack_pack_config",
     "theme_preference",
     "english_dictation_masks",
+    # Small device-independent settings bundled by the web client
+    # (apps/web/src/shared/preferences/personalPrefs.ts).
+    "personal_prefs",
 }
 
 CLIENT_PREFERENCE_KEY_PREFIX = "client_preferences."

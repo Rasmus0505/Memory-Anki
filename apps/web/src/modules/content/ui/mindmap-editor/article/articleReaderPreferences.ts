@@ -1,3 +1,4 @@
+import { definePersonalPref } from '@/shared/preferences/personalPrefs'
 import type { ArticleFontScale } from './mindMapArticleModel'
 
 const FONT_SCALE_STORAGE_KEY = 'memory-anki:mindmap-article:font-scale:v1'
@@ -17,42 +18,34 @@ export function isArticleFontScale(value: unknown): value is ArticleFontScale {
   return value === 'compact' || value === 'comfortable' || value === 'large'
 }
 
+const fontScaleStore = definePersonalPref<ArticleFontScale>({
+  subKey: 'article_font_scale',
+  localKey: FONT_SCALE_STORAGE_KEY,
+  fallback: 'comfortable',
+  sanitize: (value) => (isArticleFontScale(value) ? value : 'comfortable'),
+  parseLocal: (raw) => raw,
+})
+
+const tocOpenStore = definePersonalPref<boolean>({
+  subKey: 'article_toc_open',
+  localKey: TOC_OPEN_STORAGE_KEY,
+  fallback: true,
+  sanitize: (value) => value !== false,
+  parseLocal: (raw) => !(raw === '0' || raw === 'false'),
+})
+
 export function readArticleFontScale(): ArticleFontScale {
-  if (typeof window === 'undefined') return 'comfortable'
-  try {
-    const raw = window.localStorage.getItem(FONT_SCALE_STORAGE_KEY)
-    return isArticleFontScale(raw) ? raw : 'comfortable'
-  } catch {
-    return 'comfortable'
-  }
+  return fontScaleStore.read()
 }
 
 export function saveArticleFontScale(scale: ArticleFontScale): void {
-  if (typeof window === 'undefined') return
-  try {
-    window.localStorage.setItem(FONT_SCALE_STORAGE_KEY, scale)
-  } catch {
-    // Ignore private-mode storage failures.
-  }
+  fontScaleStore.write(scale)
 }
 
 export function readArticleTocOpen(): boolean {
-  if (typeof window === 'undefined') return true
-  try {
-    const raw = window.localStorage.getItem(TOC_OPEN_STORAGE_KEY)
-    if (raw === '0' || raw === 'false') return false
-    if (raw === '1' || raw === 'true') return true
-    return true
-  } catch {
-    return true
-  }
+  return tocOpenStore.read()
 }
 
 export function saveArticleTocOpen(open: boolean): void {
-  if (typeof window === 'undefined') return
-  try {
-    window.localStorage.setItem(TOC_OPEN_STORAGE_KEY, open ? '1' : '0')
-  } catch {
-    // Ignore storage quota errors.
-  }
+  tocOpenStore.write(open)
 }

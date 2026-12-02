@@ -134,6 +134,8 @@ export interface ClientPreferences {
   theme_preference?: 'light' | 'dark' | 'system' | null
   /** English listening dictation mask rect and enabled state per course. */
   english_dictation_masks?: Record<string, unknown> | null
+  /** Small personal settings (做题手感, 金豆, 阅读字号, …) shared by every device; see shared/preferences/personalPrefs. */
+  personal_prefs?: Record<string, unknown> | null
 }
 export interface ClientPreferencesResponse {
   items: ClientPreferences

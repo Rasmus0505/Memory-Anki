@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from 'react'
+import { definePersonalPref } from '@/shared/preferences/personalPrefs'
 
 /**
  * 正向刺激：连击里程碑（必有）+ 随机彩蛋（偶尔、有冷却）。
@@ -40,26 +41,21 @@ const MIN_GAP = 3
 const BASE_CHANCE = 0.12
 
 let correctSinceEgg = MIN_GAP
-let coins: number | null = null
+const coinStore = definePersonalPref<number>({
+  subKey: 'quiz_coins',
+  localKey: COINS_KEY,
+  fallback: 0,
+  sanitize: (value) => Math.max(0, Math.floor(Number(value)) || 0),
+  parseLocal: (raw) => Number(raw),
+})
 const listeners = new Set<() => void>()
 
 function readCoins(): number {
-  if (coins != null) return coins
-  try {
-    coins = Math.max(0, Number(localStorage.getItem(COINS_KEY)) || 0)
-  } catch {
-    coins = 0
-  }
-  return coins
+  return coinStore.read()
 }
 
 function addCoins(n: number) {
-  coins = readCoins() + n
-  try {
-    localStorage.setItem(COINS_KEY, String(coins))
-  } catch {
-    // 只是装饰数字，存不下就算了。
-  }
+  coinStore.write(readCoins() + n)
   listeners.forEach((listener) => listener())
 }
 
@@ -98,5 +94,5 @@ export function useQuizCoins(): number {
 
 export function __resetQuizRewardsForTests() {
   correctSinceEgg = MIN_GAP
-  coins = null
+  // Coins live in personal_prefs (tests clear localStorage between cases).
 }
