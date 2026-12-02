@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import {
   ArrowRight,
@@ -24,6 +24,16 @@ import {
 } from '../../domain/english-practice/types'
 import { EnglishZoneLayout } from '../english-shell'
 
+type StatusFilter = EnglishPassageStatus | 'all'
+
+const STATUS_FILTER_OPTIONS: { value: StatusFilter; label: string }[] = [
+  { value: 'all', label: '全部' },
+  { value: 'unstarted', label: '未开始' },
+  { value: 'in_progress', label: '进行中' },
+  { value: 'needs_remediation', label: '待补漏' },
+  { value: 'mastered', label: '已通关' },
+]
+
 function statusLabel(status: EnglishPassageStatus): string {
   if (status === 'mastered') return '已通关'
   if (status === 'needs_remediation') return '待补漏'
@@ -48,6 +58,8 @@ export default function EnglishPracticeHubView() {
   const [importError, setImportError] = useState('')
   const [importing, setImporting] = useState(false)
   const [busyResetId, setBusyResetId] = useState<string | null>(null)
+  const [selectedYear, setSelectedYear] = useState<number | null>(null)
+  const [statusFilter, setStatusFilter] = useState<StatusFilter>('all')
 
   const loadOverview = useCallback(async () => {
     setLoading(true)
@@ -93,6 +105,17 @@ export default function EnglishPracticeHubView() {
   }
 
   const nextPassage = overview?.nextPassage ?? null
+
+  // Default to the year of the next passage to study, so the list opens on what matters now.
+  const activeYear =
+    selectedYear ?? nextPassage?.year ?? overview?.yearGroups[0]?.year ?? null
+  const visiblePassages = useMemo(() => {
+    const group = overview?.yearGroups.find((g) => g.year === activeYear)
+    if (!group) return []
+    return statusFilter === 'all'
+      ? group.passages
+      : group.passages.filter((p) => p.status === statusFilter)
+  }, [overview, activeYear, statusFilter])
 
   return (
     <EnglishZoneLayout zone="hub" title="英语刷题流" description="" showZoneNav={false}>
@@ -227,79 +250,118 @@ export default function EnglishPracticeHubView() {
 
         {error ? <p className="text-sm text-destructive">{error}</p> : null}
 
-        {/* Year-Grouped Passages List */}
-        <div className="flex flex-col gap-3">
-          {(overview?.yearGroups ?? []).map((group) => (
-            <section
-              key={group.year}
-              className="rounded-2xl border border-border/80 bg-card p-4 shadow-soft"
+        {/* Year switcher + status filter: choose a year first, then a single passage */}
+        {overview && overview.yearGroups.length > 0 ? (
+          <div className="flex flex-col gap-3">
+            <div
+              role="tablist"
+              aria-label="选择年份"
+              className="flex gap-2 overflow-x-auto pb-1"
             >
-              <div className="mb-3 flex items-center justify-between">
-                <h3 className="font-display text-base font-semibold tabular-nums text-foreground">
-                  {group.year} 年
-                </h3>
-                <span className="text-xs tabular-nums text-muted-foreground">
-                  {group.passages.filter((p) => p.status === 'mastered').length} / {group.passages.length} 通关
-                </span>
-              </div>
-
-              <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
-                {group.passages.map((item) => (
-                  <div
-                    key={item.id}
-                    className="flex flex-col justify-between gap-2.5 rounded-xl border border-border/70 bg-background p-3.5 transition-colors hover:border-primary/40"
+              {overview.yearGroups.map((group) => {
+                const active = group.year === activeYear
+                const masteredCount = group.passages.filter((p) => p.status === 'mastered').length
+                return (
+                  <button
+                    key={group.year}
+                    type="button"
+                    role="tab"
+                    aria-selected={active}
+                    onClick={() => setSelectedYear(group.year)}
+                    className={cn(
+                      'flex shrink-0 flex-col items-start rounded-xl border px-3.5 py-2 text-left transition-colors',
+                      active
+                        ? 'border-primary bg-primary/10 text-foreground'
+                        : 'border-border/70 bg-card text-muted-foreground hover:text-foreground',
+                    )}
                   >
-                    <Link
-                      to={`/english/practice/${encodeURIComponent(item.id)}`}
-                      className="flex flex-col gap-1.5"
-                    >
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="rounded-md bg-secondary px-2 py-0.5 text-xs font-medium text-secondary-foreground">
-                          {item.slot}
-                        </span>
-                        <span
-                          className={cn(
-                            'inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] font-medium',
-                            statusPillClass(item.status),
-                          )}
-                        >
-                          {item.status === 'mastered' ? <CheckCircle2 className="size-3" /> : null}
-                          {statusLabel(item.status)}
-                        </span>
-                      </div>
-                      <div className="line-clamp-2 text-sm font-medium text-foreground">
-                        {item.title}
-                      </div>
-                    </Link>
+                    <span className="font-display text-sm font-semibold tabular-nums">{group.year} 年</span>
+                    <span className="text-[11px] tabular-nums">
+                      {masteredCount}/{group.passages.length} 通关
+                    </span>
+                  </button>
+                )
+              })}
+            </div>
 
-                    <div className="flex items-center justify-between gap-2 border-t border-border/50 pt-2 text-xs tabular-nums text-muted-foreground">
-                      <div className="flex items-center gap-2">
-                        <span>
-                          {item.graded
-                            ? `${item.correctCount}/${item.questionCount} 对`
-                            : `${item.answeredCount}/${item.questionCount} 题`}
-                        </span>
-                        {item.elapsedMs > 0 ? <span>{formatDurationCompact(item.elapsedMs)}</span> : null}
-                        {item.markCount > 0 ? <span>标 {item.markCount}</span> : null}
-                      </div>
-                      {item.graded || item.answeredCount > 0 ? (
-                        <button
-                          type="button"
-                          disabled={busyResetId === item.id}
-                          onClick={() => void handleReset(item.id)}
-                          className="inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-xs text-muted-foreground hover:bg-muted hover:text-foreground"
-                          title="清空作答二刷（保留历史记录）"
-                        >
-                          <RotateCcw className="size-3" />
-                          二刷
-                        </button>
-                      ) : null}
-                    </div>
-                  </div>
-                ))}
+            <div role="group" aria-label="按状态筛选" className="flex flex-wrap gap-1.5">
+              {STATUS_FILTER_OPTIONS.map((option) => (
+                <button
+                  key={option.value}
+                  type="button"
+                  aria-pressed={statusFilter === option.value}
+                  onClick={() => setStatusFilter(option.value)}
+                  className={cn(
+                    'rounded-full border px-3 py-1 text-xs transition-colors',
+                    statusFilter === option.value
+                      ? 'border-primary bg-primary text-primary-foreground'
+                      : 'border-border/70 bg-card text-muted-foreground hover:text-foreground',
+                  )}
+                >
+                  {option.label}
+                </button>
+              ))}
+            </div>
+          </div>
+        ) : null}
+
+        {/* Compact single-column list for the selected year */}
+        <div className="flex flex-col divide-y divide-border/60 overflow-hidden rounded-2xl border border-border/80 bg-card shadow-soft">
+          {visiblePassages.map((item) => (
+            <div
+              key={item.id}
+              className="flex items-center gap-3 px-4 py-2.5 transition-colors hover:bg-muted/40"
+            >
+              <Link
+                to={`/english/practice/${encodeURIComponent(item.id)}`}
+                className="flex min-w-0 flex-1 items-center gap-3"
+              >
+                <span className="shrink-0 rounded-md bg-secondary px-2 py-0.5 text-xs font-medium text-secondary-foreground">
+                  {item.slot}
+                </span>
+                <span className="min-w-0 flex-1 truncate text-sm font-medium text-foreground">
+                  {item.title}
+                </span>
+                <span
+                  className={cn(
+                    'inline-flex shrink-0 items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] font-medium',
+                    statusPillClass(item.status),
+                  )}
+                >
+                  {item.status === 'mastered' ? <CheckCircle2 className="size-3" /> : null}
+                  {statusLabel(item.status)}
+                </span>
+              </Link>
+
+              <div className="hidden shrink-0 items-center gap-2 text-xs tabular-nums text-muted-foreground sm:flex">
+                <span>
+                  {item.graded
+                    ? `${item.correctCount}/${item.questionCount} 对`
+                    : `${item.answeredCount}/${item.questionCount} 题`}
+                </span>
+                {item.elapsedMs > 0 ? <span>{formatDurationCompact(item.elapsedMs)}</span> : null}
+                {item.markCount > 0 ? <span>标 {item.markCount}</span> : null}
               </div>
-            </section>
+
+              {item.graded || item.answeredCount > 0 ? (
+                <button
+                  type="button"
+                  disabled={busyResetId === item.id}
+                  onClick={() => void handleReset(item.id)}
+                  className="inline-flex shrink-0 items-center gap-1 rounded-md px-1.5 py-0.5 text-xs text-muted-foreground hover:bg-muted hover:text-foreground"
+                  title="清空作答二刷（保留历史记录）"
+                >
+                  <RotateCcw className="size-3" />
+                  二刷
+                </button>
+              ) : null}
+            </div>
           ))}
+          {overview && visiblePassages.length === 0 ? (
+            <div className="px-4 py-8 text-center text-sm text-muted-foreground">
+              {overview.yearGroups.length === 0 ? '还没有导入真题' : '这一年没有符合该状态的篇目'}
+            </div>
+          ) : null}
         </div>
       </div>
     </EnglishZoneLayout>
