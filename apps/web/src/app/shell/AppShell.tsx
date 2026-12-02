@@ -1,4 +1,4 @@
-import { memo, useEffect, useRef, useState, type PropsWithChildren } from 'react'
+import { memo, useEffect, useRef, useState, type PropsWithChildren, type ReactNode } from 'react'
 import {
   ChevronRight,
   ClipboardList,
@@ -39,6 +39,12 @@ import { OPEN_APP_NAV_EVENT } from '@/shared/lib/appNav'
 import { useRunningTaskCountBySection, type BackgroundTaskSection } from '@/shared/background-tasks/backgroundTaskRegistry'
 import { BackgroundTaskBar } from '@/shared/background-tasks/BackgroundTaskBar'
 import { cn } from '@/shared/lib/utils'
+import {
+  UsbCourierButton,
+  UsbCourierDecision,
+  useCourierDecisionPrompt,
+  useCourierStatus,
+} from '@/app/shell/UsbCourier'
 import { GlobalCommandPalette } from '@/app/shell/GlobalCommandPalette'
 import { useRouteDepthTransition } from '@/app/shell/useRouteDepthTransition'
 import { installUiSounds, playUiSound } from '@/shared/feedback/uiSounds'
@@ -214,11 +220,13 @@ function SidebarContent({
   onOpenLogs,
   collapsed,
   onToggleCollapsed,
+  courier,
 }: {
   runtimeInfo: RuntimeInfo | null
   onOpenLogs: () => void
   collapsed: boolean
   onToggleCollapsed: () => void
+  courier?: ReactNode
 }) {
   const { pathname } = useLocation()
   // Labels show only on the full lg column; the md rail and the collapsed column are icon stacks.
@@ -317,6 +325,7 @@ function SidebarContent({
           <Settings className="size-4 shrink-0" />
           {wide ? <span className="truncate">设置</span> : null}
         </NavLink>
+        {courier}
         <ShellToolsMenu
           runtimeInfo={runtimeInfo}
           onOpenLogs={onOpenLogs}
@@ -515,6 +524,8 @@ function ShellFrame({ children }: PropsWithChildren) {
   const rootRef = useRef<HTMLDivElement>(null)
 
   useClientPreferenceBootstrap()
+  const { status: courierStatus, setStatus: setCourierStatus } = useCourierStatus()
+  const courierDecision = useCourierDecisionPrompt(courierStatus)
   // 首屏外壳挂载即视为「应用打开」的终点，配合入口打点显示整段启动耗时。
   useEffect(() => {
     markBoot('shell')
@@ -574,6 +585,14 @@ function ShellFrame({ children }: PropsWithChildren) {
             onOpenLogs={() => setLogDrawerOpen(true)}
             collapsed={navCollapsed}
             onToggleCollapsed={toggleNav}
+            courier={(
+              <UsbCourierButton
+                status={courierStatus}
+                wide={!navCollapsed}
+                onSaved={setCourierStatus}
+                onOpenDecision={() => courierDecision.setOpen(true)}
+              />
+            )}
           />
         </aside>
 
@@ -618,6 +637,12 @@ function ShellFrame({ children }: PropsWithChildren) {
         <AppLogDrawer open={logDrawerOpen} onOpenChange={setLogDrawerOpen} />
         <SessionRecorderHost floating={immersiveFeed} />
         <GlobalCommandPalette />
+        <UsbCourierDecision
+          status={courierStatus}
+          open={courierDecision.open}
+          onOpenChange={courierDecision.setOpen}
+          onResolved={setCourierStatus}
+        />
       </div>
     </ShellProvider>
   )
