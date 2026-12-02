@@ -28,11 +28,14 @@ export function formatAiTime(value: string | null) {
 export function QuizAiHistoryList({
   questionId,
   activeThreadId,
+  refreshKey,
   onOpen,
   onDeleted,
 }: {
   questionId: number | null
   activeThreadId: string | null
+  /** Changing value re-reads the list (e.g. after a reply finished and a thread was added). */
+  refreshKey?: unknown
   onOpen: (thread: QuizAiThreadSummary) => void
   onDeleted: (threadIds: string[] | 'all') => void
 }) {
@@ -66,7 +69,7 @@ export function QuizAiHistoryList({
   useEffect(() => {
     const timer = window.setTimeout(() => void load(0), query ? 250 : 0)
     return () => window.clearTimeout(timer)
-  }, [load, query])
+  }, [load, query, refreshKey])
 
   const remove = async (item: QuizAiThreadSummary) => {
     const ok = await appConfirm(`删除这段对话？\n「${item.title || item.question_stem || '未命名'}」\n删除后不能恢复。`, {
@@ -103,7 +106,7 @@ export function QuizAiHistoryList({
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       <div className="flex shrink-0 flex-col gap-2 px-4 pb-2">
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <div className="flex rounded-full bg-qf-glass p-0.5 text-[12.5px]">
             {questionId != null ? (
               <button type="button" aria-pressed={scope === 'question'} onClick={() => setScope('question')} className={cn('rounded-full px-3 py-1.5', scope === 'question' ? 'bg-qf-elevated text-qf-ink' : 'text-qf-muted')}>本题</button>

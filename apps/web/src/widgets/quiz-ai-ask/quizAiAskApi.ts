@@ -24,6 +24,8 @@ export interface QuizAiMessage {
   model: string
   error: string
   created_at: string | null
+  /** status 'streaming' and still generating on the server: the browser can reattach. */
+  live?: boolean
 }
 
 export interface QuizAiThreadSummary {
@@ -64,12 +66,28 @@ export interface QuizAiAskMeta {
   thread: QuizAiThreadSummary
   user_message: QuizAiMessage | null
   assistant_message_id: number
+  /** Server clock (seconds) when generation started, so a reattach shows the real wait. */
+  started_at?: number
+}
+
+/** connecting → (thinking) → writing; waiting_full = relay can't stream, answer comes in one piece. */
+export type QuizAiStage = 'connecting' | 'thinking' | 'writing' | 'waiting_full'
+
+export interface QuizAiStreamHandlers {
+  signal: AbortSignal
+  onMeta: (meta: QuizAiAskMeta) => void
+  onDelta: (text: string) => void
+  onThinking?: (text: string) => void
+  onStage?: (stage: QuizAiStage) => void
 }
 
 export type QuizAiAskResult =
   | { kind: 'done'; message: QuizAiMessage | null }
   | { kind: 'error'; detail: string; message: QuizAiMessage | null }
+  /** Stopped listening locally; the reply may still be generating on the server. */
   | { kind: 'aborted' }
+  /** The connection dropped mid-way; the server keeps generating, so reattach. */
+  | { kind: 'disconnected'; detail: string }
 
 export function listQuizAiThreads(params: { questionId?: number | null; q?: string; limit?: number; offset?: number } = {}) {
   const search = new URLSearchParams()
@@ -113,34 +131,60 @@ async function readErrorDetail(response: Response) {
 /**
  * Ask (or retry) and stream the reply. Throws only for transport problems that
  * happen before the stream starts; once streaming, the outcome is returned.
+ * The reply is generated on the server in the background: aborting this only
+ * stops listening — use {@link stopQuizAiReply} to actually stop it.
  */
-export async function streamQuizAiAsk(
-  body: QuizAiAskBody,
-  handlers: { signal: AbortSignal; onMeta: (meta: QuizAiAskMeta) => void; onDelta: (text: string) => void },
-): Promise<QuizAiAskResult> {
+export async function streamQuizAiAsk(body: QuizAiAskBody, handlers: QuizAiStreamHandlers): Promise<QuizAiAskResult> {
+  return openStream(`/quiz-ai-chat/ask`, { method: 'POST', body: JSON.stringify(body) }, handlers)
+}
+
+/** Listen again to a reply still generating in the background; replays what is already there. */
+export function attachQuizAiReply(messageId: number, handlers: QuizAiStreamHandlers): Promise<QuizAiAskResult> {
+  return openStream(`/quiz-ai-chat/replies/${messageId}/stream`, { method: 'GET' }, handlers)
+}
+
+export function stopQuizAiReply(messageId: number) {
+  return request<{ stopped: boolean; message: QuizAiMessage | null }>(`/quiz-ai-chat/replies/${messageId}/stop`, {
+    method: 'POST',
+    persistence: false,
+  })
+}
+
+export class QuizAiHttpError extends Error {
+  readonly status: number
+
+  constructor(message: string, status: number) {
+    super(message)
+    this.status = status
+  }
+}
+
+async function openStream(path: string, init: { method: string; body?: string }, handlers: QuizAiStreamHandlers): Promise<QuizAiAskResult> {
   const token = getApiToken()
   let response: Response
   try {
-    response = await fetch(`${API_BASE}/quiz-ai-chat/ask`, {
-      method: 'POST',
+    response = await fetch(`${API_BASE}${path}`, {
+      method: init.method,
       headers: {
-        'Content-Type': 'application/json',
+        ...(init.body ? { 'Content-Type': 'application/json' } : {}),
         Accept: 'text/event-stream',
         ...(token ? { 'X-Memory-Anki-Token': token } : {}),
       },
-      body: JSON.stringify(body),
+      body: init.body,
       signal: handlers.signal,
     })
   } catch (error) {
     if (handlers.signal.aborted) return { kind: 'aborted' }
     throw error instanceof Error ? new Error(`连不上服务器：${error.message}`) : error
   }
-  if (!response.ok || !response.body) throw new Error(await readErrorDetail(response))
+  if (!response.ok || !response.body) throw new QuizAiHttpError(await readErrorDetail(response), response.status)
   try {
     for await (const block of iterateSseBlocks(response.body, handlers.signal)) {
       const data = JSON.parse(block.data) as Record<string, unknown>
       if (block.event === 'meta') handlers.onMeta(data as unknown as QuizAiAskMeta)
       else if (block.event === 'delta') handlers.onDelta(String(data.text ?? ''))
+      else if (block.event === 'thinking') handlers.onThinking?.(String(data.text ?? ''))
+      else if (block.event === 'status') handlers.onStage?.(String(data.stage ?? '') as QuizAiStage)
       else if (block.event === 'done') return { kind: 'done', message: (data.message as QuizAiMessage | null) ?? null }
       else if (block.event === 'error') {
         return { kind: 'error', detail: String(data.detail ?? 'AI 回答失败'), message: (data.message as QuizAiMessage | null) ?? null }
@@ -148,8 +192,8 @@ export async function streamQuizAiAsk(
     }
   } catch (error) {
     if (handlers.signal.aborted) return { kind: 'aborted' }
-    return { kind: 'error', detail: error instanceof Error ? `连接中断：${error.message}` : '连接中断', message: null }
+    return { kind: 'disconnected', detail: error instanceof Error ? error.message : '连接中断' }
   }
   if (handlers.signal.aborted) return { kind: 'aborted' }
-  return { kind: 'error', detail: '连接中断，回答可能不完整', message: null }
+  return { kind: 'disconnected', detail: '连接中断' }
 }

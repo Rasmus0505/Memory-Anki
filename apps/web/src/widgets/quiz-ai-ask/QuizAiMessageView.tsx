@@ -1,9 +1,10 @@
-import { useMemo, useState, type MouseEvent } from 'react'
+import { useEffect, useMemo, useState, type MouseEvent } from 'react'
 import { Check, ClipboardCopy, FilePlus2, LoaderCircle, Paperclip, RotateCcw } from 'lucide-react'
 import { toast } from '@/shared/feedback/toast'
 import { cn } from '@/shared/lib/utils'
 import { renderAiMarkdown } from './aiMarkdown'
 import type { QuizAiMessage } from './quizAiAskApi'
+import type { RunState } from './quizAiAskStore'
 
 function openLinksOutside(event: MouseEvent<HTMLDivElement>) {
   const anchor = (event.target as HTMLElement).closest('a')
@@ -80,8 +81,12 @@ export function AssistantBubble({
     <div className="flex flex-col gap-1.5">
       {hasText ? <AiMarkdown text={message.content} /> : null}
       {message.status === 'stopped' ? <p className="text-[12px] text-qf-amber">已停止{hasText ? '（以上是停止前生成的部分）' : ''}</p> : null}
-      {message.status === 'streaming' ? <p className="text-[12px] text-qf-faint">这条回答没有完整收到（可能在另一台设备上中断了）</p> : null}
-      {message.status === 'error' ? <p className="text-[12px] text-qf-bad">{message.error || 'AI 回答失败'}</p> : null}
+      {message.status === 'streaming' ? <p className="text-[12px] text-qf-faint">这条回答没有完整收到（服务重启或生成中断了），可以点重试</p> : null}
+      {message.status === 'error' ? (
+        <p className="whitespace-pre-wrap rounded-xl border border-qf-bad/35 bg-qf-bad/10 px-3 py-2 text-[12.5px] leading-relaxed text-qf-ink">
+          <span className="font-semibold text-qf-bad">回答失败：</span>{message.error || 'AI 回答失败'}
+        </p>
+      ) : null}
       <div className="flex flex-wrap items-center gap-1 text-[12px] text-qf-muted">
         {hasText ? (
           <button type="button" onClick={() => void copy()} className="qf-ai-action">
@@ -114,14 +119,69 @@ export function AssistantBubble({
   )
 }
 
-export function StreamingBubble({ text, preparing }: { text: string; preparing: boolean }) {
-  if (!text) {
-    return (
-      <div className="flex items-center gap-2 text-[13px] text-qf-muted">
-        <LoaderCircle className="size-4 animate-spin text-qf-sky" />
-        {preparing ? '正在整理题目和导图…' : 'AI 正在思考…'}
-      </div>
-    )
+export function useNow(active: boolean, intervalMs = 1000) {
+  const [now, setNow] = useState(() => Date.now())
+  useEffect(() => {
+    if (!active) return undefined
+    setNow(Date.now())
+    const timer = window.setInterval(() => setNow(Date.now()), intervalMs)
+    return () => window.clearInterval(timer)
+  }, [active, intervalMs])
+  return now
+}
+
+export function formatElapsed(ms: number) {
+  const seconds = Math.max(0, Math.floor(ms / 1000))
+  return seconds < 60 ? `${seconds}s` : `${Math.floor(seconds / 60)}分${String(seconds % 60).padStart(2, '0')}秒`
+}
+
+export function runStatusLabel(run: RunState) {
+  if (run.stopping) return '正在停止'
+  if (run.reconnecting) return '重新连接中'
+  switch (run.stage) {
+    case 'preparing': return '整理题目和导图'
+    case 'connecting': return '等模型响应'
+    case 'thinking': return 'AI 思考中'
+    case 'waiting_full': return '等整段回答'
+    default: return 'AI 正在回答'
   }
-  return <AiMarkdown text={text} streaming />
+}
+
+/** Why the wait is long and what to do — shown under the spinner as time passes. */
+function waitHint(run: RunState, elapsed: number) {
+  if (run.reconnecting) return '和服务器的连接断了，正在重新连上；回答在服务器上继续生成，不会丢。'
+  if (run.stage === 'waiting_full') return '这个中转站不支持流式输出，回答会一次性出现，需要多等一会儿。'
+  if (run.stage === 'connecting' && elapsed > 90_000) return '模型很久都没有响应，可能是中转站拥堵；等满 180 秒还没动静会自动报错并说明原因。'
+  if (elapsed > 15_000) return '可以把面板拖下去先做下一题，答好了底部会提醒你；只有点 ■ 才会停止。'
+  return ''
+}
+
+/** The reply being generated: stage + timer, the model's thinking if it streams it, then the text. */
+export function RunBubble({ run }: { run: RunState }) {
+  const now = useNow(true)
+  const [showThinking, setShowThinking] = useState(false)
+  const elapsed = now - run.startedAt
+  const hint = waitHint(run, elapsed)
+  const status = (
+    <div className="flex items-center gap-2 text-[12.5px] text-qf-muted">
+      <LoaderCircle className="size-3.5 animate-spin text-qf-sky" />
+      <span>{runStatusLabel(run)}</span>
+      <span className="tabular-nums text-qf-faint">{formatElapsed(elapsed)}</span>
+      {run.thinking ? (
+        <button type="button" onClick={() => setShowThinking((v) => !v)} className="ml-auto text-[12px] text-qf-sky">
+          {showThinking ? '收起思考过程' : `看思考过程（${run.thinking.length} 字）`}
+        </button>
+      ) : null}
+    </div>
+  )
+  return (
+    <div className="flex flex-col gap-1.5" data-testid="quiz-ai-run">
+      {run.text ? <AiMarkdown text={run.text} streaming /> : null}
+      {status}
+      {showThinking && run.thinking ? (
+        <div className="max-h-40 overflow-y-auto whitespace-pre-wrap rounded-xl bg-qf-glass px-3 py-2 text-[12px] leading-relaxed text-qf-faint">{run.thinking}</div>
+      ) : null}
+      {!run.text && hint ? <p className="text-[12px] leading-relaxed text-qf-faint">{hint}</p> : null}
+    </div>
+  )
 }

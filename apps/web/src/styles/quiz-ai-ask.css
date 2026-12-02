@@ -8,33 +8,47 @@
   scrollbar-color: var(--color-qf-border-strong) transparent;
 }
 
-.qf-ai-panel {
-  animation: qf-ai-panel-in 260ms var(--ease-spring, cubic-bezier(0.2, 0.9, 0.3, 1.2));
+/* 底部抽屉：升起时滑入；松手后高度平滑落到吸附位置（拖动中不加过渡，跟手） */
+.qf-ai-sheet {
+  animation: qf-ai-sheet-in 280ms var(--ease-spring, cubic-bezier(0.2, 0.9, 0.3, 1.2));
+  will-change: height;
 }
 
-@media (max-width: 1023px) {
-  .qf-ai-panel {
-    animation-name: qf-ai-sheet-in;
-  }
+.qf-ai-sheet-settle {
+  transition: height 240ms cubic-bezier(0.2, 0.9, 0.3, 1);
 }
 
-@keyframes qf-ai-panel-in {
-  from {
-    transform: translateX(24px);
-    opacity: 0;
-  }
+.qf-ai-grab:active {
+  cursor: grabbing;
+}
+
+/* 电脑端右侧停靠：从右边滑入 */
+.qf-ai-dock {
+  animation: qf-ai-dock-in 240ms cubic-bezier(0.2, 0.9, 0.3, 1);
 }
 
 @keyframes qf-ai-sheet-in {
   from {
-    transform: translateY(32px);
+    transform: translateY(40px);
+    opacity: 0;
+  }
+}
+
+@keyframes qf-ai-dock-in {
+  from {
+    transform: translateX(32px);
     opacity: 0;
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .qf-ai-panel {
+  .qf-ai-sheet,
+  .qf-ai-dock {
     animation: none;
+  }
+
+  .qf-ai-sheet-settle {
+    transition: none;
   }
 }
 
