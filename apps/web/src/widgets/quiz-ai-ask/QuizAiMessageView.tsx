@@ -1,8 +1,10 @@
 import { useEffect, useMemo, useState, type MouseEvent } from 'react'
-import { Check, ClipboardCopy, FilePlus2, LoaderCircle, Paperclip, RotateCcw } from 'lucide-react'
+import { AlertTriangle, BookOpenCheck, Check, ClipboardCopy, FilePlus2, GitCompareArrows, Lightbulb, ListChecks, CalendarRange, Table2, LoaderCircle, Map as MapIcon, Paperclip, Pencil, RotateCcw, Undo2, Sparkles, SquareCheckBig, Target, type LucideIcon } from 'lucide-react'
 import { toast } from '@/shared/feedback/toast'
 import { cn } from '@/shared/lib/utils'
 import { renderAiMarkdown } from './aiMarkdown'
+import { renderStructuredBody } from './AiBlockViews'
+import { aiBlocksToPlainText, hasAiBlocks, parseAiBlocks, type AiBlockKind } from './aiBlocks'
 import type { QuizAiMessage } from './quizAiAskApi'
 import type { RunState } from './quizAiAskStore'
 
@@ -13,11 +15,11 @@ function openLinksOutside(event: MouseEvent<HTMLDivElement>) {
   window.open(anchor.href, '_blank', 'noopener,noreferrer')
 }
 
-export function AiMarkdown({ text, streaming = false }: { text: string; streaming?: boolean }) {
+export function AiMarkdown({ text, streaming = false, className }: { text: string; streaming?: boolean; className?: string }) {
   const html = useMemo(() => renderAiMarkdown(text), [text])
   return (
     <div
-      className={cn('qf-ai-md', streaming && 'qf-ai-md-streaming')}
+      className={cn('qf-ai-md', streaming && 'qf-ai-md-streaming', className)}
       onClick={openLinksOutside}
       // Sanitized by DOMPurify in renderAiMarkdown.
       dangerouslySetInnerHTML={{ __html: html }}
@@ -25,9 +27,95 @@ export function AiMarkdown({ text, streaming = false }: { text: string; streamin
   )
 }
 
-export function UserBubble({ message }: { message: QuizAiMessage }) {
+const BLOCK_STYLE: Record<AiBlockKind, { icon: LucideIcon; accent: string; card: string }> = {
+  conclusion: { icon: SquareCheckBig, accent: 'text-qf-ok-ink', card: 'border-qf-ok/45 bg-qf-ok/10' },
+  options: { icon: ListChecks, accent: 'text-qf-sky', card: 'border-qf-border bg-qf-glass' },
+  table: { icon: Table2, accent: 'text-qf-violet', card: 'border-qf-border bg-qf-glass' },
+  timeline: { icon: CalendarRange, accent: 'text-qf-amber', card: 'border-qf-border bg-qf-glass' },
+  points: { icon: BookOpenCheck, accent: 'text-qf-sky', card: 'border-qf-border bg-qf-glass' },
+  wrong: { icon: Target, accent: 'text-qf-bad', card: 'border-qf-bad/40 bg-qf-bad/10' },
+  compare: { icon: GitCompareArrows, accent: 'text-qf-violet', card: 'border-qf-border bg-qf-glass' },
+  mindmap: { icon: MapIcon, accent: 'text-qf-sky', card: 'border-qf-border bg-qf-glass' },
+  mnemonic: { icon: Lightbulb, accent: 'text-qf-amber', card: 'border-qf-amber/40 bg-qf-amber/10' },
+  exam: { icon: Sparkles, accent: 'text-qf-gold-ink', card: 'border-qf-border bg-qf-glass' },
+  warn: { icon: AlertTriangle, accent: 'text-qf-amber', card: 'border-qf-amber/45 bg-qf-amber/10' },
+  other: { icon: Sparkles, accent: 'text-qf-muted', card: 'border-qf-border bg-qf-glass' },
+}
+
+const BODY_CLASS: Partial<Record<AiBlockKind, string>> = {
+  conclusion: 'qf-ai-conclusion',
+  mnemonic: 'qf-ai-mnemonic',
+}
+
+/** 按约定的块格式把回答渲染成卡片；没有块标记就当普通 Markdown。 */
+export function AiAnswer({ text, streaming = false }: { text: string; streaming?: boolean }) {
+  const segments = useMemo(() => parseAiBlocks(text), [text])
+  if (!hasAiBlocks(segments)) return <AiMarkdown text={text} streaming={streaming} />
   return (
-    <div className="flex flex-col items-end gap-1">
+    <div className="flex flex-col gap-2" data-testid="quiz-ai-blocks">
+      {segments.map((segment, index) => {
+        if (segment.type === 'text') return <AiMarkdown key={index} text={segment.text} />
+        const style = BLOCK_STYLE[segment.meta.kind]
+        const Icon = style.icon
+        const last = index === segments.length - 1
+        return (
+          <section key={index} className={cn('rounded-2xl border px-3 py-2.5', style.card)} data-block={segment.meta.kind}>
+            <h4 className={cn('mb-1 flex items-center gap-1.5 text-[12px] font-semibold tracking-wide', style.accent)}>
+              <Icon className="size-3.5" />
+              {segment.meta.label}
+            </h4>
+            {segment.body ? (renderStructuredBody(segment.meta.kind, segment.body) ?? (
+              <AiMarkdown text={segment.body} streaming={streaming && last && segment.open} className={BODY_CLASS[segment.meta.kind]} />
+            )) : null}
+          </section>
+        )
+      })}
+    </div>
+  )
+}
+
+/** 发出去的消息：复制、编辑重发、撤回（和它之后的回答一起撤掉），像 Claude 那样。 */
+export function UserBubble({
+  message,
+  busy = false,
+  onEdit,
+  onWithdraw,
+}: {
+  message: QuizAiMessage
+  busy?: boolean
+  onEdit?: (text: string) => Promise<boolean>
+  onWithdraw?: () => Promise<boolean>
+}) {
+  const [editing, setEditing] = useState(false)
+  const [draft, setDraft] = useState(message.content)
+  const [confirming, setConfirming] = useState(false)
+  // 还没拿到服务器编号（正在发送）的消息不能操作。
+  const settled = message.id > 0 && !busy
+
+  useEffect(() => {
+    if (!confirming) return undefined
+    const timer = window.setTimeout(() => setConfirming(false), 3500)
+    return () => window.clearTimeout(timer)
+  }, [confirming])
+
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(message.content)
+      toast.success('已复制')
+    } catch {
+      toast.error('当前环境不支持写入剪贴板')
+    }
+  }
+  const submitEdit = async () => {
+    const text = draft.trim()
+    if (!text || !onEdit) return
+    setEditing(false)
+    if (text === message.content.trim()) return
+    await onEdit(text)
+  }
+
+  return (
+    <div className="group flex flex-col items-end gap-1">
       {message.attachments.length ? (
         <div className="flex flex-wrap justify-end gap-1">
           {message.attachments.map((item) => (
@@ -43,9 +131,65 @@ export function UserBubble({ message }: { message: QuizAiMessage }) {
           ))}
         </div>
       ) : null}
-      <div className="max-w-[88%] whitespace-pre-wrap break-words rounded-[18px] rounded-br-md bg-qf-elevated px-3.5 py-2 text-[14px] leading-relaxed text-qf-ink-strong shadow-[inset_0_1px_0_var(--color-qf-highlight)]">
-        {message.content}
-      </div>
+      {editing ? (
+        <div className="flex w-full max-w-[94%] flex-col gap-1.5">
+          <textarea
+            autoFocus
+            value={draft}
+            rows={Math.min(8, Math.max(2, draft.split('\n').length))}
+            onChange={(event) => setDraft(event.target.value)}
+            onKeyDown={(event) => {
+              if (event.key === 'Escape') {
+                event.stopPropagation()
+                setEditing(false)
+              } else if (event.key === 'Enter' && (event.ctrlKey || event.metaKey)) {
+                event.preventDefault()
+                void submitEdit()
+              }
+            }}
+            className="resize-none rounded-2xl border border-qf-border-strong bg-qf-glass px-3.5 py-2.5 text-[14px] leading-relaxed text-qf-ink-strong outline-none"
+            aria-label="编辑消息"
+          />
+          <div className="flex items-center justify-end gap-2">
+            <span className="mr-auto text-[11px] text-qf-faint">重发会撤掉这条之后的所有回答 · Ctrl+Enter 发送</span>
+            <button type="button" onClick={() => { setEditing(false); setDraft(message.content) }} className="qf-ai-action">取消</button>
+            <button type="button" disabled={!draft.trim()} onClick={() => void submitEdit()} className="rounded-full bg-qf-amber px-3 py-1 text-[12.5px] font-medium text-qf-ink-on-accent disabled:opacity-50">
+              重新发送
+            </button>
+          </div>
+        </div>
+      ) : (
+        <>
+          <div className="max-w-[88%] whitespace-pre-wrap break-words rounded-[18px] rounded-br-md bg-qf-elevated px-3.5 py-2 text-[14px] leading-relaxed text-qf-ink-strong shadow-[inset_0_1px_0_var(--color-qf-highlight)]">
+            {message.content}
+          </div>
+          <div className="flex items-center gap-0.5 text-[12px] text-qf-muted opacity-70 transition-opacity focus-within:opacity-100 group-hover:opacity-100">
+            <button type="button" onClick={() => void copy()} className="qf-ai-action" aria-label="复制这条消息">
+              <ClipboardCopy className="size-3.5" /> 复制
+            </button>
+            {onEdit ? (
+              <button type="button" disabled={!settled} onClick={() => { setDraft(message.content); setEditing(true) }} className="qf-ai-action" aria-label="编辑这条消息">
+                <Pencil className="size-3.5" /> 编辑
+              </button>
+            ) : null}
+            {onWithdraw ? (
+              <button
+                type="button"
+                disabled={!settled}
+                onClick={() => {
+                  if (!confirming) setConfirming(true)
+                  else void onWithdraw()
+                }}
+                className={cn('qf-ai-action', confirming && 'text-qf-bad')}
+                aria-label="撤回这条消息"
+                title="撤回这条消息和它之后的所有回答"
+              >
+                <Undo2 className="size-3.5" /> {confirming ? '再点一次确认' : '撤回'}
+              </button>
+            ) : null}
+          </div>
+        </>
+      )}
     </div>
   )
 }
@@ -71,7 +215,7 @@ export function AssistantBubble({
   const hasText = message.content.trim().length > 0
   const copy = async () => {
     try {
-      await navigator.clipboard.writeText(message.content)
+      await navigator.clipboard.writeText(aiBlocksToPlainText(message.content))
       toast.success('已复制回答')
     } catch {
       toast.error('当前环境不支持写入剪贴板')
@@ -79,7 +223,7 @@ export function AssistantBubble({
   }
   return (
     <div className="flex flex-col gap-1.5">
-      {hasText ? <AiMarkdown text={message.content} /> : null}
+      {hasText ? <AiAnswer text={message.content} /> : null}
       {message.status === 'stopped' ? <p className="text-[12px] text-qf-amber">已停止{hasText ? '（以上是停止前生成的部分）' : ''}</p> : null}
       {message.status === 'streaming' ? <p className="text-[12px] text-qf-faint">这条回答没有完整收到（服务重启或生成中断了），可以点重试</p> : null}
       {message.status === 'error' ? (
@@ -142,6 +286,7 @@ export function runStatusLabel(run: RunState) {
     case 'preparing': return '整理题目和导图'
     case 'connecting': return '等模型响应'
     case 'thinking': return 'AI 思考中'
+    case 'switching': return '这条线路出错，换备用线路重试'
     case 'waiting_full': return '等整段回答'
     default: return 'AI 正在回答'
   }
@@ -176,7 +321,7 @@ export function RunBubble({ run }: { run: RunState }) {
   )
   return (
     <div className="flex flex-col gap-1.5" data-testid="quiz-ai-run">
-      {run.text ? <AiMarkdown text={run.text} streaming /> : null}
+      {run.text ? <AiAnswer text={run.text} streaming /> : null}
       {status}
       {showThinking && run.thinking ? (
         <div className="max-h-40 overflow-y-auto whitespace-pre-wrap rounded-xl bg-qf-glass px-3 py-2 text-[12px] leading-relaxed text-qf-faint">{run.thinking}</div>

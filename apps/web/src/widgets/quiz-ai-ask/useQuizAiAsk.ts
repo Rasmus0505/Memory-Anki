@@ -2,6 +2,7 @@ import { useCallback, useSyncExternalStore } from 'react'
 import {
   appendQuizAiToAnalysis,
   deleteQuizAiThread,
+  editAndResendQuizAi,
   includeMindmapPref,
   isQuizAiForeign,
   newQuizAiThread,
@@ -13,6 +14,7 @@ import {
   showCurrentQuestionAi,
   stopQuizAi,
   useQuizAiStore,
+  withdrawQuizAiMessageAt,
 } from './quizAiAskStore'
 
 /**
@@ -52,6 +54,8 @@ export function useQuizAiAsk() {
     canAppend: !foreignThread && s.target?.bankQuestionId != null,
     send: sendQuizAi,
     retry: retryQuizAi,
+    editAndResend: editAndResendQuizAi,
+    withdraw: withdrawQuizAiMessageAt,
     stop: stopQuizAi,
     newThread: newQuizAiThread,
     openThread: openQuizAiThread,

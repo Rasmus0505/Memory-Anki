@@ -60,6 +60,12 @@ export interface QuizAiAskBody {
   palace_title?: string
   question_stem?: string
   attachments?: QuizAiAttachmentPayload[]
+  /** 这次临时选的线路 / 思考程度 / 回答风格（没选就让服务器用默认） */
+  route?: { provider_id: string; key_id: string; model: string }
+  effort?: 'off' | 'low' | 'medium' | 'high'
+  style?: 'concise' | 'detailed'
+  /** 编辑重发：这条自己发的消息和它之后的消息都撤掉，用 message 重新问 */
+  edit_message_id?: number
 }
 
 export interface QuizAiAskMeta {
@@ -71,7 +77,7 @@ export interface QuizAiAskMeta {
 }
 
 /** connecting → (thinking) → writing; waiting_full = relay can't stream, answer comes in one piece. */
-export type QuizAiStage = 'connecting' | 'thinking' | 'writing' | 'waiting_full'
+export type QuizAiStage = 'connecting' | 'thinking' | 'writing' | 'waiting_full' | 'switching'
 
 export interface QuizAiStreamHandlers {
   signal: AbortSignal
@@ -106,6 +112,14 @@ export function deleteQuizAiThreads(target: { threadIds?: string[]; questionId?:
   return request<{ deleted: number }>('/quiz-ai-chat/threads/delete', {
     method: 'POST',
     body: JSON.stringify({ thread_ids: target.threadIds, question_id: target.questionId, all: target.all }),
+    persistence: false,
+  })
+}
+
+/** 撤回：这条消息和它之后的所有消息一起删掉；一条都不剩时整段对话也删掉。 */
+export function withdrawQuizAiMessage(messageId: number) {
+  return request<{ thread_id: string; deleted: number; thread_deleted: boolean }>(`/quiz-ai-chat/messages/${messageId}`, {
+    method: 'DELETE',
     persistence: false,
   })
 }

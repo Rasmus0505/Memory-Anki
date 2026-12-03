@@ -4,6 +4,7 @@ import { toast } from '@/shared/feedback/toast'
 import { definePersonalPref } from '@/shared/preferences/personalPrefs'
 import {
   appendQuizAiAnswerToAnalysis,
+  withdrawQuizAiMessage,
   attachQuizAiReply,
   deleteQuizAiThreads,
   getQuizAiThread,
@@ -20,6 +21,8 @@ import {
   type QuizAiThreadSummary,
 } from './quizAiAskApi'
 import type { QuizAiAskTarget } from './quizAiAskContext'
+import { aiBlocksToPlainText } from './aiBlocks'
+import { quizAiChoiceBody } from './quizAiChoice'
 
 /*
  * 「AI 问」 lives outside any component: the sheet can be dragged down, closed,
@@ -456,14 +459,54 @@ export async function sendQuizAi(text: string): Promise<boolean> {
     palace_title: target?.palaceTitle ?? '',
     question_stem: target?.question.stem ?? '',
     attachments,
+    ...quizAiChoiceBody(),
   }, key, optimistic)
+}
+
+/** 编辑自己发过的一条消息并重发：它和它之后的内容都撤掉，用新内容重新问（沿用原来的题目/导图背景）。 */
+export async function editAndResendQuizAi(messageId: number, text: string): Promise<boolean> {
+  const content = text.trim()
+  const key = state.displayKey
+  const thread = key ? state.threads[key] : null
+  if (!content || !key || !thread?.id || state.runs[key]) return false
+  const index = thread.messages.findIndex((m) => m.id === messageId && m.role === 'user')
+  if (index < 0) return false
+  const original = thread.messages[index]
+  const optimistic: QuizAiMessage = { ...original, id: tempId--, content, status: 'done', error: '', created_at: new Date().toISOString() }
+  patchThread(key, (current) => ({ ...current, messages: current.messages.slice(0, index) }))
+  return run({
+    thread_id: thread.id, message: content, edit_message_id: messageId, ...quizAiChoiceBody(),
+  }, key, optimistic)
+}
+
+/** 撤回：这条消息和它之后的消息都删掉（服务器上也删）。 */
+export async function withdrawQuizAiMessageAt(messageId: number): Promise<boolean> {
+  const key = state.displayKey
+  const thread = key ? state.threads[key] : null
+  if (!key || !thread?.id || state.runs[key]) return false
+  try {
+    const result = await withdrawQuizAiMessage(messageId)
+    if (result.thread_deleted) {
+      forgetThreads([thread.id])
+    } else {
+      patchThread(key, (current) => {
+        const index = current.messages.findIndex((m) => m.id === messageId)
+        return index < 0 ? current : { ...current, messages: current.messages.slice(0, index) }
+      })
+    }
+    await refreshQuestionThreads()
+    return true
+  } catch (error) {
+    toast.error(error instanceof Error ? `撤回失败：${error.message}` : '撤回失败')
+    return false
+  }
 }
 
 export function retryQuizAi() {
   const key = state.displayKey
   const thread = key ? state.threads[key] : null
   if (!key || !thread?.id || state.runs[key]) return
-  void run({ thread_id: thread.id, retry: true }, key, null)
+  void run({ thread_id: thread.id, retry: true, ...quizAiChoiceBody() }, key, null)
 }
 
 /** The only way a reply stops: the server saves what was generated so far. */
@@ -520,7 +563,7 @@ export async function appendQuizAiToAnalysis(message: QuizAiMessage) {
   const target = state.target
   if (!target?.bankQuestionId) return
   try {
-    const result = await appendQuizAiAnswerToAnalysis(target.bankQuestionId, message.content)
+    const result = await appendQuizAiAnswerToAnalysis(target.bankQuestionId, aiBlocksToPlainText(message.content))
     setState((s) => ({ appendedIds: { ...s.appendedIds, [message.id]: true } }))
     currentSlot()?.onQuestionUpdated?.({ ...target.question, analysis: result.analysis })
     toast.success('已追加到本题解析，下次做到这题能看到')

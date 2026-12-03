@@ -19,6 +19,8 @@ import {
   useQuizAiStore,
 } from './quizAiAskStore'
 import { useQuizAiAsk } from './useQuizAiAsk'
+import { aiBlocksToPlainText } from './aiBlocks'
+import { QuizAiChoiceMenu } from './QuizAiChoiceMenu'
 
 const PHONE_QUERY = '(max-width: 1023px)'
 /** Released below this share of the screen → fold into the small bar. */
@@ -372,7 +374,13 @@ export function QuizAiAskPanel() {
         {ai.loadingThread ? <p className="py-6 text-center text-[13px] text-qf-muted">读取对话…</p> : null}
         <div className="flex flex-col gap-4 pt-1">
           {visibleMessages.map((message, index) => (message.role === 'user' ? (
-            <UserBubble key={message.id} message={message} />
+            <UserBubble
+              key={message.id}
+              message={message}
+              busy={ai.busy}
+              onEdit={ai.foreignThread ? undefined : (text) => ai.editAndResend(message.id, text)}
+              onWithdraw={() => ai.withdraw(message.id)}
+            />
           ) : (
             <AssistantBubble
               key={message.id}
@@ -396,6 +404,9 @@ export function QuizAiAskPanel() {
       </div>
 
       <footer className="shrink-0 border-t border-qf-border px-3 pt-2">
+        <div className="flex pb-2">
+          <QuizAiChoiceMenu disabled={ai.busy} />
+        </div>
         {ai.foreignThread ? null : (
           <div className="qf-no-scrollbar flex gap-1.5 overflow-x-auto pb-2">
             <Toggle on={ai.includeQuestion} disabled={!target} onClick={() => ai.setIncludeQuestion((v) => !v)} icon={null} title="题干、选项、答案、解析和你的作答">
@@ -616,7 +627,7 @@ export function QuizAiAskPanel() {
 
 /** One plain line of a markdown answer for the folded bar. */
 function plainPreview(text: string, end: 'head' | 'tail' = 'head') {
-  const plain = text.replace(/[*_`#>|]+/g, '').replace(/\s+/g, ' ').trim()
+  const plain = aiBlocksToPlainText(text).replace(/[【】]/g, ' ').replace(/[*_`#>|]+/g, '').replace(/\s+/g, ' ').trim()
   return end === 'tail' ? plain.slice(-80) : plain.slice(0, 80)
 }
 

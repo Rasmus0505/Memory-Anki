@@ -201,3 +201,19 @@
     opacity: 0.2;
   }
 }
+
+/* 结论：整块里最大最醒目的一句话 */
+.qf-ai-md.qf-ai-conclusion {
+  font-size: 16px;
+  line-height: 1.6;
+  font-weight: 600;
+  color: var(--color-qf-ink-strong);
+}
+
+/* 口诀：像一句题在书页边上的话 */
+.qf-ai-md.qf-ai-mnemonic {
+  font-size: 15px;
+  line-height: 1.7;
+  letter-spacing: 0.02em;
+  color: var(--color-qf-ink-strong);
+}
