@@ -356,6 +356,51 @@ def mark_palace_root_permanent(
     return save_palace_editor_state(session, palace, payload, uow=uow)
 
 
+def mark_palace_branches_permanent(
+    session: Session,
+    palace: Palace,
+    *,
+    uow: UnitOfWork | None = None,
+) -> dict[str, Any] | None:
+    """按主干分支切复习单元：根节点不再整体标记，每个一级分支各标一个永久标记。
+
+    每个分支单独评分、单独排复习——错在哪个分支就只复习哪个分支。已有的
+    整宫单元在调和时按重叠继承进度（已学阶段、到期日、FSRS 记忆状态），不会从头学。
+    已经是这个形状时不保存，返回 None。
+    """
+    state = get_palace_editor_state(palace)
+    doc = state.get("editor_doc")
+    root = doc.get("root") if isinstance(doc, dict) else None
+    children = root.get("children") if isinstance(root, dict) else None
+    if not isinstance(children, list) or not children:
+        raise ValueError("这座宫殿还没有内容，无法生成复习单元")
+    data = root.get("data") if isinstance(root.get("data"), dict) else {}
+    changed = bool(data.pop("permanentSplitMark", None)) | bool(data.pop("permanent_split_mark", None))
+    root["data"] = data
+    for child in children:
+        if not isinstance(child, dict):
+            continue
+        child_data = child.get("data") if isinstance(child.get("data"), dict) else {}
+        if child_data.get("permanentSplitMark") is not True:
+            child_data["permanentSplitMark"] = True
+            changed = True
+        child["data"] = child_data
+    if not changed:
+        return None
+    payload = {
+        "editor_doc": doc,
+        "editor_config": state.get("editor_config"),
+        "editor_local_config": state.get("editor_local_config"),
+        "lang": state.get("lang"),
+        "expected_editor_fingerprint": state.get(EDITOR_FINGERPRINT_KEY),
+        "editor_source": "palace_mark_branches",
+        "sync_reason": "mark_change",
+        "reconcile_units": True,
+        "response_mode": "ack",
+    }
+    return save_palace_editor_state(session, palace, payload, uow=uow)
+
+
 def sync_palace_editor_root(palace: Palace) -> None:
     payload = sync_editor_root_payload(
         palace.editor_doc, root_text=palace.title, root_kind="palace"
@@ -367,6 +412,7 @@ def sync_palace_editor_root(palace: Palace) -> None:
 __all__ = [
     "EditorStateConflictError",
     "get_palace_editor_state",
+    "mark_palace_branches_permanent",
     "mark_palace_root_permanent",
     "save_palace_editor_state",
     "sync_palace_editor_root",

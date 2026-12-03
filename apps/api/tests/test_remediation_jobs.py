@@ -27,7 +27,7 @@ def test_job_runs_in_background_and_reports_outcome(
     monkeypatch.setattr(remediation_jobs, "_enqueue", lambda ids: None)
     calls = []
 
-    def fake_generate(provider, *, prompt, ai_options=None, reasoning_effort=None, release_db=None):
+    def fake_generate(provider, *, prompt, ai_options=None, reasoning_effort=None, release_db=None, **_):
         calls.append(prompt)
         if release_db:
             release_db()

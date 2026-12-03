@@ -80,6 +80,12 @@ def _run_one(job_id: str, session_factory=_session_factory) -> None:
         job.attempts += 1
         session.commit()
         prompt, effort = job.prompt, job.effort
+        try:
+            route = json.loads(job.ai_options_json or "{}").get("route")
+        except (ValueError, AttributeError):
+            route = None
+        scene = "preview" if int(job.level or 0) == 0 else "remediation"
+        label = job.title or ""
 
         def release() -> None:
             # AI 调用可能要一两分钟：先把数据库连接还回去，别占着写锁。
@@ -90,7 +96,10 @@ def _run_one(job_id: str, session_factory=_session_factory) -> None:
                 SettingsAiRuntimeProvider(session),
                 prompt=prompt,
                 reasoning_effort=effort,
+                route=route,
                 release_db=release,
+                scene=scene,
+                label=label,
             )
             outcome: dict[str, Any] = {"status": "succeeded", "raw_text": text, "error": None}
         except Exception as exc:  # noqa: BLE001 失败原因写进任务，前端可见、可重试
@@ -159,7 +168,11 @@ def create_jobs(
     round_id: str,
     jobs: list[dict[str, Any]],
     effort: str | None,
+    route: dict[str, Any] | None = None,
 ) -> list[dict[str, Any]]:
+    from memory_anki.modules.quiz.api import clean_route
+
+    ai_options_json = json.dumps({"route": clean_route(route)} if clean_route(route) else {})
     if not jobs or len(jobs) > MAX_JOBS_PER_REQUEST:
         raise ValueError(f"一次最多 {MAX_JOBS_PER_REQUEST} 个出题任务")
     created: list[RemediationJob] = []
@@ -181,7 +194,8 @@ def create_jobs(
                 [int(q) for q in raw.get("source_question_ids") or []]
             ),
             prompt=prompt,
-            effort=effort if effort in ("low", "medium", "high") else None,
+            ai_options_json=ai_options_json,
+            effort=effort if effort in ("off", "low", "medium", "high") else None,
             created_at=_now(),
         )
         session.add(job)

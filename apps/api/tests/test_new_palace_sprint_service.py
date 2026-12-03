@@ -325,3 +325,50 @@ def test_today_passes_timezone_name_to_local_day(monkeypatch):
     monkeypatch.setattr(service, "local_day", fake_local_day)
     assert service._resolve_today(None, "UTC") == date(2026, 11, 30)
     assert received == ["UTC"]
+
+
+def test_daily_rebalance_runs_once_per_study_day_and_clears_backlog(db_session):
+    """落后时每天第一次用到计划就自动重排一次：昨天没做完的不再堆成积压。"""
+    behind = _palace(db_session, attempts=(0, 0))
+    later = _palace(db_session, attempts=(0,))
+    _save(db_session, [
+        {"date": "2026-12-01", "palace_ids": [behind.id]},
+        {"date": "2026-12-04", "palace_ids": [later.id]},
+    ], target="2026-12-05")
+    assert service.read_active_sprint_launch_palace_ids(db_session, on_date="2026-12-03") == [behind.id]
+
+    assert service.ensure_daily_sprint_rebalance(db_session, on_date="2026-12-03") is True
+    assert service.ensure_daily_sprint_rebalance(db_session, on_date="2026-12-03") is False
+    saved = service._read_saved_plan(db_session)
+    assert saved["rebalanced_on"] == "2026-12-03"
+    assert all(day["date"] >= "2026-12-03" for day in saved["days"])
+    payload = service.get_or_create_sprint_plan(db_session, on_date="2026-12-03")
+    assert payload["backlog_palace_ids"] == []
+
+
+def test_daily_rebalance_skips_after_target(db_session):
+    _palace(db_session)
+    _save(db_session, [{"date": "2026-12-10", "palace_ids": []}])
+    assert service.ensure_daily_sprint_rebalance(db_session, on_date="2026-12-11") is False
+
+
+def test_pace_counts_remaining_and_flags_behind(db_session):
+    done = _palace(db_session, attempts=(1, 1))
+    todo = _palace(db_session, attempts=(0, 0, 0, 0))
+    _save(db_session, [{"date": "2026-12-09", "palace_ids": [done.id, todo.id]}], target="2026-12-10")
+    pace = service.read_sprint_pace(db_session, on_date="2026-12-09")
+    assert pace["total_questions"] == 6
+    assert pace["learned_questions"] == 2
+    assert pace["remaining_questions"] == 4
+    assert pace["days_left"] == 2
+    assert pace["need_per_day"] == 2
+    assert pace["on_track"] is False  # 还没有实际速度，不能说「能按时学完」
+
+
+def test_new_learning_stops_after_target_date(db_session):
+    """过了截止日只复习：没学完的新宫殿不再塞进刷题流，进度提示说明新学已结束。"""
+    palace = _palace(db_session)
+    _save(db_session, [{"date": "2026-12-10", "palace_ids": [palace.id]}])
+    assert service.read_active_sprint_launch_palace_ids(db_session, on_date="2026-12-10") == [palace.id]
+    assert service.read_active_sprint_launch_palace_ids(db_session, on_date="2026-12-11") == []
+    assert service.read_sprint_pace(db_session, on_date="2026-12-11")["ended"] is True

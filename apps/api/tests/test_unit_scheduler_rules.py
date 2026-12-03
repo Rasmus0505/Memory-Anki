@@ -529,10 +529,16 @@ def test_sprint_spreads_the_pulled_cohort():
     assert len(days) >= 4, "pulled reviews collapsed onto too few days"
 
 
-def test_sprint_books_normally_when_no_room_is_left():
-    """Reviewed two days before the exam: there is nothing left to pull into."""
+def test_sprint_uses_the_last_free_day_before_the_exam():
+    """Reviewed two days before the exam: the exam eve is still free, so book it."""
     horizon = _horizon(date(2026, 12, 18))
-    assert horizon.schedule(30, today=date(2026, 12, 18), seed="unit-1") == date(2027, 1, 17)
+    assert horizon.schedule(30, today=date(2026, 12, 18), seed="unit-1") == date(2026, 12, 19)
+
+
+def test_sprint_books_normally_when_no_room_is_left():
+    """Reviewed on the exam eve: there is nothing left to pull into."""
+    horizon = _horizon(date(2026, 12, 19))
+    assert horizon.schedule(30, today=date(2026, 12, 19), seed="unit-1") == date(2027, 1, 18)
 
 
 def test_pass_under_sprint_books_before_the_exam():

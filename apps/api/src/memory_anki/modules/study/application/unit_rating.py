@@ -47,6 +47,8 @@ def exam_horizon(session: Session, now: datetime):
         exam_date=settings.get("exam_date"),
         sprint_mode=bool(settings.get("sprint_mode")),
         today=DEFAULT_CALENDAR.study_day_of(now),
+        review_end=settings.get("review_end_date"),
+        intensive_from=settings.get("intensive_from"),
     )
 
 

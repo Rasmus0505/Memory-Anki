@@ -94,3 +94,69 @@ def test_quiz_settings_survive_new_rounds_and_new_databases(make_client, session
     fresh = client.get("/api/v1/quiz-flow/session").json()
     assert fresh["settings"]["quiz"]["quiz_scope"] == "single_palace_random"
     assert fresh["settings"]["flow"]["wrong_first"] is True
+
+
+def test_sprint_palaces_stay_pinned_to_the_round(make_client, session_factory, monkeypatch) -> None:
+    """冲刺清单临时并进来的宫殿，清单之后变了也不能从本轮范围里掉出去。"""
+    import json
+
+    from memory_anki.infrastructure.db._tables.study import StudyRound
+    from memory_anki.modules.study.application import quiz_flow_service as svc
+
+    client = make_client(study_router)
+    rid = client.get("/api/v1/quiz-flow/session").json()["round"]["round_id"]
+
+    monkeypatch.setattr(svc, "_sprint_ids", lambda *_args, **_kwargs: [161])
+    client.get("/api/v1/quiz-flow/session")
+    monkeypatch.setattr(svc, "_sprint_ids", lambda *_args, **_kwargs: [])
+    client.get("/api/v1/quiz-flow/session")
+
+    session = session_factory()
+    try:
+        scope = json.loads(session.get(StudyRound, rid).scope_json)
+    finally:
+        session.close()
+    assert 161 in scope["palace_ids"]
+
+
+def test_new_round_with_stale_expected_round_is_a_noop(make_client) -> None:
+    """每天自动换轮带上旧轮编号：两台设备同时打开只会换一次。"""
+    client = make_client(study_router)
+    first = client.get("/api/v1/quiz-flow/session").json()["round"]["round_id"]
+    second = client.post("/api/v1/quiz-flow/rounds", json={"expected_round_id": first}).json()
+    assert second["round"]["round_id"] != first
+    again = client.post("/api/v1/quiz-flow/rounds", json={"expected_round_id": first}).json()
+    assert again["round"]["round_id"] == second["round"]["round_id"]
+    assert "today" in again
+
+
+def test_deleted_palace_leaves_the_running_round(make_client, session_factory, monkeypatch) -> None:
+    """轮次开好后才删（或归档）的宫殿，要立刻从刷题流的章节地图里消失。"""
+    from memory_anki.core.time import utc_now_naive
+    from memory_anki.infrastructure.db._tables.palaces import Palace
+    from memory_anki.modules.study.application import quiz_flow_service as svc
+
+    session = session_factory()
+    try:
+        palace = Palace(title="English Reading", description="", editor_doc=None)
+        session.add(palace)
+        session.commit()
+        pid = palace.id
+    finally:
+        session.close()
+
+    client = make_client(study_router)
+    monkeypatch.setattr(svc, "_sprint_ids", lambda *_args, **_kwargs: [pid])
+
+    def palace_ids() -> set[int]:
+        tree = client.get("/api/v1/quiz-flow/session").json()["map"]
+        return {p["palace_id"] for s in tree["subjects"] for c in s["chapters"] for p in c["palaces"]}
+
+    assert pid in palace_ids()
+    session = session_factory()
+    try:
+        session.get(Palace, pid).deleted_at = utc_now_naive()
+        session.commit()
+    finally:
+        session.close()
+    assert pid not in palace_ids()

@@ -80,7 +80,9 @@ class _Pool:
 
 
 @pytest.mark.parametrize("seed", range(4))
-def test_rescope_matches_old_merge(seed: int) -> None:
+def test_rescope_matches_old_merge(seed: int, monkeypatch: pytest.MonkeyPatch) -> None:
+    # 旧合并规则只在「出题规则变了」时还适用；规则没变的稳定分支另有测试。
+    monkeypatch.setattr('memory_anki.modules.study_engine.quiz_progress._same_rules', lambda *a: False)
     rng = random.Random(100 + seed)
     for _ in range(400):
         palaces = rng.sample(range(1, 20), rng.randrange(1, 5))
@@ -157,3 +159,30 @@ def test_rescope_matches_old_merge(seed: int) -> None:
         assert {str(k): v for k, v in new.states.items()} == old["states"]
         assert list(new.parked.question_ids) == old["parked"]["question_ids"]
         assert list(new.parked.completed_ids) == old["parked"]["completed_ids"]
+
+
+def test_rescope_keeps_order_and_place_when_pool_shrinks() -> None:
+    settings = PoolSettings(quiz_scope="cross_palace_random", seed=1)
+    first = rescope(QuizProgress.normalized(), _Pool([1, 2, 3, 4, 5], [7, 8]), settings)
+    answered = QuizProgress.normalized(
+        scope_signature=first.scope_signature,
+        quiz_scope=first.quiz_scope,
+        seed=first.seed,
+        question_ids=list(first.question_ids),
+        current_index=0,
+        completed_ids=[1],
+        states={1: {"resolved": True, "correct": True}},
+    )
+    # 第 1 题所在宫殿被移出池子、第 3 题也没了：当前位置不乱跳，剩下的题顺序不变。
+    after = rescope(answered, _Pool([2, 3, 4, 5], [8]), settings)
+    assert list(after.question_ids) == [2, 3, 4, 5]
+    shrunk = rescope(answered, _Pool([1, 2, 4, 5], [7, 8]), settings)
+    assert list(shrunk.question_ids) == [1, 2, 4, 5]
+    assert shrunk.question_ids[shrunk.current_index] == 1
+
+
+def test_rescope_appends_new_questions_without_reshuffling_open_ones() -> None:
+    settings = PoolSettings(quiz_scope="cross_palace_random", seed=1)
+    first = rescope(QuizProgress.normalized(), _Pool([5, 3, 9, 1, 7], [7, 8]), settings)
+    grown = rescope(first, _Pool([5, 3, 11, 9, 1, 12, 7], [7, 8, 9]), settings)
+    assert list(grown.question_ids) == [5, 3, 9, 1, 7, 11, 12]

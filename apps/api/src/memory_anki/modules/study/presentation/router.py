@@ -99,6 +99,7 @@ def api_quiz_flow_new_round(
         workspace=workspace,
         now=_now(),
         carry_remediation=carry if isinstance(carry, dict) else None,
+        expected_round_id=str(data["expected_round_id"]) if data.get("expected_round_id") else None,
     )
 
 
@@ -132,6 +133,7 @@ def api_remediation_create_jobs(
             round_id=round_id,
             jobs=[j for j in jobs if isinstance(j, dict)] if isinstance(jobs, list) else [],
             effort=data.get("effort"),
+            route=(data.get("ai_options") or {}).get("route") if isinstance(data.get("ai_options"), dict) else None,
         )
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc

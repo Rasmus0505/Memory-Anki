@@ -110,6 +110,19 @@ def scope_signature(palace_ids: Sequence[int], settings: PoolSettings) -> str:
     )
 
 
+def _same_rules(previous: QuizProgress, signature: str, quiz_scope: str, seed: int) -> bool:
+    """出题规则（题型、顺序、种子）没变，只是宫殿集合不同。"""
+    if previous.quiz_scope != quiz_scope or previous.seed != seed:
+        return False
+    try:
+        old, new = json.loads(previous.scope_signature), json.loads(signature)
+    except ValueError:
+        return False
+    old.pop("palace_ids", None)
+    new.pop("palace_ids", None)
+    return old == new
+
+
 def rescope(previous: QuizProgress, pool: QuizPool, settings: PoolSettings) -> QuizProgress:
     """把新算出的做题池合进已有进度。"""
     signature = scope_signature(pool.ordered_palace_ids, settings)
@@ -132,12 +145,23 @@ def rescope(previous: QuizProgress, pool: QuizPool, settings: PoolSettings) -> Q
     ordered_set = set(ordered)
     in_scope_completed = [q for q in all_completed if q in ordered_set]
     done = set(in_scope_completed)
-    merged = in_scope_completed + [q for q in ordered if q not in done]
+    if previous.question_ids and _same_rules(previous, signature, quiz_scope, seed):
+        # 只是题池里的题变了（刚答完的单元写进排期、冲刺清单变了）：用户眼前的顺序和位置不动，
+        # 留下的题原位不动，新来的接在后面；否则刚答的题会凭空消失、当前题莫名换成别的。
+        kept = [q for q in previous.question_ids if q in ordered_set]
+        kept_set = set(kept)
+        merged = kept + [q for q in ordered if q not in kept_set]
+        here = previous.question_ids[previous.current_index] if previous.question_ids else None
+        current = merged.index(here) if here in kept_set else next(
+            (i for i, q in enumerate(merged) if q not in done), 0
+        )
+    else:
+        merged = in_scope_completed + [q for q in ordered if q not in done]
+        current = next((i for i, q in enumerate(merged) if q not in done), 0)
     progressed = set(all_completed) | set(all_states)
     known = unique_positive([*previous.parked.question_ids, *previous.question_ids])
     parked_ids = [q for q in known if q not in ordered_set and q in progressed]
     parked_set = set(parked_ids)
-    current = next((i for i, q in enumerate(merged) if q not in done), 0)
     return QuizProgress.normalized(
         scope_signature=signature,
         quiz_scope=quiz_scope,

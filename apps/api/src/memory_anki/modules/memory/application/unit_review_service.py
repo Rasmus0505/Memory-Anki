@@ -623,6 +623,19 @@ def _schedule_lock_from_due(
 _SPRINT_HORIZON_KEY = "memory_anki_sprint_horizon"
 
 
+def _effective_exam_date(settings: dict[str, Any]) -> Any:
+    """复习收尾日早于考前一天时，旧评分路径也按它收尾（与刷题流的新核心一致）。"""
+    from datetime import timedelta
+
+    from memory_anki.core.exam_horizon import coerce_exam_date
+
+    exam = coerce_exam_date(settings.get("exam_date"))
+    end = coerce_exam_date(settings.get("review_end_date"))
+    if exam is not None and end is not None and end + timedelta(days=1) < exam:
+        return (end + timedelta(days=1)).isoformat()
+    return settings.get("exam_date")
+
+
 def _sprint_horizon(session: Session, today: date | None = None) -> SprintHorizon | None:
     """Exam-horizon interval cap for this request, resolved once per session.
 
@@ -634,7 +647,7 @@ def _sprint_horizon(session: Session, today: date | None = None) -> SprintHorizo
     row = session.query(Config).filter(Config.key == EXAM_SETTINGS_KEY).one_or_none()
     settings = read_exam_settings(row.value if row is not None else None)
     horizon = resolve_sprint_horizon(
-        exam_date=settings.get("exam_date"),
+        exam_date=_effective_exam_date(settings),
         sprint_mode=bool(settings.get("sprint_mode")),
         today=today or local_day(),
     )

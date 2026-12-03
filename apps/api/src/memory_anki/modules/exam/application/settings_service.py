@@ -48,6 +48,9 @@ def get_exam_settings(session: Session) -> dict[str, Any]:
         # Sprint mode caps every interval at ~20% of the remaining horizon so a
         # unit is not booked past the exam and never seen again. Off by default.
         "sprint_mode": bool(payload.get("sprint_mode", False)),
+        # 复习收尾日（早于考前一天时以它为准）与纯复习加密期的开始日。
+        "review_end_date": payload.get("review_end_date") or None,
+        "intensive_from": payload.get("intensive_from") or None,
     }
 
 
@@ -59,6 +62,10 @@ def save_exam_settings(session: Session, data: dict[str, Any]) -> dict[str, Any]
         current["exam_date"] = _parse_date(data.get("exam_date"))
     if "sprint_mode" in data:
         current["sprint_mode"] = bool(data.get("sprint_mode"))
+    if "review_end_date" in data:
+        current["review_end_date"] = _parse_date(data.get("review_end_date"))
+    if "intensive_from" in data:
+        current["intensive_from"] = _parse_date(data.get("intensive_from"))
     if "subject_ids" in data:
         ids = {int(v) for v in data.get("subject_ids") or [] if str(v).isdigit()}
         known = {sid for (sid,) in session.query(Subject.id).filter(Subject.id.in_(ids))} if ids else set()

@@ -92,7 +92,10 @@ class SprintHorizon:
         due = today + timedelta(days=max(1, int(nominal_interval_days)))
         if due <= self.last_due:
             return due
-        offset = _spread_offset(seed, END_SPREAD_DAYS) if seed else 0
+        # Spread only across the days that are actually left before the exam
+        # eve, so a pull-back never lands on today and gets abandoned.
+        span = min(END_SPREAD_DAYS, (self.last_due - today).days - 1)
+        offset = _spread_offset(seed, span) if seed and span > 0 else 0
         pulled = self.last_due - timedelta(days=offset)
         if pulled <= today:
             # Nothing fits before the exam; the normal interval books after it.

@@ -244,7 +244,17 @@ def _payload(
         "settings": {"quiz": encode_settings(c.settings), "flow": flow},
         "map": tree,
         "questions": _questions_window(session, c.progress) if with_questions else [],
+        "today": DEFAULT_CALENDAR.study_day_of(as_utc(utc_now_naive())).isoformat(),
+        "sprint": _sprint_pace(session, row),
     }
+
+
+def _sprint_pace(session: Session, row: StudyRound) -> dict[str, Any] | None:
+    if row.workspace != "primary":
+        return None
+    from memory_anki.modules.practice.api import read_sprint_pace
+
+    return read_sprint_pace(session, on_date=DEFAULT_CALENDAR.study_day_of(as_utc(utc_now_naive())).isoformat())
 
 
 def start_round(session: Session, *, workspace: str, now: datetime, settle: bool) -> StudyRound:
@@ -306,12 +316,61 @@ def _new_round_settings(session: Session, carry: dict[str, Any]) -> dict[str, An
     }
 
 
+def _prepare_sprint(session: Session, row: StudyRound, now: datetime) -> None:
+    """冲刺计划 → 本轮：每天自动重排一次；今天要学的新宫殿固定进本轮，并保证它们有复习单元。
+
+    - 固定进本轮：否则冲刺清单一变（学完、重排、跨天）宫殿会从章节地图里整个消失。
+    - 复习单元按主干分支切，一并放进本轮范围：刷题对错按软件原有规则给每个分支评分、写进 FSRS。
+    - 前几天做过题却没进 FSRS 的分支补评一次；收尾日之后才到期的复习拉回考前。
+    """
+    if row.workspace != "primary":
+        return
+    from memory_anki.modules.practice.api import ensure_daily_sprint_rebalance
+
+    from . import sprint_units
+
+    sprint_units.split_whole_palace_units_once(session)
+    today = DEFAULT_CALENDAR.study_day_of(now).isoformat()
+    if ensure_daily_sprint_rebalance(session, on_date=today):
+        session.commit()
+    scope = round_scope(row)
+    palaces = [int(p) for p in scope.get("palace_ids") or []]
+    units = [str(u) for u in scope.get("review_unit_ids") or []]
+    changed = False
+    for pid in _sprint_ids(session, row, now):
+        if pid not in palaces:
+            palaces.append(pid)
+            changed = True
+        for unit_id in sprint_units.ensure_units(session, pid):
+            if unit_id not in units:
+                units.append(unit_id)
+                changed = True
+    if changed:
+        row = session.get(StudyRound, row.round_id) or row
+        row.scope_json = json.dumps(
+            {**round_scope(row), "palace_ids": palaces, "review_unit_ids": units}, ensure_ascii=False
+        )
+        session.commit()
+    sprint_units.backfill_answered(
+        session,
+        round_id=row.round_id,
+        palace_ids=sprint_units.answered_sprint_palaces(session),
+        strict=bool(flow_settings(session, row).get("strict")),
+        now=now,
+    )
+    sprint_units.pull_in_after_review_end(session, now)
+
+
 def read_session(session: Session, *, workspace: str, now: datetime) -> dict[str, Any]:
+    from memory_anki.modules.practice.api import sprint_items_memo
+
     row = active_round(session, workspace)
     if row is None:
         row = start_round(session, workspace=workspace, now=now, settle=False)
         session.commit()
-    return _payload(session, row, compute(session, row, now), with_questions=True)
+    with sprint_items_memo(session):
+        _prepare_sprint(session, row, now)
+        return _payload(session, row, compute(session, row, now), with_questions=True)
 
 
 def settle_and_restart(
@@ -320,11 +379,18 @@ def settle_and_restart(
     workspace: str,
     now: datetime,
     carry_remediation: dict[str, Any] | None = None,
+    expected_round_id: str | None = None,
 ) -> dict[str, Any]:
     """结算本轮（存入历史）并按当下到期开新一轮。
 
     没补完的错题（连同已出的补漏题和作答）在同一个事务里带进新一轮，不会因为结算而丢失。
+    ``expected_round_id``：只在当前这一轮还是它时才换（每天自动换轮用，两台设备同时打开
+    也只会换一次，不会把刚开的新一轮又结算掉）。
     """
+    if expected_round_id:
+        active = active_round(session, workspace)
+        if active is not None and active.round_id != expected_round_id:
+            return read_session(session, workspace=workspace, now=now)
     new_row = start_round(session, workspace=workspace, now=now, settle=True)
     if isinstance(carry_remediation, dict) and carry_remediation.get("schema") == 2:
         new_row.remediation_json = json.dumps(

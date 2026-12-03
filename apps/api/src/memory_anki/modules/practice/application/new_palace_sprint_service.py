@@ -3,10 +3,12 @@
 from __future__ import annotations
 
 import json
+from collections.abc import Iterator
+from contextlib import contextmanager
 from datetime import date
 from typing import Any
 
-from sqlalchemy import case, func, select
+from sqlalchemy import case, exists, func, select, text
 from sqlalchemy.dialects.sqlite import insert
 from sqlalchemy.orm import Session, aliased
 
@@ -16,8 +18,10 @@ from memory_anki.infrastructure.db._tables.misc import Config
 from memory_anki.infrastructure.db._tables.palaces import (
     Palace,
     PalaceQuizQuestion,
+    QuizAttemptEvent,
     palace_subject_table,
 )
+from memory_anki.infrastructure.db._tables.study import QuestionAttempt
 from memory_anki.infrastructure.db._tables.unit_reviews import ReviewUnitState
 from memory_anki.modules.practice.domain.new_palace_sprint import (
     DEFAULT_SPRINT_TARGET_DATE,
@@ -63,7 +67,36 @@ def _chapter_order_paths(session: Session) -> dict[int, tuple[int, ...]]:
     return paths
 
 
+_ITEMS_MEMO = "sprint_palace_items_memo"
+
+
+@contextmanager
+def sprint_items_memo(session: Session) -> Iterator[None]:
+    """一次请求里只统计一遍各宫殿的题量/已做数（打开刷题流原来要算 3 遍）。
+
+    只用在「这段时间里不会新增作答」的读请求里；出了这个范围就恢复每次现算。
+    """
+    if _ITEMS_MEMO in session.info:
+        yield
+        return
+    session.info[_ITEMS_MEMO] = {}
+    try:
+        yield
+    finally:
+        session.info.pop(_ITEMS_MEMO, None)
+
+
 def _load_palace_items(session: Session) -> dict[int, SprintPalaceItem]:
+    memo = session.info.get(_ITEMS_MEMO)
+    if memo is not None and "items" in memo:
+        return memo["items"]
+    items = _count_palace_items(session)
+    if memo is not None:
+        memo["items"] = items
+    return items
+
+
+def _count_palace_items(session: Session) -> dict[int, SprintPalaceItem]:
     chapter_paths = _chapter_order_paths(session)
     # Match the overlay's default exclusion of external AI remediation questions.
     # Invalid/non-object metadata stays eligible, just as the overlay classifier does.
@@ -72,13 +105,20 @@ def _load_palace_items(session: Session) -> dict[int, SprintPalaceItem]:
         else_="{}",
     )
     source_kind = func.coalesce(func.json_extract(safe_meta, "$.source_kind"), "")
+    # 「做过」：题库计数、刷题流做题记录、宫殿刷题记录，任一有就算——刷题流的作答
+    # 不一定回写题库的 attempt_count，只看它会把做过的题当成没做。
+    answered = (
+        (PalaceQuizQuestion.attempt_count > 0)
+        | exists().where(QuestionAttempt.question_id == PalaceQuizQuestion.id)
+        | exists().where(QuizAttemptEvent.question_id == PalaceQuizQuestion.id)
+    )
     whitespace = " \t\n\r\v\f\x1c\x1d\x1e\x1f\x85\xa0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200a\u2028\u2029\u202f\u205f\u3000"
     # Aggregate questions before joining subjects: a palace may have several tags.
     question_counts = (
         select(
             PalaceQuizQuestion.palace_id,
             func.count(PalaceQuizQuestion.id).label("question_count"),
-            func.sum(case((PalaceQuizQuestion.attempt_count > 0, 1), else_=0)).label(
+            func.sum(case((answered, 1), else_=0)).label(
                 "attempted_count"
             ),
         )
@@ -319,6 +359,132 @@ def rebalance_sprint_plan(
     )
 
 
+def ensure_daily_sprint_rebalance(session: Session, *, on_date: str) -> bool:
+    """每个学习日第一次用到冲刺计划时自动「重排剩余」一次。
+
+    已学完的宫殿留在原日期；没学完的和之后新加的新宫殿，从今天起平均摊到截止日。
+    这样落后时不会把前几天没做完的全部堆进今天，也不需要手动点重排。
+    只 flush，不 commit：调用方掌握事务。
+    """
+    saved = _read_saved_plan(session)
+    if saved is None or not isinstance(saved.get("days"), list):
+        return False
+    today = date.fromisoformat(on_date)
+    target = _resolve_target_date(saved.get("target_date"))
+    if saved.get("rebalanced_on") == on_date or today > target:
+        return False
+    new_days = rebalance_days(
+        list(saved["days"]),
+        palaces_by_id=_load_palace_items(session),
+        today=today,
+        target_date=target,
+    )
+    _write_saved_plan(session, {**saved, "days": new_days, "rebalanced_on": on_date})
+    return True
+
+
+def read_sprint_learned_palace_ids(session: Session) -> list[int]:
+    """冲刺计划里已经学完（每道题都做过）的新宫殿。"""
+    saved = _read_saved_plan(session)
+    if saved is None or not isinstance(saved.get("days"), list):
+        return []
+    items = _load_palace_items(session)
+    result: list[int] = []
+    for entry in saved["days"]:
+        for raw in entry.get("palace_ids") or []:
+            item = items.get(int(raw))
+            if item is not None and item.completed and item.palace_id not in result:
+                result.append(item.palace_id)
+    return result
+
+
+def read_sprint_pace(session: Session, *, on_date: str) -> dict[str, Any] | None:
+    """「按现在的速度，能不能在截止日前学完」：剩余题量、每天需要、近几天实际速度、预计完成日。"""
+    saved = _read_saved_plan(session)
+    if saved is None or not isinstance(saved.get("days"), list):
+        return None
+    from memory_anki.modules.study_engine.calendar import DEFAULT_CALENDAR
+
+    today = date.fromisoformat(on_date)
+    target = _resolve_target_date(saved.get("target_date"))
+    items = _load_palace_items(session)
+    planned = {
+        int(pid)
+        for entry in saved["days"]
+        for pid in entry.get("palace_ids") or []
+        if int(pid) in items and items[int(pid)].question_count > 0
+    }
+    total = sum(items[pid].question_count for pid in planned)
+    learned = sum(min(items[pid].attempted_count, items[pid].question_count) for pid in planned)
+    remaining = max(0, total - learned)
+    days_left = max(0, (target - today).days + 1)
+    need_per_day = -(-remaining // days_left) if days_left else remaining
+
+    # 近几天的速度：截止今天之前最多 3 个学习日里「第一次做」的计划内题目数。
+    created = str(saved.get("created_at") or "")[:10]
+    try:
+        started = date.fromisoformat(created)
+    except ValueError:
+        started = today
+    window = max(0, min(3, (today - started).days))
+    recent = 0
+    if planned and window:
+        start_at = DEFAULT_CALENDAR.day_start(date.fromordinal(today.toordinal() - window))
+        end_at = DEFAULT_CALENDAR.day_start(today)
+        ids = ",".join(str(pid) for pid in sorted(planned))
+        recent = int(
+            session.execute(
+                text(
+                    f"""
+                    SELECT COUNT(*) FROM (
+                      SELECT q.id, MIN(t.at) AS first_at FROM palace_quiz_questions q
+                      JOIN (
+                        SELECT question_id, answered_at AS at FROM question_attempt
+                        UNION ALL
+                        SELECT question_id, created_at AS at FROM quiz_attempt_events
+                      ) t ON t.question_id = q.id
+                      WHERE q.deleted_at IS NULL AND q.palace_id IN ({ids})
+                      GROUP BY q.id
+                    ) f WHERE f.first_at >= :start AND f.first_at < :end
+                    """
+                ),
+                {
+                    "start": _utc_text(start_at),
+                    "end": _utc_text(end_at),
+                },
+            ).scalar()
+            or 0
+        )
+    pace_per_day = recent / window if window else 0.0
+    projected: str | None = None
+    if remaining == 0:
+        projected = today.isoformat()
+    elif pace_per_day > 0:
+        days_needed = -(-remaining // max(1, int(pace_per_day)))
+        projected = date.fromordinal(today.toordinal() + days_needed - 1).isoformat()
+    return {
+        "target_date": target.isoformat(),
+        "days_left": days_left,
+        "total_questions": total,
+        "learned_questions": learned,
+        "remaining_questions": remaining,
+        "need_per_day": need_per_day,
+        "recent_per_day": round(pace_per_day),
+        "recent_window_days": window,
+        "projected_finish": projected,
+        "on_track": remaining == 0 or (projected is not None and projected <= target.isoformat()),
+        # 过了截止日：新学结束，只复习（没学完的不再塞进来）
+        "ended": today > target,
+    }
+
+
+def _utc_text(value: Any) -> str:
+    """与 SQLAlchemy 写入的 naive UTC 时间同格式，便于文本比较。"""
+    from datetime import UTC
+
+    return value.astimezone(UTC).replace(tzinfo=None).strftime("%Y-%m-%d %H:%M:%S.%f")
+
+
 def read_active_sprint_launch_palace_ids(
     session: Session,
     *,
@@ -331,6 +497,9 @@ def read_active_sprint_launch_palace_ids(
         return []
     today = _resolve_today(on_date, tz_name)
     target = _resolve_target_date(saved.get("target_date"))
+    if today > target:
+        # 新学到截止日为止：之后只复习，没学完的新宫殿不再塞进来。
+        return []
     palaces_by_id = _load_palace_items(session)
     payload = build_sprint_plan_payload(
         plan_days=saved["days"],
@@ -346,5 +515,8 @@ __all__ = [
     "SPRINT_PLAN_CONFIG_KEY",
     "get_or_create_sprint_plan",
     "read_active_sprint_launch_palace_ids",
+    "ensure_daily_sprint_rebalance",
+    "read_sprint_learned_palace_ids",
+    "read_sprint_pace",
     "rebalance_sprint_plan",
 ]

@@ -1,6 +1,10 @@
 """Public palace context facade for cross-context composition."""
 
 from .application.chapter_binding_commands import update_palace_chapter_binding
+from .application.editor_state_service import (
+    mark_palace_branches_permanent,
+    mark_palace_root_permanent,
+)
 from .application.export_documents import read_export_documents
 from .application.import_export_service import (
     export_json,
@@ -33,6 +37,8 @@ from .application.tree_structure import (
 )
 
 __all__ = [
+    "mark_palace_branches_permanent",
+    "mark_palace_root_permanent",
     "read_export_documents",
     "read_learning_progress_catalog",
     "ancestor_path",

@@ -617,6 +617,7 @@ def api_generate_remediation(data: dict = Body(...), s: Session = Depends(sessio
         text = generate_remediation(
             SettingsAiRuntimeProvider(s), prompt=str(data.get("prompt") or ""),
             reasoning_effort=data.get("reasoning_effort"),
+            route=(data.get("ai_options") or {}).get("route") if isinstance(data.get("ai_options"), dict) else None,
             release_db=_release_db,
         )
         return {"text": text}

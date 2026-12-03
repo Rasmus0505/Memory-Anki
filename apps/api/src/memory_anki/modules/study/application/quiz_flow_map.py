@@ -30,7 +30,6 @@ def build_map(
     remediated_unit_ids: set[str],
     synced_ratings: Mapping[str, int],
 ) -> dict[str, Any]:
-    in_pool = set(pool_question_ids)
     pool_refs = [inputs.question_refs[q] for q in pool_question_ids if q in inputs.question_refs]
     per_unit = unit_question_ids(inputs.units, pool_refs, inputs.roots)
     results = _results(states)
@@ -101,7 +100,8 @@ def build_map(
                 "question_ids": qids,
                 "answered": sum(1 for q in qids if q in results),
                 "wrong": sum(1 for q in qids if results.get(q) is False),
-                "units": unit_rows.get(palace_id, []),
+                # 单元只在 map.units 里发一份；这里只给 id，前端按 id 挂回去（原来整份发两遍，占了一半体积）。
+                "unit_ids": [u["unit_id"] for u in unit_rows.get(palace_id, [])],
                 "sprint": palace_id in inputs.request.whole_palace_ids,
                 "skipped": palace_id in inputs.request.skipped_palace_ids,
             }
@@ -112,7 +112,6 @@ def build_map(
             subject.pop("chapters").values(), key=lambda c: (c["order"], str(c["name"]))
         )
         tree.append({**subject, "chapters": chapters})
-    _ = in_pool
     question_nodes = {str(ref.id): sorted(ref.own_nodes) for ref in pool_refs if ref.own_nodes}
     return {
         "subjects": tree,

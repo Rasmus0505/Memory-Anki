@@ -7,13 +7,16 @@
 from __future__ import annotations
 
 import json
+from collections import OrderedDict
 from dataclasses import dataclass, field
+from types import MappingProxyType
 from typing import Any
 
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
 from memory_anki.modules.content.public.queries import build_tree_from_editor_doc
+from memory_anki.modules.mindmap_document.document import plain_editor_text
 from memory_anki.modules.study_engine.quiz_pool import (
     KINDS,
     PalaceTree,
@@ -116,15 +119,33 @@ def load_trees(
     trees: dict[int, PalaceTree] = {}
     texts: dict[int, dict[str, str]] = {}
     for pid, doc in rows:
-        root, nodes = build_tree_from_editor_doc(doc)
-        parents = {
-            str(uid): str(node.get("parent_uid") or "")
-            for uid, node in nodes.items()
-            if node.get("parent_uid")
-        }
-        trees[int(pid)] = PalaceTree(root_uid=str(root or ""), parents=parents)
-        texts[int(pid)] = {str(uid): str(node.get("text") or "") for uid, node in nodes.items()}
+        trees[int(pid)], texts[int(pid)] = _parsed_tree(int(pid), doc)
     return trees, texts
+
+
+# 解析导图树是打开刷题流最贵的一步（每座宫殿上百个节点）。导图内容没变就直接复用上次的结果：
+# 以导图原文本身做键，任何编辑（不管走哪条接口）都会让原文变，所以不会读到旧树。
+_TREE_CACHE: OrderedDict[int, tuple[Any, PalaceTree, dict[str, str]]] = OrderedDict()
+_TREE_CACHE_LIMIT = 1024
+
+
+def _parsed_tree(pid: int, doc: Any) -> tuple[PalaceTree, dict[str, str]]:
+    cached = _TREE_CACHE.get(pid)
+    if cached is not None and cached[0] == doc:
+        _TREE_CACHE.move_to_end(pid)
+        return cached[1], cached[2]
+    root, nodes = build_tree_from_editor_doc(doc)
+    parents = {
+        str(uid): str(node.get("parent_uid") or "")
+        for uid, node in nodes.items()
+        if node.get("parent_uid")
+    }
+    tree = PalaceTree(root_uid=str(root or ""), parents=MappingProxyType(parents))
+    text_map = {str(uid): str(node.get("text") or "") for uid, node in nodes.items()}
+    _TREE_CACHE[pid] = (doc, tree, text_map)
+    if len(_TREE_CACHE) > _TREE_CACHE_LIMIT:
+        _TREE_CACHE.popitem(last=False)
+    return tree, text_map
 
 
 def load_units(session: Session, unit_ids: list[str]) -> list[UnitMember]:
@@ -193,9 +214,32 @@ def load_question_refs(session: Session, palace_ids: list[int]) -> list[Question
     ]
 
 
+def plain_title(raw: str) -> str:
+    """导图节点存的是富文本（``<p>…&nbsp;</p>``），标题要纯文字、一行。"""
+    if "<" not in raw and "&" not in raw:
+        return " ".join(raw.split())
+    return " ".join(plain_editor_text(raw, fallback="").split())
+
+
 def unit_title(unit: UnitMember, texts: dict[str, str], palace_title: str) -> str:
-    anchor = texts.get(unit.region.anchor_uid, "").strip()
+    anchor = plain_title(texts.get(unit.region.anchor_uid, ""))
     return anchor or palace_title
+
+
+def live_palace_ids(session: Session, palace_ids: list[int]) -> list[int]:
+    """只留没删、没归档的宫殿（保持原顺序）。轮次开好后才删的宫殿也要立刻从刷题流消失。"""
+    if not palace_ids:
+        return []
+    alive = {
+        int(r[0])
+        for r in session.execute(
+            text(
+                f"SELECT id FROM palaces WHERE id IN ({_in_clause(palace_ids)})"
+                " AND deleted_at IS NULL AND archived = 0"
+            )
+        ).all()
+    }
+    return [p for p in palace_ids if p in alive]
 
 
 def load_flow_inputs(
@@ -208,7 +252,8 @@ def load_flow_inputs(
 ) -> FlowInputs:
     round_palaces = [int(p) for p in scope.get("palace_ids") or []]
     extra = [p for p in sprint_ids if p not in set(round_palaces)]
-    palace_ids = round_palaces + extra
+    palace_ids = live_palace_ids(session, round_palaces + extra)
+    sprint_ids = [p for p in sprint_ids if p in set(palace_ids)]
     units = load_units(session, [str(u) for u in scope.get("review_unit_ids") or []])
     trees, texts = load_trees(session, palace_ids)
     questions = load_question_refs(session, palace_ids)

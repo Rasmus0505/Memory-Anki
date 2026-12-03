@@ -27,7 +27,7 @@ def test_generation_reuses_config_and_has_no_history(monkeypatch):
     assert call.call_args.kwargs['messages'][-1]['content'] == 'next palace'
     assert len(call.call_args.kwargs['messages']) == 2
     assert call.call_args.kwargs['config'].api_key == 'test-key'
-    assert call.call_args.kwargs['extra_payload'] == {'enable_thinking': True}
+    assert call.call_args.kwargs['extra_payload'] == {'enable_thinking': True, 'reasoning_effort': 'medium'}
 
 
 @pytest.mark.parametrize('prompt', ['', 'x' * 120001], ids=['empty', 'oversized'])
@@ -83,3 +83,17 @@ def test_gemini_errors_are_safe_and_actionable(monkeypatch, status, phrase):
     assert 'secret' not in str(caught.value)
     assert 'https:' not in str(caught.value)
     call.assert_called_once()
+
+
+def test_chosen_route_and_off_effort_reach_the_runtime(monkeypatch):
+    """每次生成前在弹窗里选的线路和「不思考」要真的传到运行时，而不是被默认值顶掉。"""
+    call = Mock(return_value='[]')
+    monkeypatch.setattr(generation, 'call_chat_completion_text', call)
+    configured = provider()
+    runtime = configured.resolve()
+    configured.resolve_all = Mock(return_value=[runtime])
+    route = {'provider_id': 'p1', 'key_id': 'k1', 'model': 'qwen-plus'}
+    generation.generate_remediation(configured, prompt='palace', reasoning_effort='off', route=route)
+    assert configured.resolve_all.call_args.kwargs == {'route': route, 'effort': None}
+    assert 'reasoning_effort' not in call.call_args.kwargs['extra_payload']
+    assert generation.clean_route({'provider_id': 'p1', 'key_id': '', 'model': 'm'}) is None

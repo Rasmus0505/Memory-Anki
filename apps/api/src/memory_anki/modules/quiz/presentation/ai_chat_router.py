@@ -25,6 +25,7 @@ from memory_anki.modules.quiz.application.question_contracts import (
     PalaceQuizValidationError,
 )
 from memory_anki.modules.settings.api import SettingsAiRuntimeProvider
+from memory_anki.platform.application import AiAllRelaysFailed
 
 router = APIRouter(tags=["quiz_ai_chat"])
 # Tests run the job on the request thread so the whole reply is in the response body.
@@ -62,9 +63,10 @@ _HTTP_HINTS = {
 }
 
 
-def _redact(text: str, secret: str = "") -> str:
-    if secret:
-        text = text.replace(secret, "***")
+def _redact(text: str, secret: str | tuple[str, ...] = "") -> str:
+    for item in (secret,) if isinstance(secret, str) else secret:
+        if item:
+            text = text.replace(item, "***")
     return _SECRETISH.sub("***", text)
 
 
@@ -86,9 +88,16 @@ def _provider_message(body: str) -> str:
     return ""
 
 
-def _friendly_error(exc: Exception, *, secret: str = "") -> str:
+def _friendly_error(exc: BaseException, *, secret: str | tuple[str, ...] = "") -> str:
     """A reason the user can act on: what failed, why if we know, and where to fix it."""
     where = "可以在「设置 → AI」检查中转站地址、密钥和模型名后重试。"
+    if isinstance(exc, AiAllRelaysFailed):
+        lines = [f"已依次试了 {len(exc.errors)} 个中转站，都没答上来："]
+        for name, inner in exc.errors:
+            reason = _friendly_error(inner, secret=secret).split("\n")[0].replace(where, "").strip()
+            lines.append(f"· {name}：{reason}")
+        lines.append("可以在「设置 → AI → 调用记录」看每次的详情，或稍后重试。")
+        return "\n".join(lines)
     if isinstance(exc, OpenAICompatibleHttpError):
         hint = _HTTP_HINTS.get(exc.status_code) or ("中转站出错" if exc.status_code >= 500 else "请求被拒绝")
         said = _redact(_provider_message(exc.response_body), secret)
@@ -134,7 +143,7 @@ def api_quiz_ai_chat_ask(data: dict = Body(...), s: Session = Depends(session_de
         raise _http_error(exc) from exc
     finally:
         s.close()
-    secret = str(getattr(plan.runtime, "api_key", "") or "")
+    secret = tuple(str(getattr(runtime, "api_key", "") or "") for runtime in plan.chain)
     job = jobs.start(
         plan,
         lambda: Session(bind),
@@ -203,6 +212,18 @@ def api_quiz_ai_chat_delete_threads(data: dict = Body(...), s: Session = Depends
     except (PalaceQuizValidationError, ValueError) as exc:
         raise _http_error(exc) from exc
     return {"deleted": deleted}
+
+
+@router.delete("/quiz-ai-chat/messages/{message_id}")
+def api_quiz_ai_chat_withdraw(message_id: int, s: Session = Depends(session_dep)):
+    """撤回：这条消息和它之后的消息一起删掉。这段对话还在生成时不允许，先停止。"""
+    row = s.get(chat.QuizAiChatMessage, message_id)
+    if row is not None and jobs.live_job_for_thread(row.thread_id) is not None:
+        raise HTTPException(status_code=409, detail="这段对话还在生成，先点停止再撤回。")
+    try:
+        return chat.rewind_from_message(s, message_id)
+    except PalaceQuizNotFoundError as exc:
+        raise _http_error(exc) from exc
 
 
 @router.post("/quiz-ai-chat/append-analysis")

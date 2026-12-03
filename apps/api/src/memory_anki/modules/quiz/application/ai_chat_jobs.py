@@ -182,7 +182,13 @@ def _run(job: ReplyJob, new_session: Callable[[], Session], friendly_error: Erro
 
     set_stage("connecting")
     try:
-        for delta in chat.iter_reply(job.plan, on_thinking=on_thinking, on_status=set_stage):
+        def on_switch(relay: str) -> None:
+            if not job.stop_requested.is_set():
+                set_stage("switching", relay=relay)
+
+        for delta in chat.iter_reply(
+            job.plan, on_thinking=on_thinking, on_status=set_stage, on_switch=on_switch
+        ):
             if job.stop_requested.is_set():
                 return
             if not delta:
