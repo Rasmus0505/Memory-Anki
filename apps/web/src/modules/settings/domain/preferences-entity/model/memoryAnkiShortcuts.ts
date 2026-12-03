@@ -100,14 +100,14 @@ export const MEMORY_ANKI_SHORTCUT_ACTIONS: MemoryAnkiShortcutActionDefinition[] 
     id: 'page_previous_card',
     scene: 'flip',
     label: '上一张',
-    description: '随心页翻到上一张卡。← 也是固定翻页键；PageUp 同样可用。',
+    description: '思维导图页翻到上一张卡。← 也是固定翻页键；PageUp 同样可用。',
     defaultBinding: binding('ArrowUp', 'arrowup'),
   },
   {
     id: 'page_next_card',
     scene: 'flip',
     label: '下一张',
-    description: '随心页翻到下一张卡。空格、→ 和 PageDown 也是固定翻页键。',
+    description: '思维导图页翻到下一张卡。空格、→ 和 PageDown 也是固定翻页键。',
     defaultBinding: binding('ArrowDown', 'arrowdown'),
   },
   {

@@ -4,6 +4,8 @@
  */
 export * from './domain/preferences-entity/api'
 export * from './domain/preferences-entity/model/quizAiConfig'
+export { requestAiGenerateConfirm } from './domain/preferences-entity/model/aiGenerateConfirm'
+export { AiGenerateConfirmHost } from './ui/ai-confirm/AiGenerateConfirmHost'
 export * from './domain/preferences-entity/model/palaceViewSettings'
 export {
   DEFAULT_FLIP_CARD_REVEAL_CONFIG,

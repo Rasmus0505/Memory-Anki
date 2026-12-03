@@ -28,35 +28,118 @@ export interface ReviewSettings {
   daily_new_limit?: string
   [key: string]: string
 }
-/** Kept only so 刷题流 callers can still pass a thinking override; the model itself is fixed. */
+/** 出题请求带的选项：`route` 是这一次在确认弹窗里选定的线路（不带就用默认线路）。 */
 export interface AiRuntimeOptions {
   thinking_enabled?: boolean | null
+  route?: AiRouteRef | null
 }
-export type AiReasoningEffort = 'default' | 'low' | 'medium' | 'high'
+export type AiReasoningEffort = 'default' | 'off' | 'low' | 'medium' | 'high'
 
 /** The one AI model (刷题流 补漏/预习 + AI 问). The key is write-only. */
-export interface AiSettings {
-  base_url: string
-  model: string
-  protocol: 'gemini' | 'openai'
-  thinking_enabled: boolean
+export type AiProtocol = 'gemini' | 'openai'
+/** 思考程度：关 / 低 / 中 / 高。 */
+export type AiEffort = 'off' | 'low' | 'medium' | 'high'
+export interface AiKey {
+  id: string
+  name: string
+  enabled: boolean
   has_api_key: boolean
   api_key_hint: string
-  configured: boolean
+  /** 这把密钥能用的模型（可从供应商拉取后勾选） */
+  models: string[]
 }
-export interface AiSettingsUpdate {
-  base_url?: string
-  model?: string
-  protocol?: 'gemini' | 'openai'
-  thinking_enabled?: boolean
+/** 供应商：一个地址 + 接口格式，下面挂多把密钥，每把密钥各自对应一些模型。 */
+export interface AiProvider {
+  id: string
+  name: string
+  base_url: string
+  protocol: AiProtocol
+  enabled: boolean
+  keys: AiKey[]
+}
+/** 一条可用线路 = 供应商 + 密钥 + 模型。 */
+export interface AiRouteRef {
+  provider_id: string
+  key_id: string
+  model: string
+}
+export interface AiRouteOption extends AiRouteRef {
+  provider_name: string
+  /** 供应商有多把密钥时才有，用来区分同名模型 */
+  key_name: string
+  protocol: AiProtocol
+  is_default: boolean
+}
+export interface AiSettings {
+  providers: AiProvider[]
+  default_route: AiRouteRef | null
+  default_effort: AiEffort
+  routes: AiRouteOption[]
+  configured: boolean
+  usable_count: number
+  /** 默认线路的模型名（兼容旧字段） */
+  model: string
+  protocol: AiProtocol
+  thinking_enabled: boolean
+}
+export interface AiKeyUpdate {
+  id?: string
+  name?: string
+  enabled?: boolean
+  models?: string[]
   api_key?: string
   clear_api_key?: boolean
+}
+export interface AiProviderUpdate {
+  id?: string
+  name?: string
+  base_url?: string
+  protocol?: AiProtocol
+  enabled?: boolean
+  keys?: AiKeyUpdate[]
+}
+export interface AiSettingsUpdate {
+  providers?: AiProviderUpdate[]
+  default_route?: AiRouteRef | null
+  default_effort?: AiEffort
 }
 export interface AiConnectionTestResult {
   ok: boolean
   message: string
   reply?: string
   latency_ms?: number
+}
+export interface AiModelOption {
+  id: string
+  display_name: string
+}
+export type AiCallScene = 'remediation' | 'preview' | 'ask' | 'test' | 'other'
+export interface AiCallLogEntry {
+  ts: number
+  scene: AiCallScene
+  label: string
+  relay: string
+  model: string
+  ok: boolean
+  latency_ms: number
+  error: string
+  prompt_chars: number
+  reply_chars: number
+  attempt: number
+  stopped: boolean
+}
+export interface AiCallLogSummary {
+  calls_24h: number
+  ok_24h: number
+  failed_24h: number
+  fallback_24h: number
+  avg_latency_ms: number
+  relays: { relay: string; calls: number; ok: number; avg_latency_ms: number }[]
+}
+export interface AiCallLogResponse {
+  items: AiCallLogEntry[]
+  total: number
+  summary: AiCallLogSummary
 }
 export interface ImportPalacesResponse {
   ok: boolean

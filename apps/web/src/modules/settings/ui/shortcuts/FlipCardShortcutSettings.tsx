@@ -88,7 +88,7 @@ export function FlipCardShortcutSettings({ className }: FlipCardShortcutSettings
         return
       }
       if (RESERVED_KEY_CODES.has(captured.value.code)) {
-        setCaptureError('PageUp / PageDown / ← / → / 空格保留给随心页翻页，W / A / S / D 保留给移动视图，请换一个按键。')
+        setCaptureError('PageUp / PageDown / ← / → / 空格保留给思维导图页翻页，W / A / S / D 保留给移动视图，请换一个按键。')
         return
       }
       const signature = getShortcutSignature(captured.value)
@@ -112,7 +112,7 @@ export function FlipCardShortcutSettings({ className }: FlipCardShortcutSettings
   const sections = useMemo(
     () => [
       { title: '翻卡', ids: FLIP_ACTION_IDS },
-      { title: '翻页（随心页）', ids: PAGE_ACTION_IDS },
+      { title: '翻页（思维导图页）', ids: PAGE_ACTION_IDS },
     ],
     [],
   )

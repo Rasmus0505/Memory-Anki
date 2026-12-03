@@ -145,7 +145,7 @@ describe('FlipCardRevealSettingsDialog', () => {
     act(() => {
       fireEvent.keyDown(window, { key: 'PageDown', code: 'PageDown' })
     })
-    expect(screen.getByText(/保留给随心页翻页/)).toBeTruthy()
+    expect(screen.getByText(/保留给思维导图页翻页/)).toBeTruthy()
     expect(readMemoryAnkiShortcuts().retract_current_card?.code).toBe('Backspace')
   })
 
