@@ -1,6 +1,6 @@
 import { buildQuizQuestionCopyBlock, type QuizRuntimeState } from '@/modules/quiz/public'
 import { formatQuizAnswerInfo } from './quizAnswerCopyText'
-import type { AttackPackConfig } from './attackPackConfig'
+import type { AttackPackConfig, LearnerLocation } from './attackPackConfig'
 import type { RemediationDiagnosisEntry } from './diagnosisMemory'
 import {
   buildRemediationPromptHeader,
@@ -90,6 +90,7 @@ export function buildTieredRemediationPackText({
   questionStates,
   fallbackPalaceId,
   packConfig,
+  learnerLocation,
 }: {
   strategy: RemediationPromptStrategy
   roundNumber: number
@@ -102,6 +103,7 @@ export function buildTieredRemediationPackText({
   questionStates: Readonly<Record<number, QuizRuntimeState>>
   fallbackPalaceId?: number | null
   packConfig?: Partial<AttackPackConfig>
+  learnerLocation?: LearnerLocation
 }) {
   const materialScope = packConfig?.materialScope ?? 'wrong_with_mindmap'
   const includeAnswerInfo = packConfig?.includeAnswerInfo ?? true
@@ -181,6 +183,7 @@ export function buildTieredRemediationPackText({
     priorRoundWrongs,
     diagnosisEntries,
     packConfig,
+    learnerLocation,
   })
   return [
     ...(promptHeader ? [promptHeader] : []),

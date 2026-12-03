@@ -12,7 +12,7 @@ import {
   resolveAttackBindingSourceId,
   type PalaceExportSection,
 } from './exportWrongQuestionsText'
-import type { AttackPackConfig } from './attackPackConfig'
+import type { AttackPackConfig, LearnerLocation } from './attackPackConfig'
 import type { RemediationDiagnosisEntry } from './diagnosisMemory'
 import type {
   PriorRoundWrongRecord,
@@ -29,6 +29,8 @@ export interface TieredRemediationExportOptions {
   priorRoundWrongs?: readonly PriorRoundWrongRecord[]
   diagnosisEntries?: readonly RemediationDiagnosisEntry[]
   packConfig?: Partial<AttackPackConfig>
+  /** 学科 › 章节 › 宫殿：让 AI 知道在哪门课哪一章命题 */
+  learnerLocation?: LearnerLocation
 }
 
 /**

@@ -4,6 +4,9 @@ import {
   sanitizeAttackPackConfig,
   type AttackPackConfig,
   type AttackPackCountMode,
+  type AttackPackDifficulty,
+  type AttackPackExplanationDepth,
+  type LearnerLocation,
   type AttackPackQuestionType,
   type AttackPackTypeMode,
 } from './attackPackConfig'
@@ -119,6 +122,48 @@ function strategyDirective(strategy: RemediationPromptStrategy, roundNumber: num
 - 若单元诊断为【困难（轻度混淆）】：跳过基础定义，直接出 \`L2_discriminate\` 或 \`L3_transfer\`（陌生教学情境应用 / 反向推理）。${roundNote}`
 }
 
+const DIFFICULTY_DIRECTIVES: Record<AttackPackDifficulty, string> = {
+  foundation: '【难度要求】基础巩固：题干直白，考“是什么、谁提出、属于哪一类”，干扰项取自同章概念但区分明显，先把基础打牢。',
+  exam: '【难度要求】考研真题难度：贴近近年考研选择题的设问方式，干扰项来自同级概念与常见误解，需要真正理解才能排除。',
+  challenge: '【难度要求】拔高：多用陌生情境、观点辨析、因果反推与多概念综合，干扰项高度似是而非，但正确答案必须无争议。',
+}
+
+const EXPLANATION_DIRECTIVES: Record<AttackPackExplanationDepth, string> = {
+  brief: '20~40 字，一句点明考点和正确依据',
+  standard: '40~80 字，直指考点并说明主要干扰项为何错',
+  deep: '80~150 字：考点 + 正确依据 + 每个干扰项错在哪 + 一个记忆抓手（口诀/对比/画面）',
+}
+
+export function explanationDirective(depth: AttackPackExplanationDepth): string {
+  return EXPLANATION_DIRECTIVES[depth] ?? EXPLANATION_DIRECTIVES.standard
+}
+
+/** 命题人身份：按宫殿所在学科切换，而不是写死某一门课。 */
+export function examinerIdentity(
+  location: LearnerLocation | undefined,
+  examTarget: string,
+  role = '命题专家',
+): string {
+  const subject = location?.subject?.trim()
+  const target = examTarget.trim()
+  if (subject && target) return `${subject}考研（${target}）${role}`
+  if (subject) return `${subject}考研${role}`
+  if (target) return `考研（${target}）${role}`
+  return `考研${role}`
+}
+
+/** 告诉 AI 用户正学到哪：学科 › 章节 › 宫殿。 */
+export function learnerLocationBlock(location: LearnerLocation | undefined): string {
+  if (!location) return ''
+  const parts = [
+    location.subject?.trim() ? `学科：${location.subject.trim()}` : '',
+    location.chapter?.trim() ? `章节：${location.chapter.trim()}` : '',
+    location.palace?.trim() ? `宫殿：${location.palace.trim()}` : '',
+  ].filter(Boolean)
+  if (!parts.length) return ''
+  return `【学习位置】${parts.join(' ｜ ')}\n命题要贴合这门课这一章在考研中的考查方式与重点，不要扯到无关章节。`
+}
+
 function buildCountDirective(countMode: AttackPackCountMode, fixedTotalCount: number): string {
   if (countMode === 'per_question_1') {
     return '【题量要求】请严格针对下方每一道错题，各生成 1 道针对性新题。'
@@ -187,6 +232,7 @@ export function buildRemediationPromptHeader({
   priorRoundWrongs = [],
   diagnosisEntries = [],
   packConfig,
+  learnerLocation,
 }: {
   strategy: RemediationPromptStrategy
   roundNumber: number
@@ -194,6 +240,7 @@ export function buildRemediationPromptHeader({
   priorRoundWrongs?: readonly PriorRoundWrongRecord[]
   diagnosisEntries?: readonly RemediationDiagnosisEntry[]
   packConfig?: Partial<AttackPackConfig>
+  learnerLocation?: LearnerLocation
 }): string {
   const resolved = sanitizeAttackPackConfig({
     ...DEFAULT_ATTACK_PACK_CONFIG,
@@ -206,7 +253,8 @@ export function buildRemediationPromptHeader({
     ? `【本轮薄弱单元诊断处方】\n${unitDiagnoses
         .map((unit) => {
           const level = unit.rating === 1 ? '忘记（重度松动，需 L1+L2）' : '困难（轻度混淆，需 L2/L3）'
-          return `- 单元「${unit.unitTitle}」｜ 诊断：${level} ｜ 错 ${unit.wrongCount} 题 ｜ 涉及原题 ID：${unit.questionIds.join(', ')}`
+          const title = unit.unitTitle.trim() ? `单元「${unit.unitTitle}」` : '本单元'
+          return `- ${title} ｜ 诊断：${level} ｜ 错 ${unit.wrongCount} 题 ｜ 涉及原题 ID：${unit.questionIds.join(', ')}`
         })
         .join('\n')}`
     : ''
@@ -228,10 +276,6 @@ export function buildRemediationPromptHeader({
         .join('\n\n')}`
     : ''
 
-  const extraBlock = resolved.extraInstruction.trim()
-    ? `【学习者补充要求】\n${resolved.extraInstruction.trim()}`
-    : ''
-
   const { directive: typeDirective, allowedTypes } = buildTypeDirective(
     resolved.typeMode,
     resolved.selectedTypes,
@@ -241,7 +285,29 @@ export function buildRemediationPromptHeader({
   const combinedPrior = !template.includes('{{错因病历}}') && diagnosisMemoryBlock
     ? [diagnosisMemoryBlock, priorBlock].filter(Boolean).join('\n\n')
     : priorBlock
-  const rendered = template
+  const locationBlock = learnerLocationBlock(learnerLocation)
+  const difficultyBlock = DIFFICULTY_DIRECTIVES[resolved.difficulty]
+  const explanation = explanationDirective(resolved.explanationDepth)
+  // 旧的自定义模板没有新变量：位置放最前，难度/解析要求并进附加要求，别让它们丢掉。
+  const extraBlock = [
+    !template.includes('{{难度要求}}') ? difficultyBlock : '',
+    !template.includes('{{解析要求}}') ? `【解析要求】\`exp\` ${explanation}。` : '',
+    resolved.extraInstruction.trim() ? `【学习者补充要求】\n${resolved.extraInstruction.trim()}` : '',
+  ].filter(Boolean).join('\n\n')
+  let withLocation = !template.includes('{{学习位置}}') && locationBlock
+    ? `${locationBlock}\n\n${template}`
+    : template
+  // 旧模板没有「附加要求」位：补在 JSON 协议前（没有 JSON 协议位就补在最后），难度/解析要求不能丢。
+  if (extraBlock && !template.includes('{{附加要求}}')) {
+    withLocation = withLocation.includes('{{JSON协议}}')
+      ? withLocation.replace('{{JSON协议}}', '{{附加要求}}\n\n{{JSON协议}}')
+      : `${withLocation}\n\n{{附加要求}}`
+  }
+  const rendered = withLocation
+    .replaceAll('{{学科身份}}', examinerIdentity(learnerLocation, resolved.examTarget))
+    .replaceAll('{{学习位置}}', locationBlock)
+    .replaceAll('{{难度要求}}', difficultyBlock)
+    .replaceAll('{{解析要求}}', explanation)
     .replaceAll('{{策略指令}}', strategyDirective(resolved.strategy, roundNumber))
     .replaceAll('{{题量要求}}', buildCountDirective(resolved.countMode, resolved.fixedTotalCount))
     .replaceAll('{{题型要求}}', typeDirective)
