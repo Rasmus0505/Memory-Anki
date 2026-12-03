@@ -34,12 +34,12 @@ export function RangeSettleDialog({
   }, [onClose])
 
   return (
-    <div className="qf-phone-layer fixed inset-0 z-[120] flex items-center justify-center bg-qf-scrim p-4" onClick={onClose} role="presentation">
+    <div className="qf-phone-layer qf-m-scrim fixed inset-0 z-[120] flex items-center justify-center bg-qf-scrim p-4" onClick={onClose} role="presentation">
       <div
         role="dialog"
         aria-label={`结算「${summary.title}」`}
         onClick={(event) => event.stopPropagation()}
-        className="max-h-[calc(100dvh-var(--safe-top)-var(--safe-bottom)-2rem)] w-full max-w-[460px] overflow-y-auto rounded-3xl border border-qf-border-strong bg-qf-sheet p-6 text-qf-ink shadow-[0_30px_80px_-30px_var(--color-qf-shadow)]"
+        className="qf-m-dialog max-h-[calc(100dvh-var(--safe-top)-var(--safe-bottom)-2rem)] w-full max-w-[460px] overflow-y-auto rounded-3xl border border-qf-border-strong bg-qf-sheet p-6 text-qf-ink shadow-[0_30px_80px_-30px_var(--color-qf-shadow)]"
       >
         <div className="flex items-start gap-3">
           <div className="min-w-0 flex-1">

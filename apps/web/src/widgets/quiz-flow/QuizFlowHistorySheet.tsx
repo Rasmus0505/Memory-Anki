@@ -16,8 +16,8 @@ export function QuizFlowHistorySheet({ onClose }: { onClose: () => void }) {
     getQuizFlowHistoryApi().then((response) => setItems(response.items)).catch((reason) => setError(reason instanceof Error ? reason.message : '读取失败'))
   }, [])
   return (
-    <div className="qf-phone-layer fixed inset-0 z-[120] flex justify-end bg-qf-scrim" onClick={onClose} role="presentation">
-      <div role="dialog" aria-label="历史战绩" onClick={(event) => event.stopPropagation()} style={{ paddingTop: 'var(--safe-top)', paddingBottom: 'var(--safe-bottom)' }} className="flex h-full w-full max-w-[420px] flex-col border-l border-qf-border bg-qf-sheet text-qf-ink">
+    <div className="qf-phone-layer qf-m-scrim fixed inset-0 z-[120] flex justify-end bg-qf-scrim" onClick={onClose} role="presentation">
+      <div role="dialog" aria-label="历史战绩" onClick={(event) => event.stopPropagation()} style={{ paddingTop: 'var(--safe-top)', paddingBottom: 'var(--safe-bottom)' }} className="qf-m-drawer flex h-full w-full max-w-[420px] flex-col border-l border-qf-border bg-qf-sheet text-qf-ink">
         <header className="flex items-center justify-between px-5 py-4">
           <h2 className="text-base font-semibold">历史战绩与错题</h2>
           <button type="button" aria-label="关闭" onClick={onClose} className="rounded-lg p-2 text-qf-muted hover:bg-qf-glass-hover"><X className="size-4" /></button>

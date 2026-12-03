@@ -16,7 +16,7 @@ export function InlineWaitBanner({ vm }: { vm: QuizFlowWorkspaceModel }) {
     && remediation.chains.find((chain) => chain.rootId === currentId)?.status === 'generating'
   if (!waiting) return null
   return (
-    <div className="flex items-center gap-2 rounded-2xl border border-qf-sky/40 bg-qf-sky/10 px-4 py-2 text-sm text-qf-ink">
+    <div className="qf-m-banner flex items-center gap-2 rounded-2xl border border-qf-sky/40 bg-qf-sky/10 px-4 py-2 text-sm text-qf-ink">
       <LoaderCircle className="size-4 animate-spin text-qf-sky" />
       <span className="flex-1">AI 正在为这道错题出 R1 补漏题，出好后点「下一题」先做它</span>
       <button type="button" onClick={() => vm.goTo(vm.position + 1)} className="rounded-lg px-2 py-1 text-xs text-qf-muted hover:bg-qf-glass">不等了</button>
@@ -28,7 +28,7 @@ export function BatchDoneBanner({ vm }: { vm: QuizFlowWorkspaceModel }) {
   if (!vm.batchDone || !vm.progress) return null
   const wrong = vm.visible.filter((id) => vm.progress?.states[id]?.correct === false).length
   return (
-    <div className="flex flex-wrap items-center gap-2 rounded-2xl border border-qf-ok/40 bg-qf-ok/10 px-4 py-2 text-sm">
+    <div className="qf-m-banner flex flex-wrap items-center gap-2 rounded-2xl border border-qf-ok/40 bg-qf-ok/10 px-4 py-2 text-sm">
       <span className="font-semibold text-qf-ok">勾选范围的真题做完了</span>
       <span className="text-qf-muted">错 {wrong} 题</span>
       <span className="flex-1" />

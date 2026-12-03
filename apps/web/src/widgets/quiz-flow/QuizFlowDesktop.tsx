@@ -10,6 +10,7 @@ import { mainStageAiTarget } from './quizFlowAiTarget'
 import { PreviewStage } from './remediation/PreviewStage'
 import { RemediationStage } from './remediation/RemediationStage'
 import type { QuizFlowWorkspaceModel } from './useQuizFlowWorkspace'
+import { cn } from '@/shared/lib/utils'
 
 const RAIL_COLLAPSED_KEY = 'memory_anki.quiz_flow.rail_collapsed.v1'
 
@@ -39,6 +40,8 @@ export function QuizFlowDesktop({ vm }: { vm: QuizFlowWorkspaceModel }) {
   const [railCollapsed, toggleRail] = useRailCollapsed()
   if (!session || !progress) return null
   const flow = session.settings.flow
+  const nextDisabled = position >= visible.length - 1 && vm.interlude == null && !vm.pendingInterludes.length
+  const answeredHere = !vm.interludeItem && currentState?.resolved === true
   return (
     // While the AI 问 dock is open on the right, the page gives up its width (--qf-ai-dock-w).
     <div
@@ -70,7 +73,7 @@ export function QuizFlowDesktop({ vm }: { vm: QuizFlowWorkspaceModel }) {
             <>
               <QuizFlowCharge activeId={vm.currentId} activeState={currentState} questionIds={progress.question_ids} states={progress.states} roundId={session.round.round_id} />
               <div className="flex items-center gap-2">
-                <button type="button" aria-label="题单" title="题单与做题配置" onClick={() => vm.setPanel('list')} className="flex h-8 shrink-0 items-center gap-1 rounded-xl border border-qf-border px-2.5 text-xs font-semibold text-qf-ink-soft transition hover:-translate-y-px hover:text-qf-ink">
+                <button type="button" aria-label="题单" title="题单与做题配置" onClick={() => vm.setPanel('list')} className="qf-press flex h-8 shrink-0 items-center gap-1 rounded-xl border border-qf-border px-2.5 text-xs font-semibold text-qf-ink-soft hover:text-qf-ink">
                   <LayoutGrid className="size-3.5" /> 题单
                 </button>
                 <div className="min-w-0 flex-1">
@@ -88,6 +91,8 @@ export function QuizFlowDesktop({ vm }: { vm: QuizFlowWorkspaceModel }) {
               {vm.interludeItem ? (
                 <InterludeCard vm={vm} />
               ) : current ? (
+                // 换题时整张卡顺着翻题方向滑进来（key 变了就重新播一次）。
+                <div key={current.id} data-dir={vm.direction} className="qf-m-card flex min-h-0 flex-1 flex-col">
                 <QuestionCard
                   question={current}
                   state={currentState}
@@ -109,6 +114,7 @@ export function QuizFlowDesktop({ vm }: { vm: QuizFlowWorkspaceModel }) {
                   onDelete={() => void answering.deleteQuestion(current)}
                   comboScopeKey={`quiz-flow:${session.round.round_id}`}
                 />
+                </div>
               ) : (
                 <div className="flex flex-1 flex-col items-center justify-center gap-2 rounded-[22px] border border-qf-border text-qf-muted">
                   {visible.length ? <LoaderCircle className="size-5 animate-spin" /> : (
@@ -126,14 +132,26 @@ export function QuizFlowDesktop({ vm }: { vm: QuizFlowWorkspaceModel }) {
                     : `${progress.completed_ids.length} / ${progress.question_ids.length} 已做`}
                 </span>
                 <div className="flex gap-2">
-                  <button type="button" onClick={() => vm.resumeAt != null && vm.jumpTo(vm.resumeAt)} disabled={vm.resumeAt == null || (vm.resumeAt === position && !vm.interludeItem)} className="rounded-xl border border-qf-amber/50 px-4 py-2 text-sm text-qf-amber transition hover:-translate-y-px disabled:opacity-40">
+                  <button type="button" onClick={() => vm.resumeAt != null && vm.jumpTo(vm.resumeAt)} disabled={vm.resumeAt == null || (vm.resumeAt === position && !vm.interludeItem)} className="qf-press rounded-xl border border-qf-amber/50 px-4 py-2 text-sm text-qf-amber disabled:opacity-40">
                     接着做
                   </button>
-                  <button type="button" onClick={vm.back} disabled={position <= 0} className="flex items-center gap-1 rounded-xl border border-qf-border px-4 py-2 text-sm text-qf-ink-soft transition hover:-translate-y-px disabled:opacity-40">
+                  <button type="button" onClick={vm.back} disabled={position <= 0} className="qf-press flex items-center gap-1 rounded-xl border border-qf-border px-4 py-2 text-sm text-qf-ink-soft disabled:opacity-40">
                     <ArrowLeft className="size-4" /> 上一题
                   </button>
-                  <button type="button" onClick={vm.advance} disabled={position >= visible.length - 1 && vm.interlude == null && !vm.pendingInterludes.length} className="flex items-center gap-1 rounded-xl bg-qf-amber px-5 py-2 text-sm font-semibold text-qf-ink-on-accent shadow-[0_8px_20px_-10px_var(--color-qf-cta-shade)] transition hover:-translate-y-px disabled:opacity-40">
+                  <button
+                    // 答完这题，「下一题」亮一下并轻轻呼吸：该走了。key 让每道题答完都重新播一次。
+                    key={answeredHere ? `ready-${current?.id}` : 'idle'}
+                    type="button"
+                    onClick={vm.advance}
+                    disabled={nextDisabled}
+                    title="下一题（空格）"
+                    className={cn(
+                      'qf-press flex items-center gap-1.5 rounded-xl bg-qf-amber py-2 pl-5 pr-3 text-sm font-semibold text-qf-ink-on-accent shadow-[0_8px_20px_-10px_var(--color-qf-cta-shade)] disabled:opacity-40',
+                      answeredHere && !nextDisabled && 'qf-m-cta-ready',
+                    )}
+                  >
                     下一题 <ArrowRight className="size-4" />
+                    <kbd className="qf-kbd ml-0.5">空格</kbd>
                   </button>
                 </div>
               </footer>
@@ -146,14 +164,14 @@ export function QuizFlowDesktop({ vm }: { vm: QuizFlowWorkspaceModel }) {
             onClick={toggleRail}
             aria-label="展开章节地图"
             title="展开章节地图"
-            className="flex w-11 shrink-0 flex-col items-center gap-3 rounded-[22px] border border-qf-border bg-qf-sheet py-3 text-qf-muted transition hover:text-qf-ink"
+            className="qf-m-rail flex w-11 shrink-0 flex-col items-center gap-3 rounded-[22px] border border-qf-border bg-qf-sheet py-3 text-qf-muted transition-colors hover:bg-qf-glass-hover hover:text-qf-ink"
           >
             <ChevronsLeft className="size-4" />
             <span className="text-xs font-semibold [writing-mode:vertical-rl]">章节地图</span>
             <span className="text-[11px] tabular-nums text-qf-faint [writing-mode:vertical-rl]">{progress.completed_ids.length}/{progress.question_ids.length}</span>
           </button>
         ) : (
-          <div className="flex w-[320px] shrink-0 rounded-[22px] border border-qf-border bg-qf-sheet p-3">
+          <div className="qf-m-rail flex w-[320px] shrink-0 rounded-[22px] border border-qf-border bg-qf-sheet p-3">
             <ChapterRail
               session={session}
               batchKeys={flow.batch_unit_ids ?? []}

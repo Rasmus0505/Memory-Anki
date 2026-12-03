@@ -54,7 +54,7 @@ export const NumberStrip = memo(function NumberStrip({
     const tone = toneOf(index)
     cells.push(
       <button
-        key={index}
+        key={index === current ? `${index}-${tone}` : index}
         type="button"
         aria-label={`第 ${index + 1} 题${tone === 'ok' ? '（已答·对）' : tone === 'bad' ? '（已答·错）' : ''}`}
         aria-current={index === current ? 'true' : undefined}
@@ -67,6 +67,8 @@ export const NumberStrip = memo(function NumberStrip({
           tone === 'open' && 'bg-qf-glass text-qf-muted hover:bg-qf-glass-hover',
           markedOf(index) && 'ring-1 ring-qf-rose',
           index === current && 'scale-110 bg-qf-amber text-qf-ink-on-accent shadow-[0_4px_14px_var(--color-qf-shadow)]',
+          // 当前题刚答完：这一格盖个章（只在当前格上播，不会在滚动时乱跳）。
+          index === current && tone !== 'open' && 'qf-m-stamp',
         )}
         style={{ left: index * CELL + 2 }}
       >

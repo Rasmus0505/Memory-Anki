@@ -108,7 +108,7 @@ export function QuestionListSheet({
       onClick={(event) => event.stopPropagation()}
       className={cn(
         'flex flex-col bg-qf-sheet text-qf-ink',
-        drawer ? 'h-full w-full max-w-[520px] border-l border-qf-border shadow-[-20px_0_60px_-20px_var(--color-qf-shadow)]' : 'qf-phone-layer fixed inset-0 z-[120]',
+        drawer ? 'qf-m-drawer h-full w-full max-w-[520px] border-l border-qf-border shadow-[-20px_0_60px_-20px_var(--color-qf-shadow)]' : 'qf-phone-layer qf-m-sheet fixed inset-0 z-[120]',
       )}
       style={{ paddingTop: 'var(--safe-top)' }}
     >
@@ -202,7 +202,7 @@ export function QuestionListSheet({
   )
   if (!drawer) return sheet
   return (
-    <div className="fixed inset-0 z-[120] flex justify-end bg-qf-scrim" onClick={onClose} role="presentation">
+    <div className="qf-m-scrim fixed inset-0 z-[120] flex justify-end bg-qf-scrim" onClick={onClose} role="presentation">
       {sheet}
     </div>
   )

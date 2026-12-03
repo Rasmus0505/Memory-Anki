@@ -63,7 +63,7 @@ function TaskRow({ task }: { task: AiTask }) {
 }
 
 /** 顶栏上的 AI 任务按钮：有任务在跑时转圈并显示数量，点开看每个任务的进度与结果。 */
-export function AiTaskCenterButton({ className, compact = false }: { className?: string; compact?: boolean }) {
+export function AiTaskCenterButton({ className, compact = false, hideWhenIdle = false }: { className?: string; compact?: boolean; hideWhenIdle?: boolean }) {
   const tasks = useAiTasks()
   const [open, setOpen] = useState(false)
   const [, tick] = useState(0)
@@ -83,6 +83,8 @@ export function AiTaskCenterButton({ className, compact = false }: { className?:
     window.addEventListener('pointerdown', onDown)
     return () => window.removeEventListener('pointerdown', onDown)
   }, [open])
+  // 窄屏顶栏寸土寸金：没有进行中或失败的任务时不占位（所有 hooks 已在上面调用）。
+  if (hideWhenIdle && !running && !failed && !open) return null
   const tone = running
     ? 'border-qf-amber/50 bg-qf-amber/10 text-qf-amber'
     : failed
