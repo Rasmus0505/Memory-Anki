@@ -4,8 +4,8 @@ import type { FreestyleReviewUnitCard, PalaceQuizQuestion, QuizNodeBindingEdge }
 import type { QuizUnitBindingData } from '@/widgets/freestyle-scope-quiz/quizUnitBindingData'
 import { buildAttackPackText } from '@/widgets/freestyle-scope-quiz/remediation/buildAutomaticAttackPack'
 import { parseExternalAiRemediationJson } from '@/widgets/freestyle-scope-quiz/remediation/remediationJsonParser'
-import { readAttackPackConfig } from '@/widgets/quiz-wrong-export/attackPackConfig'
-import type { RemediationPromptStrategy } from '@/widgets/quiz-wrong-export/remediationPrompts'
+import { readAttackPackConfig, type LearnerLocation } from '@/widgets/quiz-wrong-export/attackPackConfig'
+import { REMEDIATION_PROMPT_STRATEGIES, type RemediationPromptStrategy } from '@/widgets/quiz-wrong-export/remediationPrompts'
 import type { LegacyRemediationPayload } from './remediationApi'
 import { lineageOf, type MainWrong, type PlannedJob, type RemediationDoc, type RemediationQuestion } from './remediationModel'
 
@@ -57,26 +57,49 @@ export function mainWrongList(session: QuizFlowSession, states: Readonly<Record<
     })
 }
 
+/** 宫殿在哪门课、哪一章：写进出题提示词，让 AI 按这门课这一章的考法命题。 */
+export function learnerLocationOf(session: QuizFlowSession | null | undefined, palaceId: number | null | undefined): LearnerLocation | undefined {
+  if (!session || palaceId == null) return undefined
+  for (const subject of session.map.subjects) {
+    for (const chapter of subject.chapters) {
+      const palace = chapter.palaces.find((p) => p.palace_id === palaceId)
+      if (palace) return { subject: subject.name, chapter: chapter.name, palace: palace.title }
+    }
+  }
+  return undefined
+}
+
+const PROMPT_STRATEGIES = new Set<string>(REMEDIATION_PROMPT_STRATEGIES.map((s) => s.id))
+
 export async function buildJobPrompt(
   job: PlannedJob,
   sources: PalaceQuizQuestion[],
   states: Readonly<Record<number, QuizRuntimeState>>,
   doc: RemediationDoc,
+  /** 「重来」时上一组被退回的题干：让 AI 换个角度，别再出一样的 */
+  avoidStems: readonly string[] = [],
+  session?: QuizFlowSession | null,
 ) {
   const config = readAttackPackConfig()
-  return buildAttackPackText(sources, states, job.palaceId, {
-    strategy: (doc.strategy || config.strategy) as RemediationPromptStrategy,
+  const unitTitles = new Map((session?.map.units ?? []).map((unit) => [unit.unit_id, unit.title]))
+  const text = await buildAttackPackText(sources, states, job.palaceId, {
+    // 会话里旧的默认值 'adaptive' 不是有效策略：用「出题方案」里选的
+    strategy: (PROMPT_STRATEGIES.has(doc.strategy) ? doc.strategy : config.strategy) as RemediationPromptStrategy,
     roundNumber: job.level,
     packConfig: config,
+    learnerLocation: learnerLocationOf(session, job.palaceId),
     unitDiagnoses: job.unitIds.map((unitId) => ({
       unitId,
-      unitTitle: '',
+      unitTitle: unitTitles.get(unitId) ?? '',
       palaceId: job.palaceId,
       rating: 1,
       wrongCount: job.sourceIds.length,
       questionIds: sources.map((q) => q.id),
     })),
   })
+  if (!avoidStems.length) return text
+  const list = avoidStems.slice(0, 30).map((stem, index) => `${index + 1}. ${stem.replace(/\s+/g, ' ').slice(0, 120)}`).join('\n')
+  return `${text}\n\n【补充要求】上一组补漏题被退回了（质量不满意）。请换角度重新出，不要和下面这些题重复或只改几个字：\n${list}`
 }
 
 export interface ImportResult {
@@ -96,11 +119,13 @@ export function importGenerated(
     sourceIds: readonly number[]
     palaceId: number | null
     mainQuestions: readonly PalaceQuizQuestion[]
+    /** 这些编号已被占用（例如「替换」时刚去掉、撤销要放回的题），新题不能用 */
+    reservedIds?: readonly number[]
   },
 ): ImportResult {
   const { session, doc } = context
   const existing = Object.values(doc.questions).map((item) => item.question)
-  let nextId = Math.min(-1, ...existing.map((q) => q.id)) - 1
+  let nextId = Math.min(-1, ...existing.map((q) => q.id), ...(context.reservedIds ?? [])) - 1
   const parsed = parseExternalAiRemediationJson(raw, {
     roundNumber: context.level,
     promptStrategy: (doc.strategy || 'adaptive') as RemediationPromptStrategy,
@@ -123,7 +148,8 @@ export function importGenerated(
     const lineage = lineageOf(doc, parent ?? (allowed.size === 1 ? fallbackRoot : null), fallbackRoot)
     added.push({
       question: item,
-      level: context.level,
+      // 能认出来源就按来源算第几级（一次导入可能同时补 R1 和 R2 的题），认不出才用这次的级别。
+      level: parent != null ? lineage.level : context.level,
       rootId: lineage.rootId,
       parentId: lineage.parentId,
       unitId: item.remediationMeta.unitId || '',

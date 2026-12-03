@@ -19,7 +19,7 @@ import { QuizAiAskButton } from '@/widgets/quiz-ai-ask'
 import { buildPreviewPackJobs } from '@/widgets/freestyle-scope-quiz/remediation/previewPrompts'
 import { parseExternalAiRemediationJson } from '@/widgets/freestyle-scope-quiz/remediation/remediationJsonParser'
 import type { UnitLiveSnapshot } from '@/widgets/freestyle-scope-quiz/remediation/unitStatusModel'
-import { bindingData, unitCards } from './remediationAdapters'
+import { bindingData, learnerLocationOf, unitCards } from './remediationAdapters'
 import { createRemediationJobsApi, remediationJobActionApi } from './remediationApi'
 import type { RemediationController } from './useRemediationController'
 
@@ -243,16 +243,17 @@ export function PreviewStage({
   }, [controller, doc.preview.questions, doc.questions, previewJobs, session])
 
   const generate = async () => {
-    const config = ai.config ?? await ai.reload()
-    if (!config) {
+    if (!(ai.config ?? await ai.reload())) {
       toast.info('还没配置出题用的 AI 模型', { action: { label: '去配置', onClick: () => window.location.assign('/profile/ai') } })
       return
     }
+    const config = await ai.confirm(`预习题（已选 ${selected.size} 项）`)
+    if (!config) return
     const titles = new Map<number, string>()
     session.map.subjects.forEach((s) => s.chapters.forEach((c) => c.palaces.forEach((p) => titles.set(p.palace_id, p.title))))
     const chosen = unitsWithQuestions.filter((unit) => selected.has(unit.unit_id))
     const snapshots = chosen.map((unit) => ({ unitId: unit.unit_id, palaceId: unit.palace_id, title: unit.title, palaceTitle: titles.get(unit.palace_id) ?? '' }) as unknown as UnitLiveSnapshot)
-    const { jobs: planned } = await buildPreviewPackJobs({ selectedUnits: snapshots, cards: unitCards(session), bindingData: bindingData(session), previewSession: EMPTY_PREVIEW_SESSION })
+    const { jobs: planned } = await buildPreviewPackJobs({ selectedUnits: snapshots, cards: unitCards(session), bindingData: bindingData(session), previewSession: EMPTY_PREVIEW_SESSION, locationOf: (palaceId) => learnerLocationOf(session, palaceId) })
     if (!planned.length) return
     await createRemediationJobsApi(session.round.round_id, planned.map((job) => ({
       level: 0,

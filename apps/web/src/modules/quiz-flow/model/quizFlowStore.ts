@@ -50,6 +50,8 @@ export class QuizFlowStore {
     version: 0,
   }
   private serverProgress: QuizFlowProgress | null = null
+  /** serverProgress 对应的服务器事件序号：晚到的旧快照（序号更小）不许盖掉新的。 */
+  private serverSeq = -1
   private pending: QuizFlowEvent[] = []
   private listeners = new Set<Listener>()
   private ratingListeners = new Set<RatingListener>()
@@ -93,8 +95,17 @@ export class QuizFlowStore {
   private adoptSession(session: QuizFlowSession) {
     const questions = new Map(this.snapshot.questions)
     for (const question of session.questions) questions.set(question.id, question)
-    if (session.round.round_id !== this.roundId()) this.pending = readOutbox(session.round.round_id)
-    this.serverProgress = session.progress
+    const sameRound = session.round.round_id === this.roundId()
+    if (!sameRound) {
+      this.pending = readOutbox(session.round.round_id)
+      this.serverSeq = -1
+    }
+    // 打开/刷新的请求和上传作答的请求可能交错：先发出的会话读取晚回来时，
+    // 里面的进度比刚上传完的旧，不能用它（否则刚跳过的宫殿、刚清掉的作答会闪回来）。
+    if (!sameRound || session.last_seq >= this.serverSeq || !this.serverProgress) {
+      this.serverProgress = session.progress
+      this.serverSeq = session.last_seq
+    }
     this.snapshot = { ...this.snapshot, session, questions }
     this.recompute({ status: 'ready', error: null })
     if (this.pending.length) this.scheduleFlush(0)
@@ -106,6 +117,12 @@ export class QuizFlowStore {
     } catch (error) {
       this.emit({ status: 'error', error: error instanceof Error ? error.message : '刷题流打开失败' })
     }
+  }
+
+  /** 先把没送达的作答送完，再重读会话（地图上的已做/错题数跟着更新）。 */
+  async refresh() {
+    await this.flush()
+    await this.load()
   }
 
   dispatch(event: Omit<QuizFlowEvent, 'event_id'>, options: { immediate?: boolean } = {}) {
@@ -140,7 +157,10 @@ export class QuizFlowStore {
         const sent = new Set(batch.map((event) => event.event_id))
         this.pending = this.pending.filter((event) => !sent.has(event.event_id))
         writeOutbox(roundId, this.pending)
-        this.serverProgress = response.progress
+        if (response.last_seq >= this.serverSeq) {
+          this.serverProgress = response.progress
+          this.serverSeq = response.last_seq
+        }
         this.retryIndex = 0
         this.recompute({ sync: 'idle' })
         if (response.unit_ratings.length) {
@@ -210,15 +230,25 @@ export class QuizFlowStore {
         },
       },
     })
-    await this.flush()
-    const result = await putQuizFlowSettingsApi(session.round.round_id, patch)
-    this.adoptSession(result)
-    return result
+    try {
+      await this.flush()
+      const result = await putQuizFlowSettingsApi(session.round.round_id, patch)
+      this.adoptSession(result)
+      return result
+    } catch (error) {
+      // 服务器没收下：界面退回原来的设置，不然看着改了、其实没改（刷新后又变回去）。
+      const current = this.snapshot.session
+      if (current && current.round.round_id === session.round.round_id) {
+        this.emit({ session: { ...current, settings: session.settings } })
+      }
+      throw error
+    }
   }
 
-  async startNextRound(carryRemediation?: unknown) {
+  /** expectedRoundId：只在服务器上的当前轮还是它时才换（自动换轮用，避免多设备重复换）。 */
+  async startNextRound(carryRemediation?: unknown, expectedRoundId?: string) {
     await this.flush()
-    this.adoptSession(await startNextQuizFlowRoundApi(this.workspace, carryRemediation))
+    this.adoptSession(await startNextQuizFlowRoundApi(this.workspace, carryRemediation, expectedRoundId))
   }
 }
 

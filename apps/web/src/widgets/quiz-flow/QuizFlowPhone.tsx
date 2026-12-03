@@ -12,7 +12,7 @@ import { PwaQuizSwipeStage } from '@/widgets/freestyle-scope-quiz/pwa-feed/PwaQu
 import { QuizFlowCharge } from './QuizFlowCharge'
 import { QuizAiAskButton, QuizAiSheetSpacer } from '@/widgets/quiz-ai-ask'
 import { mainStageAiTarget } from './quizFlowAiTarget'
-import { BatchDoneBanner, InlineWaitBanner, InterludeCard } from './QuizFlowPieces'
+import { BatchDoneBanner, InlineWaitBanner, InterludeCard, SettledStrip, SprintPaceChip } from './QuizFlowPieces'
 import { ScopeChip, type MenuItem, type QuizStage } from './QuizFlowTopBar'
 import { PreviewStage } from './remediation/PreviewStage'
 import { RemediationStage } from './remediation/RemediationStage'
@@ -56,7 +56,7 @@ export function QuizFlowPhone({ vm }: { vm: QuizFlowWorkspaceModel }) {
     { label: '做题配置', onSelect: () => vm.setPanel('settings') },
     ...vm.menu,
     { label: '结算本轮', onSelect: () => vm.setPanel('settle') },
-    { label: '切换页面（随心、英语…）', onSelect: openAppNav },
+    { label: '切换页面（思维导图、英语…）', onSelect: openAppNav },
   ]
   const prevId = visible[position - 1]
   const nextId = visible[position + 1]
@@ -76,6 +76,7 @@ export function QuizFlowPhone({ vm }: { vm: QuizFlowWorkspaceModel }) {
             <CloudOff className="size-3.5" />{snapshot.pendingCount}
           </span>
         ) : null}
+        <SprintPaceChip vm={vm} />
         <AiTaskCenterButton compact hideWhenIdle />
         {vm.stage === 'main' ? (
           <QuizAiAskButton target={mainStageAiTarget(vm)} onQuestionUpdated={(question) => vm.store.putQuestion(question)} />
@@ -117,6 +118,7 @@ export function QuizFlowPhone({ vm }: { vm: QuizFlowWorkspaceModel }) {
                 接着做 <ChevronsRight className="size-4" />
               </button>
             </div>
+            <SettledStrip vm={vm} />
             <BatchDoneBanner vm={vm} />
             <InlineWaitBanner vm={vm} />
             {vm.interludeItem ? (
@@ -159,8 +161,13 @@ export function QuizFlowPhone({ vm }: { vm: QuizFlowWorkspaceModel }) {
                 showPalaceSubtitle
               />
             ) : (
-              <div className="flex flex-1 items-center justify-center text-sm text-qf-muted">
-                {visible.length ? '读取题目…' : '这个范围里没有题'}
+              <div className="flex flex-1 flex-col items-center justify-center gap-2 text-center text-sm text-qf-muted">
+                {visible.length ? '读取题目…' : vm.settledScopes.length ? (
+                  <>
+                    <p>这里的题都已结算，本轮不再出题</p>
+                    <button type="button" onClick={vm.restoreAllSettled} className="rounded-xl bg-qf-amber px-4 py-2 font-semibold text-qf-ink-on-accent">放回本轮</button>
+                  </>
+                ) : '这个范围里没有题'}
               </div>
             )}
           </>

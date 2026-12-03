@@ -14,7 +14,7 @@ import {
   remediationJobActionApi,
   type RemediationJob,
 } from './remediationApi'
-import { buildJobPrompt, fromLegacyPayload, importGenerated, mainWrongList } from './remediationAdapters'
+import { buildJobPrompt, fromLegacyPayload, importGenerated, mainWrongList, type ImportResult } from './remediationAdapters'
 import {
   allRoots,
   buildChains,
@@ -22,18 +22,35 @@ import {
   chainSummary,
   currentBatch,
   emptyRemediationDoc,
+  planImport,
   planInsertions,
   planJobs,
   rearrangeInsertions,
+  releaseHeld,
+  removeLatestLevel,
+  restoreRemoval,
   unitsFullyCleared,
   withSettings,
   type ChainDisposition,
   type ChainView,
+  type ImportPlan,
+  type LevelRemoval,
   type PlannedJob,
   type RemediationDoc,
 } from './remediationModel'
 
+export type ImportMode = 'append' | 'replace'
+
+export interface ImportPreview {
+  plan: ImportPlan
+  mode: ImportMode
+  result: ImportResult
+  /** 「替换」时会先去掉的题 */
+  removal: LevelRemoval | null
+}
+
 const LEVEL_NAME = (level: number) => `R${level}`
+const DISPOSE_TEXT: Record<ChainDisposition, string> = { deferred: '先跳过', let_go: '不补了', mastered: '记为已掌握', open: '恢复' }
 
 function jobTaskTitle(job: RemediationJob) {
   return job.title || `${LEVEL_NAME(job.level)} 补漏出题`
@@ -163,14 +180,32 @@ export function useRemediationController(store: QuizFlowStore, snapshot: QuizFlo
     id < 0 ? docRef.current.questions[id]?.question : store.getSnapshot().questions.get(id)
   ), [store])
 
-  const generate = useCallback(async (planned: PlannedJob[], reason: 'auto' | 'manual') => {
-    const fresh = planned.map((job) => ({ ...job, sourceIds: job.sourceIds.filter((id) => !requested.current.has(`${job.level}:${id}`)) }))
+  const generate = useCallback(async (planned: PlannedJob[], reason: 'auto' | 'manual', options?: { forceBlock?: boolean; avoidStems?: readonly string[]; force?: boolean }): Promise<string[]> => {
+    // 你亲自点的（重出、重试）不受「这一级已经请求过」的限制。
+    if (options?.force) for (const job of planned) job.sourceIds.forEach((id) => requested.current.delete(`${job.level}:${id}`))
+    const pickFresh = () => planned.map((job) => ({ ...job, sourceIds: job.sourceIds.filter((id) => !requested.current.has(`${job.level}:${id}`)) }))
       .filter((job) => job.sourceIds.length)
-    if (!fresh.length || !session) return
-    const config = ai.config ?? await ai.reload()
-    if (!config) {
+    let fresh = pickFresh()
+    if (!fresh.length || !session) return []
+    if (!(ai.config ?? await ai.reload())) {
       toast.info('还没配置出题用的 AI 模型', { action: { label: '去配置', onClick: () => window.location.assign('/profile/ai') } })
-      return
+      return []
+    }
+    // 每次出题前都要先确认一次模型：弹窗里点「确认生成」才继续。
+    const count0 = fresh.reduce((sum, job) => sum + job.sourceIds.length, 0)
+    const config = await ai.confirm(`${LEVEL_NAME(fresh[0].level)} 补漏题（${count0} 道错题）`)
+    if (!config) {
+      // 自动触发时取消：这些题记为「已问过」，不再一遍遍弹窗；想出时点「让 AI 出 / 重出」。
+      if (reason === 'auto') for (const job of fresh) job.sourceIds.forEach((id) => requested.current.add(`${job.level}:${id}`))
+      return []
+    }
+    // 等确认期间可能已有别的请求把这些题出了：再筛一遍，免得重复出。
+    fresh = pickFresh()
+    if (!fresh.length) return []
+    // 你点了「让 AI 出」（而且 AI 真能出）：这些错题不再「等你导入」。
+    if (reason === 'manual' && docRef.current.held_roots?.length) {
+      const release = fresh.flatMap((job) => job.rootIds)
+      void mutate((d) => releaseHeld(d, release))
     }
     for (const job of fresh) job.sourceIds.forEach((id) => requested.current.add(`${job.level}:${id}`))
     await store.ensureQuestions(fresh.flatMap((job) => job.sourceIds.filter((id) => id > 0)))
@@ -184,21 +219,27 @@ export function useRemediationController(store: QuizFlowStore, snapshot: QuizFlo
         palace_id: job.palaceId,
         unit_ids: job.unitIds,
         source_question_ids: job.sourceIds,
-        prompt: await buildJobPrompt(job, sources, allStates, docRef.current),
+        prompt: await buildJobPrompt(job, sources, allStates, docRef.current, options?.avoidStems, session),
       }
     }))
     try {
       const created = await createRemediationJobsApi(roundId, payload, config.options, config.effort === 'default' ? undefined : config.effort)
       setJobs((current) => [...current, ...created.items])
+      if (options?.forceBlock) {
+        const ids = created.items.map((item) => item.job_id)
+        void mutate((d) => ({ ...d, block_jobs: [...(d.block_jobs ?? []), ...ids] }))
+      }
       const count = fresh.reduce((sum, job) => sum + job.sourceIds.length, 0)
       const where = [...new Set(fresh.map((job) => palaceTitle(job.palaceId)))]
       const whereText = where.length <= 2 ? `「${where.join('」「')}」` : `「${where[0]}」等 ${where.length} 座宫殿`
-      if (reason === 'manual' || count > 1) toast.info(`已交给 AI：为${whereText}${batchNo != null ? `第 ${batchNo} 批` : ''}的 ${count} 道错题出 ${LEVEL_NAME(fresh[0].level)} 补漏题，生成好会自动出现`)
+      if ((reason === 'manual' || count > 1) && !options?.avoidStems) toast.info(`已交给 AI：为${whereText}${batchNo != null ? `第 ${batchNo} 批` : ''}的 ${count} 道错题出 ${LEVEL_NAME(fresh[0].level)} 补漏题，生成好会自动出现`)
+      return created.items.map((item) => item.job_id)
     } catch (error) {
       for (const job of fresh) job.sourceIds.forEach((id) => requested.current.delete(`${job.level}:${id}`))
       toast.error(error instanceof Error ? error.message : '没能开始出题')
+      return []
     }
-  }, [ai, palaceTitle, roundId, session, sourceQuestion, states, store])
+  }, [ai, mutate, palaceTitle, roundId, session, sourceQuestion, states, store])
 
   // 生成好的任务自动导入：解析、挂链、按设置插入主线或留在补漏区，并回写结果说明。
   useEffect(() => {
@@ -219,7 +260,7 @@ export function useRemediationController(store: QuizFlowStore, snapshot: QuizFlo
         if (batchNumber != null && frozen.has(item.rootId)) item.batchNumber = batchNumber
         if (!item.palaceId) item.palaceId = job.palace_id ?? 0
       })
-      const insert = docRef.current.placement === 'insert'
+      const insert = docRef.current.placement === 'insert' && !docRef.current.block_jobs?.includes(job.job_id)
       // 「答错当场等」：新题直接接在那道错题后面；否则分散穿插进接下来的真题。
       const placed = !insert ? {}
         : docRef.current.trigger === 'inline'
@@ -274,12 +315,14 @@ export function useRemediationController(store: QuizFlowStore, snapshot: QuizFlo
     if (doc.continuation === 'auto') statuses.push('needs_next')
     if (!statuses.length) return
     // 只为当前这一批出题；后面的批次等你开始时再出。切换前就错的题不自动出。
+    // 「重来」后等你自己导入的错题也不自动出。
     const preexisting = new Set(doc.preexisting_roots)
-    const planned = planJobs(batchChains.filter((chain) => !(chain.status === 'needs_generation' && preexisting.has(chain.rootId))), statuses)
+    const held = new Set(doc.held_roots ?? [])
+    const planned = planJobs(batchChains.filter((chain) => !held.has(chain.rootId) && !(chain.status === 'needs_generation' && preexisting.has(chain.rootId))), statuses)
     if (!planned.length) return
     const timer = window.setTimeout(() => void generate(planned, 'auto'), 1800)
     return () => window.clearTimeout(timer)
-  }, [batchChains, doc.continuation, doc.mode, doc.preexisting_roots, doc.trigger, docReady, flowDone, generate, roundId])
+  }, [batchChains, doc.continuation, doc.held_roots, doc.mode, doc.preexisting_roots, doc.trigger, docReady, flowDone, generate, roundId])
 
   // 分批模式第一次进来：自动开始第 1 批（不需要额外点「开始」）。
   useEffect(() => {
@@ -373,16 +416,161 @@ export function useRemediationController(store: QuizFlowStore, snapshot: QuizFlo
     void mutate((current) => ({ ...current, states: { ...current.states, [id]: updater(current.states[id] ?? {}) } }))
   }, [mutate])
 
-  const dispose = useCallback((rootIds: number[], disposition: ChainDisposition) => {
+  /** 处理错题（先跳过 / 不补了 / 会了 / 恢复），都能在 8 秒内撤销。 */
+  const dispose = useCallback((rootIds: number[], disposition: ChainDisposition, opts?: { quiet?: boolean; note?: string }) => {
+    if (!rootIds.length) return
+    const before = Object.fromEntries(rootIds.map((id) => [id, docRef.current.chains[id]]))
     void mutate((current) => ({
       ...current,
       chains: { ...current.chains, ...Object.fromEntries(rootIds.map((id) => [id, { disposition, at: new Date().toISOString() }])) },
     }))
+    if (opts?.quiet) return
+    toast.success(`${rootIds.length} 道错题已${DISPOSE_TEXT[disposition]}${opts?.note ? `，${opts.note}` : ''}`, {
+      duration: 8000,
+      action: {
+        label: '撤销',
+        onClick: () => void mutate((current) => {
+          const chainsNext = { ...current.chains }
+          for (const id of rootIds) {
+            if (before[id]) chainsNext[id] = before[id]
+            else delete chainsNext[id]
+          }
+          return { ...current, chains: chainsNext }
+        }),
+      },
+    })
   }, [mutate])
 
+  /**
+   * 重来：去掉这些错题最新一级的补漏题（含作答），然后
+   * - then = 'ai'：马上让 AI 换个角度重出这一级；
+   * - then = 'import'：登记为「等你导入」，AI 不自动出，等你从外部 AI 导入。
+   * 8 秒内可撤销（已经交给 AI 的任务会一并取消）。
+   */
+  const redo = useCallback(async (rootIds: number[], then: 'ai' | 'import') => {
+    const removal = removeLatestLevel(docRef.current, allChains, rootIds, then === 'import')
+    const touched = Object.keys(removal.levels).map(Number)
+    if (!touched.length) return removal
+    await mutate((current) => {
+      const fresh = buildChains(current, roots, jobs)
+      return removeLatestLevel(current, fresh, touched, then === 'import').doc
+    })
+    let jobIds: string[] = []
+    if (then === 'ai') {
+      const after = buildChains(removal.doc, roots.filter((r) => touched.includes(r.id)), [])
+      jobIds = await generate(planJobs(after, ['needs_generation', 'needs_next', 'failed']), 'manual', { avoidStems: removal.stems, force: true })
+    }
+    const removedCount = Object.keys(removal.removed.questions).length
+    toast.success(`已去掉 ${touched.length} 道错题的 ${removedCount} 道补漏题${then === 'ai' ? (jobIds.length ? '，AI 正在换个角度重出' : '') : '，等你导入新题'}`, {
+      duration: 8000,
+      action: {
+        label: '撤销',
+        onClick: () => {
+          jobIds.forEach((id) => void remediationJobActionApi(id, 'cancel').catch(() => undefined))
+          void mutate((current) => restoreRemoval(current, removal)).then(() => refreshJobs())
+        },
+      },
+    })
+    return removal
+  }, [allChains, generate, jobs, mutate, refreshJobs, roots])
+
+  /** 导入前先看看：读到几道题、哪些来源对不上；「替换」会先去掉哪些题。不改任何数据。 */
+  const previewImport = useCallback((raw: string, rootIds: number[], mode: ImportMode): ImportPreview | null => {
+    if (!session) return null
+    const plan = planImport(docRef.current, allChains, roots, jobs, rootIds)
+    const replace = mode === 'replace' && plan.replaceable.length > 0
+    const removal = replace ? removeLatestLevel(docRef.current, allChains, plan.replaceable.map((c) => c.rootId), false) : null
+    const base = removal?.doc ?? docRef.current
+    const level = Math.min(...plan.chains.map((chain) => chain.nextLevel), 9)
+    const result = importGenerated(raw, {
+      session,
+      doc: base,
+      level: Number.isFinite(level) && level <= 5 ? level : 1,
+      jobId: null,
+      sourceIds: plan.sourceIds,
+      palaceId: plan.chains[0]?.palaceId ?? null,
+      mainQuestions: plan.sourceIds.map(sourceQuestion).filter((q): q is PalaceQuizQuestion => q != null && q.id > 0),
+      reservedIds: Object.keys(docRef.current.questions).map(Number),
+    })
+    return { plan, mode: replace ? 'replace' : 'append', result, removal }
+  }, [allChains, jobs, roots, session, sourceQuestion])
+
+  /** 确认导入：替换时先去掉旧题；导入的错题重新打开（不再「先跳过 / 不补了」）、不再等你导入。可撤销。 */
+  const commitImport = useCallback(async (preview: ImportPreview, keep: (id: number) => boolean = () => true) => {
+    const added = preview.result.added.filter((item) => keep(item.question.id))
+    if (!added.length) return []
+    const frozen = new Set(docRef.current.batch_roots)
+    const batchNumber = docRef.current.batch_mode === 'all' ? undefined : docRef.current.batch_number
+    added.forEach((item) => {
+      if (batchNumber != null && frozen.has(item.rootId)) item.batchNumber = batchNumber
+    })
+    const roots = [...new Set(added.map((item) => item.rootId))]
+    const replacedRoots = preview.removal ? Object.keys(preview.removal.levels).map(Number) : []
+    const beforeChains = Object.fromEntries(roots.map((id) => [id, docRef.current.chains[id]]))
+    await mutate((current) => {
+      let next = current
+      if (preview.removal) {
+        const fresh = buildChains(current, allRoots(current, mainWrong), jobs)
+        next = removeLatestLevel(current, fresh, replacedRoots, false).doc
+      }
+      const chainsNext = { ...next.chains }
+      roots.forEach((id) => delete chainsNext[id])
+      return releaseHeld({
+        ...next,
+        chains: chainsNext,
+        manual_pack: null,
+        questions: { ...next.questions, ...Object.fromEntries(added.map((item) => [item.question.id, item])) },
+      }, [...roots, ...replacedRoots])
+    })
+    const ids = added.map((item) => item.question.id)
+    toast.success(`导入 ${added.length} 道补漏题${preview.removal ? `，替换掉 ${Object.keys(preview.removal.removed.questions).length} 道旧题` : ''}`, {
+      duration: 8000,
+      action: {
+        label: '撤销',
+        onClick: () => void mutate((current) => {
+          const questions = { ...current.questions }
+          const statesNext = { ...current.states }
+          ids.forEach((id) => {
+            delete questions[id]
+            delete statesNext[id]
+          })
+          const chainsNext = { ...current.chains }
+          roots.forEach((id) => {
+            if (beforeChains[id]) chainsNext[id] = beforeChains[id]
+          })
+          const restored = { ...current, questions, states: statesNext, chains: chainsNext }
+          return preview.removal ? restoreRemoval(restored, preview.removal) : restored
+        }),
+      },
+    })
+    return added
+  }, [jobs, mainWrong, mutate])
+
+  /** 给这些错题复制出题提示词（攻坚包），去外部 AI 用。 */
+  const copyPrompt = useCallback(async (rootIds: number[], avoidStems: readonly string[] = []) => {
+    const plan = planImport(docRef.current, allChains, roots, jobs, rootIds)
+    if (!plan.jobs.length) {
+      toast.info('这些错题现在不需要出题')
+      return false
+    }
+    await store.ensureQuestions(plan.sourceIds.filter((id) => id > 0))
+    const allStates = { ...(states as Record<number, QuizRuntimeState>), ...(docRef.current.states as Record<number, QuizRuntimeState>) }
+    const texts = await Promise.all(plan.jobs.map((job) => buildJobPrompt(job, job.sourceIds.map(sourceQuestion).filter((q): q is PalaceQuizQuestion => q != null), allStates, docRef.current, avoidStems, session)))
+    try {
+      if (!navigator.clipboard?.writeText) throw new Error('当前环境不支持写入剪贴板')
+      await navigator.clipboard.writeText(texts.join('\n\n---\n\n'))
+    } catch (error) {
+      // 手机主屏 PWA 偶尔会拒绝写剪贴板：说清楚，别让弹窗卡住。
+      toast.error(`没复制上：${error instanceof Error ? error.message : '剪贴板不可用'}`)
+      return false
+    }
+    void mutate((d) => ({ ...d, manual_pack: { batch_number: batch.number, root_ids: plan.chains.map((c) => c.rootId), copied_at: new Date().toISOString() } }))
+    return true
+  }, [allChains, batch.number, jobs, mutate, roots, session, sourceQuestion, states, store])
+
   return {
-    doc, mutate, changeSettings, jobs, chains, allChains, outOfScope, scope, palaceTitle, batch, batchChains, summary, overall, activeJobs,
-    generate, updateState, dispose, advanceBatch, carryForNextRound,
+    doc, mutate, changeSettings, jobs, chains, allChains, roots, outOfScope, scope, palaceTitle, batch, batchChains, summary, overall, activeJobs,
+    generate, updateState, dispose, advanceBatch, carryForNextRound, docReady, redo, previewImport, commitImport, copyPrompt,
     aiLabel: ai.config?.label ?? null, refreshJobs,
   }
 }

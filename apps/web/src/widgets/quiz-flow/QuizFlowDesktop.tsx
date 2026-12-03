@@ -3,7 +3,7 @@ import { ArrowLeft, ArrowRight, ChevronsLeft, LayoutGrid, LoaderCircle } from 'l
 import { ChapterRail, NumberStrip, QuestionCard, questionOutcome } from '@/modules/quiz-flow/public'
 import { QuizFlowCharge } from './QuizFlowCharge'
 import { QuizFlowListPanel } from './QuizFlowListPanel'
-import { BatchDoneBanner, InlineWaitBanner, InterludeCard } from './QuizFlowPieces'
+import { BatchDoneBanner, InlineWaitBanner, InterludeCard, SettledStrip, SprintPaceChip } from './QuizFlowPieces'
 import { QuizFlowTopBar } from './QuizFlowTopBar'
 import { QuizAiAskButton, QuizAiSheetSpacer } from '@/widgets/quiz-ai-ask'
 import { mainStageAiTarget } from './quizFlowAiTarget'
@@ -59,9 +59,14 @@ export function QuizFlowDesktop({ vm }: { vm: QuizFlowWorkspaceModel }) {
         menu={vm.menu}
         scope={vm.scope}
         onClearScope={vm.railActions.onClearBatch}
-        aiSlot={vm.stage === 'main' ? (
-          <QuizAiAskButton variant="pill" target={mainStageAiTarget(vm)} onQuestionUpdated={(question) => vm.store.putQuestion(question)} />
-        ) : null}
+        aiSlot={(
+          <>
+            <SprintPaceChip vm={vm} />
+            {vm.stage === 'main' ? (
+              <QuizAiAskButton variant="pill" target={mainStageAiTarget(vm)} onQuestionUpdated={(question) => vm.store.putQuestion(question)} />
+            ) : null}
+          </>
+        )}
       />
       <div className="flex min-h-0 flex-1 gap-4">
         <main className="flex min-h-0 min-w-0 flex-1 flex-col gap-2">
@@ -86,6 +91,7 @@ export function QuizFlowDesktop({ vm }: { vm: QuizFlowWorkspaceModel }) {
                   />
                 </div>
               </div>
+              <SettledStrip vm={vm} />
               <BatchDoneBanner vm={vm} />
               <InlineWaitBanner vm={vm} />
               {vm.interludeItem ? (
@@ -119,8 +125,17 @@ export function QuizFlowDesktop({ vm }: { vm: QuizFlowWorkspaceModel }) {
                 <div className="flex flex-1 flex-col items-center justify-center gap-2 rounded-[22px] border border-qf-border text-qf-muted">
                   {visible.length ? <LoaderCircle className="size-5 animate-spin" /> : (
                     <>
-                      <p>这个范围里没有题。</p>
-                      <button type="button" onClick={() => vm.setPanel('settings')} className="text-sm text-qf-sky">调整做题设置</button>
+                      {vm.settledScopes.length ? (
+                        <>
+                          <p>这里的题都已结算，本轮不再出题。</p>
+                          <button type="button" onClick={vm.restoreAllSettled} className="rounded-xl bg-qf-amber px-4 py-2 text-sm font-semibold text-qf-ink-on-accent">放回本轮</button>
+                        </>
+                      ) : (
+                        <>
+                          <p>这个范围里没有题。</p>
+                          <button type="button" onClick={() => vm.setPanel('settings')} className="text-sm text-qf-sky">调整做题设置</button>
+                        </>
+                      )}
                     </>
                   )}
                 </div>

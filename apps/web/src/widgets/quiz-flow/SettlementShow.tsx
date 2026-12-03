@@ -20,10 +20,13 @@ export function SettlementShow({
   kind,
   summary,
   onClose,
+  onUndo,
 }: {
   kind: 'range' | 'round'
   summary: SettlementSummary
   onClose: () => void
+  /** 点错了：撤销这次结算（只有范围结算提供） */
+  onUndo?: () => void
 }) {
   const accuracy = summary.answered ? summary.correct / summary.answered : 0
   const grade = settlementGrade(summary)
@@ -51,6 +54,10 @@ export function SettlementShow({
     const stamp = window.setTimeout(() => soundComboMilestone('real', perfect ? 3 : grade.tone === 'ok' ? 2 : 1), reduced ? 0 : STAMP_MS)
     const onKey = (event: KeyboardEvent) => {
       if (event.key === 'Escape' || event.key === 'Enter') onClose()
+      else if (onUndo && (event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'z') {
+        event.preventDefault()
+        onUndo()
+      }
     }
     window.addEventListener('keydown', onKey)
     return () => {
@@ -58,7 +65,7 @@ export function SettlementShow({
       window.clearTimeout(stamp)
       window.removeEventListener('keydown', onKey)
     }
-  }, [grade.tone, onClose, perfect])
+  }, [grade.tone, onClose, onUndo, perfect])
 
   const stats: [string, string, string][] = [
     ['做了', `${summary.answered}`, summary.questions > summary.answered ? `/${summary.questions} 题` : '题'],
@@ -155,6 +162,17 @@ export function SettlementShow({
         >
           {kind === 'round' ? '开始新一轮' : '继续做题'}
         </button>
+        {onUndo ? (
+          <button
+            type="button"
+            onClick={onUndo}
+            title="Ctrl+Z"
+            className="qf-settle-up relative mt-2 w-full rounded-xl py-2 text-[13px] text-qf-muted transition hover:bg-qf-glass-hover hover:text-qf-ink-soft"
+            style={{ '--qf-delay': `${STAMP_MS + 800}ms` } as CSSProperties}
+          >
+            点错了，撤销结算
+          </button>
+        ) : null}
       </div>
     </div>
   )

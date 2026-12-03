@@ -7,8 +7,11 @@ import {
   interludesAfter,
   lineageOf,
   planInsertions,
+  planImport,
   planJobs,
   rearrangeInsertions,
+  removeLatestLevel,
+  restoreRemoval,
   unitsFullyCleared,
   type JobLike,
   type RemediationDoc,
@@ -193,5 +196,62 @@ describe('switching where remediation questions go', () => {
     const result = rearrangeInsertions(doc, 'insert', [], null, 1)
     expect(result.moved).toBe(0)
     expect(result.unplaced).toBe(2)
+  })
+})
+
+describe('重来与导入', () => {
+  function docWithLevels() {
+    const doc = emptyRemediationDoc()
+    addQuestion(doc, -1, 1, 100)
+    addQuestion(doc, -2, 1, 100)
+    doc.states[-1] = { resolved: true, correct: false }
+    doc.states[-2] = { resolved: true, correct: true }
+    addQuestion(doc, -3, 2, 100, -1)
+    doc.states[-3] = { resolved: true, correct: true }
+    doc.insertions[-3] = 5
+    return doc
+  }
+
+  it('重来只去掉最新一级（含作答和插播位置），链退回待出这一级', () => {
+    const doc = docWithLevels()
+    const chains = buildChains(doc, wrong, [])
+    expect(chains[0].status).toBe('cleared')
+    const removal = removeLatestLevel(doc, chains, [100], true)
+    expect(Object.keys(removal.removed.questions)).toEqual(['-3'])
+    expect(removal.answered).toBe(1)
+    expect(removal.doc.questions[-1]).toBeDefined()
+    expect(removal.doc.insertions[-3]).toBeUndefined()
+    expect(removal.doc.held_roots).toEqual([100])
+    const after = buildChains(removal.doc, wrong, [])[0]
+    expect(after.status).toBe('needs_next')
+    expect(after.nextLevel).toBe(2)
+    expect(after.nextSourceIds).toEqual([-1])
+
+    const restored = restoreRemoval(removal.doc, removal)
+    expect(restored.questions[-3]).toBeDefined()
+    expect(restored.states[-3]).toEqual({ resolved: true, correct: true })
+    expect(restored.insertions[-3]).toBe(5)
+    expect(restored.held_roots).toEqual([])
+  })
+
+  it('导入计划：没题的出下一级；有题的针对最新一级（可替换）', () => {
+    const doc = docWithLevels()
+    const chains = buildChains(doc, wrong, [])
+    const plan = planImport(doc, chains, wrong, [], [100, 200])
+    expect(plan.replaceable.map((c) => c.rootId)).toEqual([100])
+    const byRoot = Object.fromEntries(plan.chains.map((c) => [c.rootId, c]))
+    expect(byRoot[100].nextLevel).toBe(2)
+    expect(byRoot[100].nextSourceIds).toEqual([-1])
+    expect(byRoot[200].nextLevel).toBe(1)
+    expect(plan.sourceIds.sort()).toEqual([-1, 200])
+  })
+
+  it('先跳过 / 不补了的错题也能导入', () => {
+    const doc = emptyRemediationDoc()
+    doc.chains[200] = { disposition: 'let_go', at: '' }
+    const chains = buildChains(doc, wrong, [])
+    const plan = planImport(doc, chains, wrong, [], [200])
+    expect(plan.chains.map((c) => c.rootId)).toEqual([200])
+    expect(plan.jobs).toHaveLength(1)
   })
 })

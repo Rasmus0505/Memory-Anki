@@ -20,7 +20,7 @@ export function useQuizFlow(workspace = 'primary') {
     const onOnline = () => void store.flush()
     const onVisible = () => {
       if (document.visibilityState === 'hidden') void store.flush()
-      else void store.load()
+      else void store.refresh()
     }
     window.addEventListener('online', onOnline)
     document.addEventListener('visibilitychange', onVisible)

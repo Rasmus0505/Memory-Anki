@@ -38,6 +38,21 @@ export type QuizFlowPanel = 'settings' | 'settle' | 'range-settle' | 'history' |
 export interface SettlementShow {
   kind: 'range' | 'round'
   summary: SettlementSummary
+  /** 范围结算才有：撤销时要拿掉的结算记录，以及结算前的勾选范围 */
+  undo?: { scopeId: string; batchKeys: BatchKey[] }
+}
+
+type QuizFlowStoreLike = ReturnType<typeof useQuizFlow>['store']
+
+/** 存本轮设置；没存上就明说（不然像结算、勾选这种改动，刷新后悄悄丢了）。返回是否存上。 */
+async function saveSettings(store: QuizFlowStoreLike, patch: Parameters<QuizFlowStoreLike['updateSettings']>[0]) {
+  try {
+    await store.updateSettings(patch)
+    return true
+  } catch (error) {
+    toast.error(`没保存上，已恢复原样：${error instanceof Error ? error.message : '网络异常'}`)
+    return false
+  }
 }
 
 /**
@@ -176,7 +191,7 @@ export function useQuizFlowWorkspace() {
     setKeyboardOption(0)
     store.dispatch({ kind: 'moved', index: progress.question_ids.indexOf(id) })
     if (!inView.length) {
-      void store.updateSettings({ flow: { batch_unit_ids: [] } })
+      void saveSettings(store, { flow: { batch_unit_ids: [] } })
       toast.info('它不在勾选的范围里，已切回全部题目')
     }
   }, [progress, store, visible])
@@ -227,27 +242,69 @@ export function useQuizFlowWorkspace() {
     const summary = summarize(rangeSettle.keys, rangeSettle.title)
     if (!summary) return
     const settledNow = new Set(rangeSettle.keys)
+    const scopeId = `s-${Date.now().toString(36)}`
     // 先放结算页（爽感不等网络），保存在后台进行。
     setPanel(null)
     setRangeSettle(null)
-    setSettlement({ kind: 'range', summary })
-    await store.updateSettings({
+    setSettlement({ kind: 'range', summary, undo: { scopeId, batchKeys: [...(flow?.batch_unit_ids ?? [])] } })
+    await saveSettings(store, {
       flow: {
         settled_scopes: [
           ...(flow?.settled_scopes ?? []),
-          { id: `s-${Date.now().toString(36)}`, title: summary.title, keys: rangeSettle.keys, settled_at: new Date().toISOString(), summary },
+          { id: scopeId, title: summary.title, keys: rangeSettle.keys, settled_at: new Date().toISOString(), summary },
         ],
         batch_unit_ids: (flow?.batch_unit_ids ?? []).filter((key) => !settledNow.has(key)),
       },
     })
   }, [flow?.batch_unit_ids, flow?.settled_scopes, rangeSettle, store, summarize])
+  /** 结算页「撤销」：拿掉刚才那条结算记录，勾选范围恢复成结算前的样子；已写入的排期本来就不动。 */
+  const undoSettlement = useCallback(async () => {
+    const undo = settlement?.undo
+    if (!undo) return
+    const title = settlement.summary.title
+    setSettlement(null)
+    const live = store.getSnapshot().session?.settings.flow
+    const saved = await saveSettings(store, {
+      flow: {
+        settled_scopes: (live?.settled_scopes ?? []).filter((scope) => scope.id !== undo.scopeId),
+        batch_unit_ids: undo.batchKeys,
+      },
+    })
+    if (saved) toast.info(`已撤销「${title}」的结算，题目放回本轮`)
+  }, [settlement, store])
   /** 整轮结算：结算前先把成绩单算好，开了新一轮再放结算页。 */
   const confirmRoundSettle = useCallback(async () => {
     const summary = summarize(null, '本轮')
-    await store.startNextRound(remediation.carryForNextRound())
+    try {
+      await store.startNextRound(remediation.carryForNextRound())
+    } catch (error) {
+      toast.error(`结算没成功，本轮原样保留：${error instanceof Error ? error.message : '网络异常'}`)
+      return
+    }
     setPanel(null)
     if (summary) setSettlement({ kind: 'round', summary })
   }, [remediation, store, summarize])
+
+  // 每天第一次打开（凌晨 3 点换日后）：上一轮自动结算存进历史，按今天到期的复习 + 今天的新宫殿开新一轮。
+  // 等补漏记录读完再换，没补完的错题才能带过去；带上旧轮编号，多台设备同时打开也只换一次。
+  const rolledFor = useRef<string | null>(null)
+  const staleRoundId = session?.today && session.round.study_day < session.today ? session.round.round_id : null
+  const { docReady: remediationReady, carryForNextRound } = remediation
+  useEffect(() => {
+    if (!staleRoundId || !remediationReady || rolledFor.current === staleRoundId || snapshot.sync === 'offline') return
+    rolledFor.current = staleRoundId
+    const summary = summarize(null, '本轮')
+    void store.startNextRound(carryForNextRound(), staleRoundId)
+      .then(() => {
+        toast.success('新的一天：上一轮已自动结算，今天到期的复习和新宫殿已排好', {
+          duration: 8000,
+          action: summary ? { label: '看上一轮成绩', onClick: () => setSettlement({ kind: 'round', summary }) } : undefined,
+        })
+      })
+      .catch(() => {
+        rolledFor.current = null
+      })
+  }, [carryForNextRound, remediationReady, snapshot.sync, staleRoundId, store, summarize])
 
   /** 章节地图「查看宫殿」：在当前页打开宫殿导图并定位到那个单元；关掉后回到跟随当前题。 */
   const [lookupTarget, setLookupTarget] = useState<{ palaceId: number; nodeUids: readonly string[] } | null>(null)
@@ -259,13 +316,13 @@ export function useQuizFlowWorkspace() {
     onToggleBatch: (keys: BatchKey[], on: boolean) => {
       const next = new Set(flow?.batch_unit_ids ?? [])
       keys.forEach((key) => (on ? next.add(key) : next.delete(key)))
-      void store.updateSettings({ flow: { batch_unit_ids: [...next] } })
+      void saveSettings(store, { flow: { batch_unit_ids: [...next] } })
     },
     onOnlyBatch: (keys: BatchKey[]) => {
-      void store.updateSettings({ flow: { batch_unit_ids: [...keys] } })
+      void saveSettings(store, { flow: { batch_unit_ids: [...keys] } })
       toast.info('只做这里勾选的范围，点「做全部」恢复')
     },
-    onClearBatch: () => void store.updateSettings({ flow: { batch_unit_ids: [] } }),
+    onClearBatch: () => void saveSettings(store, { flow: { batch_unit_ids: [] } }),
     onMastered: (unit) => {
       if (!session) return
       void rateQuizFlowUnitApi(session.round.round_id, unit.unit_id, 3).then((result) => {
@@ -278,14 +335,14 @@ export function useQuizFlowWorkspace() {
       const on = !deferred.has(unit.unit_id)
       if (on) deferred.add(unit.unit_id)
       else deferred.delete(unit.unit_id)
-      void store.updateSettings({ flow: { deferred_unit_ids: [...deferred] } })
+      void saveSettings(store, { flow: { deferred_unit_ids: [...deferred] } })
       toast.info(on ? `「${unit.title}」的题挪到最后做` : `「${unit.title}」恢复原来的顺序`)
     },
     onSkipPalaces: (palaces, skip, title) => {
       const ids = palaces.filter((palace) => palace.skipped !== skip).map((palace) => palace.palace_id)
       if (!ids.length) return
       store.dispatch({ kind: skip ? 'palaces_skipped' : 'palaces_unskipped', palace_ids: ids }, { immediate: true })
-      window.setTimeout(() => void store.load(), 600)
+      void store.refresh()
       toast.info(skip ? `「${title}」本轮不再出题，排期不受影响` : `「${title}」恢复出题`)
     },
     onRedoWrong: (questionIds, title) => {
@@ -296,7 +353,7 @@ export function useQuizFlowWorkspace() {
         return
       }
       wrong.forEach((id) => store.dispatch({ kind: 'answer_undone', question_id: id }))
-      window.setTimeout(() => void store.load(), 600)
+      void store.refresh()
       focusQuestions(wrong)
       toast.info(`「${title}」的 ${wrong.length} 道错题已清空作答，重做一遍`)
     },
@@ -321,7 +378,7 @@ export function useQuizFlowWorkspace() {
       setPanel('range-settle')
     },
     onUnsettle: (keys, title) => {
-      void store.updateSettings({ flow: { settled_scopes: unsettleKeys(flow?.settled_scopes, keys) } })
+      void saveSettings(store, { flow: { settled_scopes: unsettleKeys(flow?.settled_scopes, keys) } })
       toast.info(`「${title}」已撤销结算，没做的题放回本轮`)
     },
   }), [copyOutline, copyQuestions, flow?.batch_unit_ids, flow?.deferred_unit_ids, flow?.settled_scopes, focusQuestions, session, store])
@@ -357,6 +414,12 @@ export function useQuizFlowWorkspace() {
     onDeleteQuestion: () => (!interludeItem && current ? void answering.deleteQuestion(current) : undefined),
     onResetAnswer: resetCurrentAnswer,
   })
+
+  /** 已结算的范围不再出题；这里给主界面一个「放回本轮」的明确出口，避免题突然不见。 */
+  const restoreAllSettled = useCallback(() => {
+    void saveSettings(store, { flow: { settled_scopes: [] } })
+    toast.info('已结算的范围放回本轮')
+  }, [store])
 
   const wrongQuestions = useMemo(() => (progress
     ? progress.question_ids.filter((id) => progress.states[id]?.resolved && progress.states[id]?.correct === false)
@@ -402,7 +465,7 @@ export function useQuizFlowWorkspace() {
     resetCurrentAnswer,
     interlude, interludeItem, pendingInterludes,
     interactionRef, fontScale, lookupFocus, lookupTarget, palaceTitle,
-    settledKeys, openWrongIds, rangeSettle, summarize, confirmRangeSettle, confirmRoundSettle, settlement, setSettlement, batchDone, railActions, menu, counts, scope,
+    settledKeys, settledScopes: settledScopes ?? [], restoreAllSettled, openWrongIds, rangeSettle, summarize, confirmRangeSettle, confirmRoundSettle, settlement, setSettlement, undoSettlement, batchDone, railActions, menu, counts, scope,
   }
 }
 

@@ -80,8 +80,14 @@ export function NextStepCard({
   onBackToMain,
   onMasterUnits,
   onImportClipboard,
+  onOpenImport,
+  onRedo,
 }: {
   onImportClipboard: () => void
+  /** 打开「复制 / 导入」面板，给这些错题导入 */
+  onOpenImport: (rootIds: number[]) => void
+  /** 打开「重来」确认 */
+  onRedo: (chains: ChainView[]) => void
   controller: RemediationController
   onPractice: () => void
   onBackToMain: () => void
@@ -89,9 +95,13 @@ export function NextStepCard({
 }) {
   const { summary, batchChains: chains, doc, activeJobs, batch } = controller
   const byStatus = (status: ChainView['status']) => chains.filter((chain) => chain.status === status)
-  const failed = byStatus('failed')
-  const needsNext = byStatus('needs_next')
-  const needsGen = byStatus('needs_generation')
+  // 「重来」后等你导入的错题单独一张卡，不混进「待出题」。
+  const held = new Set(doc.held_roots ?? [])
+  const waiting = chains.filter((chain) => held.has(chain.rootId) && (chain.status === 'needs_generation' || chain.status === 'needs_next' || chain.status === 'failed'))
+  const notHeld = (list: ChainView[]) => list.filter((chain) => !held.has(chain.rootId))
+  const failed = notHeld(byStatus('failed'))
+  const needsNext = notHeld(byStatus('needs_next'))
+  const needsGen = notHeld(byStatus('needs_generation'))
   const maxed = byStatus('maxed')
   const level = needsNext[0]?.nextLevel ?? 2
   const roots = (list: ChainView[]) => list.map((chain) => chain.rootId)
@@ -134,7 +144,7 @@ export function NextStepCard({
   if (failed.length) {
     return (
       <Card tone="bad" title={`${failed.length} 道错题的出题任务失败了`} detail="可能是网络或模型配置问题。重试不会重复出题。">
-        <Primary onClick={() => void controller.generate(failedPlan(failed), 'manual')}>
+        <Primary onClick={() => void controller.generate(failedPlan(failed), 'manual', { force: true })}>
           <RotateCcw className="size-4" /> 重试
         </Primary>
         <OtherChoices choices={parkChoices(failed)} />
@@ -143,8 +153,23 @@ export function NextStepCard({
   }
   if (summary.pendingQuestions) {
     return (
-      <Card tone="amber" title={`有 ${summary.pendingQuestions} 道补漏题等你做`} detail={`${where(answering)}。${activeJobs.length ? `另外 AI 还在出 ${activeJobs.length} 组题，出好会接着排进来。` : '做对就击碎；做错的题会进入下一级。'}`}>
+      <Card tone="amber" title={`有 ${summary.pendingQuestions} 道补漏题等你做`} detail={`${where(answering)}。${activeJobs.length ? `另外 AI 还在出 ${activeJobs.length} 组题，出好会接着排进来。` : '做对就击碎；做错的题会进入下一级。'}${waiting.length ? `另有 ${waiting.length} 道错题等你导入新题。` : ''}`}>
         <Primary onClick={onPractice}>开始补漏</Primary>
+        <OtherChoices choices={[
+          { label: '这组题不满意，重来', hint: '去掉这些错题现在这一级的题，让 AI 换个角度重出，或者你自己从外部 AI 导入。', onSelect: () => onRedo(answering) },
+          ...(waiting.length ? [{ label: `给等你导入的 ${waiting.length} 道错题导入`, hint: '粘贴外部 AI 的回复，先预览再放进来。', onSelect: () => onOpenImport(roots(waiting)) }] : []),
+        ]} />
+      </Card>
+    )
+  }
+  if (waiting.length && !activeJobs.length) {
+    return (
+      <Card tone="sky" title={`${waiting.length} 道错题等你导入新题`} detail={`${where(waiting)}。旧题已经去掉，AI 不会自动重出。复制提示词给外部 AI，再把回复导入。`}>
+        <Primary onClick={() => onOpenImport(roots(waiting))}>复制 / 导入</Primary>
+        <OtherChoices choices={[
+          { label: '还是让 AI 出', hint: '不用外部 AI 了，交给 AI 重新出这一级。', onSelect: () => void controller.generate(controllerPlan(waiting), 'manual', { force: true }) },
+          ...parkChoices(waiting),
+        ]} />
       </Card>
     )
   }
@@ -159,9 +184,11 @@ export function NextStepCard({
     const wrong = needsNext.reduce((sum, chain) => sum + chain.nextSourceIds.length, 0)
     return (
       <Card tone="amber" title={`R${level - 1} 还有 ${wrong} 道没做对`} detail={`${where(needsNext)}。让 AI 针对这 ${wrong} 道再出一级（R${level}），换个角度练。`}>
-        <Primary onClick={() => void controller.generate(controllerPlan(needsNext), 'manual')}>
-          <Sparkles className="size-4" /> 出 R{level} 题
-        </Primary>
+        {doc.mode === 'manual' ? <Primary onClick={() => onOpenImport(roots(needsNext))}>复制 / 导入 R{level} 题</Primary> : (
+          <Primary onClick={() => void controller.generate(controllerPlan(needsNext), 'manual')}>
+            <Sparkles className="size-4" /> 出 R{level} 题
+          </Primary>
+        )}
         <OtherChoices choices={parkChoices(needsNext)} />
       </Card>
     )
@@ -177,7 +204,7 @@ export function NextStepCard({
     const later = doc.mode === 'ai' && doc.trigger === 'after_main'
     return (
       <Card tone="amber" title={`${needsGen.length} 道错题还没有补漏题`} detail={`${where(needsGen)}。` + (later ? '按你的设置，真题全部做完后会一起出题。也可以现在就出。' : doc.mode === 'manual' ? '复制攻坚包给外部 AI，再把它的回复导入。' : '让 AI 为这些错题出 R1 题。')}>
-        {doc.mode === 'manual' ? null : (
+        {doc.mode === 'manual' ? <Primary onClick={() => onOpenImport(roots(needsGen))}>复制 / 导入</Primary> : (
           <Primary onClick={() => void controller.generate(controllerPlan(needsGen), 'manual')}>
             <Sparkles className="size-4" /> {later ? '现在就出' : '出 R1 题'}
           </Primary>

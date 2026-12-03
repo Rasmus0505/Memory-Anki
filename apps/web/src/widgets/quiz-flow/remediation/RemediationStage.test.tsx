@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 import type { QuizFlowSnapshot, QuizFlowStore } from '@/modules/quiz-flow/public'
 import type { PalaceQuizQuestion } from '@/shared/api/contracts'
@@ -92,6 +92,12 @@ function makeHarness() {
       jobs: [],
       chains,
       allChains: chains,
+      roots: mainWrong,
+      docReady: true,
+      redo: vi.fn().mockResolvedValue(undefined),
+      previewImport: vi.fn(() => null),
+      commitImport: vi.fn().mockResolvedValue([]),
+      copyPrompt: vi.fn().mockResolvedValue(true),
       outOfScope: 0,
       scope: null,
       palaceTitle: () => '民国教育宫',
@@ -170,16 +176,56 @@ describe('RemediationStage', () => {
     })
   })
 
-  it('做题时铺满整个窗口（浮层），看补漏全貌可退出', () => {
+  it('做题时嵌在刷题流里（不是全屏浮层），列表让位给题目；还没开始做时点结束直接退出', () => {
     const { store, snapshot, buildController } = makeHarness()
     render(
       <RemediationStage controller={buildController(() => undefined)} store={store} snapshot={snapshot} onBackToMain={vi.fn()} />,
     )
     fireEvent.click(screen.getByRole('button', { name: '开始补漏' }))
-    // 浮层挂在 body 上，覆盖整个窗口，原来的设置与错题列表不再挤着题目
-    expect(screen.getByTestId('remediation-practice').className).toContain('fixed inset-0')
-    fireEvent.click(screen.getByRole('button', { name: /看补漏全貌/ }))
+    // 和真题一样嵌在中间这一栏：不再盖住顶栏和章节地图；补漏的设置与错题列表让位给题目
+    expect(screen.getByTestId('remediation-practice').className).not.toContain('fixed')
+    expect(screen.queryByTestId('remediation-chain-browser')).toBeNull()
+    // 两道都没做：结束时先问剩下的怎么处理
+    fireEvent.click(screen.getByRole('button', { name: /^结束$/ }))
+    expect(screen.getByRole('dialog', { name: '结束这次补漏' })).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: /留着，下次接着做/ }))
     expect(screen.queryByTestId('remediation-practice')).toBeNull()
+  })
+
+  it('提前结束时可以把剩下的错题先跳过', () => {
+    const { store, snapshot, buildController } = makeHarness()
+    const controller = buildController(() => undefined)
+    render(<RemediationStage controller={controller} store={store} snapshot={snapshot} onBackToMain={vi.fn()} />)
+    fireEvent.click(screen.getByRole('button', { name: '开始补漏' }))
+    fireEvent.click(screen.getByRole('button', { name: /^结束$/ }))
+    fireEvent.click(screen.getByRole('button', { name: /剩下的先跳过/ }))
+    expect(controller.dispose).toHaveBeenCalledWith([101, 102], 'deferred')
+    expect(screen.queryByTestId('remediation-practice')).toBeNull()
+  })
+
+  it('多选错题后批量处理', () => {
+    const { store, snapshot, buildController } = makeHarness()
+    const controller = buildController(() => undefined)
+    render(<RemediationStage controller={controller} store={store} snapshot={snapshot} onBackToMain={vi.fn()} />)
+    fireEvent.click(screen.getByRole('button', { name: /多选/ }))
+    fireEvent.click(screen.getByRole('button', { name: '全选' }))
+    const bar = screen.getByTestId('remediation-select-bar')
+    expect(bar.textContent).toContain('已选 2')
+    fireEvent.click(within(bar).getByRole('button', { name: '不补了' }))
+    expect(controller.dispose).toHaveBeenCalledWith([101, 102], 'let_go')
+  })
+
+  it('重来：弹窗写明会去掉几道题，选让 AI 重出', async () => {
+    const { store, snapshot, buildController } = makeHarness()
+    const controller = buildController(() => undefined)
+    render(<RemediationStage controller={controller} store={store} snapshot={snapshot} onBackToMain={vi.fn()} />)
+    fireEvent.click(screen.getByRole('button', { name: /多选/ }))
+    fireEvent.click(screen.getByRole('button', { name: '全选' }))
+    fireEvent.click(within(screen.getByTestId('remediation-select-bar')).getByRole('button', { name: '重来' }))
+    const dialog = screen.getByRole('dialog', { name: '重来这组补漏题' })
+    expect(dialog.textContent).toContain('R1')
+    fireEvent.click(within(dialog).getByRole('button', { name: '删掉，让 AI 重出' }))
+    await waitFor(() => expect(controller.redo).toHaveBeenCalledWith([101, 102], 'ai'))
   })
 
   it('Backspace 删除当前补漏题，之后的题照常做', async () => {
@@ -223,9 +269,10 @@ describe('RemediationStage 补的是哪里', () => {
   it('错题按宫殿分组，做题时题头写明宫殿与单元、补的是哪道错题', () => {
     const { store, snapshot, buildController } = makeHarness()
     render(<RemediationStage controller={buildController(() => undefined)} store={store} snapshot={snapshot} onBackToMain={vi.fn()} />)
-    const group = screen.getByTestId('remediation-palace-group')
-    expect(group.textContent).toContain('民国教育宫')
-    expect(group.textContent).toContain('2 道')
+    const rows = screen.getAllByTestId('remediation-chain-row')
+    expect(rows).toHaveLength(2)
+    expect(rows[0].textContent).toContain('民国教育宫')
+    expect(rows[0].textContent).toContain('国民政府时期的教育')
     fireEvent.click(screen.getByRole('button', { name: '开始补漏' }))
     expect(screen.getByText('民国教育宫 · 国民政府时期的教育')).toBeTruthy()
     expect(screen.getByText('补的是这道错题：')).toBeTruthy()

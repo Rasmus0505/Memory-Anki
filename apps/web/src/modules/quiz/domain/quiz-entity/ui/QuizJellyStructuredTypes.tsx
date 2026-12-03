@@ -76,6 +76,43 @@ export function MatchingJellyBlock({
     return false
   })
 
+  // 提交后：逐行写清「你连的 → 你选的那个」，连错的下面补一行正确答案；全对则整块都是绿色。
+  if (currentState.resolved) {
+    const rightTextById = new Map(pairs.map((p) => [p.right_id, p.right]))
+    return (
+      <div ref={rootRef} className="space-y-3" data-quiz-question-interaction="matching">
+        <div className="space-y-2" data-testid="matching-result">
+          {pairs.map((pair, idx) => {
+            const chosenRightId = matchingPairs[pair.left_id] || null
+            const ok = chosenRightId === pair.right_id
+            return (
+              <div
+                key={pair.left_id}
+                data-feel-verdict={ok ? 'ok' : 'bad'}
+                className={cn(
+                  'rounded-2xl border-2 px-3 py-2.5 text-sm',
+                  ok ? 'border-success bg-success-soft text-success-strong' : 'border-destructive bg-danger-soft text-danger-strong',
+                )}
+              >
+                <div className="flex items-center gap-2">
+                  <span aria-hidden="true" data-feel-badge="">{idx + 1}</span>
+                  <span className="min-w-0 flex-1 font-semibold">{pair.left}</span>
+                  <span aria-hidden="true" className="shrink-0 text-muted-foreground">→</span>
+                  <span className="min-w-0 flex-1 font-semibold">{chosenRightId ? rightTextById.get(chosenRightId) : '（没连）'}</span>
+                  {ok ? <Check className="size-4 shrink-0" aria-label="连对" /> : <X className="size-4 shrink-0" aria-label="连错" />}
+                </div>
+                {ok ? null : (
+                  <div className="mt-1 pl-7 text-xs font-medium text-success-strong">正确：{pair.right}</div>
+                )}
+              </div>
+            )
+          })}
+        </div>
+        {renderResolvedFeedback(currentState.correct, question.analysis, compact)}
+      </div>
+    )
+  }
+
   return (
     <div ref={rootRef} className="space-y-3" data-quiz-question-interaction="matching">
       <div className="flex items-center justify-between text-xs text-muted-foreground">
@@ -355,290 +392,4 @@ export function OrderingJellyBlock({
   )
 }
 
-export function CategorizationJellyBlock({
-  question,
-  currentState,
-  compact,
-  onStateChange,
-  showDuration,
-  answerFeedback,
-  renderResolvedFeedback,
-}: JellyBlockProps) {
-  const categories = question.answer_payload.categories || []
-  const items = question.answer_payload.items || []
-  const assignments = currentState.categorizationAssignments || {}
-  const selectedItemId = currentState.selectedCategorizationItemId || null
-  const unassignedItems = items.filter((item) => !assignments[item.id])
-  const [dragOverCategoryId, setDragOverCategoryId] = useState<string | null>(null)
-  const [draggingItemId, setDraggingItemId] = useState<string | null>(null)
-  const [dragOverTray, setDragOverTray] = useState(false)
-
-  const assignItemToCategory = (itemId: string, categoryId: string) => {
-    if (!itemId || currentState.resolved) return
-    onStateChange((current) => ({
-      ...current,
-      categorizationAssignments: {
-        ...(current.categorizationAssignments || {}),
-        [itemId]: categoryId,
-      },
-      selectedCategorizationItemId: null,
-    }))
-  }
-
-  const unassignItem = (itemId: string) => {
-    if (!itemId || currentState.resolved) return
-    onStateChange((current) => {
-      const next = { ...(current.categorizationAssignments || {}) }
-      delete next[itemId]
-      return {
-        ...current,
-        categorizationAssignments: next,
-        selectedCategorizationItemId:
-          current.selectedCategorizationItemId === itemId ? null : current.selectedCategorizationItemId,
-      }
-    })
-  }
-
-  const isDraggingAssigned = Boolean(draggingItemId && assignments[draggingItemId])
-
-  // 键盘与点选完全等价：数字键选第 N 个还没归类的词，再按字母键（A = 第一个分类）放进去。
-  // 只在没作答时响应；数字/字母没有修饰键，输入框里打字不会触发。
-  const rootRef = useRef<HTMLDivElement | null>(null)
-  useJellyKeyboard(!currentState.resolved, rootRef, (event, root) => {
-    const digit = digitIndex(event.key)
-    if (digit != null) {
-      const item = unassignedItems[digit]
-      if (!item) return false
-      onStateChange((current) => ({
-        ...current,
-        selectedCategorizationItemId: selectedItemId === item.id ? null : item.id,
-      }))
-      return true
-    }
-    const letter = letterIndex(event.key)
-    if (letter != null && selectedItemId) {
-      const category = categories[letter]
-      if (!category || assignments[selectedItemId] === category.id) return false
-      assignItemToCategory(selectedItemId, category.id)
-      return true
-    }
-    if (event.key === 'Enter') return clickJellySubmit(root)
-    return false
-  })
-
-  return (
-    <div ref={rootRef} className="space-y-3" data-quiz-question-interaction="categorization">
-      {!currentState.resolved && (unassignedItems.length > 0 || isDraggingAssigned) ? (
-        <div
-          onDragOver={(event) => {
-            event.preventDefault()
-            setDragOverTray(true)
-          }}
-          onDragLeave={() => setDragOverTray(false)}
-          onDrop={(event) => {
-            event.preventDefault()
-            setDragOverTray(false)
-            const droppedId = event.dataTransfer.getData('text/plain') || draggingItemId
-            setDraggingItemId(null)
-            if (droppedId) unassignItem(droppedId)
-          }}
-          className={cn(
-            'flex min-h-12 flex-wrap items-center gap-2 rounded-2xl border border-dashed p-3 transition-colors',
-            dragOverTray
-              ? 'border-primary bg-primary-soft/30'
-              : 'border-border/70 bg-muted/25',
-          )}
-        >
-          {unassignedItems.map((item, itemIdx) => (
-            <button
-              key={item.id}
-              type="button"
-              draggable={!currentState.resolved}
-              onDragStart={(event) => {
-                event.dataTransfer.setData('text/plain', item.id)
-                setDraggingItemId(item.id)
-              }}
-              onDragEnd={() => {
-                setDraggingItemId(null)
-                setDragOverCategoryId(null)
-                setDragOverTray(false)
-              }}
-              data-feel-picked={selectedItemId === item.id ? 'true' : undefined}
-              onClick={() => {
-                onStateChange((current) => ({
-                  ...current,
-                  selectedCategorizationItemId: selectedItemId === item.id ? null : item.id,
-                }))
-              }}
-              className={cn(
-                'ma-jelly-chip rounded-full border px-3 py-1.5 text-sm font-medium',
-                selectedItemId === item.id
-                  ? 'border-primary bg-primary-soft text-primary ring-2 ring-primary/30'
-                  : 'border-border/80 bg-background hover:border-primary/45',
-              )}
-            >
-              <span aria-hidden="true" className="mr-1.5 font-mono text-[11px] tabular-nums text-muted-foreground">{itemIdx + 1}</span>
-              {item.text}
-            </button>
-          ))}
-          {isDraggingAssigned ? (
-            <span className="text-xs text-muted-foreground">拖回此处移出桶</span>
-          ) : null}
-        </div>
-      ) : null}
-
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-        {categories.map((category, catIdx) => {
-          const bucketItems = items.filter((item) => assignments[item.id] === category.id)
-          const isDropHot = !currentState.resolved && dragOverCategoryId === category.id
-          const canTapAssign = !currentState.resolved && selectedItemId != null && assignments[selectedItemId] !== category.id
-          return (
-            <div
-              key={category.id}
-              onDragOver={(event) => {
-                event.preventDefault()
-                if (!currentState.resolved) setDragOverCategoryId(category.id)
-              }}
-              onDragLeave={() => {
-                setDragOverCategoryId((prev) => (prev === category.id ? null : prev))
-              }}
-              onDrop={(event) => {
-                event.preventDefault()
-                setDragOverCategoryId(null)
-                const itemId = event.dataTransfer.getData('text/plain') || draggingItemId
-                setDraggingItemId(null)
-                if (itemId) assignItemToCategory(itemId, category.id)
-              }}
-              className={cn(
-                'min-h-28 rounded-2xl border p-3 transition-all',
-                isDropHot
-                  ? 'border-primary/70 bg-primary-soft/25 ring-2 ring-primary/25'
-                  : canTapAssign
-                    ? 'border-primary/40 bg-card/80'
-                    : 'border-border/65 bg-card/60',
-              )}
-            >
-              <button
-                type="button"
-                aria-label={category.name}
-                data-feel-drop=""
-                disabled={currentState.resolved}
-                className={cn(
-                  'ma-jelly-chip mb-2.5 flex w-full items-center justify-between gap-2 rounded-xl border border-border/60 bg-muted/40 px-3 py-2 text-left text-sm font-semibold text-foreground transition-colors',
-                  !currentState.resolved && 'hover:border-primary/45 hover:bg-primary-soft/25',
-                )}
-                onClick={() => {
-                  if (!selectedItemId || currentState.resolved) return
-                  assignItemToCategory(selectedItemId, category.id)
-                }}
-              >
-                <span className="flex min-w-0 items-center gap-2">
-                  <span
-                    aria-hidden="true"
-                    className={cn('size-2.5 shrink-0 rounded-full border', `ma-pair-tone-${catIdx % 6}`)}
-                  />
-                  <span aria-hidden="true" className="shrink-0 font-mono text-[11px] text-muted-foreground">{String.fromCharCode(65 + catIdx)}</span>
-                  <span className="truncate">{category.name}</span>
-                </span>
-                <span
-                  aria-hidden="true"
-                  className="shrink-0 rounded-md border border-border/60 bg-background/80 px-1.5 py-0.5 font-mono text-[11px] tabular-nums text-muted-foreground"
-                >
-                  {bucketItems.length}
-                </span>
-              </button>
-
-              <div className="flex min-h-10 flex-wrap items-start gap-2">
-                {bucketItems.length === 0 ? (
-                  <span className="px-1 py-1 text-xs text-muted-foreground/70">
-                    {canTapAssign ? '点此放入' : '拖入或点选词卡'}
-                  </span>
-                ) : (
-                  bucketItems.map((item) => {
-                    const isOk = currentState.resolved && item.category_id === category.id
-                    const isBad = currentState.resolved && item.category_id !== category.id
-                    const isSelected = !currentState.resolved && selectedItemId === item.id
-                    return (
-                      <div
-                        key={item.id}
-                        data-feel-picked={isSelected ? 'true' : undefined}
-                        data-feel-verdict={isOk ? 'ok' : isBad ? 'bad' : undefined}
-                        className={cn(
-                          'ma-jelly-pop inline-flex max-w-full items-center gap-1 rounded-xl border text-xs font-medium transition-all',
-                          !currentState.resolved && !isSelected && 'border-border/75 bg-background/90 text-foreground hover:border-primary/45',
-                          isSelected && 'border-primary bg-primary-soft text-primary ring-2 ring-primary/30',
-                          isOk && 'border-success/50 bg-success-soft text-success-strong',
-                          isBad && 'border-destructive/50 bg-danger-soft text-danger-strong',
-                        )}
-                      >
-                        <button
-                          type="button"
-                          draggable={!currentState.resolved}
-                          disabled={currentState.resolved}
-                          onDragStart={(event) => {
-                            event.dataTransfer.setData('text/plain', item.id)
-                            setDraggingItemId(item.id)
-                          }}
-                          onDragEnd={() => {
-                            setDraggingItemId(null)
-                            setDragOverCategoryId(null)
-                            setDragOverTray(false)
-                          }}
-                          onClick={() => {
-                            if (currentState.resolved) return
-                            if (isSelected) {
-                              unassignItem(item.id)
-                            } else {
-                              onStateChange((current) => ({
-                                ...current,
-                                selectedCategorizationItemId: item.id,
-                              }))
-                            }
-                          }}
-                          className="ma-jelly-chip min-w-0 px-2.5 py-1.5 text-left leading-snug"
-                        >
-                          {item.text}
-                        </button>
-                        {!currentState.resolved ? (
-                          <button
-                            type="button"
-                            aria-label={`移出 ${item.text}`}
-                            onClick={() => unassignItem(item.id)}
-                            className="mr-1 inline-flex size-5 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground"
-                          >
-                            <X className="size-3" />
-                          </button>
-                        ) : null}
-                      </div>
-                    )
-                  })
-                )}
-              </div>
-            </div>
-          )
-        })}
-      </div>
-
-      {!currentState.resolved ? (
-        <Button
-          type="button" data-jelly-submit="true"
-          onClick={(event) => {
-            const correct = items.every((item) => assignments[item.id] === item.category_id)
-            onStateChange((current) => ({ ...current, resolved: true, correct }))
-            showDuration(event.currentTarget, answerFeedback(correct, 'above'))
-          }}
-        >
-          提交归类
-        </Button>
-      ) : (
-        <div data-feel-explain="" className="rounded-2xl border border-border/70 bg-muted/40 px-4 py-3 text-sm">
-          正确归类：
-          {items
-            .map((item) => `${item.text} → ${categories.find((c) => c.id === item.category_id)?.name || item.category_id}`)
-            .join('；')}
-        </div>
-      )}
-      {renderResolvedFeedback(currentState.resolved ? currentState.correct : undefined, question.analysis, compact)}
-    </div>
-  )
-}
+export { CategorizationJellyBlock } from './QuizJellyCategorization'

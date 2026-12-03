@@ -7,17 +7,26 @@ export function batchQuestionIds(session: QuizFlowSession, keys: readonly BatchK
   if (!keys.length) return null
   const wanted = new Set(keys)
   const ids = new Set<number>()
+  let matched = false
   for (const subject of session.map.subjects) {
     for (const chapter of subject.chapters) {
       for (const palace of chapter.palaces) {
-        if (wanted.has(`p:${palace.palace_id}`)) palace.question_ids.forEach((id) => ids.add(id))
+        if (wanted.has(`p:${palace.palace_id}`)) {
+          matched = true
+          palace.question_ids.forEach((id) => ids.add(id))
+        }
         for (const unit of palace.units) {
-          if (wanted.has(`u:${unit.unit_id}`)) unit.question_ids.forEach((id) => ids.add(id))
+          if (wanted.has(`u:${unit.unit_id}`)) {
+            matched = true
+            unit.question_ids.forEach((id) => ids.add(id))
+          }
         }
       }
     }
   }
-  return ids
+  // 勾选的宫殿/单元已经不在地图里（被移出本轮、清单变了）：这个勾选已失效，当作没勾，
+  // 不能因此让整个题目列表变空。
+  return matched ? ids : null
 }
 
 /**
@@ -105,8 +114,13 @@ export function visibleQuestionIds(
   if (settled) ids = ids.filter((id) => !settled.has(id))
   if (options.wrongFirst) {
     const hoisted = wrongUnitQuestionIds(session.map.units, progress)
-    const open = (id: number) => hoisted.has(id) && !progress.states[id]?.resolved
-    ids = [...ids.filter(open), ...ids.filter((id) => !open(id))]
+    // 已做的题钉在原来的位置不动，只在「还没做」的空位里重排：否则答错一题，同单元剩下的题全冲到最前，
+    // 已做的被挤到后面，题号条整个换位、当前题的序号乱跳。
+    const resolved = (id: number) => Boolean(progress.states[id]?.resolved)
+    const openIds = ids.filter((id) => !resolved(id))
+    const reordered = [...openIds.filter((id) => hoisted.has(id)), ...openIds.filter((id) => !hoisted.has(id))]
+    let cursor = 0
+    ids = ids.map((id) => (resolved(id) ? id : reordered[cursor++]))
   }
   if (options.deferredUnitIds.length) {
     const deferred = new Set<number>()

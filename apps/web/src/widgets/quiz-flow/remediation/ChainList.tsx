@@ -1,8 +1,9 @@
-import type { PalaceQuizQuestion } from '@/shared/api/contracts'
+import { useEffect, useRef, useState } from 'react'
+import { MoreHorizontal } from 'lucide-react'
 import { cn } from '@/shared/lib/utils'
 import { MAX_LEVEL, type ChainView } from './remediationModel'
 
-const STATUS_TEXT: Record<ChainView['status'], string> = {
+export const STATUS_TEXT: Record<ChainView['status'], string> = {
   needs_generation: '待出题',
   generating: 'AI 出题中',
   answering: '待你作答',
@@ -16,7 +17,7 @@ const STATUS_TEXT: Record<ChainView['status'], string> = {
   mastered: '已掌握',
 }
 
-function Stone({ state, level }: { state: 'ok' | 'bad' | 'pending' | 'empty' | 'busy'; level: number }) {
+export function Stone({ state, level }: { state: 'ok' | 'bad' | 'pending' | 'empty' | 'busy'; level: number }) {
   return (
     <span
       title={`R${level}`}
@@ -34,7 +35,7 @@ function Stone({ state, level }: { state: 'ok' | 'bad' | 'pending' | 'empty' | '
   )
 }
 
-function stones(chain: ChainView) {
+export function stones(chain: ChainView) {
   const result: { level: number; state: 'ok' | 'bad' | 'pending' | 'empty' | 'busy' }[] = []
   for (let level = 1; level <= MAX_LEVEL; level += 1) {
     const found = chain.levels.find((item) => item.level === level)
@@ -49,86 +50,50 @@ function stones(chain: ChainView) {
   return result
 }
 
-/**
- * 错题按宫殿分组：组头写清「哪座宫殿 · 第几批 · 几道」，每道错题一行：题干、所在单元、R1→R5 进度、
- * 现在的状态；悬停才出现处理按钮。
- */
-export function ChainList({
-  chains,
-  questionOf,
-  unitTitle,
-  palaceTitle,
-  batchLabel,
-  onDispose,
-  title,
-  hint,
-  muted = false,
-}: {
-  chains: ChainView[]
-  questionOf: (id: number) => PalaceQuizQuestion | undefined
-  unitTitle: (unitId: string) => string
-  palaceTitle: (palaceId: number) => string
-  /** 这条链属于哪一批（分批补漏时），没有就不显示 */
-  batchLabel?: (chain: ChainView) => string | null
-  onDispose: (chain: ChainView, action: 'deferred' | 'let_go' | 'mastered' | 'open') => void
-  title: string
-  hint?: string
-  muted?: boolean
-}) {
-  if (!chains.length) return null
-  const groups = new Map<number, ChainView[]>()
-  for (const chain of chains) groups.set(chain.palaceId, [...(groups.get(chain.palaceId) ?? []), chain])
+export type ChainAction = 'deferred' | 'let_go' | 'mastered' | 'open' | 'redo' | 'import'
+
+/** 一道错题现在能做的处理（恢复 / 先跳过 / 不补了 / 会了 / 重来 / 导入）。 */
+export function chainActions(chain: ChainView): { action: ChainAction; label: string; hint: string; tone?: 'ok' | 'sky' }[] {
+  const parked = chain.status === 'deferred' || chain.status === 'let_go' || chain.status === 'mastered'
+  const list: { action: ChainAction; label: string; hint: string; tone?: 'ok' | 'sky' }[] = parked
+    ? [{ action: 'open', label: '恢复', hint: '回到要补的列表', tone: 'sky' }]
+    : [
+        { action: 'deferred', label: '先跳过', hint: '挪到最后，稍后再补' },
+        { action: 'let_go', label: '不补了', hint: '不再出补漏题，评分保持不变' },
+        { action: 'mastered', label: '会了', hint: '记为已掌握，单元记为记得', tone: 'ok' },
+      ]
+  if (chain.levels.length) list.push({ action: 'redo', label: '重来', hint: '去掉最新一级的题，重出或自己导入' })
+  list.push({ action: 'import', label: '导入题目', hint: '粘贴外部 AI 的回复' })
+  return list
+}
+
+/** 手机上没有悬停：每行一个「⋯」，点开选处理。 */
+export function RowMenu({ chain, onAction }: { chain: ChainView; onAction: (action: ChainAction) => void }) {
+  const [open, setOpen] = useState(false)
+  const ref = useRef<HTMLDivElement | null>(null)
+  useEffect(() => {
+    if (!open) return
+    const close = (event: PointerEvent) => {
+      if (!ref.current?.contains(event.target as Node)) setOpen(false)
+    }
+    window.addEventListener('pointerdown', close)
+    return () => window.removeEventListener('pointerdown', close)
+  }, [open])
   return (
-    <section className={cn('space-y-2', muted && 'opacity-80')}>
-      <div className="flex items-baseline gap-2 px-1">
-        <h3 className="text-xs font-semibold text-qf-ink-soft">{title}</h3>
-        <span className="text-[11px] tabular-nums text-qf-faint">{chains.length} 道错题 · {groups.size} 座宫殿</span>
-        {hint ? <span className="ml-auto truncate text-[11px] text-qf-faint">{hint}</span> : null}
-      </div>
-      {[...groups.entries()].map(([palaceId, list]) => {
-        const batches = [...new Set(list.map((chain) => batchLabel?.(chain)).filter((label): label is string => Boolean(label)))]
-        return (
-          <div key={palaceId} data-testid="remediation-palace-group" className="overflow-hidden rounded-2xl border border-qf-border bg-qf-glass">
-            <div className="flex items-center gap-2 border-b border-qf-border/70 px-3 py-1.5">
-              <span className="size-1.5 shrink-0 rounded-full bg-qf-bad" />
-              <span className="min-w-0 truncate text-[12.5px] font-semibold text-qf-ink">{palaceTitle(palaceId)}</span>
-              {batches.map((label) => (
-                <span key={label} className="shrink-0 rounded-full bg-qf-amber/15 px-1.5 py-px text-[10.5px] font-semibold text-qf-amber">{label}</span>
-              ))}
-              <span className="ml-auto shrink-0 text-[11px] tabular-nums text-qf-faint">{list.length} 道</span>
-            </div>
-            {list.map((chain) => {
-              const stem = questionOf(chain.rootId)?.stem ?? '读取题目…'
-              const parked = chain.status === 'deferred' || chain.status === 'let_go' || chain.status === 'mastered'
-              return (
-                <div key={chain.rootId} tabIndex={0} className="group flex items-center gap-3 px-3 py-2 outline-none hover:bg-qf-glass-hover focus-visible:bg-qf-glass-hover">
-                  <div className="min-w-0 flex-1">
-                    <p className="truncate text-[13px] text-qf-ink">{stem.replace(/\s+/g, ' ')}</p>
-                    <p className="truncate text-[11px] text-qf-faint">{unitTitle(chain.unitId)}</p>
-                  </div>
-                  <div className="flex gap-1">
-                    {stones(chain).map((stone) => <Stone key={stone.level} level={stone.level} state={stone.state} />)}
-                  </div>
-                  <span className={cn('w-[72px] text-right text-[11px]', chain.status === 'cleared' || chain.status === 'mastered' ? 'text-qf-ok' : chain.status === 'failed' || chain.status === 'maxed' ? 'text-qf-bad' : 'text-qf-muted')}>
-                    {STATUS_TEXT[chain.status]}
-                  </span>
-                  <span className="hidden gap-1 group-hover:flex group-focus-within:flex">
-                    {parked ? (
-                      <button type="button" onClick={() => onDispose(chain, 'open')} className="rounded-md px-1.5 py-0.5 text-[11px] text-qf-sky hover:bg-qf-glass">恢复</button>
-                    ) : (
-                      <>
-                        <button type="button" onClick={() => onDispose(chain, 'deferred')} className="rounded-md px-1.5 py-0.5 text-[11px] text-qf-muted hover:bg-qf-glass" title="挪到最后，稍后再补">先跳过</button>
-                        <button type="button" onClick={() => onDispose(chain, 'let_go')} className="rounded-md px-1.5 py-0.5 text-[11px] text-qf-muted hover:bg-qf-glass" title="不再出补漏题，评分保持不变">不补了</button>
-                        <button type="button" onClick={() => onDispose(chain, 'mastered')} className="rounded-md px-1.5 py-0.5 text-[11px] text-qf-ok hover:bg-qf-glass" title="记为已掌握，单元记为记得">会了</button>
-                      </>
-                    )}
-                  </span>
-                </div>
-              )
-            })}
-          </div>
-        )
-      })}
-    </section>
+    <div ref={ref} className="relative [@media(hover:hover)]:hidden">
+      <button type="button" aria-label="处理这道错题" aria-expanded={open} onClick={() => setOpen((v) => !v)} className="flex size-8 items-center justify-center rounded-lg text-qf-muted hover:bg-qf-glass">
+        <MoreHorizontal className="size-4" />
+      </button>
+      {open ? (
+        <div role="menu" className="absolute right-0 top-9 z-30 w-[220px] rounded-2xl border border-qf-border-strong bg-qf-sheet p-1.5 shadow-[0_24px_60px_-20px_var(--color-qf-shadow)]">
+          {chainActions(chain).map((item) => (
+            <button key={item.action} type="button" role="menuitem" onClick={() => { setOpen(false); onAction(item.action) }} className="block w-full rounded-xl px-3 py-2 text-left hover:bg-qf-glass-hover">
+              <span className={cn('block text-[13px] font-semibold', item.tone === 'ok' ? 'text-qf-ok' : item.tone === 'sky' ? 'text-qf-sky' : 'text-qf-ink')}>{item.label}</span>
+              <span className="block text-[11px] text-qf-muted">{item.hint}</span>
+            </button>
+          ))}
+        </div>
+      ) : null}
+    </div>
   )
 }

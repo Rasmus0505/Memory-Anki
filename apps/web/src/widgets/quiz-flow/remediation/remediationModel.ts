@@ -53,6 +53,10 @@ export interface RemediationDoc {
   preexisting_roots: number[]
   /** 手动攻坚包：复制过哪一批（只是记录，复制本身不改变任何进度） */
   manual_pack: { batch_number: number; root_ids: number[]; copied_at: string } | null
+  /** 「一键 AI 出补漏题」创建的任务：不管「新题放哪」怎么设，出好的题都固定放在补漏页 */
+  block_jobs?: string[]
+  /** 「重来」后等你自己导入的错题：AI 不会自动给它们出题，直到你点「让 AI 出」或导入了新题 */
+  held_roots?: number[]
   /** 预习：AI 按知识点出的基础题（不属于任何错题链） */
   preview: { questions: Record<string, PreviewQuestion>; states: Record<string, QuizRuntimeState> }
 }
@@ -392,5 +396,111 @@ export function carryOver(doc: RemediationDoc, chains: readonly ChainView[], roo
     states,
     chains: Object.fromEntries(Object.entries(doc.chains).filter(([id]) => keep.has(Number(id)) && doc.chains[id].disposition === 'deferred')),
     carried_roots: roots.filter((root) => keep.has(root.id)),
+  }
+}
+
+/** 「重来」能作用到的链：已经有补漏题的（去掉的是它最新的一级）。 */
+export function redoableChains(chains: readonly ChainView[]) {
+  return chains.filter((chain) => chain.levels.length > 0)
+}
+
+export interface LevelRemoval {
+  /** 去掉后的文档 */
+  doc: RemediationDoc
+  /** 被去掉的题（连同作答、插播位置），撤销时原样放回 */
+  removed: { questions: Record<string, RemediationQuestion>; states: Record<string, QuizRuntimeState>; insertions: Record<string, number> }
+  /** 去掉的题里已经做过几道 */
+  answered: number
+  /** 每条链去掉的是哪一级 */
+  levels: Record<number, number>
+  /** 去掉的题干（重出时告诉 AI 别再出一样的） */
+  stems: string[]
+}
+
+/**
+ * 「重来」：把这些错题最新一级的补漏题整组去掉（含作答），链退回「待出这一级」。
+ * hold = true 时登记为「等你导入」，AI 不会自动重出。
+ */
+export function removeLatestLevel(doc: RemediationDoc, chains: readonly ChainView[], rootIds: readonly number[], hold: boolean): LevelRemoval {
+  const wanted = new Set(rootIds)
+  const levels: Record<number, number> = {}
+  const ids = new Set<string>()
+  for (const chain of chains) {
+    const last = chain.levels.at(-1)
+    if (!wanted.has(chain.rootId) || !last) continue
+    levels[chain.rootId] = last.level
+    last.ids.forEach((id) => ids.add(String(id)))
+  }
+  const pick = <T>(record: Record<string, T>, keep: boolean) => Object.fromEntries(Object.entries(record).filter(([id]) => ids.has(id) === !keep)) as Record<string, T>
+  const removed = { questions: pick(doc.questions, false), states: pick(doc.states, false), insertions: pick(doc.insertions, false) }
+  const touched = Object.keys(levels).map(Number)
+  const held = new Set(doc.held_roots ?? [])
+  touched.forEach((id) => (hold ? held.add(id) : held.delete(id)))
+  return {
+    doc: {
+      ...doc,
+      questions: pick(doc.questions, true),
+      states: pick(doc.states, true),
+      insertions: pick(doc.insertions, true),
+      held_roots: [...held],
+    },
+    removed,
+    answered: Object.values(removed.states).filter((state) => state?.resolved).length,
+    levels,
+    stems: Object.values(removed.questions).map((item) => item.question.stem).filter((stem): stem is string => Boolean(stem)),
+  }
+}
+
+/** 撤销「重来」：去掉的题、作答和插播位置原样放回，「等你导入」的登记取消。 */
+export function restoreRemoval(doc: RemediationDoc, removal: Pick<LevelRemoval, 'removed' | 'levels'>): RemediationDoc {
+  const roots = new Set(Object.keys(removal.levels).map(Number))
+  return {
+    ...doc,
+    questions: { ...doc.questions, ...removal.removed.questions },
+    states: { ...doc.states, ...removal.removed.states },
+    insertions: { ...doc.insertions, ...removal.removed.insertions },
+    held_roots: (doc.held_roots ?? []).filter((id) => !roots.has(id)),
+  }
+}
+
+/** 不再「等你导入」（让 AI 出了、或者导入了新题）。 */
+export function releaseHeld(doc: RemediationDoc, rootIds: readonly number[]): RemediationDoc {
+  if (!doc.held_roots?.length) return doc
+  const release = new Set(rootIds)
+  return { ...doc, held_roots: doc.held_roots.filter((id) => !release.has(id)) }
+}
+
+const NEEDS: ChainStatus[] = ['needs_generation', 'needs_next', 'failed']
+
+export interface ImportPlan {
+  /** 要导入到的链（「替换」时按去掉最新一级之后算） */
+  chains: ChainView[]
+  /** 这些链里已经有补漏题、可以选「替换」的 */
+  replaceable: ChainView[]
+  /** 出题来源（导入时只认这些来源的题） */
+  sourceIds: number[]
+  /** 出题提示词用的任务（按宫殿 + 级别合并） */
+  jobs: PlannedJob[]
+}
+
+/**
+ * 导入 / 复制提示词作用到哪些错题、哪一级：
+ * - 还没有题（待出题、待出下一级、出题失败）→ 出下一级；
+ * - 已经有题的 → 针对它最新的一级（「追加」往这一级里加题，「替换」先去掉这一级再放新题）。
+ */
+export function planImport(doc: RemediationDoc, chains: readonly ChainView[], roots: readonly MainWrong[], jobs: readonly JobLike[], rootIds: readonly number[]): ImportPlan {
+  const wanted = new Set(rootIds)
+  const targets = chains.filter((chain) => wanted.has(chain.rootId))
+  const replaceable = targets.filter((chain) => !NEEDS.includes(chain.status) && chain.levels.length > 0)
+  const base = replaceable.length ? removeLatestLevel(doc, chains, replaceable.map((c) => c.rootId), false).doc : doc
+  // 按「去掉最新一级之后」重新算一遍（不看「先跳过 / 不补了」，导入是你主动要补）。
+  const planned = buildChains({ ...base, chains: {} }, roots.filter((r) => wanted.has(r.id)), jobs)
+    .filter((chain) => chain.nextLevel <= MAX_LEVEL && chain.nextSourceIds.length > 0 && chain.status !== 'answering')
+    .map((chain) => ({ ...chain, status: 'needs_next' as ChainStatus }))
+  return {
+    chains: planned,
+    replaceable,
+    sourceIds: [...new Set(planned.flatMap((chain) => chain.nextSourceIds))],
+    jobs: planJobs(planned, ['needs_next']),
   }
 }

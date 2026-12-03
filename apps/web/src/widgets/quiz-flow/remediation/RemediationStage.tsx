@@ -1,26 +1,28 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { createPortal } from 'react-dom'
-import { ArrowLeft, ArrowRight, ClipboardPaste, Copy, Undo2 } from 'lucide-react'
+import { ArrowLeft, ArrowRight, ListChecks, Undo2 } from 'lucide-react'
 import { soundMark, soundTurn,
   getQuizChoiceShortcutOptionCount,
   isQuizChoiceAttemptClosed,
   isQuizChoiceShortcutActive,
   useQuizAnswerMode,
   useQuizAnsweringShortcuts,
-  type QuizRuntimeState,
 } from '@/modules/quiz/public'
 import { NumberStrip, rateQuizFlowUnitApi, type QuizFlowSnapshot, type QuizFlowStore } from '@/modules/quiz-flow/public'
 import type { PalaceQuizQuestion } from '@/shared/api/contracts'
 import { toast } from '@/shared/feedback/toast'
 import { cn } from '@/shared/lib/utils'
 import { QuizAiAskButton } from '@/widgets/quiz-ai-ask'
-import { buildJobPrompt, importGenerated } from './remediationAdapters'
-import { ChainList } from './ChainList'
+import { ChainBrowser } from './ChainBrowser'
+import type { ChainAction } from './ChainList'
+import { EndPracticeDialog, ImportSheet, RedoDialog, type EndSummary } from './RemediationDialogs'
 import { NextStepCard } from './NextStepCard'
-import { isChainOpen, planJobs, type ChainView, type RemediationQuestion } from './remediationModel'
+import { RemediationActions, type RemediationRun } from './RemediationActions'
+import { isChainOpen, planJobs, type ChainView, type RemediationDoc, type RemediationQuestion } from './remediationModel'
 import { RemediationQuestionView } from './RemediationQuestionView'
-import { RemediationSettings } from './RemediationSettings'
-import type { RemediationController } from './useRemediationController'
+import type { ImportMode, RemediationController } from './useRemediationController'
+
+type PracticeFilter = 'all' | 'wrong' | 'marked'
+const NEEDS_STATUSES: ChainView['status'][] = ['needs_generation', 'needs_next', 'failed']
 
 function sortBatchQuestionIds(
   questions: Readonly<Record<string, RemediationQuestion>>,
@@ -55,8 +57,14 @@ export function RemediationStage({
   const [sessionRoots, setSessionRoots] = useState<number[]>([])
   const [cursor, setCursor] = useState(0)
   const [keyboardOption, setKeyboardOption] = useState(0)
-  const [pasteOpen, setPasteOpen] = useState(false)
-  const [pasteText, setPasteText] = useState('')
+  const [filter, setFilter] = useState<PracticeFilter>('all')
+  const [importTarget, setImportTarget] = useState<{ rootIds: number[]; autoRead: boolean; mode: ImportMode } | null>(null)
+  const [redoChains, setRedoChains] = useState<ChainView[] | null>(null)
+  const [endSummary, setEndSummary] = useState<EndSummary | null>(null)
+  const [selected, setSelected] = useState<Set<number> | null>(null)
+  // 点了操作区的按钮：等设置（含分批）生效、这一批定下来后再真正复制 / 导入 / 出题。
+  const [pendingRun, setPendingRun] = useState<RemediationRun | null>(null)
+  const dialogOpen = importTarget != null || redoChains != null || endSummary != null
   const interactionRef = useRef<HTMLDivElement | null>(null)
   const answerMode = useQuizAnswerMode()
 
@@ -72,9 +80,14 @@ export function RemediationStage({
     return order
   }, [batchChains, sessionRoots])
 
-  const list = useMemo(() => (
+  const fullList = useMemo(() => (
     practicing ? sortBatchQuestionIds(doc.questions, activeRootOrder) : []
   ), [activeRootOrder, doc.questions, practicing])
+  const wrongIds = useMemo(() => fullList.filter((id) => doc.states[id]?.resolved && doc.states[id]?.correct === false), [doc.states, fullList])
+  const markedIds = useMemo(() => fullList.filter((id) => doc.questions[id]?.question.marked), [doc.questions, fullList])
+  // 只看做错的 / 标记的：筛完没题了就回到全部。
+  const list = filter === 'wrong' && wrongIds.length ? wrongIds : filter === 'marked' && markedIds.length ? markedIds : fullList
+  const activeFilter: PracticeFilter = list === fullList ? 'all' : filter
 
   const safeCursor = list.length ? Math.max(0, Math.min(cursor, list.length - 1)) : 0
   const currentId = list[safeCursor]
@@ -149,21 +162,46 @@ export function RemediationStage({
   const exitPractice = useCallback(() => {
     setPracticing(false)
     setSessionRoots([])
+    setFilter('all')
+    setEndSummary(null)
   }, [])
 
-  const startPracticing = useCallback((nextQuestions: Readonly<Record<string, RemediationQuestion>> = doc.questions) => {
-    const roots = batchChains.map((chain) => chain.rootId)
+  /** 结束：还有没做的题就先问剩下的怎么处理；都做完了直接回补漏页。 */
+  const requestEnd = useCallback(() => {
+    const roots = new Set(sessionRoots)
+    const pendingChains = controller.allChains.filter((chain) => roots.has(chain.rootId) && chain.status === 'answering')
+    const pendingQuestions = pendingChains.reduce((sum, chain) => sum + chain.pendingIds.length, 0)
+    if (!pendingQuestions) {
+      exitPractice()
+      return
+    }
+    const answeredIds = fullList.filter((id) => doc.states[id]?.resolved)
+    setEndSummary({
+      total: fullList.length,
+      answered: answeredIds.length,
+      correct: answeredIds.filter((id) => doc.states[id]?.correct !== false).length,
+      pendingChains,
+      pendingQuestions,
+    })
+  }, [controller.allChains, doc.states, exitPractice, fullList, sessionRoots])
+
+  const startPracticing = useCallback((added: readonly RemediationQuestion[] = []) => {
+    // 刚导入的题可能属于别的批次 / 先放着的错题：一起排进来，并从第一道新题开始。
+    const roots = [...new Set([...batchChains.map((chain) => chain.rootId), ...added.map((item) => item.rootId)])]
     const rootOrder = new Map(roots.map((id, idx) => [id, idx]))
+    const nextQuestions = { ...doc.questions, ...Object.fromEntries(added.map((item) => [item.question.id, item])) }
     const ordered = sortBatchQuestionIds(nextQuestions, rootOrder)
-    const firstOpen = ordered.findIndex((id) => !doc.states[id]?.resolved)
+    const firstAdded = added.length ? ordered.findIndex((id) => added.some((item) => item.question.id === id)) : -1
+    const firstOpen = firstAdded >= 0 ? firstAdded : ordered.findIndex((id) => !doc.states[id]?.resolved)
     setSessionRoots(roots)
     setPracticing(true)
+    setFilter('all')
     setKeyboardOption(0)
     setCursor(firstOpen >= 0 ? firstOpen : 0)
   }, [batchChains, doc.questions, doc.states])
 
   useQuizAnsweringShortcuts({
-    enabled: !shortcutsDisabled && practicing && current != null && !pasteOpen,
+    enabled: !shortcutsDisabled && practicing && current != null && !dialogOpen,
     questionCount: list.length,
     optionCount: getQuizChoiceShortcutOptionCount(current?.question ?? null),
     choiceShortcutsActive: current != null && isQuizChoiceShortcutActive(current.question.question_type, answerMode.mode),
@@ -188,8 +226,7 @@ export function RemediationStage({
   const questionOf = (id: number): PalaceQuizQuestion | undefined => (id < 0 ? doc.questions[id]?.question : snapshot.questions.get(id))
   const unitTitle = (unitId: string) => session?.map.units.find((unit) => unit.unit_id === unitId)?.title ?? '整座宫殿'
   const { palaceTitle } = controller
-  const others = chains.filter((chain) => !batchChains.includes(chain))
-  const batched = controller.batch.total > 1 || doc.batch_mode !== 'all'
+    const batched = controller.batch.total > 1 || doc.batch_mode !== 'all'
   const frozen = new Set(doc.batch_roots)
   const batchLabel = (chain: ChainView) => {
     if (!batched) return null
@@ -203,9 +240,32 @@ export function RemediationStage({
     return [palaceTitle(item.palaceId), unit, batch != null ? `第 ${batch} 批` : null].filter(Boolean).join(' · ')
   }
 
-  const onDispose = (chain: ChainView, action: 'deferred' | 'let_go' | 'mastered' | 'open') => (
-    action === 'mastered' ? master([chain]) : controller.dispose([chain.rootId], action)
-  )
+  /** 打开「复制 / 导入」：默认给还没题的错题；都有题了就给这一批全部（可以选替换）。 */
+  const openImport = (rootIds?: number[], autoRead = false) => {
+    const needing = batchChains.filter((chain) => NEEDS_STATUSES.includes(chain.status) && isChainOpen(chain))
+    const ids = rootIds?.length ? rootIds : (needing.length ? needing : batchChains.filter(isChainOpen)).map((chain) => chain.rootId)
+    if (!ids.length) {
+      toast.info('现在没有要补的错题')
+      return
+    }
+    // 默认「追加」（不删任何题）；要替换在面板里切。
+    setImportTarget({ rootIds: ids, autoRead, mode: 'append' })
+  }
+
+  const runAction = (list: ChainView[], action: ChainAction) => {
+    if (!list.length) return
+    if (action === 'mastered') master(list)
+    else if (action === 'redo') setRedoChains(list)
+    else if (action === 'import') openImport(list.map((chain) => chain.rootId))
+    else controller.dispose(list.map((chain) => chain.rootId), action)
+  }
+  const onDispose = (chain: ChainView, action: ChainAction) => runAction([chain], action)
+  const toggleSelected = (ids: number[]) => setSelected((current) => {
+    const next = new Set(current ?? [])
+    ids.forEach((id) => (next.has(id) ? next.delete(id) : next.add(id)))
+    return next
+  })
+  const selectedChains = selected ? chains.filter((chain) => selected.has(chain.rootId)) : []
 
   const master = (list: ChainView[]) => {
     controller.dispose(list.map((c) => c.rootId), 'mastered')
@@ -216,69 +276,45 @@ export function RemediationStage({
     }
   }
 
-  const copyPack = async () => {
-    const planned = planJobs(batchChains)
-    if (!planned.length) {
-      toast.info('这一批没有需要出题的错题')
-      return
-    }
-    await store.ensureQuestions(planned.flatMap((job) => job.sourceIds.filter((id) => id > 0)))
-    const states = { ...(snapshot.progress?.states ?? {}), ...doc.states } as Record<number, QuizRuntimeState>
-    const texts = await Promise.all(planned.map((job) => buildJobPrompt(job, job.sourceIds.map(questionOf).filter((q): q is PalaceQuizQuestion => q != null), states, doc)))
-    await navigator.clipboard.writeText(texts.join('\n\n---\n\n'))
-    const roots = planned.flatMap((job) => job.rootIds)
-    const palaces = [...new Set(planned.map((job) => palaceTitle(job.palaceId)))]
-    const again = doc.manual_pack?.batch_number === controller.batch.number
-    // 只记一笔「复制过」，不改任何题和链的状态；再点只是重新复制同一批。
-    void controller.mutate((d) => ({ ...d, manual_pack: { batch_number: controller.batch.number, root_ids: roots, copied_at: new Date().toISOString() } }))
-    toast.success(again
-      ? '已重新复制同一批攻坚包，进度没有任何变化'
-      : `攻坚包已复制（${palaces.slice(0, 2).join('、')}${palaces.length > 2 ? ` 等 ${palaces.length} 座宫殿` : ''}，${roots.length} 道错题）。把外部 AI 的完整回复复制下来，再点「从剪贴板导入并开始」`)
-  }
+  const needsGenCount = batchChains.filter((chain) => chain.status === 'needs_generation').length
 
-  const importText = async (raw: string) => {
-    if (!session || !raw.trim()) return
-    const needing = batchChains.filter((chain) => chain.status === 'needs_generation' || chain.status === 'needs_next' || chain.status === 'failed')
-    const sourceIds = needing.flatMap((chain) => chain.nextSourceIds)
-    const level = Math.min(...needing.map((chain) => chain.nextLevel), 9) || 1
-    const result = importGenerated(raw, {
-      session, doc, level, jobId: null, sourceIds, palaceId: needing[0]?.palaceId ?? null,
-      mainQuestions: sourceIds.map(questionOf).filter((q): q is PalaceQuizQuestion => q != null && q.id > 0),
-    })
-    if (!result.added.length) {
-      toast.error(result.errors[0] ?? '没读到可用的题目，确认复制的是 AI 的完整回复')
-      return
+  /** 操作区的按钮：先把这种方式的设置（和出题方式本身）生效，再做事。 */
+  const runMethod = (run: RemediationRun, patch: Partial<RemediationDoc>) => {
+    const mode = run === 'ai' ? 'ai' : 'manual'
+    if (mode !== doc.mode || Object.keys(patch).length) {
+      controller.changeSettings({ ...patch, mode })
+      if (mode === 'manual' && doc.mode === 'ai') toast.info('已切到外部 AI 方式：不再自动出题')
     }
-    if (doc.batch_mode !== 'all') {
-      const batchRoots = new Set(doc.batch_roots)
-      result.added.forEach((item) => {
-        if (batchRoots.has(item.rootId)) item.batchNumber = doc.batch_number
+    setPendingRun(run)
+  }
+  useEffect(() => {
+    if (!pendingRun || !controller.docReady) return
+    if (doc.mode !== (pendingRun === 'ai' ? 'ai' : 'manual')) return
+    if (doc.batch_mode !== 'all' && !doc.batch_roots.length) return
+    setPendingRun(null)
+    const held = new Set(doc.held_roots ?? [])
+    const needing = batchChains.filter((chain) => NEEDS_STATUSES.includes(chain.status) && isChainOpen(chain))
+    if (pendingRun === 'ai') {
+      void controller.generate(planJobs(batchChains.filter((chain) => !held.has(chain.rootId)), ['needs_generation']), 'manual')
+    } else if (pendingRun === 'paste') {
+      openImport(undefined, true)
+    } else if (!needing.length) {
+      toast.info('这一批的错题都已经有题了；要换题可以在列表里点「重来」')
+    } else {
+      void controller.copyPrompt(needing.map((chain) => chain.rootId)).then((ok) => {
+        if (ok) toast.success('出题提示词已复制：发给外部 AI，再把它的完整回复复制回来，点「粘贴回复导入」')
       })
     }
-    const mergedQuestions = { ...doc.questions, ...Object.fromEntries(result.added.map((item) => [item.question.id, item])) }
-    await controller.mutate((currentDoc) => ({ ...currentDoc, questions: { ...currentDoc.questions, ...Object.fromEntries(result.added.map((item) => [item.question.id, item])) } }))
-    void controller.mutate((d) => ({ ...d, manual_pack: null }))
-    setPasteOpen(false)
-    setPasteText('')
-    startPracticing(mergedQuestions)
-    toast.success(`导入 ${result.added.length} 道补漏题${result.rejected ? `，${result.rejected} 道来源不符已拒收` : ''}，开始做吧`)
-  }
+    // openImport 每次渲染都是新的，不放进依赖
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [batchChains, controller, doc.batch_mode, doc.batch_roots.length, doc.held_roots, doc.mode, pendingRun])
 
-  const importClipboard = async () => {
-    try {
-      await importText(await navigator.clipboard.readText())
-    } catch {
-      setPasteOpen(true)
-      toast.info('读不到剪贴板，请把回复粘贴到下面的框里')
-    }
-  }
-
-  // 做题时铺满整个窗口（与看全貌互斥）：题目卡占满高度，不再被设置、错题列表挤成一小条。
+  // 做题时和真题一样嵌在刷题流里（顶栏、章节地图都在）：题目卡占满中间这一栏，不再被设置、错题列表挤成一小条。
   const practiceOverlay = practicing && current ? (
-    <div data-testid="remediation-practice" className="qf-ink-scope fixed inset-0 z-[70] flex flex-col gap-3 bg-qf-bg px-6 py-4 text-qf-ink">
+    <div data-testid="remediation-practice" className="flex min-h-0 flex-1 flex-col gap-3">
       <div className="flex items-center gap-3">
-        <button type="button" onClick={exitPractice} className="flex shrink-0 items-center gap-1 rounded-xl border border-qf-border px-3 py-2 text-sm text-qf-ink-soft transition hover:bg-qf-glass-hover">
-          <ArrowLeft className="size-4" /> 看补漏全貌
+        <button type="button" onClick={requestEnd} title="结束这次补漏，回到补漏列表" className="flex shrink-0 items-center gap-1 rounded-xl border border-qf-border px-3 py-2 text-sm text-qf-ink-soft transition hover:bg-qf-glass-hover">
+          <ArrowLeft className="size-4" /> 结束
         </button>
         <span className="shrink-0 text-xs tabular-nums text-qf-muted">
           {controller.batch.total > 1 ? `第 ${controller.batch.number} / ${controller.batch.total} 批 · ` : ''}{safeCursor + 1} / {list.length}
@@ -301,6 +337,26 @@ export function RemediationStage({
           target={{ question: current.question, state: currentState, palaceId: current.palaceId, palaceTitle: controller.palaceTitle(current.palaceId), bankQuestionId: null }}
         />
       </div>
+      {wrongIds.length || markedIds.length ? (
+        <div role="radiogroup" aria-label="只看哪些题" className="-mt-1 flex items-center gap-1 text-xs">
+          {([['all', `全部 ${fullList.length}`, fullList.length], ['wrong', `做错的 ${wrongIds.length}`, wrongIds.length], ['marked', `标记的 ${markedIds.length}`, markedIds.length]] as const).map(([value, label, count]) => (
+            <button
+              key={value}
+              type="button"
+              role="radio"
+              aria-checked={activeFilter === value}
+              disabled={!count}
+              onClick={() => {
+                setFilter(value)
+                setCursor(0)
+                setKeyboardOption(0)
+              }}
+              className={cn('rounded-full px-2.5 py-1 transition disabled:opacity-35', activeFilter === value ? 'bg-qf-elevated font-semibold text-qf-ink' : 'text-qf-muted hover:text-qf-ink')}
+            >{label}</button>
+          ))}
+          {activeFilter === 'wrong' ? <span className="ml-1 hidden text-qf-faint sm:inline">回看错在哪；想重做一道按「撤销」</span> : null}
+        </div>
+      ) : null}
       <RemediationQuestionView
         key={current.question.id}
         item={current}
@@ -313,53 +369,146 @@ export function RemediationStage({
         interactionRef={interactionRef}
       />
       <div className="flex items-center justify-between gap-3">
-        <span className="min-w-0 truncate text-xs text-qf-faint">← → 切题 · ↑ 标记 · 数字 / 字母 选答 · 空格 下一题 · Backspace 删除 · Ctrl+Z 重答</span>
+        <span className="hidden min-w-0 truncate text-xs text-qf-faint sm:block">← → 切题 · ↑ 标记 · 数字 / 字母 选答 · 空格 下一题 · Backspace 删除 · Ctrl+Z 重答</span>
         <div className="flex shrink-0 gap-2">
           <button type="button" aria-label="撤销本题作答" title="撤销作答（PC 快捷键 Ctrl+Z）" disabled={!currentState || Object.keys(currentState).length === 0} onClick={resetCurrent} className="flex items-center gap-1 rounded-xl border border-qf-border px-4 py-2 text-sm text-qf-ink-soft disabled:opacity-40"><Undo2 className="size-4" /> 撤销</button>
           <button type="button" disabled={safeCursor <= 0} onClick={goPrev} className="flex items-center gap-1 rounded-xl border border-qf-border px-4 py-2 text-sm text-qf-ink-soft disabled:opacity-40"><ArrowLeft className="size-4" /> 上一题</button>
-          <button type="button" disabled={safeCursor >= list.length - 1} onClick={goNext} className="flex items-center gap-1 rounded-xl bg-qf-amber px-5 py-2 text-sm font-semibold text-qf-ink-on-accent disabled:opacity-40">下一题 <ArrowRight className="size-4" /></button>
+          {safeCursor >= list.length - 1 ? (
+            <button type="button" onClick={requestEnd} className="flex items-center gap-1 rounded-xl bg-qf-ok px-5 py-2 text-sm font-semibold text-qf-ink-on-accent"><ListChecks className="size-4" /> 做完了，看下一步</button>
+          ) : (
+            <button type="button" onClick={goNext} className="flex items-center gap-1 rounded-xl bg-qf-amber px-5 py-2 text-sm font-semibold text-qf-ink-on-accent">下一题 <ArrowRight className="size-4" /></button>
+          )}
         </div>
       </div>
     </div>
   ) : null
 
-  if (practiceOverlay) return createPortal(practiceOverlay, document.body)
+  const dialogs = (
+    <>
+      {importTarget ? (
+        <ImportSheet
+          key={importTarget.rootIds.join(',')}
+          controller={controller}
+          rootIds={importTarget.rootIds}
+          autoReadClipboard={importTarget.autoRead}
+          defaultMode={importTarget.mode}
+          onClose={() => setImportTarget(null)}
+          onImported={(added) => {
+            setSelected(null)
+            startPracticing(added)
+          }}
+        />
+      ) : null}
+      {redoChains ? (
+        <RedoDialog
+          controller={controller}
+          chains={redoChains}
+          onClose={() => setRedoChains(null)}
+          onImport={(rootIds) => {
+            setSelected(null)
+            setImportTarget({ rootIds, autoRead: false, mode: 'append' })
+          }}
+        />
+      ) : null}
+      {endSummary ? (
+        <EndPracticeDialog
+          summary={endSummary}
+          onClose={() => setEndSummary(null)}
+          onKeep={exitPractice}
+          onDispose={(action) => {
+            runAction(endSummary.pendingChains, action)
+            exitPractice()
+          }}
+        />
+      ) : null}
+    </>
+  )
+
+  if (practiceOverlay) return <>{practiceOverlay}{dialogs}</>
 
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto pr-1">
-      <NextStepCard controller={controller} onPractice={() => startPracticing()} onBackToMain={onBackToMain} onMasterUnits={master} onImportClipboard={() => void importClipboard()} />
+      <NextStepCard
+        controller={controller}
+        onPractice={() => startPracticing()}
+        onBackToMain={onBackToMain}
+        onMasterUnits={master}
+        onImportClipboard={() => openImport(doc.manual_pack?.root_ids, true)}
+        onOpenImport={(rootIds) => openImport(rootIds)}
+        onRedo={(list) => setRedoChains(list)}
+      />
+      <RemediationActions
+        doc={doc}
+        batchText={controller.batch.total > 1 ? `第 ${controller.batch.number} 批 · ` : ''}
+        pendingCount={needsGenCount}
+        copied={doc.manual_pack != null && doc.manual_pack.batch_number === controller.batch.number}
+        onRun={runMethod}
+      />
       {controller.batch.total > 1 ? (
         <div className="flex items-center gap-3 px-1" data-testid="remediation-batch-progress">
-          <span className="shrink-0 text-xs font-semibold text-qf-ink-soft">分批补漏 · 第 {controller.batch.number} / {controller.batch.total} 批</span>
-          <div className="flex min-w-0 flex-1 gap-1" aria-hidden>
-            {Array.from({ length: Math.min(controller.batch.total, 12) }, (_, index) => (
-              <span key={index} className={cn('h-1.5 flex-1 rounded-full', index + 1 < controller.batch.number ? 'bg-qf-ok/70' : index + 1 === controller.batch.number ? 'bg-qf-amber' : 'bg-qf-glass-hover')} />
-            ))}
-          </div>
-          <span className="shrink-0 text-[11px] tabular-nums text-qf-faint">这批 {batchChains.length} 道{controller.batch.remainingAfter ? ` · 后面 ${controller.batch.remainingAfter} 道` : ''}</span>
-        </div>
-      ) : null}
-      <RemediationSettings doc={doc} aiLabel={controller.aiLabel} onChange={controller.changeSettings} />
-      {doc.mode === 'manual' ? (
-        <div className="flex flex-wrap items-center gap-2 rounded-2xl border border-qf-border bg-qf-glass px-4 py-3">
-          <button type="button" onClick={() => void copyPack()} className="flex items-center gap-1.5 rounded-xl bg-qf-amber px-3 py-2 text-sm font-semibold text-qf-ink-on-accent"><Copy className="size-4" /> {doc.manual_pack?.batch_number === controller.batch.number ? '再复制一次（同一批）' : `复制攻坚包（第 ${controller.batch.number} 批）`}</button>
-          <button type="button" onClick={() => void importClipboard()} className="flex items-center gap-1.5 rounded-xl border border-qf-border px-3 py-2 text-sm text-qf-ink"><ClipboardPaste className="size-4" /> 从剪贴板导入并开始</button>
-          <button type="button" onClick={() => setPasteOpen((v) => !v)} className="text-xs text-qf-muted hover:text-qf-ink">{pasteOpen ? '收起粘贴框' : '手动粘贴'}</button>
-          {pasteOpen ? (
-            <div className="w-full space-y-2">
-              <textarea value={pasteText} onChange={(event) => setPasteText(event.target.value)} rows={5} placeholder="把外部 AI 的完整回复粘贴到这里" className="w-full rounded-xl border border-qf-border bg-qf-sheet p-3 text-sm text-qf-ink" />
-              <button type="button" onClick={() => void importText(pasteText)} className="rounded-xl bg-qf-ok px-3 py-1.5 text-sm font-semibold text-qf-ink-on-accent">导入并开始</button>
-            </div>
+          {controller.batch.total > 1 ? (
+            <>
+              <span className="shrink-0 text-xs font-semibold text-qf-ink-soft">分批补漏 · 第 {controller.batch.number} / {controller.batch.total} 批</span>
+              <div className="flex min-w-0 flex-1 gap-1" aria-hidden>
+                {Array.from({ length: Math.min(controller.batch.total, 12) }, (_, index) => (
+                  <span key={index} className={cn('h-1.5 flex-1 rounded-full', index + 1 < controller.batch.number ? 'bg-qf-ok/70' : index + 1 === controller.batch.number ? 'bg-qf-amber' : 'bg-qf-glass-hover')} />
+                ))}
+              </div>
+              <span className="shrink-0 text-[11px] tabular-nums text-qf-faint">这批 {batchChains.length} 道{controller.batch.remainingAfter ? ` · 后面 ${controller.batch.remainingAfter} 道` : ''}</span>
+            </>
           ) : null}
         </div>
       ) : null}
-      <ChainList title={controller.batch.total > 1 ? `第 ${controller.batch.number} 批要补的` : '要补的错题'} chains={batchChains} questionOf={questionOf} unitTitle={unitTitle} palaceTitle={palaceTitle} batchLabel={batchLabel} onDispose={onDispose} />
-      <ChainList title={controller.batch.total > 1 ? '其他批次与已处理' : '已处理'} chains={others} questionOf={questionOf} unitTitle={unitTitle} palaceTitle={palaceTitle} batchLabel={batchLabel} onDispose={onDispose} muted />
+      <ChainBrowser
+        chains={chains}
+        batchChains={batchChains}
+        batched={controller.batch.total > 1}
+        batchNumber={controller.batch.number}
+        questionOf={questionOf}
+        unitTitle={unitTitle}
+        palaceTitle={palaceTitle}
+        batchLabel={batchLabel}
+        onDispose={onDispose}
+        selected={selected}
+        onToggleSelect={() => setSelected((current) => (current ? null : new Set()))}
+        onToggle={toggleSelected}
+      />
       {controller.outOfScope ? (
         <p data-testid="remediation-out-of-scope" className="rounded-xl border border-dashed border-qf-border px-3 py-2 text-[12px] text-qf-muted">
           范围外还有 {controller.outOfScope} 道错题没显示：右侧章节地图勾选的范围之外。勾上它们所在的宫殿，或点「做全部」就能看到；结算本轮时它们照样会带到下一轮。
         </p>
       ) : null}
+      {selected ? (
+        <div data-testid="remediation-select-bar" className="sticky bottom-0 z-10 mt-auto flex flex-wrap items-center gap-1.5 rounded-2xl border border-qf-border-strong bg-qf-sheet px-3 py-2 shadow-[0_-12px_40px_-24px_var(--color-qf-shadow)]">
+          <span className="text-[13px] font-semibold tabular-nums text-qf-ink">已选 {selectedChains.length}</span>
+          <button type="button" onClick={() => setSelected(selectedChains.length === chains.length ? new Set() : new Set(chains.map((chain) => chain.rootId)))} className="rounded-lg px-2 py-1 text-xs text-qf-sky hover:bg-qf-glass-hover">{selectedChains.length === chains.length ? '全不选' : '全选'}</button>
+          <div className="ml-auto flex flex-wrap gap-1">
+            {([
+              ['deferred', '先跳过', selectedChains.some(isChainOpen)],
+              ['let_go', '不补了', selectedChains.some(isChainOpen)],
+              ['mastered', '会了', selectedChains.some((chain) => chain.status !== 'mastered')],
+              ['open', '恢复', selectedChains.some((chain) => chain.status === 'deferred' || chain.status === 'let_go' || chain.status === 'mastered')],
+              ['redo', '重来', selectedChains.some((chain) => chain.levels.length > 0)],
+              ['import', '导入', selectedChains.length > 0],
+            ] as const).map(([action, label, enabled]) => (
+              <button
+                key={action}
+                type="button"
+                disabled={!enabled}
+                onClick={() => {
+                  const list = action === 'open'
+                    ? selectedChains.filter((chain) => chain.status === 'deferred' || chain.status === 'let_go' || chain.status === 'mastered')
+                    : action === 'deferred' || action === 'let_go' ? selectedChains.filter(isChainOpen) : selectedChains
+                  runAction(list, action)
+                  if (action !== 'redo' && action !== 'import') setSelected(new Set())
+                }}
+                className={cn('rounded-lg px-2.5 py-1.5 text-xs disabled:opacity-35', action === 'mastered' ? 'text-qf-ok' : action === 'redo' ? 'text-qf-amber' : 'text-qf-ink-soft', 'hover:bg-qf-glass-hover')}
+              >{label}</button>
+            ))}
+          </div>
+        </div>
+      ) : null}
+      {dialogs}
     </div>
   )
 }

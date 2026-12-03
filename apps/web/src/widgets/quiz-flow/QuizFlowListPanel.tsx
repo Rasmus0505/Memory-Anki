@@ -1,6 +1,5 @@
 import { QuestionListSheet, QuizFlowSettingsBody, quizFlowSettingsSummary, type QuizFlowSettingsPatch } from '@/modules/quiz-flow/public'
 import { toast } from '@/shared/feedback/toast'
-import { RemediationSettings } from './remediation/RemediationSettings'
 import type { QuizFlowWorkspaceModel } from './useQuizFlowWorkspace'
 
 const RATING_NAME: Record<number, string> = { 1: '忘记', 2: '困难', 3: '记得', 4: '简单' }
@@ -43,7 +42,6 @@ export function QuizFlowListPanel({ vm, variant }: { vm: QuizFlowWorkspaceModel;
         <QuizFlowSettingsBody
           session={session}
           onChange={change}
-          remediation={<RemediationSettings inline doc={doc} aiLabel={remediation.aiLabel} onChange={remediation.changeSettings} />}
         />
       )}
     />

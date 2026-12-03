@@ -36,7 +36,9 @@ export interface QuizFlowPalace {
   question_ids: number[]
   answered: number
   wrong: number
+  /** 前端按 unit_ids 从 map.units 挂回来的（服务器只发一份单元，见 hydrateQuizFlowSession）。 */
   units: QuizFlowUnit[]
+  unit_ids?: string[]
   sprint: boolean
   skipped: boolean
 }
@@ -125,6 +127,25 @@ export interface QuizFlowSession {
     question_nodes: Record<string, string[]>
   }
   questions: PalaceQuizQuestion[]
+  /** 服务器当前的学习日（凌晨 3 点换日）；和 round.study_day 不同 = 这一轮是前几天开的 */
+  today?: string
+  /** 新宫殿冲刺：按现在的速度能否在截止日前学完 */
+  sprint?: QuizFlowSprintPace | null
+}
+
+export interface QuizFlowSprintPace {
+  target_date: string
+  days_left: number
+  total_questions: number
+  learned_questions: number
+  remaining_questions: number
+  need_per_day: number
+  recent_per_day: number
+  recent_window_days: number
+  projected_finish: string | null
+  on_track: boolean
+  /** 过了截止日：新学已结束，只复习 */
+  ended?: boolean
 }
 
 export type QuizFlowEventKind =

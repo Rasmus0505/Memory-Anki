@@ -98,4 +98,29 @@ describe('QuizFlowStore', () => {
     await vi.advanceTimersByTimeAsync(1)
     expect(api.postQuizFlowEventsApi.mock.calls[0][1][0].event_id).toBe('old')
   })
+
+  it('ignores a session read that left before the latest upload landed', async () => {
+    api.getQuizFlowSessionApi.mockResolvedValueOnce(session([1, 2]))
+    const store = new QuizFlowStore()
+    await store.load()
+    // 重读会话先发出，答题上传后发先到：晚回来的旧会话（序号 0）不能把已做的题冲掉。
+    let resolveStale: (value: QuizFlowSession) => void = () => {}
+    api.getQuizFlowSessionApi.mockReturnValueOnce(new Promise((resolve) => { resolveStale = resolve }))
+    const staleLoad = store.load()
+    api.postQuizFlowEventsApi.mockResolvedValue({ applied: ['a'], last_seq: 3, progress: { ...progress([1, 2]), completed_ids: [1] }, unit_ratings: [] })
+    store.dispatch({ kind: 'answered', question_id: 1, state: { resolved: true, correct: true } }, { immediate: true })
+    await vi.advanceTimersByTimeAsync(1)
+    resolveStale(session([1, 2]))
+    await staleLoad
+    expect(store.getSnapshot().progress?.completed_ids).toEqual([1])
+  })
+
+  it('puts the old settings back when the server refuses the change', async () => {
+    api.getQuizFlowSessionApi.mockResolvedValue(session([1]))
+    api.putQuizFlowSettingsApi.mockRejectedValue(new Error('down'))
+    const store = new QuizFlowStore()
+    await store.load()
+    await expect(store.updateSettings({ flow: { wrong_first: true } })).rejects.toThrow('down')
+    expect(store.getSnapshot().session?.settings.flow.wrong_first).toBe(false)
+  })
 })

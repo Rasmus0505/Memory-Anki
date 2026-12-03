@@ -300,4 +300,34 @@ describe('QuizJellyStructuredTypes & QuizJellyAdvancedTypes', () => {
     expect(view.getLatestState().correct).toBe(true)
     expect(screen.getByText('答对了')).toBeTruthy()
   })
+
+  it('after submit, shows each pair with the chosen right item; wrong pairs also show the correct answer', () => {
+    const question: PalaceQuizQuestionDraft = {
+      question_type: 'matching',
+      stem: '请将教育家与其主张连线',
+      options: [],
+      answer_payload: {
+        pairs: [
+          { left_id: 'L1', left: '蔡元培', right_id: 'R1', right: '五育并举' },
+          { left_id: 'L2', left: '陶行知', right_id: 'R2', right: '生活教育' },
+        ],
+      },
+      analysis: '解析',
+      source_meta: MANUAL_SOURCE,
+    }
+
+    renderStatefulInteraction(question)
+    // 故意连错：蔡元培 ↔ 生活教育，陶行知 ↔ 五育并举
+    fireEvent.click(screen.getByRole('button', { name: '蔡元培' }))
+    fireEvent.click(screen.getByRole('button', { name: '生活教育' }))
+    fireEvent.click(screen.getByRole('button', { name: '陶行知' }))
+    fireEvent.click(screen.getByRole('button', { name: '五育并举' }))
+    fireEvent.click(screen.getByRole('button', { name: '提交连线' }))
+
+    const result = screen.getByTestId('matching-result')
+    expect(result.textContent).toContain('蔡元培→生活教育')
+    expect(result.textContent).toContain('陶行知→五育并举')
+    expect(result.textContent).toContain('正确：五育并举')
+    expect(result.textContent).toContain('正确：生活教育')
+  })
 })
