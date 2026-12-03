@@ -48,7 +48,7 @@ import { SupplementQuestionPreview } from './SupplementQuestionPreview'
 
 export interface ResolvedSupplementAiConfig {
   options: AiRuntimeOptions
-  effort?: 'low' | 'medium' | 'high' | 'default'
+  effort?: 'off' | 'low' | 'medium' | 'high' | 'default'
   label?: string
 }
 
@@ -246,11 +246,7 @@ export function PalaceSupplementQuestionsDialog({
     try {
       const resolvedAi = await resolveAiConfig()
       if (controller.signal.aborted) return
-      if (!resolvedAi) {
-        toast.info('请先在 AI 管理中配置模型与密钥')
-        onOpenAiSettings()
-        return
-      }
+      if (!resolvedAi) return
       const { jobs } = await buildSupplementPackJobs({
         selectedPalaces,
         cards,

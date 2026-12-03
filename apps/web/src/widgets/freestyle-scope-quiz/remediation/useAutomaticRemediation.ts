@@ -45,7 +45,7 @@ export function useAutomaticRemediation(roundId: string) {
     buildJobs: () => Promise<AutomaticRemediationJob[]>,
     aiOptions: AiRuntimeOptions,
     parse: (text: string, job: AutomaticRemediationJob) => RemediationParseResult,
-    effort?: 'low' | 'medium' | 'high',
+    effort?: 'off' | 'low' | 'medium' | 'high',
     onReady?: () => void,
   ) => {
     const run = ++epoch.current

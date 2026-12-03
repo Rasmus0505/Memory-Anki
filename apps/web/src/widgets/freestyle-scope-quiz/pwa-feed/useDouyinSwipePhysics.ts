@@ -212,6 +212,8 @@ export function useDouyinSwipePhysics({
       if (event.touches.length > 1) return
       const touch = event.touches[0]
       if (!touch) return
+      // 带 data-swipe-lock 的区域（如归类题的词卡拖拽）自己处理触摸，不当成切题手势。
+      if (event.target instanceof Element && event.target.closest('[data-swipe-lock]')) return
 
       // Douyin rapid-swipe: touching while a previous card glide is finishing
       // finalizes the pending switch immediately so the next drag starts with zero lag.

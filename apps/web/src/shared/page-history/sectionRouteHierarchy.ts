@@ -41,7 +41,7 @@ import {
 } from './navigationSection'
 
 const SECTION_LABELS: Record<NavigationSectionKey, string> = {
-  freestyle: '随心',
+  freestyle: '思维导图',
   'freestyle-quiz': '刷题流',
   palaces: '知识',
   english: '英语',
@@ -208,7 +208,7 @@ export function describeNavigationPath(fullPath: string): string {
     return '听力课程'
   }
   if (pathname === '/freestyle/quiz') return '刷题流'
-  if (pathname === '/freestyle') return '随心首页'
+  if (pathname === '/freestyle') return '思维导图首页'
   if (pathname === '/palaces/new') return '创建入口'
   if (/^\/palaces\/\d+\/edit$/.test(pathname)) return '宫殿编辑'
   if (/^\/palaces\/\d+\/quiz$/.test(pathname)) return '宫殿测验'

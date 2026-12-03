@@ -24,7 +24,7 @@ describe('freestyleWorkspace', () => {
   it('resolves every workspace id to the single 随心 workspace', () => {
     expect(normalizeFreestyleWorkspaceId('secondary')).toBe(FREESTYLE_WORKSPACE_PRIMARY)
     expect(freestyleWorkspacePath(FREESTYLE_WORKSPACE_PRIMARY)).toBe('/freestyle')
-    expect(freestyleWorkspaceLabel(FREESTYLE_WORKSPACE_PRIMARY)).toBe('随心')
+    expect(freestyleWorkspaceLabel(FREESTYLE_WORKSPACE_PRIMARY)).toBe('思维导图')
   })
 
 })

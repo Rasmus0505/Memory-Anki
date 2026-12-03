@@ -42,7 +42,7 @@ export function ExamTodayBlock({ overview, className, primary = false }: ExamDig
       className={cn(primary && 'p-5', className)}
       action={
         primary ? (
-          <Button asChild size="lg" title="在随心配置里选「考试优先」，会按这个顺序出卡">
+          <Button asChild size="lg" title="在思维导图配置里选「考试优先」，会按这个顺序出卡">
             <Link to="/freestyle">开始今日复习</Link>
           </Button>
         ) : (

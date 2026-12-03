@@ -41,5 +41,5 @@ export function freestyleWorkspacePath(_workspace: FreestyleWorkspaceId): string
 }
 
 export function freestyleWorkspaceLabel(_workspace: FreestyleWorkspaceId): string {
-  return '随心'
+  return '思维导图'
 }

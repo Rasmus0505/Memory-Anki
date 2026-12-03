@@ -67,7 +67,7 @@ export function buildPalaceMenu(parts: PalaceMenuParts): RowMenuEntry[] {
       entry(parts.edit, '单独编辑', PencilLine),
       entry(parts.progress, '复习进度', ListChecks),
       entry(parts.quiz, '做题', FileQuestion),
-      entry(parts.freestyle, '开始随心复习', Brain),
+      entry(parts.freestyle, '开始思维导图复习', Brain),
     ],
     [
       entry(parts.rename, '重命名', Pencil),
@@ -94,7 +94,7 @@ export function buildChapterMenu(parts: ChapterMenuParts): RowMenuEntry[] {
   return composeMenu(
     [
       entry(parts.createPalace, '在此章节新建宫殿', Plus),
-      entry(parts.freestyle, '开始随心复习', Brain),
+      entry(parts.freestyle, '开始思维导图复习', Brain),
     ],
     [
       entry(parts.rename, '重命名', Pencil),

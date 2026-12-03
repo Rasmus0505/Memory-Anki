@@ -277,7 +277,7 @@ export function PwaQuizMoreSheet({
         {presentation === 'page' ? (
           <div className="mb-1 grid grid-cols-2 gap-1 border-b border-[var(--color-qf-border)] pb-2">
             <Link to="/freestyle/quiz" onClick={onClose} aria-current="page" className="qf-action-tile justify-center text-center">刷题流</Link>
-            <Link to="/freestyle" onClick={onClose} className="qf-action-tile justify-center text-center">随心</Link>
+            <Link to="/freestyle" onClick={onClose} className="qf-action-tile justify-center text-center">思维导图</Link>
             <Link to="/palaces" onClick={onClose} className="qf-action-tile justify-center text-center">知识</Link>
             <Link to="/english" onClick={onClose} className="qf-action-tile justify-center text-center">英语</Link>
             <Link to="/dashboard" onClick={onClose} className="qf-action-tile justify-center text-center">进度</Link>

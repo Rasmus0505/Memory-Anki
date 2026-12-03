@@ -47,7 +47,7 @@ describe('buildDiagnosisBrief', () => {
         eventAgo(20, { kind: 'click', action: '结束这次学习', detail: '「完成」' }),
         eventAgo(18, { kind: 'view', action: '自动切到结算页' }),
       ],
-      pageLabel: '随心',
+      pageLabel: '思维导图',
       focus: null,
       windowMs: diagnosisWindowMs(2),
       now: NOW,
@@ -65,7 +65,7 @@ describe('buildDiagnosisBrief', () => {
         eventAgo(19, { kind: 'view', action: '自动切到结算页' }),
         eventAgo(60, { kind: 'view', action: '自动切到第 3 张（共 12 张）' }),
       ],
-      pageLabel: '随心',
+      pageLabel: '思维导图',
       focus: null,
       windowMs: diagnosisWindowMs(5),
       now: NOW,
@@ -84,7 +84,7 @@ describe('buildDiagnosisBrief', () => {
         eventAgo(95, { kind: 'click', action: '点击', detail: '「确认结算」' }),
         ...flips,
       ],
-      pageLabel: '随心',
+      pageLabel: '思维导图',
       focus: null,
       windowMs: diagnosisWindowMs(2),
       now: NOW,
@@ -100,7 +100,7 @@ describe('buildDiagnosisBrief', () => {
     ))
     const brief = buildDiagnosisBrief({
       events: flips,
-      pageLabel: '随心',
+      pageLabel: '思维导图',
       focus: null,
       windowMs: diagnosisWindowMs(2),
       now: NOW,
@@ -142,7 +142,7 @@ describe('buildDiagnosisBrief', () => {
         eventAgo(10, { kind: 'click', action: '点击', detail: '「确认结算」' }),
         eventAgo(9, { kind: 'step', action: '结算已完成单元', detail: '成功' }),
       ],
-      pageLabel: '随心',
+      pageLabel: '思维导图',
       focus: null,
       windowMs: diagnosisWindowMs(2),
       now: NOW,
@@ -153,7 +153,7 @@ describe('buildDiagnosisBrief', () => {
   it('prefixes each action with its clock time', () => {
     const brief = buildDiagnosisBrief({
       events: [eventAgo(30, { kind: 'click', action: '完成', detail: '「完成」' })],
-      pageLabel: '随心',
+      pageLabel: '思维导图',
       focus: null,
       windowMs: diagnosisWindowMs(1),
       now: NOW,

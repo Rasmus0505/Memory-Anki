@@ -214,7 +214,7 @@ export default function PalaceShelfPage() {
                 <ol className="mx-auto max-w-xs space-y-1 text-left text-[13px]">
                   <li><span className="ma-figure mr-1.5 text-ink-faint">01</span>新建宫殿，绑定一个章节</li>
                   <li><span className="ma-figure mr-1.5 text-ink-faint">02</span>在导图里写下知识节点</li>
-                  <li><span className="ma-figure mr-1.5 text-ink-faint">03</span>回到随心，开始第一次翻卡</li>
+                  <li><span className="ma-figure mr-1.5 text-ink-faint">03</span>回到思维导图，开始第一次翻卡</li>
                 </ol>
               </div>
             )}

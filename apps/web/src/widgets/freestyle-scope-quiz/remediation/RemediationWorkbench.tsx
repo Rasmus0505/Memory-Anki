@@ -31,9 +31,7 @@ import type { CausalEvent, LiveQuizTelemetry } from './unitStatusModel'
 
 export function RemediationWorkbench({
   automatic,
-  automaticModelLabel,
   onGenerate,
-  onOpenAiSettings,
   onConfigurePrompt,
   onResetAutomatic,
   telemetry,
@@ -344,8 +342,6 @@ export function RemediationWorkbench({
             updateAiPrefs(patch)
             if (patch.mode === 'automatic') setImportOpen(true)
           }}
-          modelLabel={automaticModelLabel}
-          onOpenAiSettings={onOpenAiSettings}
           disabled={automatic?.phase === 'generating'}
         />
       ) : null}

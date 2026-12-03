@@ -33,6 +33,9 @@ describe('automatic workbench controls', () => {
     const { rerender } = render(<RemediationWorkbench {...handlers} automatic={{ phase: 'idle', completed: 0, total: 0, items: [], skipped: 0, error: null }} />)
     expect(screen.getByText('从剪贴板导入')).toBeTruthy()
     fireEvent.click(screen.getByText('AI 自动生成'))
+    // 点「AI 自动生成」先弹出它自己的设置，点「确定」才切换。
+    expect(screen.getByText('从剪贴板导入')).toBeTruthy()
+    fireEvent.click(screen.getByText('确定'))
     expect(screen.queryByText('从剪贴板导入')).toBeNull()
     expect(handlers.onGenerate).not.toHaveBeenCalled()
     fireEvent.click(screen.getByText('生成第 1 轮'))
@@ -42,23 +45,5 @@ describe('automatic workbench controls', () => {
     expect(screen.getByRole('status').textContent).toContain('宫殿 1/1')
     fireEvent.click(screen.getByText('开始补漏（1 题）'))
     expect(handlers.onImportItems).toHaveBeenCalledTimes(1)
-  })
-
-  it('shows active AI model link and routes to AI settings without local model controls', () => {
-    const onOpenAiSettings = vi.fn()
-    const handlers = props()
-    render(
-      <RemediationWorkbench
-        {...handlers}
-        automatic={{ phase: 'idle', completed: 0, total: 0, items: [], skipped: 0, error: null }}
-        automaticModelLabel="Gemini 2.5 Pro · 思考 高"
-        onOpenAiSettings={onOpenAiSettings}
-      />,
-    )
-    fireEvent.click(screen.getByText('AI 自动生成'))
-    expect(screen.queryByRole('button', { name: '选择模型' })).toBeNull()
-    expect(screen.queryByLabelText('思考强度')).toBeNull()
-    fireEvent.click(screen.getByRole('button', { name: 'Gemini 2.5 Pro · 思考 高' }))
-    expect(onOpenAiSettings).toHaveBeenCalledTimes(1)
   })
 })

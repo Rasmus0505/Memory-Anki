@@ -310,7 +310,7 @@ export function PwaFreestyleQuizDeck({
     ? `R${remediationDeck?.activeRoundNumber ?? 1} 补漏`
     : isPreviewAnswering
       ? '章节预习'
-      : currentPalaceTitle || scopeLabel || '随心刷题'
+      : currentPalaceTitle || scopeLabel || '刷题流'
 
   const weakCount = weakUnitCount ?? telemetry?.weakUnits.length ?? 0
   const remediationBadgeCount = weakCount > 0 ? weakCount : wrongQuestions.length
@@ -398,7 +398,7 @@ export function PwaFreestyleQuizDeck({
             {presentation === 'page' ? (
               <Link
                 to="/freestyle"
-                aria-label="返回随心"
+                aria-label="返回思维导图"
                 className="qf-icon-btn size-8 shrink-0"
               >
                 <ArrowLeft className="size-4" />

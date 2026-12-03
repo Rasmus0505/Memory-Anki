@@ -199,7 +199,7 @@ export async function persistPalaceEditor(
     if (!isEditorSaveConflict(error)) throw error
 
     logAppError({
-      feature: '随心脑图保存',
+      feature: '思维导图保存',
       stage: 'stale_fingerprint_rebased',
       error,
       requestSummary: `PUT /palaces/${palaceId}/editor`,

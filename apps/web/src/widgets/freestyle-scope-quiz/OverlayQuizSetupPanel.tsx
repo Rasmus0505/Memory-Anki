@@ -156,8 +156,6 @@ export function OverlayQuizSetupPanel({
   aiQuestionCount = 0,
   onOpenClearAi,
   onOpenPalaceRangeConfig,
-  aiModelLabel,
-  onOpenAiSettings,
   onClose,
 }: {
   roundId: string
@@ -489,8 +487,6 @@ export function OverlayQuizSetupPanel({
             <AiRemediationPrefsPanel
               prefs={aiPrefs}
               onChange={updateAiPrefs}
-              modelLabel={aiModelLabel}
-              onOpenAiSettings={onOpenAiSettings}
             />
           </Section>
 

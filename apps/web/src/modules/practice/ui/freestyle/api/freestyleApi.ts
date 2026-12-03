@@ -169,7 +169,7 @@ export function applyFreestyleRoundActionApi(
       body: JSON.stringify(payload),
       persistence: {
         resourceKey: `freestyle-round-action:${payload.operation_id}`,
-        description: '同步随心回合计划',
+        description: '同步思维导图回合计划',
         replayMode: 'auto',
       },
     },
@@ -182,7 +182,7 @@ export function startFreestyleRoundApi(payload: FreestyleRoundActiveRequest) {
     body: JSON.stringify(payload),
     persistence: {
       resourceKey: `freestyle-round-start:${payload.operation_id}`,
-      description: '开始新的随心回合',
+      description: '开始新的思维导图回合',
       replayMode: 'manual',
     },
   })

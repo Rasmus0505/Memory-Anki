@@ -1014,13 +1014,24 @@ function FreestyleScopeQuizLiveView(props: FreestyleScopeQuizDialogProps & {
     if (!open) closeQuestionEditor()
   }, [closeQuestionEditor, open])
 
+  /** 子弹窗用：没配置模型 → 提示并打开设置；配置了 → 弹「确认模型」，取消返回 null。 */
+  const resolveConfirmedAi = useCallback(async () => {
+    if (!(savedQuizAi.config ?? await savedQuizAi.reload())) {
+      toast.info('请先在「设置 → AI」填写中转站地址和密钥。')
+      openQuizAiSettings()
+      return null
+    }
+    return savedQuizAi.confirm('补漏题')
+  }, [openQuizAiSettings, savedQuizAi])
+
   const generateInlineForQuestions = useCallback(
     async (sourceQuestions: readonly PalaceQuizQuestion[], roundNum: number, signal?: AbortSignal) => {
-      const resolvedAi = savedQuizAi.config ?? await savedQuizAi.reload()
-      if (!resolvedAi) {
+      if (!(savedQuizAi.config ?? await savedQuizAi.reload())) {
         toast.info('请先在「设置 → AI」填写中转站地址和密钥。')
         return null
       }
+      const resolvedAi = await savedQuizAi.confirm(`补漏题（${sourceQuestions.length} 道错题）`)
+      if (!resolvedAi) return null
       signal?.throwIfAborted()
       const config = readAttackPackConfig()
       const palaceIds = [
@@ -2033,12 +2044,13 @@ function FreestyleScopeQuizLiveView(props: FreestyleScopeQuizDialogProps & {
     options?: { focusUncoveredOnly?: boolean; retryWrongOnly?: boolean },
   ) => {
     void (async () => {
-      const resolvedAi = savedQuizAi.config ?? await savedQuizAi.reload()
-      if (!resolvedAi) {
+      if (!(savedQuizAi.config ?? await savedQuizAi.reload())) {
         toast.info('请先在「设置 → AI」填写中转站地址和密钥。')
         openQuizAiSettings()
         return
       }
+      const resolvedAi = await savedQuizAi.confirm(`预习题（已选 ${unitIds.length} 项）`)
+      if (!resolvedAi) return
       const selectedUnits = quizTelemetry.telemetry.units.filter((u) => unitIds.includes(u.unitId))
       if (selectedUnits.length === 0) {
         toast.info('请先勾选要预习的章节或单元。')
@@ -2131,12 +2143,13 @@ function FreestyleScopeQuizLiveView(props: FreestyleScopeQuizDialogProps & {
       onConfigurePrompt={(unitIds, roundNum) => { setAutomaticPromptConfig(true); setAttackPackDialog({ open: true, unitIds, roundNum }) }}
       onResetAutomatic={automaticRemediation.reset}
       onGenerate={(unitIds, roundNum) => { void (async () => {
-        const resolvedAi = savedQuizAi.config ?? await savedQuizAi.reload()
-        if (!resolvedAi) {
+        if (!(savedQuizAi.config ?? await savedQuizAi.reload())) {
           toast.info('请先在「设置 → AI」填写中转站地址和密钥。')
           openQuizAiSettings()
           return
         }
+        const resolvedAi = await savedQuizAi.confirm('补漏题')
+        if (!resolvedAi) return
         const { effectiveUnits, selectedQuestions } = resolveAttackPackSelection(unitIds)
         const config = readAttackPackConfig()
         const batch = remediation.prepareAttackBatch(selectedQuestions, config)
@@ -3072,7 +3085,7 @@ function FreestyleScopeQuizLiveView(props: FreestyleScopeQuizDialogProps & {
             initialPalaceId={supplementPalaceId}
             cards={ratingCards}
             bindingData={bindingData}
-            resolveAiConfig={async () => savedQuizAi.config ?? await savedQuizAi.reload()}
+            resolveAiConfig={resolveConfirmedAi}
             aiModelLabel={savedQuizAi.config?.label ?? null}
             onOpenAiSettings={openQuizAiSettings}
             onImported={handleSupplementImported}
@@ -3088,7 +3101,7 @@ function FreestyleScopeQuizLiveView(props: FreestyleScopeQuizDialogProps & {
               bindingData={bindingData}
               questions={questions}
               diagnosisEntries={remediation.diagnosisEntries}
-              resolveAiConfig={async () => savedQuizAi.config ?? await savedQuizAi.reload()}
+              resolveAiConfig={resolveConfirmedAi}
               onOpenAiSettings={openQuizAiSettings}
               onImported={handleCondensedImported}
             />

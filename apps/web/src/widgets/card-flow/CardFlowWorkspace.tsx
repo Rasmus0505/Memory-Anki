@@ -166,7 +166,7 @@ export function CardFlowWorkspace({ focus = {} }: { focus?: CardFocusRequest }) 
         <button type="button" aria-label="切换页面" onClick={openAppNav} className="-ml-1 flex size-9 items-center justify-center rounded-xl text-qf-muted md:hidden">
           <LayoutGrid className="size-5" />
         </button>
-        <h1 className="font-serif text-lg font-semibold text-qf-ink-strong">随心</h1>
+        <h1 className="font-serif text-lg font-semibold text-qf-ink-strong">思维导图</h1>
         <span className="text-xs tabular-nums text-qf-muted">已评 {rated} / {visible.length}</span>
         {flow.focus ? (
           <button

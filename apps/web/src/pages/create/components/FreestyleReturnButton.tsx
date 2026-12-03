@@ -8,7 +8,7 @@ export function FreestyleReturnButton() {
   return (
     <Button variant="ghost" size="sm" onClick={() => navigate('/freestyle')}>
       <ArrowLeft className="mr-1 size-4" />
-      返回随心
+      返回思维导图
     </Button>
   )
 }

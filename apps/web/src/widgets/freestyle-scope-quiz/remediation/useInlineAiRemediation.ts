@@ -139,7 +139,12 @@ export function useInlineAiRemediation({
       try {
         const result = await generateForQuestions(sourceQuestions, roundNumber, abortRef.current.signal)
         if (runEpoch !== epochRef.current) return
-        if (!result || result.items.length === 0) {
+        if (!result) {
+          // 没确认模型（取消）或没配置：后台模式安静跳过，原地等待模式留在「可重试或跳过」。
+          if (mode === 'blocking') throw new Error('没有生成：未确认 AI 模型。可重试或跳过。')
+          return
+        }
+        if (result.items.length === 0) {
           throw new Error('未生成可用补漏题，可重试或跳过。')
         }
         onAutoImportToRemediation(result.items, result.diagnoses)

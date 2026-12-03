@@ -37,7 +37,7 @@ import type { UnitProbePlan } from './probeReviewModel'
 
 export interface ResolvedCondensedAiConfig {
   options: AiRuntimeOptions
-  effort?: 'low' | 'medium' | 'high' | 'default'
+  effort?: 'off' | 'low' | 'medium' | 'high' | 'default'
   label?: string
 }
 
@@ -257,11 +257,7 @@ export function CondensedReviewPackDialog({
   const handleBuiltInGenerate = async () => {
     if (!activeBatch || !resolveAiConfig || generating) return
     const resolvedAi = await resolveAiConfig()
-    if (!resolvedAi) {
-      toast.info('请先在 AI 管理中配置模型与密钥')
-      onOpenAiSettings?.()
-      return
-    }
+    if (!resolvedAi) return
     setGenerating(true)
     try {
       const response = await request<{ text: string }>('/quiz-remediation/generate', {

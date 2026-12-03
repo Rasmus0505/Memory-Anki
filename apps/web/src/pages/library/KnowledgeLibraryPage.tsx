@@ -504,7 +504,7 @@ export default function Knowledge() {
                       <div className="flex items-center gap-2">
                         {selectedChapterId ? (
                           <Link to="/freestyle">
-                            <Button size="sm" variant="outline">开始随心复习</Button>
+                            <Button size="sm" variant="outline">开始思维导图复习</Button>
                           </Link>
                         ) : null}
                       </div>

@@ -22,7 +22,7 @@ export function relativeSessionRecorderOffset(startedAt: string, at: string) {
   return formatSessionRecorderClock(current - start)
 }
 
-const SAFE_ROUTE_LABELS = new Set(['随心', '知识', '英语', '创建', '洞察', '进度', '设置', '这个页面'])
+const SAFE_ROUTE_LABELS = new Set(['思维导图', '知识', '英语', '创建', '洞察', '进度', '设置', '这个页面'])
 const SAFE_ACTIONS = new Set([
   '开始录制', '停止录制', '较早的动作已省略', '路由变化', '点击控件', '点击输入框',
   '输入敏感字段', '菜单操作', '右键节点', '点击画布空白', '单击节点', '拖拽结束',
