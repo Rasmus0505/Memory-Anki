@@ -57,10 +57,10 @@ export const navSections: NavSectionDefinition[] = [
   {
     key: 'freestyle',
     to: '/freestyle',
-    label: '随心',
+    label: '思维导图',
     icon: Shuffle,
     // Restore last freestyle/practice URL when switching back from another section.
-    // Clicking 随心 again while already active still returns to /freestyle (section root).
+    // Clicking 思维导图 again while already active still returns to /freestyle (section root).
     rememberLastVisited: true,
     matches: createNavSectionMatcher('freestyle'),
     rememberMatches: createNavSectionMatcher('freestyle'),

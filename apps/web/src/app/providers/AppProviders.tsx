@@ -2,6 +2,7 @@ import { type PropsWithChildren, useEffect } from 'react'
 import { BrowserRouter } from 'react-router-dom'
 import { QueryClientProvider } from '@tanstack/react-query'
 import { Toaster } from 'sonner'
+import { AiGenerateConfirmHost } from '@/modules/settings/public'
 import { QuizLauncherProvider } from '@/widgets/quiz-launcher'
 import { GlobalErrorBoundary } from '@/app/providers/GlobalErrorBoundary'
 import { createAppQueryClient } from '@/shared/api/queryClient'
@@ -69,6 +70,7 @@ export function AppProviders({ children }: PropsWithChildren) {
                 <QuizLauncherProvider>
                   {children}
                   <NativeDialogProvider />
+                  <AiGenerateConfirmHost />
                   <Toaster
                     position={window.matchMedia?.('(max-width: 767px)').matches ? 'top-center' : 'bottom-right'}
                     richColors

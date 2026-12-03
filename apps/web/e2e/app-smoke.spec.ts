@@ -4,7 +4,7 @@ test('loads the app shell and primary navigation', async ({ page }) => {
   await page.goto('/dashboard')
 
   const mobile = (page.viewportSize()?.width ?? 1280) < 768
-  await expect(page.getByRole('link', { name: '随心', exact: true }).first()).toHaveAttribute(
+  await expect(page.getByRole('link', { name: '思维导图', exact: true }).first()).toHaveAttribute(
     'href',
     '/freestyle',
   )
@@ -55,7 +55,7 @@ test('command palette opens 随心 even when insights are offline', async ({ pag
   await page.keyboard.press('Control+k')
   const palette = page.getByRole('dialog', { name: '命令面板' })
   await expect(palette).toBeVisible()
-  await palette.getByText('开始随心复习', { exact: true }).click()
+  await palette.getByText('开始思维导图复习', { exact: true }).click()
   await expect(page).toHaveURL(/\/freestyle(\?|$)/)
   await expect(palette).toBeHidden()
 })

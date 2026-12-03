@@ -6,7 +6,7 @@ import { AppRoutes } from './appRoutes'
 vi.mock('@/widgets/card-flow', () => ({
   CardFlowWorkspace: () => (
     <section data-testid="card-flow-workspace">
-      <h1>随心</h1>
+      <h1>思维导图</h1>
     </section>
   ),
 }))

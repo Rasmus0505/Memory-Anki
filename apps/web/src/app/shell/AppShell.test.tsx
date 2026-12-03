@@ -317,7 +317,7 @@ describe('AppShell', () => {
     )
 
     await waitFor(() => expect(getRuntimeInfoApi).toHaveBeenCalled())
-    const expectedLabels = ['随心', '知识', '英语', '创建', '进度']
+    const expectedLabels = ['思维导图', '知识', '英语', '创建', '进度']
     // On /freestyle the nav is an icon rail: labels live in the accessible name.
     const navLabels = screen
       .getAllByRole('link')
@@ -326,7 +326,7 @@ describe('AppShell', () => {
 
     expect(navLabels.slice(0, 5)).toEqual(expectedLabels)
     expect(screen.queryByRole('link', { name: '随心 2' })).toBeNull()
-    const freestyleLink = screen.getAllByRole('link', { name: '随心' })[0]
+    const freestyleLink = screen.getAllByRole('link', { name: '思维导图' })[0]
     expect(freestyleLink.className).toContain('ma-nav-current')
 
     preloadFreestylePage.mockClear()
@@ -440,7 +440,7 @@ describe('AppShell', () => {
     const createLink = screen.getAllByRole('link', { name: '创建' })[0]
     expect(createLink.getAttribute('href')).toBe('/palaces/new')
 
-    fireEvent.click(screen.getAllByRole('link', { name: '随心' })[0]!)
+    fireEvent.click(screen.getAllByRole('link', { name: '思维导图' })[0]!)
     await waitFor(() => {
       expect(screen.getByText('/freestyle')).toBeTruthy()
     })

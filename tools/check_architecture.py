@@ -4484,7 +4484,7 @@ def check_prompt_catalog_boundaries(errors: list[str]) -> None:
 def check_unified_training_evidence(errors: list[str]) -> None:
     nav_path = WEB_SRC / "app" / "shell" / "navSections.ts"
     nav_content = nav_path.read_text(encoding="utf-8", errors="ignore") if nav_path.exists() else ""
-    expected_labels = ("刷题流", "随心", "知识", "英语刷题流", "英语", "创建", "进度")
+    expected_labels = ("刷题流", "思维导图", "知识", "英语刷题流", "英语", "创建", "进度")
     labels = re.findall(r"label: '([^']+)'", nav_content)
     if labels != list(expected_labels):
         errors.append(
