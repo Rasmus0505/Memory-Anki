@@ -147,7 +147,9 @@ def _run_with_retries(
     raise AssertionError("unreachable retry loop state")
 
 
-def extract_message_content_text(content: Any) -> str:
+def extract_message_content_text(content: Any, *, strip: bool = True) -> str:
+    """Text of a message ``content``. Streaming chunks must pass ``strip=False``:
+    a chunk that is just a newline (or ends with one) is real answer formatting."""
     if isinstance(content, list):
         text_parts: list[str] = []
         for item in content:
@@ -159,9 +161,10 @@ def extract_message_content_text(content: Any) -> str:
                 continue
             if item_type == "text_delta" and isinstance(item.get("text"), str):
                 text_parts.append(item["text"])
-        return "\n".join(part for part in text_parts if part).strip()
+        joined = "\n".join(part for part in text_parts if part)
+        return joined.strip() if strip else joined
     if isinstance(content, str):
-        return content.strip()
+        return content.strip() if strip else content
     return ""
 
 
@@ -191,7 +194,7 @@ def extract_chat_completion_stream_delta(
 
     delta = choice.get("delta")
     if isinstance(delta, dict):
-        text = extract_message_content_text(delta.get("content"))
+        text = extract_message_content_text(delta.get("content"), strip=False)
         if text:
             return text
 

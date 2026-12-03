@@ -2,7 +2,7 @@ import json
 import os
 from typing import Any
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Body, Depends, HTTPException, Query
 from sqlalchemy.orm import Session
 
 from memory_anki.core.config import DEFAULTS
@@ -15,6 +15,7 @@ from memory_anki.modules.session.public import notify_client_preferences_updated
 from memory_anki.modules.settings.application.ai_settings import KEY_PREFIX as AI_KEY_PREFIX
 from memory_anki.modules.settings.application.ai_settings import (
     AiSettingsError,
+    list_provider_models,
     public_ai_settings,
     test_ai_connection,
     update_ai_settings,
@@ -271,5 +272,32 @@ def api_ai_settings_update(data: dict, s: Session = Depends(session_dep)):
 
 
 @router.post("/settings/ai/test")
-def api_ai_settings_test(s: Session = Depends(session_dep)):
-    return test_ai_connection(s)
+def api_ai_settings_test(data: dict | None = Body(default=None), s: Session = Depends(session_dep)):
+    """Test the default route, or one provider+key (incl. unsaved edits) when a body is given."""
+    return test_ai_connection(s, data if isinstance(data, dict) else None)
+
+
+@router.post("/settings/ai/models")
+def api_ai_settings_models(data: dict = Body(default_factory=dict), s: Session = Depends(session_dep)):
+    try:
+        return list_provider_models(s, data if isinstance(data, dict) else {})
+    except AiSettingsError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+@router.get("/settings/ai/logs")
+def api_ai_call_logs(
+    limit: int = Query(default=200, ge=1, le=500),
+    scene: str = Query(default="", max_length=20),
+    failed_only: bool = Query(default=False),
+):
+    from memory_anki.modules.settings.infrastructure import ai_call_log
+
+    return ai_call_log.read(limit=limit, scene=scene, failed_only=failed_only)
+
+
+@router.delete("/settings/ai/logs")
+def api_ai_call_logs_clear():
+    from memory_anki.modules.settings.infrastructure import ai_call_log
+
+    return {"deleted": ai_call_log.clear()}

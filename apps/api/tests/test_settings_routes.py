@@ -248,20 +248,23 @@ class TestSingleAiSetting:
         body = client.get("/api/v1/settings/ai").json()
         assert body["model"] == "gpt-6.1-sol"
         assert body["protocol"] == "gemini"
-        assert body["configured"] is False and body["has_api_key"] is False
+        assert body["configured"] is False and body["routes"] == []
+        assert body["providers"][0]["keys"][0]["has_api_key"] is False
 
     def test_save_masks_key_and_hides_it_from_generic_settings(self, client):
         saved = client.put(
             "/api/v1/settings/ai",
             json={"base_url": "https://relay.example/v1beta/", "api_key": "sk-secret-1234"},
         ).json()
-        assert saved["base_url"] == "https://relay.example/v1beta"
-        assert saved["has_api_key"] is True and saved["api_key_hint"] == "1234"
+        provider = saved["providers"][0]
+        assert provider["base_url"] == "https://relay.example/v1beta"
+        assert provider["keys"][0]["has_api_key"] is True and provider["keys"][0]["api_key_hint"] == "1234"
         assert "sk-secret" not in str(saved)
         assert "sk-secret" not in client.get("/api/v1/settings").text
         # Blank key keeps the stored one; clear_api_key removes it.
-        assert client.put("/api/v1/settings/ai", json={"api_key": ""}).json()["has_api_key"] is True
-        assert client.put("/api/v1/settings/ai", json={"clear_api_key": True}).json()["has_api_key"] is False
+        has = lambda body: body["providers"][0]["keys"][0]["has_api_key"]  # noqa: E731
+        assert has(client.put("/api/v1/settings/ai", json={"api_key": ""}).json()) is True
+        assert has(client.put("/api/v1/settings/ai", json={"clear_api_key": True}).json()) is False
 
     def test_rejects_bad_values(self, client):
         assert client.put("/api/v1/settings/ai", json={"base_url": "relay.example"}).status_code == 400
