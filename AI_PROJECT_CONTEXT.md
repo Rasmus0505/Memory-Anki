@@ -76,7 +76,7 @@ Memory Anki 是一个自用的本地学习产品，核心是“记忆宫殿 + �
 - **U 盘搬运箱**（2026-12-01，起因：直接在 U 盘上跑 SQLite，拔盘/断电多次把库写坏，两台电脑各自用着不同的库还不知道）：
   - U 盘 `<MemoryAnki>:\memory anki data\` 与本机数据目录同结构：`学习数据/memory_palace.db`（完整、校验过、无 -wal 的快照）+ 附件（只增不删的并集）+ `courier.json`（哪一代、哪台电脑、何时存的）
   - 每台电脑在 `<APP_HOME>/courier-state.json` 记「本机和 U 盘上哪一代一致」「之后有没有新记录」。只有真正改了数据库行的成功写请求才算新记录（`begin_write_probe` + 引擎 `after_cursor_execute`），后台维护写入不算
-  - 启动（ORM 打开数据库之前）：U 盘更新且本机无新记录 → 自动载入（本机旧库先存 `日志缓存/courier/`，留 3 份）；两边都有新记录 → 不猜，界面弹窗让用户选，另一份留备份；U 盘数据来自更新的程序 → 提示先「更新并启动」
+  - 启动（ORM 打开数据库之前）：U 盘更新且本机无新记录 → 自动载入（本机旧库先存 `日志缓存/courier/`，留 3 份）；**U 盘是唯一数据来源**（2026-12-04 用户定）：U 盘上是另一代数据就直接以 U 盘为准载入，不再弹窗让人选；本机有 U 盘里没有的作答时，整份本机库另存到 `日志缓存/courier/kept/`（不轮换），状态栏提示；运行中插上带新数据的 U 盘也自动载入（页面随 `last_import_at` 变化自动刷新），本机永远不覆盖 U 盘上更新的一代；U 盘数据来自更新的程序 → 提示先「更新并启动」
   - 运行中：有新记录后安静约 8 秒（最长 60 秒）自动存一份到 U 盘：先本机做快照，再写 `.incoming` + fsync，再原子替换；中途拔盘最多丢这一份，旧快照和本机数据都不受影响。关闭时再存一次。侧边栏 U 盘图标显示状态（绿点＝可以拔）
   - 本机库 `synchronous=FULL`：每次提交落盘后才返回，直接关机/断电不丢已答的题
   - 在 U 盘上建目录不要用 `tempfile.mkdtemp`/`TemporaryDirectory`：Python 3.13 在 Windows 上会设成仅本人可访问，另一台电脑（不同用户 SID）打不开；用 `core/files.py` 的 `make_shared_temp_dir` / `shared_temp_dir`
@@ -523,4 +523,5 @@ npm run openapi:types
 - 2026-11-30：核心重构完成并正式切换（合并 `74e21c46`，之后 `1d0d0776`）——新增 `study_engine`（纯计算）与 `study` / `legacy_import`，新表 `review_log`、`unit_schedule`、`study_round`、`study_round_event`、`question_attempt`；旧随心页与旧刷题页及其前端约 4.3 万行删除，旧 URL 重定向到新页；R 级补漏改为服务器后台出题（关页面不中断、重启续跑）；随心刷卡接同一引擎；`legacy_op_mirror` 镜像新评分到旧表，供考试总览等读数过渡。
 - 2026-11-30：文档大更新——本节与第 1、4、5.2 节按新核心重写；删除已被取代的 `doc/交互/01-随心-开始页.md`、`02-随心-轮次配置.md`、`10-做题-做题窗口.md`、`docs/architecture/database-handoff-disabled.md`（该工具入口即拒绝执行）与临时摘要文件。`docs/architecture/freestyle-immersive-feed.md`、`doc/PRD.md`、`doc/01`、`doc/02`、`deliverables/` 已删除，对应门禁检查与测试同步移除。`live-study-presence.md` 仍对应在用代码，保留。
 - 2026-11-30：刷题流「做题范围」统一——右侧章节地图勾选的宫殿/单元（`flow.batch_unit_ids`，前端 `studyScope`）同时约束预习、真题、补漏（出题、分批、计数）；范围外错题结算时照常带走。补漏按宫殿分组、题头标明宫殿/单元/第几批；从「外部 AI」切到「AI 自动出题」时清掉 `preexisting_roots`，手动期没出题的错题自动补出。预习支持无单元的整座宫殿。
+- 2026-12-04：刷题流「近期答对的题不再重出」——复习单元到期不再整组重出：最近一次作答（其他轮次）答对且不到 `skip_recent_days` 个学习日（默认 3，做题配置可选 都出/当天/3 天/7 天，改了立即重算本轮）的题跳过，单元全被跳过时抽最久没见的 2 道；本轮已作答的题永远留在题池（`study_engine/quiz_freshness.py`，输入由 `quiz_flow_inputs.load_question_history` 读 `question_attempt`）。补漏：分批进度不再因改分批 / 切出题方式重置（`currentBatch` 编号累积），同一错题同一级的 AI 任务服务器去重，任务导入按 `jobId` 幂等、按内容指纹去重（`questionSignature`），读入时清掉早先重复导入的题与选项自带字母；出题提示词加「命题质量硬约束」（任何模板都会带上）与「已有题目」清单。补漏、预习做题界面与真题共用组件（`widgets/quiz-flow/StagePractice.tsx`：手机 `PwaQuizSwipeStage`、电脑 `QuestionCard` + `QuizFlowFooter`，都有撤销）。
 - 注意：分段、迷你宫殿、睡前复习已彻底删除（数据与功能），不要再引用 `bedtime` 字段或相关入口。
