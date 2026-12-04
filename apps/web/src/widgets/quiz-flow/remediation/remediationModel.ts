@@ -57,6 +57,10 @@ export interface RemediationDoc {
   block_jobs?: string[]
   /** 「重来」后等你自己导入的错题：AI 不会自动给它们出题，直到你点「让 AI 出」或导入了新题 */
   held_roots?: number[]
+  /** 自动出题时你点了取消的「级别:错题」：不再为它们自动弹窗，想出时点「让 AI 出」 */
+  auto_declined?: string[]
+  /** 1 = 补漏设置已和全局补漏偏好对齐过（旧记录第一次打开时按偏好改一次方式） */
+  settings_v?: number
   /** 预习：AI 按知识点出的基础题（不属于任何错题链） */
   preview: { questions: Record<string, PreviewQuestion>; states: Record<string, QuizRuntimeState> }
 }
@@ -343,11 +347,16 @@ export interface BatchView {
   /** 需要换到下一批（当前批全部处理完、后面还有） */
   canAdvance: boolean
   nextRoots: number[]
+  /** 换批时下一批的编号（还没开始过第一批时就是当前编号） */
+  nextNumber: number
 }
 
 /**
  * 当前这一批：已冻结的那批里还有没处理完的，就继续这批；否则从剩下的错题里按顺序取下一批
  * （「先跳过」的放到最后）。全部一起时，这一批就是所有没处理完的错题。
+ *
+ * 进度是累积的：改分批大小、在「全部一起」和分批之间来回切、在复制导入和 AI 出题之间来回切，
+ * 都不会把已经补过的错题重新排进「第 1 批」——正在做的这批先做完，之后才按新设置分批，编号接着往下数。
  */
 export function currentBatch(doc: RemediationDoc, chains: readonly ChainView[]): BatchView {
   const size = batchSize(doc, chains.length)
@@ -355,31 +364,35 @@ export function currentBatch(doc: RemediationDoc, chains: readonly ChainView[]):
   const ordered = [...open.filter((c) => c.status !== 'deferred'), ...open.filter((c) => c.status === 'deferred')]
   const frozen = new Set(doc.batch_roots)
   const inBatch = chains.filter((chain) => frozen.has(chain.rootId))
-  const total = Number.isFinite(size) ? Math.max(1, Math.ceil(chains.length / size)) : 1
+  const number = Math.max(1, doc.batch_number || 1)
   if (!Number.isFinite(size)) {
-    return { chains: ordered, number: 1, total: 1, remainingAfter: 0, done: !ordered.length, canAdvance: false, nextRoots: [] }
+    return { chains: ordered, number: 1, total: 1, remainingAfter: 0, done: !ordered.length, canAdvance: false, nextRoots: [], nextNumber: number }
   }
   const batchOpen = inBatch.filter(isChainOpen).filter((c) => c.status !== 'deferred')
-  if (inBatch.length && batchOpen.length) {
+  if (batchOpen.length) {
     const remaining = ordered.filter((c) => !frozen.has(c.rootId)).length
-    return { chains: inBatch, number: doc.batch_number, total, remainingAfter: remaining, done: false, canAdvance: false, nextRoots: [] }
+    return { chains: inBatch, number, total: number + Math.ceil(remaining / size), remainingAfter: remaining, done: false, canAdvance: false, nextRoots: [], nextNumber: number + 1 }
   }
-  const nextRoots = ordered.filter((c) => !frozen.has(c.rootId) || c.status === 'deferred').slice(0, size).map((c) => c.rootId)
+  const pool = ordered.filter((c) => !frozen.has(c.rootId) || c.status === 'deferred')
+  const nextRoots = pool.slice(0, size).map((c) => c.rootId)
+  // 当前这批一道都不在了（第一次进来、或者那批的错题都移出了范围）：下一批就用当前编号。
+  const nextNumber = inBatch.length ? number + 1 : number
   return {
     chains: inBatch,
-    number: doc.batch_number,
-    total,
-    remainingAfter: Math.max(0, ordered.length - nextRoots.length),
+    number,
+    total: Math.max(number, nextNumber - 1 + Math.ceil(pool.length / size)),
+    remainingAfter: Math.max(0, pool.length - nextRoots.length),
     done: true,
     canAdvance: nextRoots.length > 0,
     nextRoots,
+    nextNumber,
   }
 }
 
 /** 结算本轮时：没处理完的错题（连同已出的补漏题与作答）带到下一轮。 */
-export function carryOver(doc: RemediationDoc, chains: readonly ChainView[], roots: readonly MainWrong[]): RemediationDoc | null {
+export function carryOver(doc: RemediationDoc, chains: readonly ChainView[], roots: readonly MainWrong[]): RemediationDoc {
+  // 没有要带走的错题也照样带上设置：新一轮沿用这一轮的补漏方式，不会变回默认。
   const open = chains.filter(isChainOpen)
-  if (!open.length) return null
   const keep = new Set(open.map((c) => c.rootId))
   const questions = Object.fromEntries(Object.entries(doc.questions).filter(([, item]) => keep.has(item.rootId)))
   const states = Object.fromEntries(Object.entries(doc.states).filter(([id]) => questions[id]))
@@ -396,6 +409,7 @@ export function carryOver(doc: RemediationDoc, chains: readonly ChainView[], roo
     states,
     chains: Object.fromEntries(Object.entries(doc.chains).filter(([id]) => keep.has(Number(id)) && doc.chains[id].disposition === 'deferred')),
     carried_roots: roots.filter((root) => keep.has(root.id)),
+    settings_v: 1,
   }
 }
 

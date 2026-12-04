@@ -39,7 +39,7 @@ export function SettleDialog({
         className="qf-m-dialog max-h-[calc(100dvh-var(--safe-top)-var(--safe-bottom)-2rem)] w-full max-w-[520px] overflow-y-auto rounded-3xl border border-qf-border-strong bg-qf-sheet p-6 text-qf-ink shadow-[0_30px_80px_-30px_var(--color-qf-shadow)]"
       >
         <h2 className="font-serif text-xl font-semibold">结算本轮</h2>
-        <p className="mt-1 text-xs text-qf-muted">结算的是整轮（全部真题和补漏），不是某一批。只想换下一批补漏，在补漏页点「开始下一批」。</p>
+        <p className="mt-1 text-xs text-qf-muted">结算的是整轮（全部真题和补漏），不是某一批。只想换下一批补漏，在补漏页点「开始第 N 批」。</p>
         <div className="mt-4 grid grid-cols-3 gap-2 text-center">
           {[
             ['已做', `${answered}/${total}`, 'text-qf-ink'],

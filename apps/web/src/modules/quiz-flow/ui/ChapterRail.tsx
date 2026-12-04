@@ -11,11 +11,9 @@ import {
 import { cn } from '@/shared/lib/utils'
 import type { QuizFlowChapter, QuizFlowPalace, QuizFlowSession, QuizFlowUnit } from '../model/types'
 import type { BatchKey } from '../model/visibleOrder'
-import { EMPTY_TALLY, aggregateTallies, palaceTally, unitTally, type Tally } from './railProgress'
+import { EMPTY_TALLY, aggregateTallies, palaceTally, type Tally } from './railProgress'
 import { RAIL_FILTERS, foldLabel, groupSettled, railFilterPref, rowStatus, rowVisible, type RailFilter, type RowStatus } from './railFilter'
 import { railMenuEntries, type RailMenuActions, type RailTarget } from './railMenu'
-
-const RATING_LABEL: Record<number, string> = { 1: '忘记', 2: '困难', 3: '记得', 4: '轻松' }
 
 type CheckState = 'on' | 'off' | 'mixed'
 
@@ -109,8 +107,9 @@ function FoldRow({ open, label, onToggle, indent }: { open: boolean; label: stri
   )
 }
 
+/** 章节地图的最小一行是宫殿：勾选、结算、菜单都以宫殿为单位（单元只在结算台账里出现）。 */
 function keysOf(palace: QuizFlowPalace): BatchKey[] {
-  return palace.units.length ? palace.units.map((u) => `u:${u.unit_id}`) : [`p:${palace.palace_id}`]
+  return [`p:${palace.palace_id}`]
 }
 
 function countIn(ids: readonly number[], set: ReadonlySet<number>) {
@@ -167,13 +166,10 @@ export const ChapterRail = memo(function ChapterRail({
     (palace: QuizFlowPalace) => settledSet.has(`p:${palace.palace_id}`) || (palace.units.length > 0 && palace.units.every(unitSettled)),
     [settledSet, unitSettled],
   )
-  const tallyOfUnit = useCallback(
-    (unit: QuizFlowUnit) => unitTally(unit, ratingOf(unit) != null || unitSettled(unit), Math.min(unit.wrong, countIn(unit.question_ids, openWrongIds))),
-    [openWrongIds, ratingOf, unitSettled],
-  )
 
   // 每个宫殿只算一次；学科 / 章节 / 总计都从这里聚合，保证口径一致。
   const palaceTallies = useMemo(() => {
+    // 宫殿是最小一行：宫殿的完成度只看它下面的单元是否都被标掌握 / 做完。
     const map = new Map<number, Tally>()
     for (const subject of session.map.subjects) {
       for (const chapter of subject.chapters) {
@@ -192,6 +188,11 @@ export const ChapterRail = memo(function ChapterRail({
   const tallyOfPalace = (palace: QuizFlowPalace) => palaceTallies.get(palace.palace_id) ?? EMPTY_TALLY
   const tallyOf = (palaces: QuizFlowPalace[]) => aggregateTallies(palaces.map(tallyOfPalace))
   const totals = useMemo(() => aggregateTallies([...palaceTallies.values()]), [palaceTallies])
+  /** 顶部计数按宫殿算：一行一宫殿，口径和列表保持一致。 */
+  const palaceCounts = useMemo(() => {
+    const live = [...palaceTallies.values()].filter((t) => t.total > 0)
+    return { total: live.length, done: live.filter((t) => t.done).length }
+  }, [palaceTallies])
   const statusOfPalace = (palace: QuizFlowPalace): RowStatus => rowStatus(tallyOfPalace(palace), palace.skipped, palaceSettled(palace))
   const groupIsSettled = (palaces: QuizFlowPalace[]) => palaces.length > 0 && palaces.every((p) => !p.question_ids.length || palaceSettled(p))
 
@@ -237,20 +238,6 @@ export const ChapterRail = memo(function ChapterRail({
     onContextMenu: () => { pendingTarget.current = target },
   })
 
-  const unitTarget = (palace: QuizFlowPalace, unit: QuizFlowUnit): RailTarget => ({
-    kind: 'unit',
-    title: unit.title,
-    keys: [`u:${unit.unit_id}`],
-    questionIds: unit.question_ids,
-    palaces: [],
-    palace,
-    unit,
-    tally: tallyOfUnit(unit),
-    check: selected.has(`u:${unit.unit_id}`) ? 'on' : 'off',
-    deferred: deferred.has(unit.unit_id),
-    settled: unitSettled(unit),
-    batchSize: batchKeys.length,
-  })
   const palaceTarget = (palace: QuizFlowPalace, title: string): RailTarget => ({
     kind: 'palace',
     title,
@@ -278,53 +265,20 @@ export const ChapterRail = memo(function ChapterRail({
     }
   }
 
-  const renderUnit = (palace: QuizFlowPalace, unit: QuizFlowUnit) => {
-    const rating = ratingOf(unit)
-    const isSelected = selected.has(`u:${unit.unit_id}`)
-    const isDeferred = deferred.has(unit.unit_id)
-    const settled = unitSettled(unit)
-    return (
-      <div
-        key={unit.unit_id}
-        {...menuHandlers(() => unitTarget(palace, unit))}
-        className="group/row flex items-center gap-2 rounded-lg py-1 pl-7 pr-1 hover:bg-qf-glass-hover"
-      >
-        <Check state={isSelected ? 'on' : 'off'} onToggle={() => actions.onToggleBatch([`u:${unit.unit_id}`], !isSelected)} label={`选择单元 ${unit.title}`} />
-        <button
-          type="button"
-          onClick={() => actions.onFocusQuestions(unit.question_ids)}
-          className={cn('min-w-0 flex-1 truncate py-0.5 text-left text-[12.5px]', isDeferred || settled ? 'text-qf-faint' : 'text-qf-ink-soft')}
-        >
-          {unit.title}
-        </button>
-        {isDeferred && !settled ? <span className="shrink-0 rounded-full bg-qf-glass px-1.5 text-[10px] text-qf-muted" title="题目挪到最后做">后补</span> : null}
-        {rating && !settled ? <span className="shrink-0 rounded-full bg-qf-glass px-1.5 text-[10px] text-qf-amber" title="已写入排期">{RATING_LABEL[rating]}</span> : null}
-        <Progress tally={tallyOfUnit(unit)} settled={settled} />
-        <MoreButton label={unit.title} />
-      </div>
-    )
-  }
-
   /**
-   * 宫殿一行（+ 它的单元）。`merged`：这一章只有这一座宫殿，章节行和宫殿行合成一行，
+   * 宫殿一行，是章节地图的最小单位。`merged`：这一章只有这一座宫殿，章节行和宫殿行合成一行，
    * 用章节的缩进、两者里更完整的那个标题。
+   * 行尾的小标记只表达排期状态：「后补」= 有题被挪到最后；「排N/M」= 本宫殿里已写入排期的单元数（多单元时）。
    */
-  const renderPalace = (palace: QuizFlowPalace, unitFilter: RailFilter, merged?: { chapterName: string }) => {
+  const renderPalace = (palace: QuizFlowPalace, merged?: { chapterName: string }) => {
     const pkeys = keysOf(palace)
-    const single = palace.units.length <= 1
     const active = palace.palace_id === activePalaceId
-    const own = single && palace.units[0] ? palace.units[0].title : palace.title
+    const own = palace.units.length === 1 && palace.units[0] ? palace.units[0].title : palace.title
     const title = merged && merged.chapterName.length > own.length ? merged.chapterName : own
     const settled = palaceSettled(palace)
-    const soloRating = single && palace.units[0] ? ratingOf(palace.units[0]) : null
-    const units = single ? [] : palace.units.map((unit) => {
-      const status = rowStatus(tallyOfUnit(unit), false, unitSettled(unit))
-      return { unit, status, show: rowVisible(unitFilter, status, false) }
-    })
-    const shownUnits = units.filter((u) => u.show)
-    const hiddenUnits = units.filter((u) => !u.show)
-    const unitFoldId = `fu:${palace.palace_id}`
-    const unitFoldOpen = openFolds.has(unitFoldId)
+    const liveUnits = palace.units.filter((unit) => unit.question_ids.length > 0)
+    const writtenUnits = liveUnits.filter((unit) => ratingOf(unit) != null).length
+    const hasDeferred = !settled && palace.units.some((unit) => deferred.has(unit.unit_id))
     return (
       <div
         key={palace.palace_id}
@@ -346,19 +300,15 @@ export const ChapterRail = memo(function ChapterRail({
             {palace.sprint ? <span className="mr-1 text-[10px] text-qf-sky">新</span> : null}
             {title}
           </button>
-          {soloRating && !settled ? (
-            <span className="shrink-0 rounded-full bg-qf-glass px-1.5 text-[10px] text-qf-amber" title="已写入排期">{RATING_LABEL[soloRating]}</span>
+          {hasDeferred ? <span className="shrink-0 rounded-full bg-qf-glass px-1.5 text-[10px] text-qf-muted" title="有题目挪到最后做">后补</span> : null}
+          {writtenUnits && !settled ? (
+            <span className="shrink-0 text-[10px] tabular-nums text-qf-amber" title="已写入排期的单元数">
+              {liveUnits.length > 1 ? `排${writtenUnits}/${liveUnits.length}` : `已排`}
+            </span>
           ) : null}
           <Progress tally={tallyOfPalace(palace)} skipped={palace.skipped} settled={settled} />
           <MoreButton label={title} />
         </div>
-        {shownUnits.map(({ unit }) => renderUnit(palace, unit))}
-        {hiddenUnits.length && unitFilter === 'todo' ? (
-          <>
-            <FoldRow indent="pl-7" open={unitFoldOpen} label={foldLabel(hiddenUnits.map((u) => u.status)).replace(/(\d+)/g, '$1 个单元')} onToggle={() => toggleFold(unitFoldId)} />
-            {unitFoldOpen ? hiddenUnits.map(({ unit }) => renderUnit(palace, unit)) : null}
-          </>
-        ) : null}
       </div>
     )
   }
@@ -376,7 +326,7 @@ export const ChapterRail = memo(function ChapterRail({
     // 一章只有一座宫殿：不再「章节一行 + 宫殿一行」，直接合成一行。
     if (chapter.name && chapter.palaces.length === 1) {
       const palace = chapter.palaces[0]
-      return { settled: settledForFold, node: <div key={cid}>{renderPalace(palace, settledForFold ? 'all' : filter, { chapterName: chapter.name })}</div> }
+      return { settled: settledForFold, node: <div key={cid}>{renderPalace(palace, { chapterName: chapter.name })}</div> }
     }
 
     const foldId = `fp:${cid}`
@@ -384,11 +334,11 @@ export const ChapterRail = memo(function ChapterRail({
     const hidden = rows.filter((r) => !r.show)
     const body = (
       <>
-        {rows.filter((r) => r.show).map((r) => renderPalace(r.palace, filter))}
+        {rows.filter((r) => r.show).map((r) => renderPalace(r.palace))}
         {hidden.length && filter === 'todo' ? (
           <>
             <FoldRow indent="pl-4" open={foldOpen} label={foldLabel(hidden.map((r) => r.status))} onToggle={() => toggleFold(foldId)} />
-            {foldOpen ? hidden.map((r) => renderPalace(r.palace, 'all')) : null}
+            {foldOpen ? hidden.map((r) => renderPalace(r.palace)) : null}
           </>
         ) : null}
       </>
@@ -456,7 +406,7 @@ export const ChapterRail = memo(function ChapterRail({
   const doneSubjects = subjects.filter((s) => s.settled)
   const subjectFoldOpen = openFolds.has('fs')
 
-  const remaining = Math.max(0, totals.units - totals.unitsDone)
+  const remaining = Math.max(0, palaceCounts.total - palaceCounts.done)
   const chipCount: Record<RailFilter, string> = { todo: remaining ? String(remaining) : '', wrong: totals.openWrong ? String(totals.openWrong) : '', all: '' }
   const menuEntries = menuTarget ? railMenuEntries(menuTarget, actions) : []
 
@@ -475,8 +425,8 @@ export const ChapterRail = memo(function ChapterRail({
           </button>
         ) : null}
         <span className="flex-1" />
-        <span className={cn('text-xs tabular-nums', totals.done && totals.units ? 'text-qf-ok' : 'text-qf-muted')}>
-          {totals.unitsDone}/{totals.units} 单元
+        <span className={cn('text-xs tabular-nums', palaceCounts.total && palaceCounts.done === palaceCounts.total ? 'text-qf-ok' : 'text-qf-muted')}>
+          {palaceCounts.done}/{palaceCounts.total} 宫殿
         </span>
         {onCollapse ? (
           <button type="button" onClick={onCollapse} aria-label="收起章节地图" title="收起章节地图" className="ml-1 flex size-6 items-center justify-center rounded-md text-qf-faint transition hover:bg-qf-glass-hover hover:text-qf-ink">

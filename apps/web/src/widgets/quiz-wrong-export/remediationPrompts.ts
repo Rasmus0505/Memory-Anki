@@ -68,9 +68,9 @@ const PROTOCOL_LINES: Record<AttackPackQuestionType, string> = {
   cloze_choice:
     '`cloze_choice`（词卡填空 2~3 空）：`template:"含{{正解1}}与{{正解2}}"`,`distractors:["干扰1","干扰2"]`',
   single_choice:
-    '`single_choice`（单选）：`options:["A内容","B内容","C内容","D内容"]`,`answer:"B"`',
+    '`single_choice`（单选，恰好 1 个答案）：`options:["选项一","选项二","选项三","选项四"]`（文字里不写字母）,`answer:"B"`',
   multiple_choice:
-    '`multiple_choice`（多选）：`options:["A内容","B内容","C内容","D内容"]`,`answer:["A","C"]`',
+    '`multiple_choice`（多选，2~4 个答案，题干末尾写「（多选）」）：`options:["选项一","选项二","选项三","选项四"]`,`answer:["A","C"]`',
   true_false:
     '`true_false`（判断）：`answer:true|false`,`false_exp:"错因(答错时)"`',
 }
@@ -94,6 +94,31 @@ const EXAMPLE_BY_TYPE: Record<AttackPackQuestionType, string> = {
     '{"src":1042,"tier":"L1","type":"cloze_choice","stem":"点选词卡完成填空：","template":"核心原则包括{{关键词一}}与{{关键词二}}。","distractors":["干扰词一","干扰词二"],"trap":"一句话点破混淆点","exp":"考点：核心原则关键词辨析..."}',
 }
 
+/** 情境要贴合学科本身，不能一律写成「某校某教师」。 */
+const SITUATION_HINT = '情境取材要贴合本学科的考法（政治用社会生活、时政与历史事件，教育学用教育教学实例，心理学用实验与行为现象，史学类用史料原文），不要把所有学科都套成学校课堂'
+
+/**
+ * 命题质量硬约束：不管用哪套模板都会带上（自定义模板没有 {{命题质量}} 位时自动补在 JSON 协议前）。
+ * 来自对真实补漏题的复盘：题目跑偏到相邻考点、题干泄露答案、归类项混搭维度、单选给多个答案、
+ * 选项自带字母、和原题或上一级补漏题重复、解析缺失。
+ */
+export const QUALITY_RULES = `【命题质量硬约束（逐条遵守）】
+1. 对准漏洞：先读懂「我的误选」与「正确答案」，判断错在哪个具体知识点或哪组概念的边界上；每道新题都要直接检验这一点（换一个角度、换一种材料），不要跑到同章别的考点上。导图里的相邻节点只用来做干扰项。
+2. 不照抄、不重复：不要照搬或只改几个字重出原题，不要与【已有题目】里的任何一题考同一个点、用同一种问法；同一次输出里的新题，考点或设问角度两两不同。
+3. 不泄题：题干不能透露答案；排序题题干不能写出排序结果（如「按中央→省→县排序」）；连线题左右两侧不能靠相同字词就能配上；归类题每一类的条目要同一维度（都写主张、或都写人物、或都写特征），不要把名称和特征混在一起让人凭类型猜。
+4. 单选与多选：单选恰好 1 个正确答案；多选题干末尾标注「（多选）」，答案 2~4 个，用数组；不要出「以上都对 / 以上都不对」。
+5. 选项文字本身不要写 A / B / C / D 字母，系统会自动编号；各选项长短、句式相近，正确答案的位置要分散。
+6. 判断与连判：错误陈述必须错在一个明确、可指出的地方，并在纠偏里写出正确说法；不要靠「一定 / 绝对 / 只」这类词送分。
+7. 事实准确：人物、年代、著作、观点必须与导图和原题一致；导图没有的、拿不准的宁可不出。
+8. 交卷前自检：逐题确认「答案唯一且正确、对准了误选的那个点、没有泄题、没和已有题重复、解析写了」，不合格的题直接删掉，宁少勿滥。`
+
+/** 已有的题：原题和之前出过的补漏题。告诉 AI 别再出一样的。 */
+export function existingQuestionsBlock(stems: readonly string[]): string {
+  const list = [...new Set(stems.map((stem) => stem.replace(/\s+/g, ' ').trim()).filter(Boolean))].slice(0, 40)
+  if (!list.length) return ''
+  return `【已有题目（新题不要与这些重复，也不要只换几个字）】\n${list.map((stem, index) => `${index + 1}. ${stem.slice(0, 120)}`).join('\n')}`
+}
+
 function strategyDirective(strategy: RemediationPromptStrategy, roundNumber: number): string {
   const roundNote = roundNumber >= 2
     ? `\n【第 ${roundNumber} 轮深挖要求】下方附带了前序轮次依然答错的历史错题链。请严禁重复前序轮次的提问角度，改为从前置前提、反例边界或逆向因果重新设问，彻底打穿顽固盲区。`
@@ -108,7 +133,7 @@ function strategyDirective(strategy: RemediationPromptStrategy, roundNumber: num
   if (strategy === 'exam_transfer') {
     return `【命题策略：陌生情境与考研仿真迁移】
 请针对每道错题，聚焦【陌生情境应用 / 原著引文理解 / 因果反向推理】（remediation_tier 填 "L3_transfer"）。
-严禁直接问概念定义，必须构造具体的教育教学情境、实验现象或文献观点，让做题者通过迁移判断作答。${roundNote}`
+不要直接问概念定义，要构造具体材料让做题者迁移判断：${SITUATION_HINT}${roundNote}`
   }
 
   if (strategy === 'anchor_breakdown') {
@@ -119,7 +144,7 @@ function strategyDirective(strategy: RemediationPromptStrategy, roundNumber: num
   return `【命题策略：自适应分级攻坚（第 ${roundNumber} 轮）】
 请严格依据下方每个错题单元的诊断档位分配深度：
 - 若单元诊断为【忘记（重度松动）】：先覆盖整块基础锚点（\`L1_anchor\`），再补 \`L2_discriminate\`（同图兄弟概念排坑辨析）。
-- 若单元诊断为【困难（轻度混淆）】：跳过基础定义，直接出 \`L2_discriminate\` 或 \`L3_transfer\`（陌生教学情境应用 / 反向推理）。${roundNote}`
+- 若单元诊断为【困难（轻度混淆）】：跳过基础定义，直接出 \`L2_discriminate\` 或 \`L3_transfer\`（陌生情境应用 / 反向推理；${SITUATION_HINT}）。${roundNote}`
 }
 
 const DIFFICULTY_DIRECTIVES: Record<AttackPackDifficulty, string> = {
@@ -233,6 +258,7 @@ export function buildRemediationPromptHeader({
   diagnosisEntries = [],
   packConfig,
   learnerLocation,
+  existingStems = [],
 }: {
   strategy: RemediationPromptStrategy
   roundNumber: number
@@ -241,6 +267,8 @@ export function buildRemediationPromptHeader({
   diagnosisEntries?: readonly RemediationDiagnosisEntry[]
   packConfig?: Partial<AttackPackConfig>
   learnerLocation?: LearnerLocation
+  /** 原题与这些错题已经出过的补漏题的题干 */
+  existingStems?: readonly string[]
 }): string {
   const resolved = sanitizeAttackPackConfig({
     ...DEFAULT_ATTACK_PACK_CONFIG,
@@ -303,6 +331,13 @@ export function buildRemediationPromptHeader({
       ? withLocation.replace('{{JSON协议}}', '{{附加要求}}\n\n{{JSON协议}}')
       : `${withLocation}\n\n{{附加要求}}`
   }
+  // 命题质量约束任何模板都要带上：自定义模板没有这个位时同样补在 JSON 协议前。
+  if (!withLocation.includes('{{命题质量}}')) {
+    withLocation = withLocation.includes('{{JSON协议}}')
+      ? withLocation.replace('{{JSON协议}}', '{{命题质量}}\n\n{{JSON协议}}')
+      : `${withLocation}\n\n{{命题质量}}`
+  }
+  const qualityBlock = [existingQuestionsBlock(existingStems), QUALITY_RULES].filter(Boolean).join('\n\n')
   const rendered = withLocation
     .replaceAll('{{学科身份}}', examinerIdentity(learnerLocation, resolved.examTarget))
     .replaceAll('{{学习位置}}', locationBlock)
@@ -316,6 +351,7 @@ export function buildRemediationPromptHeader({
     .replaceAll('{{错因病历}}', diagnosisMemoryBlock)
     .replaceAll('{{历史错因链}}', combinedPrior)
     .replaceAll('{{附加要求}}', extraBlock)
+    .replaceAll('{{命题质量}}', qualityBlock)
     .replaceAll('{{JSON协议}}', buildJsonProtocol(allowedTypes))
     .replace(/\n{3,}/g, '\n\n')
     .trim()

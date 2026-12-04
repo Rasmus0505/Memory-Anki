@@ -62,11 +62,15 @@ export const NumberStrip = memo(function NumberStrip({
         className={cn(
           'absolute top-1 flex h-7 w-[30px] items-center justify-center rounded-md text-[11px] font-semibold tabular-nums transition-[transform,background-color] duration-150',
           'hover:-translate-y-px',
-          tone === 'ok' && 'bg-qf-ok/25 text-qf-ok',
-          tone === 'bad' && 'bg-qf-bad/30 text-qf-bad',
+          tone === 'ok' && 'bg-qf-ok/30 text-qf-ok-ink',
+          tone === 'bad' && 'bg-qf-bad/35 text-qf-bad-ink',
           tone === 'open' && 'bg-qf-glass text-qf-muted hover:bg-qf-glass-hover',
           markedOf(index) && 'ring-1 ring-qf-rose',
-          index === current && 'scale-110 bg-qf-amber text-qf-ink-on-accent shadow-[0_4px_14px_var(--color-qf-shadow)]',
+          // 当前题：没做时琥珀色实底；做完后换成对 / 错的实底、外面套一圈琥珀，不再把对错盖住。
+          index === current && 'scale-110 shadow-[0_4px_14px_var(--color-qf-shadow)]',
+          index === current && tone === 'open' && 'bg-qf-amber text-qf-ink-on-accent',
+          index === current && tone === 'ok' && 'bg-qf-ok text-qf-ink-on-accent ring-2 ring-qf-amber',
+          index === current && tone === 'bad' && 'bg-qf-bad text-qf-ink-on-accent ring-2 ring-qf-amber',
           // 当前题刚答完：这一格盖个章（只在当前格上播，不会在滚动时乱跳）。
           index === current && tone !== 'open' && 'qf-m-stamp',
         )}

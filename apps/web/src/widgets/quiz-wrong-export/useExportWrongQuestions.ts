@@ -31,6 +31,8 @@ export interface TieredRemediationExportOptions {
   packConfig?: Partial<AttackPackConfig>
   /** 学科 › 章节 › 宫殿：让 AI 知道在哪门课哪一章命题 */
   learnerLocation?: LearnerLocation
+  /** 原题与已经出过的补漏题的题干：告诉 AI 别再出一样的 */
+  existingStems?: readonly string[]
 }
 
 /**

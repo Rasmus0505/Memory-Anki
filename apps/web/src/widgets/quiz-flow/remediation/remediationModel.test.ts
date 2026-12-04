@@ -117,6 +117,38 @@ describe('remediation batches and carry-over', () => {
     expect(batch.nextRoots).toEqual([103, 104, 105])
   })
 
+  it('进度共享：做完第 1 批后改分批、切「全部一起」再切回来，已经补过的错题不会被重新排进第 1 批', async () => {
+    const { currentBatch } = await import('./remediationModel')
+    const doc = { ...emptyRemediationDoc(), batch_mode: 'count' as const, batch_value: 5 }
+    let batch = currentBatch(doc, buildChains(doc, roots, []))
+    doc.batch_roots = batch.nextRoots
+    doc.batch_number = batch.nextNumber
+    expect(doc.batch_number).toBe(1)
+    // 第 1 批的 5 道用外部 AI 补完、全部做对
+    for (const root of [100, 101, 102, 103, 104]) {
+      addQuestion(doc, -root, 1, root)
+      doc.states[-root] = { resolved: true, correct: true }
+    }
+    // 改成每批 3 道（以前会把 batch_roots 清空、编号回到 1）
+    doc.batch_value = 3
+    batch = currentBatch(doc, buildChains(doc, roots, []))
+    expect(batch.done).toBe(true)
+    expect(batch.nextRoots).toEqual([105, 106, 107])
+    expect(batch.nextNumber).toBe(2)
+    expect(batch.total).toBe(3)
+    // 切到「全部一起」：只剩没补过的 5 道
+    const all = currentBatch({ ...doc, batch_mode: 'all' }, buildChains(doc, roots, []))
+    expect(all.chains.map((c) => c.rootId)).toEqual([105, 106, 107, 108, 109])
+    // 正在做的一批改大小：这批照做完
+    doc.batch_roots = batch.nextRoots
+    doc.batch_number = batch.nextNumber
+    doc.batch_value = 10
+    batch = currentBatch(doc, buildChains(doc, roots, []))
+    expect(batch.done).toBe(false)
+    expect(batch.number).toBe(2)
+    expect(batch.chains.map((c) => c.rootId)).toEqual([105, 106, 107])
+  })
+
   it('carries unfinished chains into the next round and drops finished ones', async () => {
     const { carryOver } = await import('./remediationModel')
     const doc = emptyRemediationDoc()
@@ -127,6 +159,24 @@ describe('remediation batches and carry-over', () => {
     const carried = carryOver(doc, buildChains(doc, two, []), two)
     expect(carried?.carried_roots.map((r) => r.id)).toEqual([101, 102])
     expect(Object.keys(carried?.questions ?? {})).toEqual(['-2'])
+  })
+
+  it('错题全补完也照样把补漏设置带到下一轮（不再变回 AI 自动出题）', async () => {
+    const { carryOver } = await import('./remediationModel')
+    const doc = { ...emptyRemediationDoc(), mode: 'manual' as const, placement: 'block' as const, batch_mode: 'count' as const, batch_value: 7 }
+    const carried = carryOver(doc, [], [])
+    expect(carried).toMatchObject({ schema: 2, mode: 'manual', placement: 'block', batch_mode: 'count', batch_value: 7, carried_roots: [] })
+  })
+})
+
+describe('补漏设置和全局偏好互转', () => {
+  it('来回转换不丢信息', async () => {
+    const { settingsFromPrefs, prefsPatchFromSettings } = await import('./remediationPrefs')
+    const { DEFAULT_AI_REMEDIATION_PREFS } = await import('@/shared/preferences/aiRemediationPrefs')
+    const settings = { mode: 'ai', trigger: 'inline', placement: 'insert', continuation: 'auto', batch_mode: 'percent', batch_value: 40 } as const
+    const prefs = { ...DEFAULT_AI_REMEDIATION_PREFS, ...prefsPatchFromSettings(settings) }
+    expect(settingsFromPrefs(prefs)).toEqual(settings)
+    expect(settingsFromPrefs(DEFAULT_AI_REMEDIATION_PREFS).mode).toBe('manual')
   })
 })
 

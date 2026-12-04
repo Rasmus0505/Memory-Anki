@@ -64,6 +64,8 @@ export interface QuizPoolSettings {
   type_order: string
   nesting: string
   seed: number
+  /** 最近一次答对、且不到这么多天的题这一轮不再出（0 = 关） */
+  skip_recent_days?: number
 }
 
 export interface QuizFlowSettings {
@@ -119,6 +121,8 @@ export interface QuizFlowSession {
   question_palace_ids: Record<string, number>
   kind_counts: { objective: number; subjective: number }
   ai_question_count: number
+  /** 近期答对过、这一轮没再出的题数 */
+  skipped_recent_count?: number
   settings: { quiz: QuizPoolSettings; flow: QuizFlowSettings }
   map: {
     subjects: QuizFlowSubject[]

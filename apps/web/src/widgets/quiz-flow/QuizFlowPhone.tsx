@@ -93,9 +93,9 @@ export function QuizFlowPhone({ vm }: { vm: QuizFlowWorkspaceModel }) {
       ) : null}
       <div className="flex min-h-0 flex-1 flex-col gap-2 px-2 pb-[max(env(safe-area-inset-bottom),8px)]">
         {vm.stage === 'preview' ? (
-          <PreviewStage controller={vm.remediation} session={session} onEnterMain={() => vm.setStage('main')} shortcutsDisabled={vm.panel !== null} fontScalePercent={vm.fontScale.percent} />
+          <PreviewStage variant="phone" controller={vm.remediation} session={session} onEnterMain={() => vm.setStage('main')} shortcutsDisabled={vm.panel !== null} fontScalePercent={vm.fontScale.percent} />
         ) : vm.stage === 'remediation' ? (
-          <RemediationStage controller={vm.remediation} store={vm.store} snapshot={snapshot} onBackToMain={() => vm.setStage('main')} shortcutsDisabled={vm.panel !== null} fontScalePercent={vm.fontScale.percent} />
+          <RemediationStage variant="phone" controller={vm.remediation} store={vm.store} snapshot={snapshot} onBackToMain={() => vm.setStage('main')} shortcutsDisabled={vm.panel !== null} fontScalePercent={vm.fontScale.percent} />
         ) : (
           <>
             {/* 题单和「接着做」放在进度条两侧，不多占一行 */}

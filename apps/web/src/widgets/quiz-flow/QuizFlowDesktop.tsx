@@ -1,7 +1,8 @@
 import { useState } from 'react'
-import { ArrowLeft, ArrowRight, ChevronsLeft, LayoutGrid, LoaderCircle } from 'lucide-react'
+import { ChevronsLeft, LayoutGrid, LoaderCircle } from 'lucide-react'
 import { ChapterRail, NumberStrip, QuestionCard, questionOutcome } from '@/modules/quiz-flow/public'
 import { QuizFlowCharge } from './QuizFlowCharge'
+import { QuizFlowFooter } from './QuizFlowFooter'
 import { QuizFlowListPanel } from './QuizFlowListPanel'
 import { BatchDoneBanner, InlineWaitBanner, InterludeCard, SettledStrip, SprintPaceChip } from './QuizFlowPieces'
 import { QuizFlowTopBar } from './QuizFlowTopBar'
@@ -10,7 +11,6 @@ import { mainStageAiTarget } from './quizFlowAiTarget'
 import { PreviewStage } from './remediation/PreviewStage'
 import { RemediationStage } from './remediation/RemediationStage'
 import type { QuizFlowWorkspaceModel } from './useQuizFlowWorkspace'
-import { cn } from '@/shared/lib/utils'
 
 const RAIL_COLLAPSED_KEY = 'memory_anki.quiz_flow.rail_collapsed.v1'
 
@@ -140,36 +140,24 @@ export function QuizFlowDesktop({ vm }: { vm: QuizFlowWorkspaceModel }) {
                   )}
                 </div>
               )}
-              <footer className="flex items-center justify-between">
-                <span className="text-xs tabular-nums text-qf-faint">
-                  {vm.scope?.all === false
-                    ? `范围内 ${visible.filter((id) => progress.states[id]?.resolved).length} / ${visible.length} 已做 · 全部 ${progress.completed_ids.length} / ${progress.question_ids.length}`
-                    : `${progress.completed_ids.length} / ${progress.question_ids.length} 已做`}
-                </span>
-                <div className="flex gap-2">
+              <QuizFlowFooter
+                status={vm.scope?.all === false
+                  ? `范围内 ${visible.filter((id) => progress.states[id]?.resolved).length} / ${visible.length} 已做 · 全部 ${progress.completed_ids.length} / ${progress.question_ids.length}`
+                  : `${progress.completed_ids.length} / ${progress.question_ids.length} 已做`}
+                extra={(
                   <button type="button" onClick={() => vm.resumeAt != null && vm.jumpTo(vm.resumeAt)} disabled={vm.resumeAt == null || (vm.resumeAt === position && !vm.interludeItem)} className="qf-press rounded-xl border border-qf-amber/50 px-4 py-2 text-sm text-qf-amber disabled:opacity-40">
                     接着做
                   </button>
-                  <button type="button" onClick={vm.back} disabled={position <= 0} className="qf-press flex items-center gap-1 rounded-xl border border-qf-border px-4 py-2 text-sm text-qf-ink-soft disabled:opacity-40">
-                    <ArrowLeft className="size-4" /> 上一题
-                  </button>
-                  <button
-                    // 答完这题，「下一题」亮一下并轻轻呼吸：该走了。key 让每道题答完都重新播一次。
-                    key={answeredHere ? `ready-${current?.id}` : 'idle'}
-                    type="button"
-                    onClick={vm.advance}
-                    disabled={nextDisabled}
-                    title="下一题（空格）"
-                    className={cn(
-                      'qf-press flex items-center gap-1.5 rounded-xl bg-qf-amber py-2 pl-5 pr-3 text-sm font-semibold text-qf-ink-on-accent shadow-[0_8px_20px_-10px_var(--color-qf-cta-shade)] disabled:opacity-40',
-                      answeredHere && !nextDisabled && 'qf-m-cta-ready',
-                    )}
-                  >
-                    下一题 <ArrowRight className="size-4" />
-                    <kbd className="qf-kbd ml-0.5">空格</kbd>
-                  </button>
-                </div>
-              </footer>
+                )}
+                canUndo={Boolean(vm.interludeItem ? vm.remediation.doc.states[vm.interludeItem.question.id]?.resolved : currentState && Object.keys(currentState).length)}
+                onUndo={vm.resetCurrentAnswer}
+                canPrev={position > 0}
+                onPrev={vm.back}
+                canNext={!nextDisabled}
+                onNext={vm.advance}
+                answered={answeredHere}
+                readyKey={current?.id}
+              />
             </>
           )}
         </main>

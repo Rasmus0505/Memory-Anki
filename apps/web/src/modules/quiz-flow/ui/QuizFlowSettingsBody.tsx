@@ -102,6 +102,8 @@ export function QuizFlowSettingsBody({
   const answerMode = useQuizAnswerMode()
   const feel = useQuizFeelSettings()
   const kinds = new Set(quiz.kinds)
+  const skipDays = quiz.skip_recent_days ?? 3
+  const skipped = skipDays > 0 ? session.skipped_recent_count ?? 0 : 0
   const setKind = (kind: string, on: boolean) => {
     const next = new Set(kinds)
     if (on) next.add(kind)
@@ -150,6 +152,24 @@ export function QuizFlowSettingsBody({
           <Toggle on={kinds.has('subjective')} onChange={(on) => setKind('subjective', on)} label={`主观 ${session.kind_counts.subjective}`} />
         </div>
         <Toggle on={quiz.include_ai} onChange={(on) => onChange({ quiz: { include_ai: on } })} label="包含已收录 AI 题" hint={`本范围有 ${session.ai_question_count} 道`} />
+        <div className="space-y-1.5">
+          <div className="flex items-baseline justify-between gap-2">
+            <span className="text-[13px] font-semibold text-qf-ink">近期答对的题不再重出</span>
+            {skipped ? <span className="text-[11px] tabular-nums text-qf-muted">这一轮少出 {skipped} 道</span> : null}
+          </div>
+          <Segmented
+            label="近期答对的题不再重出"
+            value={String(skipDays)}
+            onChange={(value) => onChange({ quiz: { skip_recent_days: Number(value) } })}
+            options={[
+              { value: '0', label: '都出' },
+              { value: '1', label: '当天' },
+              { value: '3', label: '3 天内' },
+              { value: '7', label: '7 天内' },
+            ]}
+          />
+          <p className="text-[11px] leading-snug text-qf-faint">单元到期时只出答错过的、没做过的和很久没见的题；一组全是近期答对的，抽 2 道检查。</p>
+        </div>
         <p className="text-[11px] leading-snug text-qf-faint">范围缩小时，移出去的题连同作答先收起来；放回来时原样恢复。</p>
       </Section>
       <Section title="选择题作答方式">

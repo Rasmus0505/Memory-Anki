@@ -86,18 +86,29 @@ export function extractParsedJsonRoot(rawText: string): unknown | null {
   return null
 }
 
+/**
+ * AI 常把选项字母也写进选项文字（「A 以评价差异…」「B. …」「(C)…」），界面再加一个字母就成了「A A …」。
+ * 只去掉和这一项字母相同、后面跟着分隔符或空格的前缀，「A型血」这类正文不受影响。
+ */
+export function stripOptionLetter(text: string, key: string): string {
+  if (!/^[A-Z]$/.test(key)) return text.trim()
+  const pattern = new RegExp(String.raw`^\s*(?:[(（]${key}[)）]\s*|${key}\s*(?:[.．、:：,，]\s*|\s+))`)
+  const stripped = text.replace(pattern, '').trim()
+  return stripped || text.trim()
+}
+
 function normalizeOptions(rawOptions: unknown): PalaceQuizOption[] {
   if (!Array.isArray(rawOptions)) return []
   return rawOptions
     .map((entry, idx) => {
       if (typeof entry === 'string') {
         const key = String.fromCharCode(65 + idx)
-        return { id: key, text: entry.trim() }
+        return { id: key, text: stripOptionLetter(entry, key) }
       }
       if (!entry || typeof entry !== 'object') return null
       const record = entry as Record<string, unknown>
       const id = String(record.key ?? record.id ?? String.fromCharCode(65 + idx)).trim().toUpperCase()
-      const text = String(record.text ?? record.content ?? '').trim()
+      const text = stripOptionLetter(String(record.text ?? record.content ?? ''), id)
       if (!id || !text) return null
       return { id, text }
     })
@@ -469,12 +480,16 @@ export function parseExternalAiRemediationJson(
           return
         }
         const validKeys = new Set(options.map((o) => o.id))
-        const normalizedKeys = answers.map((a) => a.toUpperCase()).filter((k) => validKeys.has(k))
+        // 「A,C」「A、C」「AC」都认成两个答案。
+        const tokens = answers.flatMap((a) => a.toUpperCase().split(/[\s,，、]+/))
+          .flatMap((token) => (token.length > 1 && [...token].every((ch) => validKeys.has(ch)) ? [...token] : [token]))
+        const normalizedKeys = [...new Set(tokens.filter((k) => validKeys.has(k)))]
         if (normalizedKeys.length === 0) {
           errors.push({ index: idx + 1, message: `第 ${idx + 1} 题答案「${answers.join(',')}」不在选项中。` })
           return
         }
-        if (rawType === 'multiple_choice' && normalizedKeys.length >= 2) {
+        // 给了两个以上答案就是多选（AI 标成单选却给了多个答案时，原来会只留第一个，答案就错了）。
+        if (normalizedKeys.length >= 2) {
           answerPayload = {
             correct_option_id: normalizedKeys[0],
             correct_option_ids: normalizedKeys,

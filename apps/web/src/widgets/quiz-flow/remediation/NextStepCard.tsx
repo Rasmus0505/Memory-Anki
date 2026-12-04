@@ -126,7 +126,7 @@ export function NextStepCard({
         title={controller.outOfScope ? '当前范围里没有错题' : '还没有错题'}
         detail={controller.outOfScope
           ? `右侧勾选范围之外还有 ${controller.outOfScope} 道错题。补漏只做勾选范围里的。`
-          : '真题里做错的题会自动出现在这里，AI 会按你的设置出补漏题。'}
+          : doc.mode === 'manual' ? '真题里做错的题会自动出现在这里，复制提示词给外部 AI 出补漏题。' : '真题里做错的题会自动出现在这里，AI 会按你的设置出补漏题。'}
       />
     )
   }
@@ -137,17 +137,24 @@ export function NextStepCard({
         title={batch.number > 0 && batch.chains.length ? `第 ${batch.number} 批补完了` : '开始补漏'}
         detail={`下一批 ${batch.nextRoots.length} 道错题${batch.remainingAfter ? `，之后还剩 ${batch.remainingAfter} 道` : '，这是最后一批'}。真题进度不受影响。`}
       >
-        <Primary onClick={controller.advanceBatch}>开始第 {batch.number + (batch.chains.length ? 1 : 0)} 批</Primary>
+        <Primary onClick={controller.advanceBatch}>开始第 {batch.nextNumber} 批</Primary>
       </Card>
     )
   }
   if (failed.length) {
+    // 已经改成「复制 / 导入」时，主按钮给导入；想再让 AI 试一次收进「其他处理」。
+    const retry = () => void controller.generate(failedPlan(failed), 'manual', { force: true })
     return (
-      <Card tone="bad" title={`${failed.length} 道错题的出题任务失败了`} detail="可能是网络或模型配置问题。重试不会重复出题。">
-        <Primary onClick={() => void controller.generate(failedPlan(failed), 'manual', { force: true })}>
-          <RotateCcw className="size-4" /> 重试
-        </Primary>
-        <OtherChoices choices={parkChoices(failed)} />
+      <Card tone="bad" title={`${failed.length} 道错题的 AI 出题失败了`} detail={doc.mode === 'manual' ? `${where(failed)}。现在是「复制 / 导入」方式：复制提示词给外部 AI，再把回复导入。` : '可能是网络或模型配置问题。重试不会重复出题。'}>
+        {doc.mode === 'manual' ? <Primary onClick={() => onOpenImport(roots(failed))}>复制 / 导入</Primary> : (
+          <Primary onClick={retry}>
+            <RotateCcw className="size-4" /> 重试
+          </Primary>
+        )}
+        <OtherChoices choices={[
+          ...(doc.mode === 'manual' ? [{ label: '再让 AI 试一次', hint: '用记住的模型重新出这一级，不会重复出题。', onSelect: retry }] : []),
+          ...parkChoices(failed),
+        ]} />
       </Card>
     )
   }

@@ -11,6 +11,31 @@ function trapNote(question: PalaceQuizQuestion) {
   return meta?.trap_note?.trim() || ''
 }
 
+/** 答错时这块石头再硬一级，敲一下沉闷的「变硬」声（答对的声音由手感外壳统一放）。 */
+export function useStoneHarden(item: RemediationQuestion | undefined, state: QuizRuntimeState | undefined) {
+  const resolved = state?.resolved === true
+  const id = item?.question.id ?? 0
+  const level = item?.level ?? 1
+  const resolvedRef = useRef({ id, resolved })
+  useEffect(() => {
+    const prev = resolvedRef.current
+    resolvedRef.current = { id, resolved }
+    if (!id || prev.id !== id || prev.resolved || !resolved) return
+    if (state?.correct === false) playStoneHarden(level)
+  }, [id, level, resolved, state?.correct])
+}
+
+/** 这道补漏题做完的后果：击碎 / 进入下一级 / 已到 R5。 */
+export function remediationConsequence(item: RemediationQuestion, state: QuizRuntimeState | undefined): string | null {
+  if (state?.resolved !== true) return null
+  if (state.correct === false) {
+    return item.level >= MAX_LEVEL
+      ? '这一题还是没做对，已经到 R5，补漏页会请你决定怎么处理。'
+      : `做错了：这道会作为 R${item.level + 1} 的出题来源。`
+  }
+  return '做对了：这一级全部做对时，这道错题就击碎。'
+}
+
 /**
  * 一道补漏题：题头写清「R2 · 源自哪道题」，做完后告诉你这一下的后果
  * （击碎 / 进入下一级 / 已到 R5）。插入真题时也用它。
@@ -40,22 +65,9 @@ export function RemediationQuestionView({
   const internalInteractionRef = useRef<HTMLDivElement | null>(null)
   const interactionRef = externalInteractionRef ?? internalInteractionRef
   const resolved = state?.resolved === true
-  // 答对的声音、连击、彩蛋由手感外壳统一放（所有题型）；答错时这块石头再硬一级，敲一下沉闷的「变硬」声。
-  const resolvedRef = useRef({ id: item.question.id, resolved })
-  useEffect(() => {
-    const prev = resolvedRef.current
-    resolvedRef.current = { id: item.question.id, resolved }
-    if (prev.id !== item.question.id || prev.resolved || !resolved) return
-    if (state?.correct === false) playStoneHarden(item.level)
-  }, [item.level, item.question.id, resolved, state?.correct])
+  useStoneHarden(item, state)
   const trap = trapNote(item.question)
-  const consequence = !resolved
-    ? null
-    : state?.correct === false
-      ? item.level >= MAX_LEVEL
-        ? '这一题还是没做对，已经到 R5，补漏页会请你决定怎么处理。'
-        : `做错了：这道会作为 R${item.level + 1} 的出题来源。`
-      : `做对了：这一级全部做对时，这道错题就击碎。`
+  const consequence = remediationConsequence(item, state)
   return (
     <article
       data-testid="remediation-question"

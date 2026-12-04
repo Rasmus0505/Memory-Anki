@@ -1,13 +1,17 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { ArrowLeft, ArrowRight, ListChecks, Undo2 } from 'lucide-react'
+import { Sparkles } from 'lucide-react'
 import { soundMark, soundTurn,
+  buildDraftFromForm,
+  canManuallyEditQuestion,
   getQuizChoiceShortcutOptionCount,
   isQuizChoiceAttemptClosed,
   isQuizChoiceShortcutActive,
   useQuizAnswerMode,
   useQuizAnsweringShortcuts,
+  type QuizQuestionFormState,
+  type QuizRuntimeState,
 } from '@/modules/quiz/public'
-import { NumberStrip, rateQuizFlowUnitApi, type QuizFlowSnapshot, type QuizFlowStore } from '@/modules/quiz-flow/public'
+import { rateQuizFlowUnitApi, type QuizFlowSnapshot, type QuizFlowStore } from '@/modules/quiz-flow/public'
 import type { PalaceQuizQuestion } from '@/shared/api/contracts'
 import { toast } from '@/shared/feedback/toast'
 import { cn } from '@/shared/lib/utils'
@@ -17,11 +21,12 @@ import type { ChainAction } from './ChainList'
 import { EndPracticeDialog, ImportSheet, RedoDialog, type EndSummary } from './RemediationDialogs'
 import { NextStepCard } from './NextStepCard'
 import { RemediationActions, type RemediationRun } from './RemediationActions'
-import { isChainOpen, planJobs, type ChainView, type RemediationDoc, type RemediationQuestion } from './remediationModel'
-import { RemediationQuestionView } from './RemediationQuestionView'
+import { isChainOpen, planJobs, type ChainView, type RemediationQuestion } from './remediationModel'
+import { PracticeFilterChips, StagePractice, type PracticeFilter } from '../StagePractice'
+import { remediationConsequence, useStoneHarden } from './RemediationQuestionView'
+import { QuizAiTrapNote } from '@/widgets/freestyle-scope-quiz/remediation/QuizAiCardChrome'
 import type { ImportMode, RemediationController } from './useRemediationController'
 
-type PracticeFilter = 'all' | 'wrong' | 'marked'
 const NEEDS_STATUSES: ChainView['status'][] = ['needs_generation', 'needs_next', 'failed']
 
 function sortBatchQuestionIds(
@@ -36,6 +41,30 @@ function sortBatchQuestionIds(
     .map((item) => item.question.id)
 }
 
+/** 补漏题的级别徽章：和真题的题型标签放在同一个位置。 */
+function LevelBadge({ level }: { level: number }) {
+  return (
+    <span className="flex shrink-0 items-center gap-1 rounded-full bg-qf-violet/20 px-2 py-0.5 font-semibold text-qf-violet">
+      <Sparkles className="size-3" /> R{level}
+    </span>
+  )
+}
+
+function ParentNote({ stem }: { stem: string }) {
+  if (!stem.trim()) return null
+  return (
+    <p className="mb-2.5 line-clamp-2 border-l-2 border-qf-violet/50 pl-2 text-[12px] leading-snug text-qf-faint">
+      <span className="text-qf-muted">补的是这道错题：</span>{stem.replace(/\s+/g, ' ')}
+    </p>
+  )
+}
+
+function Consequence({ item, state }: { item: RemediationQuestion; state: QuizRuntimeState | undefined }) {
+  const text = remediationConsequence(item, state)
+  if (!text) return null
+  return <p className={cn('mt-2 text-[12.5px]', state?.correct === false ? 'text-qf-bad-ink' : 'text-qf-ok-ink')}>{text}</p>
+}
+
 export function RemediationStage({
   controller,
   store,
@@ -43,6 +72,7 @@ export function RemediationStage({
   onBackToMain,
   shortcutsDisabled = false,
   fontScalePercent = 100,
+  variant = 'desktop',
 }: {
   controller: RemediationController
   store: QuizFlowStore
@@ -50,12 +80,16 @@ export function RemediationStage({
   onBackToMain: () => void
   shortcutsDisabled?: boolean
   fontScalePercent?: number
+  /** 手机用和真题一样的上下滑题卡，电脑用同一张题卡和底栏 */
+  variant?: 'phone' | 'desktop'
 }) {
   const { doc, batchChains, chains } = controller
   const session = snapshot.session
   const [practicing, setPracticing] = useState(false)
   const [sessionRoots, setSessionRoots] = useState<number[]>([])
   const [cursor, setCursor] = useState(0)
+  const [direction, setDirection] = useState<1 | -1 | 0>(0)
+  const [editingId, setEditingId] = useState<number | null>(null)
   const [keyboardOption, setKeyboardOption] = useState(0)
   const [filter, setFilter] = useState<PracticeFilter>('all')
   const [importTarget, setImportTarget] = useState<{ rootIds: number[]; autoRead: boolean; mode: ImportMode } | null>(null)
@@ -99,6 +133,8 @@ export function RemediationStage({
     setKeyboardOption(0)
     const target = Math.max(0, Math.min(index, list.length - 1))
     if (target !== safeCursor) soundTurn('remediation', target > safeCursor ? 'next' : 'prev')
+    setDirection(target > safeCursor ? 1 : target < safeCursor ? -1 : 0)
+    setEditingId(null)
     setCursor(target)
   }, [list.length, safeCursor])
 
@@ -201,7 +237,7 @@ export function RemediationStage({
   }, [batchChains, doc.questions, doc.states])
 
   useQuizAnsweringShortcuts({
-    enabled: !shortcutsDisabled && practicing && current != null && !dialogOpen,
+    enabled: !shortcutsDisabled && practicing && current != null && !dialogOpen && editingId == null,
     questionCount: list.length,
     optionCount: getQuizChoiceShortcutOptionCount(current?.question ?? null),
     choiceShortcutsActive: current != null && isQuizChoiceShortcutActive(current.question.question_type, answerMode.mode),
@@ -278,18 +314,10 @@ export function RemediationStage({
 
   const needsGenCount = batchChains.filter((chain) => chain.status === 'needs_generation').length
 
-  /** 操作区的按钮：先把这种方式的设置（和出题方式本身）生效，再做事。 */
-  const runMethod = (run: RemediationRun, patch: Partial<RemediationDoc>) => {
-    const mode = run === 'ai' ? 'ai' : 'manual'
-    if (mode !== doc.mode || Object.keys(patch).length) {
-      controller.changeSettings({ ...patch, mode })
-      if (mode === 'manual' && doc.mode === 'ai') toast.info('已切到外部 AI 方式：不再自动出题')
-    }
-    setPendingRun(run)
-  }
+  /** 操作区的按钮：设置已经立即生效了；等补漏记录读好、这一批定下来再真正复制 / 导入 / 出题。 */
+  const runMethod = (run: RemediationRun) => setPendingRun(run)
   useEffect(() => {
     if (!pendingRun || !controller.docReady) return
-    if (doc.mode !== (pendingRun === 'ai' ? 'ai' : 'manual')) return
     if (doc.batch_mode !== 'all' && !doc.batch_roots.length) return
     setPendingRun(null)
     const held = new Set(doc.held_roots ?? [])
@@ -307,80 +335,105 @@ export function RemediationStage({
     }
     // openImport 每次渲染都是新的，不放进依赖
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [batchChains, controller, doc.batch_mode, doc.batch_roots.length, doc.held_roots, doc.mode, pendingRun])
+  }, [batchChains, controller, doc.batch_mode, doc.batch_roots.length, doc.held_roots, pendingRun])
 
-  // 做题时和真题一样嵌在刷题流里（顶栏、章节地图都在）：题目卡占满中间这一栏，不再被设置、错题列表挤成一小条。
+  // 做题时和真题完全同一套界面（手机抖音式题卡 / 电脑题卡 + 底栏），只多补漏专属的几样。
+  const saveEdit = (form: QuizQuestionFormState) => {
+    if (!current) return
+    let draft: ReturnType<typeof buildDraftFromForm>
+    try {
+      draft = buildDraftFromForm(form)
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : '题目没填完整')
+      return
+    }
+    const id = current.question.id
+    void controller.mutate((d) => {
+      const item = d.questions[id]
+      if (!item) return d
+      const states = { ...d.states }
+      delete states[id]
+      return { ...d, questions: { ...d.questions, [id]: { ...item, question: { ...item.question, ...draft } as PalaceQuizQuestion } }, states }
+    })
+    setEditingId(null)
+    toast.success('补漏题已更新，原来的作答已清空，可以重新作答')
+  }
+  useStoneHarden(practicing ? current : undefined, currentState)
+  // 「AI 问」对着一道补漏题：做题时是正在做的那道；列表页上没有「正在做」，就对着「开始补漏」会先打开的第一道。
+  const aiItem = practicing ? current : (() => {
+    const firstId = sortBatchQuestionIds(doc.questions, activeRootOrder)[0]
+    return firstId != null ? doc.questions[firstId] : undefined
+  })()
+  const aiTarget = aiItem ? {
+    question: aiItem.question,
+    state: doc.states[aiItem.question.id],
+    palaceId: aiItem.palaceId,
+    palaceTitle: controller.palaceTitle(aiItem.palaceId),
+    bankQuestionId: null,
+  } : null
+  // AI 生成的解析写回补漏题本身（补漏题存在补漏 doc 里，不走真题的 store）。
+  const mutateDoc = controller.mutate
+  const putAiAnalysis = useCallback((question: PalaceQuizQuestion) => {
+    void mutateDoc((d) => {
+      const item = d.questions[question.id]
+      if (!item) return d
+      return { ...d, questions: { ...d.questions, [question.id]: { ...item, question: { ...item.question, analysis: question.analysis } } } }
+    })
+  }, [mutateDoc])
   const practiceOverlay = practicing && current ? (
-    <div data-testid="remediation-practice" className="flex min-h-0 flex-1 flex-col gap-3">
-      <div className="flex items-center gap-3">
-        <button type="button" onClick={requestEnd} title="结束这次补漏，回到补漏列表" className="flex shrink-0 items-center gap-1 rounded-xl border border-qf-border px-3 py-2 text-sm text-qf-ink-soft transition hover:bg-qf-glass-hover">
-          <ArrowLeft className="size-4" /> 结束
-        </button>
-        <span className="shrink-0 text-xs tabular-nums text-qf-muted">
-          {controller.batch.total > 1 ? `第 ${controller.batch.number} / ${controller.batch.total} 批 · ` : ''}{safeCursor + 1} / {list.length}
-        </span>
-        <div className="min-w-0 flex-1">
-          <NumberStrip
-            count={list.length}
-            current={safeCursor}
-            toneOf={(index) => {
-              const st = doc.states[list[index]]
-              if (!st?.resolved) return 'open'
-              return st.correct === false ? 'bad' : 'ok'
-            }}
-            markedOf={(index) => Boolean(doc.questions[list[index]]?.question.marked)}
-            onJump={goTo}
-          />
-        </div>
-        <QuizAiAskButton
-          variant="pill"
-          target={{ question: current.question, state: currentState, palaceId: current.palaceId, palaceTitle: controller.palaceTitle(current.palaceId), bankQuestionId: null }}
+    <StagePractice
+      variant={variant}
+      flavor="remediation"
+      question={current.question}
+      state={currentState}
+      questionAt={(index) => doc.questions[list[index]]?.question}
+      stateAt={(index) => doc.states[list[index]]}
+      count={list.length}
+      cursor={safeCursor}
+      direction={direction}
+      backLabel="结束"
+      backTitle="结束这次补漏，回到补漏列表"
+      onBack={requestEnd}
+      progressText={`${controller.batch.total > 1 ? `第 ${controller.batch.number} / ${controller.batch.total} 批 · ` : ''}${safeCursor + 1} / ${list.length}`}
+      context={contextOf(current)}
+      aiPalace={{ id: current.palaceId, title: controller.palaceTitle(current.palaceId) }}
+      onAiQuestionUpdated={putAiAnalysis}
+      comboScopeKey={`remediation:${current.rootId}`}
+      badge={<LevelBadge level={current.level} />}
+      accent="remediation"
+      topSlot={<ParentNote stem={questionOf(current.parentId)?.stem ?? ''} />}
+      afterSlot={(
+        <>
+          {variant === 'desktop' ? <QuizAiTrapNote question={current.question} answered={currentState?.resolved === true} /> : null}
+          <Consequence item={current} state={currentState} />
+        </>
+      )}
+      filterSlot={(
+        <PracticeFilterChips
+          filter={activeFilter}
+          counts={{ all: fullList.length, wrong: wrongIds.length, marked: markedIds.length }}
+          onFilter={(value) => {
+            setFilter(value)
+            setCursor(0)
+            setKeyboardOption(0)
+          }}
         />
-      </div>
-      {wrongIds.length || markedIds.length ? (
-        <div role="radiogroup" aria-label="只看哪些题" className="-mt-1 flex items-center gap-1 text-xs">
-          {([['all', `全部 ${fullList.length}`, fullList.length], ['wrong', `做错的 ${wrongIds.length}`, wrongIds.length], ['marked', `标记的 ${markedIds.length}`, markedIds.length]] as const).map(([value, label, count]) => (
-            <button
-              key={value}
-              type="button"
-              role="radio"
-              aria-checked={activeFilter === value}
-              disabled={!count}
-              onClick={() => {
-                setFilter(value)
-                setCursor(0)
-                setKeyboardOption(0)
-              }}
-              className={cn('rounded-full px-2.5 py-1 transition disabled:opacity-35', activeFilter === value ? 'bg-qf-elevated font-semibold text-qf-ink' : 'text-qf-muted hover:text-qf-ink')}
-            >{label}</button>
-          ))}
-          {activeFilter === 'wrong' ? <span className="ml-1 hidden text-qf-faint sm:inline">回看错在哪；想重做一道按「撤销」</span> : null}
-        </div>
-      ) : null}
-      <RemediationQuestionView
-        key={current.question.id}
-        item={current}
-        parentStem={questionOf(current.parentId)?.stem ?? ''}
-        context={contextOf(current)}
-        state={currentState}
-        onStateChange={(updater) => controller.updateState(current.question.id, updater)}
-        position={`${safeCursor + 1} / ${list.length}`}
-        fontScalePercent={fontScalePercent}
-        interactionRef={interactionRef}
-      />
-      <div className="flex items-center justify-between gap-3">
-        <span className="hidden min-w-0 truncate text-xs text-qf-faint sm:block">← → 切题 · ↑ 标记 · 数字 / 字母 选答 · 空格 下一题 · Backspace 删除 · Ctrl+Z 重答</span>
-        <div className="flex shrink-0 gap-2">
-          <button type="button" aria-label="撤销本题作答" title="撤销作答（PC 快捷键 Ctrl+Z）" disabled={!currentState || Object.keys(currentState).length === 0} onClick={resetCurrent} className="flex items-center gap-1 rounded-xl border border-qf-border px-4 py-2 text-sm text-qf-ink-soft disabled:opacity-40"><Undo2 className="size-4" /> 撤销</button>
-          <button type="button" disabled={safeCursor <= 0} onClick={goPrev} className="flex items-center gap-1 rounded-xl border border-qf-border px-4 py-2 text-sm text-qf-ink-soft disabled:opacity-40"><ArrowLeft className="size-4" /> 上一题</button>
-          {safeCursor >= list.length - 1 ? (
-            <button type="button" onClick={requestEnd} className="flex items-center gap-1 rounded-xl bg-qf-ok px-5 py-2 text-sm font-semibold text-qf-ink-on-accent"><ListChecks className="size-4" /> 做完了，看下一步</button>
-          ) : (
-            <button type="button" onClick={goNext} className="flex items-center gap-1 rounded-xl bg-qf-amber px-5 py-2 text-sm font-semibold text-qf-ink-on-accent">下一题 <ArrowRight className="size-4" /></button>
-          )}
-        </div>
-      </div>
-    </div>
+      )}
+      finish={{ label: '做完了，看下一步', onClick: requestEnd }}
+      fontScalePercent={fontScalePercent}
+      interactionRef={interactionRef}
+      editing={editingId === current.question.id}
+      onEdit={canManuallyEditQuestion(current.question.question_type) ? () => setEditingId(current.question.id) : undefined}
+      onCancelEdit={() => setEditingId(null)}
+      onSaveEdit={saveEdit}
+      onStateChange={(updater) => controller.updateState(current.question.id, updater)}
+      onJump={goTo}
+      onPrev={goPrev}
+      onNext={goNext}
+      onToggleMark={toggleMark}
+      onDelete={deleteCurrent}
+      onReset={resetCurrent}
+    />
   ) : null
 
   const dialogs = (
@@ -428,6 +481,9 @@ export function RemediationStage({
 
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto pr-1">
+      <div className="flex justify-end" data-testid="remediation-overview-ai">
+        <QuizAiAskButton variant="pill" target={aiTarget} onQuestionUpdated={putAiAnalysis} />
+      </div>
       <NextStepCard
         controller={controller}
         onPractice={() => startPracticing()}
@@ -442,7 +498,11 @@ export function RemediationStage({
         batchText={controller.batch.total > 1 ? `第 ${controller.batch.number} 批 · ` : ''}
         pendingCount={needsGenCount}
         copied={doc.manual_pack != null && doc.manual_pack.batch_number === controller.batch.number}
+        modelText={controller.aiModelText}
         onRun={runMethod}
+        onSwitchMode={controller.switchMode}
+        onChange={controller.changeSettings}
+        onChangeModel={() => void controller.changeModel()}
       />
       {controller.batch.total > 1 ? (
         <div className="flex items-center gap-3 px-1" data-testid="remediation-batch-progress">

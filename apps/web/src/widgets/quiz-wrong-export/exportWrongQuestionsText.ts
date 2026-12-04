@@ -91,6 +91,7 @@ export function buildTieredRemediationPackText({
   fallbackPalaceId,
   packConfig,
   learnerLocation,
+  existingStems = [],
 }: {
   strategy: RemediationPromptStrategy
   roundNumber: number
@@ -104,6 +105,7 @@ export function buildTieredRemediationPackText({
   fallbackPalaceId?: number | null
   packConfig?: Partial<AttackPackConfig>
   learnerLocation?: LearnerLocation
+  existingStems?: readonly string[]
 }) {
   const materialScope = packConfig?.materialScope ?? 'wrong_with_mindmap'
   const includeAnswerInfo = packConfig?.includeAnswerInfo ?? true
@@ -184,6 +186,7 @@ export function buildTieredRemediationPackText({
     diagnosisEntries,
     packConfig,
     learnerLocation,
+    existingStems,
   })
   return [
     ...(promptHeader ? [promptHeader] : []),

@@ -43,7 +43,8 @@ describe('题目复制菜单', () => {
   it('默认攻坚包使用紧凑 JSON 协议且不要求输出宫殿和节点 ID', () => {
     const header = buildRemediationPromptHeader({ strategy: 'adaptive_tiered', roundNumber: 1 })
     expect(header).toContain('【紧凑 JSON 协议')
-    expect(header).toContain('`src` 填原题 `original_question_id`')
+    expect(header).toContain('`src` 填这道新题补的那道原题的 `original_question_id`')
+    expect(header).toContain('【命题质量硬约束')
     expect(header).not.toContain('derived_from_question_id')
   })
 

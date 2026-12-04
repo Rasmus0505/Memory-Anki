@@ -2,7 +2,7 @@ import { StrictMode, type ReactNode } from 'react'
 import { act, renderHook, waitFor } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 import type { PalaceQuizQuestion } from '@/shared/api/contracts'
-import type { AiRemediationPrefs } from '@/shared/preferences/aiRemediationPrefs'
+import { DEFAULT_AI_REMEDIATION_PREFS, type AiRemediationPrefs } from '@/shared/preferences/aiRemediationPrefs'
 import type { RemediationQuestionItem } from './remediationJsonParser'
 import { pickRandomInsertIndex, useInlineAiRemediation } from './useInlineAiRemediation'
 
@@ -49,6 +49,7 @@ describe('useInlineAiRemediation', () => {
     const mainQuestions = [makeMainQuestion(1), makeMainQuestion(2)]
 
     const initialPrefs: AiRemediationPrefs = {
+      ...DEFAULT_AI_REMEDIATION_PREFS,
       mode: 'automatic',
       triggerTiming: 'blocking',
       placement: 'remediation_block',
@@ -100,6 +101,7 @@ describe('useInlineAiRemediation', () => {
 
 
 const automaticPrefs: AiRemediationPrefs = {
+  ...DEFAULT_AI_REMEDIATION_PREFS,
   mode: 'automatic', triggerTiming: 'blocking', placement: 'remediation_block', escalation: 'until_all_correct',
 }
 

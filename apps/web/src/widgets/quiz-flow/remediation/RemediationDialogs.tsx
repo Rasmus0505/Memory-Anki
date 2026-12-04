@@ -219,9 +219,10 @@ export function ImportSheet({ controller, rootIds, autoReadClipboard = false, de
             <p className="text-[13px] font-semibold text-qf-ink-soft">
               ③ 读到 {items.length} 道题{items.length && excluded.size ? `，勾掉 ${excluded.size} 道` : ''}
             </p>
-            {preview.result.rejected || preview.result.errors.length ? (
+            {preview.result.rejected || preview.result.duplicates || preview.result.errors.length ? (
               <ul className="space-y-0.5 text-[12px] text-qf-amber">
                 {preview.result.rejected ? <li>· {preview.result.rejected} 道题补的不是这些错题，不会导入</li> : null}
+                {preview.result.duplicates ? <li>· {preview.result.duplicates} 道题和已有的题一模一样，不会导入</li> : null}
                 {preview.result.errors.slice(0, 3).map((error) => <li key={error}>· {error}</li>)}
               </ul>
             ) : null}

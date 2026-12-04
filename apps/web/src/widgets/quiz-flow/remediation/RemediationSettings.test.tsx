@@ -1,38 +1,71 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { ConfirmBar } from '@/shared/ui/ConfirmedSettings'
-import { RemediationOptionFields, useRemediationOptions } from './RemediationSettings'
+import { RemediationActions } from './RemediationActions'
+import { RemediationOptionFields, RemediationQuickSettings } from './RemediationSettings'
 import { emptyRemediationDoc } from './remediationModel'
 
 afterEach(cleanup)
 
-function Harness({ commit }: { commit: (patch: object) => void }) {
-  const options = useRemediationOptions(emptyRemediationDoc(), commit)
-  return (
-    <>
-      <RemediationOptionFields keys={['batch', 'placement']} draft={options.draft} edit={options.edit} />
-      <ConfirmBar dirty={options.dirty} onApply={options.apply} onReset={options.reset} />
-    </>
-  )
-}
-
-describe('补漏选项（放在各出题方式自己的弹窗里）', () => {
+describe('补漏选项', () => {
   it('只显示该方式需要的几项', () => {
-    render(<Harness commit={vi.fn()} />)
+    render(<RemediationOptionFields keys={['batch', 'placement']} draft={emptyRemediationDoc()} edit={vi.fn()} />)
     expect(screen.getByText('分批补漏')).toBeTruthy()
     expect(screen.getByText('新题放哪')).toBeTruthy()
     expect(screen.queryByText('什么时候出')).toBeNull()
-    expect(screen.queryByText('出题方式')).toBeNull()
   })
 
-  it('选了不生效，点「确定应用」才一次性生效，分批一变从第 1 批重来', () => {
-    const commit = vi.fn()
-    render(<Harness commit={commit} />)
-    fireEvent.click(screen.getByText('每批几道'))
+  it('改了立即生效；点已选中的那项不会重复提交', () => {
+    const edit = vi.fn()
+    render(<RemediationOptionFields keys={['batch', 'placement']} draft={emptyRemediationDoc()} edit={edit} />)
     fireEvent.click(screen.getByText('集中在补漏页'))
-    expect(commit).not.toHaveBeenCalled()
-    fireEvent.click(screen.getByText('确定应用'))
-    expect(commit).toHaveBeenCalledTimes(1)
-    expect(commit).toHaveBeenCalledWith(expect.objectContaining({ placement: 'block', batch_mode: 'count', batch_roots: [], batch_number: 1 }))
+    expect(edit).toHaveBeenCalledWith({ placement: 'block' })
+    fireEvent.click(screen.getByText('全部一起'))
+    expect(edit).toHaveBeenCalledTimes(1)
+  })
+
+  it('「答错当场出」时不再显示「新题放哪」（只能接在错题后面）', () => {
+    render(<RemediationOptionFields keys={['trigger', 'placement']} draft={{ ...emptyRemediationDoc(), trigger: 'inline' }} edit={vi.fn()} />)
+    expect(screen.queryByText('新题放哪')).toBeNull()
+  })
+})
+
+describe('出题方式', () => {
+  const baseProps = {
+    batchText: '',
+    pendingCount: 2,
+    copied: false,
+    modelText: null,
+    onRun: vi.fn(),
+    onChange: vi.fn(),
+    onChangeModel: vi.fn(),
+  }
+
+  it('点「复制 / 导入」立刻就是这种方式（不是只切换预览）', () => {
+    const onSwitchMode = vi.fn().mockResolvedValue(true)
+    render(<RemediationActions {...baseProps} doc={{ ...emptyRemediationDoc(), mode: 'ai' }} onSwitchMode={onSwitchMode} />)
+    fireEvent.click(screen.getByText('复制 / 导入'))
+    expect(onSwitchMode).toHaveBeenCalledWith('manual')
+  })
+
+  it('复制 / 导入方式下没有任何 AI 出题按钮', () => {
+    render(<RemediationActions {...baseProps} doc={{ ...emptyRemediationDoc(), mode: 'manual' }} onSwitchMode={vi.fn()} />)
+    expect(screen.getByText('复制出题提示词')).toBeTruthy()
+    expect(screen.queryByText(/现在就出/)).toBeNull()
+    expect(screen.queryByText('换模型')).toBeNull()
+  })
+
+  it('AI 方式写明用哪个模型，可以换', () => {
+    const onChangeModel = vi.fn()
+    render(<RemediationActions {...baseProps} modelText="gpt-6.1-sol · 中等思考" onChangeModel={onChangeModel} doc={{ ...emptyRemediationDoc(), mode: 'ai' }} onSwitchMode={vi.fn()} />)
+    expect(screen.getByText(/gpt-6.1-sol · 中等思考/)).toBeTruthy()
+    fireEvent.click(screen.getByText('换模型'))
+    expect(onChangeModel).toHaveBeenCalled()
+  })
+
+  it('题单的做题配置里也能换出题方式', () => {
+    const onSwitchMode = vi.fn()
+    render(<RemediationQuickSettings doc={{ ...emptyRemediationDoc(), mode: 'ai' }} modelText={null} onSwitchMode={onSwitchMode} onChange={vi.fn()} />)
+    fireEvent.click(screen.getByText('复制 / 导入'))
+    expect(onSwitchMode).toHaveBeenCalledWith('manual')
   })
 })

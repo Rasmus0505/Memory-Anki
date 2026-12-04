@@ -45,4 +45,22 @@ describe('导入外部 AI 的回复', () => {
     expect(result.added).toHaveLength(0)
     expect(result.rejected).toBe(1)
   })
+
+  it('同一个任务导入两次、AI 照抄原题或一次回复里重复出题，都不会多出重复的题', () => {
+    const roots = [{ id: 100, unitId: 'palace:7', palaceId: 7 }]
+    const doc = emptyRemediationDoc()
+    const original = { id: 100, stem: '原题题干', options: [{ id: 'A', text: '甲' }, { id: 'B', text: '乙' }, { id: 'C', text: '丙' }, { id: 'D', text: '丁' }], answer_payload: { correct_option_id: 'B' } } as unknown as PalaceQuizQuestion
+    const plan = planImport(doc, buildChains(doc, roots, []), roots, [], [100])
+    const first = importGenerated(reply(100, ['新题一', '新题一', '原题题干']), {
+      session, doc, level: 1, jobId: 'rj-1', sourceIds: plan.sourceIds, palaceId: 7, mainQuestions: [original],
+    })
+    expect(first.added.map((item) => item.question.stem)).toEqual(['新题一'])
+    expect(first.duplicates).toBe(2)
+    for (const item of first.added) doc.questions[item.question.id] = item
+    const again = importGenerated(reply(100, ['新题一']), {
+      session, doc, level: 1, jobId: 'rj-1', sourceIds: plan.sourceIds, palaceId: 7, mainQuestions: [original],
+    })
+    expect(again.added).toEqual([])
+    expect(again.duplicates).toBe(1)
+  })
 })

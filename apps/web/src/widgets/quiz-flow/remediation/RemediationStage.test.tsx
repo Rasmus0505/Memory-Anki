@@ -113,9 +113,12 @@ function makeHarness() {
       }),
       dispose: vi.fn(),
       advanceBatch: vi.fn(),
-      carryForNextRound: vi.fn(() => null),
+      carryForNextRound: vi.fn(() => emptyRemediationDoc()),
       aiLabel: null,
       refreshJobs: vi.fn().mockResolvedValue(undefined),
+      switchMode: vi.fn().mockResolvedValue(true),
+      changeModel: vi.fn().mockResolvedValue(undefined),
+      aiModelText: null,
     }
   }
 
@@ -274,7 +277,18 @@ describe('RemediationStage 补的是哪里', () => {
     expect(rows[0].textContent).toContain('民国教育宫')
     expect(rows[0].textContent).toContain('国民政府时期的教育')
     fireEvent.click(screen.getByRole('button', { name: '开始补漏' }))
-    expect(screen.getByText('民国教育宫 · 国民政府时期的教育')).toBeTruthy()
+    expect(screen.getByText(/民国教育宫 · 国民政府时期的教育/)).toBeTruthy()
     expect(screen.getByText('补的是这道错题：')).toBeTruthy()
+  })
+})
+
+describe('RemediationStage AI 问', () => {
+  it('补漏列表页和做题时都有「AI 问」按钮，和真题一样对着当前这道补漏题', () => {
+    const { store, snapshot, buildController } = makeHarness()
+    render(<RemediationStage controller={buildController(() => undefined)} store={store} snapshot={snapshot} onBackToMain={vi.fn()} />)
+    const overviewButton = screen.getByTestId('quiz-ai-ask-button')
+    expect(overviewButton.hasAttribute('disabled')).toBe(false)
+    fireEvent.click(screen.getByRole('button', { name: '开始补漏' }))
+    expect(screen.getAllByTestId('quiz-ai-ask-button').length).toBeGreaterThan(0)
   })
 })

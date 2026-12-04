@@ -1,21 +1,19 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { createPortal } from 'react-dom'
-import { ArrowLeft, ArrowRight, LoaderCircle, Sparkles, Undo2 } from 'lucide-react'
-import { QuizFeelProvider, soundMark, soundTurn,
+import { ArrowRight, LoaderCircle, Sparkles } from 'lucide-react'
+import { soundMark, soundTurn,
   getQuizChoiceShortcutOptionCount,
   isQuizChoiceAttemptClosed,
   isQuizChoiceShortcutActive,
-  QuizQuestionAnswerSurface,
   useQuizAnswerMode,
   useQuizAnsweringShortcuts,
 } from '@/modules/quiz/public'
-import { inStudyScope, NumberStrip, type QuizFlowSession } from '@/modules/quiz-flow/public'
+import { inStudyScope, type QuizFlowSession } from '@/modules/quiz-flow/public'
 import { useSavedQuizAiConfig } from '@/modules/settings/public'
 import type { PalaceQuizQuestion } from '@/shared/api/contracts'
 import { toast } from '@/shared/feedback/toast'
 import { cn } from '@/shared/lib/utils'
 import { EMPTY_PREVIEW_SESSION } from '@/widgets/freestyle-scope-quiz/remediation/previewModel'
-import { QuizAiAskButton } from '@/widgets/quiz-ai-ask'
+import { StagePractice } from '../StagePractice'
 import { buildPreviewPackJobs } from '@/widgets/freestyle-scope-quiz/remediation/previewPrompts'
 import { parseExternalAiRemediationJson } from '@/widgets/freestyle-scope-quiz/remediation/remediationJsonParser'
 import type { UnitLiveSnapshot } from '@/widgets/freestyle-scope-quiz/remediation/unitStatusModel'
@@ -43,12 +41,14 @@ export function PreviewStage({
   onEnterMain,
   shortcutsDisabled = false,
   fontScalePercent = 100,
+  variant = 'desktop',
 }: {
   controller: RemediationController
   session: QuizFlowSession
   onEnterMain: () => void
   shortcutsDisabled?: boolean
   fontScalePercent?: number
+  variant?: 'phone' | 'desktop'
 }) {
   const { doc, jobs } = controller
   const ai = useSavedQuizAiConfig(true)
@@ -136,12 +136,26 @@ export function PreviewStage({
   }, [doc.preview.states, items])
   const currentState = current ? doc.preview.states[current.question.id] : undefined
 
+  const [direction, setDirection] = useState<1 | -1 | 0>(0)
   const goTo = useCallback((index: number) => {
     setKeyboardOption(0)
     const target = Math.max(0, Math.min(index, items.length - 1))
     if (target !== cursor) soundTurn('preview', target > cursor ? 'next' : 'prev')
+    setDirection(target > cursor ? 1 : target < cursor ? -1 : 0)
     setCursor(target)
   }, [cursor, items.length])
+  /** 最后一题再往后：都做完就看小结；还有没做的就跳过去。 */
+  const finishPreview = useCallback(() => {
+    if (done) {
+      setCursor(items.length)
+      return
+    }
+    const open = items.findIndex((item) => !doc.preview.states[item.question.id]?.resolved)
+    if (open >= 0) {
+      toast.info(`还有 ${items.length - answered.length} 道没做，先跳到第 ${open + 1} 道`)
+      goTo(open)
+    }
+  }, [answered.length, doc.preview.states, done, goTo, items])
 
   // ↑ 标记：写进预习文档里这道题，题号条上显示角标。
   const toggleMark = useCallback(() => {
@@ -207,10 +221,7 @@ export function PreviewStage({
     setKeyboardOptionIndex: setKeyboardOption,
     interactionRootRef: interactionRef,
     onPreviousQuestion: () => goTo(safeCursor - 1),
-    onNextQuestion: () => {
-      setKeyboardOption(0)
-      setCursor((c) => (c >= items.length - 1 ? (done ? items.length : items.length - 1) : c + 1))
-    },
+    onNextQuestion: () => (safeCursor >= items.length - 1 ? finishPreview() : goTo(safeCursor + 1)),
     onSelectOption: () => undefined,
     onToggleMark: toggleMark,
     onDeleteQuestion: deleteCurrent,
@@ -222,25 +233,39 @@ export function PreviewStage({
     for (const job of previewJobs) {
       if (job.status !== 'succeeded' || job.imported_at || !job.raw_text || importing.current.has(job.job_id)) continue
       importing.current.add(job.job_id)
-      let next = -1 - Object.keys(doc.preview.questions).length - Object.keys(doc.questions).length
-      const parsed = parseExternalAiRemediationJson(job.raw_text, {
-        roundNumber: 0,
-        promptStrategy: 'adaptive_tiered',
-        cards: unitCards(session),
-        bindingData: bindingData(session),
-        mainQuestions: [],
-        fallbackPalaceId: job.palace_id,
-        isPreview: true,
-        nextTempId: () => next--,
+      // 编号从现有最小编号往下数：原来按「已有几道」算，删过题之后新题会撞上老题的编号把它覆盖掉。
+      const parse = (d: typeof doc) => {
+        const taken = [...Object.keys(d.preview.questions), ...Object.keys(d.questions)].map(Number).filter(Number.isFinite)
+        let next = Math.min(-1, ...taken) - 1
+        const parsed = parseExternalAiRemediationJson(job.raw_text!, {
+          roundNumber: 0,
+          promptStrategy: 'adaptive_tiered',
+          cards: unitCards(session),
+          bindingData: bindingData(session),
+          mainQuestions: [],
+          fallbackPalaceId: job.palace_id,
+          isPreview: true,
+          nextTempId: () => next--,
+        })
+        const added = parsed.items.map((item) => ({ question: item as PalaceQuizQuestion, unitId: item.remediationMeta.unitId, palaceId: item.remediationMeta.palaceId || job.palace_id || 0, jobId: job.job_id }))
+        return { parsed, added }
+      }
+      const { parsed, added } = parse(doc)
+      // 另一台设备已经导入过这个任务：不再放一遍。
+      const alreadyIn = (d: typeof doc) => Object.values(d.preview.questions).some((item) => item.jobId === job.job_id)
+      const wasIn = alreadyIn(doc)
+      void controller.mutate((d) => {
+        if (alreadyIn(d)) return d
+        const fresh = parse(d).added
+        return { ...d, preview: { ...d.preview, questions: { ...d.preview.questions, ...Object.fromEntries(fresh.map((a) => [a.question.id, a])) } } }
       })
-      const added = parsed.items.map((item) => ({ question: item as PalaceQuizQuestion, unitId: item.remediationMeta.unitId, palaceId: item.remediationMeta.palaceId || job.palace_id || 0, jobId: job.job_id }))
-      void controller.mutate((d) => ({ ...d, preview: { ...d.preview, questions: { ...d.preview.questions, ...Object.fromEntries(added.map((a) => [a.question.id, a])) } } }))
         .then(() => remediationJobActionApi(job.job_id, 'imported', { count: added.length, note: added.length ? `${added.length} 道预习题已就绪` : 'AI 没给出可用的预习题' }))
         .then(() => controller.refreshJobs())
+      if (wasIn) continue
       if (added.length) toast.success(`${added.length} 道预习题已就绪`)
       else toast.error(parsed.errors[0]?.message ?? 'AI 没给出可用的预习题')
     }
-  }, [controller, doc.preview.questions, doc.questions, previewJobs, session])
+  }, [controller, doc, previewJobs, session])
 
   const generate = async () => {
     if (!(ai.config ?? await ai.reload())) {
@@ -362,66 +387,41 @@ export function PreviewStage({
     )
   }
 
-  const state = currentState
-  const body = (
-    <div className="flex min-h-0 flex-1 flex-col gap-2">
-      <NumberStrip
-        count={items.length}
-        current={safeCursor}
-        toneOf={(index) => {
-          const st = doc.preview.states[items[index].question.id]
-          if (!st?.resolved) return 'open'
-          return st.correct === false ? 'bad' : 'ok'
-        }}
-        markedOf={(index) => Boolean(items[index]?.question.marked)}
-        onJump={goTo}
-      />
-      <article className={cn('flex min-h-0 flex-1 flex-col rounded-[22px] border border-qf-sky/40 bg-[linear-gradient(180deg,var(--color-qf-surface-top),var(--color-qf-surface-bottom))]')}>
-        <header className="flex items-center gap-2 px-5 pt-4 text-xs text-qf-muted">
-          <span className="rounded-full bg-qf-sky/20 px-2 py-0.5 font-semibold text-qf-sky">预习</span>
-          <span className="tabular-nums">{safeCursor + 1} / {items.length}</span>
-          <span className="truncate text-qf-faint">
-            {[palaceGroups.find((group) => group.palaceId === current.palaceId)?.title, session.map.units.find((u) => u.unit_id === current.unitId)?.title].filter(Boolean).join(' · ')}
-          </span>
-        </header>
-        <div className="min-h-0 flex-1 overflow-y-auto px-5 pb-4 pt-3">
-          <QuizFeelProvider flavor="preview" result="all">
-          <QuizQuestionAnswerSurface
-            key={current.question.id}
-            question={current.question}
-            state={state}
-            fontScalePercent={fontScalePercent}
-            interactionRef={interactionRef}
-            comboScopeKey="quiz-flow-preview"
-            hideModeToggle
-            onStateChange={(updater) => void controller.mutate((d) => ({ ...d, preview: { ...d.preview, states: { ...d.preview.states, [current.question.id]: updater(d.preview.states[current.question.id] ?? {}) } } }))}
-          />
-          </QuizFeelProvider>
-        </div>
-      </article>
-      <div className="flex justify-end gap-2">
-        <button type="button" aria-label="撤销本题作答" title="撤销作答（PC 快捷键 Ctrl+Z）" disabled={!currentState || Object.keys(currentState).length === 0} onClick={resetCurrent} className="flex items-center gap-1 rounded-xl border border-qf-border px-4 py-2 text-sm disabled:opacity-40"><Undo2 className="size-4" /> 撤销</button>
-        <button type="button" disabled={safeCursor <= 0} onClick={() => goTo(safeCursor - 1)} className="flex items-center gap-1 rounded-xl border border-qf-border px-4 py-2 text-sm disabled:opacity-40"><ArrowLeft className="size-4" /> 上一题</button>
-        <button type="button" onClick={() => { setKeyboardOption(0); soundTurn('preview', 'next'); setCursor((c) => c + 1) }} className="flex items-center gap-1 rounded-xl bg-qf-amber px-5 py-2 text-sm font-semibold text-qf-ink-on-accent">{safeCursor >= items.length - 1 ? '看小结' : '下一题'} <ArrowRight className="size-4" /></button>
-      </div>
-    </div>
-  )
-
-  // 做题时铺满整个窗口（与补漏一致），题目卡占满高度。
-  return createPortal(
-    <div data-testid="preview-practice" className="qf-ink-scope fixed inset-0 z-[70] flex flex-col gap-3 bg-qf-bg px-6 py-4 text-qf-ink">
-      <div className="flex items-center gap-3">
-        <button type="button" onClick={() => setOverview(true)} className="flex shrink-0 items-center gap-1 rounded-xl border border-qf-border px-3 py-2 text-sm text-qf-ink-soft transition hover:bg-qf-glass-hover">
-          <ArrowLeft className="size-4" /> 预习列表
-        </button>
-        <span className="min-w-0 flex-1 truncate text-xs text-qf-faint">← → 切题 · ↑ 标记 · 数字 / 字母 选答 · 空格 下一题 · Backspace 删除 · Ctrl+Z 重答</span>
-        <QuizAiAskButton
-          variant="pill"
-          target={current && !showingSummary ? { question: current.question, state: currentState, palaceId: current.palaceId, palaceTitle: controller.palaceTitle(current.palaceId), bankQuestionId: null } : null}
-        />
-      </div>
-      {body}
-    </div>,
-    document.body,
+  const context = [palaceGroups.find((group) => group.palaceId === current.palaceId)?.title, session.map.units.find((u) => u.unit_id === current.unitId)?.title].filter(Boolean).join(' · ')
+  // 做题时和真题、补漏同一套界面：手机上下滑题卡，电脑题卡 + 底栏。
+  return (
+    <StagePractice
+      variant={variant}
+      flavor="preview"
+      question={current.question}
+      state={currentState}
+      questionAt={(index) => items[index]?.question}
+      stateAt={(index) => (items[index] ? doc.preview.states[items[index].question.id] : undefined)}
+      count={items.length}
+      cursor={safeCursor}
+      direction={direction}
+      backLabel="预习列表"
+      backTitle="回到预习列表（再点「继续做预习题」回到这道题）"
+      onBack={() => setOverview(true)}
+      progressText={`${safeCursor + 1} / ${items.length}`}
+      context={context}
+      aiPalace={{ id: current.palaceId, title: controller.palaceTitle(current.palaceId) }}
+      comboScopeKey="quiz-flow-preview"
+      badge={<span className="shrink-0 rounded-full bg-qf-sky/20 px-2 py-0.5 font-semibold text-qf-sky">预习</span>}
+      finish={{ label: done ? '看小结' : '还有没做的', onClick: finishPreview }}
+      fontScalePercent={fontScalePercent}
+      interactionRef={interactionRef}
+      editing={false}
+      onEdit={undefined}
+      onCancelEdit={() => undefined}
+      onSaveEdit={() => undefined}
+      onStateChange={(updater) => void controller.mutate((d) => ({ ...d, preview: { ...d.preview, states: { ...d.preview.states, [current.question.id]: updater(d.preview.states[current.question.id] ?? {}) } } }))}
+      onJump={goTo}
+      onPrev={() => goTo(safeCursor - 1)}
+      onNext={() => (safeCursor >= items.length - 1 ? finishPreview() : goTo(safeCursor + 1))}
+      onToggleMark={toggleMark}
+      onDelete={deleteCurrent}
+      onReset={resetCurrent}
+    />
   )
 }

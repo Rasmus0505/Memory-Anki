@@ -1,5 +1,6 @@
 import { QuestionListSheet, QuizFlowSettingsBody, quizFlowSettingsSummary, type QuizFlowSettingsPatch } from '@/modules/quiz-flow/public'
 import { toast } from '@/shared/feedback/toast'
+import { RemediationQuickSettings } from './remediation/RemediationSettings'
 import type { QuizFlowWorkspaceModel } from './useQuizFlowWorkspace'
 
 const RATING_NAME: Record<number, string> = { 1: '忘记', 2: '困难', 3: '记得', 4: '简单' }
@@ -22,7 +23,8 @@ export function QuizFlowListPanel({ vm, variant }: { vm: QuizFlowWorkspaceModel;
   }
   const summary = [
     ...quizFlowSettingsSummary(session),
-    doc.placement === 'insert' ? '补漏穿插进真题' : '补漏集中在补漏页',
+    doc.mode === 'ai' ? '补漏 AI 自动出' : '补漏复制导入',
+    doc.placement === 'insert' ? '穿插进真题' : '集中在补漏页',
   ]
   return (
     <QuestionListSheet
@@ -42,6 +44,14 @@ export function QuizFlowListPanel({ vm, variant }: { vm: QuizFlowWorkspaceModel;
         <QuizFlowSettingsBody
           session={session}
           onChange={change}
+          remediation={(
+            <RemediationQuickSettings
+              doc={doc}
+              modelText={remediation.aiModelText}
+              onSwitchMode={remediation.switchMode}
+              onChange={remediation.changeSettings}
+            />
+          )}
         />
       )}
     />
