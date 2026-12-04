@@ -7,6 +7,7 @@
 - 今天的新宫殿冲刺宫殿永远整宫出题。
 - 被「移除本队列」整宫移走的、在做题里删掉的宫殿不出题。
 - 默认不出外部 AI 补漏题；客观/主观按勾选过滤。
+- 近期答对过的题不再重出（``skip_recent_days`` 个学习日内，见 ``quiz_freshness``）。
 
 顺序：同一宫殿内先按题号，再按设置洗牌（跨宫殿随机 / 单宫殿随机），客观主观
 可以混排或先后。洗牌由种子决定，同样的输入永远同样的顺序。
@@ -17,6 +18,7 @@ from __future__ import annotations
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 
+from .quiz_freshness import SeenRecord, drop_recent_correct
 from .shuffle import deterministic_shuffle
 
 OBJECTIVE = "objective"
@@ -68,6 +70,8 @@ class PoolSettings:
     type_order: str = TYPE_INTERLEAVE
     nesting: str = NEST_PALACE_THEN_TYPE
     seed: int = 0
+    # 最近一次作答是答对、且不到这么多个学习日的题，这一轮不再出（0 = 关）。
+    skip_recent_days: int = 3
 
 
 @dataclass(frozen=True)
@@ -80,6 +84,9 @@ class PoolRequest:
     skipped_palace_ids: frozenset[int] = frozenset()
     whole_palace_ids: frozenset[int] = frozenset()
     settings: PoolSettings = field(default_factory=PoolSettings)
+    # 每道题在其他轮次里的最近一次作答；本轮已作答的题（pinned）永远留下。
+    history: Mapping[int, SeenRecord] = field(default_factory=dict)
+    pinned_ids: frozenset[int] = frozenset()
 
 
 @dataclass(frozen=True)
@@ -93,6 +100,8 @@ class QuizPool:
     pool_palace_ids: list[int]
     ordered_palace_ids: list[int]
     unit_scope_active: bool
+    # 因为近期答对过而这一轮没出的题
+    skipped_recent_ids: list[int] = field(default_factory=list)
 
 
 def unique_positive(values: Iterable[int]) -> list[int]:
@@ -237,7 +246,14 @@ def build_pool(request: PoolRequest) -> QuizPool:
             kind_counts[q.kind] += 1
             cards.append(q)
     kinds = settings.kinds or frozenset(KINDS)
-    filtered = [q for q in cards if q.kind in kinds]
+    filtered, skipped_recent = drop_recent_correct(
+        [q for q in cards if q.kind in kinds],
+        history=request.history,
+        days=max(0, int(settings.skip_recent_days)),
+        units=request.units,
+        trees=request.trees,
+        pinned=request.pinned_ids,
+    )
     ordered = order_questions(filtered, ordered_palaces, settings)
     return QuizPool(
         question_ids=[q.id for q in ordered],
@@ -249,4 +265,5 @@ def build_pool(request: PoolRequest) -> QuizPool:
         pool_palace_ids=sorted({q.palace_id for q in filtered}),
         ordered_palace_ids=ordered_palaces,
         unit_scope_active=unit_scope_active,
+        skipped_recent_ids=skipped_recent,
     )

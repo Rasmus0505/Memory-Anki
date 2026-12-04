@@ -175,18 +175,34 @@ def create_jobs(
     ai_options_json = json.dumps({"route": clean_route(route)} if clean_route(route) else {})
     if not jobs or len(jobs) > MAX_JOBS_PER_REQUEST:
         raise ValueError(f"一次最多 {MAX_JOBS_PER_REQUEST} 个出题任务")
+    # 同一道错题的同一级已经有任务在排队 / 在出 / 出好了还没导入：不再重复出题，直接把那个任务还回去。
+    # 两台设备同时打开、或者来回切出题方式时，前端各自的「已请求」记录对不上，这里是最后一道闸。
+    active = _active_jobs(session, round_id)
     created: list[RemediationJob] = []
+    reused: list[RemediationJob] = []
     for raw in jobs:
         prompt = str(raw.get("prompt") or "")
         if not prompt.strip():
             raise ValueError("出题素材为空")
+        level = _level(raw)
+        sources = {int(q) for q in raw.get("source_question_ids") or []}
+        twin = next(
+            (
+                job
+                for job in active
+                if job.level == level and sources & set(json.loads(job.source_question_ids_json or "[]"))
+            ),
+            None,
+        )
+        if twin is not None:
+            if twin not in reused:
+                reused.append(twin)
+            continue
         job = RemediationJob(
             job_id=f"rj-{uuid.uuid4().hex}",
             round_id=round_id,
             status="queued",
-            level=max(
-                0, min(int(raw.get("level") if raw.get("level") is not None else 1), 9)
-            ),  # 0 = 预习
+            level=level,  # 0 = 预习
             title=str(raw.get("title") or "")[:200],
             palace_id=int(raw["palace_id"]) if raw.get("palace_id") else None,
             unit_ids_json=json.dumps([str(u) for u in raw.get("unit_ids") or []]),
@@ -200,9 +216,25 @@ def create_jobs(
         )
         session.add(job)
         created.append(job)
+        active.append(job)
     session.commit()
     _enqueue([job.job_id for job in created])
-    return [job_payload(job) for job in created]
+    return [job_payload(job) for job in [*created, *reused]]
+
+
+def _level(raw: dict[str, Any]) -> int:
+    value = raw.get("level")
+    return max(0, min(int(value if value is not None else 1), 9))
+
+
+def _active_jobs(session: Session, round_id: str) -> list[RemediationJob]:
+    rows = (
+        session.query(RemediationJob)
+        .filter(RemediationJob.round_id == round_id)
+        .filter(RemediationJob.status.in_(("queued", "running", "succeeded")))
+        .all()
+    )
+    return [job for job in rows if job.status != "succeeded" or job.imported_at is None]
 
 
 def list_jobs(session: Session, *, round_id: str) -> list[dict[str, Any]]:

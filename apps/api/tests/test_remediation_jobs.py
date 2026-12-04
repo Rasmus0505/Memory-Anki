@@ -83,3 +83,27 @@ def test_remediation_doc_versioning(db_session, round_id):
         remediation_doc.write_doc(db_session, round_id, base_version=0, doc={"questions": {"x": 1}})
     assert conflict.value.current["version"] == 1
     assert remediation_doc.read_doc(db_session, round_id)["doc"]["passed_unit_ids"] == ["u1"]
+
+
+def test_same_wrong_question_same_level_is_not_generated_twice(db_session, round_id, monkeypatch):
+    """两台设备 / 来回切出题方式时重复请求：同一道错题同一级只出一次，第二次直接拿回原任务。"""
+    monkeypatch.setattr(remediation_jobs, "_enqueue", lambda ids: None)
+    job = {"prompt": "p", "level": 1, "title": "R1", "palace_id": 3, "source_question_ids": [7, 8]}
+    first = remediation_jobs.create_jobs(db_session, round_id=round_id, jobs=[job], effort=None)
+    again = remediation_jobs.create_jobs(
+        db_session,
+        round_id=round_id,
+        jobs=[{**job, "source_question_ids": [8]}, {**job, "level": 2, "source_question_ids": [8]}],
+        effort=None,
+    )
+    assert again[-1]["job_id"] == first[0]["job_id"]
+    assert [j["level"] for j in again] == [2, 1]
+    assert len(remediation_jobs.list_jobs(db_session, round_id=round_id)) == 2
+    # 导入过之后同一级可以再出（例如「重来」）。
+    remediation_jobs.mark_imported(db_session, job_id=first[0]["job_id"], count=2, note="ok")
+    db_session.query(remediation_jobs.RemediationJob).filter_by(job_id=first[0]["job_id"]).update(
+        {"status": "succeeded"}
+    )
+    db_session.commit()
+    third = remediation_jobs.create_jobs(db_session, round_id=round_id, jobs=[job], effort=None)
+    assert third[0]["job_id"] != first[0]["job_id"]

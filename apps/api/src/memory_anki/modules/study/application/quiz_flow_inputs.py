@@ -9,6 +9,7 @@ from __future__ import annotations
 import json
 from collections import OrderedDict
 from dataclasses import dataclass, field
+from datetime import date, datetime
 from types import MappingProxyType
 from typing import Any
 
@@ -17,6 +18,8 @@ from sqlalchemy.orm import Session
 
 from memory_anki.modules.content.public.queries import build_tree_from_editor_doc
 from memory_anki.modules.mindmap_document.document import plain_editor_text
+from memory_anki.modules.study_engine import DEFAULT_CALENDAR
+from memory_anki.modules.study_engine.quiz_freshness import SeenRecord
 from memory_anki.modules.study_engine.quiz_pool import (
     KINDS,
     PalaceTree,
@@ -214,6 +217,44 @@ def load_question_refs(session: Session, palace_ids: list[int]) -> list[Question
     ]
 
 
+def load_question_history(
+    session: Session, palace_ids: list[int], *, round_id: str, today: date
+) -> dict[int, SeenRecord]:
+    """每道题在其他轮次里的最近一次作答：距今第几个学习日、是否答对。
+
+    本轮自己的作答不算（那是这一轮的进度，不能让刚答对的题从题池里消失）。
+    """
+    if not palace_ids:
+        return {}
+    rows = session.execute(
+        text(
+            f"""
+            SELECT a.question_id, a.correct, a.answered_at
+            FROM question_attempt a JOIN palace_quiz_questions q ON q.id = a.question_id
+            WHERE q.palace_id IN ({_in_clause(palace_ids)}) AND q.deleted_at IS NULL
+              AND a.correct IS NOT NULL AND (a.round_id IS NULL OR a.round_id != :rid)
+            ORDER BY a.answered_at, a.id
+            """
+        ),
+        {"rid": round_id},
+    ).all()
+    history: dict[int, SeenRecord] = {}
+    for qid, correct, answered_at in rows:
+        moment = answered_at if isinstance(answered_at, datetime) else _parse_time(answered_at)
+        if moment is None:
+            continue
+        age = (today - DEFAULT_CALENDAR.study_day_of(moment)).days
+        history[int(qid)] = SeenRecord(age_days=max(0, age), correct=bool(correct))
+    return history
+
+
+def _parse_time(raw: Any) -> datetime | None:
+    try:
+        return datetime.fromisoformat(str(raw))
+    except (TypeError, ValueError):
+        return None
+
+
 def plain_title(raw: str) -> str:
     """导图节点存的是富文本（``<p>…&nbsp;</p>``），标题要纯文字、一行。"""
     if "<" not in raw and "&" not in raw:
@@ -249,6 +290,9 @@ def load_flow_inputs(
     settings: PoolSettings,
     sprint_ids: list[int],
     skipped_palace_ids: tuple[int, ...],
+    round_id: str = "",
+    today: date | None = None,
+    pinned_ids: frozenset[int] = frozenset(),
 ) -> FlowInputs:
     round_palaces = [int(p) for p in scope.get("palace_ids") or []]
     extra = [p for p in sprint_ids if p not in set(round_palaces)]
@@ -259,6 +303,11 @@ def load_flow_inputs(
     questions = load_question_refs(session, palace_ids)
     palaces = load_palace_infos(session, palace_ids)
     roots = {pid: tree.root_uid for pid, tree in trees.items() if tree.root_uid}
+    history = (
+        load_question_history(session, palace_ids, round_id=round_id, today=today)
+        if today is not None and settings.skip_recent_days > 0
+        else {}
+    )
     request = PoolRequest(
         palace_ids=palace_ids,
         questions=questions,
@@ -268,6 +317,8 @@ def load_flow_inputs(
         skipped_palace_ids=frozenset(skipped_palace_ids),
         whole_palace_ids=frozenset(sprint_ids),
         settings=settings,
+        history=history,
+        pinned_ids=pinned_ids,
     )
     return FlowInputs(
         request=request,

@@ -164,12 +164,19 @@ def _sprint_ids(session: Session, row: StudyRound, now: datetime) -> list[int]:
 def compute(session: Session, row: StudyRound, now: datetime) -> Computed:
     state, last_seq = load_quiz_round(session, row.round_id)
     settings = quiz_settings(row)
+    progress = state.progress
     inputs = load_flow_inputs(
         session,
         scope=round_scope(row),
         settings=settings,
         sprint_ids=_sprint_ids(session, row, now),
-        skipped_palace_ids=state.progress.skipped_palace_ids,
+        skipped_palace_ids=progress.skipped_palace_ids,
+        round_id=row.round_id,
+        today=DEFAULT_CALENDAR.study_day_of(now),
+        # 本轮已作答（含收起来的）的题永远留在题池里：改设置、跨天都不会让作答记录消失。
+        pinned_ids=frozenset(
+            [*progress.completed_ids, *progress.states, *progress.parked.completed_ids, *progress.parked.states]
+        ),
     )
     pool = build_pool(inputs.request)
     progress = rescope(state.progress, pool, settings)
@@ -241,6 +248,8 @@ def _payload(
         "question_palace_ids": {str(k): v for k, v in c.pool.question_palace_ids.items()},
         "kind_counts": c.pool.kind_counts,
         "ai_question_count": c.pool.ai_question_count,
+        # 近期答对过、这一轮没再出的题数（做题配置里显示）
+        "skipped_recent_count": len(c.pool.skipped_recent_ids),
         "settings": {"quiz": encode_settings(c.settings), "flow": flow},
         "map": tree,
         "questions": _questions_window(session, c.progress) if with_questions else [],

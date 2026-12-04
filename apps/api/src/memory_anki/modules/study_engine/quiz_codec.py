@@ -18,6 +18,7 @@ def encode_settings(settings: PoolSettings) -> dict[str, Any]:
         "type_order": settings.type_order,
         "nesting": settings.nesting,
         "seed": settings.seed,
+        "skip_recent_days": settings.skip_recent_days,
     }
 
 
@@ -31,7 +32,17 @@ def decode_settings(raw: dict[str, Any]) -> PoolSettings:
         type_order=str(raw.get("type_order") or defaults.type_order),
         nesting=str(raw.get("nesting") or defaults.nesting),
         seed=int(raw.get("seed") or 0),
+        skip_recent_days=_skip_days(raw.get("skip_recent_days"), defaults.skip_recent_days),
     )
+
+
+def _skip_days(raw: Any, default: int) -> int:
+    if raw is None or raw == "":
+        return default
+    try:
+        return max(0, min(30, int(raw)))
+    except (TypeError, ValueError):
+        return default
 
 
 def _states(raw: Any) -> dict[int, dict[str, Any]]:
