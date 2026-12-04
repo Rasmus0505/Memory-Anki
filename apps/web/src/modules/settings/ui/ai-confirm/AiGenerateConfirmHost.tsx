@@ -8,6 +8,7 @@ import { getAiSettingsApi } from '../../domain/preferences-entity/api'
 import {
   lastAiGenerateChoice,
   settleAiGenerateConfirm,
+  switchPendingToManual,
   usePendingAiGenerate,
 } from '../../domain/preferences-entity/model/aiGenerateConfirm'
 
@@ -28,8 +29,9 @@ function routeName(route: AiRouteOption) {
 }
 
 /**
- * 「AI 出题前确认」弹窗：每次生成补漏/预习题之前都会弹出，
- * 选好模型和思考程度，点「确认生成」才真正开始；点取消就什么都不会生成。
+ * 「AI 出题用哪个模型」弹窗：只在还没确认过模型、或主动「换模型」时出现。
+ * 确认后会记住，之后出题直接用它；点取消就什么都不会生成。
+ * 自动触发的出题多一个「改用复制 / 导入」：点了以后不再自动出题，也不会再弹这个窗。
  * 挂在应用最外层，所有 AI 出题入口共用。
  */
 export function AiGenerateConfirmHost() {
@@ -73,7 +75,7 @@ export function AiGenerateConfirmHost() {
       <DialogContent className="max-w-md" data-testid="ai-generate-confirm">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2"><Sparkles className="size-4 text-primary" />确认 AI 模型</DialogTitle>
-          <DialogDescription>{request ? `即将让 AI 生成：${request.purpose}。每次生成前都要确认一次。` : ''}</DialogDescription>
+          <DialogDescription>{request ? `即将让 AI 生成：${request.purpose}。选好后会记住，之后出题直接用它，不再弹出；想换在补漏页点「换模型」。` : ''}</DialogDescription>
         </DialogHeader>
 
         <div className="space-y-4 px-1 py-2">
@@ -133,9 +135,14 @@ export function AiGenerateConfirmHost() {
           </div>
         </div>
 
-        <DialogFooter>
-          <Button type="button" variant="ghost" onClick={() => settleAiGenerateConfirm(null)}>取消</Button>
-          <Button type="button" disabled={!ready} onClick={confirm}>确认生成</Button>
+        <DialogFooter className="gap-2 sm:justify-between">
+          {request?.onSwitchToManual ? (
+            <Button type="button" variant="outline" onClick={switchPendingToManual} title="以后不再自动出题，错题用「复制 / 导入」自己补">改用复制 / 导入</Button>
+          ) : <span className="hidden sm:block" />}
+          <div className="flex gap-2">
+            <Button type="button" variant="ghost" onClick={() => settleAiGenerateConfirm(null)}>取消</Button>
+            <Button type="button" disabled={!ready} onClick={confirm}>确认</Button>
+          </div>
         </DialogFooter>
       </DialogContent>
     </Dialog>

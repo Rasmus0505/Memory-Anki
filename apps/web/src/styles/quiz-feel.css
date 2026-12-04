@@ -464,6 +464,8 @@
 }
 [data-feel-timer][data-urgent='true'] > i { background: var(--qfeel-gold); }
 [data-feel-timer][data-done='true'] > i { background: var(--color-qf-neutral-strong); }
+/* 交卷后停住：留着占位（题目不跳），颜色退到背景里 */
+[data-feel-timer][data-stopped='true'] { opacity: 0.55; }
 [data-feel-timer-label] {
   position: absolute;
   right: 0;

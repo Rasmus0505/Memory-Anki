@@ -37,7 +37,13 @@ import { QuizFeelSurface } from '@/modules/quiz/domain/quiz-entity/feel/QuizFeel
 export type FeelVerdict = 'ok' | 'bad' | 'miss' | 'answer' | 'idle'
 
 /** 揭晓后的浅色页面兜底配色（深色刷题流里由 quiz-feel.css 按 data-feel-verdict 覆盖）。 */
-export const VERDICT_CLASS: Record<FeelVerdict, string> = {
+export /** 对 / 错图标：位置一直占着（没揭晓时透明），揭晓时选项文字不会因为多出一个图标而重新折行。 */
+function VerdictIcon({ verdict }: { verdict: FeelVerdict | null }) {
+  if (verdict === 'bad') return <X aria-label="选错" className="size-4 shrink-0 self-center" />
+  return <Check aria-label={verdict === 'ok' ? '选对' : undefined} aria-hidden={verdict === 'ok' ? undefined : true} className={cn('size-4 shrink-0 self-center', verdict !== 'ok' && 'invisible')} />
+}
+
+const VERDICT_CLASS: Record<FeelVerdict, string> = {
   ok: 'border-success/40 bg-success/10 text-success',
   bad: 'border-destructive/40 bg-destructive/10 text-destructive',
   miss: 'border-dashed border-success/50 bg-success/5',
@@ -206,12 +212,11 @@ export function QuizQuestionInteraction({
         return (
           <div className={cn('grid', compact ? 'gap-2' : 'gap-2.5')} data-quiz-question-interaction="multi-choice">
             {modeToggle}
-            {!choiceAnswered ? (
-              <div className="flex items-center justify-between px-1 text-xs text-muted-foreground">
-                <span>多选 · 选好后提交</span>
-                <span className="tabular-nums">已选 {selectedIds.length}</span>
-              </div>
-            ) : null}
+            {/* 这一行答完也留着（换成结果），选项不会在提交那一下整体上移 */}
+            <div className="flex items-center justify-between px-1 text-xs text-muted-foreground">
+              <span>{choiceAnswered ? '多选' : '多选 · 选好后提交'}</span>
+              <span className="tabular-nums">{choiceAnswered ? `选了 ${selectedIds.join('') || '—'}` : `已选 ${selectedIds.length}`}</span>
+            </div>
             {displayedOptions.map((option, index) => {
               const selected = selectedIds.includes(option.id)
               const correct = correctOptionIds.includes(option.id)
@@ -237,7 +242,7 @@ export function QuizQuestionInteraction({
                   <OptionBadge>{option.id}</OptionBadge>
                   <span className="min-w-0 flex-1">{option.text}</span>
                   {verdict === 'miss' ? <span className="shrink-0 self-center text-xs font-semibold text-success">漏选</span> : null}
-                  {verdict === 'ok' ? <Check className="size-4 shrink-0 self-center" /> : verdict === 'bad' ? <X className="size-4 shrink-0 self-center" /> : null}
+                  <VerdictIcon verdict={verdict} />
                 </button>
               )
             })}
@@ -298,7 +303,7 @@ export function QuizQuestionInteraction({
               >
                 <OptionBadge>{option.id}</OptionBadge>
                 <span className="min-w-0 flex-1">{option.text}</span>
-                {verdict === 'ok' ? <Check className="size-4 shrink-0 self-center" /> : verdict === 'bad' ? <X className="size-4 shrink-0 self-center" /> : null}
+                <VerdictIcon verdict={verdict} />
               </button>
             )
           })}

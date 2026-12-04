@@ -239,18 +239,32 @@ export function QuizFeelSurface({
       onClickCapture={handleClick}
       onInputCapture={handleInput}
     >
-      {timerArmed && timerArmed.key === questionKey && !resolved ? (
-        <QuizFeelTimer key={questionKey} startedAt={timerArmed.startedAt} seconds={settings.timedSeconds} flavor={flavor} />
+      {timerArmed && timerArmed.key === questionKey ? (
+        <QuizFeelTimer
+          key={questionKey}
+          startedAt={timerArmed.startedAt}
+          seconds={settings.timedSeconds}
+          flavor={flavor}
+          // 交卷那一刻计时条停住（不再消失）：原来答完整行收掉，下面的题目和选项一起往上跳。
+          stopped={resolved}
+        />
       ) : null}
       {children}
     </div>
   )
 }
 
-function QuizFeelTimer({ startedAt, seconds, flavor }: { startedAt: number; seconds: number; flavor: ReturnType<typeof useQuizFeelConfig>['flavor'] }) {
+function QuizFeelTimer({ startedAt, seconds, flavor, stopped = false }: { startedAt: number; seconds: number; flavor: ReturnType<typeof useQuizFeelConfig>['flavor']; stopped?: boolean }) {
   const barRef = useRef<HTMLElement | null>(null)
   const [left, setLeft] = useState(seconds)
+  const [used, setUsed] = useState<number | null>(null)
   useEffect(() => {
+    if (stopped) {
+      // 停表：进度条停在交卷那一刻（不再走），标签换成用时。
+      setUsed(Math.max(1, Math.round((Date.now() - startedAt) / 1000)))
+      return
+    }
+    setUsed(null)
     let raf = 0
     let lastWhole = seconds
     const total = seconds * 1000
@@ -269,11 +283,21 @@ function QuizFeelTimer({ startedAt, seconds, flavor }: { startedAt: number; seco
     }
     raf = window.requestAnimationFrame(tick)
     return () => window.cancelAnimationFrame(raf)
-  }, [flavor, seconds, startedAt])
+  }, [flavor, seconds, startedAt, stopped])
+  const label = stopped
+    ? used == null ? '' : used > seconds ? `用时 ${used}s` : `${used}s 内答完`
+    : left > 0 ? `${left}s` : '超时不扣分，慢慢想'
   return (
-    <div data-feel-timer="" data-urgent={left > 0 && left <= 3 ? 'true' : 'false'} data-done={left === 0 ? 'true' : 'false'} role="timer" aria-label={`限时速答，还剩 ${left} 秒`}>
+    <div
+      data-feel-timer=""
+      data-stopped={stopped ? 'true' : undefined}
+      data-urgent={!stopped && left > 0 && left <= 3 ? 'true' : 'false'}
+      data-done={left === 0 ? 'true' : 'false'}
+      role="timer"
+      aria-label={stopped ? `用时 ${used ?? ''} 秒` : `限时速答，还剩 ${left} 秒`}
+    >
       <i ref={barRef} />
-      <span data-feel-timer-label="">{left > 0 ? `${left}s` : '超时不扣分，慢慢想'}</span>
+      <span data-feel-timer-label="">{label}</span>
     </div>
   )
 }

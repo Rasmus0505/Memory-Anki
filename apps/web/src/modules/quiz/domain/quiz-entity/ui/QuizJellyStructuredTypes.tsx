@@ -293,9 +293,9 @@ export function OrderingJellyBlock({
 
   return (
     <div ref={rootRef} className="space-y-2.5" data-quiz-question-interaction="ordering">
-      {!currentState.resolved ? (
-        <p className="text-xs text-muted-foreground">用 ↑↓ 调整顺序<span className="hidden lg:inline">（键盘：数字选中一行 · U 上移 · D 下移 · Enter 提交）</span></p>
-      ) : null}
+      <p className="text-xs text-muted-foreground">
+        {currentState.resolved ? '每一行的位置对不对，看颜色' : <>用 ↑↓ 调整顺序<span className="hidden lg:inline">（键盘：数字选中一行 · U 上移 · D 下移 · Enter 提交）</span></>}
+      </p>
       {orderIds.map((id, index) => {
         const isCorrectSlot = currentState.resolved && correctOrder[index] === id
         const isWrongSlot = currentState.resolved && correctOrder[index] !== id

@@ -148,7 +148,8 @@
   --color-qf-violet: #b9a3d9;
   --color-qf-amber: #f2b95c;
   --color-qf-ok: #92cf8c;
-  --color-qf-bad: #ec8a6c;
+  /* 错：偏红的朱砂色，和琥珀色的「当前题 / 主按钮」拉开色相，一眼分得清对错。 */
+  --color-qf-bad: #ee6a60;
   --color-qf-variant: #e3a4c7;
   --color-qf-rose: #ee8f96;
   /* 泥面的高光与阴影层。 */
@@ -199,7 +200,7 @@
   --color-qf-stone-shadow: rgb(0 0 0 / 0.5);
   /* 做题手感（quiz-feel.css）：揭晓字色、配对泥色、金豆与喜报。 */
   --color-qf-ok-ink: #c4ecbf;
-  --color-qf-bad-ink: #f7c2b1;
+  --color-qf-bad-ink: #ffc6bf;
   --color-qf-sky-ink: #a6e0d6;
   --color-qf-amber-ink: #f8d79e;
   --color-qf-info-ink: #b5e4dc;

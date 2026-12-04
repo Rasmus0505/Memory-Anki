@@ -102,7 +102,7 @@ export function PwaSwipeNeighborCard({
           className="relative z-10 flex min-h-0 flex-1 flex-col overflow-hidden px-3.5 py-3"
           style={{ fontSize: `${Math.max(85, Math.min(130, fontScalePercent))}%` }}
         >
-          <div className={answered ? 'space-y-3' : 'my-auto space-y-3 py-0.5'}>
+          <div className="space-y-3 py-0.5">
             <div className="text-[1.125rem] leading-[1.58] tracking-[-0.005em] text-[var(--color-qf-ink-strong)]">
               {question.stem}
             </div>

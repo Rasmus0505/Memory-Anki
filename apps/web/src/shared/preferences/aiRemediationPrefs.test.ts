@@ -43,6 +43,7 @@ describe('aiRemediationPrefs', () => {
     })
 
     expect(b.result.current[0]).toEqual({
+      ...DEFAULT_AI_REMEDIATION_PREFS,
       mode: 'automatic',
       triggerTiming: 'blocking',
       placement: 'remediation_block',
@@ -91,6 +92,7 @@ describe('preference storage failures', () => {
       })
     })
     expect(result.current[0]).toEqual({
+      ...DEFAULT_AI_REMEDIATION_PREFS,
       mode: 'automatic',
       triggerTiming: 'after_round',
       placement: 'random_interleave',

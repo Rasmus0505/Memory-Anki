@@ -102,14 +102,16 @@ export function StatementSetJellyBlock({
                           judged && !isPicked && !isTruth && 'border-border/40 bg-transparent text-muted-foreground opacity-45',
                         )}
                       >
-                        {judged && isTruth ? <Check className="size-3" /> : judged && isPicked && !isTruth ? <X className="size-3" /> : null}
+                        {/* 图标位一直留着：判完多出一个勾，按钮不会变宽、整行文字不会重新折行 */}
+                        {judged && isPicked && !isTruth ? <X className="size-3" /> : <Check className={cn('size-3', !(judged && isTruth) && 'invisible')} />}
                         {val ? '对' : '错'}
                       </button>
                     )
                   })}
                 </div>
               </div>
-              {judged && (rowWrong || (!stmt.is_true && stmt.correction)) ? (
+              {/* 纠偏等整组判完再一起出：边判边插一行，下面的陈述会一条条往下跳。 */}
+              {currentState.resolved && judged && (rowWrong || (!stmt.is_true && stmt.correction)) ? (
                 <div className="mt-1.5 text-xs text-muted-foreground">
                   <span className={rowWrong ? 'font-semibold text-mark' : 'font-medium text-foreground'}>
                     {stmt.is_true ? '正解为「对」' : '正解为「错」'}

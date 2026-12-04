@@ -1,6 +1,6 @@
-import { useRef, useState, type PointerEvent as ReactPointerEvent } from 'react'
+import { useLayoutEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react'
 import { createPortal } from 'react-dom'
-import { X } from 'lucide-react'
+import { Check, X } from 'lucide-react'
 import { Button } from '@/shared/components/ui/button'
 import { cn } from '@/shared/lib/utils'
 import { clickJellySubmit, digitIndex, letterIndex, useJellyKeyboard } from './useJellyKeyboard'
@@ -69,6 +69,15 @@ export function CategorizationJellyBlock({
   }
 
   const isDraggingAssigned = Boolean(draggingItemId && assignments[draggingItemId])
+  // 作答期间待归类区的高度只增不减：词卡一张张放进分类时托盘不会缩，下面的分类桶就不会一点点往上跑。
+  // （题卡换题时整个组件会重新挂载，高度重新量。）
+  const trayRef = useRef<HTMLDivElement | null>(null)
+  const [trayMinHeight, setTrayMinHeight] = useState(0)
+  useLayoutEffect(() => {
+    const height = trayRef.current?.offsetHeight ?? 0
+    if (height > trayMinHeight) setTrayMinHeight(height)
+  }, [trayMinHeight, unassignedItems.length, selectedItemId, currentState.resolved])
+  const correctCount = items.filter((item) => assignments[item.id] === item.category_id).length
 
   /** 触控拖拽的指针事件；鼠标仍走原来的 HTML5 拖拽。 */
   const touchDragHandlers = (itemId: string, text: string) => ({
@@ -139,8 +148,24 @@ export function CategorizationJellyBlock({
 
   return (
     <div ref={rootRef} className="space-y-3" data-quiz-question-interaction="categorization">
-      {!currentState.resolved && (unassignedItems.length > 0 || isDraggingAssigned) ? (
+      {/* 待归类区：作答期间一直在，高度不随选中/放完而变，下面的分类桶不会跟着上下跳。 */}
+      {currentState.resolved ? (
+        // 交卷后待归类区收成一行成绩：分类桶和对错标记要马上看得到，不能被一大块空白挤到屏幕外。
         <div
+          className={cn(
+            'flex flex-col items-start justify-center gap-0.5 rounded-2xl border px-3 py-2.5',
+            currentState.correct ? 'border-success/50 bg-success-soft' : 'border-destructive/50 bg-danger-soft',
+          )}
+        >
+          <span className={cn('text-sm font-semibold', currentState.correct ? 'text-success-strong' : 'text-danger-strong')}>
+            放对 {correctCount} / {items.length} 项
+          </span>
+          <span className="text-xs text-muted-foreground">{currentState.correct ? '全部归对了' : '放错的已在分类里标出应归入哪一类'}</span>
+        </div>
+      ) : (
+        <div
+          ref={trayRef}
+          style={trayMinHeight ? { minHeight: trayMinHeight } : undefined}
           data-drop-tray=""
           data-swipe-lock=""
           onDragOver={(event) => {
@@ -157,15 +182,21 @@ export function CategorizationJellyBlock({
           }}
           className={cn(
             // 手机上待归类词卡钉在顶部：列表再长也不用翻回去才能拖。
-            'sticky top-0 z-10 flex min-h-12 flex-wrap items-center gap-2 rounded-2xl border border-dashed p-2.5 backdrop-blur transition-colors',
+            'sticky top-0 z-10 flex min-h-12 flex-wrap content-start items-center gap-2 rounded-2xl border border-dashed p-2.5 backdrop-blur transition-colors',
             dragOverTray
               ? 'border-primary bg-primary-soft/40'
               : 'border-border/70 bg-background/95',
           )}
         >
-          {selectedItem && !assignments[selectedItem.id] ? (
-            <p className="w-full text-xs font-medium text-primary">已选「{selectedItem.text}」，点下面的分类放入（再点它取消）</p>
-          ) : null}
+          <p className={cn('w-full truncate text-xs', selectedItem ? 'font-medium text-primary' : 'text-muted-foreground')}>
+            {selectedItem
+              ? `已选「${selectedItem.text}」，点下面的分类放入（再点它取消）`
+              : isDraggingAssigned
+                ? '拖回这里就移出分类'
+                : unassignedItems.length
+                  ? `待归类 ${unassignedItems.length} 项：点一下选中，或直接拖进分类`
+                  : '都放好了，检查一下就可以提交'}
+          </p>
           {unassignedItems.map((item, itemIdx) => (
             <button
               key={item.id}
@@ -200,9 +231,21 @@ export function CategorizationJellyBlock({
               {item.text}
             </button>
           ))}
-          {isDraggingAssigned ? (
-            <span className="text-xs text-muted-foreground">拖回此处移出桶</span>
-          ) : null}
+        </div>
+      )}
+
+      {currentState.resolved && unassignedItems.length ? (
+        <div className="flex flex-wrap gap-1.5 rounded-2xl border border-dashed border-destructive/50 p-2.5">
+          <span className="w-full text-xs font-semibold text-danger-strong">没放进分类的 {unassignedItems.length} 项</span>
+          {unassignedItems.map((item) => (
+            <div key={item.id} data-feel-item="" data-feel-verdict="bad" className="inline-flex max-w-full items-start gap-1.5 rounded-xl border border-destructive/60 bg-danger-soft px-2.5 py-1.5 text-xs font-medium leading-snug text-danger-strong">
+              <X aria-hidden="true" className="mt-px size-3.5 shrink-0" />
+              <span className="min-w-0">
+                {item.text}
+                <span className="mt-0.5 block text-[11px] font-semibold opacity-90">应归入「{categories.find((c) => c.id === item.category_id)?.name ?? item.category_id}」</span>
+              </span>
+            </div>
+          ))}
         </div>
       ) : null}
 
@@ -280,6 +323,27 @@ export function CategorizationJellyBlock({
                     const isOk = currentState.resolved && item.category_id === category.id
                     const isBad = currentState.resolved && item.category_id !== category.id
                     const isSelected = !currentState.resolved && selectedItemId === item.id
+                    if (currentState.resolved) {
+                      // 揭晓后：整块实色 + 对错图标，放错的直接写出该放哪，不用再去读下面一长串「正确归类」。
+                      const home = categories.find((c) => c.id === item.category_id)?.name
+                      return (
+                        <div
+                          key={item.id}
+                          data-feel-item=""
+                          data-feel-verdict={isOk ? 'ok' : 'bad'}
+                          className={cn(
+                            'inline-flex max-w-full items-start gap-1.5 rounded-xl border px-2.5 py-1.5 text-left text-xs font-medium leading-snug',
+                            isOk ? 'border-success/60 bg-success-soft text-success-strong' : 'border-destructive/60 bg-danger-soft text-danger-strong',
+                          )}
+                        >
+                          {isOk ? <Check aria-label="放对了" className="mt-px size-3.5 shrink-0" /> : <X aria-label="放错了" className="mt-px size-3.5 shrink-0" />}
+                          <span className="min-w-0">
+                            {item.text}
+                            {isBad && home ? <span className="mt-0.5 block text-[11px] font-semibold opacity-90">应归入「{home}」</span> : null}
+                          </span>
+                        </div>
+                      )
+                    }
                     return (
                       <div
                         key={item.id}
@@ -364,14 +428,7 @@ export function CategorizationJellyBlock({
         >
           提交归类
         </Button>
-      ) : (
-        <div data-feel-explain="" className="rounded-2xl border border-border/70 bg-muted/40 px-4 py-3 text-sm">
-          正确归类：
-          {items
-            .map((item) => `${item.text} → ${categories.find((c) => c.id === item.category_id)?.name || item.category_id}`)
-            .join('；')}
-        </div>
-      )}
+      ) : null}
       {renderResolvedFeedback(currentState.resolved ? currentState.correct : undefined, question.analysis, compact)}
     </div>
   )

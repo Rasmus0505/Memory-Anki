@@ -252,7 +252,8 @@ describe('QuizQuestionInteraction', () => {
     rerenderWithLatestState()
 
     expect(screen.getByText('答对了')).toBeTruthy()
-    expect(screen.getByText(/正确归类：线粒体 → 细胞器；细胞膜 → 细胞结构/)).toBeTruthy()
+    // 揭晓后每一项自己带对错标记（不再另起一长串「正确归类」）
+    expect(screen.getAllByLabelText('放对了')).toHaveLength(2)
   })
 
   it('puts the mark button beside submit in subjective mode and keeps it below choices', () => {

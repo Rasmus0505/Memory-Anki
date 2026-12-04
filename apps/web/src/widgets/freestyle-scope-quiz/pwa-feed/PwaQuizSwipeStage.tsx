@@ -322,7 +322,8 @@ export function PwaQuizSwipeStage({
           className="qf-scroll-panel qf-no-scrollbar relative z-10 flex min-h-0 flex-1 flex-col px-3.5 py-3"
         >
           {topNoticeSlot ? <div className="mb-2.5 shrink-0">{topNoticeSlot}</div> : null}
-          <div className={answered || editingQuestion ? '' : 'my-auto py-0.5'}>
+          {/* 题目一律贴顶：原来没作答时垂直居中，内容一变高（选中提示、词卡放进分类、揭晓）整块就上下跳。 */}
+          <div className="py-0.5">
             {showPalaceSubtitle && palaceTitle ? (
               <div className="mb-1.5 truncate text-[11.5px] font-medium text-[var(--color-qf-muted)]">
                 {palaceTitle}

@@ -246,7 +246,7 @@ describe('QuizJellyStructuredTypes & QuizJellyAdvancedTypes', () => {
     expect(view.getLatestState().correct).toBe(true)
   })
 
-  it('gives immediate per-row feedback for statement_set and auto-resolves on last row', () => {
+  it('colors each statement_set row as it is judged, shows corrections once the set resolves', () => {
     const question: PalaceQuizQuestionDraft = {
       question_type: 'statement_set',
       stem: '快速判断以下陈述正误',
@@ -262,15 +262,16 @@ describe('QuizJellyStructuredTypes & QuizJellyAdvancedTypes', () => {
     }
 
     const view = renderStatefulInteraction(question)
-    // First row wrong -> immediate correction shown, question not yet resolved
+    // First row wrong -> row is judged, but the correction waits (rows below must not jump while answering)
     fireEvent.click(screen.getByRole('button', { name: '第1条错' }))
     expect(view.getLatestState().resolved).toBeFalsy()
-    expect(screen.getByText(/1922年颁布/)).toBeTruthy()
+    expect(screen.queryByText(/1922年颁布/)).toBeNull()
 
     // Second row judged -> question auto-resolves as incorrect overall because S1 was wrong
     fireEvent.click(screen.getByRole('button', { name: '第2条对' }))
     expect(view.getLatestState().resolved).toBe(true)
     expect(view.getLatestState().correct).toBe(false)
+    expect(screen.getByText(/1922年颁布/)).toBeTruthy()
     expect(screen.getByText('这题记下来')).toBeTruthy()
   })
 

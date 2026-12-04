@@ -316,11 +316,12 @@
   --color-secondary: var(--color-qf-glass-hover);
   --color-secondary-foreground: var(--color-qf-ink);
   --color-success: var(--color-qf-ok);
-  --color-success-soft: color-mix(in srgb, var(--color-qf-ok) 14%, transparent);
-  --color-success-strong: var(--color-qf-ok);
+  /* 对 / 错的底色要在手机户外也分得清：浓一档，字用浅色墨而不是同色字。 */
+  --color-success-soft: color-mix(in srgb, var(--color-qf-ok) 30%, var(--color-qf-elevated));
+  --color-success-strong: var(--color-qf-ok-ink);
   --color-destructive: var(--color-qf-bad);
-  --color-danger-soft: color-mix(in srgb, var(--color-qf-bad) 14%, transparent);
-  --color-danger-strong: var(--color-qf-bad);
+  --color-danger-soft: color-mix(in srgb, var(--color-qf-bad) 30%, var(--color-qf-elevated));
+  --color-danger-strong: var(--color-qf-bad-ink);
   --color-mark: var(--color-qf-bad);
   --color-mark-soft: color-mix(in srgb, var(--color-qf-bad) 14%, transparent);
   --color-warning: var(--color-qf-amber);
