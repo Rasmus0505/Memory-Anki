@@ -388,6 +388,26 @@ def database_summary(db: Path) -> dict[str, Any]:
     return summary
 
 
+def local_only_answers(local_db: Path, usb_db: Path) -> int:
+    """本机库里有、U 盘库里没有的作答条数（按事件编号比）。"""
+
+    def event_ids(db: Path) -> set[str]:
+        try:
+            con = sqlite3.connect(db.resolve().as_uri() + "?mode=ro", uri=True)
+        except sqlite3.Error:
+            return set()
+        try:
+            return {str(r[0]) for r in con.execute("SELECT event_id FROM question_attempt")}
+        except sqlite3.Error:
+            return set()
+        finally:
+            con.close()
+
+    if not local_db.exists() or not usb_db.exists():
+        return 0
+    return len(event_ids(local_db) - event_ids(usb_db))
+
+
 # ── attachment mirror (union, never deletes) ──────────────────────────────────
 
 
@@ -473,6 +493,8 @@ class Courier:
         # First save of a session does a full attachment union; later ones only
         # look at files changed since.
         self._last_mirror_at: float | None = None
+        # 巡检发现 U 盘上是另一代数据：由服务层在巡检线程里调用 import_live 换库。
+        self.import_pending = False
 
     # ---------------------------------------------------------------- paths
     @property
@@ -494,6 +516,16 @@ class Courier:
                 old.unlink()
             except OSError:
                 pass
+        return target
+
+    def _keep_copy(self, source: Path, label: str) -> Path | None:
+        """不参与轮换的备份：本机有 U 盘里没有的作答时用，永远不自动删。"""
+        if not source.exists():
+            return None
+        folder = self.safety_dir / "kept"
+        folder.mkdir(parents=True, exist_ok=True)
+        target = folder / f"{datetime.now().strftime('%Y%m%d-%H%M%S')}-{label}.db"
+        sqlite_snapshot(source, target)
         return target
 
     # ---------------------------------------------------------------- status
@@ -560,22 +592,17 @@ class Courier:
             mirror_files(root, self.app_home)
             self._set(STATUS_PENDING if self.state.dirty else STATUS_SYNCED)
             return
-        if force_import or not local_exists or (self.state_existed and not self.state.dirty):
-            self._import(root, fingerprint, reason="startup")
-            return
-        # Both sides may hold study records the other lacks (or this device has
-        # never synced before). Never guess: keep running on local data, ask.
-        self.status.usb_summary = database_summary(root / DB_RELATIVE)
-        self.status.local_summary = database_summary(self.db_path)
-        self._set(
-            STATUS_CONFLICT,
-            "两台电脑都有新的学习记录，请选择保留哪一份（另一份会留备份）。",
-        )
+        # U 盘是唯一的数据来源：U 盘上的一代和本机不同，就以 U 盘为准载入，不再弹窗让人选。
+        # 本机多出来的多半是换日时自动开新一轮之类的后台写入；真有 U 盘里没有的作答，
+        # 那份本机库另存一份不会被轮换删掉的备份，并在状态里说清楚。
+        del force_import, local_exists
+        self._import(root, fingerprint, reason="startup")
 
     def _import(self, root: Path, fingerprint: str | None, *, reason: str) -> None:
         usb_db = root / DB_RELATIVE
         revision = alembic_revision(usb_db)
         if not code_knows_revision(revision):
+            self.import_pending = False
             self._set(
                 STATUS_NEEDS_UPDATE,
                 "U 盘里的数据来自更新版本的程序，请先运行「更新并启动」拉取最新代码。",
@@ -583,6 +610,8 @@ class Courier:
             return
         staging = self.safety_dir / "incoming.db"
         sqlite_snapshot(usb_db, staging)
+        lost = local_only_answers(self.db_path, staging)
+        kept = self._keep_copy(self.db_path, "local-only-answers") if lost else None
         self._safety_copy(self.db_path, f"before-{reason}-import")
         self.db_path.parent.mkdir(parents=True, exist_ok=True)
         for sidecar in _sidecars(self.db_path):
@@ -599,7 +628,12 @@ class Courier:
         self._dirty_seq = 0
         self.status.usb_summary = None
         self.status.local_summary = None
-        self._set(STATUS_SYNCED, "已载入 U 盘里的最新数据。")
+        self._set(
+            STATUS_SYNCED,
+            f"已按 U 盘载入最新数据。这台电脑有 {lost} 条作答 U 盘里没有，整份旧数据另存在 {kept}。"
+            if lost
+            else "已载入 U 盘里的最新数据。",
+        )
 
     # ---------------------------------------------------------------- export
     def export_due(self, *, quiet_seconds: float = 8.0, max_wait_seconds: float = 60.0) -> bool:
@@ -620,12 +654,10 @@ class Courier:
             fingerprint = usb_fingerprint(root)
             if not force and fingerprint is not None and fingerprint != self.state.synced:
                 # The USB moved on without us (the other computer saved there).
-                self.status.usb_summary = database_summary(root / DB_RELATIVE)
-                self.status.local_summary = database_summary(self.db_path)
-                self._set(
-                    STATUS_CONFLICT,
-                    "U 盘里有另一台电脑的新记录，本机也有新记录，请选择保留哪一份。",
-                )
+                # U 盘为准：不覆盖它，交给巡检线程载入 U 盘的数据。
+                self.import_pending = True
+                self._describe_usb(root)
+                self._set(STATUS_USB_NEWER, "U 盘里有更新的数据，正在载入…")
                 return False
             seq = self._dirty_seq
             self._set(STATUS_SAVING)
@@ -706,18 +738,12 @@ class Courier:
                 if self.status.state in {STATUS_USB_MISSING, STATUS_USB_NEWER}:
                     self._set(STATUS_PENDING if self.state.dirty else STATUS_SYNCED)
                 return
-            if self.status.state == STATUS_CONFLICT:
-                return
+            if self.status.state == STATUS_NEEDS_UPDATE:
+                return  # 先「更新并启动」，否则这份数据读不了
+            # U 盘为准：插着的 U 盘带着另一代数据，就自动载入（本机库先备份）。
             self._describe_usb(root)
-            if self.state.dirty:
-                self.status.usb_summary = database_summary(root / DB_RELATIVE)
-                self.status.local_summary = database_summary(self.db_path)
-                self._set(
-                    STATUS_CONFLICT,
-                    "U 盘里有另一台电脑的新记录，本机也有新记录，请选择保留哪一份。",
-                )
-            else:
-                self._set(STATUS_USB_NEWER, "U 盘里有另一台电脑更新的数据，点一下载入。")
+            self.import_pending = True
+            self._set(STATUS_USB_NEWER, "U 盘里有更新的数据，正在载入…")
 
     def import_live(self, dispose_engine) -> None:
         """Swap the USB snapshot in while the service runs (learner chose it)."""
@@ -731,6 +757,7 @@ class Courier:
             for _ in range(20):
                 try:
                     self._import(root, fingerprint, reason="manual")
+                    self.import_pending = False
                     return
                 except PermissionError as exc:  # a request still holds the file
                     last_error = exc

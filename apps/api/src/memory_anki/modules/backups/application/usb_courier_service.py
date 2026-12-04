@@ -79,7 +79,13 @@ def _loop() -> None:
     while not _STOP.wait(POLL_SECONDS):
         try:
             courier.poll_usb()
-            if courier.status.usb_present and courier.export_due():
+            if courier.import_pending:
+                # U 盘是唯一的数据来源：带着新一代数据的 U 盘一插上就换成它（本机库先备份），
+                # 页面看到 last_import_at 变了会自己刷新。
+                from memory_anki.infrastructure.db._tables._base import engine
+
+                courier.import_live(engine.dispose)
+            elif courier.status.usb_present and courier.export_due():
                 courier.export()
         except Exception:  # noqa: BLE001 - keep watching
             logger.exception("courier loop error")

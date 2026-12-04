@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import sqlite3
+import uuid
 from pathlib import Path
 
 import pytest
@@ -27,9 +28,13 @@ def _make_db(path: Path, answers: int, *, revision: str = REVISION) -> None:
     con.execute("CREATE TABLE IF NOT EXISTS alembic_version (version_num TEXT)")
     con.execute("DELETE FROM alembic_version")
     con.execute("INSERT INTO alembic_version VALUES (?)", (revision,))
-    con.execute("CREATE TABLE IF NOT EXISTS question_attempt (id INTEGER PRIMARY KEY, answered_at TEXT)")
+    con.execute(
+        "CREATE TABLE IF NOT EXISTS question_attempt (id INTEGER PRIMARY KEY, event_id TEXT, answered_at TEXT)"
+    )
     for _ in range(answers):
-        con.execute("INSERT INTO question_attempt (answered_at) VALUES ('2026-12-01')")
+        con.execute(
+            "INSERT INTO question_attempt (event_id, answered_at) VALUES (?, '2026-12-01')", (uuid.uuid4().hex,)
+        )
     con.commit()
     con.close()
 
@@ -87,7 +92,8 @@ def test_two_computers_take_turns(tmp_path, usb):
     assert list((desk_again.app_home / "日志缓存" / "courier").glob("*before-startup-import.db"))
 
 
-def test_both_studied_is_a_conflict_and_nothing_is_overwritten(tmp_path, usb):
+def test_usb_is_the_only_source_even_when_both_studied(tmp_path, usb):
+    """U 盘是唯一的数据来源：两边都有新记录也不弹窗，按 U 盘载入；本机多出的作答另存不轮换的备份。"""
     desk = _device(tmp_path, "desk")
     _make_db(desk.db_path, 5)
     desk.prepare_on_startup()
@@ -101,41 +107,58 @@ def test_both_studied_is_a_conflict_and_nothing_is_overwritten(tmp_path, usb):
 
     desk_again = _device(tmp_path, "desk")
     status = desk_again.prepare_on_startup()
-    assert status.state == "conflict"
-    assert _answers(desk_again.db_path) == 6  # local untouched
-    assert desk_again.export() is False  # never overwrites the other computer's data
-    assert _answers(usb / DB_RELATIVE) == 7
-
-    assert desk_again.keep_local() is True
-    assert _answers(usb / DB_RELATIVE) == 6
-    assert list((desk_again.app_home / "日志缓存" / "courier").glob("*usb-before-overwrite.db"))
+    assert status.state == "synced"
+    assert _answers(desk_again.db_path) == 7  # the USB's data
+    assert "1 条作答" in status.message
+    kept = list((desk_again.app_home / "日志缓存" / "courier" / "kept").glob("*local-only-answers.db"))
+    assert len(kept) == 1 and _answers(kept[0]) == 6
+    assert desk_again.state.dirty is False
 
 
-def test_conflict_resolved_by_loading_the_usb(tmp_path, usb):
+def test_background_writes_alone_do_not_keep_an_extra_backup(tmp_path, usb):
     desk = _device(tmp_path, "desk")
     _make_db(desk.db_path, 5)
     desk.prepare_on_startup()
     desk.export()
     laptop = _device(tmp_path, "laptop")
     laptop.prepare_on_startup()
-    _study(desk, 1)
-    _study(laptop, 4)
+    desk.mark_dirty()  # e.g. a new round opened at 3 a.m., no answers
+    _study(laptop, 2)
     laptop.export()
     desk_again = _device(tmp_path, "desk")
-    desk_again.prepare_on_startup()
+    assert desk_again.prepare_on_startup().state == "synced"
+    assert _answers(desk_again.db_path) == 7
+    assert not (desk_again.app_home / "日志缓存" / "courier" / "kept").exists()
+
+
+def test_running_computer_never_overwrites_a_newer_usb_and_loads_it(tmp_path, usb):
+    desk = _device(tmp_path, "desk")
+    _make_db(desk.db_path, 5)
+    desk.prepare_on_startup()
+    desk.export()
+    laptop = _device(tmp_path, "laptop")
+    laptop.prepare_on_startup()
+    _study(laptop, 4)
+    laptop.export()
+    _study(desk, 1)
+    assert desk.export() is False  # USB moved on: do not clobber it
+    assert _answers(usb / DB_RELATIVE) == 9
+    assert desk.import_pending is True
     disposed = []
-    desk_again.import_live(lambda: disposed.append(True))
+    desk.import_live(lambda: disposed.append(True))
     assert disposed
-    assert _answers(desk_again.db_path) == 9
-    assert desk_again.status.state == "synced"
+    assert _answers(desk.db_path) == 9
+    assert desk.status.state == "synced"
+    assert desk.import_pending is False
 
 
-def test_first_run_with_two_unknown_databases_asks(tmp_path, usb):
+def test_first_run_with_two_unknown_databases_takes_the_usb(tmp_path, usb):
     _make_db(usb / DB_RELATIVE, 2)
     desk = _device(tmp_path, "desk")
     _make_db(desk.db_path, 5)
-    assert desk.prepare_on_startup().state == "conflict"
-    assert _answers(desk.db_path) == 5
+    assert desk.prepare_on_startup().state == "synced"
+    assert _answers(desk.db_path) == 2
+    assert list((desk.app_home / "日志缓存" / "courier" / "kept").glob("*.db"))
 
 
 def test_pull_between_snapshot_swap_and_meta_rename(tmp_path, usb):
@@ -186,6 +209,7 @@ def test_usb_plugged_in_later_with_newer_data(tmp_path, usb, monkeypatch):
     laptop.export()
     desk.poll_usb()
     assert desk.status.state == "usb_newer"
+    assert desk.import_pending is True  # the courier loop loads it right away
 
 
 def test_unplugged_stick_keeps_records_pending(tmp_path, usb, monkeypatch):

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { Usb } from 'lucide-react'
 import { request } from '@/shared/api/http'
 import { Button } from '@/shared/components/ui/button'
@@ -41,6 +41,7 @@ export interface CourierStatus {
   usb_present: boolean
   message: string
   last_export_at?: string | null
+  last_import_at?: string | null
   usb_device_name?: string | null
   usb_saved_at?: string | null
   usb_summary?: DbSummary | null
@@ -48,7 +49,8 @@ export interface CourierStatus {
 }
 
 const POLL_MS = 5000
-const DECISION_STATES = new Set<CourierState>(['conflict', 'usb_newer', 'needs_update'])
+// U 盘是唯一的数据来源：有更新的数据就自动载入，不再让人选；只剩「先更新程序」需要动手。
+const DECISION_STATES = new Set<CourierState>(['needs_update'])
 
 function getCourierStatus() {
   return request<CourierStatus>('/courier/status', { timeoutMs: 8000 })
@@ -70,9 +72,19 @@ function saveCourierNow() {
 
 export function useCourierStatus() {
   const [status, setStatus] = useState<CourierStatus | null>(null)
+  // 服务器换上了 U 盘的数据（last_import_at 变了）：页面里还是旧数据，刷新一次。
+  const seenImport = useRef<string | null | undefined>(undefined)
   const refresh = useCallback(async () => {
     try {
-      setStatus(await getCourierStatus())
+      const next = await getCourierStatus()
+      const imported = next.last_import_at ?? null
+      if (seenImport.current === undefined) seenImport.current = imported
+      else if (imported !== seenImport.current) {
+        seenImport.current = imported
+        toast.success('已载入 U 盘里的最新数据，正在刷新…')
+        window.setTimeout(() => window.location.reload(), 800)
+      }
+      setStatus(next)
     } catch {
       // Backend restarting or offline: keep the last known state.
     }
@@ -106,6 +118,8 @@ export function describeCourier(status: CourierStatus | null): { label: string; 
   if (!status || status.state === 'disabled') return { label: 'U 盘搬运未启用', tone: 'off' }
   switch (status.state) {
     case 'synced':
+      // 按 U 盘载入时本机有 U 盘里没有的作答：一直提示到下次存盘，告诉你备份在哪。
+      if (status.message.includes('U 盘里没有')) return { label: status.message, tone: 'warn' }
       return { label: `已存到 U 盘${status.last_export_at ? ` · ${formatTime(status.last_export_at)}` : ''}，可以拔`, tone: 'ok' }
     case 'saving':
       return { label: '正在存到 U 盘…先别拔', tone: 'busy' }
@@ -114,7 +128,7 @@ export function describeCourier(status: CourierStatus | null): { label: string; 
     case 'usb_missing':
       return { label: status.message || '没插 U 盘，新记录先存在本机', tone: 'warn' }
     case 'usb_newer':
-      return { label: 'U 盘里有另一台电脑更新的数据', tone: 'alert' }
+      return { label: status.message || '正在载入 U 盘里的数据…', tone: 'warn' }
     case 'conflict':
       return { label: '两台电脑都有新记录，需要你选一份', tone: 'alert' }
     case 'needs_update':
