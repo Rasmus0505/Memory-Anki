@@ -19,12 +19,6 @@ import {
   decodePalacePracticeLiveView,
   palacePracticeSameInteraction,
 } from '@/modules/content/ui/palace-edit/model/palacePracticeLiveView'
-import {
-  applyEnglishCourseLiveView,
-  decodeEnglishCourseLiveView,
-  englishCourseSameInteraction,
-  resolveEnglishCourseProgressAfterLoad,
-} from '@/modules/english/ui/english/model/englishCourseLiveView'
 
 describe('remaining live-study surfaces', () => {
   it('classifies remaining live-study surfaces while keeping routes device-local', () => {
@@ -138,37 +132,6 @@ describe('remaining live-study surfaces', () => {
     expect(applied.revealMap).toEqual({ root: 'revealed', 'node-3': 'placeholder' })
     expect(applied.redNodeIds).toEqual(['node-3'])
     expect(palacePracticeSameInteraction(remote!, applied)).toBe(true)
-  })
-
-  it('applies english course sentence progress without requiring keystrokes', () => {
-    const remote = decodeEnglishCourseLiveView({
-      courseId: 3,
-      typingSentenceIndex: 4,
-      translationSentenceIndex: 3,
-      sentencePhase: 'locally_completed',
-    })
-    expect(remote).not.toBeNull()
-    const applied = applyEnglishCourseLiveView(
-      {
-        courseId: 3,
-        typingSentenceIndex: 0,
-        translationSentenceIndex: null,
-        sentencePhase: 'listening_wait_input',
-      },
-      remote!,
-    )
-    expect(applied.typingSentenceIndex).toBe(4)
-    expect(applied.sentencePhase).toBe('locally_completed')
-    expect(englishCourseSameInteraction(remote!, applied)).toBe(true)
-    expect(resolveEnglishCourseProgressAfterLoad(
-      3,
-      { typingSentenceIndex: 0, translationSentenceIndex: null, sentencePhase: 'listening_wait_input' },
-      remote,
-    )).toEqual({
-      typingSentenceIndex: 4,
-      translationSentenceIndex: 3,
-      sentencePhase: 'locally_completed',
-    })
   })
 
   it('holds live-study publish while a follower apply is still pending', () => {

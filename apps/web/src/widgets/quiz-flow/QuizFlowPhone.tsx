@@ -160,7 +160,6 @@ export function QuizFlowPhone({ vm }: { vm: QuizFlowWorkspaceModel }) {
                 onSwipePrev={vm.back}
                 onFinish={vm.finishMain}
                 finishLabel={vm.unfinishedCount > 0 ? `去未完成（剩 ${vm.unfinishedCount} 题）` : '完成'}
-                onGoToRemediation={() => vm.setStage('remediation')}
                 showPalaceSubtitle
               />
             ) : (

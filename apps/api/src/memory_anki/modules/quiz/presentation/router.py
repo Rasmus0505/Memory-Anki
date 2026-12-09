@@ -5,10 +5,6 @@ from sqlalchemy.orm import Session
 
 from memory_anki.infrastructure.db.deps import session_dep
 from memory_anki.infrastructure.llm import GeminiUpstreamError, OpenAICompatibleError
-from memory_anki.modules.quiz.application.ai_remediation_cleanup import (
-    clear_ai_remediation_questions,
-    summarize_ai_remediation_questions,
-)
 from memory_anki.modules.quiz.application.ai_remediation_generation import (
     generate_remediation,
 )
@@ -52,9 +48,6 @@ from memory_anki.modules.quiz.application.service import (
     update_question,
 )
 from memory_anki.modules.quiz.application.wrong_attempt_history import recent_wrong_attempts
-from memory_anki.modules.quiz.application.wrong_questions_service import (
-    get_wrong_questions,
-)
 from memory_anki.modules.settings.api import SettingsAiRuntimeProvider
 from memory_anki.platform.application import open_mutation_replay
 from memory_anki.platform.persistence import (
@@ -278,42 +271,6 @@ def api_batch_delete_palace_quiz_questions(data: dict, s: Session = Depends(sess
         _raise_http_error(exc)
 
 
-@router.get("/palace-quiz-questions/ai-remediation/summary")
-def api_ai_remediation_summary(
-    palace_ids: str | None = Query(default=None),
-    s: Session = Depends(session_dep),
-):
-    parsed_ids: list[int] = []
-    if palace_ids:
-        for part in palace_ids.split(","):
-            part = part.strip()
-            if part.isdigit() and int(part) > 0:
-                parsed_ids.append(int(part))
-    try:
-        return summarize_ai_remediation_questions(s, palace_ids=parsed_ids or None)
-    except Exception as exc:  # pragma: no cover - centralized HTTP mapping
-        _raise_http_error(exc)
-
-
-@router.post("/palace-quiz-questions/ai-remediation/clear")
-def api_clear_ai_remediation_questions(
-    data: dict | None = Body(default=None),
-    s: Session = Depends(session_dep),
-):
-    payload = data if isinstance(data, dict) else {}
-    scope = str(payload.get("scope") or "all")
-    raw_ids = payload.get("palace_ids")
-    parsed_ids = (
-        [int(item) for item in raw_ids if isinstance(item, int) and item > 0]
-        if isinstance(raw_ids, list)
-        else None
-    )
-    try:
-        return clear_ai_remediation_questions(s, scope=scope, palace_ids=parsed_ids)
-    except Exception as exc:  # pragma: no cover - centralized HTTP mapping
-        _raise_http_error(exc)
-
-
 @router.get("/quiz/practice-progress")
 def api_read_quiz_practice_progress(s: Session = Depends(session_dep)):
     return read_practice_progress(s)
@@ -351,14 +308,6 @@ def api_reset_palace_quiz_question_attempts(data: dict, s: Session = Depends(ses
         return {"ok": True, "reset_count": reset_count}
     except Exception as exc:  # pragma: no cover - centralized HTTP mapping
         _raise_http_error(exc)
-
-
-@router.get("/palace-quiz-questions/wrong")
-def api_wrong_questions(
-    limit: int = Query(default=200, ge=1, le=500),
-    s: Session = Depends(session_dep),
-):
-    return get_wrong_questions(s, limit)
 
 
 @router.get("/palace-quiz-questions/trash")

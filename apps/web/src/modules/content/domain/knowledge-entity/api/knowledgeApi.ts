@@ -143,18 +143,6 @@ export interface ChapterMutationPayload {
   parent_id?: number | null
 }
 
-export function createChapterApi(subjectId: number, data: ChapterMutationPayload & { name: string }) {
-  return request<ChapterSummary>(`/subjects/${subjectId}/chapters`, {
-    method: 'POST',
-    body: JSON.stringify(data),
-    persistence: {
-      resourceKey: `subject:${subjectId}:chapter:create:${data.name}`,
-      description: '创建章节',
-      replayMode: 'manual',
-    },
-  })
-}
-
 export function updateChapterApi(id: number, data: ChapterMutationPayload) {
   return request<ChapterSummary>(`/chapters/${id}`, {
     method: 'PUT',

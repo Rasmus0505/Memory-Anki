@@ -15,14 +15,11 @@ from memory_anki.core.concurrency_limits import concurrency_slot
 from memory_anki.infrastructure.db.deps import session_dep
 from memory_anki.modules.english.application.cloze_corpus import load_cloze_corpus
 from memory_anki.modules.english.application.course_service import (
-    check_sentence_input,
     delete_course,
     get_course_detail,
     get_course_media_file,
     get_course_progress,
-    get_recent_unfinished_course_payload,
     get_workspace_summary,
-    repair_all_course_durations,
     serialize_course_summary,
     update_course_progress,
 )
@@ -53,11 +50,6 @@ router = APIRouter(tags=["english"])
 class EnglishProgressUpdateRequest(BaseModel):
     currentSentenceIndex: int
     completedSentenceIndexes: list[int] = Field(default_factory=list)
-
-
-class EnglishSentenceCheckRequest(BaseModel):
-    sentenceIndex: int
-    inputText: str = ""
 
 
 @router.get("/english")
@@ -187,21 +179,11 @@ async def api_import_english_course(
             shutil.rmtree(staging_dir, ignore_errors=True)
 
 
-@router.get("/english/continue")
-def api_get_english_continue(session: Session = Depends(session_dep)):
-    return {"course": get_recent_unfinished_course_payload(session)}
-
-
 @router.get("/english/courses")
 def api_list_english_courses(session: Session = Depends(session_dep)):
     return {
         "recentCourses": get_workspace_summary(session)["recentCourses"],
     }
-
-
-@router.post("/english/courses/repair-durations")
-def api_repair_english_course_durations(session: Session = Depends(session_dep)):
-    return {"ok": True, **repair_all_course_durations(session)}
 
 
 @router.get("/english/courses/{course_id}")
@@ -232,23 +214,6 @@ def api_update_english_course_progress(
             course_id=course_id,
             current_sentence_index=data.currentSentenceIndex,
             completed_sentence_indexes=data.completedSentenceIndexes,
-        )
-    except EnglishCourseError as exc:
-        raise HTTPException(status_code=400, detail=str(exc)) from exc
-
-
-@router.post("/english/courses/{course_id}/check")
-def api_check_english_course_sentence(
-    course_id: int,
-    data: EnglishSentenceCheckRequest,
-    session: Session = Depends(session_dep),
-):
-    try:
-        return check_sentence_input(
-            session,
-            course_id=course_id,
-            sentence_index=data.sentenceIndex,
-            input_text=data.inputText,
         )
     except EnglishCourseError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc

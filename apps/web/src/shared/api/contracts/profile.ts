@@ -16,18 +16,6 @@ export interface BackupSummary {
 export interface BackupListResponse {
   items: BackupSummary[]
 }
-export interface ReviewSettings {
-  default_review_mode: string
-  desired_retention?: string
-  maximum_interval?: string
-  learning_steps?: string
-  relearning_steps?: string
-  /** "true" / "false" — interval fuzzing on real rating writes. */
-  enable_fuzzing?: string
-  /** Daily new-card release limit (string number). */
-  daily_new_limit?: string
-  [key: string]: string
-}
 /** 出题请求带的选项：`route` 是这一次在确认弹窗里选定的线路（不带就用默认线路）。 */
 export interface AiRuntimeOptions {
   thinking_enabled?: boolean | null

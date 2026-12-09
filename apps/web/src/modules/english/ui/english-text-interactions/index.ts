@@ -1,8 +1,3 @@
-/**
- * Shared English word interaction surface.
- * Dual-dictionary lookup lives in `english-lookup`.
- */
-export { EnglishInteractiveText } from './EnglishInteractiveText'
 export {
   useEnglishLookup,
   EnglishLookupPanel,

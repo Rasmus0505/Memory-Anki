@@ -19,7 +19,13 @@ import {
 } from './previewModel'
 import type { RemediationQuestionItem } from './remediationJsonParser'
 import type { UnitLiveSnapshot } from './unitStatusModel'
-import type { AutomaticRemediationJob } from './useAutomaticRemediation'
+
+export interface AutomaticRemediationJob {
+  palaceId: number
+  prompt: string
+  sourceQuestionIds?: readonly number[]
+  unitIds?: readonly string[]
+}
 
 export interface PreviewUnitMaterial {
   unitId: string

@@ -18,7 +18,6 @@ from memory_anki.infrastructure.db._tables.english import (
 )
 from memory_anki.infrastructure.db._tables.misc import StudySession
 from memory_anki.modules.english.domain.errors import EnglishCourseError
-from memory_anki.modules.english.domain.text import check_sentence_tokens
 from memory_anki.modules.english.infrastructure.media import probe_media_duration_seconds
 
 logger = logging.getLogger(__name__)
@@ -106,33 +105,6 @@ def update_course_progress(
     session.commit()
     session.refresh(progress)
     return serialize_progress(progress, sentence_count=course.sentence_count)
-
-
-def check_sentence_input(
-    session: Session,
-    *,
-    course_id: int,
-    sentence_index: int,
-    input_text: str,
-) -> dict[str, Any]:
-    course = session.query(EnglishCourse).filter_by(id=course_id).first()
-    if course is None:
-        raise EnglishCourseError("英语课程不存在。")
-    sentence = next(
-        (item for item in course.sentences if item.sentence_index == sentence_index), None
-    )
-    if sentence is None:
-        raise EnglishCourseError("句子不存在。")
-    result = check_sentence_tokens(
-        expected_tokens=json.loads(sentence.tokens_json or "[]"),
-        input_text=input_text,
-    )
-    return {
-        "passed": result.passed,
-        "tokenResults": result.token_results,
-        "normalizedInput": result.normalized_input,
-        "tokenCount": len(result.normalized_expected),
-    }
 
 
 def delete_course(session: Session, course_id: int) -> None:
@@ -262,26 +234,6 @@ def repair_course_duration_if_needed(session: Session, course: EnglishCourse) ->
     course.duration_seconds = repaired_duration_seconds
     session.commit()
     return course
-
-
-def repair_all_course_durations(session: Session) -> dict[str, int]:
-    courses = (
-        session.query(EnglishCourse)
-        .filter(
-            (EnglishCourse.duration_seconds <= 0)
-            | (EnglishCourse.duration_seconds > MAX_REASONABLE_MEDIA_DURATION_SECONDS)
-        )
-        .all()
-    )
-    checked_count = 0
-    repaired_count = 0
-    for course in courses:
-        checked_count += 1
-        previous_duration = int(course.duration_seconds or 0)
-        repair_course_duration_if_needed(session, course)
-        if int(course.duration_seconds or 0) != previous_duration:
-            repaired_count += 1
-    return {"checked_count": checked_count, "repaired_count": repaired_count}
 
 
 def ensure_progress_row(session: Session, course: EnglishCourse) -> EnglishCourseProgress:

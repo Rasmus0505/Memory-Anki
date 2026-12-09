@@ -231,28 +231,6 @@ export async function getPalaceReviewUnitsApi(palaceId: number) {
   return response.item
 }
 
-export async function setUnitFavoriteApi(unitId: string, isFavorite: boolean) {
-  const response = await request<{ item: ReviewUnitDto }>(`/review/units/${encodeURIComponent(unitId)}/favorite`, {
-    method: 'PUT',
-    body: JSON.stringify({ is_favorite: isFavorite }),
-  })
-  return response.item
-}
-
-/**
- * 「开始标记」 one-click path: mark the palace root as one scheduling unit.
- * Idempotent. Returns the palace projection after reconcile.
- */
-export async function markPalaceRootApi(palaceId: number) {
-  const response = await request<{ review: PalaceUnitProjectionDto }>(
-    `/palaces/${palaceId}/mark-root`,
-    { method: 'POST' },
-  )
-  emitAppEvent(APP_EVENT_NAMES.palaceCatalogInvalidated)
-  emitAppEvent(APP_EVENT_NAMES.reviewStateChanged)
-  return response.review
-}
-
 export async function reconcilePalaceUnitsApi(palaceId: number) {
   const response = await request<{ item: ReconcilePalaceUnitsResultDto }>(
     `/review/palaces/${palaceId}/units/reconcile`,
@@ -366,71 +344,12 @@ export async function startFreestyleUnitReviewSessionApi(
   return response.item
 }
 
-export async function getUnitReviewSessionApi(id: string, encounterId?: string) {
-  const query = encounterId ? `?encounter_id=${encodeURIComponent(encounterId)}` : ''
-  const response = await request<{ item: UnitReviewSessionDto }>(`/review/session/${id}${query}`)
-  return response.item
-}
-
 /** Read-only: same shape as a session, `encounter: null`, never opens anything server-side. */
 export async function getUnitReviewPreviewApi(unitId: string, options?: { signal?: AbortSignal }) {
   const response = await request<{ item: UnitReviewSessionDto }>(
     `/review/units/${encodeURIComponent(unitId)}/preview`,
     { signal: options?.signal },
   )
-  return response.item
-}
-
-export interface PalaceDueRatingCurrentPayload {
-  study_session_id: string
-  unit_id: string
-  unit_revision: number
-  encounter_id: string
-}
-
-export interface PalaceDueRatingResultDto {
-  batch_id: string
-  palace_id: number
-  rating: UnitRating
-  items: UnitRatingResultDto[]
-  rated_unit_ids: string[]
-  remaining_due_count: number
-  current: UnitRatingResultDto | null
-}
-
-export async function ratePalaceDueUnitsApi(
-  palaceId: number,
-  payload: {
-    operationId: string
-    rating: UnitRating
-    roundId: string
-    current: PalaceDueRatingCurrentPayload
-    excludeUnitIds: string[]
-    includeUnitIds?: string[]
-  },
-) {
-  const response = await request<{ item: PalaceDueRatingResultDto }>(
-    `/review/palaces/${palaceId}/due-units/ratings`,
-    {
-      method: 'POST',
-      body: JSON.stringify({
-        operation_id: payload.operationId,
-        rating: payload.rating,
-        round_id: payload.roundId,
-        current: payload.current,
-        exclude_unit_ids: payload.excludeUnitIds,
-        include_unit_ids: payload.includeUnitIds ?? [],
-      }),
-      // A rating is never replayed in the background: a failure is shown to the
-      // learner immediately and they decide whether to press again.
-      persistence: false,
-    },
-  )
-  emitAppEvent(APP_EVENT_NAMES.palaceCatalogInvalidated)
-  emitAppEvent(APP_EVENT_NAMES.reviewStateChanged)
-  for (const unitId of response.item.rated_unit_ids) {
-    emitAppEvent(APP_EVENT_NAMES.unitRated, { unitId, palaceId: response.item.palace_id, rating: payload.rating })
-  }
   return response.item
 }
 
@@ -505,32 +424,6 @@ export async function cancelUnratedUnitReviewEncounterApi(
       body: JSON.stringify({}),
     },
   )
-  return response.item
-}
-
-export async function removeReviewUnitPermanentlyApi(unitId: string) {
-  const response = await request<{ item: { unit_id: string } }>(
-    `/review/units/${encodeURIComponent(unitId)}/remove-permanently`,
-    {
-      method: 'POST',
-      persistence: {
-        resourceKey: `review-unit-remove-permanently:${unitId}`,
-        description: 'Remove review unit permanently',
-        replayMode: 'auto',
-      },
-    },
-  )
-  emitAppEvent(APP_EVENT_NAMES.palaceCatalogInvalidated)
-  emitAppEvent(APP_EVENT_NAMES.reviewStateChanged)
-  return response.item
-}
-
-export async function undoReviewUnitRatingApi(operationId: string, roundId?: string) {
-  const response = await request<{ item: UndoUnitRatingResultDto }>(`/review/ratings/${operationId}/undo`, {
-    method: 'POST',
-    body: JSON.stringify(roundId ? { round_id: roundId } : {}),
-  })
-  emitAppEvent(APP_EVENT_NAMES.palaceCatalogInvalidated)
   return response.item
 }
 

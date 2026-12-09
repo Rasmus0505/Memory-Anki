@@ -24,7 +24,6 @@ from memory_anki.modules.settings.application.exam_settings import (
     get_exam_settings,
     save_exam_settings,
 )
-from memory_anki.modules.settings.application.metrics_service import build_metrics
 from memory_anki.modules.settings.presentation.response_models import (
     RuntimeHealthResponse,
     RuntimeInfoResponse,
@@ -244,11 +243,6 @@ def api_runtime_health():
     return build_runtime_health(
         startup_mode=str(os.environ.get("MEMORY_ANKI_STARTUP_MODE") or "serve"),
     )
-
-
-@router.get("/metrics")
-def api_metrics(s: Session = Depends(session_dep)):
-    return build_metrics(s)
 
 
 @router.get("/profile/client-preferences")

@@ -16,4 +16,3 @@ export {
   type MicroBubblePlacement,
   type MicroBubbleTone,
 } from './core/microBubble'
-export { useFxOwner } from './useFxOwner'

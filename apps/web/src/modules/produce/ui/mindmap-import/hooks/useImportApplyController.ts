@@ -5,12 +5,30 @@ import type { ImportApplyContext } from '@/shared/api/contracts/imports'
 import {
   applyImportedEditorState,
   formatMindMapImportError,
+  parseMindMapDoc,
   restoreImportedEditorState,
   type ImportUndoSnapshot,
 } from '@/modules/produce/ui/mindmap-import/model/mindmap-import'
 import type { ImportSourceKind } from '@/modules/produce/ui/mindmap-import/model/mindmap-import-types'
-import { countDocNodes, hasNodeUid } from '@/modules/produce/ui/mindmap-import/hooks/mindmap-import-utils'
 import { logAiCall } from '@/shared/logs/model/appLogs'
+
+function countDocNodes(value: MindMapEditorState['editor_doc']): number {
+  const visit = (node: { children?: unknown[] } | null | undefined): number =>
+    !node || typeof node !== 'object'
+      ? 0
+      : 1 + (Array.isArray(node.children) ? node.children : []).reduce<number>((t, c) => t + visit(c as { children?: unknown[] }), 0)
+  return visit(parseMindMapDoc(value)?.root as { children?: unknown[] } | null | undefined)
+}
+
+function hasNodeUid(value: MindMapEditorState['editor_doc'], targetUid: string | null | undefined): boolean {
+  if (!targetUid) return false
+  const visit = (node: { data?: Record<string, unknown>; children?: unknown[] } | null | undefined): boolean =>
+    !node || typeof node !== 'object'
+      ? false
+      : node.data?.uid === targetUid ||
+        (Array.isArray(node.children) && node.children.some((c) => visit(c as { data?: Record<string, unknown>; children?: unknown[] })))
+  return visit(parseMindMapDoc(value)?.root as { data?: Record<string, unknown>; children?: unknown[] } | null | undefined)
+}
 
 interface UseImportApplyControllerOptions {
   entityKey: string | null

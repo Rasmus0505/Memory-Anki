@@ -136,14 +136,6 @@ export interface PalaceQuizQuestionDraft {
   source_meta: PalaceQuizSourceMeta
 }
 
-export interface PalaceQuizQuestionContent {
-  question_type: PalaceQuizQuestionType
-  stem: string
-  options: PalaceQuizOption[]
-  answer_payload: PalaceQuizAnswerPayload
-  analysis: string
-}
-
 export interface PalaceQuizQuestion extends PalaceQuizQuestionDraft {
   id: number
   palace_id: number | null
@@ -180,47 +172,6 @@ export interface QuizTrashItem extends PalaceQuizQuestion {
   palace_deleted: boolean
 }
 
-export interface PalaceQuizSegmentGroupPreview {
-  segment_id: number
-  segment_name: string
-  questions: PalaceQuizQuestionDraft[]
-}
-
-export interface PalaceQuizGroupedPreview {
-  segment_groups?: PalaceQuizSegmentGroupPreview[]
-  child_chapter_groups?: Array<{
-    classified_chapter_id: number
-    classified_chapter_name: string
-    questions: PalaceQuizQuestionDraft[]
-  }>
-  unassigned_questions: PalaceQuizQuestionDraft[]
-}
-
-export interface PalaceQuizGenerationPreview {
-  palace_id?: number | null
-  chapter_id?: number
-  questions: PalaceQuizQuestionDraft[]
-  source_meta: PalaceQuizSourceMeta
-  ai_call_log_id: string | null
-  warnings?: string[]
-  generation_stats?: {
-    returned_count: number
-    savable_count: number
-    skipped_count: number
-  }
-  grouped_questions?: PalaceQuizGroupedPreview | null
-  related_palace_summaries?: Array<{
-    palace_id: number
-    title: string
-    subject?: { id: number; name: string } | null
-    first_multi_nodes: string[]
-  }>
-  ocr_sources?: PalaceQuizOcrSourceDraft[]
-  recovered_from_log?: boolean
-}
-
-export type QuizNodeBindingMergeMode = 'replace_all' | 'fill_unbound'
-
 export interface QuizNodeBindingEdge {
   id?: number
   /** The only palace involved: it owns the question and hosts the node. */
@@ -250,118 +201,10 @@ export interface QuizMindmapNodeSearchHit {
   depth: number
 }
 
-export interface QuizNodeBindingPreview {
-  palace_id: number
-  operation_id: string
-  merge_mode: QuizNodeBindingMergeMode
-  mindmap_node_count: number
-  question_count: number
-  batch_count: number
-  batches: Array<Record<string, unknown>>
-  bindings: QuizNodeBindingEdge[]
-  ai_bindings?: Array<{
-    question_id: number
-    node_uids: string[]
-    reason?: string
-    confidence?: number | null
-  }>
-  unbound_question_ids: number[]
-  warnings: string[]
-  existing_edge_count: number
-  preview_edge_count: number
-}
-
-export type QuizSourceRole = 'question' | 'answer'
-export type QuizSourceType = 'image' | 'text' | 'pdf' | 'review_mindmap'
-export type QuizGenerationJobStatus =
-  | 'draft'
-  | 'extracting'
-  | 'matching_review'
-  | 'generating'
-  | 'preview'
-  | 'saved'
-  | 'failed'
-
-export interface QuizPdfAsset {
-  id: number
-  name: string
-  original_name: string
-  file_size: number
-  page_count: number
-  archived: boolean
-  created_at: string | null
-  updated_at: string | null
-}
-
-export interface QuizGenerationSource {
-  id: number
-  role: QuizSourceRole
-  source_type: QuizSourceType
-  sort_order: number
-  display_name: string
-  original_name: string
-  mime_type: string
-  file_size: number
-  text_content: string
-  pdf_asset_id: number | null
-  page_numbers: number[]
-  config: Record<string, unknown>
-}
-
-export interface QuizMatchingItem {
-  id: string
-  status: 'matched' | 'multiple_candidates' | 'unmatched' | 'ai_generated_answer' | 'ignored'
-  confidence: 'high' | 'medium' | 'low'
-  ignored: boolean
-  question: PalaceQuizQuestionDraft
-  question_text: string
-  answer_text: string
-  answer_generated_by_ai: boolean
-}
-
-export interface QuizGenerationJob {
-  id: string
-  palace_id: number
-  selected_chapter_id: number | null
-  status: QuizGenerationJobStatus
-  title: string
-  extra_prompt: string
-  options: Record<string, unknown>
-  matching_items: QuizMatchingItem[]
-  preview: PalaceQuizGenerationPreview | null
-  error_message: string
-  sources: QuizGenerationSource[]
-  created_at: string | null
-  updated_at: string | null
-}
-
 export type PalaceQuizOcrSourceDraft = Omit<
   PalaceQuizOcrSource,
   'id' | 'palace_id' | 'created_at' | 'updated_at'
 >
-
-export interface PalaceQuizStreamStatusEvent {
-  phase: string
-  message: string
-  step?: number | null
-  total?: number | null
-}
-
-export interface PalaceQuizStreamDeltaEvent {
-  text: string
-}
-
-export interface PalaceQuizSegmentClassificationResult {
-  palace_id: number
-  segment_groups: Array<{
-    segment_id: number
-    segment_name: string
-    question_count: number
-  }>
-  unassigned_count: number
-  copied_question_count: number
-  ai_call_log_id: string | null
-}
 
 
 

@@ -14,8 +14,6 @@ import {
 } from '@/modules/quiz/public'
 import { getQuestionTypeLabel } from '@/modules/quiz/ui/palace-quiz/model/palaceQuizPage'
 import { formatAiBadgeLabel, QuizAiTrapNote } from '../remediation/QuizAiCardChrome'
-import { QuizCausalReceiptStrip } from '../remediation/QuizCausalReceiptStrip'
-import type { CausalEvent } from '../remediation/unitStatusModel'
 import { playPwaJellyPress } from './pwaQuizJellyAudio'
 import { PwaSwipeNeighborCard } from './PwaSwipeNeighborCard'
 import { useDouyinSwipePhysics } from './useDouyinSwipePhysics'
@@ -77,9 +75,6 @@ export function PwaQuizSwipeStage({
   onSwipePrev,
   onFinish,
   finishLabel = '完成',
-  latestReceipt = null,
-  onGoToRemediation,
-  onStartNextRound,
   isTempAi = false,
   isCollectedAi = false,
   collectingAi = false,
@@ -120,9 +115,6 @@ export function PwaQuizSwipeStage({
   onSwipePrev: () => void
   onFinish: () => void
   finishLabel?: string
-  latestReceipt?: CausalEvent | null
-  onGoToRemediation?: () => void
-  onStartNextRound?: () => void
   isTempAi?: boolean
   isCollectedAi?: boolean
   collectingAi?: boolean
@@ -370,12 +362,6 @@ export function PwaQuizSwipeStage({
                   comboScopeKey={comboScopeKey}
                 />
                 <QuizAiTrapNote question={question} answered={answered} />
-                <QuizCausalReceiptStrip
-                  compact
-                  event={latestReceipt}
-                  onGoToRemediation={onGoToRemediation}
-                  onStartNextRound={onStartNextRound}
-                />
                 {afterAnswerSlot}
               </div>
             )}

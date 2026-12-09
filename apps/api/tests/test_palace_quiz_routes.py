@@ -269,17 +269,12 @@ class PalaceQuizRouteTests(RouterTestCase):
         self.assertTrue(repeat_response.json()["ok"])
 
         list_response = self.client.get("/api/v1/palaces/1/quiz-questions")
-        wrong_response = self.client.get("/api/v1/palace-quiz-questions/wrong?limit=10")
         with self.SessionLocal() as session:
             retained = session.get(PalaceQuizQuestion, question_id)
 
         self.assertIsNotNone(retained)
         self.assertIsNotNone(retained.deleted_at)
         self.assertNotIn(question_id, [item["id"] for item in list_response.json()["items"]])
-        self.assertNotIn(
-            question_id,
-            [item["question"]["id"] for item in wrong_response.json()["items"]],
-        )
 
         restore_response = self.client.post(f"/api/v1/palace-quiz-questions/{question_id}/restore")
         self.assertEqual(restore_response.status_code, 200)
@@ -287,47 +282,6 @@ class PalaceQuizRouteTests(RouterTestCase):
 
         restored_response = self.client.get("/api/v1/palaces/1/quiz-questions")
         self.assertIn(question_id, [item["id"] for item in restored_response.json()["items"]])
-
-    def test_wrong_questions_endpoint_orders_by_error_rate_and_last_wrong_time(self):
-        with self.SessionLocal() as session:
-            first = session.query(PalaceQuizQuestion).filter_by(stem="细胞的控制中心是？").one()
-            second = session.query(PalaceQuizQuestion).filter_by(stem="简述有丝分裂的意义。").one()
-            first.attempt_count = 4
-            first.correct_count = 1
-            first.incorrect_count = 3
-            second.attempt_count = 10
-            second.correct_count = 8
-            second.incorrect_count = 2
-            session.add(
-                FreestyleQuizAttempt(
-                    question_id=first.id,
-                    palace_id=1,
-                    palace_title="Quiz Palace",
-                    mode="free",
-                    question_type="multiple_choice",
-                    stem_snapshot=first.stem,
-                    answer_payload_json=json.dumps({"selected_option_id": "A"}, ensure_ascii=False),
-                    is_correct=False,
-                )
-            )
-            session.commit()
-
-        response = self.client.get("/api/v1/palace-quiz-questions/wrong?limit=10")
-
-        self.assertEqual(response.status_code, 200)
-        payload = response.json()
-        self.assertEqual(payload["total"], 2)
-        self.assertEqual([item["question"]["stem"] for item in payload["items"]], [
-            "细胞的控制中心是？",
-            "简述有丝分裂的意义。",
-        ])
-        first_item = payload["items"][0]
-        self.assertEqual(first_item["palace_id"], 1)
-        self.assertEqual(first_item["palace_title"], "Quiz Palace")
-        self.assertEqual(first_item["incorrect_count"], 3)
-        self.assertEqual(first_item["correct_count"], 1)
-        self.assertEqual(first_item["attempt_count"], 4)
-        self.assertIsNotNone(first_item["last_wrong_at"])
 
     def test_quiz_list_is_read_only_and_dedupe_is_explicit(self):
         with self.SessionLocal() as session:

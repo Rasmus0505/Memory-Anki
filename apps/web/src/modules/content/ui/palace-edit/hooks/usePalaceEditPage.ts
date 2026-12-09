@@ -9,7 +9,6 @@ import { usePalaceEditorDocument } from '@/modules/content/ui/palace-edit/hooks/
 import { usePalacePracticeMode } from '@/modules/content/ui/palace-edit/hooks/usePalacePracticeMode'
 import { usePalaceVersionsController } from '@/modules/content/ui/palace-edit/hooks/usePalaceVersionsController'
 import type { StatusBadgeState } from '@/modules/content/ui/palace-edit/model/palace-edit-types'
-import { getEnglishContinueCourseApi } from '@/modules/english/public'
 import { appConfirm } from '@/shared/components/ui/native-dialog'
 import type { MindMapEditorState } from '@/shared/api/contracts'
 import { useMemoryAnkiShortcuts } from '@/modules/settings/public'
@@ -315,19 +314,6 @@ export function usePalaceEditPage() {
     [emitFeedbackFx],
   )
 
-  const handleOpenEnglishArea = useCallback(async () => {
-    try {
-      const result = await getEnglishContinueCourseApi()
-      if (result.course?.id) {
-        navigate(`/english/listening/courses/${result.course.id}`)
-        return
-      }
-      navigate('/english')
-    } catch (error) {
-      toast.error(error instanceof Error ? error.message : '打开英语听力失败，请稍后再试。')
-    }
-  }, [navigate])
-
   const statusBadge: StatusBadgeState = versions.statusBadge
 
   return {
@@ -343,7 +329,6 @@ export function usePalaceEditPage() {
     mindMapFullscreen,
     setMindMapFullscreen,
     toggleMindMapFullscreen,
-    handleOpenEnglishArea,
     versions: versions.versions,
     removedDuplicateCount: versions.removedDuplicateCount,
     previewingVersionId: versions.previewingVersionId,
