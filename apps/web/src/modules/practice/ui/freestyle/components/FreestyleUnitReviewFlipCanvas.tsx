@@ -4,7 +4,7 @@ import {
   type PalaceReviewUnitChangeHighlight,
 } from '@/modules/practice/ui/review/components/PalaceReviewUnitsPanel'
 import type { QuizRuntimeState } from '@/modules/quiz/public'
-import { FreestyleScopeQuizDialog } from './freestyleBranchCardSupport'
+import { ScopedQuestionQuizDialog } from '@/widgets/quiz-flow'
 
 export type FreestyleEditorSaveState = 'idle' | 'saving' | 'saved' | 'error'
 
@@ -92,7 +92,6 @@ export function FreestyleUnitReviewFlipDialogs({
   lastUndoToken,
   recentUnitChanges,
   onUnitsReconciled,
-  roundId = null,
 }: {
   nodeQuizOpen: boolean
   setNodeQuizOpen: (open: boolean) => void
@@ -113,8 +112,7 @@ export function FreestyleUnitReviewFlipDialogs({
 }) {
   return (
     <>
-      <FreestyleScopeQuizDialog
-        source="questions"
+      <ScopedQuestionQuizDialog
         open={nodeQuizOpen}
         onOpenChange={setNodeQuizOpen}
         questionSet={{
@@ -125,7 +123,6 @@ export function FreestyleUnitReviewFlipDialogs({
           onQuestionStateChange: updateQuestionState,
           onQuestionCompleted: markQuestionCompleted,
           onQuestionDeleted,
-          roundId,
         }}
       />
       <PalaceReviewUnitsPanel

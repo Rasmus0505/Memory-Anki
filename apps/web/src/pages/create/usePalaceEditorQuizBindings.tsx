@@ -7,7 +7,7 @@ import {
   type QuizNodeDeleteGuardRequest,
 } from '@/modules/quiz/public'
 import { usePalaceQuizNodeBindings } from '@/modules/quiz/public'
-import { FreestyleScopeQuizDialog } from '@/widgets/freestyle-scope-quiz'
+import { ScopedQuestionQuizDialog } from '@/widgets/quiz-flow'
 import type { PalaceQuizQuestion, QuizNodeBindingEdge } from '@/shared/api/contracts'
 import { toast } from '@/shared/feedback/toast'
 
@@ -113,8 +113,7 @@ export function usePalaceEditorQuizBindings({
         questionById={guardQuestionById}
         onResolve={(proceed) => deleteGuardResolveRef.current?.(proceed)}
       />
-      <FreestyleScopeQuizDialog
-        source="questions"
+      <ScopedQuestionQuizDialog
         open={nodeQuizOpen}
         onOpenChange={setNodeQuizOpen}
         questionSet={{

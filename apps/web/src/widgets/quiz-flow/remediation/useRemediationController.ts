@@ -5,7 +5,7 @@ import { useSavedQuizAiConfig } from '@/modules/settings/public'
 import { upsertAiTask } from '@/shared/ai-tasks/aiTaskCenter'
 import type { PalaceQuizQuestion } from '@/shared/api/contracts'
 import { toast } from '@/shared/feedback/toast'
-import { playAllStonesCleared, playStoneShatter } from '@/widgets/freestyle-scope-quiz/pwa-feed/pwaQuizJellyAudio'
+import { playAllStonesCleared, playStoneShatter } from '@/widgets/quiz-flow/shared-stage/pwa-feed/pwaQuizJellyAudio'
 import { readAttackPackConfig } from '@/widgets/quiz-wrong-export/attackPackConfig'
 import {
   allocateTotalCapAcrossJobs,

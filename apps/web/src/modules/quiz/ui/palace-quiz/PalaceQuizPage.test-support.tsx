@@ -4,7 +4,7 @@ import { Route, Routes, MemoryRouter } from 'react-router-dom'
 import { vi } from 'vitest'
 import PalaceQuizPage, { type PalaceQuizAnswerWindowProps } from '@/modules/quiz/ui/palace-quiz/PalaceQuizPage'
 import { reloadQuizPracticeProgressFromStorage } from '@/modules/quiz/domain/quiz-entity/model/quizSessionProgress'
-import { FreestyleScopeQuizDialog } from '@/widgets/freestyle-scope-quiz'
+import { ScopedQuestionQuizDialog } from '@/widgets/quiz-flow'
 
 export const getPalaceApiMock = vi.fn()
 export const getPalacesGroupedApiMock = vi.fn()
@@ -366,8 +366,7 @@ export const baseQuestions = [
 ]
 
 const TestAnswerWindow = (props: PalaceQuizAnswerWindowProps) => (
-  <FreestyleScopeQuizDialog
-    source="questions"
+  <ScopedQuestionQuizDialog
     open={props.open}
     onOpenChange={(open) => { if (!open) props.onClose() }}
     questionSet={{

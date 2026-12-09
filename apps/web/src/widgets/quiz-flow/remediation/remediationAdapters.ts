@@ -1,9 +1,9 @@
 import type { QuizRuntimeState } from '@/modules/quiz/public'
 import type { QuizFlowSession } from '@/modules/quiz-flow/public'
 import type { FreestyleReviewUnitCard, PalaceQuizQuestion, QuizNodeBindingEdge } from '@/shared/api/contracts'
-import type { QuizUnitBindingData } from '@/widgets/freestyle-scope-quiz/quizUnitBindingData'
-import { buildAttackPackText } from '@/widgets/freestyle-scope-quiz/remediation/buildAutomaticAttackPack'
-import { parseExternalAiRemediationJson, stripOptionLetter } from '@/widgets/freestyle-scope-quiz/remediation/remediationJsonParser'
+import type { QuizUnitBindingData } from '@/widgets/quiz-flow/shared-stage/quizUnitBindingData'
+import { buildAttackPackText } from '@/widgets/quiz-flow/shared-stage/remediation/buildAutomaticAttackPack'
+import { parseExternalAiRemediationJson, stripOptionLetter } from '@/widgets/quiz-flow/shared-stage/remediation/remediationJsonParser'
 import { readAttackPackConfig, type LearnerLocation } from '@/widgets/quiz-wrong-export/attackPackConfig'
 import {
   enforceRemediationCountLimit,

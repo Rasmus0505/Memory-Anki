@@ -1,7 +1,7 @@
 import { useMemo } from 'react'
 import type { QuizRuntimeState } from '@/modules/quiz/public'
-import { useQuizFlowCharge } from '@/widgets/freestyle-scope-quiz/flow-feedback/useQuizFlowCharge'
-import { PwaQuizChargeBar } from '@/widgets/freestyle-scope-quiz/pwa-feed/PwaQuizChargeBar'
+import { useQuizFlowCharge } from '@/widgets/quiz-flow/shared-stage/flow-feedback/useQuizFlowCharge'
+import { PwaQuizChargeBar } from '@/widgets/quiz-flow/shared-stage/pwa-feed/PwaQuizChargeBar'
 
 /** 4–6 格一段的粘土进度条（沿用已定稿的刷题流反馈引擎）。 */
 export function QuizFlowCharge({

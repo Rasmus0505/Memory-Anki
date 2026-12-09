@@ -25,7 +25,7 @@ import { isChainOpen, planJobs, type ChainView, type RemediationQuestion } from 
 import { appendNewQuestionIds, resolvePinnedCursor, sortBatchQuestionIds } from './practiceQueueOrder'
 import { PracticeFilterChips, StagePractice, type PracticeFilter } from '../StagePractice'
 import { remediationConsequence, useStoneHarden } from './RemediationQuestionView'
-import { QuizAiTrapNote } from '@/widgets/freestyle-scope-quiz/remediation/QuizAiCardChrome'
+import { QuizAiTrapNote } from '@/widgets/quiz-flow/shared-stage/remediation/QuizAiCardChrome'
 import type { ImportMode, RemediationController } from './useRemediationController'
 
 const NEEDS_STATUSES: ChainView['status'][] = ['needs_generation', 'needs_next', 'failed']

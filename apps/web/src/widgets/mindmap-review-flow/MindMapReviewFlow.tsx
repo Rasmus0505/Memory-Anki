@@ -3,7 +3,7 @@ import { FlipCardMindMapPanel } from "./FlipCardMindMapPanel";
 import { useMindMapReviewFlowController } from "./useMindMapReviewFlowController";
 import type { MindMapReviewFlowProps } from "@/modules/practice/public";
 import { usePalaceQuizNodeBindings } from "@/modules/quiz/public";
-import { FreestyleScopeQuizDialog } from "@/widgets/freestyle-scope-quiz";
+import { ScopedQuestionQuizDialog } from "@/widgets/quiz-flow";
 import { ComboMilestoneBurst, CompletionCelebration } from "@/shared/components/celebration";
 import { Badge } from "@/shared/components/ui/badge";
 import { Button } from "@/shared/components/ui/button";
@@ -397,8 +397,7 @@ export function MindMapReviewFlow({
       </div>
       )}
 
-      <FreestyleScopeQuizDialog
-        source="questions"
+      <ScopedQuestionQuizDialog
         open={nodeQuizOpen}
         onOpenChange={setNodeQuizOpen}
         questionSet={{

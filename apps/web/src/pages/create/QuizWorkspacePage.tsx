@@ -1,14 +1,13 @@
 import { PalaceQuizPage as FeaturePage } from '@/modules/quiz/public'
 import type { PalaceQuizAnswerWindowProps } from '@/modules/quiz/public'
-import { FreestyleScopeQuizDialog } from '@/widgets/freestyle-scope-quiz'
+import { ScopedQuestionQuizDialog } from '@/widgets/quiz-flow'
 
 // The route wrapper composes the shared answer UI at the module boundary.
 
 const QuizAnswerWindow = ({
   open, onClose, palaceId, questionIds, initialQuestionId, onQuestionNavigate, onQuestionDeleted,
 }: PalaceQuizAnswerWindowProps) => (
-  <FreestyleScopeQuizDialog
-    source="questions"
+  <ScopedQuestionQuizDialog
     open={open}
     onOpenChange={(next) => { if (!next) onClose() }}
     questionSet={{ palaceId, questionIds, initialQuestionId, onQuestionNavigate, onQuestionDeleted }}

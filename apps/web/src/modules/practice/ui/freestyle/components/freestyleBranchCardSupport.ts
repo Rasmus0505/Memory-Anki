@@ -12,11 +12,10 @@ import type {
   PalaceUnitReconcileResult,
 } from '@/shared/api/contracts'
 import { FlipCardMindMapPanel } from '@/widgets/mindmap-review-flow'
-import { FreestyleScopeQuizDialog } from '@/widgets/freestyle-scope-quiz'
 import { stripMindMapHtml } from '@/shared/lib/mindmapRichText'
 import { appConfirm } from '@/shared/components/ui/native-dialog'
 
-export { FlipCardMindMapPanel, FreestyleScopeQuizDialog }
+export { FlipCardMindMapPanel }
 
 export function plainContextLabel(
   contextPath: FreestyleMindMapBranchCard['context_path'] | undefined,

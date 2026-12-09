@@ -5,7 +5,7 @@ import { NumberStrip, QuestionCard } from '@/modules/quiz-flow/public'
 import type { PalaceQuizQuestion } from '@/shared/api/contracts'
 import { toast } from '@/shared/feedback/toast'
 import { cn } from '@/shared/lib/utils'
-import { PwaQuizSwipeStage } from '@/widgets/freestyle-scope-quiz/pwa-feed/PwaQuizSwipeStage'
+import { PwaQuizSwipeStage } from '@/widgets/quiz-flow/shared-stage/pwa-feed/PwaQuizSwipeStage'
 import { QuizAiAskButton } from '@/widgets/quiz-ai-ask'
 import { QuizFlowFooter } from './QuizFlowFooter'
 

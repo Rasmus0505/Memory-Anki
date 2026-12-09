@@ -3,7 +3,7 @@ import { Sparkles } from 'lucide-react'
 import { QuizFeelProvider, QuizQuestionAnswerSurface, type QuizRuntimeState } from '@/modules/quiz/public'
 import type { PalaceQuizQuestion } from '@/shared/api/contracts'
 import { cn } from '@/shared/lib/utils'
-import { playStoneHarden } from '@/widgets/freestyle-scope-quiz/pwa-feed/pwaQuizJellyAudio'
+import { playStoneHarden } from '@/widgets/quiz-flow/shared-stage/pwa-feed/pwaQuizJellyAudio'
 import { MAX_LEVEL, type RemediationQuestion } from './remediationModel'
 
 function trapNote(question: PalaceQuizQuestion) {
