@@ -543,7 +543,6 @@
   pointer-events: none;
 }
 
-
 /* Long-press pending: a primary ring that breathes outward. */
 .mindmap-node-longpress-ring {
   border: 2px solid color-mix(in oklab, var(--color-primary) 85%, transparent);

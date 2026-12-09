@@ -1,39 +1,3 @@
-/* Components: exam-proximity edge, tactile controls, exam chips, celebration overlays, review and feedback surfaces, paper panels. */
-
-/*
- * Exam proximity: within two weeks of the exam the screen edge breathes a faint
- * ember. The window light, time-of-day tint and paper grain that used to live
- * here are gone; the page ground stays a flat neutral.
- */
-.ma-ambient {
-  position: fixed;
-  inset: 0;
-  z-index: 45;
-  pointer-events: none;
-}
-
-.ma-ambient[data-exam-pulse='on'] {
-  animation: ma-exam-breath var(--ma-exam-pulse, 5s) ease-in-out infinite;
-}
-
-@keyframes ma-exam-breath {
-  0%, 100% { box-shadow: inset 0 0 80px hsl(354 70% 55% / 0.02); }
-  50% { box-shadow: inset 0 0 120px hsl(354 70% 55% / 0.08); }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .ma-ambient[data-exam-pulse='on'] {
-    animation: none;
-    box-shadow: inset 0 0 120px hsl(354 70% 55% / 0.05);
-  }
-}
-
-@media print {
-  .ma-ambient {
-    display: none;
-  }
-}
-
 /*
  * Global tactile layer: hover lift, spring controls, list stagger.
  * Lives in `components` so page utilities can still override any of it.
@@ -112,25 +76,6 @@
   .ma-stagger > :nth-child(n + 11) { animation-delay: 400ms; }
 }
 
-@layer components {
-  /* Progress bars grow from their start edge with a slight spring overshoot. */
-  .ma-bar-grow {
-    transform-origin: left center;
-    animation: ma-bar-grow 900ms var(--ease-spring-soft) both;
-  }
-}
-
-@layer components {
-  .ma-progress-fill {
-    position: relative;
-    transition: transform 760ms var(--ease-spring-soft);
-  }
-}
-
-@keyframes ma-bar-grow {
-  from { scale: 0 1; }
-}
-
 @keyframes ma-control-settle {
   0% { scale: 0.94; }
   60% { scale: 1.03; }
@@ -154,9 +99,8 @@
     transition: none;
   }
   .ma-stagger > *,
-  .ma-bar-grow,
-  .ma-tab-trigger[data-state='active'],
-  button[role='checkbox'][data-state='checked'] {
+.ma-tab-trigger[data-state='active'],
+button[role='checkbox'][data-state='checked'] {
     animation: none;
   }
   .ma-switch-thumb {
@@ -172,122 +116,6 @@
   --exam-star-muted: color-mix(in oklab, var(--color-muted-foreground) 45%, transparent);
   --exam-gold-a: hsl(38 92% 58%);
   --exam-gold-b: hsl(24 82% 52%);
-}
-
-.exam-star-badge {
-  display: inline-flex;
-  align-items: center;
-  gap: 1px;
-  line-height: 1;
-  color: var(--exam-star);
-  font-size: 0.75rem;
-  letter-spacing: -0.02em;
-}
-
-.exam-star-badge [data-off='true'] {
-  color: var(--exam-star-muted);
-}
-
-/* 3-star key units: gold gradient ring drawn outside the card surface. */
-.exam-key-card {
-  position: relative;
-  isolation: isolate;
-}
-
-.exam-key-card::before {
-  content: '';
-  position: absolute;
-  inset: -2px;
-  z-index: -1;
-  border-radius: inherit;
-  padding: 2px;
-  background: linear-gradient(135deg, var(--exam-gold-a), var(--exam-gold-b) 55%, var(--exam-gold-a));
-  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
-  -webkit-mask-composite: xor;
-  mask-composite: exclude;
-  pointer-events: none;
-}
-
-.exam-countdown-chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.5rem;
-  padding: 0.25rem 0.625rem;
-  border-radius: 999px;
-  font-size: 0.75rem;
-  font-variant-numeric: tabular-nums;
-  background: color-mix(in oklab, var(--exam-star-soft) 70%, transparent);
-  color: var(--color-primary-strong);
-  white-space: nowrap;
-}
-
-.exam-countdown-chip .exam-countdown-bar {
-  position: relative;
-  width: 3.5rem;
-  height: 0.3rem;
-  border-radius: 999px;
-  overflow: hidden;
-  background: color-mix(in oklab, var(--color-primary) 18%, transparent);
-}
-
-.exam-countdown-chip .exam-countdown-bar > span {
-  position: absolute;
-  inset: 0 auto 0 0;
-  border-radius: inherit;
-  background: linear-gradient(90deg, var(--color-success), var(--color-primary));
-  transition: width 600ms cubic-bezier(0.22, 1, 0.36, 1);
-}
-
-@media (max-width: 639px) {
-  .exam-countdown-chip {
-    gap: 0.35rem;
-    padding-inline: 0.45rem;
-  }
-  .exam-countdown-chip .exam-countdown-bar {
-    width: 2.25rem;
-  }
-  .exam-countdown-forecast {
-    display: none;
-  }
-}
-
-.exam-mastery-tile {
-  transition: background-color 400ms ease, box-shadow 400ms ease, transform 200ms ease;
-}
-
-.exam-mastery-tile:hover {
-  transform: translateY(-1px);
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .exam-countdown-chip .exam-countdown-bar > span,
-  .exam-mastery-tile {
-    transition: none;
-  }
-  .exam-mastery-tile:hover {
-    transform: none;
-  }
-}
-
-/* Freestyle feed: star corner badge on every card; map cards keep the signal without a second frame. */
-.exam-feed-corner {
-  position: absolute;
-  top: 0.35rem;
-  right: 0.65rem;
-  z-index: 25;
-  padding: 0.125rem 0.4rem;
-  border-radius: 999px;
-  pointer-events: none;
-  background: color-mix(in oklab, var(--color-card) 94%, transparent);
-}
-
-[data-exam-stars='1'] > .exam-feed-corner {
-  opacity: 0.55;
-}
-
-[data-exam-stars='3'] > .exam-feed-corner {
-  background: color-mix(in oklab, var(--exam-star-soft) 90%, transparent);
-  box-shadow: 0 2px 10px -3px color-mix(in oklab, var(--exam-gold-b) 55%, transparent);
 }
 
 [data-exam-stars='3']::after {
@@ -310,7 +138,6 @@
 }
 
 /* === COMBO MILESTONE BURST (情感化视觉：连击里程碑庆祝) === */
-
 
 .memory-anki-combo-burst-overlay {
   position: fixed;
@@ -838,45 +665,6 @@
   .memory-anki-freestyle-breath {
     animation-duration: 1ms;
   }
-}
-
-/* 纸面卡片：浅色纸面孤岛，深色模式下也保持浅色。 */
-.fs-paper-card {
-  /* Light island: shared token-based components render on paper even in dark mode. */
-  color-scheme: light;
-  --color-foreground: var(--color-paper-ink);
-  --color-card: var(--color-paper-card);
-  --color-card-foreground: var(--color-paper-ink);
-  --color-background: var(--color-paper-card);
-  --color-popover: var(--color-paper-card);
-  --color-popover-foreground: var(--color-paper-ink);
-  --color-muted: hsl(40 18% 95%);
-  --color-muted-foreground: var(--color-paper-muted);
-  --color-secondary: hsl(40 16% 94%);
-  --color-secondary-foreground: var(--color-paper-ink-soft);
-  --color-accent: hsl(40 18% 93.5%);
-  --color-accent-foreground: var(--color-paper-ink);
-  --color-border: var(--color-paper-line);
-  --color-input: var(--color-paper-line-strong);
-  --color-primary: hsl(168 62% 56%);
-  --color-primary-foreground: hsl(0 0% 100%);
-  --color-primary-soft: hsl(168 80% 96%);
-  --color-primary-strong: hsl(168 52% 42%);
-  --color-ring: hsl(168 62% 56%);
-  --color-success: hsl(158 58% 34%);
-  --color-destructive: hsl(354 62% 50%);
-  --color-warning: hsl(32 88% 44%);
-  --color-rate-again: hsl(354 62% 52%);
-  --color-rate-hard: hsl(32 88% 46%);
-  --color-rate-good: hsl(158 56% 36%);
-  --color-rate-easy: hsl(204 72% 42%);
-  background: var(--color-paper-card);
-  color: var(--color-paper-ink);
-  border: 1px solid var(--color-paper-line);
-  box-shadow:
-    inset 0 1px 0 hsl(0 0% 100%),
-    0 1px 2px hsl(40 30% 8% / 0.2),
-    0 24px 52px -20px rgb(0 0 0 / 0.6);
 }
 
 .memory-anki-warm-panel {

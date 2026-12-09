@@ -561,7 +561,6 @@ progress,
     var(--shadow-card);
 }
 
-
 /* ---- Base controls: global click feedback, form controls, focus ---- */
 /* === GLOBAL CLICK FEEDBACK === */
 
@@ -718,51 +717,6 @@ select:focus-visible,
   pointer-events: none;
 }
 
-.ma-preview-quiz-card {
-  position: relative;
-  border-color: color-mix(in oklab, var(--color-preview-border) 55%, var(--color-border));
-  background: linear-gradient(180deg, var(--color-preview-surface) 0%, var(--color-card) 42%);
-}
-
-.ma-preview-quiz-card::before {
-  content: '';
-  position: absolute;
-  inset: 0 0 auto 0;
-  height: 2.5px;
-  border-radius: var(--radius-xl) var(--radius-xl) 0 0;
-  background: linear-gradient(90deg, var(--color-preview-accent), color-mix(in oklab, var(--color-preview-accent) 35%, transparent));
-  opacity: 0.82;
-  pointer-events: none;
-}
-
-@keyframes ma-stamp-pop {
-  0% { transform: scale(1.06); opacity: 0.4; }
-  60% { transform: scale(0.985); opacity: 1; }
-  100% { transform: scale(1); opacity: 1; }
-}
-
-@keyframes ma-ledger-flash {
-  0% { background-color: color-mix(in oklab, var(--color-primary) 22%, transparent); }
-  100% { background-color: transparent; }
-}
-
-@keyframes ma-receipt-in {
-  from { opacity: 0; transform: translateY(4px); }
-  to { opacity: 1; transform: translateY(0); }
-}
-
-.ma-stamp-pop {
-  animation: ma-stamp-pop 280ms var(--ease-spring-soft) both;
-}
-
-.ma-ledger-flash {
-  animation: ma-ledger-flash 650ms ease-out both;
-}
-
-.ma-receipt-in {
-  animation: ma-receipt-in 200ms var(--ease-out-expo) both;
-}
-
 @keyframes ma-jelly-pop {
   0% { transform: scale(0.94); }
   45% { transform: scaleX(1.03) scaleY(0.97); }
@@ -806,11 +760,8 @@ select:focus-visible,
 .ma-pair-tone-5 { border-color: color-mix(in oklab, var(--color-subject-6) 55%, transparent); background-color: color-mix(in oklab, var(--color-subject-6) 12%, transparent); color: var(--color-subject-6); }
 
 @media (prefers-reduced-motion: reduce) {
-  .ma-stamp-pop,
-  .ma-ledger-flash,
-  .ma-receipt-in,
   .ma-jelly-pop,
-  .ma-jelly-shake {
+.ma-jelly-shake {
     animation: none;
   }
   .ma-jelly-chip:active:not(:disabled) {
