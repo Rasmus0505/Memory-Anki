@@ -108,27 +108,6 @@ def _call_once(runtime: ResolvedAiRuntime, *, prompt: str, instructions: str, re
         raise
 
 
-BLUEPRINT_INSTRUCTIONS = (
-    "你是教育部考试中心级别的考研命题专家。正式出题之前，先给学习者一份「命题蓝图」："
-    "这次打算考哪几个点、每个点怎么仿照真题设问、干扰项从导图哪个兄弟节点构造。\n"
-    "方案要具体到学习者一眼能判断「这个点真能补到我的坑」，而不是「考点一、考点二」这种空话。\n"
-    "\n"
-    "每个考点必须写清三件事：\n"
-    "1. `point`：考哪个具体概念边界，必须点明它和错题误选项之间的精准分歧"
-    "（时期先后？主体归属？帽子层级？适用条件？）。\n"
-    "2. `ask`：怎么仿照真题设问。写具体真题切入角度（如「给四项清末措施，判哪项不属于壬寅学制」"
-    "或「用不点破术语的课堂行为场景，判属于哪种策略」），严禁写「某研究者评价/归档」这类假学术套壳。\n"
-    "3. `traps`：三个干扰项分别取自导图哪个兄弟节点，以及用哪种真话错位法"
-    "（主语移花接木 / 对称前后对调 / 帽子错配 / 时期或维度滑移），严禁 2×2 机械排列凑项。\n"
-    "\n"
-    "硬要求：\n"
-    "- 每个考点直接对准学习者搞混的那组概念，不要跑到同章无关考点。\n"
-    "- 考点之间必须真正不同：把每个考点的 `point` 互相比一遍，凡是换汤不换药的删掉一个，宁可给 2 个真不同的点，不要 3 个同质点。\n"
-    "- `point` 和 `ask` 各不超过 40 字，`traps` 每条不超过 28 字；考点数量通常 2~4 个，不凑数。\n"
-    "- 只返回单个合法 JSON 对象，不输出寒暄、解释或 Markdown 代码围栏。"
-)
-
-
 def clean_route(raw: object) -> dict[str, str] | None:
     """每次生成前用户在弹窗里选定的线路（供应商 + 密钥 + 模型）；格式不对就当没选，用默认线路。"""
     if not isinstance(raw, dict):
@@ -173,52 +152,6 @@ def generate_remediation(
             continue
         record_call(
             provider, scene=scene, label=label, relay=relay_label(runtime), model=runtime.model,
-            effort=level, ok=True, latency_ms=int((time.monotonic() - started) * 1000),
-            prompt_chars=len(prompt), reply_chars=len(text), attempt=attempt,
-        )
-        return text
-    if len(errors) == 1:
-        raise errors[0][1]
-    raise AiAllRelaysFailed(errors)
-
-
-def generate_blueprint(
-    provider: AiRuntimeProvider, *, prompt: str,
-    reasoning_effort: str | None = None,
-    release_db: Callable[[], None] | None = None,
-    route: dict[str, Any] | None = None,
-) -> str:
-    """出题前先给一份命题蓝图：考哪几个点、怎么问、干扰项从哪来。
-
-    和正式出题用的是同一套线路与容错，只是系统提示换成「只出方案、不出题」。
-    """
-    if not prompt.strip() or len(prompt) > 120_000:
-        raise ValueError("蓝图素材不能为空，且不能超过 120000 字符；请缩小素材范围。")
-    if reasoning_effort not in {None, "off", "low", "medium", "high"}:
-        raise ValueError("不支持的思考强度。")
-    chain = runtime_chain(provider, route=clean_route(route))
-    if release_db is not None:
-        release_db()
-    errors: list[tuple[str, BaseException]] = []
-    for attempt, runtime in enumerate(chain, start=1):
-        level = thinking_level(runtime, reasoning_effort)
-        started = time.monotonic()
-        try:
-            text = _call_once(
-                runtime, prompt=prompt, instructions=BLUEPRINT_INSTRUCTIONS, reasoning_effort=reasoning_effort
-            )
-            if not str(text or "").strip():
-                raise ValueError("模型返回了空内容")
-        except Exception as exc:  # noqa: BLE001 - try the next relay, report all at the end
-            errors.append((relay_label(runtime), exc))
-            record_call(
-                provider, scene="blueprint", label="", relay=relay_label(runtime), model=runtime.model,
-                effort=level, ok=False, latency_ms=int((time.monotonic() - started) * 1000), error=str(exc),
-                prompt_chars=len(prompt), attempt=attempt,
-            )
-            continue
-        record_call(
-            provider, scene="blueprint", label="", relay=relay_label(runtime), model=runtime.model,
             effort=level, ok=True, latency_ms=int((time.monotonic() - started) * 1000),
             prompt_chars=len(prompt), reply_chars=len(text), attempt=attempt,
         )

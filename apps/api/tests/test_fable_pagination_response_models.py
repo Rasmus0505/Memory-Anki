@@ -134,7 +134,3 @@ class FablePaginationResponseModelTests(RouterTestCase):
             "PaginatedPalaceListResponse",
         ):
             self.assertIn(name, schemas)
-
-        review_response = self.client.get("/api/v1/review/queue")
-        self.assertEqual(review_response.status_code, 200)
-        self.assertIn("items", review_response.json())

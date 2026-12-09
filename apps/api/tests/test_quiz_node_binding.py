@@ -15,7 +15,6 @@ from memory_anki.modules.quiz.application.node_binding import (
     DEFAULT_ROOT_BINDING_REASON,
     REMOVED_NODE_ANCESTOR_REASON,
     REMOVED_NODE_ROOT_REASON,
-    auto_bind_palace_questions_by_text,
     compact_mindmap_with_uids,
     list_palace_node_bindings,
     list_question_node_bindings,
@@ -170,24 +169,6 @@ def test_cross_palace_mutate_is_rejected_and_owner_palace_binds(db_session) -> N
     assert list_palace_node_bindings(db_session, int(palace_a.id)) == []
 
 
-def test_auto_bind_text_overlap_writes_edges(db_session) -> None:
-    palace = _add_palace(
-        db_session,
-        title="细胞",
-        nodes=[("n-mito", "线粒体功能"), ("n-other", "无关节点")],
-    )
-    _add_question(db_session, palace_id=int(palace.id), stem="线粒体功能是什么")
-    db_session.commit()
-
-    result = auto_bind_palace_questions_by_text(
-        db_session,
-        palace_id=int(palace.id),
-        fill_unbound_only=True,
-        max_nodes_per_question=2,
-    )
-    assert result["created_count"] >= 1
-    items = list_palace_node_bindings(db_session, int(palace.id))
-    assert any(item["node_uid"] == "n-mito" for item in items)
 
 
 def test_search_mindmap_nodes_finds_text(db_session) -> None:

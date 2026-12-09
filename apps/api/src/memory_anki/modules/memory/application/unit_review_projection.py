@@ -344,42 +344,6 @@ def adjust_unit_schedule(
     return result
 
 
-def remove_unit_permanently(session: Session, unit_id: str) -> dict[str, Any]:
-    """Stop scheduling one review unit for good. Its row and history stay.
-
-    The flag is keyed on the unit's identity (anchor + kind), so
-    ``resolve_unit_definitions`` drops it and reconcile never re-creates it,
-    even if its marks are deleted and added back. Repeating the call is a no-op.
-    """
-    target_unit_id = str(unit_id or "").strip()
-    row = session.get(ReviewUnitState, target_unit_id)
-    if row is None or (not row.active and not row.permanently_removed):
-        raise ValueError(f"review unit not found: {unit_id}")
-
-    before = _schedule_snapshot_from_row(row)
-    invalidated = 0
-    if not row.permanently_removed:
-        row.permanently_removed = True
-        row.active = False
-        row.revision += 1
-        invalidated = _invalidate_active_sessions(session, row.palace_id)
-        session.flush()
-
-    palace = get_palace_unit_projection(session, row.palace_id)
-    return {
-        "unit_id": row.id,
-        "before": before,
-        "invalidated_session_count": invalidated,
-        "palace": {
-            "palace_id": palace["palace_id"],
-            "title": palace.get("title") or "",
-            "unit_count": palace.get("unit_count"),
-            "due_unit_count": palace.get("due_unit_count"),
-            "next_review_date": palace.get("next_review_date"),
-            "review_status": palace.get("review_status"),
-            "mark_required": palace.get("mark_required"),
-        },
-    }
 
 
 def undo_content_schedule_batch(
@@ -574,197 +538,12 @@ def get_palace_unit_projection(
     }
 
 
-def _query_due_unit_rows(
-    session: Session,
-    palace_id: int | None = None,
-) -> list[ReviewUnitState]:
-    query = session.query(ReviewUnitState).filter(
-        ReviewUnitState.active.is_(True),
-        ReviewUnitState.due_date <= local_day(),
-    )
-    if palace_id is not None:
-        query = query.filter(ReviewUnitState.palace_id == palace_id)
-    return query.order_by(
-        ReviewUnitState.due_date.asc(),
-        ReviewUnitState.palace_id.asc(),
-        ReviewUnitState.topology_order.asc(),
-        ReviewUnitState.id.asc(),
-    ).all()
 
 
-def list_due_units(
-    session: Session,
-    palace_id: int | None = None,
-    *,
-    allow_reconcile: bool = True,
-) -> list[dict[str, Any]]:
-    """Due review units, reading the projection without widening write scope.
-
-    ``allow_reconcile=False`` is the read-only contract for request paths that
-    must never take the global storage write lock. A lagging hash is then
-    *deferred*: the stale palace is recorded for the background reconciler
-    (``schedule_reconcile``) and its units are skipped for this read rather than
-    repaired in-line. This is what stops a "look at my queue" request from
-    turning into a multi-second locked write that starves every other request.
-
-    Callers that legitimately own the write path (freestyle round build, session
-    start) keep the default and heal in-line as before.
-    """
-    rows = _query_due_unit_rows(session, palace_id)
-    candidate_palace_ids = sorted({row.palace_id for row in rows})
-    if not candidate_palace_ids:
-        return []
-
-    # Only palaces that appear in the due candidate set — not every palace in the DB.
-    # Load the candidate topology and active states in batches so the normal queue
-    # path stays flat; only genuinely stale palaces need per-palace reconciliation.
-    palaces = (
-        session.query(Palace)
-        .filter(
-            Palace.id.in_(candidate_palace_ids),
-            Palace.deleted_at.is_(None),
-            Palace.archived.is_(False),
-        )
-        .all()
-    )
-    if not palaces:
-        return []
-    palace_by_id = {palace.id: palace for palace in palaces}
-    active_states = (
-        session.query(ReviewUnitState)
-        .filter(
-            ReviewUnitState.active.is_(True),
-            ReviewUnitState.palace_id.in_(list(palace_by_id)),
-        )
-        .all()
-    )
-    states_by_palace: dict[int, list[ReviewUnitState]] = {}
-    for state in active_states:
-        states_by_palace.setdefault(state.palace_id, []).append(state)
-
-    stale_palace_ids: list[int] = []
-    for palace in palaces:
-        _tree, definitions = _definitions_for_palace(palace)
-        if _unit_hashes_lag(states_by_palace.get(palace.id, []), definitions):
-            stale_palace_ids.append(palace.id)
-
-    reconciled_any = False
-    from .unit_reconcile import reconcile_palace_units
-
-    if stale_palace_ids and not allow_reconcile:
-        stale_palace_ids = []
-
-    for pid in stale_palace_ids:
-        reconcile_palace_units(session, pid)
-        reconciled_any = True
-
-    if reconciled_any:
-        # Demotion can move due_date; membership change can alter the active set.
-        rows = _query_due_unit_rows(session, palace_id)
-        candidate_palace_ids = sorted({row.palace_id for row in rows})
-        if not candidate_palace_ids:
-            return []
-        palaces = (
-            session.query(Palace)
-            .filter(
-                Palace.id.in_(candidate_palace_ids),
-                Palace.deleted_at.is_(None),
-                Palace.archived.is_(False),
-            )
-            .all()
-        )
-        if not palaces:
-            return []
-        palace_by_id = {palace.id: palace for palace in palaces}
-
-    definitions_by_palace = {
-        palace.id: {
-            _active_unit_key(item.anchor_uid, item.unit_kind): item
-            for item in _definitions_for_palace(palace)[1]
-        }
-        for palace in palaces
-    }
-    result: list[dict[str, Any]] = []
-    for row in rows:
-        definition = definitions_by_palace.get(row.palace_id, {}).get(
-            _active_unit_key(row.anchor_uid, row.unit_kind)
-        )
-        if definition is None:
-            continue
-        if (
-            definition.membership_hash != row.membership_hash
-            or definition.content_hash != row.content_hash
-        ):
-            # Should be rare after lag reconcile; skip rather than project stale topology.
-            continue
-        payload = unit_payload(row, definition)
-        palace_row = palace_by_id.get(row.palace_id)
-        payload["palace_title"] = palace_row.title if palace_row is not None else ""
-        result.append(payload)
-    return result
 
 
-def list_active_review_unit_ids(session: Session, unit_ids: list[str]) -> set[str]:
-    """Openable review-unit ids among ``unit_ids``. Does not parse editor_doc.
-
-    Inactive units, and units whose palace is deleted or archived, are not
-    openable even when the unit row itself is still marked active.
-    """
-    ids = [str(item).strip() for item in unit_ids if str(item).strip()]
-    if not ids:
-        return set()
-    found: set[str] = set()
-    chunk = 400
-    for start in range(0, len(ids), chunk):
-        part = ids[start : start + chunk]
-        rows = (
-            session.query(ReviewUnitState.id)
-            .join(Palace, Palace.id == ReviewUnitState.palace_id)
-            .filter(
-                ReviewUnitState.active.is_(True),
-                ReviewUnitState.id.in_(part),
-                Palace.deleted_at.is_(None),
-                Palace.archived.is_(False),
-            )
-            .all()
-        )
-        found.update(str(row[0]) for row in rows)
-    return found
 
 
-def list_due_review_unit_ids(
-    session: Session,
-    unit_ids: list[str],
-    *,
-    today: date | None = None,
-) -> set[str]:
-    """Active ids among ``unit_ids`` whose ``due_date`` is today or earlier.
-
-    Matches the freestyle opener: a unit with ``due_date > today`` cannot be
-    opened, so it is not due. Does not parse ``editor_doc``.
-    """
-    ids = [str(item).strip() for item in unit_ids if str(item).strip()]
-    if not ids:
-        return set()
-    on = today or local_day()
-    found: set[str] = set()
-    chunk = 400
-    for start in range(0, len(ids), chunk):
-        part = ids[start : start + chunk]
-        rows = (
-            session.query(ReviewUnitState.id)
-            .join(Palace, Palace.id == ReviewUnitState.palace_id)
-            .filter(
-                ReviewUnitState.active.is_(True),
-                ReviewUnitState.id.in_(part),
-                ReviewUnitState.due_date <= on,
-                Palace.deleted_at.is_(None),
-                Palace.archived.is_(False),
-            )
-            .all()
-        )
-        found.update(str(row[0]) for row in rows)
-    return found
 
 
 __all__ = [
@@ -774,9 +553,6 @@ __all__ = [
     "adjust_unit_schedule",
     "get_palace_unit_projection",
     "json_load_list",
-    "list_active_review_unit_ids",
-    "list_due_review_unit_ids",
-    "list_due_units",
     "resolve_unit_definitions",
     "undo_content_schedule_batch",
     "unit_payload",

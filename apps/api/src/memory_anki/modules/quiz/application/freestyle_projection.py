@@ -13,7 +13,6 @@ from memory_anki.infrastructure.db._tables.palaces import (
     PalaceQuizQuestion,
     PalaceQuizQuestionNodeBinding,
 )
-from memory_anki.modules.quiz.application.learning_loop import build_mastery_profile
 from memory_anki.modules.quiz.application.question_schema import serialize_question
 
 
@@ -134,26 +133,8 @@ def list_study_text_bindings(
     return items
 
 
-def list_mastery_profiles_for_palaces(
-    session: Session,
-    *,
-    palace_ids: list[int] | None = None,
-    limit_per_palace: int = 500,
-) -> list[dict[str, Any]]:
-    if palace_ids is not None and not palace_ids:
-        return []
-    if palace_ids is None:
-        return build_mastery_profile(session, palace_id=None, limit=limit_per_palace)
-    result: list[dict[str, Any]] = []
-    for palace_id in palace_ids:
-        result.extend(
-            build_mastery_profile(session, palace_id=palace_id, limit=limit_per_palace)
-        )
-    return result
-
-
 __all__ = [
-    "list_mastery_profiles_for_palaces",
     "list_node_bindings_for_palaces",
     "list_published_questions_for_palaces",
+    "list_study_text_bindings",
 ]

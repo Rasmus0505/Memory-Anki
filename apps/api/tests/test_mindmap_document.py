@@ -3,7 +3,7 @@ from copy import deepcopy
 
 import pytest
 
-from memory_anki.modules.content.api import build_tree_from_editor_doc, stable_tree_order
+from memory_anki.modules.content.api import build_tree_from_editor_doc
 from memory_anki.modules.mindmap_document.api import build_document_tree, normalize_editor_doc
 
 
@@ -96,7 +96,6 @@ def test_tree_projections_share_identity_and_order_but_preserve_their_fields(ser
     assert source == original
     assert palace_root == doc_root == "7"
     assert list(palace) == list(rich) == ["root-1-1", "branch", "13", "7"]
-    assert stable_tree_order(palace, root_uid=palace_root) == ["branch", "root-1-1", "13"]
     assert palace["7"]["children"] == ["branch", "13"]
     assert palace["branch"] == {
         "uid": "branch",

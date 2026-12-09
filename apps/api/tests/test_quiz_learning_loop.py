@@ -1,52 +1,25 @@
-import pytest
-
 from memory_anki.infrastructure.db._tables.palaces import Palace, PalaceQuizQuestion
 from memory_anki.modules.quiz.application.learning_loop import (
-    build_mastery_profile,
-    list_review_queue,
+    build_question_probe_signals,
     record_attempt_event,
-    review_question_quality,
-    transition_question,
 )
 from memory_anki.modules.quiz.application.question_contracts import json_dump
 
 
-def _question(*, evidence=None, status="candidate"):
-    return PalaceQuizQuestion(
-        palace_id=1,
+def test_attempt_events_update_stats_and_probe_signals(db_session):
+    palace = Palace(title="生物", description="")
+    db_session.add(palace)
+    db_session.flush()
+    question = PalaceQuizQuestion(
+        palace_id=palace.id,
         question_type="short_answer",
         stem="请解释有丝分裂为何能够保持遗传信息稳定。",
         answer_payload_json=json_dump({"reference_answer": "复制后平均分配染色体。"}, default={}),
         analysis="考查因果解释与概念重建。",
-        lifecycle_status=status,
-        evidence_json=json_dump(evidence or [], default=[]),
+        lifecycle_status="published",
+        evidence_json="[]",
         difficulty=3,
     )
-
-
-def test_lifecycle_transition_is_rejected(db_session):
-    palace = Palace(title="生物", description="")
-    db_session.add(palace)
-    db_session.flush()
-    question = _question()
-    question.palace_id = palace.id
-    db_session.add(question)
-    db_session.commit()
-    review = review_question_quality(question)
-    assert review["passed"] is False
-    assert "缺少可追溯来源证据" in review["issues"]
-    with pytest.raises(ValueError, match="题目不再区分发布状态"):
-        transition_question(db_session, question.id, "published")
-
-
-def test_attempt_events_drive_explainable_mastery(db_session):
-    palace = Palace(title="生物", description="")
-    db_session.add(palace)
-    db_session.flush()
-    question = _question(
-        evidence=[{"source_name": "教材.pdf", "page_numbers": [12]}], status="published"
-    )
-    question.palace_id = palace.id
     db_session.add(question)
     db_session.commit()
     record_attempt_event(
@@ -55,25 +28,13 @@ def test_attempt_events_drive_explainable_mastery(db_session):
             "question_id": question.id,
             "scene": "freestyle_today",
             "is_correct": True,
-            "confidence": 5,
-            "hint_count": 0,
-            "retry_count": 0,
+            "duration_ms": 4000,
+            "update_question_stats": True,
             "answer_payload": {"user_answer": "回答"},
         },
     )
-    profile = build_mastery_profile(db_session, palace_id=palace.id)
-    assert profile[0]["label"] == "stable"
-    assert profile[0]["score"] >= 0.8
-
-
-def test_review_queue_is_empty(db_session):
-    palace = Palace(title="生物", description="")
-    db_session.add(palace)
-    db_session.flush()
-    candidate = _question(evidence=[{"source_name": "a"}])
-    published = _question(evidence=[{"source_name": "b"}], status="published")
-    candidate.palace_id = palace.id
-    published.palace_id = palace.id
-    db_session.add_all([candidate, published])
-    db_session.commit()
-    assert list_review_queue(db_session, palace_id=palace.id) == []
+    signals = build_question_probe_signals(db_session, [question.id])
+    assert signals[question.id]["consecutive_correct"] == 1
+    assert signals[question.id]["consecutive_fast_correct"] == 1
+    assert question.attempt_count == 1
+    assert question.correct_count == 1

@@ -507,61 +507,6 @@ class TestPalaceTemplates:
         assert response.json()["detail"] == "这个宫殿还没有思维导图内容，无法存为模板。"
 
 
-class TestPalaceSegments:
-    def test_list_segments_contains_default(self, client, palace_id):
-        response = client.get(f"/api/v1/palaces/{palace_id}/segments")
-
-        assert response.status_code == 200
-        assert isinstance(response.json()["items"], list)
-
-    def test_create_segment(self, client, palace_id):
-        segment_id = create_segment(client, palace_id, "Segment A")
-
-        assert isinstance(segment_id, int)
-
-    def test_update_segment(self, client, palace_id):
-        segment_id = create_segment(client, palace_id)
-        response = client.put(
-            f"/api/v1/palace-segments/{segment_id}",
-            json={"name": "Renamed Segment"},
-        )
-
-        assert response.status_code == 200
-        assert response.json()["item"]["name"] == "Renamed Segment"
-
-    def test_segments_allow_overlapping_subtrees(self, client, session_factory, palace_id):
-        with session_factory() as session:
-            palace = session.get(Palace, palace_id)
-            assert palace is not None
-            palace.editor_doc = json.dumps(editor_doc(), ensure_ascii=False)
-            session.commit()
-
-        first = client.post(
-            f"/api/v1/palaces/{palace_id}/segments",
-            json={"name": "A", "node_uids": ["child-1"]},
-        )
-        second = client.post(
-            f"/api/v1/palaces/{palace_id}/segments",
-            json={"name": "B", "node_uids": ["child-1"]},
-        )
-
-        assert first.status_code == 200
-        assert second.status_code == 200
-        assert first.json()["item"]["node_uids"] == ["child-1"]
-        assert second.json()["item"]["node_uids"] == ["child-1"]
-
-    def test_delete_segment(self, client, palace_id):
-        segment_id = create_segment(client, palace_id)
-
-        assert client.delete(f"/api/v1/palace-segments/{segment_id}").json() == {"ok": True}
-        listed = client.get(f"/api/v1/palaces/{palace_id}/segments").json()["items"]
-        assert all(item.get("id") != segment_id for item in listed)
-
-    def test_segment_missing_branches(self, client):
-        assert_missing(client.put("/api/v1/palace-segments/99999", json={"name": "x"}))
-        assert_missing(client.delete("/api/v1/palace-segments/99999"))
-
-
 class TestPalaceVersions:
     def test_list_versions(self, client, session_factory, palace_id):
         seed_version(session_factory, palace_id)

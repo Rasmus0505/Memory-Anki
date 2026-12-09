@@ -349,22 +349,8 @@ class PalaceQuizRouteTests(RouterTestCase):
         with self.SessionLocal() as session:
             count_after_list = session.query(PalaceQuizQuestion).filter_by(palace_id=1).count()
 
-        dedupe_response = self.client.post("/api/v1/palaces/1/quiz-questions/dedupe")
-        with self.SessionLocal() as session:
-            count_after_dedupe = session.query(PalaceQuizQuestion).filter_by(palace_id=1).count()
-
         self.assertEqual(list_response.status_code, 200)
         self.assertEqual(count_after_list, 3)
-        self.assertEqual(dedupe_response.status_code, 200)
-        self.assertEqual(dedupe_response.json()["deduped_count"], 1)
-        with self.SessionLocal() as session:
-            active_count_after_dedupe = (
-                session.query(PalaceQuizQuestion)
-                .filter_by(palace_id=1, deleted_at=None)
-                .count()
-            )
-        self.assertEqual(count_after_dedupe, 3)
-        self.assertEqual(active_count_after_dedupe, 2)
 
     def test_batch_create_and_multiple_choice_validation(self):
         response = self.client.post(

@@ -13,7 +13,6 @@ from memory_anki.infrastructure.db._tables.unit_reviews import (
     ReviewUnitState,
 )
 from memory_anki.modules.memory.application.unit_fsrs_adapter import FsrsUnitState
-from memory_anki.modules.memory.application.unit_intraday import IntradayState
 from memory_anki.modules.memory.application.unit_review_service import (
     adjust_unit_schedule,
     attempt_identity_matches,
@@ -22,7 +21,6 @@ from memory_anki.modules.memory.application.unit_review_service import (
     rate_review_unit,
     reconcile_palace_units,
     start_freestyle_unit_review_session,
-    undo_unit_rating,
 )
 
 
@@ -307,17 +305,6 @@ def test_one_encounter_amends_from_frozen_baseline_and_is_idempotent(db_session)
     assert db_session.get(ReviewUnitRatingOperation, "rating-hard").replaced_at is not None
 
 
-def test_undo_restores_the_previous_choice_in_same_open_encounter(db_session):
-    state = _seed_review_unit(db_session)
-    review_session = _start(db_session, state, "encounter-undo")
-    _rate(db_session, review_session, state, "encounter-undo", "rating-before", 3)
-    _rate(db_session, review_session, state, "encounter-undo", "rating-after", 4)
-
-    undone = undo_unit_rating(db_session, "rating-after")
-
-    assert undone["unit"]["stage_index"] == 1
-    assert undone["encounter"]["selected_rating"] == 3
-    assert undone["encounter"]["effective_operation_id"] == "rating-before"
 
 
 def test_closed_pass_locks_rating_and_future_unit_cannot_restart(db_session):
@@ -376,43 +363,8 @@ def test_closed_pass_locks_rating_and_future_unit_cannot_restart(db_session):
     assert amended["rating"] == 4
 
 
-def test_today_closed_rating_can_be_undone(db_session):
-    state = _seed_review_unit(db_session)
-    before = state.due_date
-    review_session = _start(db_session, state, "encounter-hard")
-    _rate(db_session, review_session, state, "encounter-hard", "rating-hard", 1)
-    close_unit_review_encounter(
-        db_session,
-        study_session_id=review_session["id"],
-        unit_id=state.id,
-        encounter_id="encounter-hard",
-        operation_id="close-hard",
-    )
-
-    undone = undo_unit_rating(db_session, "rating-hard")
-
-    assert undone["encounter"]["selected_rating"] is None
-    assert undone["encounter"]["effective_operation_id"] is None
-    assert state.due_date == before
 
 
-def test_previous_day_closed_rating_cannot_be_undone(db_session):
-    state = _seed_review_unit(db_session)
-    review_session = _start(db_session, state, "encounter-old")
-    _rate(db_session, review_session, state, "encounter-old", "rating-old", 3)
-    close_unit_review_encounter(
-        db_session,
-        study_session_id=review_session["id"],
-        unit_id=state.id,
-        encounter_id="encounter-old",
-        operation_id="close-old",
-    )
-    operation = db_session.get(ReviewUnitRatingOperation, "rating-old")
-    operation.created_at = utc_now_naive() - timedelta(days=2)
-    db_session.commit()
-
-    with pytest.raises(ValueError, match="current open encounter"):
-        undo_unit_rating(db_session, "rating-old")
 
 
 def test_previous_day_rating_does_not_amend_a_new_due_cycle(db_session):
@@ -756,174 +708,10 @@ def test_review_http_contract_carries_encounter_identity(session_factory, make_c
     assert replay_response.json()["item"]["encounter"]["status"] == "closed"
 
 
-@pytest.mark.parametrize("early", [False, True])
-@pytest.mark.parametrize("first_rating", [1])
-@pytest.mark.parametrize("passing_rating", [3, 4])
-def test_real_retry_preserves_failure_and_preview_matches_commit(
-    db_session, early, first_rating, passing_rating,
-):
-    from memory_anki.modules.memory.application.unit_scheduler import rate_unit
-
-    state = _seed_review_unit(db_session)
-    state.stage_index = 7
-    state.has_passed = True
-    state.due_date = local_day() + timedelta(days=14 if early else 0)
-    db_session.commit()
-    first = start_freestyle_unit_review_session(
-        db_session, unit_id=state.id, unit_revision=state.revision,
-        encounter_id="real-source", round_id="real-round", card_id="source",
-        allow_not_due=early,
-    )
-    failed = _rate(db_session, first, state, "real-source", "real-fail", first_rating)
-    lowered = failed["unit"]["stage_index"]
-    fsrs_after_failure = _fsrs_state(state)
-    # The same-day wait is real: simulate it elapsing before the retry is served.
-    state.intraday_due_at = utc_now_naive() - timedelta(minutes=1)
-    db_session.commit()
-    intraday_after_failure = IntradayState(
-        day=local_day(),
-        due_at=state.intraday_due_at,
-        retries=int(state.intraday_retries or 0),
-        step_pending=False,
-    )
-    close_unit_review_encounter(
-        db_session, study_session_id=first["id"], unit_id=state.id,
-        encounter_id="real-source", operation_id="real-close",
-    )
-    # A feed glance can be abandoned while other cards are practiced.
-    study = db_session.get(StudySession, first["id"])
-    study.status = "abandoned"
-    db_session.commit()
-    retry = start_freestyle_unit_review_session(
-        db_session, unit_id=state.id, unit_revision=state.revision,
-        encounter_id="real-retry", round_id="real-round", card_id="retry-slot",
-        occurrence_id="retry-slot", retry_attempt=1,
-    )
-    effect = next(x for x in retry["units"][0]["encounter"]["rating_effects"] if x["rating"] == passing_rating)
-    passed = _rate(db_session, retry, state, "real-retry", "real-pass", passing_rating)
-    # Replay from the FSRS card the failure stored (before this pass): the retry
-    # must land on exactly the date the preview promised.
-    expected = rate_unit(
-        stage_index=lowered, has_passed=True, rating=passing_rating,
-        had_failure_in_encounter=True, today=local_day(), fuzz_key=state.id,
-        fsrs_state=fsrs_after_failure,
-        intraday=intraday_after_failure,
-        # The commit path books from the due date the learner sees; after a
-        # failure that is today, which puts the recovery on the fixed early
-        # ladder (one day) instead of an FSRS estimate. The counter decides
-        # whether the recovery is still inside that ladder.
-        booked_due_date=local_day(),
-        early_step=state.early_step,
-    )
-    assert state.stage_index == expected.stage_index
-    assert state.due_date == expected.due_date
-    assert effect["target_stage_index"] == state.stage_index
-    assert effect["target_due_date"] == state.due_date.isoformat()
-    assert passed["amended"] is False
-    assert db_session.get(ReviewUnitRatingOperation, "real-fail").replaced_at is None
-    assert db_session.get(ReviewUnitRatingOperation, "real-pass").replaces_operation_id is None
-    item = db_session.query(ReviewSessionUnit).filter_by(study_session_id=retry["id"]).one()
-    assert item.retry_count == 1
-    assert (item.again_count, item.hard_count) == (1, 0)
-    from memory_anki.modules.memory.application.unit_review_service import get_unit_review_session
-
-    historical = get_unit_review_session(db_session, first['id'], encounter_id='real-source')
-    assert historical['units'][0]['encounter']['id'] == 'real-source'
-    assert historical['units'][0]['encounter']['rating_editable'] is False
-    with pytest.raises(ValueError, match="后续真实练习"):
-        undo_unit_rating(db_session, "real-fail")
-    # Swipe-back still opens the older card (the map needs a session), but the
-    # glance is a read-only echo; only the write is refused.
-    close_unit_review_encounter(
-        db_session, study_session_id=retry["id"], unit_id=state.id,
-        encounter_id="real-retry", operation_id="real-retry-close",
-    )
-    revisit = start_freestyle_unit_review_session(
-        db_session, unit_id=state.id, unit_revision=state.revision,
-        encounter_id="source-revisit", round_id="real-round", card_id="source",
-    )
-    revisit_encounter = revisit["units"][0]["encounter"]
-    assert revisit_encounter["id"] == "source-revisit"
-    assert revisit_encounter["rating_editable"] is False
-    with pytest.raises(ValueError, match="后续真实练习"):
-        rate_review_unit(
-            db_session,
-            study_session_id=revisit["id"],
-            unit_id=state.id,
-            unit_revision=state.revision,
-            encounter_id="source-revisit",
-            operation_id="source-revisit-rate",
-            rating=4,
-            round_id="real-round",
-            card_id="source",
-        )
-    assert state.stage_index == expected.stage_index
-    undo_unit_rating(db_session, "real-pass")
-    assert state.stage_index == lowered
-    assert state.due_date == local_day()
-    assert item.retry_count == 1
 
 
-def test_retry_slot_repeated_failures_and_correction(db_session):
-    state = _seed_review_unit(db_session)
-    state.stage_index = 7
-    state.has_passed = True
-    db_session.commit()
-    first = _start(db_session, state, "source")
-    _rate(db_session, first, state, "source", "source-forget", 1)
-    assert state.stage_index == 0
-    for attempt in (1, 2):
-        retry = _start(
-            db_session, state, f"retry-{attempt}", card_id="same-slot",
-            occurrence_id="same-slot", retry_attempt=attempt,
-        )
-        _rate(db_session, retry, state, f"retry-{attempt}", f"forget-{attempt}", 1)
-        # 忘记 is the only failing grade; repeated retries hold the unit at 0.
-        assert state.stage_index == 0
-    corrected = _rate(db_session, retry, state, "retry-2", "correct-last", 3)
-    assert corrected["amended"] is True
-    # A retry that finally passes books tomorrow directly: the overnight check
-    # is the confirmation, and no same-day re-check is stacked on top.
-    assert state.has_passed is True
-    assert state.due_date == local_day() + timedelta(days=1)
-    assert state.intraday_step_pending is False
-    item = db_session.query(ReviewSessionUnit).filter_by(study_session_id=retry["id"]).one()
-    assert item.retry_count == 2
-    assert (item.again_count, item.hard_count) == (2, 0)
-    assert db_session.get(ReviewUnitRatingOperation, "forget-2").replaced_at is not None
-    assert db_session.get(ReviewUnitRatingOperation, "forget-1").replaced_at is None
-    undo_unit_rating(db_session, "correct-last")
-    assert state.stage_index == 0
-    assert item.retry_count == 3
 
 
-def test_same_attempt_revisit_correction_uses_preview_baseline(db_session):
-    state = _seed_review_unit(db_session)
-    state.stage_index = 7
-    state.has_passed = True
-    db_session.commit()
-    first = _start(db_session, state, "source")
-    _rate(db_session, first, state, "source", "source-forget", 1)
-    close_unit_review_encounter(
-        db_session, study_session_id=first["id"], unit_id=state.id,
-        encounter_id="source", operation_id="source-close",
-    )
-    revisit = _start(db_session, state, "source-revisit")
-    effect = next(x for x in revisit["units"][0]["encounter"]["rating_effects"] if x["rating"] == 3)
-    corrected = _rate(db_session, revisit, state, "source-revisit", "source-corrected", 3)
-    assert corrected["amended"] is True
-    assert state.has_passed is True
-    # A pass after today's 忘记 books tomorrow directly (the overnight
-    # confirmation), with no extra same-day re-check.
-    assert state.due_date == local_day() + timedelta(days=1)
-    assert state.intraday_step_pending is False
-    assert effect["target_stage_index"] == state.stage_index
-    assert effect["target_due_date"] == state.due_date.isoformat()
-    assert effect["target_interval_days"] == (state.due_date - local_day()).days
-    assert db_session.query(ReviewSessionUnit).one().retry_count == 0
-    undo_unit_rating(db_session, "source-corrected")
-    assert state.stage_index == 0
-    assert db_session.query(ReviewSessionUnit).one().retry_count == 1
 
 
 def test_freestyle_rating_adopts_live_revision_after_topology_edit(db_session):

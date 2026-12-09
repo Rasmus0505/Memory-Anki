@@ -9,7 +9,7 @@ import uuid
 from datetime import date, datetime, timedelta
 from typing import Any
 
-from sqlalchemy import func, or_
+from sqlalchemy import func
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -43,8 +43,6 @@ from .unit_review_projection import (
     adjust_unit_schedule,
     get_palace_unit_projection,
     json_load_list,
-    list_due_units,
-    remove_unit_permanently,
     resolve_unit_definitions,
     undo_content_schedule_batch,
     unit_payload,
@@ -1495,7 +1493,6 @@ def _effective_rating_day(session: Session, encounter: ReviewUnitEncounter) -> d
     return local_calendar_day_of(operation.created_at)
 
 
-
 def _has_later_attempt(session: Session, encounter: ReviewUnitEncounter) -> bool:
     """Read-only constraint shared by session display and mutation validation."""
     later = (
@@ -1548,59 +1545,10 @@ def _rating_editable(session: Session, encounter: ReviewUnitEncounter) -> bool:
     return source is None or not _has_later_attempt(session, source)
 
 
-def rating_attempt_is_superseded(
-    session: Session,
-    *,
-    round_id: str,
-    unit_id: str,
-    encounter_id: str = "",
-    card_id: str = "",
-    occurrence_id: str = "",
-    retry_attempt: int = 0,
-) -> bool:
-    """True when this attempt can never be rated again (a later practice exists).
-
-    The 未保存 outbox asks before offering a retry: replaying such an intent can
-    only answer ``superseded_attempt``. The stored encounter id may be a glance
-    the server never created (its start was refused), so the attempt identity the
-    client sent is the fallback.
-    """
-    attempted = str(unit_id or "").strip()
-    if not attempted:
-        return False
-    requested_id = str(encounter_id or "").strip()
-    encounter = session.get(ReviewUnitEncounter, requested_id) if requested_id else None
-    if encounter is not None and encounter.unit_id != attempted:
-        encounter = None
-    if encounter is None:
-        encounter = _same_day_attempt_source(
-            session,
-            unit_id=attempted,
-            round_id=str(round_id or "").strip(),
-            identity=_attempt_identity(card_id, occurrence_id, retry_attempt),
-            encounter_id=requested_id,
-        )
-    return encounter is not None and _has_later_attempt(session, encounter)
-
-
 def _assert_no_later_attempt(session: Session, encounter: ReviewUnitEncounter) -> None:
     """An old correction must never roll back a subsequently practiced attempt."""
     if _has_later_attempt(session, encounter):
         raise LaterAttemptExistsError("已有后续真实练习，不能修改或撤销较早的评分；请修改最近一次练习的评分")
-
-
-def _closed_rating_is_today(
-    session: Session,
-    encounter: ReviewUnitEncounter,
-    operation: ReviewUnitRatingOperation,
-) -> bool:
-    if encounter.effective_operation_id != operation.id:
-        return False
-    if operation.undone_at is not None or operation.replaced_at is not None:
-        return False
-    if operation.created_at is None:
-        return False
-    return local_calendar_day_of(operation.created_at) == local_calendar_day_of(utc_now_naive())
 
 
 def _rate_open_encounter(
@@ -1705,156 +1653,6 @@ def _rate_open_encounter(
         )
     )
     return after
-
-
-def _close_rated_encounter(
-    session: Session,
-    *,
-    study: StudySession,
-    encounter: ReviewUnitEncounter,
-    close_operation_id: str,
-) -> None:
-    """Close a rated encounter without committing."""
-    if encounter.status == ENCOUNTER_CLOSED:
-        return
-    if encounter.effective_operation_id is None or encounter.selected_rating is None:
-        raise ValueError("rate the review unit before leaving it")
-    closed_at = utc_now_naive()
-    encounter.status = ENCOUNTER_CLOSED
-    encounter.close_operation_id = close_operation_id
-    encounter.closed_at = closed_at
-    if encounter.passed and study.scene == FREESTYLE_UNIT_REVIEW_SCENE:
-        _complete_unit_review_session(session, study)
-
-
-def _create_one_unit_freestyle_session(
-    session: Session,
-    state: ReviewUnitState,
-    *,
-    allow_not_due: bool,
-) -> tuple[StudySession, ReviewSessionUnit]:
-    """Open a sibling freestyle session without releasing the current card."""
-    if state.due_date > local_day() and not allow_not_due:
-        raise ValueError("review unit is not due")
-    palace = session.get(Palace, state.palace_id)
-    now = utc_now_naive()
-    study = StudySession(
-        id=uuid.uuid4().hex,
-        status=SESSION_ACTIVE,
-        scene=FREESTYLE_UNIT_REVIEW_SCENE,
-        target_type="palace",
-        target_id=state.palace_id,
-        palace_id=state.palace_id,
-        title=str(palace.title or "") if palace is not None else "",
-        started_at=now,
-        summary_json="{}",
-        progress_json="{}",
-        events_json="[]",
-    )
-    session.add(study)
-    item = ReviewSessionUnit(
-        study_session_id=study.id,
-        unit_id=state.id,
-        unit_revision=state.revision,
-        node_uids_json=state.node_uids_json,
-        order_index=0,
-        status=ITEM_PENDING,
-    )
-    session.add(item)
-    session.flush()
-    return study, item
-
-
-def _create_open_encounter(
-    session: Session,
-    *,
-    study: StudySession,
-    state: ReviewUnitState,
-    item: ReviewSessionUnit,
-    encounter_id: str,
-    round_id: str,
-) -> ReviewUnitEncounter:
-    encounter = ReviewUnitEncounter(
-        id=encounter_id,
-        study_session_id=study.id,
-        unit_id=state.id,
-        unit_revision=state.revision,
-        round_id=round_id,
-        sequence=0,
-        baseline_state_json=json.dumps(_state_snapshot(state, item), ensure_ascii=False),
-        status=ENCOUNTER_OPEN,
-    )
-    session.add(encounter)
-    session.flush()
-    return encounter
-
-
-def _due_states_for_palace(session: Session, palace_id: int) -> list[ReviewUnitState]:
-    # A unit waiting for its same-day step/retry is still due today, but a
-    # palace batch must not rate it early: that would skip the spacing.
-    moment = utc_now_naive()
-    return (
-        session.query(ReviewUnitState)
-        .filter(
-            ReviewUnitState.palace_id == palace_id,
-            ReviewUnitState.active.is_(True),
-            ReviewUnitState.due_date <= local_day(),
-            or_(
-                ReviewUnitState.intraday_due_at.is_(None),
-                ReviewUnitState.intraday_due_at <= moment,
-            ),
-        )
-        .order_by(ReviewUnitState.due_date.asc(), ReviewUnitState.id.asc())
-        .all()
-    )
-
-
-def _round_rated_unit_ids(session: Session, palace_id: int, round_id: str) -> set[str]:
-    rows = (
-        session.query(ReviewUnitEncounter.unit_id)
-        .join(ReviewUnitState, ReviewUnitState.id == ReviewUnitEncounter.unit_id)
-        .filter(
-            ReviewUnitState.palace_id == palace_id,
-            ReviewUnitEncounter.round_id == round_id,
-            ReviewUnitEncounter.selected_rating.isnot(None),
-        )
-        .all()
-    )
-    return {str(unit_id) for (unit_id,) in rows}
-
-
-def _remaining_due_count(session: Session, palace_id: int) -> int:
-    # Everything still owed today, including a unit waiting for its same-day
-    # re-check: it is due, just not servable this minute.
-    return (
-        session.query(func.count(ReviewUnitState.id))
-        .filter(
-            ReviewUnitState.palace_id == palace_id,
-            ReviewUnitState.active.is_(True),
-            ReviewUnitState.due_date <= local_day(),
-        )
-        .scalar()
-        or 0
-    )
-
-
-def _batch_result_from_operations(
-    session: Session,
-    operations: list[ReviewUnitRatingOperation],
-    *,
-    palace_id: int,
-    batch_id: str,
-) -> dict[str, Any]:
-    items = [json.loads(operation.after_state_json) for operation in operations]
-    return {
-        "batch_id": batch_id,
-        "palace_id": palace_id,
-        "rating": operations[0].rating if operations else None,
-        "items": items,
-        "rated_unit_ids": [operation.unit_id for operation in operations],
-        "remaining_due_count": _remaining_due_count(session, palace_id),
-        "current": next((item for item in items if item.get("operation_id") == batch_id), None),
-    }
 
 
 def _payload_encounter_id(payload: dict[str, Any], unit_id: str) -> str:
@@ -2157,341 +1955,6 @@ def list_latest_unit_ratings(session: Session, palace_id: int) -> dict[str, dict
     return result
 
 
-def rate_palace_due_units(
-    session: Session,
-    *,
-    palace_id: int,
-    operation_id: str,
-    rating: int | str,
-    round_id: str,
-    current: dict[str, Any] | None,
-    exclude_unit_ids: list[str] | None = None,
-    include_unit_ids: list[str] | None = None,
-    commit: bool = True,
-    adopt_live_revision: bool = False,
-) -> dict[str, Any]:
-    """Rate the open current card, plus mature still-due siblings.
-
-    First-learning siblings are not batch-rated: they have never passed and
-    must stay one-by-one. A later palace rating overwrites this round's
-    include/exclude batch for units already in the target set. Sibling units
-    get a 0-second encounter so only the card under the viewport bills time.
-    """
-    batch_id = str(operation_id or "").strip()
-    requested_round_id = str(round_id or "").strip()
-    if not batch_id:
-        raise ValueError("operation_id is required")
-    if not requested_round_id:
-        raise ValueError("round_id is required")
-    existing = (
-        session.query(ReviewUnitRatingOperation)
-        .filter(ReviewUnitRatingOperation.batch_id == batch_id)
-        .order_by(ReviewUnitRatingOperation.created_at.asc())
-        .all()
-    )
-    if existing:
-        return _batch_result_from_operations(
-            session, existing, palace_id=int(palace_id), batch_id=batch_id
-        )
-    if session.get(ReviewUnitRatingOperation, batch_id) is not None:
-        raise ValueError("operation_id belongs to another encounter")
-
-    # Heal hash lag before we freeze the due set.
-    get_palace_unit_projection(session, int(palace_id), allow_reconcile=True)
-    normalized = normalize_rating(rating)
-    excluded = {str(unit_id).strip() for unit_id in (exclude_unit_ids or []) if str(unit_id).strip()}
-    included = {str(unit_id).strip() for unit_id in (include_unit_ids or []) if str(unit_id).strip()}
-    current_payload = current if isinstance(current, dict) else None
-    current_unit_id = str((current_payload or {}).get("unit_id") or "").strip()
-    current_encounter_id = str((current_payload or {}).get("encounter_id") or "").strip()
-    current_session_id = str((current_payload or {}).get("study_session_id") or "").strip()
-    if current_payload is None or not current_unit_id or not current_encounter_id or not current_session_id:
-        raise ValueError("current open encounter is required")
-
-    current_state = session.get(ReviewUnitState, current_unit_id)
-    if current_state is None or not current_state.active or current_state.palace_id != int(palace_id):
-        raise ValueError("review unit not found")
-    current_revision = int(current_payload.get("unit_revision") or 0)
-    current_study, current_state, current_item, current_encounter = _ensure_open_freestyle_rating_target(
-        session,
-        study_session_id=current_session_id,
-        unit_id=current_unit_id,
-        unit_revision=current_revision,
-        encounter_id=current_encounter_id,
-        round_id=requested_round_id,
-        card_id=str(current_payload.get("card_id") or ""),
-        occurrence_id=str(current_payload.get("occurrence_id") or ""),
-        retry_attempt=int(current_payload.get("retry_attempt") or 0),
-        adopt_live_revision=adopt_live_revision,
-    )
-    if current_study.palace_id != int(palace_id):
-        raise ValueError("open review encounter required")
-
-    targets: dict[str, ReviewUnitState] = {}
-    for state in _due_states_for_palace(session, int(palace_id)):
-        if state.id == current_state.id:
-            targets[state.id] = state
-            continue
-        if state.id in excluded or not state.has_passed:
-            continue
-        targets[state.id] = state
-    for unit_id in included:
-        if unit_id in excluded or unit_id in targets:
-            continue
-        extra = session.get(ReviewUnitState, unit_id)
-        if extra is None or not extra.active or extra.palace_id != int(palace_id):
-            continue
-        if extra.id != current_state.id and not extra.has_passed:
-            continue
-        targets[extra.id] = extra
-    targets[current_state.id] = current_state
-
-    operations: list[ReviewUnitRatingOperation] = []
-    _rate_open_encounter(
-        session,
-        study=current_study,
-        state=current_state,
-        item=current_item,
-        encounter=current_encounter,
-        operation_id=batch_id,
-        rating=normalized,
-        batch_id=batch_id,
-    )
-    current_op = session.get(ReviewUnitRatingOperation, batch_id)
-    if current_op is not None:
-        operations.append(current_op)
-
-    for unit_id, state in targets.items():
-        if unit_id == current_state.id:
-            continue
-        sibling_op_id = f"{batch_id}:{state.id}"
-        original = _latest_rated_round_encounter(
-            session,
-            unit_id=state.id,
-            round_id=requested_round_id,
-        )
-        batch_identity = json.loads(current_encounter.baseline_state_json).get("attempt_identity", {})
-        real_retry = bool(batch_identity.get("occurrence_id"))
-        sibling_identity = (
-            json.loads(original.baseline_state_json).get("attempt_identity", {})
-            if original is not None else {}
-        )
-        if (
-            original is not None
-            and _effective_rating_day(session, original) == local_day()
-            and (not real_retry or sibling_identity == batch_identity)
-        ):
-            study = session.get(StudySession, original.study_session_id)
-            if study is None:
-                raise ValueError("review encounter not found")
-            item = _session_item(session, study.id, state.id)
-            _rate_open_encounter(
-                session,
-                study=study,
-                state=state,
-                item=item,
-                encounter=original,
-                operation_id=sibling_op_id,
-                rating=normalized,
-                batch_id=batch_id,
-                baseline_from=original,
-            )
-            sibling_op = session.get(ReviewUnitRatingOperation, sibling_op_id)
-            if sibling_op is not None:
-                operations.append(sibling_op)
-            continue
-        sibling_encounter_id = f"{batch_id}:enc:{state.id}"
-        study, item = _create_one_unit_freestyle_session(
-            session,
-            state,
-            allow_not_due=state.due_date > local_day(),
-        )
-        encounter = _create_open_encounter(
-            session,
-            study=study,
-            state=state,
-            item=item,
-            encounter_id=sibling_encounter_id,
-            round_id=requested_round_id,
-        )
-        sibling_baseline = json.loads(encounter.baseline_state_json)
-        if batch_identity:
-            sibling_baseline["attempt_identity"] = batch_identity
-        if original is not None and _effective_rating_day(session, original) == local_day():
-            previous_item = _session_item(session, original.study_session_id, state.id)
-            for key in ("retry_count", "hard_count", "again_count"):
-                sibling_baseline["item"][key] = getattr(previous_item, key)
-        encounter.baseline_state_json = json.dumps(sibling_baseline, ensure_ascii=False)
-        _rate_open_encounter(
-            session,
-            study=study,
-            state=state,
-            item=item,
-            encounter=encounter,
-            operation_id=sibling_op_id,
-            rating=normalized,
-            batch_id=batch_id,
-        )
-        _close_rated_encounter(
-            session,
-            study=study,
-            encounter=encounter,
-            close_operation_id=f"{sibling_op_id}:close",
-        )
-        if study.status == SESSION_ACTIVE:
-            # Failed siblings must not linger as a second live freestyle session.
-            study.status = SESSION_ABANDONED
-            study.ended_at = utc_now_naive()
-            study.completion_method = "palace_due_batch"
-        sibling_op = session.get(ReviewUnitRatingOperation, sibling_op_id)
-        if sibling_op is not None:
-            operations.append(sibling_op)
-
-    if commit:
-        session.commit()
-    return _batch_result_from_operations(
-        session, operations, palace_id=int(palace_id), batch_id=batch_id
-    )
-
-
-def _undo_one_rating_operation(
-    session: Session,
-    operation: ReviewUnitRatingOperation,
-    *,
-    allow_closed: bool,
-) -> dict[str, Any]:
-    encounter = session.get(ReviewUnitEncounter, operation.encounter_id)
-    if encounter is None:
-        raise ValueError("only the current open encounter can be undone")
-    if encounter.status != ENCOUNTER_OPEN and not allow_closed:
-        raise ValueError("only the current open encounter can be undone")
-    if encounter.status == ENCOUNTER_OPEN and encounter.effective_operation_id != operation.id:
-        raise ValueError("only the effective rating can be undone")
-    state = session.get(ReviewUnitState, operation.unit_id)
-    if state is None:
-        raise ValueError("review unit not found")
-    item = _session_item(session, operation.study_session_id, operation.unit_id)
-    _assert_no_later_attempt(session, encounter)
-    snapshot = json.loads(operation.before_state_json)
-    operation.undone_at = utc_now_naive()
-    previous = (
-        session.get(ReviewUnitRatingOperation, operation.replaces_operation_id)
-        if operation.replaces_operation_id
-        else None
-    )
-    if encounter.status == ENCOUNTER_OPEN and previous is not None and previous.undone_at is None:
-        result = _apply_rating_from_snapshot(
-            session,
-            state,
-            item,
-            snapshot,
-            previous.rating,
-            horizon=_sprint_horizon(session),
-            exclude_operation_ids={previous.id},
-        )
-        previous.replaced_at = None
-        encounter.effective_operation_id = previous.id
-        encounter.selected_rating = previous.rating
-        encounter.passed = result.passed
-        encounter.retry_after_cards = result.retry_after_cards
-    else:
-        snapshot_has_fsrs = isinstance(snapshot.get("state", {}).get("fsrs"), dict)
-        _restore_snapshot(state, item, snapshot)
-        if not snapshot_has_fsrs:
-            # Pre-switch snapshot: rebuild the FSRS card from the operations
-            # that are still effective after this undo.
-            _apply_fsrs_state(state, _replay_fsrs_state(session, state))
-        if encounter.status == ENCOUNTER_OPEN or allow_closed:
-            encounter.effective_operation_id = None
-            encounter.selected_rating = None
-            encounter.passed = None
-            encounter.retry_after_cards = 0
-        study = session.get(StudySession, operation.study_session_id)
-        if (
-            study is not None
-            and study.scene == FREESTYLE_UNIT_REVIEW_SCENE
-            and study.status == SESSION_COMPLETED
-            and allow_closed
-        ):
-            study.status = SESSION_ABANDONED
-            study.completion_method = "palace_rating_undone"
-    return {
-        "operation_id": operation.id,
-        "unit": unit_payload(state),
-        "session_status": item.status,
-        "encounter": _encounter_payload(
-            encounter, horizon=_sprint_horizon(session), live_state=state
-        ),
-    }
-
-
-def _undo_rating_batch(
-    session: Session,
-    batch_id: str,
-    round_id: str | None = None,
-) -> dict[str, Any]:
-    operations = (
-        session.query(ReviewUnitRatingOperation)
-        .filter(
-            ReviewUnitRatingOperation.batch_id == batch_id,
-            ReviewUnitRatingOperation.undone_at.is_(None),
-        )
-        .order_by(ReviewUnitRatingOperation.created_at.desc())
-        .all()
-    )
-    if not operations:
-        raise ValueError("active unit rating operation not found")
-    current = next((item for item in operations if item.id == batch_id), None)
-    if current is None:
-        raise ValueError("active unit rating operation not found")
-    current_encounter = session.get(ReviewUnitEncounter, current.encounter_id)
-    closed_today = (
-        current_encounter is not None
-        and current_encounter.status != ENCOUNTER_OPEN
-        and _closed_rating_is_today(session, current_encounter, current)
-    )
-    if current_encounter is None or (current_encounter.status != ENCOUNTER_OPEN and not closed_today):
-        raise ValueError("only the current open encounter can be undone")
-    if round_id and current_encounter.round_id != str(round_id).strip():
-        raise ValueError("round_id does not match the active encounter")
-    current_result: dict[str, Any] | None = None
-    for operation in operations:
-        result = _undo_one_rating_operation(
-            session,
-            operation,
-            allow_closed=operation.id != batch_id or closed_today,
-        )
-        if operation.id == batch_id:
-            current_result = result
-    session.commit()
-    if current_result is None:
-        raise ValueError("active unit rating operation not found")
-    current_result["batch_id"] = batch_id
-    current_result["undone_unit_ids"] = [operation.unit_id for operation in operations]
-    return current_result
-
-
-def undo_unit_rating(session: Session, operation_id: str, round_id: str | None = None) -> dict[str, Any]:
-    operation = session.get(ReviewUnitRatingOperation, operation_id)
-    if operation is None or operation.undone_at is not None:
-        raise ValueError("active unit rating operation not found")
-    if operation.batch_id:
-        return _undo_rating_batch(session, operation.batch_id, round_id)
-    encounter = session.get(ReviewUnitEncounter, operation.encounter_id)
-    closed_today = (
-        encounter is not None
-        and encounter.status != ENCOUNTER_OPEN
-        and _closed_rating_is_today(session, encounter, operation)
-    )
-    if encounter is None or (encounter.status != ENCOUNTER_OPEN and not closed_today):
-        raise ValueError("only the current open encounter can be undone")
-    if round_id and encounter.round_id != str(round_id).strip():
-        raise ValueError("round_id does not match the active encounter")
-    result = _undo_one_rating_operation(session, operation, allow_closed=closed_today)
-    session.commit()
-    return result
-
-
 def close_unit_review_encounter(
     session: Session,
     *,
@@ -2628,39 +2091,17 @@ def _complete_unit_review_session(session: Session, study: StudySession) -> dict
     return summary
 
 
-def complete_unit_review_session(session: Session, study_session_id: str) -> dict[str, Any]:
-    study = session.get(StudySession, study_session_id)
-    if study is None:
-        raise ValueError("active unit review session not found")
-    summary = _complete_unit_review_session(session, study)
-    session.commit()
-    return summary
-
-
-def get_unit_review_completion(session: Session, study_session_id: str) -> dict[str, Any]:
-    study = session.get(StudySession, study_session_id)
-    if study is None or study.status != SESSION_COMPLETED:
-        raise ValueError("completed unit review session not found")
-    return json.loads(study.summary_json or "{}")
-
-
 __all__ = [
     "adjust_unit_schedule",
-    "remove_unit_permanently",
     "cancel_unrated_unit_review_encounter",
-    "complete_unit_review_session",
     "close_unit_review_encounter",
     "get_palace_unit_projection",
-    "get_unit_review_completion",
     "get_unit_review_session",
-    "list_due_units",
     "open_unit_review_encounter",
-    "rate_palace_due_units",
     "rate_review_unit",
     "reconcile_palace_units",
     "resolve_unit_definitions",
     "start_unit_review_session",
     "start_freestyle_unit_review_session",
     "undo_content_schedule_batch",
-    "undo_unit_rating",
 ]

@@ -10,18 +10,13 @@ from memory_anki.modules.quiz.application.ai_remediation_cleanup import (
     summarize_ai_remediation_questions,
 )
 from memory_anki.modules.quiz.application.ai_remediation_generation import (
-    generate_blueprint,
     generate_remediation,
 )
 from memory_anki.modules.quiz.application.learning_loop import (
     attach_probe_signals_to_serialized_questions,
-    build_mastery_profile,
     record_attempt_event,
-    review_and_store_question_quality,
 )
 from memory_anki.modules.quiz.application.node_binding import (
-    apply_quiz_node_binding_preview,
-    auto_bind_palace_questions_by_text,
     list_palace_node_bindings,
     list_question_node_bindings,
     mutate_quiz_node_bindings,
@@ -44,8 +39,6 @@ from memory_anki.modules.quiz.application.service import (
     PalaceQuizNotFoundError,
     PalaceQuizValidationError,
     batch_delete_questions,
-    dedupe_chapter_questions,
-    dedupe_palace_questions,
     delete_question,
     list_aggregated_questions,
     list_chapter_questions,
@@ -122,15 +115,6 @@ def api_list_palace_quiz_questions_by_ids(
         _raise_http_error(exc)
 
 
-@router.post("/palaces/{palace_id}/quiz-questions/dedupe")
-def api_dedupe_palace_quiz_questions(palace_id: int, s: Session = Depends(session_dep)):
-    try:
-        deduped_count = dedupe_palace_questions(s, palace_id)
-        return {"ok": True, "deduped_count": deduped_count}
-    except Exception as exc:  # pragma: no cover - centralized HTTP mapping
-        _raise_http_error(exc)
-
-
 @router.get("/palaces/{palace_id}/aggregated-quiz-questions")
 def api_list_aggregated_palace_quiz_questions(
     palace_id: int,
@@ -156,15 +140,6 @@ def api_list_aggregated_palace_quiz_questions(
 def api_list_chapter_quiz_questions(chapter_id: int, s: Session = Depends(session_dep)):
     try:
         return {"items": list_chapter_questions(s, chapter_id)}
-    except Exception as exc:  # pragma: no cover - centralized HTTP mapping
-        _raise_http_error(exc)
-
-
-@router.post("/chapters/{chapter_id}/quiz-questions/dedupe")
-def api_dedupe_chapter_quiz_questions(chapter_id: int, s: Session = Depends(session_dep)):
-    try:
-        deduped_count = dedupe_chapter_questions(s, chapter_id)
-        return {"ok": True, "deduped_count": deduped_count}
     except Exception as exc:  # pragma: no cover - centralized HTTP mapping
         _raise_http_error(exc)
 
@@ -395,30 +370,6 @@ def api_palace_quiz_trash(
     return list_trash_questions(s, limit=limit, offset=offset)
 
 
-@router.get("/palace-quiz-questions/review-queue")
-def api_quiz_review_queue(
-    palace_id: int | None = None,
-    limit: int = 100,
-    s: Session = Depends(session_dep),
-):
-    del palace_id, limit, s
-    return {"items": []}
-
-
-@router.post("/palace-quiz-questions/{question_id}/quality-review")
-def api_review_quiz_question_quality(question_id: int, s: Session = Depends(session_dep)):
-    try:
-        return review_and_store_question_quality(s, question_id)
-    except ValueError as exc:
-        raise HTTPException(status_code=404, detail=str(exc)) from exc
-
-
-@router.post("/palace-quiz-questions/{question_id}/lifecycle")
-def api_transition_quiz_question(question_id: int, data: dict, s: Session = Depends(session_dep)):
-    del question_id, data, s
-    raise HTTPException(status_code=410, detail="题目不再区分发布状态。")
-
-
 @router.post("/palace-quiz-attempt-events")
 def api_record_quiz_attempt_event(data: dict, s: Session = Depends(session_dep)):
     item = record_attempt_event(s, data)
@@ -433,15 +384,6 @@ def api_record_quiz_attempt_event(data: dict, s: Session = Depends(session_dep))
                 )
                 response["question"] = serialized[0]
     return response
-
-
-@router.get("/palace-quiz-mastery")
-def api_quiz_mastery_profile(
-    palace_id: int | None = None,
-    limit: int = 100,
-    s: Session = Depends(session_dep),
-):
-    return {"items": build_mastery_profile(s, palace_id=palace_id, limit=limit)}
 
 
 @router.post("/palace-quiz-questions/{question_id}/mark")
@@ -538,54 +480,6 @@ def api_search_quiz_mindmap_nodes(
         _raise_http_error(exc)
 
 
-@router.post("/palaces/{palace_id}/quiz-node-bindings/auto-bind-text")
-def api_auto_bind_palace_quiz_node_bindings(
-    palace_id: int,
-    data: dict | None = None,
-    s: Session = Depends(session_dep),
-):
-    """Deterministic text-overlap binder for bulk fill (used by data backfill)."""
-    payload = data or {}
-    try:
-        return auto_bind_palace_questions_by_text(
-            s,
-            palace_id=palace_id,
-            fill_unbound_only=bool(payload.get("fill_unbound_only", True)),
-            max_nodes_per_question=int(payload.get("max_nodes_per_question") or 3),
-        )
-    except Exception as exc:  # pragma: no cover - centralized HTTP mapping
-        _raise_http_error(exc)
-
-
-@router.post("/palaces/{palace_id}/quiz-node-bindings/apply")
-def api_apply_palace_quiz_node_bindings(
-    palace_id: int,
-    data: dict | None = None,
-    s: Session = Depends(session_dep),
-):
-    payload = data or {}
-    merge_mode = str(payload.get("merge_mode") or "replace_all").strip()
-    if merge_mode not in {"replace_all", "fill_unbound"}:
-        raise HTTPException(status_code=400, detail="merge_mode 仅支持 replace_all 或 fill_unbound。")
-    bindings = payload.get("bindings")
-    if not isinstance(bindings, list):
-        raise HTTPException(status_code=400, detail="bindings 必须是列表。")
-    accepted = payload.get("accepted_edges")
-    if accepted is not None and not isinstance(accepted, list):
-        raise HTTPException(status_code=400, detail="accepted_edges 必须是列表。")
-    try:
-        return apply_quiz_node_binding_preview(
-            s,
-            palace_id=palace_id,
-            merge_mode=merge_mode,  # type: ignore[arg-type]
-            bindings=bindings,
-            operation_id=str(payload.get("operation_id") or "") or None,
-            accepted_edges=accepted if isinstance(accepted, list) else None,
-        )
-    except Exception as exc:  # pragma: no cover - centralized HTTP mapping
-        _raise_http_error(exc)
-
-
 @router.post("/palaces/{palace_id}/quiz-node-bindings/mutate")
 def api_mutate_palace_quiz_node_bindings(
     palace_id: int,
@@ -619,30 +513,6 @@ def api_generate_remediation(data: dict = Body(...), s: Session = Depends(sessio
 
     try:
         text = generate_remediation(
-            SettingsAiRuntimeProvider(s), prompt=str(data.get("prompt") or ""),
-            reasoning_effort=data.get("reasoning_effort"),
-            route=(data.get("ai_options") or {}).get("route") if isinstance(data.get("ai_options"), dict) else None,
-            release_db=_release_db,
-        )
-        return {"text": text}
-    except ValueError as exc:
-        raise HTTPException(status_code=400, detail=str(exc)) from exc
-    except GeminiUpstreamError as exc:
-        raise HTTPException(status_code=502, detail=str(exc)) from exc
-    except OpenAICompatibleError as exc:
-        # Never surface provider response bodies or credentials to the browser.
-        raise HTTPException(status_code=502, detail="AI 生成失败，请检查模型配置后重试。") from exc
-
-
-@router.post("/quiz-remediation/blueprint")
-def api_remediation_blueprint(data: dict = Body(...), s: Session = Depends(session_dep)):
-    """出题前的命题蓝图：考哪几个点、怎么问、干扰项从哪来。"""
-    def _release_db() -> None:
-        s.rollback()
-        s.close()
-
-    try:
-        text = generate_blueprint(
             SettingsAiRuntimeProvider(s), prompt=str(data.get("prompt") or ""),
             reasoning_effort=data.get("reasoning_effort"),
             route=(data.get("ai_options") or {}).get("route") if isinstance(data.get("ai_options"), dict) else None,

@@ -288,44 +288,6 @@ def test_legacy_cohort_row_is_retired_and_marks_keep_their_schedules(db_session)
     assert (b1.active, b1.stage_index, b1.due_date) == (True, 5, late)
 
 
-def test_list_due_units_reconciles_content_hash_lag_without_leave(db_session):
-    """Mid-edit kill: reconcile lagging hashes without changing earned progress."""
-    from memory_anki.modules.memory.api import list_due_units
-
-    unit = _seed(db_session, stage_index=3)
-    palace = db_session.get(Palace, unit.palace_id)
-    assert palace is not None
-
-    # Make unit due today, then mutate editor_doc without reconcile (kill mid-edit).
-    unit.due_date = local_day()
-    unit.stage_index = 3
-    hash_before = unit.content_hash
-    stage_before = unit.stage_index
-    db_session.commit()
-
-    palace.editor_doc = _doc(text="节点 A 杀进程未 reconcile")
-    db_session.commit()
-
-    # Stored hash still lagging.
-    unit = db_session.get(ReviewUnitState, unit.id)
-    assert unit is not None
-    assert unit.content_hash == hash_before
-
-    items = list_due_units(db_session)
-    db_session.commit()
-
-    unit = db_session.get(ReviewUnitState, unit.id)
-    assert unit is not None
-    assert unit.content_hash != hash_before
-    assert unit.stage_index == stage_before
-    assert unit.due_date == local_day()
-
-    matched = [item for item in items if item["id"] == unit.id]
-    assert len(matched) == 1
-    assert matched[0]["stage_index"] == stage_before
-    assert matched[0]["due"] is True
-
-
 def test_get_palace_unit_projection_reconciles_hash_lag_for_freestyle(db_session):
     """Write-side projection reconciles content without bringing future work due."""
     from memory_anki.modules.memory.api import get_palace_unit_projection

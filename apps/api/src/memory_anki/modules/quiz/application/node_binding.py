@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import uuid
 from typing import Any, Literal
 
 from sqlalchemy.orm import Session
@@ -442,152 +441,6 @@ def list_question_node_bindings(session: Session, question_id: int) -> list[dict
     return items
 
 
-def _existing_binding_edges(session: Session, palace_id: int) -> list[tuple[int, str]]:
-    rows = (
-        session.query(
-            PalaceQuizQuestionNodeBinding.question_id,
-            PalaceQuizQuestionNodeBinding.node_uid,
-        )
-        .join(
-            PalaceQuizQuestion,
-            PalaceQuizQuestion.id == PalaceQuizQuestionNodeBinding.question_id,
-        )
-        .filter(
-            PalaceQuizQuestionNodeBinding.palace_id == palace_id,
-            PalaceQuizQuestion.deleted_at.is_(None),
-        )
-        .all()
-    )
-    return [(int(question_id), str(node_uid)) for question_id, node_uid in rows]
-
-
-def apply_quiz_node_binding_preview(
-    session: Session,
-    *,
-    palace_id: int,
-    merge_mode: MergeMode,
-    bindings: list[dict[str, Any]],
-    operation_id: str | None = None,
-    accepted_edges: list[dict[str, Any]] | None = None,
-) -> dict[str, Any]:
-    """Persist preview edges. When accepted_edges is provided, only those are written."""
-    palace = get_palace_or_raise(session, palace_id)
-    run_id = (operation_id or str(uuid.uuid4())).strip() or str(uuid.uuid4())
-    source_rows = accepted_edges if accepted_edges is not None else bindings
-
-    # A question belongs to exactly one palace (the one named by its source
-    # chapter). Only questions owned by this palace may be written onto this
-    # palace's mindmap; there is no cross-palace edge shape.
-    question_ids = {
-        int(item["question_id"])
-        for item in source_rows
-        if isinstance(item, dict) and item.get("question_id") is not None
-    }
-    if question_ids:
-        active_ids = {
-            int(row.id)
-            for row in session.query(PalaceQuizQuestion.id)
-            .filter(
-                PalaceQuizQuestion.palace_id == palace_id,
-                PalaceQuizQuestion.deleted_at.is_(None),
-                PalaceQuizQuestion.id.in_(question_ids),
-            )
-            .all()
-        }
-    else:
-        active_ids = set()
-
-    descendants, _labels = collect_node_descendants(getattr(palace, "editor_doc", None))
-    known_uids = set(descendants.keys())
-
-    if merge_mode == "replace_all":
-        session.query(PalaceQuizQuestionNodeBinding).filter(
-            PalaceQuizQuestionNodeBinding.palace_id == palace_id,
-            PalaceQuizQuestionNodeBinding.source == "ai",
-        ).delete(synchronize_session=False)
-
-    edges_to_write: list[dict[str, Any]] = []
-    for item in source_rows:
-        if not isinstance(item, dict):
-            continue
-        try:
-            question_id = int(item["question_id"])
-            node_uid = str(item.get("node_uid") or "").strip()
-        except (TypeError, ValueError, KeyError):
-            continue
-        if question_id not in active_ids or not node_uid:
-            continue
-        if known_uids and node_uid not in known_uids:
-            continue
-        if item.get("source") == "existing" and merge_mode == "fill_unbound":
-            continue
-        edges_to_write.append(
-            {
-                "question_id": question_id,
-                "node_uid": node_uid,
-                "reason": str(item.get("reason") or "")[:500],
-                "confidence": item.get("confidence"),
-                "source": "ai" if item.get("source") != "manual" else "manual",
-            }
-        )
-
-    if merge_mode == "fill_unbound":
-        existing = {
-            (int(q), str(n))
-            for q, n in _existing_binding_edges(session, palace_id)
-        }
-        edges_to_write = [
-            edge
-            for edge in edges_to_write
-            if (int(edge["question_id"]), str(edge["node_uid"])) not in existing
-        ]
-
-    now = utc_now_naive()
-    created = 0
-    for edge in edges_to_write:
-        exists = (
-            session.query(PalaceQuizQuestionNodeBinding)
-            .filter(
-                PalaceQuizQuestionNodeBinding.palace_id == palace_id,
-                PalaceQuizQuestionNodeBinding.question_id == edge["question_id"],
-                PalaceQuizQuestionNodeBinding.node_uid == edge["node_uid"],
-            )
-            .first()
-        )
-        if exists:
-            exists.reason = edge["reason"]
-            exists.confidence = edge["confidence"]
-            exists.source = edge["source"]
-            exists.run_id = run_id
-            exists.updated_at = now
-            continue
-        session.add(
-            PalaceQuizQuestionNodeBinding(
-                palace_id=palace_id,
-                question_id=edge["question_id"],
-                node_uid=edge["node_uid"],
-                reason=edge["reason"],
-                confidence=edge["confidence"],
-                source=edge["source"],
-                run_id=run_id,
-                created_at=now,
-                updated_at=now,
-            )
-        )
-        created += 1
-
-    session.commit()
-    items = list_palace_node_bindings(session, palace_id)
-    return {
-        "palace_id": palace_id,
-        "operation_id": run_id,
-        "merge_mode": merge_mode,
-        "created_count": created,
-        "items": items,
-        "item_count": len(items),
-    }
-
-
 def mutate_quiz_node_bindings(
     session: Session,
     *,
@@ -729,18 +582,13 @@ def mutate_quiz_node_bindings(
     }
 
 
-from .node_binding_ops import (  # noqa: E402
-    auto_bind_palace_questions_by_text,
-    search_mindmap_nodes,
-)
+from .node_binding_ops import search_mindmap_nodes  # noqa: E402
 
 __all__ = [
     "DEFAULT_ROOT_BINDING_REASON",
     "DEFAULT_ROOT_BINDING_SOURCE",
     "REMOVED_NODE_ANCESTOR_REASON",
     "REMOVED_NODE_ROOT_REASON",
-    "apply_quiz_node_binding_preview",
-    "auto_bind_palace_questions_by_text",
     "compact_mindmap_with_uids",
     "ensure_create_question_node_bindings",
     "extract_payload_node_uids",
