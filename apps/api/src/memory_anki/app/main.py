@@ -87,7 +87,7 @@ class SinglePageAppStaticFiles(StaticFiles):
         if scope.get("method") not in {"GET", "HEAD"}:
             raise StarletteHTTPException(status_code=404)
         requested_path = "/" + path.replace("\\", "/").lstrip("/")
-        if requested_path.startswith("/assets/"):
+        if requested_path.startswith("/assets/") or requested_path.startswith("/api/"):
             raise StarletteHTTPException(status_code=404)
         if Path(path).suffix:
             raise StarletteHTTPException(status_code=404)

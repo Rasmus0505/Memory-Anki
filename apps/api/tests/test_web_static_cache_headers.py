@@ -132,5 +132,7 @@ def test_single_page_static_files_rejects_stale_release_assets():
 
         assert script_response.status_code == 404
         assert style_response.status_code == 404
+        assert client.get("/api/v1/dashboard").status_code == 404
+        assert client.get("/api/v1/freestyle/rounds/active").status_code == 404
     finally:
         temp_dir.cleanup()

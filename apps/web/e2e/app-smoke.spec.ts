@@ -1,7 +1,7 @@
 import { expect, test } from './fixtures'
 
 test('loads the app shell and primary navigation', async ({ page }) => {
-  await page.goto('/freestyle/quiz')
+  await page.goto('/palaces')
 
   const mobile = (page.viewportSize()?.width ?? 1280) < 768
   await expect(page.getByRole('link', { name: '刷题流', exact: true }).first()).toHaveAttribute(
@@ -51,7 +51,11 @@ test('redirects the retired /freestyle-2 bookmark to card flow', async ({ page }
 
 test('command palette opens card flow even when APIs are offline', async ({ page }) => {
   await page.goto('/palaces')
-  await page.locator('body').click()
+  await expect(page.getByRole('link', { name: '知识', exact: true }).first()).toBeVisible()
+  await page.evaluate(() => {
+    const active = document.activeElement
+    if (active instanceof HTMLElement) active.blur()
+  })
   await page.keyboard.press('Control+k')
   const palette = page.getByRole('dialog', { name: '命令面板' })
   await expect(palette).toBeVisible()
