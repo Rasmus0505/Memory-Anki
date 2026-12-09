@@ -7,14 +7,12 @@ re-exports every symbol below for backwards compatibility.
 """
 
 from . import (  # noqa: F401
-    batch_generation,
     english,
     english_reading,
     knowledge,
     misc,
     palaces,
     quiz_ai_chat,
-    quiz_generation,
     quiz_practice,
     study,
     unit_reviews,

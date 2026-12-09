@@ -195,7 +195,6 @@ BASELINE_PERSONAL_PATH_TOOLS = {
     "tools/archive/1000-quiz/render_1000_question_pages.py",
     "tools/archive/1000-quiz/repair_1000_quiz_bank_local.py",
     "tools/archive/1000-quiz/run_1000_quiz_rerun_plan.py",
-    "tools/import_manual_quiz_texts.py",
 }
 BASELINE_OVERSIZED_FILES = {
     # Registered follow-up refactors in docs/architecture/README.md.
