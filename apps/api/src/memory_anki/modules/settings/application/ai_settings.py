@@ -530,8 +530,9 @@ def test_ai_connection(session: Session, payload: dict[str, Any] | None = None) 
             runtime = resolve_ai_runtime(session)
             settings = read_ai_settings(session)
             pid, _, kid = runtime.relay_id.partition(":")
-            provider, key = _find_provider_key(settings, pid, kid)
-            assert provider is not None and key is not None
+            found_provider, found_key = _find_provider_key(settings, pid, kid)
+            assert found_provider is not None and found_key is not None
+            provider, key = found_provider, found_key
             model = runtime.model
         label = _display_name(provider, key)
         prompt = "请只回复两个字：你好"

@@ -33,7 +33,8 @@ def _naive(value: datetime | None) -> datetime | None:
 
 def _db_time(value: datetime | None) -> str | None:
     """与 SQLAlchemy DateTime 列相同的文本格式（原生 SQL 写旧表用）。"""
-    return _naive(value).strftime("%Y-%m-%d %H:%M:%S.%f") if value else None
+    naive = _naive(value)
+    return naive.strftime("%Y-%m-%d %H:%M:%S.%f") if naive is not None else None
 
 
 def exam_horizon(session: Session, now: datetime):

@@ -356,9 +356,8 @@ def _prepare_sprint(session: Session, row: StudyRound, now: datetime) -> None:
     """
     if row.workspace != "primary":
         return
-    from .sprint_plan_service import ensure_daily_sprint_rebalance
-
     from . import sprint_units
+    from .sprint_plan_service import ensure_daily_sprint_rebalance
 
     sprint_units.split_whole_palace_units_once(session)
     today = DEFAULT_CALENDAR.study_day_of(now).isoformat()

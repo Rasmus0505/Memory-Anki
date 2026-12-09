@@ -298,6 +298,7 @@ def read_card_question_badges(session: Session, *, round_id: str, now: datetime)
     「本轮尚未复习」只给还在队列里没评完的知识点的题。新核心的评分已镜像进旧评分记录，
     所以直接复用旧版的判定逻辑。"""
     from memory_anki.modules.memory.public.queries import list_round_unit_ratings
+
     from .card_question_badges import classify_round_question_badges
 
     row = session.get(StudyRound, round_id)

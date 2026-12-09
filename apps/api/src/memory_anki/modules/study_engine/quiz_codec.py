@@ -82,9 +82,9 @@ def decode_progress(raw: dict[str, Any]) -> QuizProgress:
         excluded_ids=raw.get("excluded_ids") or [],
         skipped_palace_ids=raw.get("skipped_palace_ids") or [],
         parked=Parked(
-            question_ids=tuple(parked.get("question_ids") or ()),
-            completed_ids=tuple(parked.get("completed_ids") or ()),
-            states=_states(parked.get("states")),
+            question_ids=tuple((parked or {}).get("question_ids") or ()),
+            completed_ids=tuple((parked or {}).get("completed_ids") or ()),
+            states=_states((parked or {}).get("states")),
         ),
     )
 

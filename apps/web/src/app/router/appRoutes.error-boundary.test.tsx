@@ -3,13 +3,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { MemoryRouter, useLocation } from 'react-router-dom'
 import { AppRoutes } from './appRoutes'
 
-vi.mock('@/pages/insights/InsightsPage', () => ({
+vi.mock('@/pages/library/PalaceLibraryPage', () => ({
   default: (): never => {
-    throw new Error('dashboard boom')
+    throw new Error('palaces boom')
   },
 }))
 vi.mock('@/modules/content/ui/palace-catalog/PalaceListPage', () => ({ default: () => <div /> }))
-vi.mock('@/modules/content/ui/palace-catalog/PalaceShelfPage', () => ({ default: () => <div /> }))
+
 function AppRoutesHarness() {
   const location = useLocation()
   return (
@@ -31,13 +31,13 @@ describe('AppRoutes route error boundary', () => {
 
   it('contains route render failures inside the route content area', async () => {
     render(
-      <MemoryRouter initialEntries={['/dashboard']}>
+      <MemoryRouter initialEntries={['/palaces']}>
         <AppRoutesHarness />
       </MemoryRouter>,
     )
 
     expect(screen.getByText('shell chrome')).toBeTruthy()
     expect(await screen.findByText('这个页面出了点问题')).toBeTruthy()
-    expect(screen.getByText('错误信息：dashboard boom')).toBeTruthy()
+    expect(screen.getByText('错误信息：palaces boom')).toBeTruthy()
   })
 })

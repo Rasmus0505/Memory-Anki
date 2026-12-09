@@ -22,7 +22,7 @@ const SAMPLE_PATHS = [
   '/',
   '/dashboard',
   '/progress',
-  '/progress/unknown',
+  '/exam',
   '/freestyle?palaceId=9',
   '/profile',
   '/profile/backups',
@@ -36,16 +36,10 @@ describe('navSections ↔ navigationSection sync', () => {
     }
   })
 
-  it('groups progress, today plan, and exam routes in one section', () => {
-    expect(navSections.find((section) => section.to === '/dashboard')).toMatchObject({
-      key: 'progress', label: '进度', rememberLastVisited: true,
-    })
-    for (const pathname of ['/dashboard', '/progress', '/exam']) {
-      expect(navSections.filter((section) => section.matches(pathname)).map((section) => section.key))
-        .toEqual(['progress'])
-      expect(resolveNavigationSection(pathname)).toBe('progress')
+  it('treats retired progress/dashboard/exam routes as outside primary sections', () => {
+    for (const pathname of ['/dashboard', '/progress', '/exam', '/growth']) {
+      expect(resolveNavigationSection(pathname)).toBeNull()
     }
-    expect(resolveNavigationSection('/growth')).toBeNull()
   })
 
   it('places the quiz page as the first section and keeps it independent', () => {

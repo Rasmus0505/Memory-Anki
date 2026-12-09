@@ -15,7 +15,6 @@ import {
   matchAttackPackPreset,
   pickPresetModules,
   useAttackPackConfig,
-  type AttackPackConfig,
   type AttackPackDifficulty,
   type AttackPackExplanationDepth,
   type AttackPackMaterialScope,

@@ -33,6 +33,8 @@ export interface StagePracticeProps {
   context: string
   /** 「AI 问」带上的宫殿 */
   aiPalace: { id: number; title: string }
+  /** 若当前是题库里的真实题目，传入 bankQuestionId 以便「追加到解析」写回题库 */
+  aiBankQuestionId?: number | null
   /** AI 生成的解析写回题目（补漏题存在补漏自己的 doc 里，由调用方决定怎么存） */
   onAiQuestionUpdated?: (question: PalaceQuizQuestion) => void
   comboScopeKey: string
@@ -103,7 +105,13 @@ export function StagePractice(props: StagePracticeProps) {
     return st.correct === false ? 'bad' as const : 'ok' as const
   }
   const markedOf = (index: number) => Boolean(props.questionAt(index)?.marked)
-  const aiTarget = { question, state, palaceId: props.aiPalace.id, palaceTitle: props.aiPalace.title, bankQuestionId: null }
+  const aiTarget = {
+    question,
+    state,
+    palaceId: props.aiPalace.id,
+    palaceTitle: props.aiPalace.title,
+    bankQuestionId: props.aiBankQuestionId ?? null,
+  }
   const hasNext = cursor < count - 1
   const finishAction = resolveQuizFinishAction({
     count,

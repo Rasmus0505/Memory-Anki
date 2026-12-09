@@ -21,12 +21,27 @@ import { StagePractice } from './StagePractice'
 
 const PHONE_QUERY = '(max-width: 1023px)'
 function subscribePhone(listener: () => void) {
+  if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return () => {}
   const media = window.matchMedia(PHONE_QUERY)
   media.addEventListener('change', listener)
   return () => media.removeEventListener('change', listener)
 }
 function useIsPhoneLayout() {
-  return useSyncExternalStore(subscribePhone, () => window.matchMedia(PHONE_QUERY).matches, () => false)
+  return useSyncExternalStore(
+    subscribePhone,
+    () =>
+      typeof window !== 'undefined' && typeof window.matchMedia === 'function'
+        ? window.matchMedia(PHONE_QUERY).matches
+        : false,
+    () => false,
+  )
+}
+
+function isEditableElement(target: EventTarget | null): boolean {
+  if (!(target instanceof HTMLElement)) return false
+  if (target.isContentEditable) return true
+  const tag = target.tagName
+  return tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT'
 }
 
 export interface ScopedQuestionSetProps {
@@ -64,13 +79,17 @@ export function ScopedQuestionQuizDialog({
   const [loading, setLoading] = useState(false)
   const [questions, setQuestions] = useState<PalaceQuizQuestion[]>([])
   const [states, setStates] = useState<Record<number, QuizRuntimeState>>({})
+  const statesRef = useRef<Record<number, QuizRuntimeState>>({})
+  statesRef.current = states
   const [cursor, setCursor] = useState(0)
   const [direction, setDirection] = useState<1 | -1 | 0>(0)
   const [editing, setEditing] = useState(false)
   const recordedAttemptsRef = useRef<Set<number>>(new Set())
 
   const idsKey = questionSet.questionIds.join(',')
-  const { palaceId, initialQuestionId, initialQuestionStates } = questionSet
+  const { palaceId, initialQuestionId } = questionSet
+  const initialStatesRef = useRef(questionSet.initialQuestionStates)
+  initialStatesRef.current = questionSet.initialQuestionStates
 
   useEffect(() => {
     if (!open) {
@@ -102,7 +121,9 @@ export function ScopedQuestionQuizDialog({
         const byId = new Map(loaded.map((q) => [q.id, q]))
         const ordered = targetIds.map((id) => byId.get(id)).filter((q): q is PalaceQuizQuestion => Boolean(q))
         setQuestions(ordered)
-        setStates(initialQuestionStates ? { ...initialQuestionStates } : {})
+        const seeded = initialStatesRef.current ? { ...initialStatesRef.current } : {}
+        statesRef.current = seeded
+        setStates(seeded)
         const startIdx = initialQuestionId != null ? ordered.findIndex((q) => q.id === initialQuestionId) : 0
         setCursor(startIdx >= 0 ? startIdx : 0)
         setDirection(0)
@@ -119,7 +140,7 @@ export function ScopedQuestionQuizDialog({
     return () => {
       cancelled = true
     }
-  }, [open, idsKey, palaceId, initialQuestionId, initialQuestionStates])
+  }, [open, idsKey, palaceId, initialQuestionId])
 
   const clampedCursor = Math.min(Math.max(cursor, 0), Math.max(questions.length - 1, 0))
   const currentQuestion = questions[clampedCursor]
@@ -142,23 +163,23 @@ export function ScopedQuestionQuizDialog({
     (updater: (state: QuizRuntimeState) => QuizRuntimeState) => {
       if (!currentQuestion) return
       const qid = currentQuestion.id
-      setStates((prev) => {
-        const before = prev[qid] ?? {}
-        const after = updater(before)
-        questionSet.onQuestionStateChange?.(qid, after)
-        if (!before.resolved && after.resolved && !recordedAttemptsRef.current.has(qid)) {
-          recordedAttemptsRef.current.add(qid)
-          const isCorrect = after.correct !== false
-          questionSet.onQuestionCompleted?.(qid, isCorrect)
-          if (currentQuestion.question_type === 'multiple_choice' && (after.selectedOptionIds?.length || after.selectedOptionId)) {
-            const picked = after.selectedOptionIds?.length ? after.selectedOptionIds : after.selectedOptionId!
-            void recordPalaceQuizChoiceAttemptApi(qid, picked).catch(() => undefined)
-          } else {
-            void recordPalaceQuizObjectiveAttemptApi(qid, { isCorrect, scene: 'palace_quiz' }).catch(() => undefined)
-          }
+      const before = statesRef.current[qid] ?? {}
+      const after = updater(before)
+      const nextStates = { ...statesRef.current, [qid]: after }
+      statesRef.current = nextStates
+      setStates(nextStates)
+      questionSet.onQuestionStateChange?.(qid, after)
+      if (!before.resolved && after.resolved && !recordedAttemptsRef.current.has(qid)) {
+        recordedAttemptsRef.current.add(qid)
+        const isCorrect = after.correct !== false
+        questionSet.onQuestionCompleted?.(qid, isCorrect)
+        if (currentQuestion.question_type === 'multiple_choice' && (after.selectedOptionIds?.length || after.selectedOptionId)) {
+          const picked = after.selectedOptionIds?.length ? after.selectedOptionIds : after.selectedOptionId!
+          void recordPalaceQuizChoiceAttemptApi(qid, picked, {}).catch(() => undefined)
+        } else {
+          void recordPalaceQuizObjectiveAttemptApi(qid, { isCorrect, scene: 'palace_quiz' }).catch(() => undefined)
         }
-        return { ...prev, [qid]: after }
-      })
+      }
     },
     [currentQuestion, questionSet],
   )
@@ -167,13 +188,35 @@ export function ScopedQuestionQuizDialog({
     if (!currentQuestion) return
     const qid = currentQuestion.id
     recordedAttemptsRef.current.delete(qid)
-    setStates((prev) => {
-      const next = { ...prev }
-      delete next[qid]
-      return next
-    })
+    const next = { ...statesRef.current }
+    delete next[qid]
+    statesRef.current = next
+    setStates(next)
     questionSet.onQuestionStateChange?.(qid, {})
   }, [currentQuestion, questionSet])
+
+  useEffect(() => {
+    if (!open || editing || !currentQuestion) return
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (isEditableElement(event.target)) return
+      if ((event.ctrlKey || event.metaKey) && !event.altKey && !event.shiftKey && event.key.toLowerCase() === 'z') {
+        event.preventDefault()
+        handleReset()
+        return
+      }
+      if (!event.ctrlKey && !event.metaKey && !event.altKey) {
+        if (event.key === 'ArrowLeft' && clampedCursor > 0) {
+          event.preventDefault()
+          goTo(clampedCursor - 1)
+        } else if (event.key === 'ArrowRight' && clampedCursor < questions.length - 1) {
+          event.preventDefault()
+          goTo(clampedCursor + 1)
+        }
+      }
+    }
+    window.addEventListener('keydown', handleKeyDown)
+    return () => window.removeEventListener('keydown', handleKeyDown)
+  }, [open, editing, currentQuestion, clampedCursor, questions.length, goTo, handleReset])
 
   const handleToggleMark = useCallback(() => {
     if (!currentQuestion) return
@@ -247,6 +290,7 @@ export function ScopedQuestionQuizDialog({
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent
+        data-testid="scoped-question-quiz-dialog"
         aria-describedby={undefined}
         className="qf-ink-scope flex h-[92dvh] max-h-[92dvh] w-[96vw] max-w-4xl flex-col overflow-hidden border-qf-border bg-qf-bg p-3 text-qf-ink sm:h-[88dvh] sm:p-4"
       >
@@ -286,6 +330,7 @@ export function ScopedQuestionQuizDialog({
             progressText={`${clampedCursor + 1} / ${questions.length}`}
             context={contextLabel}
             aiPalace={aiPalace}
+            aiBankQuestionId={currentQuestion.id > 0 ? currentQuestion.id : null}
             onAiQuestionUpdated={(updated) =>
               setQuestions((list) => list.map((q) => (q.id === updated.id ? updated : q)))
             }

@@ -46,9 +46,9 @@ def _clean_count_limit(raw: object) -> dict[str, int | None] | None:
     total_raw = raw.get("total")
     per_source: int | None = None
     total: int | None = None
-    if isinstance(per_source_raw, (int, float)) and not isinstance(per_source_raw, bool) and per_source_raw >= 1:
+    if isinstance(per_source_raw, int | float) and not isinstance(per_source_raw, bool) and per_source_raw >= 1:
         per_source = max(1, min(5, int(round(per_source_raw))))
-    if isinstance(total_raw, (int, float)) and not isinstance(total_raw, bool) and total_raw >= 1:
+    if isinstance(total_raw, int | float) and not isinstance(total_raw, bool) and total_raw >= 1:
         total = max(1, min(30, int(round(total_raw))))
     if per_source is None and total is None:
         return None

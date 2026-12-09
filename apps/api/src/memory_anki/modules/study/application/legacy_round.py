@@ -20,8 +20,10 @@ class LegacyRoundParts:
 
 
 def settings_from_legacy_config(config: dict[str, Any]) -> PoolSettings:
-    streams = config.get("streams") if isinstance(config.get("streams"), dict) else {}
-    quiz_stream = streams.get("quiz") if isinstance(streams.get("quiz"), dict) else {}
+    raw_streams = config.get("streams")
+    streams: dict[str, Any] = raw_streams if isinstance(raw_streams, dict) else {}
+    raw_quiz_stream = streams.get("quiz")
+    quiz_stream: dict[str, Any] = raw_quiz_stream if isinstance(raw_quiz_stream, dict) else {}
     return PoolSettings(
         range_mode=str(config.get("overlay_question_range") or ""),
         include_ai=bool(config.get("overlay_include_ai_questions", False)),

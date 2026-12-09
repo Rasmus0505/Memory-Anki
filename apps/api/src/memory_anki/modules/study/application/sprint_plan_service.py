@@ -23,6 +23,7 @@ from memory_anki.infrastructure.db._tables.palaces import (
 )
 from memory_anki.infrastructure.db._tables.study import QuestionAttempt
 from memory_anki.infrastructure.db._tables.unit_reviews import ReviewUnitState
+
 from .sprint_plan_domain import (
     DEFAULT_SPRINT_TARGET_DATE,
     SprintPalaceItem,

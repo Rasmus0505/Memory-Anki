@@ -164,8 +164,8 @@ def apply(state: QuizRound, event: RoundEvent) -> QuizRound:
         next_state = replace(state, progress=replace(progress, skipped_palace_ids=tuple(skipped)))
     elif event.kind == "palaces_unskipped":
         drop = set(event.palace_ids)
-        skipped = tuple(p for p in progress.skipped_palace_ids if p not in drop)
-        next_state = replace(state, progress=replace(progress, skipped_palace_ids=skipped))
+        remaining = tuple(p for p in progress.skipped_palace_ids if p not in drop)
+        next_state = replace(state, progress=replace(progress, skipped_palace_ids=remaining))
     elif event.kind == "seeded" and event.progress is not None:
         next_state = replace(state, progress=event.progress, excluded_positions={})
     elif event.kind == "cleared":

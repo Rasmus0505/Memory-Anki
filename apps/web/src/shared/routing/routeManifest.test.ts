@@ -17,9 +17,15 @@ const appRoutesSource = readFileSync(
 )
 
 /** JSX 路由表中的重定向占位路由，不要求在 manifest 登记。 */
-const REDIRECT_ONLY_JSX_PATHS = new Set(['/palaces/quiz', '/today', '/growth'])
-/** dev-only 路由不参与对账。 */
-const DEV_ONLY_JSX_PATHS = new Set(['/dev/tokens'])
+const REDIRECT_ONLY_JSX_PATHS = new Set([
+  '/palaces/quiz',
+  '/today',
+  '/growth',
+  '/dashboard',
+  '/progress',
+  '/progress/*',
+  '/exam',
+])
 
 function jsxRoutePaths(): string[] {
   return Array.from(appRoutesSource.matchAll(/path="([^"]+)"/g), (match) => match[1]).filter(
@@ -34,7 +40,7 @@ function toSamplePath(jsxPath: string): string {
 describe('routeManifest ⇄ appRoutes JSX 对账', () => {
   it('JSX 路由表的每条路径都能在 manifest 中命中（回退时原样保留）', () => {
     for (const jsxPath of jsxRoutePaths()) {
-      if (REDIRECT_ONLY_JSX_PATHS.has(jsxPath) || DEV_ONLY_JSX_PATHS.has(jsxPath)) continue
+      if (REDIRECT_ONLY_JSX_PATHS.has(jsxPath)) continue
       const sample = toSamplePath(jsxPath)
       expect(resolveRouteFallbackTarget(sample), `JSX 路由 ${jsxPath} 未在 manifest 登记`).toBe(
         sample,
@@ -56,12 +62,9 @@ describe('routeManifest ⇄ appRoutes JSX 对账', () => {
   })
 })
 
-describe('routeManifest 行为快照（与统一前的四处实现对拍）', () => {
+describe('routeManifest 行为快照', () => {
   it.each([
-    ['/', 'progress', 'dashboard', 'route:/'],
-    ['/dashboard', 'progress', 'dashboard', 'dashboard'],
-    ['/progress', 'progress', 'progress', 'progress'],
-    ['/exam', 'progress', 'dashboard', 'exam:war-room'],
+    ['/', 'freestyle-quiz', 'freestyle', 'route:/'],
     ['/freestyle', 'freestyle', 'freestyle', 'freestyle'],
     ['/freestyle/quiz', 'freestyle-quiz', 'freestyle', 'freestyle:quiz'],
     ['/freestyle-2', 'freestyle', 'freestyle', 'freestyle'],
@@ -88,41 +91,16 @@ describe('routeManifest 行为快照（与统一前的四处实现对拍）', ()
     expect(resolveHistoryKey(pathname)).toBe(key)
   })
 
-  it('routes every progress workspace page into one section', () => {
-    expect(resolveNavSection('/dashboard')).toBe('progress')
-    expect(resolveNavSection('/progress')).toBe('progress')
-    expect(resolveNavSection('/exam')).toBe('progress')
-    expect(resolveRouteFallbackTarget('/progress')).toBe('/progress')
-    expect(resolveRouteFallbackTarget('/progress/')).toBe('/progress')
-    expect(resolveRouteFallbackTarget('/progress/unknown')).toBe('/progress')
-    expect(resolveRouteFallbackTarget('/progress-other')).toBe('/freestyle')
-  })
-
   it('registered:false 的动态条目不参与回退保留', () => {
     const unregistered = DYNAMIC_ROUTES.filter((entry) => entry.registered === false)
     expect(unregistered.length).toBeGreaterThan(0)
     expect(resolveRouteFallbackTarget('/profile/unknown')).toBe('/profile')
   })
 
-  it('does not register the retired standalone review pages', () => {
-    expect(resolveRouteFallbackTarget('/review')).toBe('/freestyle')
-    expect(resolveRouteFallbackTarget('/review/session/9')).toBe('/freestyle')
-    expect(resolveRouteFallbackTarget('/review/completed/4')).toBe('/freestyle')
-    expect(resolveNavSection('/review')).toBeNull()
-  })
-
-  it('does not register the retired /growth page in the manifest', () => {
-    expect(resolveRouteFallbackTarget('/growth')).toBe('/freestyle')
-    expect(resolveRouteFallbackTarget('/growth/starmap')).toBe('/freestyle')
-    expect(resolveNavSection('/growth')).toBeNull()
-    expect(EXACT_ROUTES.some((entry) => entry.path === '/growth')).toBe(false)
-  })
-
-  it('does not register the retired /today workspace in the manifest', () => {
-    // JSX still redirects exact `/today` to `/dashboard` for old bookmarks.
-    // Unregistered paths (including `/today/foo`) use the default fallback.
-    expect(resolveRouteFallbackTarget('/today')).toBe('/freestyle')
-    expect(resolveRouteFallbackTarget('/today/foo')).toBe('/freestyle')
-    expect(resolveNavSection('/today')).toBeNull()
+  it('does not register retired pages in the manifest', () => {
+    for (const retired of ['/dashboard', '/progress', '/exam', '/review', '/growth', '/today']) {
+      expect(resolveNavSection(retired)).toBeNull()
+      expect(EXACT_ROUTES.some((entry) => entry.path === retired)).toBe(false)
+    }
   })
 })

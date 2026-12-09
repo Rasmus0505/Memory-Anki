@@ -1,27 +1,27 @@
 import { expect, test } from './fixtures'
 
 test('loads the app shell and primary navigation', async ({ page }) => {
-  await page.goto('/dashboard')
+  await page.goto('/freestyle/quiz')
 
   const mobile = (page.viewportSize()?.width ?? 1280) < 768
+  await expect(page.getByRole('link', { name: '刷题流', exact: true }).first()).toHaveAttribute(
+    'href',
+    '/freestyle/quiz',
+  )
   await expect(page.getByRole('link', { name: '思维导图', exact: true }).first()).toHaveAttribute(
     'href',
     '/freestyle',
   )
-  await expect(page.getByRole('link', { name: '随心 2', exact: true })).toHaveCount(0)
   await expect(page.getByRole('link', { name: '知识', exact: true }).first()).toHaveAttribute(
     'href',
     '/palaces',
   )
+  await expect(page.getByRole('link', { name: '进度', exact: true })).toHaveCount(0)
+  await expect(page.getByRole('link', { name: '随心 2', exact: true })).toHaveCount(0)
   if (mobile) {
-    // 手机底栏只有四个主入口；创建/洞察收在“更多”里。
     await expect(page.getByRole('link', { name: '英语', exact: true }).first()).toHaveAttribute(
       'href',
       '/english/listening',
-    )
-    await expect(page.getByRole('link', { name: '进度', exact: true }).first()).toHaveAttribute(
-      'href',
-      '/dashboard',
     )
     await expect(page.getByRole('button', { name: '更多', exact: true })).toBeVisible()
     return
@@ -30,27 +30,27 @@ test('loads the app shell and primary navigation', async ({ page }) => {
     'href',
     '/palaces/new',
   )
-  await expect(page.getByRole('link', { name: '进度', exact: true }).first()).toHaveAttribute(
-    'href',
-    '/dashboard',
-  )
 })
 
-test('redirects retired /today bookmarks to dashboard', async ({ page }) => {
+test('redirects retired progress and dashboard bookmarks cleanly', async ({ page }) => {
+  await page.goto('/dashboard')
+  await expect(page).toHaveURL(/\/freestyle\/quiz/)
+
   await page.goto('/today')
-  await expect(page).toHaveURL(/\/dashboard/)
+  await expect(page).toHaveURL(/\/freestyle\/quiz/)
+
+  await page.goto('/exam')
+  await expect(page).toHaveURL(/\/profile/)
 })
 
-test('redirects the retired /freestyle-2 bookmark to 随心', async ({ page }) => {
+test('redirects the retired /freestyle-2 bookmark to card flow', async ({ page }) => {
   await page.goto('/freestyle-2')
   await expect(page).toHaveURL(/\/freestyle(\?|$)/)
   await expect(page.getByRole('link', { name: '随心 2', exact: true })).toHaveCount(0)
 })
 
-test('command palette opens 随心 even when insights are offline', async ({ page }) => {
-  await page.goto('/dashboard')
-  // 未 mock 的 API 固定返回 503；今日学案显示错误态，但全局命令面板仍须可用。
-  await expect(page.getByRole('heading', { name: '今日学案加载失败', exact: true })).toBeVisible()
+test('command palette opens card flow even when APIs are offline', async ({ page }) => {
+  await page.goto('/palaces')
   await page.locator('body').click()
   await page.keyboard.press('Control+k')
   const palette = page.getByRole('dialog', { name: '命令面板' })

@@ -151,7 +151,7 @@ function isLowInformationNetworkError(message: string) {
   return LOW_INFORMATION_NETWORK_ERRORS.some((pattern) => normalized.includes(pattern))
 }
 
-function isLocalDesktopRuntime(currentUrl: string, userAgent: string) {
+function isLocalDesktopRuntime(currentUrl: string, _userAgent: string) {
   if (!currentUrl) return false
   try {
     const hostname = new URL(currentUrl).hostname

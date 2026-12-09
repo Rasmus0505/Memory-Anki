@@ -9,10 +9,6 @@ vi.mock('@/modules/content/domain/palace-entity/api', () => ({
   prefetchPalacesGroupedSummaryApi: vi.fn(),
 }))
 
-vi.mock('@/modules/dashboard/ui/dashboard/api', () => ({
-  prefetchDashboardApi: vi.fn(),
-}))
-
 vi.mock('@/modules/search/public', () => ({
   globalSearchApi: vi.fn(),
 }))
@@ -23,8 +19,6 @@ vi.mock('@/app/router/appRoutes', () => ({
   preloadFreestylePage: vi.fn(),
   preloadKnowledgePage: vi.fn(),
   preloadProfilePage: vi.fn(),
-  preloadDashboardPage: vi.fn(),
-  preloadProgressPage: vi.fn(),
   preloadPalaceListPage: vi.fn(),
   preloadPalaceShelfPage: vi.fn(),
 }))
@@ -43,7 +37,7 @@ function NavigationButton({ to }: { to: string }) {
   )
 }
 
-function renderPalette(initialPath = '/dashboard') {
+function renderPalette(initialPath = '/freestyle/quiz') {
   return render(
     <MemoryRouter initialEntries={[initialPath]}>
       <GlobalCommandPalette />
@@ -92,10 +86,11 @@ describe('GlobalCommandPalette', () => {
     expect(screen.getByText('新建宫殿')).toBeTruthy()
     expect(screen.getByText('搜索宫殿')).toBeTruthy()
 
-    for (const label of ['思维导图', '知识', '英语', '创建', '进度']) {
+    for (const label of ['刷题流', '思维导图', '知识', '英语', '创建']) {
       expect(screen.getAllByText(label).length).toBeGreaterThan(0)
     }
     expect(screen.queryByText('洞察')).toBeNull()
+    expect(screen.queryByText('进度')).toBeNull()
 
     expect(screen.getByText('Ctrl+N')).toBeTruthy()
     expect(screen.getByText('/')).toBeTruthy()
@@ -104,15 +99,15 @@ describe('GlobalCommandPalette', () => {
     expect(screen.queryByText('Dashboard')).toBeNull()
   })
 
-  it('offers one progress entry and opens its workspace root', async () => {
-    renderPalette()
+  it('opens the quiz flow section from the palette', async () => {
+    renderPalette('/palaces')
     openPalette()
 
-    const progress = await screen.findAllByText('进度')
-    expect(progress).toHaveLength(1)
-    fireEvent.click(progress[0])
+    const quizFlow = await screen.findAllByText('刷题流')
+    expect(quizFlow.length).toBeGreaterThan(0)
+    fireEvent.click(quizFlow[0])
     await waitFor(() => {
-      expect(screen.getByTestId('location').textContent).toBe('/dashboard')
+      expect(screen.getByTestId('location').textContent).toBe('/freestyle/quiz')
     })
   })
 

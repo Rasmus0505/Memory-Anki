@@ -329,7 +329,7 @@ def load_flow_inputs(
             u.unit_id: unit_title(
                 u,
                 texts.get(u.region.palace_id, {}),
-                palaces.get(u.region.palace_id).title if u.region.palace_id in palaces else "",
+                palaces[u.region.palace_id].title if u.region.palace_id in palaces else "",
             )
             for u in units
         },

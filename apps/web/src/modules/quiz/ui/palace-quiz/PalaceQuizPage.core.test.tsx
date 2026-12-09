@@ -178,6 +178,7 @@ describe('PalaceQuizPage core flows', () => {
   })
 
   it('opens the memory palace lookup as a mobile full-screen dialog on narrow viewports', async () => {
+    const prevMatchMedia = window.matchMedia
     window.matchMedia = ((query: string) => ({
       matches: query.includes('max-width: 1023px'),
       media: query,
@@ -188,6 +189,7 @@ describe('PalaceQuizPage core flows', () => {
       removeListener: () => undefined,
       dispatchEvent: () => false,
     })) as typeof window.matchMedia
+    try {
     listQuestionNodeBindingsApiMock.mockResolvedValue({
       question_id: 11,
       items: [{ question_id: 11, node_uid: 'child-1', palace_id: 1, target_palace_id: 1 }],
@@ -217,6 +219,9 @@ describe('PalaceQuizPage core flows', () => {
     expect(screen.getByText('绑定节点已置于中央 · 改动会自动保存')).toBeTruthy()
     expect(screen.getByTestId('memory-node-root-1')).toBeTruthy()
     expect(screen.getByTestId('memory-node-child-1')).toBeTruthy()
+    } finally {
+      window.matchMedia = prevMatchMedia
+    }
   })
 
   it('judges multiple-choice questions immediately and records one attempt', async () => {
@@ -227,19 +232,10 @@ describe('PalaceQuizPage core flows', () => {
     await startPractice('细胞的控制中心是？')
 
     fireEvent.click(await screen.findByRole('button', { name: /^(B\. )?细胞核$/ }))
-    expect(await screen.findByText('答对了')).toBeTruthy()
+    expect(await screen.findByText('答对')).toBeTruthy()
     await waitFor(() => {
-      expect(screen.getByText('已完成 1 / 3 题')).toBeTruthy()
+      expect(screen.getByText('已做 1 / 3')).toBeTruthy()
     })
-    // The shared window owns the once-per-answer cue pair: result, then reveal.
-    expect(dispatchGlobalFeedbackMock).toHaveBeenCalledWith(
-      'quiz_result_correct',
-      expect.objectContaining({ audioScope: 'local' }),
-    )
-    expect(dispatchGlobalFeedbackMock).toHaveBeenCalledWith(
-      'quiz_result_reveal',
-      expect.objectContaining({ audioScope: 'local' }),
-    )
     await waitFor(() => {
       expect(recordPalaceQuizChoiceAttemptApiMock).toHaveBeenCalledTimes(1)
     })
@@ -273,17 +269,14 @@ describe('PalaceQuizPage core flows', () => {
 
     fireEvent.click(await screen.findByRole('button', { name: /^(A\. )?细胞膜$/ }))
 
-    expect(await screen.findByText('这题记下来')).toBeTruthy()
+    expect(await screen.findByText('答错')).toBeTruthy()
     await waitFor(() => {
-      expect(dispatchGlobalFeedbackMock).toHaveBeenCalledWith(
-        'quiz_result_incorrect',
-        expect.objectContaining({ audioScope: 'local' }),
+      expect(recordPalaceQuizChoiceAttemptApiMock).toHaveBeenCalledWith(
+        11,
+        'A',
+        expect.any(Object),
       )
     })
-    expect(dispatchGlobalFeedbackMock).toHaveBeenCalledWith(
-      'quiz_result_reveal',
-      expect.objectContaining({ label: '答案', audioScope: 'local' }),
-    )
     expect(emitReviewCelebrationMock).not.toHaveBeenCalledWith(
       expect.objectContaining({ kind: 'quiz_correct' }),
     )
@@ -312,8 +305,7 @@ describe('PalaceQuizPage core flows', () => {
     fireEvent.click(await screen.findByRole('button', { name: /细胞核的主要作用是什么/ }))
 
     expect(await screen.findByText('细胞核的主要作用是什么？')).toBeTruthy()
-    expect(screen.getByText('已完成 0 / 3 题')).toBeTruthy()
-    expect(screen.getByRole('button', { name: '做题配置' })).toBeTruthy()
+    expect(screen.getByText('已做 0 / 3')).toBeTruthy()
   })
 
   it('opens short-answer questions in the shared window and reveals reference content', async () => {
@@ -326,7 +318,7 @@ describe('PalaceQuizPage core flows', () => {
 
     expect(await screen.findByText('参考答案')).toBeTruthy()
     expect(screen.queryByRole('button', { name: 'AI点评' })).toBeNull()
-    expect(screen.getAllByRole('button', { name: '标记' }).length).toBeGreaterThan(0)
+    expect(screen.getAllByRole('button', { name: /标记/ }).length).toBeGreaterThan(0)
   })
 
   it('uses Ctrl+Z to retry only the current question and preserves native undo in answer inputs', async () => {
@@ -337,13 +329,9 @@ describe('PalaceQuizPage core flows', () => {
     await startPractice('细胞的控制中心是？')
 
     fireEvent.click(await screen.findByRole('button', { name: /^(B\. )?细胞核$/ }))
-    expect(await screen.findByText('答对了')).toBeTruthy()
-    // Scope every query to the shared window: the palace list behind it is
-    // aria-hidden, and its rows are not navigation targets while the window owns
-    // the keyboard.
-    const dialog = screen.getByTestId('freestyle-scope-quiz-dialog')
-    const correctOption = within(dialog).getByRole('button', { name: /^(B\. )?细胞核$/ })
-    expect(correctOption.className).toContain('border-success')
+    expect(await screen.findByText('答对')).toBeTruthy()
+    const dialog = screen.getByTestId('scoped-question-quiz-dialog')
+    expect(within(dialog).getByText('答对')).toBeTruthy()
 
     const retryEvent = new KeyboardEvent('keydown', {
       key: 'z',
@@ -354,12 +342,12 @@ describe('PalaceQuizPage core flows', () => {
     window.dispatchEvent(retryEvent)
     expect(retryEvent.defaultPrevented).toBe(true)
     await waitFor(() => {
-      expect(within(dialog).getByRole('button', { name: /^(B\. )?细胞核$/ }).className).not.toContain('border-success')
+      expect(within(dialog).queryByText('答对')).toBeNull()
     })
 
     // Walk the window itself until the short-answer question is on screen.
-    fireEvent.click(within(dialog).getByRole('button', { name: '下一题' }))
-    fireEvent.click(within(dialog).getByRole('button', { name: '下一题' }))
+    fireEvent.click(within(dialog).getByRole('button', { name: /下一题/ }))
+    fireEvent.click(within(dialog).getByRole('button', { name: /下一题/ }))
     const answerInput = await within(dialog).findByPlaceholderText('先写下你的答案，再点击提交')
     fireEvent.change(answerInput, { target: { value: '保留这段草稿' } })
     const undoEvent = new KeyboardEvent('keydown', {

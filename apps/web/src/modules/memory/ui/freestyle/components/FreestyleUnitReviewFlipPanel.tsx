@@ -179,7 +179,6 @@ export function FreestyleUnitReviewFlipPanel({
   const [recentUnitChanges, setRecentUnitChanges] = useState<PalaceReviewUnitChangeHighlight[]>([])
   const editBaselineRef = useRef(editorState)
   const editRevealSnapshotRef = useRef<Record<string, RevealState> | null>(null)
-  const lastRevealRecordKeyRef = useRef('')
   const revealApiRef = useRef(reveal)
   revealApiRef.current = reveal
   const revealFollow = useFreestyleFlipCardShortcuts({
@@ -344,7 +343,6 @@ export function FreestyleUnitReviewFlipPanel({
     reconcileReturn()
   }, [
     active,
-    flipTargetUids,
     isEditMode,
     onEditorStateSaved,
     reconcileReturn,

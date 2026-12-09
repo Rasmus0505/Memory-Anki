@@ -20,13 +20,13 @@ describe('resolveNavigationSection', () => {
     expect(resolveNavigationSection('/palaces/42/quiz')).toBe('knowledge')
   })
 
-  it('maps progress workspace destinations to one section', () => {
+  it('maps english routes to english and leaves retired routes outside primary nav', () => {
     expect(resolveNavigationSection('/english')).toBe('english')
     expect(resolveNavigationSection('/english/listening')).toBe('english')
-    expect(resolveNavigationSection('/dashboard')).toBe('progress')
-    expect(resolveNavigationSection('/progress')).toBe('progress')
-    expect(resolveNavigationSection('/exam')).toBe('progress')
-    expect(resolveNavigationSection('/freestyle')).toBe('freestyle')
+    expect(resolveNavigationSection('/freestyle/quiz')).toBe('freestyle-quiz')
+    expect(resolveNavigationSection('/dashboard')).toBeNull()
+    expect(resolveNavigationSection('/progress')).toBeNull()
+    expect(resolveNavigationSection('/exam')).toBeNull()
     expect(resolveNavigationSection('/review')).toBeNull()
   })
 

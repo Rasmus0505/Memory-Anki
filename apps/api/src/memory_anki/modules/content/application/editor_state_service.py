@@ -372,15 +372,17 @@ def mark_palace_branches_permanent(
     doc = state.get("editor_doc")
     root = doc.get("root") if isinstance(doc, dict) else None
     children = root.get("children") if isinstance(root, dict) else None
-    if not isinstance(children, list) or not children:
+    if not isinstance(root, dict) or not isinstance(children, list) or not children:
         raise ValueError("这座宫殿还没有内容，无法生成复习单元")
-    data = root.get("data") if isinstance(root.get("data"), dict) else {}
+    raw_data = root.get("data")
+    data: dict[str, Any] = raw_data if isinstance(raw_data, dict) else {}
     changed = bool(data.pop("permanentSplitMark", None)) | bool(data.pop("permanent_split_mark", None))
     root["data"] = data
     for child in children:
         if not isinstance(child, dict):
             continue
-        child_data = child.get("data") if isinstance(child.get("data"), dict) else {}
+        raw_child_data = child.get("data")
+        child_data: dict[str, Any] = raw_child_data if isinstance(raw_child_data, dict) else {}
         if child_data.get("permanentSplitMark") is not True:
             child_data["permanentSplitMark"] = True
             changed = True
