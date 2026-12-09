@@ -32,7 +32,7 @@ function canAnimate(el: HTMLElement): boolean {
 
 /** 给元素挂一次性的 CSS 动画类（qfeel-pop / qfeel-dent / qfeel-breathe / qfeel-squish）。 */
 export function flourish(el: Element | null | undefined, kind: 'pop' | 'dent' | 'breathe' | 'squish') {
-  if (!(el instanceof HTMLElement) || prefersReducedMotion()) return
+  if (typeof HTMLElement === 'undefined' || !(el instanceof HTMLElement) || prefersReducedMotion()) return
   const cls = `qfeel-${kind}`
   el.classList.remove(cls)
   void el.offsetWidth

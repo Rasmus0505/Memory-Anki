@@ -88,6 +88,23 @@ export function QuizFeelSurface({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [questionKey, timedEligible])
 
+  const verdictTimersRef = useRef<number[]>([])
+  useEffect(() => {
+    const timers = verdictTimersRef
+    return () => {
+      timers.current.forEach((id) => window.clearTimeout(id))
+      timers.current = []
+    }
+  }, [])
+
+  const scheduleVerdict = useCallback((fn: () => void, ms: number) => {
+    const id = window.setTimeout(() => {
+      verdictTimersRef.current = verdictTimersRef.current.filter((t) => t !== id)
+      fn()
+    }, ms)
+    verdictTimersRef.current.push(id)
+  }, [])
+
   const playVerdict = useCallback(
     (root: HTMLElement, isCorrect: boolean | undefined, inTime: boolean) => {
       const marks = Array.from(root.querySelectorAll<HTMLElement>('[data-feel-verdict]')).filter(
@@ -98,14 +115,14 @@ export function QuizFeelSurface({
       const stagger = graded.length > 1 ? 85 : 0
       graded.forEach((el, index) => {
         const ok = el.dataset.feelVerdict === 'ok'
-        window.setTimeout(() => {
+        scheduleVerdict(() => {
           flourish(el, ok ? 'pop' : 'dent')
           if (graded.length > 1) soundVerdictTick(flavor, index, ok)
         }, index * stagger)
       })
       const afterItems = graded.length * stagger
       if (hints.length > 0) {
-        window.setTimeout(() => {
+        scheduleVerdict(() => {
           hints.forEach((el) => flourish(el, 'breathe'))
           soundRevealCorrect(flavor)
         }, afterItems + 260)
@@ -115,7 +132,7 @@ export function QuizFeelSurface({
       const anchor = graded.find((el) => el.dataset.feelVerdict === 'ok') ?? root.querySelector(SUBMIT_SELECTOR) ?? root
       const combo = recordQuizAnswer(comboScopeKey ?? `feel:${flavor}`, isCorrect).combo
 
-      window.setTimeout(() => {
+      scheduleVerdict(() => {
         if (isCorrect) {
           if (result === 'all' || result === 'correct') soundCorrect(flavor, combo)
           sparks(anchor, 'ok', 8 + Math.min(16, combo * 2))
@@ -128,7 +145,7 @@ export function QuizFeelSurface({
       if (!isCorrect || !readQuizFeelSettings().rewards) return
       const level = comboMilestoneLevel(combo)
       if (level > 0) {
-        window.setTimeout(() => {
+        scheduleVerdict(() => {
           soundComboMilestone(flavor, level)
           sparks(anchor, 'gold', 14 + level * 6)
           celebrateToast(level >= 3 ? '🔥' : level === 2 ? '✨' : '👏', `连对 ${combo}`, COMBO_MILESTONE_LINES[combo] ?? '')
@@ -138,7 +155,7 @@ export function QuizFeelSurface({
       const fast = inTime || (questionId != null && (getDurationMs?.(questionId) ?? Infinity) < FAST_MS)
       const egg = rollQuizEgg({ fast })
       if (egg) {
-        window.setTimeout(() => {
+        scheduleVerdict(() => {
           soundEgg(flavor, egg.coins)
           coinShower(anchor, egg.coins)
           if (egg.kind === 'jackpot') sparks(anchor, 'gold', 26)
@@ -146,7 +163,7 @@ export function QuizFeelSurface({
         }, afterItems + 420)
       }
     },
-    [comboScopeKey, flavor, getDurationMs, questionId, result],
+    [comboScopeKey, flavor, getDurationMs, questionId, result, scheduleVerdict],
   )
 
   /* ----------------------------- 判定瞬间 ------------------------------ */
