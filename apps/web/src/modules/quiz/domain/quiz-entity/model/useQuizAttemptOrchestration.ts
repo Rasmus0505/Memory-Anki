@@ -33,20 +33,12 @@ export function useQuizAttemptOrchestration({
   adapter: QuizAttemptStateAdapter
   resultFeedbackMode: 'immediate' | 'external'
   emitFeedback: (event: QuizFeedbackEvent, options?: QuizFeedbackOptions) => void
-  onChoiceStart?: (options: {
-    question: PalaceQuizQuestion
-    optionId: string | string[]
-    correct: boolean
-  }) => void
+  onChoiceStart?: (options: { question: PalaceQuizQuestion; optionId: string | string[]; correct: boolean }) => void
   emitChoiceStatErrorFeedback?: boolean
   /** Return false to swallow a stat-refresh failure, e.g. the question was just deleted. */
   shouldToastAttemptError?: (questionId: number) => boolean
   /** Milliseconds from the question becoming visible to this attempt. */
   getDurationMs?: (questionId: number) => number | null
-  /**
-   * False when the caller applies a later authoritative question response
-   * itself; avoids a stale choice response overwriting the history update.
-   */
   applyQuestionUpdates?: boolean
 }) {
   const feedbackGeneration = useRef(new Map<number, number>())
@@ -66,18 +58,9 @@ export function useQuizAttemptOrchestration({
         : question.answer_payload.correct_option_id === optionId)
       onChoiceStart?.({ question, optionId, correct })
       adapter.applyUpdatedQuestion(withOptimisticQuizAttempt(question, correct))
-      // The learner's answer is final the moment they pick it, so the result cue
-      // belongs to that tap — never to the write. A contended SQLite lock (or the
-      // mutation queue behind it) could hold the POST for a second and the cue then
-      // landed while the next question was already on screen. Only the attempt
-      // record itself still waits for the server.
       if (resultFeedbackMode === 'immediate') {
         emitQuizResultFeedback({ correct })
-        emitFeedback('quiz_result_reveal', {
-          label: correct ? '揭晓' : '答案',
-          screenPulse: null,
-          audioScope: 'local',
-        })
+        emitFeedback('quiz_result_reveal', { label: correct ? '揭晓' : '答案', screenPulse: null, audioScope: 'local' })
       }
       void recordPalaceQuizChoiceAttemptApi(question.id, optionId, {
         durationMs: getDurationMs?.(question.id) ?? null,
@@ -108,17 +91,10 @@ export function useQuizAttemptOrchestration({
   const handleShortAnswerSubmit = useCallback(
     (questionId: number) => {
       // 简答提交后先对照「要点灯」，自评（记住了 / 有点模糊 / 忘了）那一刻才算判定。
-      adapter.updateQuestionState(questionId, (state) => ({
-        ...state,
-        shortAnswerSubmitted: true,
-      }))
+      adapter.updateQuestionState(questionId, (state) => ({...state, shortAnswerSubmitted: true }))
     },
     [adapter],
   )
 
-  return {
-    invalidateQuestion,
-    handleChoiceSelect,
-    handleShortAnswerSubmit,
-  }
+  return { invalidateQuestion, handleChoiceSelect, handleShortAnswerSubmit }
 }

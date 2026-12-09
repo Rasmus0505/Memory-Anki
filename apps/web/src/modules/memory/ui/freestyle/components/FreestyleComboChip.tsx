@@ -34,17 +34,12 @@ export function FreestyleComboChip({ reducedMotion = false }: { reducedMotion?: 
         >
           <span
             key={milestone ? `m-${nonce}` : 'flame'}
-            className={cn(
-              'freestyle-combo-flame inline-flex',
-              milestone && animate && 'freestyle-combo-flame-kick',
-            )}
+            className={cn('freestyle-combo-flame inline-flex', milestone && animate && 'freestyle-combo-flame-kick')}
           >
             <Flame className="size-3.5" aria-hidden />
           </span>
           <span className="relative inline-flex h-4 min-w-[1.25rem] overflow-hidden">
-            <span key={combo} className={cn('block leading-4', animate && 'freestyle-combo-digit-in')}>
-              {combo}
-            </span>
+            <span key={combo} className={cn('block leading-4', animate && 'freestyle-combo-digit-in')}>{combo}</span>
           </span>
           <span className="text-[11px] font-semibold opacity-80">连击</span>
           {milestone && animate ? (

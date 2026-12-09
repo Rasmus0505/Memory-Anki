@@ -1,4 +1,5 @@
 """Request-local timings shared with synchronous FastAPI worker threads."""
+
 from __future__ import annotations
 
 from contextvars import ContextVar

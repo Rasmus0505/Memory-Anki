@@ -62,10 +62,6 @@ function bare(code: string, key: string): ShortcutBinding {
   return { code, key, shift: false, ctrl: false, alt: false, meta: false }
 }
 
-/**
- * Space is the fixed 下一题 key in the answering window. Modifier chords stay
- * with the browser and with typing (Shift+Space is still a space character).
- */
 export function isQuizSpaceKey(event: KeyboardEvent) {
   if (event.shiftKey || event.ctrlKey || event.altKey || event.metaKey) return false
   return event.code === 'Space' || event.key === ' ' || event.key === 'Spacebar'
@@ -202,12 +198,7 @@ export const DEFAULT_QUIZ_SHORTCUTS: QuizShortcutMap = QUIZ_SHORTCUT_ACTIONS.red
   {} as QuizShortcutMap,
 )
 
-const FRIENDLY_LABELS: Record<string, string> = {
-  ArrowUp: '↑',
-  ArrowDown: '↓',
-  ArrowLeft: '←',
-  ArrowRight: '→',
-}
+const FRIENDLY_LABELS: Record<string, string> = { ArrowUp: '↑', ArrowDown: '↓', ArrowLeft: '←', ArrowRight: '→' }
 
 export function formatQuizShortcutLabel(bindingValue: unknown) {
   const label = getShortcutLabel(bindingValue)
@@ -242,9 +233,7 @@ export function sanitizeQuizShortcutMap(rawShortcutMap: unknown): QuizShortcutMa
       next[action.id] = null
       continue
     }
-    const requested = normalizeShortcutBindingValue(
-      hasOwn ? raw[action.id] : DEFAULT_QUIZ_SHORTCUTS[action.id],
-    )
+    const requested = normalizeShortcutBindingValue(hasOwn ? raw[action.id] : DEFAULT_QUIZ_SHORTCUTS[action.id])
     if (!requested || !isShortcutBindingAllowed(requested, QUIZ_SHORTCUT_ALLOW)) {
       next[action.id] = null
       continue

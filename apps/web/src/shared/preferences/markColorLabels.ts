@@ -1,8 +1,3 @@
-/**
- * Card mark-color labels + last-used color.
- * Uses localStorage for sync read, and deferred client-preference writes so
- * mindmap canvas can import this without circular module init through settings.
- */
 
 export const MARK_COLOR_LABELS_STORAGE_KEY = 'memory-anki.mark-color-labels'
 export const MARK_COLOR_LABELS_UPDATED_EVENT = 'memory-anki-mark-color-labels-change'
@@ -29,10 +24,7 @@ export const DEFAULT_MARK_COLOR_PRESETS = [
   '#fbcfe8',
 ] as const
 
-export const DEFAULT_MARK_COLOR_LABELS_SETTINGS: MarkColorLabelsSettings = {
-  labels: [],
-  lastUsedColor: null,
-}
+export const DEFAULT_MARK_COLOR_LABELS_SETTINGS: MarkColorLabelsSettings = { labels: [], lastUsedColor: null }
 
 function normalizeHexColor(value: unknown): string | null {
   if (typeof value !== 'string') return null
@@ -78,10 +70,7 @@ export function sanitizeMarkColorLabelsSettings(value: unknown): MarkColorLabels
       if (labels.length >= 40) break
     }
   }
-  return {
-    labels,
-    lastUsedColor: normalizeHexColor(raw.lastUsedColor),
-  }
+  return { labels, lastUsedColor: normalizeHexColor(raw.lastUsedColor) }
 }
 
 export function isMarkColorLabelsSettings(value: unknown): value is MarkColorLabelsSettings {
@@ -91,10 +80,7 @@ export function isMarkColorLabelsSettings(value: unknown): value is MarkColorLab
   if (candidate.lastUsedColor != null && typeof candidate.lastUsedColor !== 'string') return false
   return candidate.labels.every(
     (label) =>
-      label &&
-      typeof label === 'object' &&
-      typeof label.id === 'string' &&
-      typeof label.name === 'string' &&
+      label && typeof label === 'object' && typeof label.id === 'string' && typeof label.name === 'string' &&
       typeof label.color === 'string',
   )
 }
@@ -170,18 +156,13 @@ export function addMarkColorLabel(color: string, name?: string): MarkColorLabels
       ...current,
       lastUsedColor: normalized,
       labels: current.labels.map((label) =>
-        label.id === existing.id
-          ? { ...label, name: name?.trim() ? name.trim().slice(0, 32) : label.name }
-          : label,
+        label.id === existing.id ? { ...label, name: name?.trim() ? name.trim().slice(0, 32) : label.name } : label,
       ),
     })
   }
   const nextName = name?.trim() || `颜色 ${current.labels.length + 1}`
   return writeMarkColorLabelsSettings({
-    labels: [
-      ...current.labels,
-      { id: createLabelId(), name: nextName.slice(0, 32), color: normalized },
-    ],
+    labels: [...current.labels, { id: createLabelId(), name: nextName.slice(0, 32), color: normalized }],
     lastUsedColor: normalized,
   })
 }
@@ -192,16 +173,11 @@ export function renameMarkColorLabel(id: string, name: string): MarkColorLabelsS
   if (!nextName) return current
   return writeMarkColorLabelsSettings({
     ...current,
-    labels: current.labels.map((label) =>
-      label.id === id ? { ...label, name: nextName } : label,
-    ),
+    labels: current.labels.map((label) => label.id === id ? { ...label, name: nextName } : label),
   })
 }
 
 export function deleteMarkColorLabel(id: string): MarkColorLabelsSettings {
   const current = readMarkColorLabelsSettings()
-  return writeMarkColorLabelsSettings({
-    ...current,
-    labels: current.labels.filter((label) => label.id !== id),
-  })
+  return writeMarkColorLabelsSettings({...current, labels: current.labels.filter((label) => label.id !== id) })
 }

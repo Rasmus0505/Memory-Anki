@@ -1,29 +1,16 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { type PalaceReviewUnitChangeHighlight } from '@/modules/memory/ui/review/components/PalaceReviewUnitsPanel'
 import { toast } from '@/shared/feedback/toast'
-import {
-  ReviewLevelBar,
-  type ReviewLevelTargetPreview,
-} from '@/modules/memory/ui/review/components/ReviewLevelBar'
+import { ReviewLevelBar, type ReviewLevelTargetPreview } from '@/modules/memory/ui/review/components/ReviewLevelBar'
 import type { AdjustUnitScheduleResultDto } from '@/modules/memory/ui/review/api/unitReviewApi'
 import { useRevealSession, type RevealState } from '@/modules/memory/public'
 import { useFlipCardRevealSettings } from '@/modules/settings/public'
-import {
-  FreestyleUnitReviewFlipDialogs,
-  FreestyleUnitReviewStatusBanner,
-} from './FreestyleUnitReviewFlipCanvas'
+import { FreestyleUnitReviewFlipDialogs, FreestyleUnitReviewStatusBanner } from './FreestyleUnitReviewFlipCanvas'
 import { buildReviewToolbarExtensions, useFreestyleUnitReviewNodeQuiz } from './freestyleUnitReviewFlipToolbar'
 import { useFreestyleTextToMindMap } from './useFreestyleTextToMindMap'
-import type {
-  FreestyleReviewUnitCard,
-  MindMapEditorState,
-} from '@/shared/api/contracts'
+import type { FreestyleReviewUnitCard, MindMapEditorState } from '@/shared/api/contracts'
 import type { MindMapSelection } from '@/modules/content/public'
-import type {
-  FreestyleFlipMode,
-  ReviewUnitDto,
-  UnitReviewSessionDto,
-} from '@/modules/memory/public'
+import type { FreestyleFlipMode, ReviewUnitDto, UnitReviewSessionDto } from '@/modules/memory/public'
 import { countUnitFlipProgress, unitFlipTargetUids } from '@/modules/memory/ui/freestyle/model/unitFlipProgress'
 import { useFreestyleFlowFeedback } from '@/modules/memory/ui/freestyle/hooks/useFreestyleFlowFeedback'
 import { useFreestyleFlipCardShortcuts } from './useFreestyleFlipCardShortcuts'
@@ -104,13 +91,8 @@ export function FreestyleUnitReviewFlipPanel({
   const editEditorStateRef = useRef(editorState)
   const displayModeRef = useRef<'review' | 'edit'>('review')
   const isEditMode = displayMode === 'edit'
-  // 当前专线 only narrows the projection. A structure edit on a spine card asks
-  // for the whole palace so the created/removed card stays on screen; the
-  // override lasts for this edit session, not the stored setting.
   const [fullPalaceEdit, setFullPalaceEdit] = useState(false)
-  const scopedEdit = isEditMode
-    && flipCardRevealSettings.settings.editScope !== 'palace'
-    && !fullPalaceEdit
+  const scopedEdit = isEditMode && flipCardRevealSettings.settings.editScope !== 'palace' && !fullPalaceEdit
   useEffect(() => {
     setFullPalaceEdit(false)
   }, [isEditMode, unit.anchor_uid, flipCardRevealSettings.settings.editScope])
@@ -150,15 +132,11 @@ export function FreestyleUnitReviewFlipPanel({
     const doc = editEditorState.editor_doc as EditorDoc
     const parentByUid = buildEditorParentMap(doc)
     if (parentByUid.size === 0) return null
-    return computeRevealCollapsedNodeIdsFromParentMap(parentByUid, reveal.revealMap, {
-      rootId: collectRootUid(doc),
-    })
+    return computeRevealCollapsedNodeIdsFromParentMap(parentByUid, reveal.revealMap, { rootId: collectRootUid(doc) })
   }, [editEditorState, isEditMode, reveal.revealMap])
 
   const { signalReveal } = useFreestyleFlowFeedback()
-  useEffect(() => onRevealProgressChange?.(
-    countUnitFlipProgress(reveal.revealMap, flipTargetUids),
-  ), [flipTargetUids, onRevealProgressChange, reveal.revealMap])
+  useEffect(() => onRevealProgressChange?.(countUnitFlipProgress(reveal.revealMap, flipTargetUids)), [flipTargetUids, onRevealProgressChange, reveal.revealMap])
   const revealedCount = Object.values(reveal.revealMap).filter((state) => state === 'revealed').length
   const revealBaselineKey = `${card.id}:${unit.encounter?.id ?? 'none'}`
   const revealBaselineRef = useRef<{ key: string; revealed: number } | null>(null)
@@ -330,10 +308,7 @@ export function FreestyleUnitReviewFlipPanel({
     // Local-first return: adopt the latest committed document before any HTTP work.
     const localState = {
       ...editEditorStateRef.current,
-      editor_fingerprint:
-        lastSavedFingerprintRef.current
-        || editEditorStateRef.current.editor_fingerprint
-        || '',
+      editor_fingerprint: lastSavedFingerprintRef.current || editEditorStateRef.current.editor_fingerprint || '',
     }
     editBaselineRef.current = localState
     onEditorStateSaved?.(localState)
@@ -341,14 +316,7 @@ export function FreestyleUnitReviewFlipPanel({
     setDisplayMode('review')
     setModeSyncVersion((value) => value + 1)
     reconcileReturn()
-  }, [
-    active,
-    isEditMode,
-    onEditorStateSaved,
-    reconcileReturn,
-    restoreRevealSnapshot,
-    lastSavedFingerprintRef,
-  ])
+  }, [active, isEditMode, onEditorStateSaved, reconcileReturn, restoreRevealSnapshot, lastSavedFingerprintRef])
 
   useEffect(() => {
     if (!active) {
@@ -407,10 +375,7 @@ export function FreestyleUnitReviewFlipPanel({
     return buildSplitMarkStatusChips(marked, parentMap, rootUid)
   }, [editEditorState])
 
-  const permanentMarkHighlights = useMemo(
-    () => Object.keys(permanentMarkChips),
-    [permanentMarkChips],
-  )
+  const permanentMarkHighlights = useMemo(() => Object.keys(permanentMarkChips), [permanentMarkChips])
 
   const {
     quizNodeBindings,
@@ -436,11 +401,7 @@ export function FreestyleUnitReviewFlipPanel({
   return (
     <>
       {active ? <span hidden data-recorder-current="true" data-recorder-context="review" data-recorder-count={flipTargetUids.length} /> : null}
-      <FreestyleUnitReviewStatusBanner
-        saveState={saveState}
-        onRetry={retrySave}
-        quietStatus={quietStatus ?? ''}
-      />
+      <FreestyleUnitReviewStatusBanner saveState={saveState} onRetry={retrySave} quietStatus={quietStatus ?? ''} />
 
       <FlipCardMindMapPanel
         viewMemoryScope={`palace:${session.palace_id}`}
@@ -453,11 +414,7 @@ export function FreestyleUnitReviewFlipPanel({
         hostFullscreenControl
         modeSyncVersion={modeSyncVersion}
         onToggleFullscreen={onToggleFullscreen}
-        visibleEditorState={
-          isEditMode
-            ? editEditorState
-            : (reveal.visibleEditorState ?? editorState)
-        }
+        visibleEditorState={ isEditMode ? editEditorState : (reveal.visibleEditorState ?? editorState) }
         editableEditorState={editEditorState}
         visibleEditorSyncKey={
           isEditMode
@@ -480,25 +437,13 @@ export function FreestyleUnitReviewFlipPanel({
         onCountBadgeClick={handleOpenNodeQuiz}
         onEditorStateChange={isEditMode ? handleEditorStateChange : undefined}
         onNodeClick={isEditMode ? () => undefined : reveal.handleNodeClick}
-        onNodeContextMenu={
-          isEditMode ? () => undefined : reveal.handleNodeContextMenu
-        }
-        onEditNodeClick={
-          permanentMarkMode ? handlePermanentMarkClick : undefined
-        }
-        onEditNodeContextMenu={
-          permanentMarkMode ? handlePermanentMarkClick : undefined
-        }
+        onNodeContextMenu={ isEditMode ? () => undefined : reveal.handleNodeContextMenu }
+        onEditNodeClick={ permanentMarkMode ? handlePermanentMarkClick : undefined }
+        onEditNodeContextMenu={ permanentMarkMode ? handlePermanentMarkClick : undefined }
         statusChipsByNodeUid={
-          isEditMode && (permanentMarkMode || permanentMarkHighlights.length > 0)
-            ? permanentMarkChips
-            : undefined
+          isEditMode && (permanentMarkMode || permanentMarkHighlights.length > 0) ? permanentMarkChips : undefined
         }
-        highlightedNodeUids={
-          isEditMode && permanentMarkHighlights.length > 0
-            ? permanentMarkHighlights
-            : undefined
-        }
+        highlightedNodeUids={ isEditMode && permanentMarkHighlights.length > 0 ? permanentMarkHighlights : undefined }
         toolbarExtensions={buildReviewToolbarExtensions({
           moreActions: textToMindMap.moreActions, isEditMode, permanentMarkMode,
           markedCount: permanentMarkHighlights.length, savingEdit,

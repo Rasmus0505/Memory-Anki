@@ -2,13 +2,6 @@ import { useSyncExternalStore } from 'react'
 import type { AiEffort, AiRouteRef } from '@/shared/api/contracts'
 import { readAiRemediationPrefs, writeAiRemediationPrefs } from '@/shared/preferences/aiRemediationPrefs'
 
-/**
- * 「用哪个模型、思考多深」的确认弹窗。只管排队和结果：谁要生成就 await requestAiGenerateConfirm()，
- * 用户点「确认生成」才继续，点取消就是 null。同时有好几处想生成（例如连着答错）时共用同一个弹窗。
- *
- * 确认过的选择会记住（存进补漏偏好，跨轮次、跨设备）：之后出题直接用它，不再每次弹窗；
- * 想换模型时调用方传 `ask: true` 强制弹出。
- */
 export interface AiGenerateChoice {
   route: AiRouteRef | null
   effort: AiEffort

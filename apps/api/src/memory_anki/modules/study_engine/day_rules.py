@@ -1,14 +1,3 @@
-"""按天排期的产品规则（FSRS 之外的那部分）。
-
-- **锚定期**（新卡，``early_step == 0``）：第一次通过先 20 分钟后复查，再第二天
-  隔夜复查。隔夜「记得」排 +3 天并交给 FSRS；「轻松」+5 天（第一次就「轻松」
-  直接 +3 天、跳过复查）；「困难」只再要一个隔夜（+1 天）；「忘记」当天重练。
-- **FSRS 期**（``early_step >= 1``）：FSRS 排，外加三条护栏——「困难」不得拉长
-  间隔（上次间隔的 0.8–1.0 倍）；10 天以内「记得/轻松」最多 2.5 / 3.5 倍；成熟卡
-  （≥14 天）遗忘后隔夜确认通过，恢复为遗忘前间隔的一部分。
-- 7 天及以上的间隔按单元编号做 ±5% 稳定抖动，避免同一天扎堆。
-"""
-
 from __future__ import annotations
 
 import hashlib
@@ -78,9 +67,7 @@ def anchor_interval_days(*, rating: int, step_pending: bool, was_passed: bool) -
     return ANCHOR_HARD_DAYS
 
 
-def next_anchor_step(
-    *, rating: int, early_step: int | None, step_pending: bool, was_passed: bool
-) -> int | None:
+def next_anchor_step(*, rating: int, early_step: int | None, step_pending: bool, was_passed: bool) -> int | None:
     if early_step is None:
         return None
     if int(early_step) >= ANCHOR_GRADUATED_STEP:

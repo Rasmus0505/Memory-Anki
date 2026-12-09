@@ -14,10 +14,6 @@ export interface UseMindMapFullscreenTogglesOptions {
   toggleViewportFullscreen: () => void
 }
 
-/**
- * Two fullscreen verbs with the same capability-first rule: a host capability
- * wins, then an immersive host, then the desktop/viewport fallback.
- */
 export function useMindMapFullscreenToggles({
   capabilities,
   delegateFullscreenToHost,

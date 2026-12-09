@@ -1,8 +1,3 @@
-"""Non-deleted question projections for freestyle queue building.
-
-Lifecycle status is not an eligibility gate. Soft-deleted rows stay out.
-"""
-
 from __future__ import annotations
 
 from typing import Any
@@ -47,11 +42,6 @@ def list_study_text_bindings(
     *,
     palace_ids: list[int] | None = None,
 ) -> list[dict[str, Any]]:
-    """Binding edges for the session text library.
-
-    Node labels and palace titles are filled by the caller from documents it
-    already loaded, so this stays one query.
-    """
     query = (
         session.query(PalaceQuizQuestionNodeBinding, PalaceQuizQuestion)
         .join(

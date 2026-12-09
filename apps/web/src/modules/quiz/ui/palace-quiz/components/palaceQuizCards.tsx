@@ -1,7 +1,4 @@
-import type {
-  PalaceQuizQuestionDraft,
-  PalaceQuizSourceMeta,
-} from '@/shared/api/contracts'
+import type { PalaceQuizQuestionDraft, PalaceQuizSourceMeta } from '@/shared/api/contracts'
 import { Badge } from '@/shared/components/ui/badge'
 import { cn } from '@/shared/lib/utils'
 import { getQuestionSourceLabel } from '@/modules/quiz/ui/palace-quiz/model/palaceQuizPage'
@@ -36,11 +33,7 @@ export function PreviewQuestionAnswerSummary({ question }: { question: PalaceQui
   if (question.question_type === 'fill_blank') {
     return (
       <div className="mt-2 space-y-1.5 text-sm text-muted-foreground">
-        {(question.answer_payload.blanks || []).map((blank) => (
-          <div key={blank.id}>
-            {blank.id}：{blank.answer}
-          </div>
-        ))}
+        {(question.answer_payload.blanks || []).map((blank) => (<div key={blank.id}>{blank.id}：{blank.answer}</div>))}
       </div>
     )
   }
@@ -58,30 +51,18 @@ export function PreviewQuestionAnswerSummary({ question }: { question: PalaceQui
   if (question.question_type === 'ordering') {
     return (
       <div className="mt-2 space-y-1.5 text-sm text-muted-foreground">
-        {(question.answer_payload.items || []).map((item) => (
-          <div key={item.id}>
-            {item.id}. {item.text}
-          </div>
-        ))}
+        {(question.answer_payload.items || []).map((item) => (<div key={item.id}> {item.id}. {item.text} </div>))}
       </div>
     )
   }
   return (
     <div className="mt-2 space-y-1.5 text-sm text-muted-foreground">
-      {(question.answer_payload.categories || []).map((category) => (
-        <div key={category.id}>{category.name}</div>
-      ))}
+      {(question.answer_payload.categories || []).map((category) => (<div key={category.id}>{category.name}</div>))}
     </div>
   )
 }
 
-export function QuestionSourceBadge({
-  sourceMeta,
-  compact = false,
-}: {
-  sourceMeta?: PalaceQuizSourceMeta | null
-  compact?: boolean
-}) {
+export function QuestionSourceBadge({ sourceMeta, compact = false }: { sourceMeta?: PalaceQuizSourceMeta | null; compact?: boolean }) {
   if (!sourceMeta) {
     return <Badge variant="outline">手工录入</Badge>
   }
@@ -89,9 +70,7 @@ export function QuestionSourceBadge({
   return (
     <details className={cn('group', compact ? 'text-[11px]' : 'text-xs')}>
       <summary className="list-none">
-        <Badge variant="outline" className="cursor-pointer">
-          {getQuestionSourceLabel(sourceMeta)}
-        </Badge>
+        <Badge variant="outline" className="cursor-pointer">{getQuestionSourceLabel(sourceMeta)}</Badge>
       </summary>
       <div className="mt-2 space-y-1 rounded-xl border border-border/70 bg-background/80 px-3 py-2 text-muted-foreground">
         <div>来源：{getQuestionSourceLabel(sourceMeta)}</div>

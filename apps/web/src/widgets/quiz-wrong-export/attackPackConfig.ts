@@ -9,23 +9,15 @@ import {
 import type { RemediationPromptStrategy } from './remediationPrompts'
 
 export type AttackPackMaterialScope =
-  | 'wrong_with_mindmap'
-  | 'wrong_only'
-  | 'wrong_with_full_palace'
+  | 'wrong_with_mindmap' | 'wrong_only' | 'wrong_with_full_palace'
 
 export type AttackPackSourceCountMode = 'all' | 'count' | 'percent'
 
 export type AttackPackCountMode =
-  | 'auto'
-  | 'per_question'
-  | 'per_question_1'
-  | 'per_question_2'
-  | 'fixed_total'
+  | 'auto' | 'per_question' | 'per_question_1' | 'per_question_2' | 'fixed_total'
 
 export type AttackPackTypeMode =
-  | 'smart_mix'
-  | 'interactive_focus'
-  | 'custom'
+  | 'smart_mix' | 'interactive_focus' | 'custom'
 
 export type AttackPackQuestionType =
   | 'single_choice'
@@ -87,10 +79,7 @@ export interface AttackPackConfig {
   presets: AttackPackPreset[]
 }
 
-export const ATTACK_PACK_QUESTION_TYPE_OPTIONS: ReadonlyArray<{
-  id: AttackPackQuestionType
-  label: string
-}> = [
+export const ATTACK_PACK_QUESTION_TYPE_OPTIONS: ReadonlyArray<{ id: AttackPackQuestionType; label: string }> = [
   { id: 'single_choice', label: '单选' },
   { id: 'multiple_choice', label: '多选' },
   { id: 'true_false', label: '判断' },
@@ -251,9 +240,7 @@ export function pickPresetModules(config: AttackPackConfig): Partial<AttackPackC
 
 export const ATTACK_PACK_CONFIG_STORAGE_KEY = 'memory_anki.attack_pack_config.v1'
 const STORAGE_KEY = ATTACK_PACK_CONFIG_STORAGE_KEY
-const VALID_TYPES = new Set<AttackPackQuestionType>(
-  ATTACK_PACK_QUESTION_TYPE_OPTIONS.map((item) => item.id),
-)
+const VALID_TYPES = new Set<AttackPackQuestionType>(ATTACK_PACK_QUESTION_TYPE_OPTIONS.map((item) => item.id))
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return Boolean(value && typeof value === 'object' && !Array.isArray(value))
@@ -268,25 +255,17 @@ export function sanitizeAttackPackConfig(
       ? input.materialScope
       : 'wrong_with_mindmap'
   const sourceCountMode: AttackPackSourceCountMode =
-    input.sourceCountMode === 'count' || input.sourceCountMode === 'percent'
-      ? input.sourceCountMode
-      : 'all'
+    input.sourceCountMode === 'count' || input.sourceCountMode === 'percent' ? input.sourceCountMode : 'all'
   const normalizeSourceNumber = (value: unknown, fallback: number, max: number) => {
     const parsed = typeof value === 'number' || typeof value === 'string' ? Number(value) : NaN
-    return Number.isFinite(parsed)
-      ? Math.max(1, Math.min(max, Math.round(parsed)))
-      : fallback
+    return Number.isFinite(parsed) ? Math.max(1, Math.min(max, Math.round(parsed))) : fallback
   }
   const sourceCount = normalizeSourceNumber(
     input.sourceCount, DEFAULT_ATTACK_PACK_CONFIG.sourceCount, Number.MAX_SAFE_INTEGER,
   )
-  const sourcePercent = normalizeSourceNumber(
-    input.sourcePercent, DEFAULT_ATTACK_PACK_CONFIG.sourcePercent, 100,
-  )
+  const sourcePercent = normalizeSourceNumber(input.sourcePercent, DEFAULT_ATTACK_PACK_CONFIG.sourcePercent, 100)
   const rawCountMode: AttackPackCountMode =
-    input.countMode === 'per_question'
-    || input.countMode === 'per_question_1'
-    || input.countMode === 'per_question_2'
+    input.countMode === 'per_question' || input.countMode === 'per_question_1' || input.countMode === 'per_question_2'
     || input.countMode === 'fixed_total'
       ? input.countMode
       : 'auto'
@@ -310,33 +289,23 @@ export function sanitizeAttackPackConfig(
     Math.min(30, Math.round(Number(input.fixedTotalCount) || DEFAULT_ATTACK_PACK_CONFIG.fixedTotalCount)),
   )
   const rawMaxTotal: unknown = input.maxTotalCount
-  const parsedMaxTotal =
-    rawMaxTotal == null || rawMaxTotal === ''
-      ? NaN
-      : Number(rawMaxTotal)
+  const parsedMaxTotal = rawMaxTotal == null || rawMaxTotal === '' ? NaN : Number(rawMaxTotal)
   const maxTotalCount = Number.isFinite(parsedMaxTotal) && parsedMaxTotal >= 1
     ? Math.max(1, Math.min(30, Math.round(parsedMaxTotal)))
     : null
   const typeMode: AttackPackTypeMode =
-    input.typeMode === 'interactive_focus' || input.typeMode === 'custom'
-      ? input.typeMode
-      : 'smart_mix'
+    input.typeMode === 'interactive_focus' || input.typeMode === 'custom' ? input.typeMode : 'smart_mix'
   const filteredTypes = Array.isArray(input.selectedTypes)
     ? Array.from(new Set(input.selectedTypes.filter((t): t is AttackPackQuestionType => VALID_TYPES.has(t))))
     : []
-  const selectedTypes =
-    filteredTypes.length > 0 ? filteredTypes : [...DEFAULT_ATTACK_PACK_CONFIG.selectedTypes]
+  const selectedTypes = filteredTypes.length > 0 ? filteredTypes : [...DEFAULT_ATTACK_PACK_CONFIG.selectedTypes]
   const strategy: RemediationPromptStrategy =
-    input.strategy === 'sibling_trap'
-    || input.strategy === 'exam_transfer'
-    || input.strategy === 'anchor_breakdown'
+    input.strategy === 'sibling_trap' || input.strategy === 'exam_transfer' || input.strategy === 'anchor_breakdown'
     || input.strategy === 'raw_only'
       ? input.strategy
       : 'adaptive_tiered'
   const customTemplate =
-    typeof input.customTemplate === 'string' && input.customTemplate.trim().length > 0
-      ? input.customTemplate
-      : null
+    typeof input.customTemplate === 'string' && input.customTemplate.trim().length > 0 ? input.customTemplate : null
 
   return {
     materialScope,

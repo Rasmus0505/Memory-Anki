@@ -1,31 +1,3 @@
-"""Exam-horizon scheduling for the review ladder.
-
-Framework-free so both the exam settings writer and the memory scheduler can
-share one definition without a module dependency between them.
-
-What the horizon does, and what it deliberately does not:
-
-- It refuses to book a review after ``exam_date - 1``. A unit at the 60-day
-  stage booked 60 days out is never seen again before a fixed exam, so the
-  ladder silently stops serving the learner exactly when the material matters.
-- When the natural interval would overshoot, the unit is pulled into the last
-  week before the exam, spread deterministically per unit id. Without that
-  spread every long interval lands on the same day and the learner faces the
-  whole mature cohort on the eve of the exam.
-- When there is no room left even for the pulled date, the unit keeps its
-  normal interval and books after the exam. It was just reviewed; crushing it
-  back onto today would only re-serve the same card every day at the end.
-- It never lengthens an interval and never changes the ladder shape. The
-  landing stage still names the grade, so the toolbar histogram and the
-  ``${n}天级`` labels keep their meaning.
-
-A ratio-of-horizon ceiling (``10-20%`` of the remaining days) is tempting and was
-tried first: recomputed daily it collapses toward "review everything every day"
-in the final weeks, and it roughly doubled the card count (39/day vs 20/day on
-real data) while synchronising every unit onto the same cadence. The ladder
-already carries the spacing decision; the horizon only bounds it.
-"""
-
 from __future__ import annotations
 
 import hashlib
@@ -84,11 +56,6 @@ class SprintHorizon:
         today: date,
         seed: str | None = None,
     ) -> date:
-        """Next due date for a rating taken on ``today``.
-
-        ``seed`` is the unit id: preview and commit pass the same one, so the
-        button's promise and the booked date cannot diverge.
-        """
         due = today + timedelta(days=max(1, int(nominal_interval_days)))
         if due <= self.last_due:
             return due
@@ -118,12 +85,6 @@ def resolve_sprint_horizon(
     sprint_mode: bool,
     today: date,
 ) -> SprintHorizon | None:
-    """Sprint horizon, or ``None`` when the switch is off or the exam has arrived.
-
-    Inert on exam day and after it: the horizon no longer constrains anything,
-    and clamping every due date to "yesterday" would make the whole backlog
-    overdue at once.
-    """
     if not sprint_mode:
         return None
     parsed = coerce_exam_date(exam_date)

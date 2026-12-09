@@ -12,12 +12,7 @@ export function useAutosaveDocument<T>(options: {
   debounceMs?: number
   retryDelaysMs?: readonly number[]
 }): { status: AutosaveStatus } {
-  const {
-    value,
-    persist,
-    debounceMs = DEFAULT_DEBOUNCE_MS,
-    retryDelaysMs = DEFAULT_RETRY_DELAYS_MS,
-  } = options
+  const { value, persist, debounceMs = DEFAULT_DEBOUNCE_MS, retryDelaysMs = DEFAULT_RETRY_DELAYS_MS } = options
   const serialized = JSON.stringify(value)
   const [status, setStatus] = useState<AutosaveStatus>('idle')
   const valueRef = useLatestRef(value)

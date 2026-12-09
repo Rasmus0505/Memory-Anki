@@ -1,4 +1,5 @@
 """Single-request discovery using the provider's documented model-list protocol."""
+
 from __future__ import annotations
 
 import json
@@ -22,6 +23,7 @@ def discover_models(*, base_url: str, api_key: str, protocol: str) -> list[dict[
         class NoRedirect(urllib.request.HTTPRedirectHandler):
             def redirect_request(self, req, fp, code, msg, headers, newurl):
                 return None
+
         opener = urllib.request.build_opener(NoRedirect())
         with opener.open(request, timeout=20) as response:
             raw = response.read(2_000_001)

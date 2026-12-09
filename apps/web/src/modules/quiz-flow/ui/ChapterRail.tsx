@@ -38,13 +38,6 @@ function Check({ state, onToggle, label }: { state: CheckState; onToggle: () => 
   )
 }
 
-/**
- * 进度状态一览：
- * - 无题 / 本轮跳过 / 已结算：一个淡字；
- * - 未做完：错题数（陶红）+ 细进度条 + `已答/总数`；
- * - 做完无错：苔绿 ✓ + 满条；
- * - 做完、错题还没补完：赭黄 ✓ +「错N」；错题都补完了：「已补N」淡绿，算干净。
- */
 function Progress({ tally, skipped = false, settled = false }: { tally: Tally; skipped?: boolean; settled?: boolean }) {
   if (!tally.total) return <span className="text-[11px] text-qf-faint">无题</span>
   if (settled) return <span className="flex items-center gap-1 text-[11px] text-qf-ok/80">已结算 <span className="font-semibold">✓</span></span>

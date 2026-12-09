@@ -9,19 +9,12 @@ import type { MindMapEditingStatsStore } from './mindMapEditingStatsStore'
 
 const countFormatter = new Intl.NumberFormat('zh-CN')
 
-/**
- * 整图正文统计。缓存按节点 uid 复用：提交一次编辑只重算改动过的卡，
- * 大图（数百张卡）不会因为一次提交整份重扫。
- */
 export function useMindMapTextStats(
   document: { root?: MindMapNode } | null | undefined,
 ): MindMapTextMetricsSnapshot {
   const cacheRef = useRef<MindMapTextMetricsCache | null>(null)
   if (!cacheRef.current) cacheRef.current = new Map()
-  return useMemo(
-    () => collectMindMapTextMetrics(document, cacheRef.current ?? undefined),
-    [document],
-  )
+  return useMemo(() => collectMindMapTextMetrics(document, cacheRef.current ?? undefined), [document])
 }
 
 export interface MindMapTextStatsProps {
@@ -30,16 +23,8 @@ export interface MindMapTextStatsProps {
   editingStore: MindMapEditingStatsStore
 }
 
-/**
- * 画布右下角的正文统计，口径对齐 Obsidian 状态栏（字数 · 字符数）。
- * 编辑某张卡时在前面追加「本卡 N 字」，整图数字同步扣掉这张卡已提交的旧值。
- */
 export function MindMapTextStats({ stats, editingStore }: MindMapTextStatsProps) {
-  const editing = useSyncExternalStore(
-    editingStore.subscribe,
-    editingStore.getSnapshot,
-    editingStore.getSnapshot,
-  )
+  const editing = useSyncExternalStore(editingStore.subscribe, editingStore.getSnapshot, editingStore.getSnapshot)
   const totals = useMemo(() => {
     if (!editing) return stats
     const committed = stats.byUid.get(editing.nodeUid)

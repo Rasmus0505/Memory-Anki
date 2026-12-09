@@ -1,7 +1,4 @@
-export {
-  PalaceFavoriteButton,
-  PalaceFavoriteStar,
-} from './PalaceFavorite'
+export { PalaceFavoriteButton, PalaceFavoriteStar } from './PalaceFavorite'
 export {
   ensurePalaceFavorites,
   getPalaceFavoritesSnapshot,

@@ -28,9 +28,7 @@ def apply_normalized_question_to_row(
     row.analysis = str(normalized.get("analysis") or "")
     source_meta = normalized["source_meta"]
     row.source_meta_json = json_dump(source_meta, default={})
-    if isinstance(source_meta, dict) and (
-        source_meta.get("ai_call_log_id") or source_meta.get("generation_mode")
-    ):
+    if isinstance(source_meta, dict) and (source_meta.get("ai_call_log_id") or source_meta.get("generation_mode")):
         evidence = source_meta.get("evidence")
         if not isinstance(evidence, list):
             page_numbers = source_meta.get("page_numbers")
@@ -233,10 +231,7 @@ def _build_existing_question_keys(
 ) -> set[str]:
     from .dedup import build_question_dedup_key, question_to_dedup_payload
 
-    return {
-        build_question_dedup_key(question_to_dedup_payload(question))
-        for question in existing_questions
-    }
+    return {build_question_dedup_key(question_to_dedup_payload(question)) for question in existing_questions}
 
 
 def batch_create_questions_for_scope(

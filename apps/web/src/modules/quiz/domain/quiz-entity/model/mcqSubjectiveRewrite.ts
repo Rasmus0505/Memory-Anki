@@ -13,14 +13,10 @@ export interface McqSubjectiveRewrite {
 }
 
 const WHICH_ITEM_RE = /哪(?:一)?[项个种]/
-const OPTION_SCAFFOLD_RE =
-  /(?:以下|下列|下面)|哪(?:一)?[项个种]|正确的是|不正确的是|不符合|不属于|不包括/
+const OPTION_SCAFFOLD_RE = /(?:以下|下列|下面)|哪(?:一)?[项个种]|正确的是|不正确的是|不符合|不属于|不包括/
 
 function cleanTopic(raw: string) {
-  return raw
-    .replace(/\s+/g, ' ')
-    .replace(/[（(]\s*[）)]\s*$/g, '')
-    .replace(/[？?。．.、，,：:；;]+$/g, '')
+  return raw.replace(/\s+/g, ' ').replace(/[（(]\s*[）)]\s*$/g, '').replace(/[？?。．.、，,：:；;]+$/g, '')
     .replace(/的(?:表述|说法|叙述|描述)(?:中)?$/g, '')
     .replace(/的是$/g, '')
     .replace(/[（(]\s*[）)]\s*$/g, '')
@@ -28,10 +24,7 @@ function cleanTopic(raw: string) {
 }
 
 function normalizeStem(stem: string) {
-  return stem
-    .replace(/\s+/g, ' ')
-    .replace(/[（(]\s*[）)]\s*$/g, '')
-    .trim()
+  return stem.replace(/\s+/g, ' ').replace(/[（(]\s*[）)]\s*$/g, '').trim()
 }
 
 function hasOptionScaffold(stem: string) {
@@ -75,10 +68,7 @@ function exceptReference(
   options: Array<{ id: string; text: string }> | undefined,
   correctOptionId: string,
 ) {
-  return (options || [])
-    .filter((item) => item.id !== correctOptionId)
-    .map((item) => item.text.trim())
-    .filter(Boolean)
+  return (options || []).filter((item) => item.id !== correctOptionId).map((item) => item.text.trim()).filter(Boolean)
     .join('；')
 }
 
@@ -109,24 +99,14 @@ const MATCHERS: Matcher[] = [
     topic: (match) => match[1] || '',
     ask: exceptAsk,
   },
-  {
-    kind: 'except',
-    re: /^关于(.+?)[，,].{0,16}不(?:正确|符合)的是.*$/,
-    topic: (match) => match[1] || '',
-    ask: exceptAsk,
-  },
+  { kind: 'except', re: /^关于(.+?)[，,].{0,16}不(?:正确|符合)的是.*$/, topic: (match) => match[1] || '', ask: exceptAsk },
   {
     kind: 'except',
     re: /^(?:以下|下列|下面).{0,12}不(?:正确|符合|属于|包括)的是(.+)$/,
     topic: (match) => match[1] || '',
     ask: exceptAsk,
   },
-  {
-    kind: 'except',
-    re: /^(.+?)(?:中)?不(?:正确|符合|属于)的是.*$/,
-    topic: (match) => match[1] || '',
-    ask: exceptAsk,
-  },
+  { kind: 'except', re: /^(.+?)(?:中)?不(?:正确|符合|属于)的是.*$/, topic: (match) => match[1] || '', ask: exceptAsk },
   {
     kind: 'positive',
     re: /^(?:以下|下列|下面)有关(.+?)的(?:表述|说法|叙述|描述)中正确的是.*$/,
@@ -139,42 +119,15 @@ const MATCHERS: Matcher[] = [
     topic: (match) => match[1] || '',
     ask: positiveAsk,
   },
-  {
-    kind: 'positive',
-    re: /^关于(.+?)[，,].{0,20}正确的是.*$/,
-    topic: (match) => match[1] || '',
-    ask: positiveAsk,
-  },
-  {
-    kind: 'positive',
-    re: /^(?:以下|下列|下面)哪(?:一)?[项个种]?属于(.+)$/,
-    topic: (match) => match[1] || '',
-    ask: belongAsk,
-  },
-  {
-    kind: 'positive',
-    re: /^(?:以下|下列|下面)属于(.+?)的是.*$/,
-    topic: (match) => match[1] || '',
-    ask: belongAsk,
-  },
-  {
-    kind: 'positive',
-    re: /^(?:以下|下列|下面)哪(?:一)?[项个种]?是(.+)$/,
-    topic: (match) => match[1] || '',
-    ask: identityAsk,
-  },
-  {
-    kind: 'positive',
-    re: /^(?:以下|下列|下面)(?:哪(?:一)?[项个种]?)?(?:说法|表述)?正确的是.*$/,
-    topic: () => '',
-    ask: () => '简述其内容',
-  },
+  { kind: 'positive', re: /^关于(.+?)[，,].{0,20}正确的是.*$/, topic: (match) => match[1] || '', ask: positiveAsk },
+  { kind: 'positive', re: /^(?:以下|下列|下面)哪(?:一)?[项个种]?属于(.+)$/, topic: (match) => match[1] || '', ask: belongAsk },
+  { kind: 'positive', re: /^(?:以下|下列|下面)属于(.+?)的是.*$/, topic: (match) => match[1] || '', ask: belongAsk },
+  { kind: 'positive', re: /^(?:以下|下列|下面)哪(?:一)?[项个种]?是(.+)$/, topic: (match) => match[1] || '', ask: identityAsk },
+  { kind: 'positive', re: /^(?:以下|下列|下面)(?:哪(?:一)?[项个种]?)?(?:说法|表述)?正确的是.*$/, topic: () => '', ask: () => '简述其内容' },
 ]
 
 function fallbackStem(normalized: string) {
-  const stripped = normalized
-    .replace(/^(?:以下|下列|下面)/, '')
-    .replace(/哪(?:一)?[项个种]/g, '')
+  const stripped = normalized.replace(/^(?:以下|下列|下面)/, '').replace(/哪(?:一)?[项个种]/g, '')
     .replace(/不(?:正确|符合|属于|包括)的是/g, '')
     .replace(/正确的是/g, '')
     .replace(/[（(]\s*[）)]/g, '')
@@ -213,11 +166,7 @@ export function rewriteMcqForSubjective(input: McqSubjectiveRewriteInput): McqSu
   if (matched) return matched
 
   if (!normalized || !hasOptionScaffold(normalized)) {
-    return {
-      stem: original,
-      kind: 'positive',
-      referenceAnswer: positiveReference(input.options, correctOptionId),
-    }
+    return { stem: original, kind: 'positive', referenceAnswer: positiveReference(input.options, correctOptionId) }
   }
 
   return {

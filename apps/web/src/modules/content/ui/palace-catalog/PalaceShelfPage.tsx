@@ -34,9 +34,7 @@ export default function PalaceShelfPage() {
   const seenActiveAtRef = useRef<number | null>(null)
   const [searchParams, setSearchParams] = useSearchParams()
   const search = searchParams.get('search') || ''
-  const [items, setItems] = useState<PalaceSubjectShelfItem[]>(() => (
-    search ? [] : peekSubjectShelf()?.items ?? []
-  ))
+  const [items, setItems] = useState<PalaceSubjectShelfItem[]>(() => (search ? [] : peekSubjectShelf()?.items ?? []))
   const [groupedData, setGroupedData] = useState<PalaceGroupedListResponse | null>(() => (
     search ? null : peekGroupedPalaces()
   ))
@@ -113,18 +111,8 @@ export default function PalaceShelfPage() {
         title="学科书架"
         actions={
           <>
-            <Button asChild size="sm" variant="outline">
-              <Link to="/knowledge">
-                <FolderTree />
-                知识树编辑
-              </Link>
-            </Button>
-            <Button asChild size="sm">
-              <Link to="/palaces/new">
-                <Plus />
-                新建宫殿
-              </Link>
-            </Button>
+            <Button asChild size="sm" variant="outline"><Link to="/knowledge"><FolderTree />知识树编辑</Link></Button>
+            <Button asChild size="sm"><Link to="/palaces/new"><Plus />新建宫殿</Link></Button>
           </>
         }
       />
@@ -210,12 +198,7 @@ export default function PalaceShelfPage() {
               </div>
             )}
             action={
-              <Button asChild variant="outline" size="sm">
-                <Link to="/palaces/new">
-                  <Plus />
-                  创建第一个宫殿
-                </Link>
-              </Button>
+              <Button asChild variant="outline" size="sm"><Link to="/palaces/new"><Plus />创建第一个宫殿</Link></Button>
             }
           />
         </Card>

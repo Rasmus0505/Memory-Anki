@@ -36,11 +36,6 @@ export interface SubjectMemoryLadderResponse {
 
 export type SubjectMemoryLadderKey = number | 'unassigned'
 
-/**
- * Label for one interval bucket. The backend still reports the bucket as
- * ``stage_index`` plus its lower bound; the UI must speak in day ranges, never
- * in "N天级", because FSRS schedules the real gap per unit.
- */
 export function stageLabel(intervalDays: number): string {
   const index = INTERVAL_BAND_BOUNDS.indexOf(intervalDays as (typeof INTERVAL_BAND_BOUNDS)[number])
   if (index >= 0) return intervalBandLabel(index)

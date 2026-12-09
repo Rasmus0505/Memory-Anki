@@ -82,15 +82,6 @@ function generateId() {
   return generateLocalId()
 }
 
-/**
- * IndexedDB access for the queue.
- *
- * The durability rule — a write settles on `transaction.oncomplete`, not
- * `request.onsuccess` — lives in the shared handle so it cannot drift again.
- * `null` means IndexedDB is unavailable (fall back to `memoryStore`); a failed
- * or aborted transaction rejects, because storage failure must never masquerade
- * as a saved queued mutation.
- */
 const idb = createIdbHandle({
   db: DB_NAME,
   version: DB_VERSION,
@@ -123,38 +114,12 @@ async function deleteMutationFromStore(id: string) {
   }
 }
 
-/**
- * Read the whole queue.
- *
- * The queue is bounded in practice: it holds only writes that have not reached
- * the server, and the durability contract keeps it small (successful replays
- * remove their entry, and replays carry the original mutation id so the server
- * deduplicates). On a single-user local app an unbounded `getAll()` is therefore
- * the right primitive for the callers that genuinely need every row — the replay
- * loop, the summary projection, and the test reset helper.
- *
- * Callers that need one row, or the rows under one coalesceKey, should use the
- * indexed readers below instead: those avoid materializing the whole queue on a
- * path that runs on every enqueue.
- */
 export async function readQueuedMutations() {
-  // Reads degrade gracefully: a failed read must not crash the UI or the replay
-  // loop. Writes are the opposite (see withStore) because a write that reports
-  // success without committing loses the user's work.
-  const result = await withStore<PersistedMutation[]>('readonly', (store) => store.getAll())
-    .catch(() => null)
+  const result = await withStore<PersistedMutation[]>('readonly', (store) => store.getAll()).catch(() => null)
   const items = result ?? Array.from(memoryStore.values())
   return items.sort((left, right) => Date.parse(left.createdAt) - Date.parse(right.createdAt))
 }
 
-/**
- * Read the entries sharing one coalesceKey, newest first.
- *
- * `coalesceKey` is an index on the store, so this reads only the few rows a save
- * is allowed to supersede instead of the whole queue on every enqueue. Entries
- * in `syncing` are excluded: the in-flight entry's body has already been sent and
- * must not be reused as the base for a superseding save.
- */
 export async function readQueuedMutationsByCoalesceKey(coalesceKey: string) {
   const result = await idb
     .run<PersistedMutation[]>('readonly', (store) => {
@@ -166,18 +131,14 @@ export async function readQueuedMutationsByCoalesceKey(coalesceKey: string) {
         : index.getAll(IDBKeyRange.only(coalesceKey))
     })
     .catch(() => null)
-  const items =
-    result ?? Array.from(memoryStore.values()).filter((item) => item.coalesceKey === coalesceKey)
-  return items
-    .filter((item) => item.status !== 'syncing')
+  const items = result ?? Array.from(memoryStore.values()).filter((item) => item.coalesceKey === coalesceKey)
+  return items.filter((item) => item.status !== 'syncing')
     .sort((left, right) => Date.parse(right.updatedAt) - Date.parse(left.updatedAt))
 }
 
 /** Read one entry by its primary key, without touching the rest of the queue. */
 export async function readQueuedMutation(id: string) {
-  const result = await idb
-    .run<PersistedMutation | undefined>('readonly', (store) => store.get(id))
-    .catch(() => null)
+  const result = await idb.run<PersistedMutation | undefined>('readonly', (store) => store.get(id)).catch(() => null)
   return result ?? memoryStore.get(id) ?? null
 }
 
@@ -195,8 +156,7 @@ export function buildMutationSummary(items: PersistedMutation[]): MutationQueueS
   for (const item of items) {
     summary[item.status] += 1
     if (
-      item.replayMode === 'auto' &&
-      (item.status === 'pending' || item.status === 'failed') &&
+      item.replayMode === 'auto' && (item.status === 'pending' || item.status === 'failed') &&
       item.nextAttemptAt <= now
     ) {
       summary.autoRunnable += 1
@@ -272,11 +232,7 @@ export async function enqueueMutation(input: EnqueueMutationInput) {
 }
 
 async function updateMutation(item: PersistedMutation, patch: Partial<PersistedMutation>) {
-  const nextItem = {
-    ...item,
-    ...patch,
-    updatedAt: nowIso(),
-  }
+  const nextItem = {...item,...patch, updatedAt: nowIso() }
   await putMutation(nextItem)
   return nextItem
 }
@@ -386,9 +342,7 @@ async function replayOneMutation(item: PersistedMutation, force = false) {
       status: busyExhausted ? 'manual' : response.status >= 500 ? 'failed' : 'manual',
       attemptCount,
       nextAttemptAt: Date.now() + (busyRetryMs ?? nextBackoffMs(attemptCount)),
-      errorMessage: busyExhausted
-        ? '服务器持续繁忙，已停止自动重试。请稍后手动重试。'
-        : errorMessage,
+      errorMessage: busyExhausted ? '服务器持续繁忙，已停止自动重试。请稍后手动重试。' : errorMessage,
       lastResponseStatus: response.status,
     })
   } catch (error) {
@@ -429,9 +383,7 @@ export async function replayQueuedMutations(options: { forceIds?: string[] } = {
       // every caller invokes this as a background `void` sync.
       try {
         if (
-          !forceIds.has(item.id)
-          && item.status !== 'manual'
-          && isNeverAutoReplayMutation(item)
+          !forceIds.has(item.id) && item.status !== 'manual' && isNeverAutoReplayMutation(item)
         ) {
           await updateMutation(item, {
             status: 'manual',
@@ -480,8 +432,7 @@ export async function discardQueuedConflictsByCoalesceKey(coalesceKey: string | 
   if (!coalesceKey) return
   const items = await readQueuedMutationsByCoalesceKey(coalesceKey)
   await Promise.all(
-    items
-      .filter((item) => item.status === 'conflict' || item.status === 'manual')
+    items.filter((item) => item.status === 'conflict' || item.status === 'manual')
       .map((item) => deleteMutationFromStore(item.id).catch((error: unknown) => {
         console.error('[mutation-queue] failed to discard superseded conflict', item.id, error)
       })),
@@ -503,8 +454,7 @@ export async function discardQueuedMutationsByCoalesceKey(
   await Promise.all(
     items
       .filter((item) =>
-        item.mutationId !== acknowledgedMutationId &&
-        (!acknowledgedBefore || item.createdAt < acknowledgedBefore),
+        item.mutationId !== acknowledgedMutationId && (!acknowledgedBefore || item.createdAt < acknowledgedBefore),
       )
       .map((item) => deleteMutationFromStore(item.id).catch((error: unknown) => {
         console.error('[mutation-queue] failed to discard superseded entry', item.id, error)

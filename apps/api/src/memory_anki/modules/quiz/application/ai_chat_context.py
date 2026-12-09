@@ -1,13 +1,3 @@
-"""刷题流「AI 问」跨宫殿 / 跨题目上下文检索与拼装。
-
-解决单题单宫殿视角过窄的问题：
-1. 「智能关联」（默认开启）：按用户提问与当前题干提取关键词，在本机 SQLite 中毫秒级检索
-   同学科目录脉络、库内相关真题/错题（含历史作答）以及其他宫殿导图的命中分支，
-   让 AI 回答「之前有道题…」「和另一时期有什么区别」时有据可查、不再盲猜。
-2. 「+ 加参考」（手动个性化选材）：供前端搜索并勾选任意其他宫殿导图、其他题目或粘贴补充笔记，
-   由后端直接从数据库读取并去重送入对话。
-"""
-
 from __future__ import annotations
 
 import json
@@ -35,15 +25,103 @@ _NOISE_PREFIX_RE = re.compile(r"(?:【[^】]{1,40}】|[（(][^）)]{1,20}[）)])
 
 _STOPWORDS = frozenset(
     {
-        "什么", "为什么", "怎么", "怎样", "如何", "哪个", "哪些", "这个", "那个", "这道", "本题",
-        "之前", "以前", "有个", "有一", "时候", "东西", "意思", "区别", "联系", "对比", "比较",
-        "不同", "相同", "相同点", "不同点", "特点", "特征", "内容", "核心", "一下", "讲讲", "说说",
-        "分析", "解释", "帮我", "请问", "可以", "是不是", "有没有", "怎么记", "口诀", "例子",
-        "选项", "题目", "题干", "解析", "答案", "正确", "错误", "答错", "误选", "错在", "哪一步",
-        "属于", "不属于", "下列", "关于", "说法", "表述", "观点", "主张", "其中", "主要", "重要",
-        "不是", "而是", "因为", "所以", "但是", "如果", "就是", "还是", "或者", "以及", "还有",
-        "对应", "导图", "宫殿", "章节", "总结", "梳理", "脉络", "顺序", "怎么排", "阶段", "时期",
-        "老师", "真题", "自命题", "选择", "多选", "单选", "判断", "变式题", "举个例子", "讲透",
+        "什么",
+        "为什么",
+        "怎么",
+        "怎样",
+        "如何",
+        "哪个",
+        "哪些",
+        "这个",
+        "那个",
+        "这道",
+        "本题",
+        "之前",
+        "以前",
+        "有个",
+        "有一",
+        "时候",
+        "东西",
+        "意思",
+        "区别",
+        "联系",
+        "对比",
+        "比较",
+        "不同",
+        "相同",
+        "相同点",
+        "不同点",
+        "特点",
+        "特征",
+        "内容",
+        "核心",
+        "一下",
+        "讲讲",
+        "说说",
+        "分析",
+        "解释",
+        "帮我",
+        "请问",
+        "可以",
+        "是不是",
+        "有没有",
+        "怎么记",
+        "口诀",
+        "例子",
+        "选项",
+        "题目",
+        "题干",
+        "解析",
+        "答案",
+        "正确",
+        "错误",
+        "答错",
+        "误选",
+        "错在",
+        "哪一步",
+        "属于",
+        "不属于",
+        "下列",
+        "关于",
+        "说法",
+        "表述",
+        "观点",
+        "主张",
+        "其中",
+        "主要",
+        "重要",
+        "不是",
+        "而是",
+        "因为",
+        "所以",
+        "但是",
+        "如果",
+        "就是",
+        "还是",
+        "或者",
+        "以及",
+        "还有",
+        "对应",
+        "导图",
+        "宫殿",
+        "章节",
+        "总结",
+        "梳理",
+        "脉络",
+        "顺序",
+        "怎么排",
+        "阶段",
+        "时期",
+        "老师",
+        "真题",
+        "自命题",
+        "选择",
+        "多选",
+        "单选",
+        "判断",
+        "变式题",
+        "举个例子",
+        "讲透",
     }
 )
 
@@ -166,9 +244,7 @@ def extract_matched_branches(
     return _clip(joined, max_chars)
 
 
-_PARTICLE_SPLIT_RE = re.compile(
-    r"[的了是在这那个也还都说选而不为和与中里上下吗呢吧啊嘛就才把被给向从到对很最更太]"
-)
+_PARTICLE_SPLIT_RE = re.compile(r"[的了是在这那个也还都说选而不为和与中里上下吗呢吧啊嘛就才把被给向从到对很最更太]")
 
 
 _NOISE_PHRASE_RE = re.compile(
@@ -283,7 +359,11 @@ def _format_question_detail(
         lines.append(f"正确答案：{ans}")
     if attempt is not None:
         att_data = _json_load(attempt.answer_json, {})
-        sel = att_data.get("selectedOptionIds") or att_data.get("selectedOptionId") or att_data.get("selected_option_id")
+        sel = (
+            att_data.get("selectedOptionIds")
+            or att_data.get("selectedOptionId")
+            or att_data.get("selected_option_id")
+        )
         if sel:
             by_id = {str(o.get("id") or ""): str(o.get("text") or "").strip() for o in options if isinstance(o, dict)}
             if isinstance(sel, list):
@@ -530,7 +610,9 @@ def search_context_picker(
     return {"palaces": palaces_out[:limit], "questions": questions_out[:limit], "mode": "search"}
 
 
-def _build_subject_syllabus_index(session: Session, subject_id: int, subject_name: str, current_palace_id: int | None) -> str:
+def _build_subject_syllabus_index(
+    session: Session, subject_id: int, subject_name: str, current_palace_id: int | None
+) -> str:
     chapters = (
         session.query(Chapter)
         .filter(Chapter.subject_id == subject_id)
@@ -640,7 +722,11 @@ def _auto_recall_attachment(
                 att = attempts.get(int(row.id))
                 wrong_boost = 3 if (att is not None and not att.correct) else (1 if att is not None else 0)
                 same_palace = 3 if (current_palace_id and row.palace_id == current_palace_id) else 0
-                return (-(msg_hits * 2 + stem_hits + wrong_boost + same_palace), -len(row.analysis or ""), -int(row.id))
+                return (
+                    -(msg_hits * 2 + stem_hits + wrong_boost + same_palace),
+                    -len(row.analysis or ""),
+                    -int(row.id),
+                )
 
             candidates.sort(key=score_q)
             picked_qs = candidates[:3]

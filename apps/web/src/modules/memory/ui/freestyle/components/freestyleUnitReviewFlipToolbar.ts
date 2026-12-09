@@ -6,23 +6,8 @@ import { toast } from '@/shared/feedback/toast'
 import { permanentMarkToggleLabel } from '@/shared/lib/mindmap-split-marks/splitMarks'
 
 /** Edit-mode 永久标记 switch for the mind-map toolbar (not the ⋯ menu). */
-export function buildPermanentMarkToolbarAction({
-  active,
-  markedCount,
-  disabled,
-  onToggle,
-}: {
-  active: boolean
-  markedCount: number
-  disabled?: boolean
-  onToggle: () => void
-}) {
-  return {
-    label: permanentMarkToggleLabel(active, markedCount),
-    active,
-    disabled,
-    onClick: onToggle,
-  }
+export function buildPermanentMarkToolbarAction({ active, markedCount, disabled, onToggle }: { active: boolean; markedCount: number; disabled?: boolean; onToggle: () => void }) {
+  return { label: permanentMarkToggleLabel(active, markedCount), active, disabled, onClick: onToggle }
 }
 
 type ReviewMoreAction = {
@@ -61,27 +46,17 @@ export function buildReviewToolbarExtensions({
           onToggle: onTogglePermanentMarkMode,
         })
       : null,
-    quizAction: onOpenScopeQuiz
-      ? { label: '做题', onClick: onOpenScopeQuiz, opensOverlay: true as const }
-      : null,
+    quizAction: onOpenScopeQuiz ? { label: '做题', onClick: onOpenScopeQuiz, opensOverlay: true as const } : null,
   }
 }
 
-export function useFreestyleUnitReviewNodeQuiz({
-  palaceId,
-  editorDoc,
-  enabled = true,
-}: {
+export function useFreestyleUnitReviewNodeQuiz({ palaceId, editorDoc, enabled = true }: {
   palaceId: number
   editorDoc: MindMapEditorState['editor_doc']
   /** Neighbor cards are preview-only; do not load their quiz bindings. */
   enabled?: boolean
 }) {
-  const quizNodeBindings = usePalaceQuizNodeBindings({
-    palaceId,
-    editorDoc,
-    enabled: Boolean(palaceId) && enabled,
-  })
+  const quizNodeBindings = usePalaceQuizNodeBindings({ palaceId, editorDoc, enabled: Boolean(palaceId) && enabled })
   const [nodeQuizOpen, setNodeQuizOpen] = useState(false)
   const [nodeQuizNodeUid, setNodeQuizNodeUid] = useState<string | null>(null)
   const [nodeQuizQuestionIds, setNodeQuizQuestionIds] = useState<number[]>([])
@@ -96,13 +71,7 @@ export function useFreestyleUnitReviewNodeQuiz({
     (nodeUid: string, kind?: 'objective' | 'subjective') => {
       const ids = quizNodeBindings.getOpenQuestionIds(nodeUid, kind)
       if (!ids.length) {
-        toast.message(
-          kind === 'subjective'
-            ? '该卡片没有关联主观题。'
-            : kind === 'objective'
-              ? '该卡片没有关联客观题。'
-              : '该卡片没有关联题目。',
-        )
+        toast.message(kind === 'subjective' ? '该卡片没有关联主观题。' : kind === 'objective' ? '该卡片没有关联客观题。' : '该卡片没有关联题目。')
         return
       }
       setNodeQuizNodeUid(nodeUid)
@@ -150,23 +119,11 @@ export function useFreestyleUnitReviewMoreActions({
       separatorBefore?: boolean
       opensOverlay?: boolean
     }> = [
-      {
-        label: isEditMode ? '返回学习' : '进入编辑',
-        onClick: handleToggleMode,
-      },
-      {
-        label: '复习进度',
-        onClick: () => setReviewUnitsPanelOpen(true),
-        separatorBefore: true,
-      },
+      { label: isEditMode ? '返回学习' : '进入编辑', onClick: handleToggleMode },
+      { label: '复习进度', onClick: () => setReviewUnitsPanelOpen(true), separatorBefore: true },
     ]
     const palaceTitle = card.palace_title || sessionTitle || `宫殿 ${card.palace_id}`
-    actions.push({
-      label: '复制导图',
-      onClick: onCopyMindMap,
-      opensOverlay: true,
-      separatorBefore: true,
-    })
+    actions.push({ label: '复制导图', onClick: onCopyMindMap, opensOverlay: true, separatorBefore: true })
     actions.push({
       label: '文字转脑图',
       onClick: () => { void onTextToMindMap() },

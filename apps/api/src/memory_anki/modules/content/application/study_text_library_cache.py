@@ -1,10 +1,3 @@
-"""In-memory copy of the palace and question text.
-
-The startup script asks for this once, before the window opens. Later page reads
-return the copy and do not open the database. English audio and subject images
-are not part of this copy.
-"""
-
 from __future__ import annotations
 
 import logging

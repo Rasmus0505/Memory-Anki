@@ -51,9 +51,7 @@ const PalaceReviewPage = lazyWithRetry(preloadPalaceReviewPage)
 const ProfilePage = lazyWithRetry(preloadProfilePage)
 const ProfileFeedbackPage = lazyWithRetry(() => import('@/pages/settings/FeedbackSettingsPage'))
 const ProfileAiPage = lazyWithRetry(() => import('@/pages/settings/AiSettingsPage'))
-const ProfileBackupsPage = lazyWithRetry(
-  () => import('@/pages/settings/BackupSettingsPage'),
-)
+const ProfileBackupsPage = lazyWithRetry(() => import('@/pages/settings/BackupSettingsPage'))
 
 function RouteFallback() {
   return <LoadingState text="正在加载页面…" />
@@ -78,11 +76,6 @@ function StartupRedirect() {
 }
 
 export function AppRoutes({ location }: { location?: Location }) {
-  // A resident route always passes its own stored location. In that case the
-  // route table must NOT read the router's live location: `useLocation`
-  // subscribes the caller to every navigation, which re-rendered each hidden
-  // resident page's entire subtree on every route change. Only the non-resident
-  // path (no `location` prop) needs the live value.
   if (location) return <AppRouteTable location={location} />
   return <LiveLocationRouteTable />
 }

@@ -27,19 +27,11 @@ function subscribe(listener: () => void) {
 /** A correct answer extends the streak; a wrong one ends it quietly. */
 export function recordQuizAnswer(key: string | null, correct: boolean): QuizComboSnapshot {
   const base = snapshot.key === key ? snapshot.combo : 0
-  snapshot = {
-    key,
-    combo: correct ? base + 1 : 0,
-    nonce: snapshot.nonce + 1,
-  }
+  snapshot = { key, combo: correct ? base + 1 : 0, nonce: snapshot.nonce + 1 }
   emit()
   return snapshot
 }
 
 export function useQuizCombo(key: string | null): number {
-  return useSyncExternalStore(
-    subscribe,
-    () => (snapshot.key === key ? snapshot.combo : 0),
-    () => 0,
-  )
+  return useSyncExternalStore(subscribe, () => (snapshot.key === key ? snapshot.combo : 0), () => 0)
 }

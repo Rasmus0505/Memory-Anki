@@ -9,8 +9,7 @@ export function getEditorFingerprint(state: MindMapEditorState | null | undefine
 }
 
 export function isConflictError(error: Error) {
-  return ('status' in error && error.status === 409)
-    || /冲突|fingerprint|stale|服务端已有更新/.test(error.message)
+  return ('status' in error && error.status === 409) || /冲突|fingerprint|stale|服务端已有更新/.test(error.message)
 }
 
 export type MindMapSessionStatus = 'idle' | 'loading' | 'ready' | 'saving' | 'conflicted' | 'error'
@@ -30,11 +29,6 @@ export type MindMapSessionAction<TMeta> =
   | { type: 'owner-cleared'; ownerId: number | null }
   | { type: 'load-started'; ownerId: number; operationId: number }
   | { type: 'load-succeeded'; ownerId: number; operationId: number; meta: TMeta; editorState: MindMapEditorState }
-  /**
-   * A read completed while this owner has local work that is newer than the
-   * response. Keep the canvas state, but still settle the loading indicator
-   * and refresh metadata from the server.
-   */
   | { type: 'load-local-state-preserved'; ownerId: number; operationId: number; meta: TMeta }
   | { type: 'load-failed'; ownerId: number; operationId: number; error: string }
   | { type: 'editor-changed'; editorState: MindMapEditorState }

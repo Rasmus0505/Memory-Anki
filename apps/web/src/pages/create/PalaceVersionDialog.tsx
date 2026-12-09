@@ -1,24 +1,12 @@
 import { ArrowLeft, Eye } from 'lucide-react'
-import type {
-  PalaceVersionDetail,
-  PalaceVersionSummary,
-} from '@/shared/api/contracts'
+import type { PalaceVersionDetail, PalaceVersionSummary } from '@/shared/api/contracts'
 import { MindMapEditorSurface } from '@/modules/content/public'
 import { Badge } from '@/shared/components/ui/badge'
 import { Button } from '@/shared/components/ui/button'
 import { Card, CardContent } from '@/shared/components/ui/card'
-import {
-  Dialog,
-  DialogClose,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-} from '@/shared/components/ui/dialog'
+import { Dialog, DialogClose, DialogContent, DialogHeader, DialogTitle } from '@/shared/components/ui/dialog'
 import { formatVersionSavedAt } from '@/modules/content/public'
-import {
-  normalizePreviewConfig,
-  normalizePreviewEditorDoc,
-} from '@/shared/lib/mindmapPreview'
+import { normalizePreviewConfig, normalizePreviewEditorDoc } from '@/shared/lib/mindmapPreview'
 
 interface PalaceVersionDialogProps {
   open: boolean
@@ -54,12 +42,7 @@ export function PalaceVersionDialog({
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="h-[min(80vh,900px)] max-h-[min(80vh,900px)] max-w-3xl overflow-hidden rounded-lg border-border/70 bg-background/98 p-0">
-        <DialogHeader>
-          <div>
-            <DialogTitle>宫殿恢复点</DialogTitle>
-          </div>
-          <DialogClose onClick={onClose} />
-        </DialogHeader>
+        <DialogHeader><div><DialogTitle>宫殿恢复点</DialogTitle></div><DialogClose onClick={onClose} /></DialogHeader>
 
         {previewingVersionId == null ? (
           <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-6">
@@ -77,39 +60,22 @@ export function PalaceVersionDialog({
                     >
                       <div className="min-w-0">
                         <div className="flex flex-wrap items-center gap-2 text-sm font-medium text-foreground">
-                          <span>
-                            {version.trigger_reason === 'editor_save'
-                              ? '自动恢复点'
-                              : version.trigger_reason}
-                          </span>
+                          <span>{version.trigger_reason === 'editor_save' ? '自动恢复点' : version.trigger_reason}</span>
                           <span className="text-muted-foreground">·</span>
-                          <span className="text-muted-foreground">
-                            {formatVersionSavedAt(version.created_at)}
-                          </span>
+                          <span className="text-muted-foreground">{formatVersionSavedAt(version.created_at)}</span>
                           <span className="text-muted-foreground">·</span>
-                          <Badge
-                            variant="outline"
-                            className="rounded-full px-2.5 py-0.5 text-[11px]"
-                          >
+                          <Badge variant="outline" className="rounded-full px-2.5 py-0.5 text-[11px]" >
                             恢复点 #{version.id}
                           </Badge>
                         </div>
                       </div>
 
                       <div className="flex flex-wrap gap-2">
-                        <Button
-                          variant="outline"
-                          size="sm"
-                          onClick={() => void onPreviewVersion(version.id)}
-                        >
+                        <Button variant="outline" size="sm" onClick={() => void onPreviewVersion(version.id)} >
                           <Eye className="mr-2 size-4" />
                           预览
                         </Button>
-                        <Button
-                          variant="outline"
-                          size="sm"
-                          onClick={() => void onRestoreVersion(version.id)}
-                        >
+                        <Button variant="outline" size="sm" onClick={() => void onRestoreVersion(version.id)} >
                           恢复这个版本
                         </Button>
                       </div>
@@ -135,11 +101,7 @@ export function PalaceVersionDialog({
                   返回列表
                 </Button>
                 {previewVersionDetail ? (
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    onClick={() => void onRestoreVersion(previewVersionDetail.id)}
-                  >
+                  <Button variant="outline" size="sm" onClick={() => void onRestoreVersion(previewVersionDetail.id)} >
                     恢复这个版本
                   </Button>
                 ) : null}
@@ -166,10 +128,7 @@ export function PalaceVersionDialog({
                       <span className="text-muted-foreground">
                         {formatVersionSavedAt(previewVersionDetail.created_at)}
                       </span>
-                      <Badge
-                        variant="outline"
-                        className="rounded-full px-2.5 py-0.5 text-[11px]"
-                      >
+                      <Badge variant="outline" className="rounded-full px-2.5 py-0.5 text-[11px]" >
                         恢复点 #{previewVersionDetail.id}
                       </Badge>
                     </div>
@@ -183,15 +142,9 @@ export function PalaceVersionDialog({
                       <MindMapEditorSurface
                         key={`preview-version-${previewVersionDetail.id}`}
                         editorState={{
-                          editor_doc: normalizePreviewEditorDoc(
-                            previewVersionDetail.editor_doc,
-                          ),
-                          editor_config: normalizePreviewConfig(
-                            previewVersionDetail.editor_config,
-                          ),
-                          editor_local_config: normalizePreviewConfig(
-                            previewVersionDetail.editor_local_config,
-                          ),
+                          editor_doc: normalizePreviewEditorDoc(previewVersionDetail.editor_doc),
+                          editor_config: normalizePreviewConfig(previewVersionDetail.editor_config),
+                          editor_local_config: normalizePreviewConfig(previewVersionDetail.editor_local_config),
                           lang: editorStateLang || 'zh',
                         }}
                         readonly

@@ -2,12 +2,8 @@
 
 from __future__ import annotations
 
-from collections.abc import Sequence
 from typing import Any
 
-from sqlalchemy.orm import Session
-
-from memory_anki.infrastructure.db._tables.palaces import Palace
 from memory_anki.modules.mindmap_document.api import build_document_tree
 
 
@@ -34,25 +30,4 @@ def ancestor_path(
     return path
 
 
-def list_node_parent_uids(session: Session, palace_ids: Sequence[int]) -> dict[str, str]:
-    """``node_uid`` → ``parent_uid`` for the given palaces."""
-    ids = sorted({int(item) for item in palace_ids if int(item) > 0})
-    if not ids:
-        return {}
-    rows = session.query(Palace.id, Palace.editor_doc).filter(Palace.id.in_(ids)).all()
-    parents: dict[str, str] = {}
-    for _palace_id, editor_doc in rows:
-        _root, nodes = build_tree_from_editor_doc(editor_doc)
-        for uid, node in nodes.items():
-            parent = str(node.get("parent_uid") or "").strip()
-            node_uid = str(uid or "").strip()
-            if node_uid and parent:
-                parents[node_uid] = parent
-    return parents
-
-
-__all__ = [
-    "ancestor_path",
-    "build_tree_from_editor_doc",
-    "list_node_parent_uids",
-]
+__all__ = ["ancestor_path", "build_tree_from_editor_doc"]

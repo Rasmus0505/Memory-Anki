@@ -1,38 +1,3 @@
-/**
- * Explicit in-section page hierarchy for the primary nav sections.
- *
- * Left-top 后退/前进 is section-scoped (not global browser history). When the
- * visit stack is thin (refresh / deep link), we still walk these parents so
- * each level has a clear "one step up".
- *
- * Hierarchy sketch:
- *
- *  随心 freestyle
- *    /freestyle
- *      └─ immersive feed (/freestyle)
- *
- *
- *  知识 palaces
- *    /palaces                          ← 学科书架（封面）
- *      ├─ /palaces/list[?subjectId]    ← 某一本书内的宫殿列表
- *      │    ├─ /palaces/:id            ← 单宫殿查看
-      │    └─ /palaces/:id/review ← 单宫殿复习（复用随心前端，不是随心页）
- *      └─ /knowledge[?subjectId]       ← 知识树编辑
- *
- *  英语 english
- *    /english/listening
- *      └─ /english/listening/courses/:id
- *
- *  创建 knowledge
- *    /palaces/new
- *      └─ /palaces/:id/edit
- *           └─ /palaces/:id/quiz
- *
- *  进度 progress
- *    /dashboard  今日学案
- *      ├─ /progress  学习进度
- *      └─ /exam      考试作战室
- */
 import {
   getNavigationSectionRoot,
   readNavigationPathname,
@@ -103,9 +68,7 @@ export function resolveSectionHierarchicalParent(fullPath: string): string | nul
   if (section === 'palaces') {
     if (pathname === '/palaces/list') return root
     if (/^\/palaces\/\d+\/review$/.test(pathname)) {
-      const subjectId = new URLSearchParams(search.startsWith('?') ? search.slice(1) : search).get(
-        'subjectId',
-      )
+      const subjectId = new URLSearchParams(search.startsWith('?') ? search.slice(1) : search).get('subjectId')
       if (subjectId && /^\d+$/.test(subjectId)) {
         return `/palaces/list?subjectId=${subjectId}`
       }
@@ -113,9 +76,7 @@ export function resolveSectionHierarchicalParent(fullPath: string): string | nul
     }
     if (/^\/palaces\/\d+$/.test(pathname)) {
       // Prefer returning into the subject book when we know the binding.
-      const subjectId = new URLSearchParams(search.startsWith('?') ? search.slice(1) : search).get(
-        'subjectId',
-      )
+      const subjectId = new URLSearchParams(search.startsWith('?') ? search.slice(1) : search).get('subjectId')
       if (subjectId && /^\d+$/.test(subjectId)) {
         return `/palaces/list?subjectId=${subjectId}`
       }

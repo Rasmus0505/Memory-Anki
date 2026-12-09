@@ -13,13 +13,7 @@ interface DictationFilmstripProps {
   className?: string
 }
 
-export function DictationFilmstrip({
-  sentences,
-  currentIndex,
-  completedIndexes,
-  onSelect,
-  className,
-}: DictationFilmstripProps) {
+export function DictationFilmstrip({ sentences, currentIndex, completedIndexes, onSelect, className }: DictationFilmstripProps) {
   const activeRef = useRef<HTMLButtonElement>(null)
   const railRef = useRef<HTMLDivElement>(null)
   useEffect(() => {
@@ -33,8 +27,7 @@ export function DictationFilmstrip({
       rail.scrollLeft + itemRect.left - railRect.left - (rail.clientWidth - itemRect.width) / 2,
     )
     const reducedMotion =
-      typeof window.matchMedia === 'function' &&
-      window.matchMedia('(prefers-reduced-motion: reduce)').matches
+      typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches
     if (typeof rail.scrollTo === 'function') {
       rail.scrollTo({ left: target, behavior: reducedMotion ? 'auto' : 'smooth' })
     } else {
@@ -53,11 +46,7 @@ export function DictationFilmstrip({
               key={sentence.id}
               ref={active ? activeRef : undefined}
               type="button"
-              className={cn(
-                'ed-filmstrip__item',
-                done && 'is-done',
-                active && 'is-active',
-              )}
+              className={cn('ed-filmstrip__item', done && 'is-done', active && 'is-active')}
               onClick={() => onSelect(index)}
               title={sentence.textEn}
               aria-label={`第 ${index + 1} 句${done ? '，已完成' : ''}`}
@@ -84,15 +73,11 @@ export function DictationPauseOverlay({ visible, onResume, resumeHint }: Dictati
   return (
     <div className="ed-overlay ed-overlay--pause" role="dialog" aria-label="已暂停">
       <div className="ed-overlay__card">
-        <span className="ed-overlay__icon">
-          <Pause className="size-6" />
-        </span>
+        <span className="ed-overlay__icon"><Pause className="size-6" /></span>
         <h2>已暂停</h2>
         <p>{resumeHint || '视频与听写都停在这一刻。按 Esc 或 Space 继续。'}</p>
         <div className="ed-overlay__actions">
-          <button type="button" className="ed-cta ed-cta--primary" onClick={onResume}>
-            继续 <kbd>Esc</kbd>
-          </button>
+          <button type="button" className="ed-cta ed-cta--primary" onClick={onResume}>继续 <kbd>Esc</kbd></button>
         </div>
       </div>
     </div>
@@ -109,22 +94,12 @@ interface DictationSummaryProps {
   onBack: () => void
 }
 
-export function DictationSummary({
-  visible,
-  title,
-  sentenceCount,
-  hasRound,
-  stats,
-  onRestart,
-  onBack,
-}: DictationSummaryProps) {
+export function DictationSummary({ visible, title, sentenceCount, hasRound, stats, onRestart, onBack }: DictationSummaryProps) {
   if (!visible) return null
   return (
     <div className="ed-overlay ed-overlay--summary" role="dialog" aria-label="本课完成">
       <div className="ed-summary">
-        <div className="ed-summary__burst" aria-hidden>
-          <Sparkles className="size-8" />
-        </div>
+        <div className="ed-summary__burst" aria-hidden><Sparkles className="size-8" /></div>
         <span className="ed-summary__eyebrow">CURTAIN CALL</span>
         <h2>{title}</h2>
         <p className="ed-summary__lead">
@@ -137,22 +112,10 @@ export function DictationSummary({
 
         {hasRound ? (
           <div className="ed-summary__stats">
-            <div>
-              <strong>{stats.firstTry}</strong>
-              <span>一次通过</span>
-            </div>
-            <div>
-              <strong>{stats.hinted}</strong>
-              <span>用过提示</span>
-            </div>
-            <div>
-              <strong>{stats.errors}</strong>
-              <span>输错次数</span>
-            </div>
-            <div>
-              <strong>{formatStudyDuration(stats.durationMs)}</strong>
-              <span>本轮用时</span>
-            </div>
+            <div><strong>{stats.firstTry}</strong><span>一次通过</span></div>
+            <div><strong>{stats.hinted}</strong><span>用过提示</span></div>
+            <div><strong>{stats.errors}</strong><span>输错次数</span></div>
+            <div><strong>{formatStudyDuration(stats.durationMs)}</strong><span>本轮用时</span></div>
           </div>
         ) : null}
 
@@ -174,9 +137,7 @@ export function DictationSummary({
           <button type="button" className="ed-cta ed-cta--primary" onClick={onRestart}>
             <RotateCcw className="size-4" /> 再练一遍 <kbd>Enter</kbd>
           </button>
-          <button type="button" className="ed-cta" onClick={onBack}>
-            返回片库 <kbd>Esc</kbd>
-          </button>
+          <button type="button" className="ed-cta" onClick={onBack}>返回片库 <kbd>Esc</kbd></button>
         </div>
       </div>
     </div>
@@ -193,13 +154,8 @@ export function DictationStartOverlay({ visible, onStart }: DictationStartOverla
   return (
     <div className="ed-overlay ed-overlay--start">
       <button type="button" className="ed-start" onClick={onStart}>
-        <span className="ed-start__ring">
-          <ArrowRight className="size-6" />
-        </span>
-        <span className="ed-start__copy">
-          <strong>开始本句</strong>
-          <span>按 Space 播放，随后直接拼写</span>
-        </span>
+        <span className="ed-start__ring"><ArrowRight className="size-6" /></span>
+        <span className="ed-start__copy"><strong>开始本句</strong><span>按 Space 播放，随后直接拼写</span></span>
       </button>
     </div>
   )
@@ -207,31 +163,17 @@ export function DictationStartOverlay({ visible, onStart }: DictationStartOverla
 
 export function DictationFlash({ message }: { message: string | null }) {
   if (!message) return null
-  return (
-    <div className="ed-flash" role="status" aria-live="polite">
-      {message}
-    </div>
-  )
+  return (<div className="ed-flash" role="status" aria-live="polite"> {message} </div>)
 }
 
-export function DictationPageMessage({
-  title,
-  description,
-  onBack,
-}: {
-  title: string
-  description: string
-  onBack: () => void
-}) {
+export function DictationPageMessage({ title, description, onBack }: { title: string; description: string; onBack: () => void }) {
   return (
     <div className="ed-page ed-page--message">
       <div className="ed-empty">
         <CircleAlert className="size-7" />
         <h2>{title}</h2>
         <p>{description}</p>
-        <button type="button" className="ed-cta ed-cta--primary" onClick={onBack}>
-          返回片库
-        </button>
+        <button type="button" className="ed-cta ed-cta--primary" onClick={onBack}>返回片库</button>
       </div>
     </div>
   )

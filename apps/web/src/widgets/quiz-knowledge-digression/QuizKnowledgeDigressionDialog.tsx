@@ -4,30 +4,11 @@ import { getPalaceEditorApi, MindMapEditorSurface } from '@/modules/content/publ
 import { buildEditorState } from '@/widgets/palace-memory-lookup/model/memoryLookupDialogSupport'
 import type { MindMapEditorState, QuizNodeBindingEdge } from '@/shared/api/contracts'
 import { Button } from '@/shared/components/ui/button'
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogTitle,
-} from '@/shared/components/ui/dialog'
+import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/shared/components/ui/dialog'
 import { MobileSheetHeader } from '@/shared/components/ui/mobile-sheet'
 import { cn } from '@/shared/lib/utils'
 
-/**
- * Fullscreen readonly mindmap digression from quiz practice.
- * Holds no quiz state — parent keeps attempt draft in memory while this overlay is open.
- */
-export function QuizKnowledgeDigressionDialog({
-  open,
-  onOpenChange,
-  edge,
-  returnLabel = '返回做题',
-}: {
-  open: boolean
-  onOpenChange: (open: boolean) => void
-  edge: QuizNodeBindingEdge | null
-  returnLabel?: string
-}) {
+export function QuizKnowledgeDigressionDialog({ open, onOpenChange, edge, returnLabel = '返回做题' }: { open: boolean; onOpenChange: (open: boolean) => void; edge: QuizNodeBindingEdge | null; returnLabel?: string }) {
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
   const [editorState, setEditorState] = useState<MindMapEditorState | null>(null)
@@ -139,9 +120,7 @@ export function QuizKnowledgeDigressionDialog({
               className="h-full w-full border-0"
             />
           ) : (
-            <div className="flex h-full items-center justify-center text-sm text-muted-foreground">
-              暂无导图内容。
-            </div>
+            <div className="flex h-full items-center justify-center text-sm text-muted-foreground">暂无导图内容。</div>
           )}
         </div>
       </DialogContent>
@@ -149,12 +128,7 @@ export function QuizKnowledgeDigressionDialog({
   )
 }
 
-export function QuizKnowledgeEdgePicker({
-  open,
-  onOpenChange,
-  edges,
-  onSelect,
-}: {
+export function QuizKnowledgeEdgePicker({ open, onOpenChange, edges, onSelect }: {
   open: boolean
   onOpenChange: (open: boolean) => void
   edges: QuizNodeBindingEdge[]
@@ -183,9 +157,7 @@ export function QuizKnowledgeEdgePicker({
                 }}
               >
                 <span className="text-sm font-medium">{edge.node_text || edge.node_uid}</span>
-                <span className="text-xs text-muted-foreground">
-                  {palaceLabel}
-                </span>
+                <span className="text-xs text-muted-foreground">{palaceLabel}</span>
               </button>
             )
           })}

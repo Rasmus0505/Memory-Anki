@@ -24,7 +24,5 @@ def _item_id(item: Any) -> Any:
 
 def deterministic_shuffle[T](items: Sequence[T], *, seed: int, salt: str = "") -> list[T]:
     indexed = list(enumerate(items))
-    indexed.sort(
-        key=lambda pair: (stable_mix(seed, "shuffle", salt, pair[0], _item_id(pair[1])), pair[0])
-    )
+    indexed.sort(key=lambda pair: (stable_mix(seed, "shuffle", salt, pair[0], _item_id(pair[1])), pair[0]))
     return [item for _, item in indexed]

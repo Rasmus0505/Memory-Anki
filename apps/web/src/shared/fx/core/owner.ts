@@ -1,8 +1,3 @@
-/**
- * Owner-scoped scheduling for effects. Every delayed step of a cue belongs to an
- * owner (a card encounter, a round, a page); retiring the owner cancels all of
- * its pending steps, so a stale sequence can never land on the next card.
- */
 
 export interface FxPlayback {
   readonly owner: string

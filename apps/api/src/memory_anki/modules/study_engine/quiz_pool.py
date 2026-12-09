@@ -1,18 +1,3 @@
-"""刷题流的做题池：这一轮出哪些题、按什么顺序。
-
-范围规则：
-- 「本轮单元」（默认）：只出绑定在本轮复习单元上的题，外加从宫殿根到单元锚点
-  这条路径上每个节点的题；兄弟分支不出。没有绑定记录的题按绑在宫殿根上算。
-- 「整座宫殿」：本轮宫殿的全部题。
-- 今天的新宫殿冲刺宫殿永远整宫出题。
-- 被「移除本队列」整宫移走的、在做题里删掉的宫殿不出题。
-- 默认不出外部 AI 补漏题；客观/主观按勾选过滤。
-- 近期答对过的题不再重出（``skip_recent_days`` 个学习日内，见 ``quiz_freshness``）。
-
-顺序：同一宫殿内先按题号，再按设置洗牌（跨宫殿随机 / 单宫殿随机），客观主观
-可以混排或先后。洗牌由种子决定，同样的输入永远同样的顺序。
-"""
-
 from __future__ import annotations
 
 from collections.abc import Iterable, Mapping, Sequence
@@ -120,9 +105,7 @@ def unit_scope(
 ) -> tuple[dict[int, set[str]], dict[int, str]]:
     """每座宫殿里本轮能出题的节点（单元自身 + 根到锚点的路径），以及各宫殿的根。"""
     scheduled = set(palace_ids)
-    roots = {
-        pid: tree.root_uid for pid, tree in trees.items() if pid in scheduled and tree.root_uid
-    }
+    roots = {pid: tree.root_uid for pid, tree in trees.items() if pid in scheduled and tree.root_uid}
     scope: dict[int, set[str]] = {}
     for unit in units:
         if unit.palace_id not in scheduled:
@@ -137,11 +120,7 @@ def unit_scope(
             seen.add(current)
             nodes.add(current)
             current = str(tree.parents.get(current) or "")
-        if (
-            unit.palace_id not in roots
-            and unit.anchor_uid
-            and not tree.parents.get(unit.anchor_uid)
-        ):
+        if unit.palace_id not in roots and unit.anchor_uid and not tree.parents.get(unit.anchor_uid):
             roots[unit.palace_id] = unit.anchor_uid
     return scope, roots
 
@@ -162,9 +141,7 @@ def _order_by_scope(
     if scope == SCOPE_SINGLE:
         result: list[QuestionRef] = []
         for pid in palace_ids:
-            result.extend(
-                deterministic_shuffle(list(by_palace.get(pid, ())), seed=seed, salt=f"palace:{pid}")
-            )
+            result.extend(deterministic_shuffle(list(by_palace.get(pid, ())), seed=seed, salt=f"palace:{pid}"))
         return result
     flat = [q for pid in palace_ids for q in by_palace.get(pid, ())]
     return deterministic_shuffle(flat, seed=seed, salt="cross")
@@ -186,19 +163,11 @@ def order_questions(
         for pid in palace_ids:
             for kind in kind_order:
                 cards = [q for q in by_palace.get(pid, ()) if q.kind == kind]
-                result.extend(
-                    deterministic_shuffle(cards, seed=settings.seed, salt=f"palace:{pid}:{kind}")
-                )
+                result.extend(deterministic_shuffle(cards, seed=settings.seed, salt=f"palace:{pid}:{kind}"))
         return result
     for kind in kind_order:
-        kind_by_palace = {
-            pid: [q for q in by_palace.get(pid, ()) if q.kind == kind] for pid in palace_ids
-        }
-        result.extend(
-            _order_by_scope(
-                kind_by_palace, palace_ids, scope=settings.quiz_scope, seed=settings.seed
-            )
-        )
+        kind_by_palace = {pid: [q for q in by_palace.get(pid, ()) if q.kind == kind] for pid in palace_ids}
+        result.extend(_order_by_scope(kind_by_palace, palace_ids, scope=settings.quiz_scope, seed=settings.seed))
     return result
 
 
@@ -206,14 +175,10 @@ def build_pool(request: PoolRequest) -> QuizPool:
     settings = request.settings
     scheduled = unique_positive(request.palace_ids)
     ordered_palaces = [
-        pid
-        for pid in scheduled
-        if pid not in request.removed_palace_ids and pid not in request.skipped_palace_ids
+        pid for pid in scheduled if pid not in request.removed_palace_ids and pid not in request.skipped_palace_ids
     ]
     unit_scope_active = settings.range_mode != RANGE_WHOLE_PALACE
-    scope, roots = (
-        unit_scope(request.units, request.trees, scheduled) if unit_scope_active else ({}, {})
-    )
+    scope, roots = unit_scope(request.units, request.trees, scheduled) if unit_scope_active else ({}, {})
 
     def eligible(q: QuestionRef) -> bool:
         if not unit_scope_active or q.palace_id in request.whole_palace_ids:

@@ -1,16 +1,5 @@
 import type { PalaceGroupedItem, PalaceGroupedListResponse } from '@/shared/api/contracts'
 
-/**
- * View model for the palace editor's directory tree.
- *
- * The tree is assembled on the client from three read endpoints because none of
- * them returns the whole shape: `/subjects` has every subject (including empty
- * ones), `/subjects/{id}/tree` has the complete chapter tree (including empty
- * chapters, which are drag targets), and `/palaces/grouped` has every live
- * palace with its primary chapter. Keeping the merge pure makes the placement
- * rules testable without React or network.
- */
-
 export interface DirectorySubjectSummary {
   id: number
   name: string
@@ -111,12 +100,6 @@ interface CollectedPalace {
   bucketSubjectId: number | null
 }
 
-/**
- * `/palaces/grouped` lists the same palace under `groups` (by display group) and
- * under `subjects` (by subject/chapter); a palace bound to two subjects appears
- * twice. The directory shows each palace exactly once, so collapse them by id,
- * preferring the subject bucket as the ownership hint.
- */
 function collectPalaces(grouped: PalaceGroupedListResponse | null | undefined) {
   const byId = new Map<number, CollectedPalace>()
   if (!grouped) return byId
@@ -194,25 +177,16 @@ function toPalaceNode(
  * resolvable primary chapter fall back to the subject's 「未分类」 bucket, and
  * palaces with no known subject to the root 「未分类」 bucket.
  */
-export function buildPalaceDirectoryTree({
-  subjects,
-  chapterTrees,
-  grouped,
-}: BuildPalaceDirectoryTreeInput): PalaceDirectoryTree {
+export function buildPalaceDirectoryTree({ subjects, chapterTrees, grouped }: BuildPalaceDirectoryTreeInput): PalaceDirectoryTree {
   const subjectNodes = new Map<number, DirectorySubjectNode>()
   const chapterIndex = new Map<number, DirectoryChapterNode>()
 
-  const sortedSubjects = [...subjects]
-    .filter((subject) => typeof subject?.id === 'number')
+  const sortedSubjects = [...subjects].filter((subject) => typeof subject?.id === 'number')
     .sort((left, right) => compareOrderThenName({
       sortOrder: left.sort_order ?? 0,
       name: left.name ?? '',
       id: left.id,
-    }, {
-      sortOrder: right.sort_order ?? 0,
-      name: right.name ?? '',
-      id: right.id,
-    }))
+    }, { sortOrder: right.sort_order ?? 0, name: right.name ?? '', id: right.id }))
 
   for (const subject of sortedSubjects) {
     const node: DirectorySubjectNode = {
@@ -247,11 +221,7 @@ export function buildPalaceDirectoryTree({
       primaryChapter.palaces.push(toPalaceNode(palace, primaryChapter.id, primaryChapter.subjectId))
       continue
     }
-    const subjectId =
-      bucketSubjectId
-      ?? palace.resolved_subject?.id
-      ?? palace.primary_chapter?.subject_id
-      ?? null
+    const subjectId = bucketSubjectId ?? palace.resolved_subject?.id ?? palace.primary_chapter?.subject_id ?? null
     const subjectNode = subjectId != null ? subjectNodes.get(subjectId) : undefined
     if (subjectNode) {
       subjectNode.ungrouped.push(toPalaceNode(palace, null, subjectNode.id))
@@ -292,8 +262,7 @@ export function filterPalaceDirectoryTree(
 
   const filterChapter = (chapter: DirectoryChapterNode): DirectoryChapterNode | null => {
     if (matches(chapter.name)) return chapter
-    const children = chapter.children
-      .map(filterChapter)
+    const children = chapter.children.map(filterChapter)
       .filter((child): child is DirectoryChapterNode => child != null)
     const palaces = chapter.palaces.filter((palace) => matches(palace.title))
     if (!children.length && !palaces.length) return null
@@ -306,18 +275,14 @@ export function filterPalaceDirectoryTree(
       subjects.push(subject)
       continue
     }
-    const chapters = subject.chapters
-      .map(filterChapter)
+    const chapters = subject.chapters.map(filterChapter)
       .filter((chapter): chapter is DirectoryChapterNode => chapter != null)
     const ungrouped = subject.ungrouped.filter((palace) => matches(palace.title))
     if (!chapters.length && !ungrouped.length) continue
     subjects.push({ ...subject, chapters, ungrouped })
   }
 
-  return {
-    subjects,
-    ungrouped: tree.ungrouped.filter((palace) => matches(palace.title)),
-  }
+  return { subjects, ungrouped: tree.ungrouped.filter((palace) => matches(palace.title)) }
 }
 
 /** Ids of every palace the tree currently shows, in render order. */

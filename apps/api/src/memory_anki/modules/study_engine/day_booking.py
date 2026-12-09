@@ -78,16 +78,12 @@ def book_day(
         due = locked_due_date or today
         interval = max(0, (due - today).days)
     elif anchored:
-        interval = rules.anchor_interval_days(
-            rating=rating, step_pending=step_pending, was_passed=has_passed
-        )
+        interval = rules.anchor_interval_days(rating=rating, step_pending=step_pending, was_passed=has_passed)
         anchor_applied = True
         due = today + timedelta(days=interval)
     else:
         if lapse_original is not None and lapse_started is not None and today > lapse_started:
-            interval = rules.lapse_recovery_days(
-                rating=rating, original_interval_days=lapse_original
-            )
+            interval = rules.lapse_recovery_days(rating=rating, original_interval_days=lapse_original)
             lapse_original = None
             lapse_started = None
             guardrail_applied = True
@@ -135,8 +131,6 @@ def project_stage(*, current_stage: int, rating: int, booking: DayBooking) -> in
     if rating == 1:
         return 0
     interval = (
-        booking.interval_days
-        if booking.anchor_applied or booking.guardrail_applied
-        else booking.raw_interval_days
+        booking.interval_days if booking.anchor_applied or booking.guardrail_applied else booking.raw_interval_days
     )
     return max(rules.MIN_PASSED_STAGE_INDEX, rules.stage_for_interval(interval))

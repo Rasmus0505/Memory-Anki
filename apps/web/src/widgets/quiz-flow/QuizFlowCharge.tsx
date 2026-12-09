@@ -4,14 +4,7 @@ import { useQuizFlowCharge } from '@/widgets/quiz-flow/shared-stage/flow-feedbac
 import { PwaQuizChargeBar } from '@/widgets/quiz-flow/shared-stage/pwa-feed/PwaQuizChargeBar'
 
 /** 4–6 格一段的粘土进度条（沿用已定稿的刷题流反馈引擎）。 */
-export function QuizFlowCharge({
-  activeId,
-  activeState,
-  questionIds,
-  states,
-  roundId,
-  size = 'roomy',
-}: {
+export function QuizFlowCharge({ activeId, activeState, questionIds, states, roundId, size = 'roomy' }: {
   size?: 'compact' | 'roomy'
   activeId: number | null
   activeState: QuizRuntimeState | undefined

@@ -5,11 +5,7 @@ import {
   saveSessionProgressApi,
   type SessionProgressPayload,
 } from '@/modules/session/public'
-import type {
-  PalaceEditorMeta,
-  PalaceVersionDetail,
-  PalaceVersionListResponse,
-} from '@/shared/api/contracts'
+import type { PalaceEditorMeta, PalaceVersionDetail, PalaceVersionListResponse } from '@/shared/api/contracts'
 
 export function getPracticeSessionProgressApi(id: number) {
   return getSessionProgressApi('practice', id)

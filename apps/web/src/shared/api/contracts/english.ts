@@ -33,11 +33,7 @@ export interface EnglishCourseDetail extends EnglishCourseSummary {
 export interface EnglishWorkspaceResponse {
   continueCourse: EnglishCourseSummary | null
   recentCourses: EnglishCourseSummary[]
-  stats: {
-    total_courses: number
-    unfinished_courses: number
-    completed_courses: number
-  }
+  stats: { total_courses: number; unfinished_courses: number; completed_courses: number }
 }
 export interface EnglishCourseImportResponse {
   course: EnglishCourseSummary

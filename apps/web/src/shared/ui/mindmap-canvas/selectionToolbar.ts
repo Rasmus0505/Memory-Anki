@@ -1,9 +1,5 @@
 export type SelectionToolbarActionVariant =
-  | 'default'
-  | 'destructive'
-  | 'outline'
-  | 'secondary'
-  | 'ghost'
+  | 'default' | 'destructive' | 'outline' | 'secondary' | 'ghost'
 
 export interface SelectionToolbarAction {
   id: string

@@ -1,9 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { LoaderCircle } from 'lucide-react'
-import {
-  adjustUnitScheduleApi,
-  type AdjustUnitScheduleResultDto,
-} from '@/modules/memory/ui/review/api/unitReviewApi'
+import { adjustUnitScheduleApi, type AdjustUnitScheduleResultDto } from '@/modules/memory/ui/review/api/unitReviewApi'
 import { INTERVAL_BAND_BOUNDS, intervalBandLabel } from '@/modules/memory/ui/review/model/intervalBands'
 import {
   intervalDaysUntil,
@@ -49,11 +46,7 @@ function levelDays(level: number) {
 }
 
 /** The level the thumb is aiming at, while the learner is still dragging. */
-export type ReviewLevelTargetPreview = {
-  level: number
-  intervalDays: number
-  dueDate: string
-}
+export type ReviewLevelTargetPreview = { level: number; intervalDays: number; dueDate: string }
 
 export type ReviewLevelBarProps = {
   unitId: string
@@ -103,12 +96,7 @@ export function ReviewLevelBar({
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   /** What this bar just booked, until the parent's projection catches up. */
-  const [applied, setApplied] = useState<{
-    unitId: string
-    stageIndex: number
-    intervalDays: number
-    dueDate: string
-  } | null>(null)
+  const [applied, setApplied] = useState<{ unitId: string; stageIndex: number; intervalDays: number; dueDate: string } | null>(null)
 
   const maxDate = useMemo(() => schedulableDueMax(), [])
   const minDate = useMemo(() => toIsoDate(studyDayStart()), [])
@@ -177,10 +165,7 @@ export function ReviewLevelBar({
     setError(null)
     try {
       const result = useCustomDate
-        ? await adjustUnitScheduleApi(unitId, {
-            operation_id: operationId(),
-            due_date: customDate,
-          })
+        ? await adjustUnitScheduleApi(unitId, { operation_id: operationId(), due_date: customDate })
         : await adjustUnitScheduleApi(unitId, {
             operation_id: operationId(),
             stage_index: target,
@@ -274,11 +259,7 @@ export function ReviewLevelBar({
           data-adjustable={adjustable ? 'true' : undefined}
           data-wrong-this-round={wrongThisRound ? 'true' : undefined}
           title={wrongThisRound ? '本轮关联题目答错' : undefined}
-          className={cn(
-            'flex min-w-0 flex-1 flex-col gap-1',
-            compact ? 'max-w-52' : 'max-w-[26rem]',
-            className,
-          )}
+          className={cn('flex min-w-0 flex-1 flex-col gap-1', compact ? 'max-w-52' : 'max-w-[26rem]', className)}
         >
           <div className="flex min-w-0 items-center justify-between gap-2 text-[11px] leading-4">
             <span className="truncate text-foreground" data-testid="review-level-current">
@@ -380,20 +361,12 @@ export function ReviewLevelBar({
           />
         </div>
 
-        <p className="text-[11px] leading-4 text-muted-foreground">
-          只改排期，不改记忆评估；下次评分会按新间隔继续。
-        </p>
+        <p className="text-[11px] leading-4 text-muted-foreground">只改排期，不改记忆评估；下次评分会按新间隔继续。</p>
 
-        {error ? (
-          <p role="alert" className="text-xs text-destructive">
-            {error}
-          </p>
-        ) : null}
+        {error ? (<p role="alert" className="text-xs text-destructive"> {error} </p>) : null}
 
         <div className="flex justify-end gap-2">
-          <Button type="button" variant="ghost" size="sm" disabled={Boolean(busy)} onClick={closeConfirm}>
-            取消
-          </Button>
+          <Button type="button" variant="ghost" size="sm" disabled={Boolean(busy)} onClick={closeConfirm}>取消</Button>
           <Button
             type="button"
             size="sm"

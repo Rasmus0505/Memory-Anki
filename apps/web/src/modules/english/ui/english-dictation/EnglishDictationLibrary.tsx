@@ -148,9 +148,7 @@ export function EnglishDictationLibrary() {
           <CircleAlert className="size-7" />
           <h2>片库没有加载出来</h2>
           <p>{state.error}</p>
-          <button type="button" className="ed-cta ed-cta--primary" onClick={() => void refresh()}>
-            重试
-          </button>
+          <button type="button" className="ed-cta ed-cta--primary" onClick={() => void refresh()}>重试</button>
         </div>
       </div>
     )
@@ -165,16 +163,9 @@ export function EnglishDictationLibrary() {
         <EnglishZoneNav zone="listening" className="ed-zone-nav" />
 
         <header className="ed-library__hero">
-          <div className="ed-library__hero-copy">
-            <h1>听写剧场</h1>
-            <p>
-              上传视频与英文字幕，一句一句把台词拼出来。中文字幕可选，全键盘操作，鼠标可以完全不碰。
-            </p>
-          </div>
+          <div className="ed-library__hero-copy"><h1>听写剧场</h1><p>上传视频与英文字幕，一句一句把台词拼出来。中文字幕可选，全键盘操作，鼠标可以完全不碰。</p></div>
           <div className="ed-library__hero-actions">
-            <span className="ed-library__formats">
-              <Captions className="size-4" /> SRT · VTT · ASS
-            </span>
+            <span className="ed-library__formats"><Captions className="size-4" /> SRT · VTT · ASS</span>
             <button type="button" className="ed-cta ed-cta--primary ed-cta--lg" onClick={() => setImportOpen(true)}>
               <Plus className="size-4" />
               导入课程
@@ -190,26 +181,16 @@ export function EnglishDictationLibrary() {
           />
         ) : courses.length > 0 ? (
           <section className="ed-library-empty-hero">
-            <div className="ed-library-empty-hero__icon">
-              <Sparkles className="size-8" />
-            </div>
-            <div>
-              <h2>手头的课程都完成了</h2>
-              <p>从下面的片库挑一部再练一轮，或者导入新的视频与字幕。</p>
-            </div>
+            <div className="ed-library-empty-hero__icon"><Sparkles className="size-8" /></div>
+            <div><h2>手头的课程都完成了</h2><p>从下面的片库挑一部再练一轮，或者导入新的视频与字幕。</p></div>
             <button type="button" className="ed-cta ed-cta--primary" onClick={() => setImportOpen(true)}>
               <Upload className="size-4" /> 导入新的
             </button>
           </section>
         ) : (
           <section className="ed-library-empty-hero">
-            <div className="ed-library-empty-hero__icon">
-              <Film className="size-8" />
-            </div>
-            <div>
-              <h2>片库还是空的</h2>
-              <p>准备一个视频和它的英文字幕文件，剩下的交给本地解析。不需要联网，也不会上传素材到任何云端 AI。</p>
-            </div>
+            <div className="ed-library-empty-hero__icon"><Film className="size-8" /></div>
+            <div><h2>片库还是空的</h2><p>准备一个视频和它的英文字幕文件，剩下的交给本地解析。不需要联网，也不会上传素材到任何云端 AI。</p></div>
             <button type="button" className="ed-cta ed-cta--primary" onClick={() => setImportOpen(true)}>
               <Upload className="size-4" /> 导入第一部
             </button>
@@ -268,11 +249,7 @@ export function EnglishDictationLibrary() {
             <div className="ed-empty ed-empty--shelf">
               <Film className="size-6" />
               <h3>{courses.length === 0 ? '还没有课程' : '没有匹配的课程'}</h3>
-              <p>
-                {courses.length === 0
-                  ? '导入视频和字幕，片库会记住每一句的进度。'
-                  : '换一个关键词，或切回「全部」。'}
-              </p>
+              <p>{courses.length === 0 ? '导入视频和字幕，片库会记住每一句的进度。' : '换一个关键词，或切回「全部」。'}</p>
             </div>
           )}
         </section>
@@ -291,15 +268,7 @@ export function EnglishDictationLibrary() {
   )
 }
 
-function ContinueCard({
-  course,
-  onContinue,
-  onImport,
-}: {
-  course: EnglishCourseSummary
-  onContinue: () => void
-  onImport: () => void
-}) {
+function ContinueCard({ course, onContinue, onImport }: { course: EnglishCourseSummary; onContinue: () => void; onImport: () => void }) {
   const progress = courseProgress(course)
   return (
     <section className="ed-continue" data-testid="english-continue-card">
@@ -320,34 +289,15 @@ function ContinueCard({
           <button type="button" className="ed-cta ed-cta--primary ed-cta--lg" onClick={onContinue}>
             继续听写 <ArrowRight className="size-4" />
           </button>
-          <button type="button" className="ed-cta" onClick={onImport}>
-            <Plus className="size-4" /> 导入新的
-          </button>
+          <button type="button" className="ed-cta" onClick={onImport}><Plus className="size-4" /> 导入新的</button>
         </div>
       </div>
-      <div className="ed-continue__reel" aria-hidden>
-        <span />
-        <span />
-        <span />
-        <span />
-      </div>
+      <div className="ed-continue__reel" aria-hidden><span /><span /><span /><span /></div>
     </section>
   )
 }
 
-function CourseCard({
-  course,
-  index,
-  deleting,
-  onOpen,
-  onDelete,
-}: {
-  course: EnglishCourseSummary
-  index: number
-  deleting: boolean
-  onOpen: () => void
-  onDelete: () => void
-}) {
+function CourseCard({ course, index, deleting, onOpen, onDelete }: { course: EnglishCourseSummary; index: number; deleting: boolean; onOpen: () => void; onDelete: () => void }) {
   const progress = courseProgress(course)
   return (
     <RowContextMenu
@@ -373,12 +323,8 @@ function CourseCard({
             </span>
           </div>
           <div className="ed-course-card__meta">
-            <span>
-              <Captions className="size-3.5" /> {course.sentenceCount} 句
-            </span>
-            <span>
-              <Clock3 className="size-3.5" /> {formatDuration(course.durationSeconds)}
-            </span>
+            <span><Captions className="size-3.5" /> {course.sentenceCount} 句</span>
+            <span><Clock3 className="size-3.5" /> {formatDuration(course.durationSeconds)}</span>
             <span>{formatDate(course.updatedAt)}</span>
           </div>
           <div className="ed-course-card__progress" aria-hidden>
@@ -407,10 +353,7 @@ function CourseCard({
 function LibraryLoading() {
   return (
     <div className="ed-library ed-library--message" aria-label="片库载入中">
-      <div className="ed-library__loading">
-        <LoaderCircle className="size-6 animate-spin" />
-        <span>正在打开片库…</span>
-      </div>
+      <div className="ed-library__loading"><LoaderCircle className="size-6 animate-spin" /><span>正在打开片库…</span></div>
     </div>
   )
 }
@@ -512,13 +455,7 @@ function ImportCourseDialog({ open, onClose, onImported }: ImportCourseDialogPro
             <h2>导入一部听写课程</h2>
             <p>视频和字幕都在本机解析，不调用 ASR，也不上传到云端。</p>
           </div>
-          <button
-            type="button"
-            className="ed-icon-button"
-            onClick={onClose}
-            disabled={uploading}
-            aria-label="关闭"
-          >
+          <button type="button" className="ed-icon-button" onClick={onClose} disabled={uploading} aria-label="关闭" >
             <X className="size-4" />
           </button>
         </header>
@@ -565,10 +502,7 @@ function ImportCourseDialog({ open, onClose, onImported }: ImportCourseDialogPro
           </label>
 
           {error ? (
-            <div className="ed-import__error">
-              <CircleAlert className="size-4" />
-              <span>{error}</span>
-            </div>
+            <div className="ed-import__error"><CircleAlert className="size-4" /><span>{error}</span></div>
           ) : null}
 
           <div className="ed-import__tips">
@@ -583,9 +517,7 @@ function ImportCourseDialog({ open, onClose, onImported }: ImportCourseDialogPro
             {englishFile ? ` · 字幕 ${formatFileSize(englishFile.size)}` : ''}
           </span>
           <div className="ed-panel-actions">
-            <button type="button" className="ed-cta" onClick={onClose} disabled={uploading}>
-              取消
-            </button>
+            <button type="button" className="ed-cta" onClick={onClose} disabled={uploading}>取消</button>
             <button
               type="button"
               className="ed-cta ed-cta--primary"
@@ -602,15 +534,7 @@ function ImportCourseDialog({ open, onClose, onImported }: ImportCourseDialogPro
   )
 }
 
-function FileDrop({
-  slot,
-  icon,
-  label,
-  hint,
-  accept,
-  file,
-  onPick,
-}: {
+function FileDrop({ slot, icon, label, hint, accept, file, onPick }: {
   slot: FileSlot
   icon: ReactNode
   label: string
@@ -639,22 +563,13 @@ function FileDrop({
     >
       <span className="ed-drop__icon">{icon}</span>
       <div className="ed-drop__copy">
-        <span className="ed-drop__label">
-          {label}
-          {slot === 'chinese' ? <em>可选</em> : null}
-        </span>
+        <span className="ed-drop__label">{label} {slot === 'chinese' ? <em>可选</em> : null}</span>
         {file ? (
-          <span className="ed-drop__file">
-            {file.name} · {formatFileSize(file.size)}
-          </span>
-        ) : hint ? (
-          <span className="ed-drop__hint">{hint}</span>
-        ) : null}
+          <span className="ed-drop__file">{file.name} · {formatFileSize(file.size)}</span>
+        ) : hint ? (<span className="ed-drop__hint">{hint}</span>) : null}
       </div>
       <div className="ed-drop__actions">
-        <label htmlFor={inputId} className="ed-mini-button">
-          {file ? '更换' : '选择文件'}
-        </label>
+        <label htmlFor={inputId} className="ed-mini-button">{file ? '更换' : '选择文件'}</label>
         {file ? (
           <button
             type="button"

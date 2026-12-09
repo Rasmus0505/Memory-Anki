@@ -22,11 +22,7 @@ export function panelMaxHeight(top: number): number {
 }
 
 /** Prefer bottom-right of anchor rect; flip when near edges. */
-export function positionNearRect(rect: DOMRect): {
-  left: number
-  top: number
-  maxHeight: number
-} {
+export function positionNearRect(rect: DOMRect): { left: number; top: number; maxHeight: number } {
   const width = fittedPanelWidth()
   let left = rect.right + 4
   let top = rect.bottom + 4
@@ -43,9 +39,7 @@ export function positionNearRect(rect: DOMRect): {
 }
 
 export function positionNearPoint(clientX: number, clientY: number) {
-  return positionNearRect(
-    new DOMRect(clientX, clientY, 0, 0),
-  )
+  return positionNearRect(new DOMRect(clientX, clientY, 0, 0))
 }
 
 export function positionAnchorNearSelection(range: Range): { left: number; top: number } {

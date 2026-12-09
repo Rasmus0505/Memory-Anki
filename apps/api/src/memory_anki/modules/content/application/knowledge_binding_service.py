@@ -25,12 +25,7 @@ class KnowledgeBindingValidationError(ValueError):
 
 
 def ensure_uncategorized_subject(session: Session) -> Subject:
-    subject = (
-        session.query(Subject)
-        .filter(Subject.name == UNCATEGORIZED_SUBJECT_NAME)
-        .order_by(Subject.id)
-        .first()
-    )
+    subject = session.query(Subject).filter(Subject.name == UNCATEGORIZED_SUBJECT_NAME).order_by(Subject.id).first()
     if subject is None:
         max_sort = session.query(Subject.sort_order).order_by(Subject.sort_order.desc()).first()
         subject = Subject(
@@ -80,9 +75,7 @@ def knowledge_binding_json(session: Session, palace: Palace) -> dict:
             )
         ],
         "explicit_chapter_ids": sorted(explicit_ids),
-        "inherited_chapter_ids": sorted(
-            chapter.id for chapter in chapters if chapter.id not in explicit_ids
-        ),
+        "inherited_chapter_ids": sorted(chapter.id for chapter in chapters if chapter.id not in explicit_ids),
         "primary_chapter_id": palace.primary_chapter_id,
         "binding_revision": int(getattr(palace, "binding_revision", 0) or 0),
     }
@@ -108,9 +101,7 @@ def update_palace_knowledge_binding(
     allowed_subject_ids = {subject.id for subject in subjects}
     normalized_chapter_ids = sorted({int(value) for value in chapter_ids})
     chapters = (
-        session.query(Chapter).filter(Chapter.id.in_(normalized_chapter_ids)).all()
-        if normalized_chapter_ids
-        else []
+        session.query(Chapter).filter(Chapter.id.in_(normalized_chapter_ids)).all() if normalized_chapter_ids else []
     )
     found_chapter_ids = {chapter.id for chapter in chapters}
     missing_chapter_ids = [value for value in normalized_chapter_ids if value not in found_chapter_ids]
@@ -126,14 +117,8 @@ def update_palace_knowledge_binding(
 
     palace.subjects = subjects
     _, expanded_ids = set_palace_chapter_links(session, palace, normalized_chapter_ids)
-    preferred = (
-        preferred_primary_chapter_id
-        if preferred_primary_chapter_id in found_chapter_ids
-        else None
-    )
-    reconcile_palace_chapter_binding(
-        session, palace, preferred_primary_chapter_id=preferred
-    )
+    preferred = preferred_primary_chapter_id if preferred_primary_chapter_id in found_chapter_ids else None
+    reconcile_palace_chapter_binding(session, palace, preferred_primary_chapter_id=preferred)
     palace.binding_revision = current_revision + 1
     session.flush()
     uow.commit()

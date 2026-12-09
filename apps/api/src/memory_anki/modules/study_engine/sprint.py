@@ -1,12 +1,3 @@
-"""新宫殿冲刺：把还没做过的新宫殿按学科内章节顺序整宫分到截止日前的每一天。
-
-- 每个学科按章节顺序切成连续的几段，尽量让每天题量接近（动态规划）；
-  题量大的学科先排，小学科填进轻的日子。整座宫殿不拆天。
-- 进度口径：基础题每道至少答过一次 = 这座宫殿完成。过了日子没完成的进「积压」；
-  今天要做的 = 积压 + 今天没完成的。
-- 「重排剩余」：已完成的宫殿留在原计划日期，未完成的和后来新加的全新宫殿从今天起重排。
-"""
-
 from __future__ import annotations
 
 from collections import defaultdict
@@ -77,11 +68,7 @@ def _assign_subject_sequentially(
                 seg_q = prefix[i] - prefix[prev_i]
                 # Small penalty for leaving an empty day when items remain
                 empty_penalty = 50.0 if (seg_q == 0 and n >= num_days) else 0.0
-                cost = (
-                    dp[d - 1][prev_i]
-                    + (day_loads[d] + seg_q - running_daily_target) ** 2
-                    + empty_penalty
-                )
+                cost = dp[d - 1][prev_i] + (day_loads[d] + seg_q - running_daily_target) ** 2 + empty_penalty
                 if cost < dp[d][i]:
                     dp[d][i] = cost
                     parent[d][i] = prev_i

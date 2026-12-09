@@ -1,11 +1,3 @@
-"""Shared declarative base, engine, and session factory for all ORM tables.
-
-All domain table modules import ``Base`` and the column helpers from here so
-they register against a single ``Base.metadata``. The engine is created eagerly
-at import time to preserve the historical behaviour expected by callers of
-``get_session`` / ``init_db`` in ``infrastructure.db.models``.
-"""
-
 from __future__ import annotations
 
 import logging
@@ -26,32 +18,10 @@ from memory_anki.infrastructure.db.migrations import run_migrations
 
 logger = logging.getLogger(__name__)
 
-# How long a writer waits for a contended SQLite lock before raising
-# "database is locked". Keep it *below* the client's transport budgets
-# (apps/web/src/shared/api/http.ts: 20s reads, 15s session-start POST) so a real
-# lock error reaches the browser as an actionable message instead of the generic
-# "请求超过 N 秒未响应" that the client-side timeout would otherwise raise.
 SQLITE_LOCK_WAIT_SECONDS = 10
 
-# How long a request waits for a pooled connection before giving up. This is the
-# *innermost* timeout in the stack and must stay well below every client budget:
-#   pool_timeout (5s) < SQLITE_LOCK_WAIT_SECONDS (10s) < 15s session-start POST
-#                       < 20s reads < 30s app-level session load
-# Leaving it unset means SQLAlchemy's 30s default, which is slower than all four
-# client budgets — a saturated pool then parks every request for 30s and returns
-# a burst of 500s *after* the browser already gave up, so the client and server
-# disagree about whether the write happened. Failing fast keeps pool exhaustion
-# an actionable, retryable error. See docs/architecture/read-models.md.
 DB_POOL_TIMEOUT_SECONDS = 5
 
-# Pool sizing. A single freestyle feed open fans out into a burst of concurrent
-# reads (review queue, several palace projections, ladder progress, quiz-node
-# bindings, dashboard, grouped summary) while the card carousel keeps POSTing
-# session starts. With pool_size=5/max_overflow=2 a 7-connection ceiling, that
-# burst starved the pool completely. SQLite serialises writes itself
-# (busy_timeout + WAL allows many concurrent readers alongside one writer), so
-# the pool is mostly a reader-concurrency budget; oversize it rather than let
-# requests queue behind a 7-slot limit on a local single-user database.
 DB_POOL_SIZE = 10
 DB_MAX_OVERFLOW = 20
 
@@ -80,10 +50,6 @@ def _configure_sqlite_pragmas(dbapi_connection, _connection_record) -> None:
     try:
         cursor.execute("PRAGMA foreign_keys=ON")
         cursor.execute(f"PRAGMA busy_timeout={SQLITE_LOCK_WAIT_SECONDS * 1000}")
-        # FULL: each commit is flushed to the disk before it returns, so pulling
-        # the power right after an answer cannot drop it. NORMAL in WAL mode could
-        # lose the last commits on power loss (the learner closes the laptop lid /
-        # cuts power instead of quitting). Costs one fsync per commit on an SSD.
         cursor.execute("PRAGMA synchronous=FULL")
         cursor.execute("PRAGMA journal_mode=WAL")
         # ~64MB page cache reduces USB random reads for hot indexes.
@@ -108,42 +74,6 @@ def _note_real_writes(_conn, cursor, statement, _parameters, _context, _executem
         note_db_write()
 
 
-# ── Open-write-transaction watchdog ───────────────────────────────────────────
-#
-# SQLite (WAL) allows many concurrent readers but exactly ONE writer. A write
-# transaction left open across slow non-SQL work therefore blocks every other
-# writer for `busy_timeout` (10s) and then fails them with "database is locked",
-# which reaches the learner as a dead rating bar.
-#
-# SQLite itself is the only write lock (the old app-level storage lock was
-# removed), so the guard observes the open transaction.
-#
-# WHY THIS WATCHDOG WAS REWRITTEN (2026-10-07)
-# -------------------------------------------
-# The first version timed from ``after_begin`` and reported every transaction
-# ending after 3s as "write transaction held ... opened at <frame>". Two defects
-# made it actively misleading, and both were proven by experiment rather than
-# inferred:
-#
-#  1. ``after_begin`` fires for READ-ONLY transactions too. A probe on a scratch
-#     database showed a session that only ran ``SELECT 1`` starting the timer
-#     with no origin recorded -- i.e. a read reported as a write, logged as
-#     "opened at unknown".
-#  2. For a CONTENDED write, the transaction's duration is dominated by the
-#     ``busy_timeout`` wait, and the origin frame is where *that* request tried
-#     to write. So a blocked victim was reported as the holder. Production logs
-#     show the result: `DELETE ... failed=True` after 10847ms was reported as
-#     "write transaction held 14.83s opened at ..._delete_open_unrated_encounters"
-#     -- naming the victim of the lock as its owner, on the very line that was
-#     waiting for it.
-#
-# That is why three rounds of fixes aimed at the named frames did not stop the
-# failure: the instrument pointed at whatever was blocked, not at whatever was
-# holding. The rewritten watchdog separates the two cases explicitly, and only
-# starts timing once the session actually stages a write.
-#
-# Cost when healthy: two perf_counter() reads per writing transaction, nothing at
-# all for reads.
 OPEN_WRITE_TRANSACTION_WARN_SECONDS = 3.0
 
 _WRITE_TXN_STARTED = "_write_txn_started_at"
@@ -153,15 +83,6 @@ _WRITE_TXN_FLUSHED = "_write_txn_flushed"
 
 
 def _describe_opening_frame() -> str:
-    """The innermost frame that is not database machinery or stdlib.
-
-    Walks the stack and returns the first frame that belongs to this project.
-    Both the app package (``.../src/memory_anki/...``) and the test tree
-    (``.../tests/...``) count, so the same helper works in production and in the
-    regression test that pins it. SQLAlchemy internals, ``site-packages`` and the
-    standard library are skipped: reporting ``_connection_for_bind`` would name
-    the mechanism rather than the caller, and only the caller can be fixed.
-    """
     import sysconfig
     import traceback
 
@@ -182,25 +103,6 @@ def _describe_opening_frame() -> str:
 
 @event.listens_for(Session, "before_flush")
 def _record_write_transaction_origin(session: Session, _flush_context, _instances) -> None:
-    """Record that this session is *about* to write, and from where.
-
-    Two things happen here, and the distinction between them is the whole point
-    of the rewrite:
-
-    * ``_write_txn_attempted`` marks the moment we are about to ask SQLite for the
-      write lock. The gap between this and the moment the flush returns is *time
-      spent waiting*, which is what a blocked victim experiences -- not something
-      the victim is doing to anybody else.
-    * ``_write_txn_origin`` remembers the issuing frame, so a report can name the
-      call site. It is captured on the first flush only: that is the write that
-      opened the transaction, and later flushes in the same transaction are
-      consequences of it.
-
-    Captured here rather than in ``after_begin`` because that event fires from
-    inside SQLAlchemy's connection-bind machinery, where the stack names the
-    mechanism (``_connection_for_bind``) instead of the call site -- and because
-    ``after_begin`` cannot tell a read from a write at all.
-    """
     if not (session.new or session.dirty or session.deleted):
         # Nothing staged: this flush emits no DML and takes no write lock.
         return
@@ -213,17 +115,6 @@ def _record_write_transaction_origin(session: Session, _flush_context, _instance
 
 @event.listens_for(Session, "after_flush")
 def _mark_write_lock_acquired(session: Session, _flush_context) -> None:
-    """The DML has reached the DBAPI, so SQLite now holds the write lock.
-
-    This is the start of the interval that matters: the lock is held from the
-    first successfully emitted write until commit/rollback. A handler that flushes
-    early and then does slow non-SQL work holds it for all of that work, and every
-    other writer in the process waits out ``busy_timeout`` behind it.
-
-    Only reached when a flush actually completed, so a flush that timed out in
-    ``busy_timeout`` (a *victim* of the lock) never gets here and can never be
-    mistaken for the holder.
-    """
     if session.info.get(_WRITE_TXN_ATTEMPTED) is None:
         return
     session.info.setdefault(_WRITE_TXN_STARTED, time.perf_counter())

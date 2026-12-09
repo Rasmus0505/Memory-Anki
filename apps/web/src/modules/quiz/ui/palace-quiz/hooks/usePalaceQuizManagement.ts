@@ -80,10 +80,7 @@ export function usePalaceQuizManagement({
 
   const handleSaveQuestion = async () => {
     if (!palaceId) return
-    emitQuizFeedback('quiz_manage_save', {
-      label: editingQuestionId != null ? '更新题目' : '保存题目',
-      audioScope: 'global',
-    })
+    emitQuizFeedback('quiz_manage_save', { label: editingQuestionId != null ? '更新题目' : '保存题目', audioScope: 'global' })
     setManageSaving(true)
     try {
       const draft = buildDraftFromForm(questionForm)
@@ -94,10 +91,7 @@ export function usePalaceQuizManagement({
         await createPalaceQuizQuestionApi(palaceId, draft)
         toast.success('新题目已加入当前宫殿题库。')
       }
-      emitQuizFeedback('quiz_manage_save', {
-        label: editingQuestionId != null ? '已更新' : '已新增',
-        audioScope: 'global',
-      })
+      emitQuizFeedback('quiz_manage_save', { label: editingQuestionId != null ? '已更新' : '已新增', audioScope: 'global' })
       await refreshQuestions()
       resetEditingState()
     } catch (nextError) {
@@ -109,19 +103,12 @@ export function usePalaceQuizManagement({
   }
 
   const handleDeleteQuestion = async (questionId: number) => {
-    if (!await appConfirm('确定删除这道题吗？此操作不可撤销，题目的作答统计也会一起删除。', {
-      title: '删除题目',
-      confirmText: '删除题目',
-      tone: 'danger',
-    })) return
+    if (!await appConfirm('确定删除这道题吗？此操作不可撤销，题目的作答统计也会一起删除。', { title: '删除题目', confirmText: '删除题目', tone: 'danger' })) return
     // No sound yet: the confirm dialog above can still be cancelled, and the
     // delete tone used to ring on a cancelled confirmation.
     setManageDeletingId(questionId)
     try {
       await deletePalaceQuizQuestionApi(questionId)
-      // Object layer then result layer: one pop for the question that left, then
-      // the toast chime. Previously this rang twice here (before and after the
-      // request) on top of the toast.
       playEditLayeredPops({ role: 'remove' })
       toast.success('题目已从题库删除。')
       await refreshQuestions()

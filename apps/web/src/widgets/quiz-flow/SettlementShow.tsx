@@ -12,16 +12,7 @@ const CONFETTI = ['var(--color-qf-amber)', 'var(--color-qf-ok)', 'var(--color-qf
 const RING = 2 * Math.PI * 54
 const STAMP_MS = 1250
 
-/**
- * 结算页（整轮 / 某个范围共用）。节奏：卡片升起 + 彩纸炸开 → 圆环走到正确率 →
- * 评语「盖章」配一声 → 数字和写进排期的单元依次落下。系统减弱动效时直接给结果。
- */
-export function SettlementShow({
-  kind,
-  summary,
-  onClose,
-  onUndo,
-}: {
+export function SettlementShow({ kind, summary, onClose, onUndo }: {
   kind: 'range' | 'round'
   summary: SettlementSummary
   onClose: () => void
@@ -148,9 +139,7 @@ export function SettlementShow({
         <p className="qf-settle-up relative mt-4 text-[12px] text-qf-muted" style={{ '--qf-delay': `${STAMP_MS + 500}ms` } as CSSProperties}>
           {kind === 'round'
             ? '作答和错题已存进「历史」，新一轮按今天到期的单元出题。'
-            : summary.wrong > summary.wrong_cleared
-              ? '没补完的错题还在补漏页等你。'
-              : '这一块本轮不再出题，去啃下一块吧。'}
+            : summary.wrong > summary.wrong_cleared ? '没补完的错题还在补漏页等你。' : '这一块本轮不再出题，去啃下一块吧。'}
         </p>
 
         <button

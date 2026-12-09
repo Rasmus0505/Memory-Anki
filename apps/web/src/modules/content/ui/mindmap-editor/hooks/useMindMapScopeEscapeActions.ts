@@ -27,11 +27,6 @@ export interface UseMindMapScopeEscapeActionsOptions {
   handleRelocateNodes: RelocateAction
 }
 
-/**
- * The scoped projection only hides sibling branches; it must not shorten the
- * menu. A structure row on a spine card asks the host to show the whole
- * palace, then runs, so the card it creates or removes stays visible.
- */
 export function useMindMapScopeEscapeActions({
   branchScope,
   onRequestFullScope,

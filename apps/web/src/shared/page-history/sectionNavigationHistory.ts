@@ -5,15 +5,8 @@ import {
   type NavigationHistoryEntry,
   type NavigationHistoryState,
 } from './navigationHistory'
-import {
-  getNavigationSectionRoot,
-  isNavigationSectionRootPath,
-  type NavigationSectionKey,
-} from './navigationSection'
-import {
-  getSectionHierarchyChain,
-  resolveSectionHierarchicalParent,
-} from './sectionRouteHierarchy'
+import { getNavigationSectionRoot, isNavigationSectionRootPath, type NavigationSectionKey } from './navigationSection'
+import { getSectionHierarchyChain, resolveSectionHierarchicalParent } from './sectionRouteHierarchy'
 
 export interface SectionNavigationHistoryState {
   activeSection: NavigationSectionKey | null
@@ -46,19 +39,12 @@ export function withSectionHierarchyAnchors(
   const ancestors = chain.slice(0, -1)
   if (ancestors.length === 0) return stack
 
-  const existingPathsBefore = new Set(
-    stack.entries.slice(0, stack.index).map((item) => item.fullPath),
-  )
+  const existingPathsBefore = new Set(stack.entries.slice(0, stack.index).map((item) => item.fullPath))
   const missingAncestors = ancestors.filter((path) => !existingPathsBefore.has(path))
   if (missingAncestors.length === 0) return stack
 
-  const seeded = missingAncestors.map((path, index) =>
-    syntheticEntry(path, index === 0 ? 'root' : 'level'),
-  )
-  return {
-    entries: [...seeded, ...stack.entries],
-    index: stack.index + seeded.length,
-  }
+  const seeded = missingAncestors.map((path, index) => syntheticEntry(path, index === 0 ? 'root' : 'level'))
+  return { entries: [...seeded, ...stack.entries], index: stack.index + seeded.length }
 }
 
 /** @deprecated Use withSectionHierarchyAnchors; kept for transitional imports/tests. */
@@ -83,10 +69,7 @@ export function createSectionNavigationHistoryState(
   if (!section) {
     return { activeSection: null, stacks: {} }
   }
-  return {
-    activeSection: section,
-    stacks: { [section]: stackForSection(entry, section) },
-  }
+  return { activeSection: section, stacks: { [section]: stackForSection(entry, section) } }
 }
 
 function adoptEntryOnStack(
@@ -123,24 +106,13 @@ export function applySectionNavigationTransition(
 
   if (state.activeSection !== section) {
     const existing = state.stacks[section]
-    const nextStack = existing
-      ? adoptEntryOnStack(existing, entry, section)
-      : stackForSection(entry, section)
-    return {
-      activeSection: section,
-      stacks: { ...state.stacks, [section]: nextStack },
-    }
+    const nextStack = existing ? adoptEntryOnStack(existing, entry, section) : stackForSection(entry, section)
+    return { activeSection: section, stacks: { ...state.stacks, [section]: nextStack } }
   }
 
   const current = state.stacks[section] ?? stackForSection(entry, section)
-  const nextStack = withSectionHierarchyAnchors(
-    applyNavigationHistoryTransition(current, entry, action),
-    section,
-  )
-  return {
-    activeSection: section,
-    stacks: { ...state.stacks, [section]: nextStack },
-  }
+  const nextStack = withSectionHierarchyAnchors(applyNavigationHistoryTransition(current, entry, action), section)
+  return { activeSection: section, stacks: { ...state.stacks, [section]: nextStack } }
 }
 
 /** Apply a programmatic in-section back/forward landing (new location key, same path). */
@@ -157,13 +129,7 @@ export function applySectionHistoryPointerMove(
   if (stack.entries[nextIndex]?.fullPath !== entry.fullPath) return null
   const entries = stack.entries.slice()
   entries[nextIndex] = entry
-  return {
-    activeSection: section,
-    stacks: {
-      ...state.stacks,
-      [section]: { entries, index: nextIndex },
-    },
-  }
+  return { activeSection: section, stacks: {...state.stacks, [section]: { entries, index: nextIndex } } }
 }
 
 /**
@@ -183,20 +149,10 @@ export function applySectionHierarchicalBack(
   if (!parentPath || parentPath !== landedEntry.fullPath) return null
 
   // Drop forward entries; keep unique ancestors, then parent + current leaf.
-  const before = stack.entries
-    .slice(0, stack.index)
+  const before = stack.entries.slice(0, stack.index)
     .filter((item) => item.fullPath !== parentPath && item.fullPath !== current.fullPath)
   const entries = [...before, landedEntry, current]
-  return {
-    activeSection: section,
-    stacks: {
-      ...state.stacks,
-      [section]: {
-        entries,
-        index: entries.length - 2,
-      },
-    },
-  }
+  return { activeSection: section, stacks: {...state.stacks, [section]: { entries, index: entries.length - 2 } } }
 }
 
 export function readActiveSectionStack(state: SectionNavigationHistoryState) {

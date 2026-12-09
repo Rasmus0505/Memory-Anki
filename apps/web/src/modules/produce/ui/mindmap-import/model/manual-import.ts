@@ -55,10 +55,7 @@ const MAX_NODE_COUNT = 450
 const TRANSFER_FORMAT = 'memory-anki-mindmap'
 
 export type ManualImportFormat =
-  | 'source-tree-json'
-  | 'transfer-file-json'
-  | 'editor-doc-json'
-  | 'outline-text'
+  | 'source-tree-json' | 'transfer-file-json' | 'editor-doc-json' | 'outline-text'
 
 export interface ManualImportParseSuccess {
   ok: true
@@ -168,11 +165,7 @@ function normalizeSourceTree(value: unknown): MindMapImportSourceTree {
   if (!title) {
     throw new Error('缺少根标题 title。')
   }
-  const rawChildren = Array.isArray(value.children)
-    ? value.children
-    : Array.isArray(value.nodes)
-      ? value.nodes
-      : []
+  const rawChildren = Array.isArray(value.children) ? value.children : Array.isArray(value.nodes) ? value.nodes : []
   if (!Array.isArray(value.children) && !Array.isArray(value.nodes) && !isRecord(value.root)) {
     // allow title-only object with children later
   }
@@ -235,10 +228,7 @@ function tryParseJsonCandidates(content: string): unknown[] {
 }
 
 function parseOutlineText(content: string): MindMapImportSourceTree {
-  const lines = content
-    .replace(/\r\n/g, '\n')
-    .replace(/\r/g, '\n')
-    .split('\n')
+  const lines = content.replace(/\r\n/g, '\n').replace(/\r/g, '\n').split('\n')
     .map((line) => line.replace(/\t/g, '  '))
     .filter((line) => line.trim().length > 0)
 
@@ -269,12 +259,7 @@ function parseOutlineText(content: string): MindMapImportSourceTree {
 
   for (const line of lines.slice(1)) {
     const level = measureLevel(line)
-    const text = line
-      .trim()
-      .replace(/^#+\s*/, '')
-      .replace(/^[-*+]\s+/, '')
-      .replace(/^\d+[.)]\s+/, '')
-      .trim()
+    const text = line.trim().replace(/^#+\s*/, '').replace(/^[-*+]\s+/, '').replace(/^\d+[.)]\s+/, '').trim()
     if (!text) continue
     const node: OutlineNode = { text, children: [], level }
     while (stack.length > 1 && stack[stack.length - 1].level >= level) {
@@ -290,16 +275,10 @@ function parseOutlineText(content: string): MindMapImportSourceTree {
     if (counter.count > MAX_NODE_COUNT) {
       throw new Error(`节点过多（超过 ${MAX_NODE_COUNT}），请拆分后再导入。`)
     }
-    return {
-      text: node.text,
-      children: node.children.map(toSource),
-    }
+    return { text: node.text, children: node.children.map(toSource) }
   }
 
-  return {
-    title: root.text,
-    children: root.children.map(toSource),
-  }
+  return { title: root.text, children: root.children.map(toSource) }
 }
 
 function parseJsonObject(value: unknown): ManualImportParseSuccess {
@@ -386,8 +365,7 @@ export function parseManualMindMapImport(content: string): ManualImportParseResu
       warnings: ['已按缩进/Markdown 大纲解析。若层级不对，可先复制下方提示词到外部 AI 整理成 JSON。'],
     }
   } catch (outlineError) {
-    const outlineMessage =
-      outlineError instanceof Error ? outlineError.message : '大纲文本无法解析。'
+    const outlineMessage = outlineError instanceof Error ? outlineError.message : '大纲文本无法解析。'
     const jsonMessage = errors[0] || '不是有效的脑图 JSON。'
     return {
       ok: false,
@@ -399,16 +377,10 @@ export function parseManualMindMapImport(content: string): ManualImportParseResu
 export function parseManualMindMapImportFile(fileName: string, content: string): ManualImportParseResult {
   const name = fileName.toLowerCase()
   const allowed =
-    name.endsWith('.json') ||
-    name.endsWith('.txt') ||
-    name.endsWith('.md') ||
-    name.endsWith('.markdown') ||
+    name.endsWith('.json') || name.endsWith('.txt') || name.endsWith('.md') || name.endsWith('.markdown') ||
     name.endsWith('.mindmap.json')
   if (!allowed) {
-    return {
-      ok: false,
-      error: '暂支持 .json / .txt / .md 文件。JSON 可为 source-tree、编辑器文档或 Memory Anki 导出格式。',
-    }
+    return { ok: false, error: '暂支持 .json / .txt / .md 文件。JSON 可为 source-tree、编辑器文档或 Memory Anki 导出格式。' }
   }
   return parseManualMindMapImport(content)
 }

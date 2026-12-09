@@ -88,12 +88,6 @@ def read_palace_due_signals(
     session: Session,
     palace_ids: Iterable[int],
 ) -> dict[int, dict[str, Any]]:
-    """Stored due signals for catalog reads.
-
-    Uses persisted ``ReviewUnitState`` rows only. It does not parse editor
-    documents or reconcile, so a bookshelf GET stays readable while an editor
-    save holds the runtime storage lock.
-    """
     ordered_ids = list(dict.fromkeys(int(item) for item in palace_ids))
     if not ordered_ids:
         return {}
@@ -134,22 +128,13 @@ def project_palace_review_summaries(
     palaces: Iterable[Any],
     **_: Any,
 ) -> dict[int, dict[str, Any]]:
-    """Batch projection of palace review summaries.
-
-    Loads active ReviewUnitStates in one query and resolves definitions per
-    palace. Lagging hashes are left for an explicit reconcile command; catalog
-    and feed reads must not write.
-    """
     palace_list = list(palaces)
     if not palace_list:
         return {}
     palace_ids = [_palace_id_of(item) for item in palace_list]
     # Preserve first-seen order while de-duplicating.
     ordered_ids: list[int] = list(dict.fromkeys(palace_ids))
-    palace_map = {
-        row.id: row
-        for row in session.query(Palace).filter(Palace.id.in_(ordered_ids)).all()
-    }
+    palace_map = {row.id: row for row in session.query(Palace).filter(Palace.id.in_(ordered_ids)).all()}
     states = (
         session.query(ReviewUnitState)
         .filter(
@@ -198,9 +183,7 @@ def project_palace_review_summaries(
 
         states_for_p = state_by_palace.get(pid, [])
         defs = definitions_by_palace.get(pid, [])
-        result[pid] = _build_projection(
-            states_for_p, defs, pid, palace, marked=pid in marked_palace_ids
-        )
+        result[pid] = _build_projection(states_for_p, defs, pid, palace, marked=pid in marked_palace_ids)
     return result
 
 
@@ -229,9 +212,7 @@ def _build_projection(
             "has_due_review": False,
             "next_review_at": None,
         }
-    definition_by_key = {
-        _active_unit_key(item.anchor_uid, item.unit_kind): item for item in definitions
-    }
+    definition_by_key = {_active_unit_key(item.anchor_uid, item.unit_kind): item for item in definitions}
     states = _states_in_topology_order(states, definitions)
     due = [row for row in states if row.due_date <= local_day()]
     next_due = min((row.due_date for row in states), default=None)

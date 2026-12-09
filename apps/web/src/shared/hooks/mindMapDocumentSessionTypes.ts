@@ -17,16 +17,9 @@ export interface MindMapDocumentSessionOptions<TResponse, TMeta> {
   onSaveError?: (error: Error, pendingState: MindMapEditorState) => Promise<boolean> | boolean
   beforeAutoSave?: (nextState: MindMapEditorState, currentState: MindMapEditorState | null) => string | null
   onLocalSnapshot?: (ownerId: number, snapshot: MindMapEditorState) => void
-  /**
-   * A conflict was resolved for this owner. The same rejected save may also be
-   * parked in the mutation queue; the caller drops it here so it cannot linger
-   * as an unresolvable entry.
-   */
   onConflictResolved?: (ownerId: number) => void
 }
-export type PersistedMindMapSavePayload = MindMapEditorState & {
-  expected_editor_fingerprint?: string | null
-}
+export type PersistedMindMapSavePayload = MindMapEditorState & { expected_editor_fingerprint?: string | null }
 export interface ExternalStateGuard {
   expectedFingerprint: string
   releaseAt: number

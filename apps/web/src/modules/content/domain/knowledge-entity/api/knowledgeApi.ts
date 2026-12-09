@@ -117,10 +117,7 @@ export async function deleteSubjectApi(id: number) {
   const apiToken = getApiToken()
   const response = await fetch(`${API_BASE}/subjects/${id}`, {
     method: 'DELETE',
-    headers: {
-      'Content-Type': 'application/json',
-      ...(apiToken ? { 'X-Memory-Anki-Token': apiToken } : {}),
-    },
+    headers: { 'Content-Type': 'application/json',...(apiToken ? { 'X-Memory-Anki-Token': apiToken } : {}) },
   })
   const body = await response.text().catch(() => '')
   let payload: unknown
@@ -165,10 +162,7 @@ export async function deleteChapterApi(id: number, options: { force?: boolean } 
   const apiToken = getApiToken()
   const response = await fetch(`${API_BASE}/chapters/${id}${search}`, {
     method: 'DELETE',
-    headers: {
-      'Content-Type': 'application/json',
-      ...(apiToken ? { 'X-Memory-Anki-Token': apiToken } : {}),
-    },
+    headers: { 'Content-Type': 'application/json',...(apiToken ? { 'X-Memory-Anki-Token': apiToken } : {}) },
   })
   const body = await response.text().catch(() => '')
   let payload: unknown
@@ -178,10 +172,7 @@ export async function deleteChapterApi(id: number, options: { force?: boolean } 
     payload = null
   }
   if (
-    response.status === 409 &&
-    payload &&
-    typeof payload === 'object' &&
-    'requires_force' in payload &&
+    response.status === 409 && payload && typeof payload === 'object' && 'requires_force' in payload &&
     payload.requires_force === true
   ) {
     throw new DeleteChapterImpactError(payload as DeleteChapterImpact)

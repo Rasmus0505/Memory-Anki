@@ -42,11 +42,6 @@ RESCUE_BACKUP_ITEM_KEYS = ("database", "attachments", "migration_state")
 
 
 def staging_root() -> Path:
-    """Half-written backups live beside, never inside, the backup kinds.
-
-    The rolling directory is what "latest backup" and pruning scan, so a stage
-    left there by a crash looked like a newer, empty backup.
-    """
     return BACKUPS_DIR / ".staging"
 
 
@@ -80,10 +75,6 @@ def _database_backup_info() -> dict[str, Any]:
     }
 
 
-# One backup() of every page holds a source read transaction for the whole
-# copy. On this product's ~200 MB database that is minutes, and wrapping it in
-# the study lock made every progress save wait 15s and return 503. Small steps
-# release that read lock between batches so writers and WAL checkpoints proceed.
 _ONLINE_BACKUP_PAGES = 128
 _ONLINE_BACKUP_SLEEP_SECONDS = 0.01
 # A copy that keeps restarting under write pressure, or crawls on a busy synced
@@ -97,16 +88,6 @@ class BackupTooSlowError(RuntimeError):
 
 
 def _sqlite_online_backup(source: Path, target: Path) -> bool:
-    """Snapshot a healthy database. Return False when only raw bytes were copied.
-
-    A consistent online backup already includes WAL frames, so callers must not
-    attach the live sidecars. A corrupt source cannot be snapshotted; copy the
-    main file and let the caller keep its sidecars for rescue.
-
-    The online path does not take the study lock. SQLite's backup API already
-    copies committed pages while other connections write. Only the rare raw
-    fallback, which can tear a live file, takes the lock, and only for that copy.
-    """
     target.parent.mkdir(parents=True, exist_ok=True)
     if not source.exists():
         raise FileNotFoundError(source)
@@ -258,11 +239,6 @@ def create_storage_backup_manifest(
 
 
 def _snapshot_databases(stage: Path, items: list[ManagedStorageItem]) -> dict[str, dict[str, Any]]:
-    """Capture a consistent database snapshot without the study lock.
-
-    SQLite's online backup API copies committed pages and yields between steps,
-    so writers keep committing.
-    """
     captured: dict[str, dict[str, Any]] = {}
     for item in items:
         if item.key == "database":
@@ -274,10 +250,6 @@ def write_storage_backup(
     destination_root: Path, *, reason: str, full: bool = True, scope: str | None = None
 ) -> dict[str, Any]:
     ensure_runtime_dirs()
-    # The copy below is an online backup, so it is already consistent. A
-    # TRUNCATE checkpoint here used to run outside the study lock and freeze
-    # every rating for as long as the synced database took to reset its log.
-    # PASSIVE never waits on a reader, and a busy log must not fail the backup.
     try:
         checkpoint_sqlite_wal(mode="PASSIVE")
     except DatabaseMaintenanceError:
@@ -294,16 +266,14 @@ def write_storage_backup(
         captured = _snapshot_databases(stage, items)
         # Phase 2: copy remaining files/media, also without the study lock.
         included_items = [
-            captured[item.key] if item.key in captured else _copy_item_to_backup(item, stage)
-            for item in items
+            captured[item.key] if item.key in captured else _copy_item_to_backup(item, stage) for item in items
         ]
-        manifest = create_storage_backup_manifest(
-            reason=reason, included_items=included_items, full=full
-        )
+        manifest = create_storage_backup_manifest(reason=reason, included_items=included_items, full=full)
         manifest["scope"] = scope or ("full" if full else "rolling")
         manifest["database_snapshot"] = "sqlite_online_backup"
         manifest["excluded_items"] = [
-            item.key for item in get_backup_storage_items()
+            item.key
+            for item in get_backup_storage_items()
             if item.key not in {entry["key"] for entry in included_items}
         ]
         (stage / BACKUP_MANIFEST_NAME).write_text(

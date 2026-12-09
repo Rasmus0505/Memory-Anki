@@ -4,17 +4,7 @@ import { cn } from '@/shared/lib/utils'
 
 const LABEL: Record<number, string> = { 1: '忘记', 2: '困难', 3: '记得', 4: '轻松' }
 
-/**
- * 结束本轮前说清楚后果：做了多少、错了多少、哪些单元已写进排期、哪些不会改、
- * 没做的题怎么处理、下一轮从哪来。确认后才结算。
- */
-export function SettleDialog({
-  session,
-  progress,
-  onConfirm,
-  onClose,
-  remediationOpen,
-}: {
+export function SettleDialog({ session, progress, onConfirm, onClose, remediationOpen }: {
   remediationOpen: number
   session: QuizFlowSession
   progress: QuizFlowProgress

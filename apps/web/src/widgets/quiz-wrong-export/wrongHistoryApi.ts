@@ -1,11 +1,6 @@
 import { request } from '@/shared/api/http'
 import type { WrongAttemptRecord } from './remediationPrompts'
 
-/**
- * 拉这些题最近几次做错的记录，出题时给 AI 当上下文。
- *
- * 失败就静默返回空——历史只是加分项，拿不到不该拦住出题。
- */
 export async function fetchWrongHistory(
   questionIds: readonly number[],
   limitPerQuestion = 3,

@@ -20,8 +20,7 @@ export interface BackupKindDescription {
 }
 
 export function describeBackupKind(backup: BackupSummary): BackupKindDescription {
-  const kindLabel =
-    backup.kind === 'full' ? '整库备份' : backup.kind === 'rolling' ? '数据库备份' : '事故快照'
+  const kindLabel = backup.kind === 'full' ? '整库备份' : backup.kind === 'rolling' ? '数据库备份' : '事故快照'
   const isFullScope = backup.full ?? backup.scope === 'full'
   return {
     kindLabel,
@@ -30,14 +29,6 @@ export function describeBackupKind(backup: BackupSummary): BackupKindDescription
   }
 }
 
-/**
- * Whether this snapshot can be restored.
- *
- * The backend only requires a database snapshot (restore_database_backup ->
- * _backup_has_database). The UI used to additionally demand a full-scope
- * backup, which left rescue snapshots — the ones you actually reach for after
- * something went wrong — with no button at all.
- */
 export function canRestoreBackup(backup: BackupSummary) {
   return backup.has_database
 }
@@ -47,18 +38,12 @@ export function buildRestoreConfirm(backup: BackupSummary) {
   const restoresAttachments = backup.has_attachments
   const lines = [
     `将用「${backup.name}」（${kindLabel} · ${scopeLabel}）覆盖当前数据。`,
-    restoresAttachments
-      ? '数据库与附件都会回滚到该时间点。'
-      : '该备份只含数据库：附件不会回滚，可能与数据库版本对不上。',
+    restoresAttachments ? '数据库与附件都会回滚到该时间点。' : '该备份只含数据库：附件不会回滚，可能与数据库版本对不上。',
     '恢复前会自动创建一份逃生快照。',
   ]
   return {
     message: lines.join('\n'),
-    options: {
-      title: '整库恢复',
-      confirmText: restoresAttachments ? '确认恢复' : '仅恢复数据库',
-      tone: 'danger' as const,
-    },
+    options: { title: '整库恢复', confirmText: restoresAttachments ? '确认恢复' : '仅恢复数据库', tone: 'danger' as const },
   }
 }
 
@@ -73,8 +58,7 @@ export function filterBackups(
     if (options.kind !== 'all' && item.kind !== options.kind) return false
     if (!keyword) return true
     return (
-      item.name.toLowerCase().includes(keyword) ||
-      describeBackupReason(item.reason).toLowerCase().includes(keyword)
+      item.name.toLowerCase().includes(keyword) || describeBackupReason(item.reason).toLowerCase().includes(keyword)
     )
   })
 }

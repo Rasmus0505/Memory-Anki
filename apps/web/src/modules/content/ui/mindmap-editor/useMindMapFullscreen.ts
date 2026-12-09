@@ -117,15 +117,5 @@ export function useMindMapFullscreen({
     }
   }, [active, exit, mode, presentationPort])
 
-  return {
-    active,
-    mode,
-    enter,
-    enterNative,
-    enterViewport,
-    exit,
-    toggle,
-    toggleNative,
-    toggleViewport,
-  }
+  return { active, mode, enter, enterNative, enterViewport, exit, toggle, toggleNative, toggleViewport }
 }

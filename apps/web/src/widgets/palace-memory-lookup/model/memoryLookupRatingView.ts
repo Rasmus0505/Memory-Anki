@@ -1,17 +1,5 @@
 import type { MindMapEditorState } from '@/shared/api/contracts'
-import {
-  coerceEditorDoc,
-  type EditorDoc,
-  type EditorDocNode,
-} from '@/shared/lib/mindmap-split-marks/splitMarks'
-
-/**
- * Rating view of a palace: the root plus its permanent-mark nodes, nothing else.
- *
- * Opened from the 做题 「本轮最低 N」 chip. 「查看宫殿」 keeps the full map and does not
- * use this module. A node's rating is the rating of the 复习单元 it belongs to; one
- * unit has one rating (see `rerate_unit_rating` in the API).
- */
+import { coerceEditorDoc, type EditorDoc, type EditorDocNode } from '@/shared/lib/mindmap-split-marks/splitMarks'
 
 export type PermanentMarkRatingRow = {
   nodeUid: string
@@ -41,20 +29,13 @@ function keepPermanentMarks(node: EditorDocNode): EditorDocNode[] {
   return kept
 }
 
-/**
- * The root plus permanent-mark nodes, with unmarked nodes removed. A kept node's
- * nearest kept ancestor becomes its parent. Returns null when the doc has no root.
- */
 export function pruneToPermanentMarks(
   doc: EditorDoc | string | null | undefined,
 ): EditorDoc | null {
   const resolved = coerceEditorDoc(doc)
   if (!resolved?.root) return null
   const root = resolved.root
-  return {
-    ...resolved,
-    root: { ...root, children: (root.children ?? []).flatMap(keepPermanentMarks) },
-  }
+  return {...resolved, root: { ...root, children: (root.children ?? []).flatMap(keepPermanentMarks) } }
 }
 
 /** Derived editor state for the rating view. The source state is not mutated. */
@@ -70,12 +51,6 @@ function collectMarkedNodes(node: EditorDocNode, out: EditorDocNode[]) {
   for (const child of node.children ?? []) collectMarkedNodes(child, out)
 }
 
-/**
- * One row per permanent-mark node, in document order.
- *
- * `unitIdByNode` maps a node uid to the unit covering it (from unit-pass-states).
- * `ratings` maps a unit id to its live rating (from unit-ratings).
- */
 export function buildPermanentMarkRatingRows(
   doc: EditorDoc | string | null | undefined,
   unitIdByNode: Record<string, string>,
@@ -89,8 +64,7 @@ export function buildPermanentMarkRatingRows(
   return marked.map((node) => {
     const nodeUid = nodeUidOf(node)
     const isRoot = node === resolved.root
-    const unitId = (isRoot && palaceUnit?.anchorUid === nodeUid ? palaceUnit.unitId : null)
-      ?? unitIdByNode[nodeUid]
+    const unitId = (isRoot && palaceUnit?.anchorUid === nodeUid ? palaceUnit.unitId : null) ?? unitIdByNode[nodeUid]
       ?? null
     const current = unitId ? ratings[unitId] : undefined
     return {
@@ -103,10 +77,6 @@ export function buildPermanentMarkRatingRows(
   })
 }
 
-/**
- * Permanent-mark uids strictly below `nodeUid`, at any depth. This is the L1 → L2
- * cascade: changing a mark also changes every mark it contains.
- */
 export function descendantPermanentMarkUids(
   doc: EditorDoc | string | null | undefined,
   nodeUid: string,
@@ -130,10 +100,6 @@ export function descendantPermanentMarkUids(
   return out
 }
 
-/**
- * Map status for each rated permanent mark, read by the map's node badge
- * (`rating-forgot` / `rating-hard` / `rating-good` / `rating-easy`).
- */
 export function ratingMasteryByNode(
   rows: PermanentMarkRatingRow[],
 ): Record<string, { status: string; manualLabel: null; masteryScore: null }> {
@@ -153,12 +119,7 @@ export function ratingMasteryByNode(
 
 /** Node uid → unit id, from the unit-pass-states response (one unit covers several nodes). */
 export function unitIdByNodeFromPassStates(
-  items: Array<{
-    unit_id: string
-    node_uids: string[]
-    anchor_uid?: string
-    unit_kind?: string
-  }>,
+  items: Array<{ unit_id: string; node_uids: string[]; anchor_uid?: string; unit_kind?: string }>,
 ): Record<string, string> {
   const map: Record<string, string> = {}
   for (const item of items) {

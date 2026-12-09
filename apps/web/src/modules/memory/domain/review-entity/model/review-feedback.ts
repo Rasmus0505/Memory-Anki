@@ -1,8 +1,5 @@
 import type { RevealState } from './revealState'
-import type {
-  RevealFlowMode,
-  ReviewMindMapNode,
-} from '@/modules/memory/domain/review-entity/model/review-flow-tree'
+import type { RevealFlowMode, ReviewMindMapNode } from '@/modules/memory/domain/review-entity/model/review-flow-tree'
 import { DEFAULT_REVIEW_MILESTONE_STEPS } from '@/shared/feedback/reviewFeedbackSettings'
 
 export type ReviewFeedbackEvent =
@@ -40,10 +37,7 @@ export interface ReviewFeedbackTransitionResult {
   primaryEvent: Exclude<ReviewFeedbackEvent, 'session_complete' | 'session_reset'> | null
   milestoneStep: number | null
   fxAnchor:
-    | {
-        x: number
-        y: number
-      }
+    | { x: number; y: number }
     | null
   depthHint: 0 | 1 | 2
   allClearReady: boolean
@@ -121,12 +115,7 @@ function transitionedToRevealed(
   return previousState === 'placeholder' && nextState === 'revealed'
 }
 
-export function deriveReviewFeedbackTransition({
-  previousRevealMap,
-  nextRevealMap,
-  root,
-  revealMode = 'standard',
-}: ReviewFeedbackTransitionInput): ReviewFeedbackTransitionResult {
+export function deriveReviewFeedbackTransition({ previousRevealMap, nextRevealMap, root, revealMode = 'standard' }: ReviewFeedbackTransitionInput): ReviewFeedbackTransitionResult {
   const { ids, parents } = collectNodes(root)
   const nonRootIds = ids.filter((id) => id !== root.id)
   const events: ReviewFeedbackEvent[] = []
@@ -138,22 +127,16 @@ export function deriveReviewFeedbackTransition({
   const revealedNodeIds = nonRootIds.filter((id) =>
     transitionedToRevealed(previousRevealMap, nextRevealMap, id) ||
     (
-      revealMode === 'segment-checkpoint' &&
-      (previousRevealMap[id] ?? 'hidden') === 'hidden' &&
+      revealMode === 'segment-checkpoint' && (previousRevealMap[id] ?? 'hidden') === 'hidden' &&
       (nextRevealMap[id] ?? 'hidden') === 'revealed'
     ),
   )
 
-  const branchClearNodeIds = parents
-    .filter((node) => node.id !== root.id)
+  const branchClearNodeIds = parents.filter((node) => node.id !== root.id)
     .filter((node) => {
       if (node.children.length === 0) return false
-      const previousAllVisible = node.children.every((child) =>
-        isVisible(previousRevealMap[child.id] ?? 'hidden'),
-      )
-      const nextAllVisible = node.children.every((child) =>
-        isVisible(nextRevealMap[child.id] ?? 'hidden'),
-      )
+      const previousAllVisible = node.children.every((child) => isVisible(previousRevealMap[child.id] ?? 'hidden'))
+      const nextAllVisible = node.children.every((child) => isVisible(nextRevealMap[child.id] ?? 'hidden'))
       return !previousAllVisible && nextAllVisible
     })
     .map((node) => node.id)
@@ -174,12 +157,10 @@ export function deriveReviewFeedbackTransition({
   }
 
   const allClearReady =
-    nonRootIds.length > 0 &&
-    nonRootIds.every((id) => (nextRevealMap[id] ?? 'hidden') === 'revealed')
+    nonRootIds.length > 0 && nonRootIds.every((id) => (nextRevealMap[id] ?? 'hidden') === 'revealed')
 
   const previousAllClearReady =
-    nonRootIds.length > 0 &&
-    nonRootIds.every((id) => (previousRevealMap[id] ?? 'hidden') === 'revealed')
+    nonRootIds.length > 0 && nonRootIds.every((id) => (previousRevealMap[id] ?? 'hidden') === 'revealed')
 
   if (allClearReady && !previousAllClearReady) {
     events.push('all_clear_ready')
@@ -187,19 +168,12 @@ export function deriveReviewFeedbackTransition({
 
   const primaryEvent =
     events.find((event) =>
-      event === 'branch_clear' ||
-      event === 'card_reveal' ||
-      event === 'next_level_expand' ||
+      event === 'branch_clear' || event === 'card_reveal' || event === 'next_level_expand' ||
       event === 'category_expand',
     ) ?? null
-  const primaryNodeId =
-    branchClearNodeIds.at(-1) ??
-    revealedNodeIds.at(-1) ??
-    expandedNodeIds.at(-1) ??
-    null
+  const primaryNodeId = branchClearNodeIds.at(-1) ?? revealedNodeIds.at(-1) ?? expandedNodeIds.at(-1) ?? null
   const primaryNode = primaryNodeId
-    ? parents.find((node) => node.id === primaryNodeId) ??
-      root.children.find((node) => node.id === primaryNodeId) ??
+    ? parents.find((node) => node.id === primaryNodeId) ?? root.children.find((node) => node.id === primaryNodeId) ??
       null
     : null
 
@@ -218,19 +192,13 @@ export function deriveReviewFeedbackTransition({
           ? { x: 0.56, y: 0.48 }
           : primaryEvent === 'category_expand' || primaryEvent === 'next_level_expand'
             ? { x: 0.52, y: 0.34 }
-            : allClearReady
-              ? { x: 0.5, y: 0.24 }
-              : null,
+            : allClearReady ? { x: 0.5, y: 0.24 } : null,
     depthHint:
       primaryEvent === 'category_expand'
         ? 0
         : primaryEvent === 'next_level_expand'
           ? 1
-          : primaryEvent === 'card_reveal'
-            ? 2
-            : primaryNode?.children?.length
-              ? 1
-              : 2,
+          : primaryEvent === 'card_reveal' ? 2 : primaryNode?.children?.length ? 1 : 2,
     allClearReady,
   }
 }
@@ -250,11 +218,7 @@ export function createInitialReviewRewardSnapshot(milestoneSteps?: number[] | nu
   }
 }
 
-export function progressReviewRewardState({
-  current,
-  transition,
-  milestoneSteps,
-}: ReviewRewardProgressionOptions): ReviewRewardSnapshot {
+export function progressReviewRewardState({ current, transition, milestoneSteps }: ReviewRewardProgressionOptions): ReviewRewardSnapshot {
   const nextCelebratedNodeIds = [...current.celebratedNodeIds]
   let comboCount = current.comboCount
 
@@ -267,9 +231,7 @@ export function progressReviewRewardState({
   const maxComboCount = Math.max(current.maxComboCount, comboCount)
   const lastEvent = transition.events.at(-1)
   const feedbackFlashState: ReviewFeedbackFlashState =
-    lastEvent === 'category_expand' ||
-    lastEvent === 'next_level_expand' ||
-    lastEvent === 'card_reveal' ||
+    lastEvent === 'category_expand' || lastEvent === 'next_level_expand' || lastEvent === 'card_reveal' ||
     lastEvent === 'branch_clear' ||
     lastEvent === 'all_clear_ready'
       ? lastEvent

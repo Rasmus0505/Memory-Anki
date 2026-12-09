@@ -121,9 +121,7 @@ def normalize_true_false_answer(payload: dict[str, Any]) -> dict[str, Any]:
     correct_answer = payload.get("correct_answer")
     if not isinstance(correct_answer, bool):
         raise PalaceQuizValidationError("判断题 correct_answer 必须是布尔值。")
-    false_explanation = str(
-        payload.get("false_explanation") or payload.get("error_explanation") or ""
-    ).strip()
+    false_explanation = str(payload.get("false_explanation") or payload.get("error_explanation") or "").strip()
     return {
         "correct_answer": correct_answer,
         "false_explanation": false_explanation,
@@ -176,9 +174,7 @@ def normalize_matching_answer(payload: dict[str, Any]) -> dict[str, Any]:
             raise PalaceQuizValidationError("连线题左右 id 不能重复。")
         seen_left.add(left_id)
         seen_right.add(right_id)
-        pairs.append(
-            {"left_id": left_id, "left": left, "right_id": right_id, "right": right}
-        )
+        pairs.append({"left_id": left_id, "left": left, "right_id": right_id, "right": right})
     return {"pairs": pairs}
 
 
@@ -264,12 +260,14 @@ def normalize_statement_set_answer(payload: dict[str, Any]) -> dict[str, Any]:
             raise PalaceQuizValidationError("连判组每条陈述的 is_true 必须是布尔值。")
         correction = str(item.get("correction") or "").strip()
         seen_ids.add(stmt_id)
-        statements.append({
-            "id": stmt_id,
-            "text": text,
-            "is_true": is_true,
-            "correction": correction,
-        })
+        statements.append(
+            {
+                "id": stmt_id,
+                "text": text,
+                "is_true": is_true,
+                "correction": correction,
+            }
+        )
     return {"statements": statements}
 
 
@@ -294,11 +292,7 @@ def normalize_cloze_choice_answer(payload: dict[str, Any]) -> dict[str, Any]:
         seen_ids.add(blank_id)
         blanks.append({"id": blank_id, "answer": answer})
     raw_bank = payload.get("word_bank")
-    bank_items = (
-        [str(item).strip() for item in raw_bank if str(item).strip()]
-        if isinstance(raw_bank, list)
-        else []
-    )
+    bank_items = [str(item).strip() for item in raw_bank if str(item).strip()] if isinstance(raw_bank, list) else []
     deduped_bank: list[str] = []
     seen_words: set[str] = set()
     for word in [*(b["answer"] for b in blanks), *bank_items]:
@@ -385,9 +379,7 @@ def normalize_question_content(
         "answer_payload": answer_payload,
         "analysis": str(payload.get("analysis") or "").strip(),
         "source_meta": normalize_source_meta(
-            payload.get("source_meta")
-            if payload.get("source_meta") is not None
-            else default_source_meta
+            payload.get("source_meta") if payload.get("source_meta") is not None else default_source_meta
         ),
     }
 

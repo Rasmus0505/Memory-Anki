@@ -246,7 +246,9 @@ def normalize_imported_passage(raw: dict[str, Any]) -> dict[str, Any]:
         answer = str(q.get("answer") or "A").strip().upper()
         para_idx = q.get("paragraphIndex")
         if not isinstance(para_idx, int) or para_idx < 0 or para_idx >= len(paragraphs):
-            para_idx = _find_blank_paragraph_index(paragraphs, num) if kind == "cloze" else min(idx, len(paragraphs) - 1)
+            para_idx = (
+                _find_blank_paragraph_index(paragraphs, num) if kind == "cloze" else min(idx, len(paragraphs) - 1)
+            )
         questions.append(
             {
                 "id": str(q.get("id") or f"{passage_id}-q{num}").strip(),

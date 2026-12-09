@@ -34,9 +34,6 @@ class SqlAlchemyMutationResponseStore:
             value = json.dumps(payload, ensure_ascii=False)
         except Exception:
             return
-        # Read-then-write on purpose. ``config.key`` is already UNIQUE, so this pair
-        # looks like a lost race; same-id retries are already collapsed upstream by
-        # the idempotency lookup, so keep the plain ORM write.
         row = self._session.query(Config).filter_by(key=self._key(identity)).first()
         if row is None:
             self._session.add(Config(key=self._key(identity), value=value))

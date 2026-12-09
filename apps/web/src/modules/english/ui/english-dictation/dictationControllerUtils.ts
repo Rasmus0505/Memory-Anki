@@ -1,10 +1,6 @@
 import type { EnglishCourseDetail, EnglishCourseSentence } from '@/shared/api/contracts'
 import type { DictationSentenceSession } from '@/modules/english/domain/english-dictation/model'
-import {
-  getShortcutLabel,
-  type EnglishPlaybackMode,
-  type EnglishPracticeSettings,
-} from '@/modules/settings/public'
+import { getShortcutLabel, type EnglishPlaybackMode, type EnglishPracticeSettings } from '@/modules/settings/public'
 
 export const WRONG_SOUND_FLASH_MS = 1_600
 
@@ -78,23 +74,12 @@ export function buildSummaryStats(
     }
   }
   tricky.sort((a, b) => b.errors + b.hints - (a.errors + a.hints))
-  return {
-    firstTry,
-    hinted,
-    errors,
-    durationMs,
-    completedThisRound: roundCompleted.size,
-    tricky,
-  }
+  return { firstTry, hinted, errors, durationMs, completedThisRound: roundCompleted.size, tricky }
 }
 
 export function buildResumeHint(settings: EnglishPracticeSettings) {
-  const pauseLabel = settings.shortcuts.pause_session
-    ? getShortcutLabel(settings.shortcuts.pause_session)
-    : ''
-  const replayLabel = settings.shortcuts.replay_sentence
-    ? getShortcutLabel(settings.shortcuts.replay_sentence)
-    : ''
+  const pauseLabel = settings.shortcuts.pause_session ? getShortcutLabel(settings.shortcuts.pause_session) : ''
+  const replayLabel = settings.shortcuts.replay_sentence ? getShortcutLabel(settings.shortcuts.replay_sentence) : ''
   if (!pauseLabel && !replayLabel) {
     return '视频与听写都停在这一刻。按继续按钮恢复。'
   }
@@ -102,16 +87,12 @@ export function buildResumeHint(settings: EnglishPracticeSettings) {
 }
 
 export function buildPlayHint(settings: EnglishPracticeSettings) {
-  const replayLabel = settings.shortcuts.replay_sentence
-    ? getShortcutLabel(settings.shortcuts.replay_sentence)
-    : ''
+  const replayLabel = settings.shortcuts.replay_sentence ? getShortcutLabel(settings.shortcuts.replay_sentence) : ''
   return replayLabel ? `${replayLabel} 播放` : '点击播放'
 }
 
 export function buildShortcutsLabel(settings: EnglishPracticeSettings) {
-  return settings.shortcuts.open_shortcuts
-    ? getShortcutLabel(settings.shortcuts.open_shortcuts)
-    : 'F1'
+  return settings.shortcuts.open_shortcuts ? getShortcutLabel(settings.shortcuts.open_shortcuts) : 'F1'
 }
 
 export type PlaybackBoundary =
@@ -133,16 +114,13 @@ export function resolvePlaybackBoundary(
   if (!current) return { kind: 'advance', index: sentences[0].index }
 
   if (mode === 'single') {
-    return timeMs >= current.endMs - PLAYBACK_END_EPSILON_MS
-      ? { kind: 'pause' }
-      : { kind: 'continue' }
+    return timeMs >= current.endMs - PLAYBACK_END_EPSILON_MS ? { kind: 'pause' } : { kind: 'continue' }
   }
 
   // Hot path: while the playhead is inside the current sentence, avoid scanning
   // the whole course on every video frame.
   if (
-    timeMs >= current.startMs - PLAYBACK_END_EPSILON_MS
-    && timeMs < current.endMs - PLAYBACK_END_EPSILON_MS
+    timeMs >= current.startMs - PLAYBACK_END_EPSILON_MS && timeMs < current.endMs - PLAYBACK_END_EPSILON_MS
   ) {
     return { kind: 'continue' }
   }
@@ -152,12 +130,9 @@ export function resolvePlaybackBoundary(
 
   const containing = sentences.find(
     (sentence) =>
-      timeMs >= sentence.startMs - PLAYBACK_END_EPSILON_MS
-      && timeMs < sentence.endMs - PLAYBACK_END_EPSILON_MS,
+      timeMs >= sentence.startMs - PLAYBACK_END_EPSILON_MS && timeMs < sentence.endMs - PLAYBACK_END_EPSILON_MS,
   )
-  const upcoming = containing
-    ?? sentences.find((sentence) => sentence.startMs > timeMs)
-    ?? last
+  const upcoming = containing ?? sentences.find((sentence) => sentence.startMs > timeMs) ?? last
   if (upcoming.index !== currentIndex) {
     return { kind: 'advance', index: upcoming.index }
   }
@@ -165,7 +140,5 @@ export function resolvePlaybackBoundary(
 }
 
 export function buildPlaybackShortcutLabel(settings: EnglishPracticeSettings) {
-  return settings.shortcuts.toggle_playback_mode
-    ? getShortcutLabel(settings.shortcuts.toggle_playback_mode)
-    : '未设置'
+  return settings.shortcuts.toggle_playback_mode ? getShortcutLabel(settings.shortcuts.toggle_playback_mode) : '未设置'
 }

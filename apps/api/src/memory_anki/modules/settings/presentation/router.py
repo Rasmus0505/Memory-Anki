@@ -88,12 +88,6 @@ def _prefix_upper_bound(prefix: str) -> str:
 
 
 def _key_ranges_outside_excluded_prefixes() -> list[tuple[str | None, str | None]]:
-    """Half-open ``[lower, upper)`` key ranges that skip the excluded prefixes.
-
-    ``NOT LIKE 'prefix%'`` and a single OR of ranges both make SQLite scan every
-    row, including the tens of thousands of idempotency receipts. One query per
-    range gets an index SEARCH that never touches the receipt rows.
-    """
     bounds = sorted(_SETTINGS_EXCLUDED_PREFIXES)
     ranges: list[tuple[str | None, str | None]] = [(None, bounds[0])]
     for lower, upper in zip(bounds, bounds[1:], strict=False):
@@ -119,18 +113,13 @@ def read_settings(session: Session) -> dict:
     return result
 
 
-def write_settings(
-    data: dict, session: Session, *, uow: UnitOfWork
-) -> dict:
+def write_settings(data: dict, session: Session, *, uow: UnitOfWork) -> dict:
     before_settings = read_settings(session)
 
     keys = [key for key in data if key in DEFAULTS]
     existing_by_key: dict[str, Config] = {}
     if keys:
-        existing_by_key = {
-            row.key: row
-            for row in session.query(Config).filter(Config.key.in_(keys)).all()
-        }
+        existing_by_key = {row.key: row for row in session.query(Config).filter(Config.key.in_(keys)).all()}
     for key in keys:
         next_value = str(data[key])
         row = existing_by_key.get(key)
@@ -154,10 +143,7 @@ def _client_preference_key(group: str) -> str:
 def read_client_preferences(session: Session) -> dict:
     result: dict[str, object | None] = {}
     keys = [_client_preference_key(group) for group in CLIENT_PREFERENCE_GROUPS]
-    rows_by_key = {
-        row.key: row
-        for row in session.query(Config).filter(Config.key.in_(keys)).all()
-    }
+    rows_by_key = {row.key: row for row in session.query(Config).filter(Config.key.in_(keys)).all()}
     for group in CLIENT_PREFERENCE_GROUPS:
         row = rows_by_key.get(_client_preference_key(group))
         if not row or not row.value:
@@ -171,22 +157,6 @@ def read_client_preferences(session: Session) -> dict:
 
 
 def write_client_preferences(data: dict, session: Session) -> dict:
-    """Merge the supplied preference groups and persist them in one transaction.
-
-    The lookup is wrapped in ``no_autoflush``, which here is a correctness *and* a
-    locking fix (docs/incidents/0001):
-
-    * Locking: each loop iteration stages a ``Config`` row when the key is new. A
-      bare query on the next iteration autoflushes that staged row, so the SQLite
-      write transaction opens inside the loop instead of at the commit. SQLite
-      permits one writer, so the whole read-modify-write then blocks every other
-      write for ``busy_timeout``. This function alone accounts for 46
-      ``Query-invoked autoflush`` entries in the 2026-10-07 log.
-    * Correctness: the question "does this key already exist?" is about *committed*
-      state. Flushing the row this same call just staged would make the second
-      iteration see its own pending insert, and the branch that updates an existing
-      row would then be taken for a key that does not exist yet.
-    """
     next_preferences = read_client_preferences(session)
     with session.no_autoflush:
         for group in CLIENT_PREFERENCE_GROUPS:

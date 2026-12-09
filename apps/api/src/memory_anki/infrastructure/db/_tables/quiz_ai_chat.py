@@ -1,11 +1,3 @@
-"""刷题流「AI 问」的对话记录。
-
-- ``quiz_ai_chat_thread``：一段对话，挂在一道题上（题删了对话还在，只是 question_id 置空）。
-- ``quiz_ai_chat_message``：对话里的每一条消息，按 id 顺序排列。用户消息的
-  ``attachments_json`` 记下这一条附带了什么（题目+选项 / 宫殿导图），连同正文快照，
-  这样追问时服务器能把同一段背景原样带给 AI，换设备打开也一样。
-"""
-
 from __future__ import annotations
 
 from datetime import datetime

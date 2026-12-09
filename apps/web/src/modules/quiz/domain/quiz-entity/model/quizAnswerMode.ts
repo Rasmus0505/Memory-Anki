@@ -8,9 +8,7 @@ export interface QuizAnswerModeSettings {
 
 export const DEFAULT_QUIZ_ANSWER_MODE: QuizAnswerMode = 'choice'
 
-export const DEFAULT_QUIZ_ANSWER_MODE_SETTINGS: QuizAnswerModeSettings = {
-  mcqMode: DEFAULT_QUIZ_ANSWER_MODE,
-}
+export const DEFAULT_QUIZ_ANSWER_MODE_SETTINGS: QuizAnswerModeSettings = { mcqMode: DEFAULT_QUIZ_ANSWER_MODE }
 
 export function canSwitchQuizAnswerMode(questionType: string) {
   return questionType === 'multiple_choice'
@@ -25,10 +23,7 @@ export function isQuizChoiceShortcutActive(questionType: string, mode: QuizAnswe
   return questionType === 'multiple_choice' && mode !== 'subjective'
 }
 
-export function getQuizChoiceShortcutOptionCount(question: {
-  question_type?: string
-  options?: readonly unknown[]
-} | null | undefined) {
+export function getQuizChoiceShortcutOptionCount(question: { question_type?: string; options?: readonly unknown[] } | null | undefined) {
   if (!question) return 0
   if (question.question_type === 'true_false' || question.question_type === 'statement_set') return 2
   return question.options?.length ?? 0
@@ -48,8 +43,7 @@ export function isQuizChoiceAttemptClosed(
     | undefined,
 ) {
   return (
-    Boolean(state?.selectedOptionId)
-    || Boolean(state?.resolved && state?.selectedOptionIds?.length)
+    Boolean(state?.selectedOptionId) || Boolean(state?.resolved && state?.selectedOptionIds?.length)
     || state?.trueFalseAnswer !== undefined
     || Boolean(state?.resolved && state?.statementAnswers && Object.keys(state.statementAnswers).length > 0)
   )
@@ -57,9 +51,7 @@ export function isQuizChoiceAttemptClosed(
 
 export function toggleQuizOptionSelection(selected: string[] | undefined, optionId: string) {
   const picked = selected || []
-  return picked.includes(optionId)
-    ? picked.filter((item) => item !== optionId)
-    : [...picked, optionId].sort()
+  return picked.includes(optionId) ? picked.filter((item) => item !== optionId) : [...picked, optionId].sort()
 }
 
 export function mcqReferenceAnswer(question: {
@@ -119,17 +111,11 @@ export function mcqRevealOptions(question: {
   answer_payload?: { correct_option_id?: string; correct_option_ids?: string[] }
 }) {
   const correctIds = new Set(
-    (question.answer_payload?.correct_option_ids || [])
-      .map((item) => String(item).trim())
-      .filter(Boolean),
+    (question.answer_payload?.correct_option_ids || []).map((item) => String(item).trim()).filter(Boolean),
   )
   const correctId = String(question.answer_payload?.correct_option_id || '').trim()
   if (correctIds.size === 0 && correctId) correctIds.add(correctId)
-  return (question.options || []).map((item) => ({
-    id: item.id,
-    text: item.text,
-    correct: correctIds.has(item.id),
-  }))
+  return (question.options || []).map((item) => ({ id: item.id, text: item.text, correct: correctIds.has(item.id) }))
 }
 
 export function formatMcqSubjectiveAnalysis(referenceAnswer: string, analysis: string) {
@@ -156,16 +142,12 @@ export function sanitizeQuizAnswerModeSettings(value: unknown): QuizAnswerModeSe
     return { ...DEFAULT_QUIZ_ANSWER_MODE_SETTINGS }
   }
   const raw = value as { mcqMode?: unknown }
-  return {
-    mcqMode: raw.mcqMode === 'subjective' ? 'subjective' : 'choice',
-  }
+  return { mcqMode: raw.mcqMode === 'subjective' ? 'subjective' : 'choice' }
 }
 
 export function isQuizAnswerModeSettings(value: unknown): value is QuizAnswerModeSettings {
   return Boolean(
-    value &&
-      typeof value === 'object' &&
-      !Array.isArray(value) &&
+    value && typeof value === 'object' && !Array.isArray(value) &&
       ((value as QuizAnswerModeSettings).mcqMode === 'choice' ||
         (value as QuizAnswerModeSettings).mcqMode === 'subjective'),
   )

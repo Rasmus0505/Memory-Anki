@@ -19,10 +19,6 @@ export interface FxGate {
 
 const CLOSED: FxGate = { motion: false, sound: false, haptic: false, volume: 0 }
 
-/**
- * The one place that turns settings + OS reduced motion into per-channel switches.
- * Mirrors the rules the freestyle callers used to repeat inline, scene by scene.
- */
 export function resolveFxGate(scene: FxScene): FxGate {
   if (typeof window === 'undefined') return CLOSED
   const settings = readReviewFeedbackSettings()

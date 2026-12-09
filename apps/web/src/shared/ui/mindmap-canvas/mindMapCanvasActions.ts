@@ -42,10 +42,6 @@ interface BuildNodeActionsInput {
   onDeleteNodeOnly?: (nodeId: string) => void
   onDeleteNodesOnly?: (nodeIds: string[]) => void
   onHighlightNodes?: (nodeIds: string[]) => void
-  /**
-   * Apply last-used mark color (or open palette if none).
-   * Main menu row click.
-   */
   onApplyLastMarkColor?: (nodeIds: string[]) => void
   /** Open mark-color flyout for the current targets. */
   onOpenMarkColorPalette?: (nodeIds: string[], point: { x: number; y: number }) => void
@@ -114,8 +110,7 @@ export function buildNodeActions({
   const deletableTargets = targetNodeIds.filter((id) => !isRootNode(id))
   const questionCardTargets = targetNodeIds.filter((id) => !isRootNode(id))
   const allQuestionCards =
-    questionCardTargets.length > 0 &&
-    questionCardTargets.every((id) => Boolean(isQuestionCard?.(id)))
+    questionCardTargets.length > 0 && questionCardTargets.every((id) => Boolean(isQuestionCard?.(id)))
   const enableQuestionCards = !allQuestionCards
   const allowAddChild = canAddChild?.(nodeId) ?? true
   const structuralActions: ContextMenuAction[] = [
@@ -125,10 +120,7 @@ export function buildNodeActions({
           icon: Plus,
           onClick: () => {
             if (readonly) return
-            dispatchGlobalFeedback('node_create', {
-              point: { x: ctxMenu.x, y: ctxMenu.y },
-              origin: 'node',
-            })
+            dispatchGlobalFeedback('node_create', { point: { x: ctxMenu.x, y: ctxMenu.y }, origin: 'node' })
             onAddChild(nodeId)
           },
         } satisfies ContextMenuAction]
@@ -141,10 +133,7 @@ export function buildNodeActions({
           icon: BetweenHorizontalStart,
           onClick: () => {
             if (readonly) return
-            dispatchGlobalFeedback('node_create', {
-              point: { x: ctxMenu.x, y: ctxMenu.y },
-              origin: 'node',
-            })
+            dispatchGlobalFeedback('node_create', { point: { x: ctxMenu.x, y: ctxMenu.y }, origin: 'node' })
             onInsertChildLayer(nodeId)
           },
         } satisfies ContextMenuAction]
@@ -153,10 +142,7 @@ export function buildNodeActions({
       label: '添加同级知识点 (Shift+Enter)',
       icon: Plus,
       onClick: () => {
-        dispatchGlobalFeedback('node_create', {
-          point: { x: ctxMenu.x, y: ctxMenu.y },
-          origin: 'node',
-        })
+        dispatchGlobalFeedback('node_create', { point: { x: ctxMenu.x, y: ctxMenu.y }, origin: 'node' })
         onAddSibling(nodeId)
       },
     } satisfies ContextMenuAction] : []),
@@ -165,10 +151,7 @@ export function buildNodeActions({
       icon: ArrowUp,
       onClick: () => {
         if (readonly) return
-        dispatchGlobalFeedback('node_move', {
-          point: { x: ctxMenu.x, y: ctxMenu.y },
-          origin: 'node',
-        })
+        dispatchGlobalFeedback('node_move', { point: { x: ctxMenu.x, y: ctxMenu.y }, origin: 'node' })
         onMoveUp?.(nodeId)
       },
       disabled: canMoveUp ? !canMoveUp(nodeId) : true,
@@ -177,10 +160,7 @@ export function buildNodeActions({
       icon: ArrowDown,
       onClick: () => {
         if (readonly) return
-        dispatchGlobalFeedback('node_move', {
-          point: { x: ctxMenu.x, y: ctxMenu.y },
-          origin: 'node',
-        })
+        dispatchGlobalFeedback('node_move', { point: { x: ctxMenu.x, y: ctxMenu.y }, origin: 'node' })
         onMoveDown?.(nodeId)
       },
       disabled: canMoveDown ? !canMoveDown(nodeId) : true,
@@ -189,10 +169,7 @@ export function buildNodeActions({
       label: '编辑文字 (Enter / F2)',
       icon: Pencil,
       onClick: () => {
-        dispatchGlobalFeedback('node_edit_start', {
-          point: { x: ctxMenu.x, y: ctxMenu.y },
-          origin: 'node',
-        })
+        dispatchGlobalFeedback('node_edit_start', { point: { x: ctxMenu.x, y: ctxMenu.y }, origin: 'node' })
         onStartEdit(nodeId)
       },
     } satisfies ContextMenuAction] : []),
@@ -305,17 +282,11 @@ export function buildNodeActions({
   if (customActions.length === 0) return structuralActions
   return [
     ...structuralActions,
-    ...customActions.map((action, index) =>
-      index === 0 ? { ...action, separatorBefore: true } : action,
-    ),
+    ...customActions.map((action, index) => index === 0 ? { ...action, separatorBefore: true } : action),
   ]
 }
 
-export function buildEdgeActions({
-  edgeMenu,
-  onEdgeDelete,
-  onEdgeInsert,
-}: BuildEdgeActionsInput): ContextMenuAction[] {
+export function buildEdgeActions({ edgeMenu, onEdgeDelete, onEdgeInsert }: BuildEdgeActionsInput): ContextMenuAction[] {
   if (!edgeMenu) return []
   return [
     {

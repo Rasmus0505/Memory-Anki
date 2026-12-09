@@ -29,10 +29,7 @@ export { PALACE_CATALOG_INVALIDATED_EVENT } from './catalogQuery'
 
 export type PalaceMutationPayload = Partial<
   Pick<PalaceEditorMeta, 'title' | 'description' | 'created_at' | 'primary_chapter_id'>
-> & {
-  subject_ids?: number[]
-  pegs?: Array<{ name?: string; content?: string; children?: unknown[] }>
-}
+> & { subject_ids?: number[]; pegs?: Array<{ name?: string; content?: string; children?: unknown[] }> }
 
 export interface DeleteResponse {
   ok: boolean
@@ -265,11 +262,7 @@ export function createPalaceTemplateApi(data: { palace_id: number; name: string;
   return request<{ item: PalaceTemplateSummary }>('/palace-templates', {
     method: 'POST',
     body: JSON.stringify(data),
-    persistence: {
-      resourceKey: 'palace-template:create',
-      description: '存为宫殿模板',
-      replayMode: 'manual',
-    },
+    persistence: { resourceKey: 'palace-template:create', description: '存为宫殿模板', replayMode: 'manual' },
   })
 }
 
@@ -288,10 +281,6 @@ export function instantiatePalaceTemplateApi(id: number, title: string) {
   return request<{ id: number }>(`/palace-templates/${id}/instantiate`, {
     method: 'POST',
     body: JSON.stringify({ title }),
-    persistence: {
-      resourceKey: 'palace-template:instantiate',
-      description: '从模板创建宫殿',
-      replayMode: 'manual',
-    },
+    persistence: { resourceKey: 'palace-template:instantiate', description: '从模板创建宫殿', replayMode: 'manual' },
   })
 }

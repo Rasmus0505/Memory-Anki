@@ -21,10 +21,6 @@ import {
   withdrawQuizAiMessageAt,
 } from './quizAiAskStore'
 
-/**
- * The 「AI 问」 sheet's view of the shared store: the conversation on screen,
- * its in-flight reply (if any) and the per-message actions.
- */
 export function useQuizAiAsk() {
   const s = useQuizAiStore((state) => state)
   const key = s.displayKey

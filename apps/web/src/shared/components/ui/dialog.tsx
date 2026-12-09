@@ -61,9 +61,7 @@ const resizeHandleStyles: Record<ResizeDirection, { className: string; label: st
 
 const DialogModalContext = createContext<{ modal: boolean; open: boolean }>({ modal: true, open: false })
 const DialogTitleTextContext = createContext<((title: string) => void) | null>(null)
-const DialogDragHandleContext = createContext<
-  ((event: ReactPointerEvent<HTMLElement>) => void) | null
->(null)
+const DialogDragHandleContext = createContext< ((event: ReactPointerEvent<HTMLElement>) => void) | null >(null)
 
 function containsDialogPart(
   children: ReactNode,
@@ -82,31 +80,10 @@ function containsDialogPart(
   return found
 }
 
-/**
- * 基于 Radix UI 的 Dialog 实现。
- *
- * 保持与旧自研版本完全一致的简化 API（Dialog / DialogContent / DialogHeader /
- * DialogTitle / DialogDescription / DialogFooter / DialogClose），调用方无需改动，
- * 同时获得开箱即用的无障碍能力：role=dialog、aria-modal、focus trap、焦点恢复、滚动锁定。
- *
- * `modal` prop 控制模态行为（与旧版一致，默认 true）。非模态（modal={false}）用于
- * 导入抽屉等需要背景交互的场景：不渲染遮罩、不锁定背景。
- */
-function Dialog({
-  open,
-  onOpenChange,
-  children,
-  modal = true,
-}: PropsWithChildren<{
-  open: boolean
-  onOpenChange: (open: boolean) => void
-  modal?: boolean
-}>) {
+function Dialog({ open, onOpenChange, children, modal = true }: PropsWithChildren<{ open: boolean; onOpenChange: (open: boolean) => void; modal?: boolean }>) {
   return (
     <DialogModalContext.Provider value={{ modal, open }}>
-      <DialogPrimitive.Root open={open} onOpenChange={onOpenChange} modal={modal}>
-        {children}
-      </DialogPrimitive.Root>
+      <DialogPrimitive.Root open={open} onOpenChange={onOpenChange} modal={modal}>{children}</DialogPrimitive.Root>
     </DialogModalContext.Provider>
   )
 }
@@ -153,22 +130,11 @@ const DialogContent = forwardRef<
     return () => window.clearTimeout(id)
   }, [])
   const resolvedLayout = layout ?? (modal ? 'centered' : 'unstyled')
-  // Only an *explicit* width request can disqualify a dialog from floating; the
-  // 820px fallback is a default, not a demand, and a plain dialog must keep
-  // floating on narrow viewports (where 820 exceeds the clamp but nothing else
-  // goes wrong).
   const explicitRequestedWidth = defaultWidth ?? inferWidthFromClassName(className)
   const inferredDefaultWidth = explicitRequestedWidth ?? FLOATING_DIALOG_LEGACY_DEFAULT_WIDTH
-  // The floating panel is placed at absolute pixels, so it cannot express a
-  // viewport-relative width. A dialog asking for `w-[min(92vw,1440px)]` or
-  // `max-w-[min(94vw,1220px)]` is wider than any fixed floating box: clamping it
-  // to the floating cap left real panels narrower than their own content, and the
-  // remembered pixel position then stranded them off-center. Those dialogs keep
-  // the centered layout, which honors the class and is always centered.
   const deferredToCentered = floating !== false
     && shouldDeferDialogToCenteredLayout({ className, requestedWidth: explicitRequestedWidth })
-  const floatingEnabled = (floating ?? resolvedLayout === 'centered')
-    && !deferredToCentered
+  const floatingEnabled = (floating ?? resolvedLayout === 'centered') && !deferredToCentered
     && !isCoarsePointerViewport()
   const stableFloatingId = useMemo(
     () => floatingId ?? `dialog:${capsuleLabel ?? String(props['aria-label'] ?? className ?? 'default')}`,
@@ -193,13 +159,7 @@ const DialogContent = forwardRef<
   // Once the user drags/resizes the panel, stop auto-centering it for this open.
   const autoCenterLockedRef = useRef(false)
   const interactionRef = useRef<
-    | {
-        type: 'drag'
-        startX: number
-        startY: number
-        originX: number
-        originY: number
-      }
+    | { type: 'drag'; startX: number; startY: number; originX: number; originY: number }
     | {
         type: 'resize'
         direction: ResizeDirection
@@ -294,8 +254,7 @@ const DialogContent = forwardRef<
           pinned: current.pinned,
         })
         if (
-          next.x === current.x && next.y === current.y
-          && next.width === current.width && next.height === current.height
+          next.x === current.x && next.y === current.y && next.width === current.width && next.height === current.height
         ) {
           return current
         }
@@ -308,9 +267,7 @@ const DialogContent = forwardRef<
 
   useEffect(() => {
     if (!open || !floatingEnabled || !expandOnOpen) return
-    persistFloatingLayout((current) =>
-      current.collapsed ? { ...current, collapsed: false } : current,
-    )
+    persistFloatingLayout((current) => current.collapsed ? { ...current, collapsed: false } : current)
   }, [expandOnOpen, floatingEnabled, open, persistFloatingLayout])
 
   useEffect(() => {
@@ -366,13 +323,7 @@ const DialogContent = forwardRef<
         nextY = interaction.originY + deltaY
       }
 
-      persistFloatingLayout((current) => ({
-        ...current,
-        x: nextX,
-        y: nextY,
-        width: nextWidth,
-        height: nextHeight,
-      }), { position: true, size: true })
+      persistFloatingLayout((current) => ({...current, x: nextX, y: nextY, width: nextWidth, height: nextHeight }), { position: true, size: true })
     }
 
     const handlePointerUp = () => {
@@ -396,8 +347,7 @@ const DialogContent = forwardRef<
       const target = event.target
       const allowControlDrag = event.currentTarget.hasAttribute('data-dialog-capsule-drag')
       if (
-        !allowControlDrag &&
-        target instanceof Element &&
+        !allowControlDrag && target instanceof Element &&
         target.closest('button,a,input,textarea,select,[role="button"],[data-dialog-window-control="true"]')
       ) {
         return
@@ -445,12 +395,7 @@ const DialogContent = forwardRef<
   const mergedRef = useCallback(
     (node: HTMLDivElement | null) => {
       contentRef.current = node
-      const {
-        floatingEnabled: enabled,
-        open: isOpen,
-        inferredDefaultWidth: defaultWidth,
-        storageKey: key,
-      } = mountCenterInputsRef.current
+      const { floatingEnabled: enabled, open: isOpen, inferredDefaultWidth: defaultWidth, storageKey: key } = mountCenterInputsRef.current
       if (node && isOpen && enabled && !autoCenterLockedRef.current && !mountMeasuredRef.current) {
         // First frame where the portal is actually mounted, so this is the earliest
         // point at which the real box can be measured. Without it the panel would
@@ -462,13 +407,9 @@ const DialogContent = forwardRef<
         if (height > 0) {
           mountMeasuredRef.current = true
           setFloatingLayout((current) => {
-            const remembered = hasRememberedFloatingSize(key)
-              ? readStoredFloatingLayout(key, defaultWidth)
-              : null
+            const remembered = hasRememberedFloatingSize(key) ? readStoredFloatingLayout(key, defaultWidth) : null
             const next = createCenteredFloatingLayout({
-              width: remembered
-                ? remembered.width
-                : (width >= FLOATING_DIALOG_MIN_WIDTH ? width : current.width),
+              width: remembered ? remembered.width : (width >= FLOATING_DIALOG_MIN_WIDTH ? width : current.width),
               height: remembered ? remembered.height : current.height,
               measuredHeight: height,
               collapsed: current.collapsed,
@@ -489,8 +430,7 @@ const DialogContent = forwardRef<
     'pointer-events-auto',
     (resolvedLayout !== 'unstyled' || floatingEnabled) && 'relative flex flex-col overflow-hidden',
     resolvedLayout === 'unstyled' && !floatingEnabled && 'z-[241]',
-    resolvedLayout === 'centered' &&
-      'max-h-[92vh] w-full max-w-3xl rounded-2xl border bg-popover shadow-floating',
+    resolvedLayout === 'centered' && 'max-h-[92vh] w-full max-w-3xl rounded-2xl border bg-popover shadow-floating',
     floatingLayout.pinned && 'ring-2 ring-primary/30',
     'data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:zoom-in-95',
     'data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=closed]:zoom-out-95',
@@ -589,18 +529,13 @@ const DialogContent = forwardRef<
             <DialogPrimitive.Title className="sr-only">{fallbackTitle}</DialogPrimitive.Title>
           )}
           {!hasDialogDescription && accessibleDescription ? (
-            <DialogPrimitive.Description className="sr-only">
-              {accessibleDescription}
-            </DialogPrimitive.Description>
+            <DialogPrimitive.Description className="sr-only">{accessibleDescription}</DialogPrimitive.Description>
           ) : null}
           {children}
         </DialogTitleTextContext.Provider>
       </DialogDragHandleContext.Provider>
       {floatingEnabled ? (
-        <div
-          className="absolute right-3 top-3 z-20 flex items-center gap-1"
-          data-dialog-window-control="true"
-        >
+        <div className="absolute right-3 top-3 z-20 flex items-center gap-1" data-dialog-window-control="true" >
           <button
             type="button"
             className={cn(
@@ -691,15 +626,8 @@ const DialogContent = forwardRef<
   )
 })
 
-function DialogBody({
-  children,
-  className,
-}: PropsWithChildren<{ className?: string }>) {
-  return (
-    <div className={cn('min-h-0 flex-1 overflow-auto px-5 py-3', className)}>
-      {children}
-    </div>
-  )
+function DialogBody({ children, className }: PropsWithChildren<{ className?: string }>) {
+  return (<div className={cn('min-h-0 flex-1 overflow-auto px-5 py-3', className)}> {children} </div>)
 }
 
 function DialogHeader({ children }: PropsWithChildren) {
@@ -737,10 +665,7 @@ function DialogTitle({ children, className }: PropsWithChildren<{ className?: st
   )
 }
 
-function DialogDescription({
-  children,
-  className,
-}: PropsWithChildren<{ className?: string }>) {
+function DialogDescription({ children, className }: PropsWithChildren<{ className?: string }>) {
   return (
     <DialogPrimitive.Description asChild>
       <p className={cn('text-sm text-muted-foreground', className)}>{children}</p>
@@ -748,24 +673,11 @@ function DialogDescription({
   )
 }
 
-function DialogFooter({
-  children,
-  className,
-}: PropsWithChildren<{ className?: string }>) {
-  return (
-    <div className={cn('flex items-center justify-end gap-2 border-t px-5 py-3', className)}>
-      {children}
-    </div>
-  )
+function DialogFooter({ children, className }: PropsWithChildren<{ className?: string }>) {
+  return (<div className={cn('flex items-center justify-end gap-2 border-t px-5 py-3', className)}> {children} </div>)
 }
 
-function DialogClose({
-  onClick,
-  className,
-}: {
-  onClick?: () => void
-  className?: string
-}) {
+function DialogClose({ onClick, className }: { onClick?: () => void; className?: string }) {
   return (
     <DialogPrimitive.Close
       onClick={onClick}
@@ -781,13 +693,4 @@ function DialogClose({
   )
 }
 
-export {
-  Dialog,
-  DialogContent,
-  DialogBody,
-  DialogHeader,
-  DialogTitle,
-  DialogDescription,
-  DialogFooter,
-  DialogClose,
-}
+export { Dialog, DialogContent, DialogBody, DialogHeader, DialogTitle, DialogDescription, DialogFooter, DialogClose }

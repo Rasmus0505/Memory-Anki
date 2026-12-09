@@ -1,9 +1,4 @@
-import {
-  useRef,
-  type CSSProperties,
-  type ReactNode,
-  type RefObject,
-} from 'react'
+import { useRef, type CSSProperties, type ReactNode, type RefObject } from 'react'
 import { ArrowDown, Bookmark, BookmarkCheck, Check, Trash2, Undo2 } from 'lucide-react'
 import type { PalaceQuizQuestion } from '@/shared/api/contracts'
 import {
@@ -148,11 +143,7 @@ export function PwaQuizSwipeStage({
 
   const animClass = suppressEnterAnim
     ? ''
-    : direction > 0
-      ? 'qf-anim-next'
-      : direction < 0
-        ? 'qf-anim-prev'
-        : 'qf-anim-fade'
+    : direction > 0 ? 'qf-anim-next' : direction < 0 ? 'qf-anim-prev' : 'qf-anim-fade'
 
   const ctaTone = answered ? (state.correct === false ? 'bad' : 'ok') : undefined
   const mountPrevNeighbor = Boolean(prevQuestion) && (touchPrimed || neighborDir === -1)
@@ -382,11 +373,7 @@ export function PwaQuizSwipeStage({
               className="qf-cta flex h-11 w-full items-center justify-between px-4 text-[14px]"
             >
               <span>{hasNext ? '下一题' : finishLabel}</span>
-              {hasNext ? (
-                <ArrowDown className="qf-nudge size-4" />
-              ) : (
-                <Check className="size-4" />
-              )}
+              {hasNext ? (<ArrowDown className="qf-nudge size-4" />) : (<Check className="size-4" />)}
             </button>
           </div>
         ) : null}

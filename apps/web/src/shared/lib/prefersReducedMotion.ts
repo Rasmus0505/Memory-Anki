@@ -1,17 +1,5 @@
 import { useEffect, useState } from 'react'
 
-/**
- * 全应用唯一的「减少动态效果」判断。
- *
- * 这个偏好以前在 14 个文件里各写了一遍，其中 9 处只在挂载时读一次
- * `mediaQuery.matches`，之后再也不更新 —— 用户在系统设置里打开该选项时，
- * 只有少数动效会停，其余的必须手动刷新页面才生效。
- *
- * 规则：
- * - 需要在事件回调 / 非 React 代码里同步取值 → `prefersReducedMotion()`
- * - 需要在 React 组件里响应变化 → `usePrefersReducedMotion()`
- * 两者共用同一个媒体查询订阅，不要在业务文件里再写内联版本。
- */
 const QUERY = '(prefers-reduced-motion: reduce)'
 
 /** 当前是否要求减少动态效果。非浏览器环境下保守返回 false。 */

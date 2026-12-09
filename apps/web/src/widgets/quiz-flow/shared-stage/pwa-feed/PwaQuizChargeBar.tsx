@@ -1,10 +1,6 @@
 import type { CSSProperties } from 'react'
 import { Flame } from 'lucide-react'
-import {
-  isChargeAnticipating,
-  type PwaQuizBurstEvent,
-  type PwaQuizChargeState,
-} from './pwaQuizChargeModel'
+import { isChargeAnticipating, type PwaQuizBurstEvent, type PwaQuizChargeState } from './pwaQuizChargeModel'
 
 export type PwaQuizBurstPhase = 'idle' | 'tremor' | 'burst'
 
@@ -18,12 +14,7 @@ const OK_RAMP = [
   'color-mix(in srgb, var(--color-qf-amber) 70%, var(--color-qf-bad))',
 ] as const
 
-const CRUMB_TOKENS = [
-  'var(--color-qf-amber)',
-  'var(--color-qf-ok)',
-  'var(--color-qf-sky)',
-  'var(--color-qf-variant)',
-] as const
+const CRUMB_TOKENS = ['var(--color-qf-amber)', 'var(--color-qf-ok)', 'var(--color-qf-sky)', 'var(--color-qf-variant)'] as const
 
 function okTone(index: number, target: number) {
   const span = Math.max(1, target - 1)
@@ -31,17 +22,7 @@ function okTone(index: number, target: number) {
   return OK_RAMP[Math.max(0, Math.min(OK_RAMP.length - 1, pos))]
 }
 
-/**
- * 4–6 题一段的粘土进度条：每答一题，一颗泥豆“啪”地落进凹槽；
- * 答错的那颗是陶红色并带一个指印凹坑；差一颗满时最后一个凹槽会呼吸；
- * 满格时泥豆挤成一整条、抖一下、迸出泥屑。
- */
-export function PwaQuizChargeBar({
-  charge,
-  burst,
-  burstPhase = burst ? 'burst' : 'idle',
-  size = 'compact',
-}: {
+export function PwaQuizChargeBar({ charge, burst, burstPhase = burst ? 'burst' : 'idle', size = 'compact' }: {
   charge: PwaQuizChargeState
   burst: PwaQuizBurstEvent | null
   burstPhase?: PwaQuizBurstPhase

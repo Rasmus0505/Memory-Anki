@@ -20,20 +20,13 @@ export interface MindMapNodeVisual {
   outlineTones?: Array<'danger' | 'info'>
   highlighted?: boolean
   muted?: boolean
-  badge?: {
-    tone: 'danger' | 'success' | 'warning' | 'neutral'
-    title: string
-  } | null
+  badge?: { tone: 'danger' | 'success' | 'warning' | 'neutral'; title: string } | null
   /** Compact labels above the card; host-owned content, generic rendering only. */
   statusChips?: MindMapNodeStatusChip[] | null
   /** Numeric corner badge (e.g. bottom-right count). Host-owned; canvas only renders. */
   countBadge?: MindMapCountBadge | null
   /** Ordered corner badges. Later items sit closer to the bottom-right corner. */
   countBadges?: MindMapCountBadge[] | null
-  /**
-   * Bottom progress strip: `ratio` is the filled share (0–1) and `tone` picks the type colour.
-   * Host-owned numbers and colour semantics; the canvas only draws the strip.
-   */
   progress?: MindMapNodeProgress | null
 }
 
@@ -47,12 +40,7 @@ export interface MindMapNodeProgress {
 }
 
 export type MindMapCountBadgeTone =
-  | 'success'
-  | 'danger'
-  | 'warning'
-  | 'neutral'
-  | 'info'
-  | 'rose'
+  | 'success' | 'danger' | 'warning' | 'neutral' | 'info' | 'rose'
 
 export interface MindMapCountBadge {
   text: string
@@ -77,10 +65,7 @@ export interface MindMapEdge {
   type: 'parent-child' | 'custom'
   label?: string
   style?: 'solid' | 'dashed' | 'dotted'
-  renderStyle?: {
-    stroke: string
-    strokeWidth: number
-  }
+  renderStyle?: { stroke: string; strokeWidth: number }
 }
 
 export interface GraphData {

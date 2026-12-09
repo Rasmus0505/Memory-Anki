@@ -1,11 +1,6 @@
 import { beijingStudyDay } from '@/shared/lib/dateTime'
 import { INTERVAL_BAND_BOUNDS } from './intervalBands'
 
-/**
- * The latest due date the scheduler can produce: the top band plus the same
- * ±5% spread a top-stage booking may add (`unit_scheduler.latest_schedulable_due`).
- * The server rejects anything later with 「到期日不能超过一年」.
- */
 export function schedulableDueMax(now = new Date()) {
   const top = INTERVAL_BAND_BOUNDS[INTERVAL_BAND_BOUNDS.length - 1]
   const span = Math.max(1, Math.round(top * 0.05))

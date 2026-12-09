@@ -54,9 +54,6 @@ export function useLiveStudySurfaceMirror<TView>({
       lastAppliedRevisionRef.current = presence.projection.revision
       return
     }
-    // The live room carries progress and presence, but each device owns its
-    // route, card position, answers, and reveal UI. Consume the revision so it
-    // cannot echo back; do not apply the remote view to local UI.
     lastAppliedRevisionRef.current = presence.projection.revision
     lastSentRef.current = viewJson
   }, [apply, decode, presence, surface])
@@ -101,11 +98,6 @@ export function useLiveStudySurfaceMirror<TView>({
       weakerThanRemote: isWeakerRevealMap(localView?.revealMap, remoteRecord?.revealMap),
     })) return
     lastSentRef.current = serialized
-    presence.publish({
-      takeControl,
-      surface,
-      route,
-      view,
-    })
+    presence.publish({ takeControl, surface, route, view })
   }, [decode, isActive, presence, publishWhen, route, sameInteraction, serialized, surface, takeControl, view])
 }

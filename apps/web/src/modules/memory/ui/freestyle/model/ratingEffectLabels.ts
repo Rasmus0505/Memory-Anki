@@ -52,11 +52,7 @@ function effectTiming(effect: UnitRatingEffectDto): EffectTiming {
     if (effect.intraday_kind === 'step') {
       return { kind: 'step', gap: retryGapLabel(effect.retry_after_minutes) }
     }
-    return {
-      kind: 'pass',
-      gapDays: passedGapDays(effect),
-      dueDate: localDateLabel(effect.target_due_date),
-    }
+    return { kind: 'pass', gapDays: passedGapDays(effect), dueDate: localDateLabel(effect.target_due_date) }
   }
   if (effect.intraday_exhausted) return { kind: 'exhausted' }
   return { kind: 'retry', gap: retryGapLabel(effect.retry_after_minutes) }

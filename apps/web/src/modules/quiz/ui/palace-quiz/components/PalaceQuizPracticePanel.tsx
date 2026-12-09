@@ -104,18 +104,14 @@ export function PalaceQuizPracticePanel({
       {visibleQuestions.length === 0 ? (
         <Card className="border-border/70 bg-card/92">
           <CardContent className="flex min-h-55 items-center justify-center text-sm text-muted-foreground">
-            {questions.length === 0
-              ? '这个宫殿还没有题目，先去“管理”手动新增。'
-              : search.trim() ? '没有匹配的题目。' : '当前范围下还没有题目。'}
+            {questions.length === 0 ? '这个宫殿还没有题目，先去“管理”手动新增。' : search.trim() ? '没有匹配的题目。' : '当前范围下还没有题目。'}
           </CardContent>
         </Card>
       ) : (
         <>
           <section className="flex flex-wrap items-center justify-between gap-4 rounded-lg border border-border/70 bg-card/90 px-4 py-4">
             <h2 className="font-medium">{visibleQuestions.length} 道关联题目</h2>
-            <Button type="button" onClick={() => onStartPractice(visibleQuestions[0]?.id)}>
-              开始做题
-            </Button>
+            <Button type="button" onClick={() => onStartPractice(visibleQuestions[0]?.id)}>开始做题</Button>
           </section>
           <ol className="space-y-2">
             {visibleQuestions.map((question) => (

@@ -49,11 +49,7 @@ def normalize_non_empty_string_list(raw_values: Any) -> list[str] | None:
     if not isinstance(raw_values, list):
         return None
     normalized_values = [
-        normalized
-        for item in raw_values
-        if item is not None
-        for normalized in [str(item).strip()]
-        if normalized
+        normalized for item in raw_values if item is not None for normalized in [str(item).strip()] if normalized
     ]
     return normalized_values or None
 
@@ -94,9 +90,7 @@ def normalize_source_meta(raw_source_meta: Any) -> dict[str, Any]:
         "ai_call_log_id": normalize_optional_string(source_meta.get("ai_call_log_id")),
         "generated_at": str(source_meta.get("generated_at") or now_iso),
         "generation_mode": generation_mode,
-        "recovered_from_ai_call_log_id": normalize_optional_string(
-            source_meta.get("recovered_from_ai_call_log_id")
-        ),
+        "recovered_from_ai_call_log_id": normalize_optional_string(source_meta.get("recovered_from_ai_call_log_id")),
         "manual_import": manual_import if isinstance(manual_import, dict) else None,
         "source_pages": source_pages if isinstance(source_pages, dict) else None,
         "ocr_source_refs": ocr_source_refs if isinstance(ocr_source_refs, list) else None,
@@ -122,42 +116,9 @@ def normalize_source_meta(raw_source_meta: Any) -> dict[str, Any]:
     }
 
 
-def build_generation_source_meta(
-    *,
-    source_kind: str,
-    generation_mode: str,
-    extra_prompt: str,
-    secondary_review_enabled: bool = False,
-    page_numbers: list[int] | None = None,
-    image_names: list[str] | None = None,
-    ai_call_log_id: str | None = None,
-) -> dict[str, Any]:
-    return {
-        "source_kind": source_kind,
-        "page_numbers": page_numbers,
-        "image_names": image_names,
-        "extra_prompt": str(extra_prompt or "").strip(),
-        "secondary_review_enabled": bool(secondary_review_enabled),
-        "ai_call_log_id": ai_call_log_id,
-        "generated_at": utc_now_naive().isoformat(),
-        "generation_mode": generation_mode,
-    }
-
-
-def finalize_generation_source_meta(
-    source_meta: dict[str, Any],
-    *,
-    ai_call_log_id: str,
-) -> None:
-    source_meta["ai_call_log_id"] = str(ai_call_log_id or "").strip() or None
-    source_meta["generated_at"] = utc_now_naive().isoformat()
-
-
 __all__ = [
     "EXTERNAL_AI_REMEDIATION_SOURCE_KIND",
     "REVIEW_CONDENSED_SOURCE_KIND",
-    "build_generation_source_meta",
-    "finalize_generation_source_meta",
     "is_external_ai_remediation_source_meta",
     "is_review_condensed_source_meta",
     "normalize_non_empty_string_list",

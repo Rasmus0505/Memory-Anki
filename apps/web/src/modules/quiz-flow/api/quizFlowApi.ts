@@ -9,10 +9,6 @@ import type {
   QuizPoolSettings,
 } from '../model/types'
 
-/**
- * 服务器只在 map.units 里发一份单元，宫殿里只带 unit_ids（体积减半）。
- * 这里按 id 把同一个单元对象挂回每座宫殿，界面代码照旧读 palace.units。
- */
 export function hydrateQuizFlowSession<T extends QuizFlowSession>(session: T): T {
   const byId = new Map(session.map.units.map((unit) => [unit.unit_id, unit]))
   for (const subject of session.map.subjects) {

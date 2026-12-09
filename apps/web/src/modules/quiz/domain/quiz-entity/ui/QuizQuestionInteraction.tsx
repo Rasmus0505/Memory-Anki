@@ -22,10 +22,7 @@ import {
   quizInteractionRestoreKey,
 } from '@/modules/quiz/domain/quiz-entity/model/quizAnswerMode'
 import type { QuizRuntimeState } from '@/modules/quiz/domain/quiz-entity/model/quizRuntime'
-import {
-  QuizAnswerModeToggle,
-  ShortAnswerBlock,
-} from '@/modules/quiz/domain/quiz-entity/ui/QuizShortAnswerBlock'
+import { QuizAnswerModeToggle, ShortAnswerBlock } from '@/modules/quiz/domain/quiz-entity/ui/QuizShortAnswerBlock'
 import { QuizQuestionMarkToggle } from '@/modules/quiz/domain/quiz-entity/ui/QuizQuestionMarkToggle'
 import {
   showAnswerDurationBubble,
@@ -110,19 +107,14 @@ export function QuizQuestionInteraction({
   onStateChange: (updater: (current: QuizRuntimeState) => QuizRuntimeState) => void
   onChoiceResolve?: (optionId: string | string[], isCorrect: boolean) => void
   onShortAnswerSubmit?: () => void
-  mark?: {
-    marked: boolean
-    disabled?: boolean
-    onToggle: (marked: boolean) => void
-  }
+  mark?: { marked: boolean; disabled?: boolean; onToggle: (marked: boolean) => void }
   /** Milliseconds from the question becoming visible to this attempt. */
   getDurationMs?: (questionId: number) => number | null
   /** Streak owner for the 连对 chip; answers still resolve without it. */
   comboScopeKey?: string | null
 }) {
   const currentState = state || {}
-  const questionId =
-    'id' in question && typeof question.id === 'number' ? question.id : null
+  const questionId = 'id' in question && typeof question.id === 'number' ? question.id : null
   const { mode, updateMode } = useQuizAnswerMode()
   const displayedOptions = question.options || []
   const handleShortAnswerSubmit = useCallback(() => {
@@ -222,9 +214,7 @@ export function QuizQuestionInteraction({
               const correct = correctOptionIds.includes(option.id)
               const verdict: FeelVerdict | null = !choiceAnswered
                 ? null
-                : selected
-                  ? correct ? 'ok' : 'bad'
-                  : correct ? 'miss' : 'idle'
+                : selected ? correct ? 'ok' : 'bad' : correct ? 'miss' : 'idle'
               return (
                 <button
                   key={option.id}
@@ -276,9 +266,7 @@ export function QuizQuestionInteraction({
             const correct = option.id === correctOptionId
             const verdict: FeelVerdict | null = !choiceAnswered
               ? null
-              : selected
-                ? correct ? 'ok' : 'bad'
-                : correct ? 'answer' : 'idle'
+              : selected ? correct ? 'ok' : 'bad' : correct ? 'answer' : 'idle'
             return (
               <button
                 key={option.id}
@@ -290,12 +278,7 @@ export function QuizQuestionInteraction({
                 disabled={choiceAnswered}
                 onClick={(event) => {
                   if (choiceAnswered) return
-                  onStateChange((current) => ({
-                    ...current,
-                    selectedOptionId: option.id,
-                    resolved: true,
-                    correct,
-                  }))
+                  onStateChange((current) => ({...current, selectedOptionId: option.id, resolved: true, correct }))
                   onChoiceResolve?.(option.id, correct)
                   showDuration(event.currentTarget, answerFeedback(correct, 'left-top'))
                 }}
@@ -324,9 +307,7 @@ export function QuizQuestionInteraction({
               const isAnswer = value === correctAnswer
               const verdict: FeelVerdict | null = !resolved
                 ? null
-                : picked
-                  ? isAnswer ? 'ok' : 'bad'
-                  : isAnswer ? 'answer' : 'idle'
+                : picked ? isAnswer ? 'ok' : 'bad' : isAnswer ? 'answer' : 'idle'
               return (
                 <button
                   key={String(value)}
@@ -337,12 +318,7 @@ export function QuizQuestionInteraction({
                   disabled={resolved}
                   onClick={(event) => {
                     const correct = value === correctAnswer
-                    onStateChange((current) => ({
-                      ...current,
-                      trueFalseAnswer: value,
-                      resolved: true,
-                      correct,
-                    }))
+                    onStateChange((current) => ({...current, trueFalseAnswer: value, resolved: true, correct }))
                     showDuration(event.currentTarget, answerFeedback(correct, 'left-top'))
                   }}
                   className={cn('border', verdict ? VERDICT_CLASS[verdict] : 'border-border/70 bg-background/80 hover:bg-muted')}
@@ -410,12 +386,7 @@ export function QuizQuestionInteraction({
   }
 
   return (
-    <div
-      ref={surfaceRef}
-      tabIndex={-1}
-      className="outline-none"
-      data-quiz-shortcut-surface=""
-    >
+    <div ref={surfaceRef} tabIndex={-1} className="outline-none" data-quiz-shortcut-surface="" >
       <QuizFeelSurface
         question={question}
         state={state}

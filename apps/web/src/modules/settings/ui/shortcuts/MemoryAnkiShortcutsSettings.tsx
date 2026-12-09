@@ -7,14 +7,9 @@ export function MemoryAnkiShortcutsSettings() {
   return (
     <Card>
       <CardHeader>
-        <CardTitle className="flex items-center gap-2 text-base">
-          <Keyboard className="size-4" />
-          翻卡快捷键
-        </CardTitle>
+        <CardTitle className="flex items-center gap-2 text-base"><Keyboard className="size-4" />翻卡快捷键</CardTitle>
       </CardHeader>
-      <CardContent>
-        <FlipCardShortcutSettings />
-      </CardContent>
+      <CardContent><FlipCardShortcutSettings /></CardContent>
     </Card>
   )
 }

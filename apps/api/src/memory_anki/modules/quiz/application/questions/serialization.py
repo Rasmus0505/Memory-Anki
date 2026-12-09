@@ -36,9 +36,7 @@ def serialize_question_content(question: PalaceQuizQuestion) -> dict[str, object
         "incorrect_count": question.incorrect_count,
         "attempt_count": question.attempt_count,
         "schedule_stage": int(getattr(question, "schedule_stage", 0) or 0),
-        "schedule_due_on": (
-            question.schedule_due_on.isoformat() if question.schedule_due_on is not None else None
-        ),
+        "schedule_due_on": (question.schedule_due_on.isoformat() if question.schedule_due_on is not None else None),
         "schedule_passed": bool(getattr(question, "schedule_passed", False)),
         "schedule_due_kind": schedule_due_kind(question.schedule_due_on),
         "marked": bool(getattr(question, "marked", False)),
@@ -48,10 +46,7 @@ def serialize_question_content(question: PalaceQuizQuestion) -> dict[str, object
 
 
 def _serialize_segment_relations(segments: Any) -> list[dict[str, object]]:
-    return [
-        {"id": segment.id, "name": segment.name, "color": segment.color}
-        for segment in (segments or [])
-    ]
+    return [{"id": segment.id, "name": segment.name, "color": segment.color} for segment in (segments or [])]
 
 
 def _serialize_source_chapter_relation(source_chapter: Any) -> dict[str, object] | None:
@@ -80,12 +75,8 @@ def _serialize_classified_chapter_relation(
 def serialize_question_relations(question: PalaceQuizQuestion) -> dict[str, object]:
     return {
         "segments": _serialize_segment_relations(getattr(question, "segments", [])),
-        "source_chapter": _serialize_source_chapter_relation(
-            getattr(question, "source_chapter", None)
-        ),
-        "classified_chapter": _serialize_classified_chapter_relation(
-            getattr(question, "classified_chapter", None)
-        ),
+        "source_chapter": _serialize_source_chapter_relation(getattr(question, "source_chapter", None)),
+        "classified_chapter": _serialize_classified_chapter_relation(getattr(question, "classified_chapter", None)),
     }
 
 

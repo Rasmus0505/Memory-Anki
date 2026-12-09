@@ -57,11 +57,7 @@ export function DictationVideo({
     <div
       data-testid="english-course-video-panel"
       data-layout={layout}
-      className={cn(
-        'ed-video-shell',
-        theater ? 'ed-video-shell--theater' : 'ed-video-shell--framed',
-        className,
-      )}
+      className={cn('ed-video-shell', theater ? 'ed-video-shell--theater' : 'ed-video-shell--framed', className)}
     >
       <video
         ref={videoRef}
@@ -93,10 +89,7 @@ export function DictationVideo({
       {!ready && !failed ? <div className="ed-video__loading" aria-label="视频载入中" /> : null}
 
       {failed ? (
-        <div className="ed-video__error">
-          <CircleAlert className="size-5" />
-          <span>视频无法播放，请确认源文件仍在课程目录中。</span>
-        </div>
+        <div className="ed-video__error"><CircleAlert className="size-5" /><span>视频无法播放，请确认源文件仍在课程目录中。</span></div>
       ) : null}
 
       {maskEnabled ? (
@@ -120,9 +113,7 @@ export function DictationVideo({
           }}
           aria-label="播放本句"
         >
-          <span className="ed-video__play-ring">
-            <Play className="size-7 translate-x-0.5" fill="currentColor" />
-          </span>
+          <span className="ed-video__play-ring"><Play className="size-7 translate-x-0.5" fill="currentColor" /></span>
           <span className="ed-video__play-hint">{playHint || '点击播放'}</span>
         </button>
       ) : null}

@@ -116,9 +116,7 @@ export function filledParagraph(paragraph: string, blanks: ClozeBlank[]): string
 }
 
 export function articleCopyText(year: ClozeYear): string {
-  const body = year.paragraphs
-    .map((paragraph) => filledParagraph(paragraph, year.blanks))
-    .join('\n\n')
+  const body = year.paragraphs.map((paragraph) => filledParagraph(paragraph, year.blanks)).join('\n\n')
   return `${year.year}年考研英语（二）完形\n\n${body}`
 }
 
@@ -200,10 +198,7 @@ export function toggleVocabWord(key: string, hardKeys: ReadonlySet<string>, mark
     dismissed.delete(normalized)
     marked.add(normalized)
   }
-  return {
-    marked: [...marked].sort(),
-    dismissed: [...dismissed].sort(),
-  }
+  return { marked: [...marked].sort(), dismissed: [...dismissed].sort() }
 }
 
 export function vocabCopyText(keys: Iterable<string>): string {

@@ -34,8 +34,5 @@ export async function resetPwaRuntime(): Promise<PwaResetResult> {
     deletedCaches = deleteResults.filter(Boolean).length
   }
 
-  return {
-    unregisteredServiceWorkers,
-    deletedCaches,
-  }
+  return { unregisteredServiceWorkers, deletedCaches }
 }

@@ -1,10 +1,3 @@
-"""Palace serialization (presentation-independent).
-
-``palace_json`` (the session-aware full serializer), ``peg_json`` live here so that
-both the palaces and the reviews presentation layers can serialize palaces via the
-*application* layer instead of reaching across presentation modules.
-"""
-
 from __future__ import annotations
 
 from typing import Any
@@ -44,6 +37,7 @@ def batch_palace_due_rollups(session: Session, palaces: list[Any]) -> dict[int, 
     if not palaces:
         return {}
     return project_palace_review_summaries(session, list(palaces))
+
 
 _EMPTY_REVIEW: dict[str, Any] = {
     "mark_required": True,
@@ -107,20 +101,14 @@ def palace_json(
     else:
         memory_projection = dict(_EMPTY_REVIEW)
     unassigned_segment = (
-        build_unassigned_segment_summary(p)
-        if session is not None and include_heavy_collections
-        else None
+        build_unassigned_segment_summary(p) if session is not None and include_heavy_collections else None
     )
 
     primary_chapter = getattr(p, "primary_chapter", None)
     resolved_subject = resolve_palace_subject(p)
-    parent_chapter = (
-        primary_chapter.parent if primary_chapter and getattr(primary_chapter, "parent", None) else None
-    )
+    parent_chapter = primary_chapter.parent if primary_chapter and getattr(primary_chapter, "parent", None) else None
     pegs = p.pegs if include_heavy_collections else _loaded_collection(p, "pegs")
-    attachments = (
-        p.attachments if include_heavy_collections else _loaded_collection(p, "attachments")
-    )
+    attachments = p.attachments if include_heavy_collections else _loaded_collection(p, "attachments")
     chapters = list(getattr(p, "chapters", None) or [])
 
     return {
@@ -169,9 +157,7 @@ def palace_json(
             for subject in (getattr(p, "subjects", []) or [])
         ],
         "explicit_chapter_ids": sorted(explicit_chapter_ids),
-        "inherited_chapter_ids": sorted(
-            c.id for c in chapters if c.id not in explicit_chapter_ids
-        ),
+        "inherited_chapter_ids": sorted(c.id for c in chapters if c.id not in explicit_chapter_ids),
         "binding_revision": int(getattr(p, "binding_revision", 0) or 0),
         "title_mode": getattr(p, "title_mode", "sync") or "sync",
         "manual_title": getattr(p, "manual_title", "") or "",
@@ -246,9 +232,7 @@ def palace_summary_json(
         memory_projection = dict(_EMPTY_REVIEW)
     primary_chapter = getattr(p, "primary_chapter", None)
     resolved_subject = resolve_palace_subject(p)
-    parent_chapter = (
-        primary_chapter.parent if primary_chapter and getattr(primary_chapter, "parent", None) else None
-    )
+    parent_chapter = primary_chapter.parent if primary_chapter and getattr(primary_chapter, "parent", None) else None
     chapters = list(getattr(p, "chapters", []) or [])
     segments = list(getattr(p, "segments", []) or [])
     return {
@@ -316,16 +300,6 @@ def palace_editor_meta_json(
     precomputed_explicit_chapter_ids: set[int] | None = None,
     precomputed_memory_projection: dict[str, Any] | None = None,
 ) -> dict:
-    """Serialize only the palace metadata required by editor/view/review shells.
-
-    Keep this payload intentionally lighter than ``palace_json`` by excluding
-    heavy nested structures such as ``pegs`` and ``segments``.
-
-    ``subjects`` must still be present: the editor knowledge workspace binds and
-    reloads subject ownership from this meta payload. Omitting it makes the
-    frontend briefly apply a successful binding response and then wipe the
-    subject list on editor reload.
-    """
     payload = palace_summary_json(
         p,
         session,

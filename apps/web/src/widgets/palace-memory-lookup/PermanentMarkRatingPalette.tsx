@@ -20,18 +20,7 @@ const RATING_TONE_ACTIVE: Record<number, string> = {
   4: 'bg-rate-easy text-white border-rate-easy',
 }
 
-/**
- * Rating palette for the mind-map node the learner clicked. One click sets the
- * rating; the current one is filled and disabled. Shows how many descendant marks
- * the change will also reach, so the cascade is never silent.
- */
-export function PermanentMarkRatingPalette({
-  row,
-  cascadeCount,
-  busy,
-  error,
-  onChangeRating,
-}: {
+export function PermanentMarkRatingPalette({ row, cascadeCount, busy, error, onChangeRating }: {
   /** The selected permanent-mark node, or null when nothing is selected. */
   row: PermanentMarkRatingRow | null
   /** Descendant marks (rated) that a change to `row` also sets. */
@@ -74,15 +63,9 @@ export function PermanentMarkRatingPalette({
         )}
       </div>
       {rateable && cascadeCount > 0 ? (
-        <p className="text-xs text-muted-foreground">
-          改这一项会同时改下面 {cascadeCount} 个永久标记节点。
-        </p>
+        <p className="text-xs text-muted-foreground">改这一项会同时改下面 {cascadeCount} 个永久标记节点。</p>
       ) : null}
-      {error ? (
-        <p role="alert" className="text-xs text-destructive">
-          {error}
-        </p>
-      ) : null}
+      {error ? (<p role="alert" className="text-xs text-destructive"> {error} </p>) : null}
     </div>
   )
 }

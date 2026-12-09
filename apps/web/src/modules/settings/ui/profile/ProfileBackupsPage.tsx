@@ -175,9 +175,7 @@ export default function ProfileBackupsPage() {
   const visibleBackups = filterBackups(backups, { kind: kindFilter, keyword })
 
   return (
-    <ProfileLayout
-      title="数据与备份"
-    >
+    <ProfileLayout title="数据与备份" >
       <Tabs value={tab} onValueChange={(value) => setTab(normalizeTab(value))} className="space-y-4">
         <TabsList className="h-auto flex-wrap rounded-lg border border-border/70 bg-background/90 p-1">
           {DATA_TABS.map((item) => (
@@ -190,9 +188,7 @@ export default function ProfileBackupsPage() {
 
         <TabsContent value="backups" className="space-y-4">
           <Card>
-            <CardHeader>
-              <CardTitle className="text-base">数据库备份</CardTitle>
-            </CardHeader>
+            <CardHeader><CardTitle className="text-base">数据库备份</CardTitle></CardHeader>
             <CardContent className="space-y-4">
               <div className="text-sm text-muted-foreground">
                 自动和手动备份都只保存 SQLite 进度库，不重复拷贝 PDF 或英语视频。附件和媒体留在学习数据目录里，换设备时和数据包一起带走。恢复、导入前会自动创建事故快照。
@@ -211,9 +207,7 @@ export default function ProfileBackupsPage() {
           </Card>
 
           <Card>
-            <CardHeader>
-              <CardTitle className="text-base">备份列表</CardTitle>
-            </CardHeader>
+            <CardHeader><CardTitle className="text-base">备份列表</CardTitle></CardHeader>
             <CardContent className="space-y-3">
               <div className="flex flex-wrap gap-2">
                 <select
@@ -278,11 +272,7 @@ export default function ProfileBackupsPage() {
                         </div>
                         <div className="flex flex-wrap gap-2">
                           {canRestoreBackup(backup) ? (
-                            <Button
-                              variant="outline"
-                              size="sm"
-                              onClick={() => void handleRestoreBackup(backup)}
-                            >
+                            <Button variant="outline" size="sm" onClick={() => void handleRestoreBackup(backup)} >
                               <RotateCcw className="mr-2 size-4" />
                               整库恢复
                             </Button>
@@ -308,10 +298,7 @@ export default function ProfileBackupsPage() {
 
           <Card>
             <CardHeader>
-              <CardTitle className="flex items-center gap-2 text-base">
-                <Download className="size-4" />
-                导出
-              </CardTitle>
+              <CardTitle className="flex items-center gap-2 text-base"><Download className="size-4" />导出</CardTitle>
             </CardHeader>
             <CardContent className="grid grid-cols-1 gap-2 md:grid-cols-3">
               <ExportLink href={exportJsonUrl()} icon={<FileJson className="size-5 shrink-0 text-muted-foreground" />} title="JSON 导出/迁移" />
@@ -328,14 +315,10 @@ export default function ProfileBackupsPage() {
               </CardTitle>
             </CardHeader>
             <CardContent>
-              <p className="mb-3 text-sm text-muted-foreground">
-                追加导入，不会清空现有数据。
-              </p>
+              <p className="mb-3 text-sm text-muted-foreground">追加导入，不会清空现有数据。</p>
               <form onSubmit={handleImport} className="space-y-4">
                 <div className="space-y-2">
-                  <label className="text-sm font-medium" htmlFor="import-format">
-                    文件格式
-                  </label>
+                  <label className="text-sm font-medium" htmlFor="import-format">文件格式</label>
                   <select
                     id="import-format"
                     name="format"
@@ -346,9 +329,7 @@ export default function ProfileBackupsPage() {
                   </select>
                 </div>
                 <div className="space-y-2">
-                  <label className="text-sm font-medium" htmlFor="import-file">
-                    选择文件
-                  </label>
+                  <label className="text-sm font-medium" htmlFor="import-file">选择文件</label>
                   <input
                     id="import-file"
                     type="file"
@@ -357,18 +338,13 @@ export default function ProfileBackupsPage() {
                     className="w-full text-sm file:mr-4 file:rounded-md file:border-0 file:bg-secondary file:px-4 file:py-2 file:text-sm file:font-medium file:text-foreground hover:file:bg-secondary/80"
                   />
                 </div>
-                <Button type="submit">
-                  <Upload className="size-4" />
-                  开始导入
-                </Button>
+                <Button type="submit"><Upload className="size-4" />开始导入</Button>
               </form>
             </CardContent>
           </Card>
         </TabsContent>
 
-        <TabsContent value="trash" className="space-y-4">
-          <QuizTrashPanel />
-        </TabsContent>
+        <TabsContent value="trash" className="space-y-4"><QuizTrashPanel /></TabsContent>
 
         <TabsContent value="danger" className="space-y-4">
           <Card className="border-destructive/40 bg-destructive/5">
@@ -379,9 +355,7 @@ export default function ProfileBackupsPage() {
               </CardTitle>
             </CardHeader>
             <CardContent className="space-y-4">
-              <p className="text-sm text-muted-foreground">
-                以下操作会不可逆地改写本机数据。
-              </p>
+              <p className="text-sm text-muted-foreground">以下操作会不可逆地改写本机数据。</p>
 
               <div className="rounded-lg border border-destructive/40 bg-background/70 p-4">
                 <div className="text-sm font-semibold text-foreground">导入全库 zip</div>
@@ -395,11 +369,7 @@ export default function ProfileBackupsPage() {
                     onClick={() => fullImportInputRef.current?.click()}
                   >
                     <Upload className="mr-2 size-4" />
-                    {previewingFullImport
-                      ? '正在校验…'
-                      : runningFullImport
-                        ? '正在导入…'
-                        : '选择 zip 并清空导入'}
+                    {previewingFullImport ? '正在校验…' : runningFullImport ? '正在导入…' : '选择 zip 并清空导入'}
                   </Button>
                   <input
                     ref={fullImportInputRef}
@@ -416,15 +386,11 @@ export default function ProfileBackupsPage() {
 
                 {fullImportPreview ? (
                   <div className="mt-3 rounded-lg border border-border/70 bg-background/70 px-4 py-3 text-xs text-muted-foreground">
-                    <div className="font-medium text-foreground">
-                      {fullImportFileName || '已选择导入包'}
-                    </div>
+                    <div className="font-medium text-foreground">{fullImportFileName || '已选择导入包'}</div>
                     {fullImportPreview.ok && fullImportPreview.manifest ? (
                       <>
                         <div className="mt-2">创建时间：{fullImportPreview.manifest.created_at}</div>
-                        <div className="mt-1">
-                          版本校验：{fullImportPreview.schema_match ? '通过' : '不匹配，禁止导入'}
-                        </div>
+                        <div className="mt-1">版本校验：{fullImportPreview.schema_match ? '通过' : '不匹配，禁止导入'}</div>
                         <div className="mt-1">
                           数据摘要：宫殿 {fullImportPreview.manifest.table_counts.palaces ?? 0}、
                           复习日程 {fullImportPreview.manifest.table_counts.review_schedules ?? 0}、
@@ -432,9 +398,7 @@ export default function ProfileBackupsPage() {
                         </div>
                       </>
                     ) : (
-                      <div className="mt-2 text-destructive">
-                        {fullImportPreview.error || '导入包校验失败'}
-                      </div>
+                      <div className="mt-2 text-destructive">{fullImportPreview.error || '导入包校验失败'}</div>
                     )}
                   </div>
                 ) : null}
@@ -461,15 +425,7 @@ function ContentChip({ label, present }: { label: string; present: boolean }) {
   )
 }
 
-function ExportLink({
-  href,
-  icon,
-  title,
-}: {
-  href: string
-  icon: React.ReactNode
-  title: string
-}) {
+function ExportLink({ href, icon, title }: { href: string; icon: React.ReactNode; title: string }) {
   return (
     <a
       href={href}

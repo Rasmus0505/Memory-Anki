@@ -47,15 +47,8 @@ export function prefetchPromise<T>(
     }
     throw error
   })
-  const timeoutId =
-    typeof window === 'undefined'
-      ? null
-      : window.setTimeout(() => deleteEntry(cacheKey), ttlMs)
-  warmedPromises.set(cacheKey, {
-    promise: pending,
-    expiresAt: Date.now() + ttlMs,
-    timeoutId,
-  })
+  const timeoutId = typeof window === 'undefined' ? null : window.setTimeout(() => deleteEntry(cacheKey), ttlMs)
+  warmedPromises.set(cacheKey, { promise: pending, expiresAt: Date.now() + ttlMs, timeoutId })
   pruneOldestEntries(options?.maxEntries)
   void pending.catch(() => {})
 }

@@ -37,19 +37,11 @@ interface MindMapCanvasToolbarProps {
   focusMode: boolean
   /** Presentation mode for dual-button active styling. */
   presentationMode?: 'embedded' | 'native' | 'viewport'
-  /**
-   * When true, show both system fullscreen and webpage fullscreen controls
-   * (desktop). When false, only webpage/viewport fullscreen is shown (PWA).
-   */
   showSystemFullscreenControl?: boolean
   canUndo: boolean
   canRedo: boolean
   showHistoryControls: boolean
   leadingContent?: ReactNode
-  /**
-   * Fills remaining toolbar width after canvas tools (e.g. palace ladder progress).
-   * Hosts inject product UI; generic canvas stays free of palace/stage fields.
-   */
   centerContent?: ReactNode
   /** Optional map ↔ article handout quick-switch mode. */
   viewMode?: MindMapToolbarViewMode
@@ -74,11 +66,6 @@ interface MindMapCanvasToolbarProps {
   onRedo?: () => void
 }
 
-/**
- * Phone width (393px) fits ~4 icon buttons next to the host's leading controls.
- * The row keeps `overflow-x-auto` as a safety valve, but a scrolled-off tool is an
- * invisible tool, so small screens get a denser box instead of a wider one.
- */
 const TOOLBAR_BUTTON_BASE =
   'flex size-8 shrink-0 items-center justify-center rounded-xl border transition-colors sm:size-9'
 const TOOLBAR_BUTTON_IDLE =
@@ -90,9 +77,7 @@ const NEXT_FONT_SCALE: Record<FontScale, FontScale> = { compact: 'comfortable', 
 
 function toolbarButtonClass(active: boolean) {
   return `${TOOLBAR_BUTTON_BASE} ${
-    active
-      ? 'border-info/30 bg-info/5 text-info hover:border-info/50 hover:bg-info/10'
-      : TOOLBAR_BUTTON_IDLE
+    active ? 'border-info/30 bg-info/5 text-info hover:border-info/50 hover:bg-info/10' : TOOLBAR_BUTTON_IDLE
   }`
 }
 
@@ -147,9 +132,7 @@ export function MindMapCanvasToolbar({
               title="脑图视图 (Alt+R)"
               onClick={() => onViewModeChange('map')}
               className={`inline-flex h-7 items-center gap-1 rounded-md px-2 text-xs font-medium transition-colors ${
-                !isArticleMode
-                  ? 'bg-card text-foreground shadow-xs'
-                  : 'text-muted-foreground hover:text-foreground'
+                !isArticleMode ? 'bg-card text-foreground shadow-xs' : 'text-muted-foreground hover:text-foreground'
               }`}
             >
               <Network className="size-3.5" aria-hidden />
@@ -201,11 +184,7 @@ export function MindMapCanvasToolbar({
             className="hidden h-8 shrink-0 sm:inline-flex items-center rounded-lg border border-border/75 bg-muted/50 p-0.5"
           >
             {(
-              [
-                ['compact', '小', '紧凑字号'],
-                ['comfortable', '中', '舒适字号'],
-                ['large', '大', '大号阅读'],
-              ] as const
+              [['compact', '小', '紧凑字号'], ['comfortable', '中', '舒适字号'], ['large', '大', '大号阅读']] as const
             ).map(([scale, shortLabel, title]) => (
               <button
                 key={scale}
@@ -225,11 +204,7 @@ export function MindMapCanvasToolbar({
           </div>
           <button
             type="button"
-            onClick={
-              articleControls.allCollapsed
-                ? articleControls.onExpandAll
-                : articleControls.onCollapseAll
-            }
+            onClick={ articleControls.allCollapsed ? articleControls.onExpandAll : articleControls.onCollapseAll }
             className={plainToolbarButtonClass()}
             title={articleControls.allCollapsed ? '展开全部章节' : '折叠全部章节'}
           >
@@ -252,21 +227,11 @@ export function MindMapCanvasToolbar({
         <>
           {/* Recovery tool for a blank canvas. Phones keep it too: a stranded PWA has
               no other way back, and the row wraps instead of scrolling a tool off. */}
-          <button
-            type="button"
-            onClick={onRefreshHost}
-            className={plainToolbarButtonClass()}
-            title="刷新脑图"
-          >
+          <button type="button" onClick={onRefreshHost} className={plainToolbarButtonClass()} title="刷新脑图" >
             <RefreshCw className="size-4" />
           </button>
           {onFitWholeTree ? (
-            <button
-              type="button"
-              onClick={onFitWholeTree}
-              className={plainToolbarButtonClass()}
-              title="适应整树"
-            >
+            <button type="button" onClick={onFitWholeTree} className={plainToolbarButtonClass()} title="适应整树" >
               <Scan className="size-4" />
             </button>
           ) : null}
@@ -293,12 +258,7 @@ export function MindMapCanvasToolbar({
             </button>
           ) : null}
           {onExpandAllBranches ? (
-            <button
-              type="button"
-              onClick={onExpandAllBranches}
-              className={plainToolbarButtonClass()}
-              title="展开全部"
-            >
+            <button type="button" onClick={onExpandAllBranches} className={plainToolbarButtonClass()} title="展开全部" >
               <ChevronsUpDown className="size-4" />
             </button>
           ) : null}
@@ -328,15 +288,7 @@ export function MindMapCanvasToolbar({
         type="button"
         onClick={handleWebpageToggle}
         className={toolbarButtonClass(webpageActive)}
-        title={
-          showSystemFullscreenControl
-            ? webpageActive
-              ? '退出网页全屏'
-              : '进入网页全屏'
-            : webpageActive
-              ? '退出全屏'
-              : '进入全屏'
-        }
+        title={ showSystemFullscreenControl ? webpageActive ? '退出网页全屏' : '进入网页全屏' : webpageActive ? '退出全屏' : '进入全屏' }
       >
         {webpageActive ? <Shrink className="size-4" /> : <Expand className="size-4" />}
       </button>

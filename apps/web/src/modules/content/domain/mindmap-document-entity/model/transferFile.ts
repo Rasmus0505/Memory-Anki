@@ -12,9 +12,7 @@ export interface MindMapTransferFileV1 {
   format: typeof MIND_MAP_TRANSFER_FORMAT
   version: typeof MIND_MAP_TRANSFER_VERSION
   exportedAt: string
-  source: {
-    title: string
-  }
+  source: { title: string }
   document: MindMapDocumentV1
 }
 
@@ -29,10 +27,7 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 }
 
 function sanitizeFileNamePart(value: string) {
-  const sanitized = Array.from(value.trim(), (character) =>
-    character.charCodeAt(0) < 32 ? '-' : character,
-  )
-    .join('')
+  const sanitized = Array.from(value.trim(), (character) => character.charCodeAt(0) < 32 ? '-' : character).join('')
     .replace(/[<>:"/\\|?*]/g, '-')
     .replace(/-+/g, '-')
     .replace(/[-. ]+$/g, '')
@@ -52,11 +47,7 @@ function formatFileNameTimestamp(date: Date) {
   ].join('')
 }
 
-export function createMindMapTransferFile({
-  document,
-  sourceTitle,
-  exportedAt = new Date().toISOString(),
-}: CreateMindMapTransferFileOptions): MindMapTransferFileV1 {
+export function createMindMapTransferFile({ document, sourceTitle, exportedAt = new Date().toISOString() }: CreateMindMapTransferFileOptions): MindMapTransferFileV1 {
   return {
     format: MIND_MAP_TRANSFER_FORMAT,
     version: MIND_MAP_TRANSFER_VERSION,

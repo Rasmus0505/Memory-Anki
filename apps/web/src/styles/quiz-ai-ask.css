@@ -1,174 +1,60 @@
-/*
- * 刷题流「AI 问」面板：深色粘土配色，AI 回答的 Markdown 排版。
- * 滚动区不用 .qf-scroll-panel —— 手机弹层锁会把它整个停掉（foundation.css）。
- */
-
-.qf-ai-scroll {
-  scrollbar-width: thin;
-  scrollbar-color: var(--color-qf-border-strong) transparent;
-}
+.qf-ai-scroll { scrollbar-width: thin; scrollbar-color: var(--color-qf-border-strong) transparent; }
 
 /* 底部抽屉：升起时滑入；松手后高度平滑落到吸附位置（拖动中不加过渡，跟手） */
-.qf-ai-sheet {
-  animation: qf-ai-sheet-in 280ms var(--ease-spring, cubic-bezier(0.2, 0.9, 0.3, 1.2));
-  will-change: height;
-}
-
-.qf-ai-sheet-settle {
-  transition: height 240ms cubic-bezier(0.2, 0.9, 0.3, 1);
-}
-
-.qf-ai-grab:active {
-  cursor: grabbing;
-}
+.qf-ai-sheet { animation: qf-ai-sheet-in 280ms var(--ease-spring, cubic-bezier(0.2, 0.9, 0.3, 1.2)); will-change: height; }
+.qf-ai-sheet-settle { transition: height 240ms cubic-bezier(0.2, 0.9, 0.3, 1); }
+.qf-ai-grab:active { cursor: grabbing; }
 
 /* 电脑端右侧停靠：从右边滑入 */
-.qf-ai-dock {
-  animation: qf-ai-dock-in 240ms cubic-bezier(0.2, 0.9, 0.3, 1);
-}
+.qf-ai-dock { animation: qf-ai-dock-in 240ms cubic-bezier(0.2, 0.9, 0.3, 1); }
 
 @keyframes qf-ai-sheet-in {
-  from {
-    transform: translateY(40px);
-    opacity: 0;
-  }
+  from { transform: translateY(40px); opacity: 0; }
 }
 
 @keyframes qf-ai-dock-in {
-  from {
-    transform: translateX(32px);
-    opacity: 0;
-  }
+  from { transform: translateX(32px); opacity: 0; }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .qf-ai-sheet,
-  .qf-ai-dock {
-    animation: none;
-  }
-
-  .qf-ai-sheet-settle {
-    transition: none;
-  }
+  .qf-ai-sheet, .qf-ai-dock { animation: none; }
+  .qf-ai-sheet-settle { transition: none; }
 }
 
 .qf-ai-action {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.25rem;
-  min-height: 2rem;
-  padding: 0 0.5rem;
-  border-radius: 0.6rem;
-  color: var(--color-qf-muted);
-  transition: color 140ms ease, background-color 140ms ease;
+  display: inline-flex; align-items: center; gap: 0.25rem; min-height: 2rem; padding: 0 0.5rem; border-radius: 0.6rem;
+  color: var(--color-qf-muted); transition: color 140ms ease, background-color 140ms ease;
 }
 
-.qf-ai-action:hover:not(:disabled) {
-  color: var(--color-qf-ink);
-  background-color: var(--color-qf-glass-hover);
+.qf-ai-action:hover:not(:disabled) { color: var(--color-qf-ink); background-color: var(--color-qf-glass-hover); }
+.qf-ai-action:disabled { opacity: 0.6; }
+.qf-ai-md { font-size: 14.5px; line-height: 1.72; color: var(--color-qf-ink); overflow-wrap: anywhere; }
+.qf-ai-md > :first-child { margin-top: 0; }
+.qf-ai-md > :last-child { margin-bottom: 0; }
+.qf-ai-md p, .qf-ai-md ul, .qf-ai-md ol, .qf-ai-md pre, .qf-ai-md blockquote { margin: 0.55em 0; }
+
+.qf-ai-md h1, .qf-ai-md h2, .qf-ai-md h3, .qf-ai-md h4 {
+  margin: 0.9em 0 0.35em; font-size: 1em; font-weight: 700; color: var(--color-qf-ink-strong);
 }
 
-.qf-ai-action:disabled {
-  opacity: 0.6;
-}
-
-.qf-ai-md {
-  font-size: 14.5px;
-  line-height: 1.72;
-  color: var(--color-qf-ink);
-  overflow-wrap: anywhere;
-}
-
-.qf-ai-md > :first-child {
-  margin-top: 0;
-}
-
-.qf-ai-md > :last-child {
-  margin-bottom: 0;
-}
-
-.qf-ai-md p,
-.qf-ai-md ul,
-.qf-ai-md ol,
-.qf-ai-md pre,
-.qf-ai-md blockquote {
-  margin: 0.55em 0;
-}
-
-.qf-ai-md h1,
-.qf-ai-md h2,
-.qf-ai-md h3,
-.qf-ai-md h4 {
-  margin: 0.9em 0 0.35em;
-  font-size: 1em;
-  font-weight: 700;
-  color: var(--color-qf-ink-strong);
-}
-
-.qf-ai-md strong {
-  font-weight: 700;
-  color: var(--color-qf-ink-strong);
-}
-
-.qf-ai-md ul,
-.qf-ai-md ol {
-  padding-left: 1.35em;
-}
-
-.qf-ai-md ul {
-  list-style: disc;
-}
-
-.qf-ai-md ol {
-  list-style: decimal;
-}
-
-.qf-ai-md li + li {
-  margin-top: 0.2em;
-}
-
-.qf-ai-md li::marker {
-  color: var(--color-qf-amber);
-}
-
-.qf-ai-md code {
-  padding: 0.1em 0.35em;
-  border-radius: 0.35em;
-  background-color: var(--color-qf-glass-hover);
-  font-size: 0.92em;
-}
-
-.qf-ai-md pre {
-  padding: 0.7em 0.85em;
-  border-radius: 0.8em;
-  background-color: var(--color-qf-inset-dark);
-  overflow-x: auto;
-}
-
-.qf-ai-md pre code {
-  padding: 0;
-  background: none;
-}
+.qf-ai-md strong { font-weight: 700; color: var(--color-qf-ink-strong); }
+.qf-ai-md ul, .qf-ai-md ol { padding-left: 1.35em; }
+.qf-ai-md ul { list-style: disc; }
+.qf-ai-md ol { list-style: decimal; }
+.qf-ai-md li + li { margin-top: 0.2em; }
+.qf-ai-md li::marker { color: var(--color-qf-amber); }
+.qf-ai-md code { padding: 0.1em 0.35em; border-radius: 0.35em; background-color: var(--color-qf-glass-hover); font-size: 0.92em; }
+.qf-ai-md pre { padding: 0.7em 0.85em; border-radius: 0.8em; background-color: var(--color-qf-inset-dark); overflow-x: auto; }
+.qf-ai-md pre code { padding: 0; background: none; }
 
 .qf-ai-md blockquote {
-  padding: 0.55em 0.85em;
-  border-radius: 0.75em;
+  padding: 0.55em 0.85em; border-radius: 0.75em;
   border: 1px solid color-mix(in srgb, var(--color-qf-amber) 32%, transparent);
-  background-color: color-mix(in srgb, var(--color-qf-amber) 10%, transparent);
-  color: var(--color-qf-ink-strong);
+  background-color: color-mix(in srgb, var(--color-qf-amber) 10%, transparent); color: var(--color-qf-ink-strong);
 }
 
-.qf-ai-md a {
-  color: var(--color-qf-sky);
-  text-decoration: underline;
-  text-underline-offset: 2px;
-}
-
-.qf-ai-md hr {
-  margin: 0.9em 0;
-  border: 0;
-  border-top: 1px solid var(--color-qf-border-strong);
-}
+.qf-ai-md a { color: var(--color-qf-sky); text-decoration: underline; text-underline-offset: 2px; }
+.qf-ai-md hr { margin: 0.9em 0; border: 0; border-top: 1px solid var(--color-qf-border-strong); }
 
 .qf-ai-md table {
   display: block;
@@ -184,29 +70,17 @@
 }
 
 .qf-ai-md thead th {
-  background-color: var(--color-qf-elevated);
-  font-weight: 600;
-  color: var(--color-qf-ink-strong);
+  background-color: var(--color-qf-elevated); font-weight: 600; color: var(--color-qf-ink-strong);
   white-space: nowrap;
 }
 
-.qf-ai-md th,
-.qf-ai-md td {
-  padding: 0.45em 0.7em;
-  border-bottom: 1px solid var(--color-qf-border);
-  border-right: 1px solid var(--color-qf-border);
-  text-align: left;
-  vertical-align: top;
+.qf-ai-md th, .qf-ai-md td {
+  padding: 0.45em 0.7em; border-bottom: 1px solid var(--color-qf-border);
+  border-right: 1px solid var(--color-qf-border); text-align: left; vertical-align: top;
 }
 
-.qf-ai-md th:last-child,
-.qf-ai-md td:last-child {
-  border-right: 0;
-}
-
-.qf-ai-md tbody tr:last-child td {
-  border-bottom: 0;
-}
+.qf-ai-md th:last-child, .qf-ai-md td:last-child { border-right: 0; }
+.qf-ai-md tbody tr:last-child td { border-bottom: 0; }
 
 /* 流式输出时末尾一个呼吸的光标 */
 .qf-ai-md-streaming > :last-child::after {
@@ -222,23 +96,11 @@
 }
 
 @keyframes qf-ai-caret {
-  50% {
-    opacity: 0.2;
-  }
+  50% { opacity: 0.2; }
 }
 
 /* 结论：整块里最大最醒目的一句话 */
-.qf-ai-md.qf-ai-conclusion {
-  font-size: 16px;
-  line-height: 1.6;
-  font-weight: 600;
-  color: var(--color-qf-ink-strong);
-}
+.qf-ai-md.qf-ai-conclusion { font-size: 16px; line-height: 1.6; font-weight: 600; color: var(--color-qf-ink-strong); }
 
 /* 口诀：像一句题在书页边上的话 */
-.qf-ai-md.qf-ai-mnemonic {
-  font-size: 15px;
-  line-height: 1.7;
-  letter-spacing: 0.02em;
-  color: var(--color-qf-ink-strong);
-}
+.qf-ai-md.qf-ai-mnemonic { font-size: 15px; line-height: 1.7; letter-spacing: 0.02em; color: var(--color-qf-ink-strong); }

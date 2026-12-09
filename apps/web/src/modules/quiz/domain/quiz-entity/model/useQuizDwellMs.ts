@@ -6,14 +6,6 @@ interface ShownAt {
   hiddenBase: number
 }
 
-/**
- * Tracks when each question first became visible. The quiz attempt payloads
- * use the elapsed milliseconds for the muscle-memory auto-mark rule.
- *
- * Time spent with the tab hidden is paused: switching away to look something
- * up is not retrieval effort, and counting it would mislabel a quick answer as
- * "检索吃力" (and distort the auto-mark threshold).
- */
 export function useQuizDwellMs() {
   const shownRef = useRef<Map<number, ShownAt>>(new Map())
   const hiddenTotalRef = useRef(0)
@@ -39,24 +31,13 @@ export function useQuizDwellMs() {
   const markShown = useCallback((questionId: number) => {
     if (!Number.isFinite(questionId) || questionId <= 0) return
     if (!shownRef.current.has(questionId)) {
-      shownRef.current.set(questionId, {
-        at: Date.now(),
-        hiddenBase: hiddenTotalRef.current,
-      })
+      shownRef.current.set(questionId, { at: Date.now(), hiddenBase: hiddenTotalRef.current })
     }
   }, [])
 
-  /**
-   * Start this question's clock again. A quiz window measures each visit: the
-   * learner may leave the question and come back, and that second look is not
-   * a continuation of the first.
-   */
   const restart = useCallback((questionId: number) => {
     if (!Number.isFinite(questionId) || questionId <= 0) return
-    shownRef.current.set(questionId, {
-      at: Date.now(),
-      hiddenBase: hiddenTotalRef.current,
-    })
+    shownRef.current.set(questionId, { at: Date.now(), hiddenBase: hiddenTotalRef.current })
   }, [])
 
   const elapsedMs = useCallback((questionId: number): number | null => {

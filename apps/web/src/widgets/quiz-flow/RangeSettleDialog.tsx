@@ -2,21 +2,7 @@ import { useEffect, useState } from 'react'
 import { settlementWarnings, type SettlementSummary } from '@/modules/quiz-flow/public'
 import { cn } from '@/shared/lib/utils'
 
-/**
- * 范围结算的二次确认：先把这一块的真实情况摆出来（做了多少、错题补没补完、
- * 有没有没做的），免得以为做完了其实没做完就结算掉。
- */
-export function RangeSettleDialog({
-  summary,
-  onConfirm,
-  onClose,
-  onGoUnfinished,
-}: {
-  summary: SettlementSummary
-  onConfirm: () => Promise<void>
-  onClose: () => void
-  onGoUnfinished: () => void
-}) {
+export function RangeSettleDialog({ summary, onConfirm, onClose, onGoUnfinished }: { summary: SettlementSummary; onConfirm: () => Promise<void>; onClose: () => void; onGoUnfinished: () => void }) {
   const [busy, setBusy] = useState(false)
   const warnings = settlementWarnings(summary)
   const left = summary.questions - summary.answered

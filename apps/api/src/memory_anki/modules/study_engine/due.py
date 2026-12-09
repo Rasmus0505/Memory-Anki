@@ -1,9 +1,3 @@
-"""今天该出哪些单元。
-
-到期 = 排期日不晚于今天。可出 = 到期，且当天的复查/重练时间已经到了
-（没到点的单元今天仍算到期，但先不出，免得刚答错就又出现）。
-"""
-
 from __future__ import annotations
 
 from dataclasses import dataclass

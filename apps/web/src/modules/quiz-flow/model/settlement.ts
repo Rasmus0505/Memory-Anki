@@ -141,8 +141,7 @@ export function summarizeSettlement(
     } else correct += 1
   }
   const units = unitsInKeys(session, keys).filter((unit) => unit.question_ids.length > 0)
-  const rated = units
-    .map((unit) => ({ unit_id: unit.unit_id, title: unit.title, rating: options.ratingOf(unit) }))
+  const rated = units.map((unit) => ({ unit_id: unit.unit_id, title: unit.title, rating: options.ratingOf(unit) }))
     .filter((line) => line.rating != null)
   const unratedTouched = units.filter((unit) => options.ratingOf(unit) == null
     && unit.question_ids.some((id) => progress.states[id]?.resolved)).length
@@ -180,8 +179,7 @@ export function settledKeySet(scopes: readonly SettledScope[] | undefined): Set<
 /** 撤销结算：把这些键从所有结算记录里拿掉，空了的记录删掉。 */
 export function unsettleKeys(scopes: readonly SettledScope[] | undefined, keys: readonly BatchKey[]): SettledScope[] {
   const drop = new Set(keys)
-  return (scopes ?? [])
-    .map((scope) => ({ ...scope, keys: scope.keys.filter((key) => !drop.has(key)) }))
+  return (scopes ?? []).map((scope) => ({ ...scope, keys: scope.keys.filter((key) => !drop.has(key)) }))
     .filter((scope) => scope.keys.length > 0)
 }
 

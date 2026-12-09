@@ -19,8 +19,7 @@ export function useNodeCardMeasure(options: {
       const nextSize = { width, height }
       const previousSize = lastMeasuredRef.current
       if (
-        previousSize &&
-        Math.abs(previousSize.width - nextSize.width) <= MEASURE_DELTA_PX &&
+        previousSize && Math.abs(previousSize.width - nextSize.width) <= MEASURE_DELTA_PX &&
         Math.abs(previousSize.height - nextSize.height) <= MEASURE_DELTA_PX
       ) {
         return

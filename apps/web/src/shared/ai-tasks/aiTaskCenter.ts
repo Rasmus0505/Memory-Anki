@@ -1,9 +1,5 @@
 import { useSyncExternalStore } from 'react'
 
-/**
- * AI 任务中心：所有后台 AI 工作（补漏出题、简答点评、预习出题……）都登记在这里，
- * 让人随时看到——在做什么、做到哪、结果插到了哪里、失败了怎么办。不是黑盒子。
- */
 export type AiTaskStatus = 'queued' | 'running' | 'succeeded' | 'failed' | 'cancelled'
 
 export interface AiTask {

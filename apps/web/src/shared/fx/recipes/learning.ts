@@ -164,11 +164,7 @@ defineCue('progress.quarter', {
     // The step (1/2/3 for 25/50/75%) rides the payload so the three marks sound
     // like a rising ladder instead of three identical dings.
     if (stage.gate.sound) {
-      playWebAudioLayeredPops({
-        role: 'land',
-        count: Math.max(1, Math.min(3, step ?? 1)),
-        volume: stage.gate.volume,
-      })
+      playWebAudioLayeredPops({ role: 'land', count: Math.max(1, Math.min(3, step ?? 1)), volume: stage.gate.volume })
     }
     if (stage.gate.motion) jellyOn(rail, 'pop')
   },

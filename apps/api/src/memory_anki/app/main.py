@@ -175,9 +175,6 @@ async def lifespan(app: FastAPI):
     startup_mode = resolve_startup_mode()
     startup_state = initialize_service_runtime(app, mode=startup_mode)
     runtime_activity_handle = None
-    # Runs in every mode: the desktop/PWA process serves in healthcheck mode,
-    # where start_startup_warmup() is skipped, and it is exactly that process
-    # whose first user request would otherwise pay the cold pool open.
     start_db_pool_warmup()
     # Cleanup and the once-per-day backup run in every mode. The desktop/PWA
     # process serves in healthcheck mode, and it is the process that stays open all day.

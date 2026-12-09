@@ -10,20 +10,11 @@ import type {
   MindMapImportSourceConfigModel,
   MindMapImportDrawerProps,
 } from '@/modules/produce/ui/mindmap-import/components/import-drawer/types'
-import {
-  normalizePreviewConfig,
-  normalizePreviewEditorDoc,
-} from '@/shared/lib/mindmapPreview'
+import { normalizePreviewConfig, normalizePreviewEditorDoc } from '@/shared/lib/mindmapPreview'
 import type { MindMapEditorState } from '@/shared/api/contracts'
 import { Badge } from '@/shared/components/ui/badge'
 import { Button } from '@/shared/components/ui/button'
-import {
-  Dialog,
-  DialogClose,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-} from '@/shared/components/ui/dialog'
+import { Dialog, DialogClose, DialogContent, DialogHeader, DialogTitle } from '@/shared/components/ui/dialog'
 import { cn } from '@/shared/lib/utils'
 
 const LAYOUT_MODE_STORAGE_KEY = 'memory-anki-mindmap-import-layout'
@@ -49,14 +40,7 @@ function writeStoredLayoutMode(mode: ImportDrawerLayoutMode) {
 }
 
 export function MindMapImportDrawer(props: MindMapImportDrawerProps) {
-  const {
-    open,
-    onOpenChange,
-    previewEditorDoc,
-    sourceTree,
-    className,
-    overlayClassName,
-  } = props
+  const { open, onOpenChange, previewEditorDoc, sourceTree, className, overlayClassName } = props
 
   const [layoutMode, setLayoutMode] = useState<ImportDrawerLayoutMode>(readStoredLayoutMode)
   const toggleLayoutMode = () => {
@@ -75,10 +59,7 @@ export function MindMapImportDrawer(props: MindMapImportDrawerProps) {
   const previewMindMapState = hasPreviewEditorDoc
     ? ({
         editor_doc: normalizePreviewEditorDoc(previewEditorDoc),
-        editor_config: {
-          ...normalizePreviewConfig(null),
-          layout: 'mindMap',
-        },
+        editor_config: {...normalizePreviewConfig(null), layout: 'mindMap' },
         editor_local_config: {},
         lang: 'zh',
       } satisfies MindMapEditorState)
@@ -189,9 +170,7 @@ export function MindMapImportDrawer(props: MindMapImportDrawerProps) {
                 )}
               </Button>
             </div>
-            <p className="text-sm text-muted-foreground">
-              粘贴或载入 JSON，解析为脑图草稿后覆盖当前脑图，或追加到选中知识点。
-            </p>
+            <p className="text-sm text-muted-foreground">粘贴或载入 JSON，解析为脑图草稿后覆盖当前脑图，或追加到选中知识点。</p>
           </div>
           <DialogClose onClick={() => onOpenChange(false)} />
         </DialogHeader>

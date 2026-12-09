@@ -98,9 +98,7 @@ def update_course_progress(
     safe_index = max(0, min(int(current_sentence_index), max(course.sentence_count, 0)))
     progress.current_sentence_index = safe_index
     progress.completed_sentence_indexes_json = json.dumps(normalized_indexes, ensure_ascii=False)
-    progress.is_completed = bool(
-        course.sentence_count > 0 and len(normalized_indexes) >= course.sentence_count
-    )
+    progress.is_completed = bool(course.sentence_count > 0 and len(normalized_indexes) >= course.sentence_count)
     progress.updated_at = utc_now_naive()
     session.commit()
     session.refresh(progress)

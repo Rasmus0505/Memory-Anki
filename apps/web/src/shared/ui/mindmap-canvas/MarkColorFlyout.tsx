@@ -29,21 +29,11 @@ export interface MarkColorFlyoutProps {
   onClose: () => void
 }
 
-export function MarkColorFlyout({
-  x,
-  y,
-  targetCount,
-  currentColor,
-  onPick,
-  onClear,
-  onClose,
-}: MarkColorFlyoutProps) {
+export function MarkColorFlyout({ x, y, targetCount, currentColor, onPick, onClear, onClose }: MarkColorFlyoutProps) {
   const panelRef = useRef<HTMLDivElement>(null)
   const colorInputRef = useRef<HTMLInputElement>(null)
   const [position, setPosition] = useState({ x, y })
-  const [settings, setSettings] = useState<MarkColorLabelsSettings>(() =>
-    readMarkColorLabelsSettings(),
-  )
+  const [settings, setSettings] = useState<MarkColorLabelsSettings>(() => readMarkColorLabelsSettings())
   const [draftColor, setDraftColor] = useState(currentColor || '#fecaca')
   const [renamingId, setRenamingId] = useState<string | null>(null)
   const [renameDraft, setRenameDraft] = useState('')
@@ -151,9 +141,7 @@ export function MarkColorFlyout({
 
       {settings.labels.length > 0 ? (
         <div className="mb-2 space-y-1">
-          <div className="px-0.5 text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
-            已保存标签
-          </div>
+          <div className="px-0.5 text-[11px] font-medium uppercase tracking-wide text-muted-foreground">已保存标签</div>
           {settings.labels.map((label) => {
             const active = currentColor?.toLowerCase() === label.color.toLowerCase()
             return (
@@ -214,9 +202,7 @@ export function MarkColorFlyout({
       ) : null}
 
       <div className="mb-2">
-        <div className="mb-1 px-0.5 text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
-          预设
-        </div>
+        <div className="mb-1 px-0.5 text-[11px] font-medium uppercase tracking-wide text-muted-foreground">预设</div>
         <div className="grid grid-cols-7 gap-1.5">
           {DEFAULT_MARK_COLOR_PRESETS.map((color) => {
             const active = currentColor?.toLowerCase() === color.toLowerCase()
@@ -238,9 +224,7 @@ export function MarkColorFlyout({
       </div>
 
       <div className="mb-2 rounded-lg border bg-secondary/40 p-2">
-        <div className="mb-1.5 text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
-          自定义
-        </div>
+        <div className="mb-1.5 text-[11px] font-medium uppercase tracking-wide text-muted-foreground">自定义</div>
         <div className="flex items-center gap-2">
           <input
             ref={colorInputRef}

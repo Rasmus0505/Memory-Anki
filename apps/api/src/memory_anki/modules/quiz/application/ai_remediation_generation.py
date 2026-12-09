@@ -1,8 +1,3 @@
-"""Stateless, bounded AI generation; the client owns round/palace grouping.
-
-Relays are tried in order: when one fails (network, HTTP error, empty reply)
-the next one gets the same prompt. Every attempt lands in the call log.
-"""
 from __future__ import annotations
 
 import time
@@ -55,7 +50,7 @@ INSTRUCTIONS = (
     "- 多点交互题：`statement_set` 错句须是真实高频混淆；`matching` 左右列禁字面重合送分；`cloze_choice` 干扰词卡与正解词性/字数/层级完全一致；`categorization` 条目同维度；`ordering` 题干不剧透先后。\n"
     "\n"
     "【四、长度、位置、格式与逐项解析】\n"
-    "- 选项字数自然齐平（最长与最短差 ≤ 20%），绝不让正确答案因堆砌限定词变成最长项；正确选项在 A/B/C/D 间随机分散；选项正文不写 A/B/C/D 字母；单选恰好 1 个答案，多选题干末尾标「（多选）」且 `answer` 用数组（如 `[\"A\",\"C\"]`）。\n"
+    '- 选项字数自然齐平（最长与最短差 ≤ 20%），绝不让正确答案因堆砌限定词变成最长项；正确选项在 A/B/C/D 间随机分散；选项正文不写 A/B/C/D 字母；单选恰好 1 个答案，多选题干末尾标「（多选）」且 `answer` 用数组（如 `["A","C"]`）。\n'
     "- 严格依据素材与导图事实，不编造人物、年代、著作或出处；只返回单个合法 JSON 对象或数组，不输出寒暄、解释或 Markdown 代码围栏。\n"
     "- `trap`（≤30字）：一句话捅破误选项与正确答案的精准分界线。\n"
     "- `exp`：按「【考点】… 【正解】… 【排错】…」逐一指出每个干扰项错在把谁的什么安错了位置，不重复废话。"
@@ -76,8 +71,12 @@ def _call_once(runtime: ResolvedAiRuntime, *, prompt: str, instructions: str, re
     level = thinking_level(runtime, reasoning_effort)
     if runtime.protocol == "gemini":
         return call_gemini_text(
-            base_url=runtime.base_url, api_key=runtime.api_key, model=runtime.model,
-            instruction=instructions, prompt=prompt, thinking=level != "off",
+            base_url=runtime.base_url,
+            api_key=runtime.api_key,
+            model=runtime.model,
+            instruction=instructions,
+            prompt=prompt,
+            thinking=level != "off",
             effort=level if level != "off" else None,
         )
     payload = build_openai_reasoning_payload(
@@ -87,9 +86,12 @@ def _call_once(runtime: ResolvedAiRuntime, *, prompt: str, instructions: str, re
     )
     use_temp = supports_temperature_for_model(runtime.model, default=runtime.supports_temperature)
     config = OpenAICompatibleChatConfig(
-        api_key=runtime.api_key, base_url=runtime.base_url, model=runtime.model,
+        api_key=runtime.api_key,
+        base_url=runtime.base_url,
+        model=runtime.model,
         temperature=0.3 if use_temp else None,
-        timeout_seconds=180, max_retries=0,
+        timeout_seconds=180,
+        max_retries=0,
     )
     messages = [{"role": "system", "content": instructions}, {"role": "user", "content": prompt}]
     try:
@@ -117,7 +119,9 @@ def clean_route(raw: object) -> dict[str, str] | None:
 
 
 def generate_remediation(
-    provider: AiRuntimeProvider, *, prompt: str,
+    provider: AiRuntimeProvider,
+    *,
+    prompt: str,
     reasoning_effort: str | None = None,
     release_db: Callable[[], None] | None = None,
     scene: str = "remediation",
@@ -145,15 +149,31 @@ def generate_remediation(
         except Exception as exc:  # noqa: BLE001 - try the next relay, report all at the end
             errors.append((relay_label(runtime), exc))
             record_call(
-                provider, scene=scene, label=label, relay=relay_label(runtime), model=runtime.model,
-                effort=level, ok=False, latency_ms=int((time.monotonic() - started) * 1000), error=str(exc),
-                prompt_chars=len(prompt), attempt=attempt,
+                provider,
+                scene=scene,
+                label=label,
+                relay=relay_label(runtime),
+                model=runtime.model,
+                effort=level,
+                ok=False,
+                latency_ms=int((time.monotonic() - started) * 1000),
+                error=str(exc),
+                prompt_chars=len(prompt),
+                attempt=attempt,
             )
             continue
         record_call(
-            provider, scene=scene, label=label, relay=relay_label(runtime), model=runtime.model,
-            effort=level, ok=True, latency_ms=int((time.monotonic() - started) * 1000),
-            prompt_chars=len(prompt), reply_chars=len(text), attempt=attempt,
+            provider,
+            scene=scene,
+            label=label,
+            relay=relay_label(runtime),
+            model=runtime.model,
+            effort=level,
+            ok=True,
+            latency_ms=int((time.monotonic() - started) * 1000),
+            prompt_chars=len(prompt),
+            reply_chars=len(text),
+            attempt=attempt,
         )
         return text
     if len(errors) == 1:

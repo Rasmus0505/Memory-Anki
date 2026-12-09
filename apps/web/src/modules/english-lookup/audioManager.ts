@@ -1,10 +1,5 @@
 import { lookupVoiceUrl, proxiedLookupAudioUrl } from './normalize'
 
-/**
- * Singleton audio player — Saladict AudioManager port.
- * Only one clip plays at a time; a new play interrupts the previous.
- */
-
 export class LookupAudioManager {
   private static instance: LookupAudioManager | null = null
 

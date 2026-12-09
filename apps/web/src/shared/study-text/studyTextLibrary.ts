@@ -8,15 +8,6 @@ import type {
   QuizNodeBindingEdge,
 } from '@/shared/api/contracts'
 
-/**
- * Palace and question text prepared while Memory Anki is starting, before the
- * window opens. Pages read this copy. English audio and subject images are not
- * included.
- *
- * Another device's edits appear the next time the startup script runs. Edits
- * made here show immediately, even if the save is still on its way.
- */
-
 interface StudyTextLibraryResponse {
   editors: PalaceEditorResponse[]
   questions_by_palace: Record<string, PalaceQuizQuestion[]>
@@ -37,9 +28,6 @@ interface StudyTextSnapshot {
 
 const CATALOG_REFRESH_DELAYS_MS = [0, 500, 1500, 4000, 10000, 20000]
 
-// 首屏和目录刷新只需要书架（grouped + subjects）。每个宫殿的编辑文本、题目和
-// 绑定在进入该宫殿时按需取（消费端 peek 未命中会回退到各自的单宫殿接口），
-// 因此启动只拉 summary，把整库文本从首屏关键路径上摘掉。
 const STUDY_TEXT_LIBRARY_URL = '/study-text-library?scope=summary'
 
 let snapshot: StudyTextSnapshot | null = null
@@ -211,10 +199,7 @@ export function rememberPalaceQuestion(question: PalaceQuizQuestion) {
     }
     const owned = current.questionsByPalace.get(palaceId) ?? []
     const ownedIndex = owned.findIndex((item) => item.id === question.id)
-    current.questionsByPalace.set(
-      palaceId,
-      ownedIndex < 0 ? [...owned, question] : replace(owned),
-    )
+    current.questionsByPalace.set(palaceId, ownedIndex < 0 ? [...owned, question] : replace(owned))
     for (const [id, items] of current.questionsByPalace) {
       if (id === palaceId) continue
       if (items.some((item) => item.id === question.id)) {
@@ -228,10 +213,7 @@ export function forgetPalaceQuestion(questionId: number) {
   applyWhenReady((current) => {
     for (const [palaceId, items] of current.questionsByPalace) {
       if (items.some((item) => item.id === questionId)) {
-        current.questionsByPalace.set(
-          palaceId,
-          items.filter((item) => item.id !== questionId),
-        )
+        current.questionsByPalace.set(palaceId, items.filter((item) => item.id !== questionId))
       }
     }
   })

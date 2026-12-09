@@ -7,11 +7,7 @@ import type {
 import type { FeedbackBurst, FeedbackDescriptor } from './feedbackTypes'
 import { getMindMapFeedbackProfile } from './globalFeedbackProfiles'
 
-export type {
-  FeedbackBurst,
-  FeedbackDescriptor,
-  FeedbackVisualKind,
-} from './feedbackTypes'
+export type { FeedbackBurst, FeedbackDescriptor, FeedbackVisualKind } from './feedbackTypes'
 export { getMindMapFeedbackProfile } from './globalFeedbackProfiles'
 
 export interface GlobalFeedbackRequestDetail {
@@ -22,11 +18,6 @@ export interface GlobalFeedbackRequestDetail {
   origin?: MindMapFeedbackOrigin
   audioScope?: 'local' | 'global'
   screenPulse?: FeedbackDescriptor['screenPulse'] | null
-  /**
-   * Show the burst but play nothing. For relays that re-broadcast an event whose
-   * sound is already owned by a more precise source (e.g. the reveal cascade
-   * playing one pop per flipped card).
-   */
   silentAudio?: boolean
 }
 
@@ -46,10 +37,7 @@ export function createMindMapFeedbackDescriptor(
     hue: profile.hue,
     size: profile.size,
     label: overrides.label ?? profile.label,
-    screenPulse:
-      overrides.screenPulse === null
-        ? undefined
-        : overrides.screenPulse ?? profile.screenPulse,
+    screenPulse: overrides.screenPulse === null ? undefined : overrides.screenPulse ?? profile.screenPulse,
   } satisfies FeedbackDescriptor
 }
 
@@ -60,9 +48,7 @@ export function dispatchGlobalFeedback(
 ) {
   if (typeof window === 'undefined') return
   window.dispatchEvent(
-    new CustomEvent<GlobalFeedbackRequestDetail>(GLOBAL_FEEDBACK_REQUEST_EVENT, {
-      detail: { event, ...options },
-    }),
+    new CustomEvent<GlobalFeedbackRequestDetail>(GLOBAL_FEEDBACK_REQUEST_EVENT, { detail: { event, ...options } }),
   )
 }
 

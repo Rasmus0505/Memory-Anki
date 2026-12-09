@@ -5,16 +5,6 @@ import type {
   PalaceQuizSourceMeta,
 } from '@/shared/api/contracts'
 
-/**
- * The editable shape of a hand-written question, shared by the Palace Quiz
- * management card and the do-question overlays.
- *
- * The answer is kept as `correct_option_ids` rather than one id because a
- * multiple choice question may legitimately have several correct options
- * (`answer_payload.correct_option_ids`). A single select would silently drop
- * the extra answers the first time someone opened a multi-select question to
- * fix a typo.
- */
 export interface QuizQuestionFormState {
   question_type: PalaceQuizQuestionType
   stem: string
@@ -41,10 +31,7 @@ export function buildEmptyQuestionForm(): QuizQuestionFormState {
   return {
     question_type: 'multiple_choice',
     stem: '',
-    options: [
-      { id: 'A', text: '' },
-      { id: 'B', text: '' },
-    ],
+    options: [{ id: 'A', text: '' }, { id: 'B', text: '' }],
     correct_option_ids: ['A'],
     reference_answer: '',
     analysis: '',
@@ -56,9 +43,7 @@ export function buildEmptyQuestionForm(): QuizQuestionFormState {
 export function questionCorrectOptionIds(question: {
   answer_payload?: { correct_option_id?: string; correct_option_ids?: string[] }
 }) {
-  const multi = (question.answer_payload?.correct_option_ids || [])
-    .map((item) => String(item).trim())
-    .filter(Boolean)
+  const multi = (question.answer_payload?.correct_option_ids || []).map((item) => String(item).trim()).filter(Boolean)
   if (multi.length > 0) return multi
   const single = String(question.answer_payload?.correct_option_id || '').trim()
   return single ? [single] : []
@@ -70,14 +55,8 @@ export function buildQuestionFormFromQuestion(question: PalaceQuizQuestion): Qui
     stem: question.stem,
     options:
       question.question_type === 'multiple_choice'
-        ? (question.options || []).map((option) => ({
-            id: option.id,
-            text: option.text,
-          }))
-        : [
-            { id: 'A', text: '' },
-            { id: 'B', text: '' },
-          ],
+        ? (question.options || []).map((option) => ({ id: option.id, text: option.text }))
+        : [{ id: 'A', text: '' }, { id: 'B', text: '' }],
     correct_option_ids: questionCorrectOptionIds(question),
     reference_answer: question.answer_payload.reference_answer || '',
     analysis: question.analysis || '',
@@ -92,16 +71,12 @@ export function buildDraftFromForm(form: QuizQuestionFormState): PalaceQuizQuest
   }
   if (form.question_type === 'multiple_choice') {
     const options = form.options
-      .map((option, index) => ({
-        id: option.id || String.fromCharCode(65 + index),
-        text: option.text.trim(),
-      }))
+      .map((option, index) => ({ id: option.id || String.fromCharCode(65 + index), text: option.text.trim() }))
       .filter((option) => option.text)
     if (options.length < 2) {
       throw new Error('选择题至少需要 2 个选项。')
     }
-    const correctIds = options
-      .filter((option) => form.correct_option_ids.includes(option.id))
+    const correctIds = options.filter((option) => form.correct_option_ids.includes(option.id))
       .map((option) => option.id)
     if (correctIds.length === 0) {
       throw new Error('请选择至少一个正确选项。')

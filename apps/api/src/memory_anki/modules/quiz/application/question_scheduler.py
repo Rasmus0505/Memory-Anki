@@ -1,13 +1,3 @@
-"""Question due-date helpers and the legacy quiz-mark rule. Framework-free.
-
-Quiz practice no longer writes 忘记/困难/记得/轻松 or a review schedule. Historical
-`schedule_due_on` rows stay so serializers can still report the last due state.
-A new mark does not change those columns or palace review units.
-
-Only the latest schedule was stored. 忘记/困难 left the question unpassed with a
-due date; 记得/轻松 set `schedule_passed`; a never-rated question has no due date.
-"""
-
 from __future__ import annotations
 
 from datetime import date, datetime

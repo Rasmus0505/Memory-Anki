@@ -7,18 +7,13 @@ export function isEditableKeyboardTarget(target: HTMLElement | null) {
 }
 
 export function focusMindMapNodeText(container: HTMLElement, nodeId: string) {
-  const shell = Array.from(
-    container.querySelectorAll<HTMLElement>('[data-mindmap-node-id]'),
-  ).find((element) => element.dataset.mindmapNodeId === nodeId)
+  const shell = Array.from(container.querySelectorAll<HTMLElement>('[data-mindmap-node-id]')).find((element) => element.dataset.mindmapNodeId === nodeId)
   shell?.querySelector<HTMLButtonElement>('.mindmap-node-text')?.focus()
 }
 
 export function isNonNodeInteractiveTarget(target: HTMLElement | null) {
   if (!target) return false
-  return Boolean(
-    target.closest('button, a, [role="menuitem"]') &&
-      !target.closest('.mindmap-node-text'),
-  )
+  return Boolean(target.closest('button, a, [role="menuitem"]') && !target.closest('.mindmap-node-text'))
 }
 
 export function collectRevealMap(editorState: MindMapEditorState) {

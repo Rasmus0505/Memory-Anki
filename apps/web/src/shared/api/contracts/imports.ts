@@ -12,10 +12,7 @@ import type { MindMapDoc } from './mindmap'
 export interface MindMapImportSourceNode {
   text: string
   rich_text_html?: string
-  emphasis_marks?: Array<{
-    kind: 'highlight' | 'underline' | 'wavy-underline'
-    text: string
-  }>
+  emphasis_marks?: Array<{ kind: 'highlight' | 'underline' | 'wavy-underline'; text: string }>
   children: MindMapImportSourceNode[]
 }
 export interface MindMapImportSourceTree {

@@ -1,9 +1,3 @@
-/**
- * Variable-ratio (4-6) charge bar state for the PWA vertical quiz flow.
- * Every resolved answer charges +1 (including wrong attempts, protecting flow),
- * tracking per-slot outcome ('ok' | 'bad') so visuals and audio distinguish quality.
- * Reaching target triggers a tremor-to-burst climax before rolling the next 4-6 target.
- */
 
 export type PwaQuizChargeSlotOutcome = 'ok' | 'bad'
 
@@ -30,13 +24,7 @@ export function pickChargeTarget(random = Math.random): number {
 }
 
 export function createInitialChargeState(random = Math.random): PwaQuizChargeState {
-  return {
-    current: 0,
-    target: pickChargeTarget(random),
-    totalBursts: 0,
-    combo: 0,
-    slots: [],
-  }
+  return { current: 0, target: pickChargeTarget(random), totalBursts: 0, combo: 0, slots: [] }
 }
 
 export function isChargeAnticipating(state: Pick<PwaQuizChargeState, 'current' | 'target'>): boolean {
@@ -47,9 +35,7 @@ function normalizeSlots(
   raw: unknown,
   expectedLength: number,
 ): PwaQuizChargeSlotOutcome[] {
-  const valid = Array.isArray(raw)
-    ? raw.filter((v): v is PwaQuizChargeSlotOutcome => v === 'ok' || v === 'bad')
-    : []
+  const valid = Array.isArray(raw) ? raw.filter((v): v is PwaQuizChargeSlotOutcome => v === 'ok' || v === 'bad') : []
   if (valid.length === expectedLength) return valid
   if (valid.length > expectedLength) return valid.slice(0, expectedLength)
   return [...valid, ...Array.from({ length: expectedLength - valid.length }, () => 'ok' as const)]
@@ -70,9 +56,7 @@ export function readStoredChargeState(): PwaQuizChargeState {
     const totalBursts = typeof parsed.totalBursts === 'number' && parsed.totalBursts >= 0
       ? Math.round(parsed.totalBursts)
       : 0
-    const combo = typeof parsed.combo === 'number' && parsed.combo >= 0
-      ? Math.round(parsed.combo)
-      : 0
+    const combo = typeof parsed.combo === 'number' && parsed.combo >= 0 ? Math.round(parsed.combo) : 0
     const slots = normalizeSlots(parsed.slots, current)
     return { current, target, totalBursts, combo, slots }
   } catch {
@@ -111,13 +95,7 @@ export function advanceChargeState(
         combo: nextCombo,
         slots: [],
       },
-      burst: {
-        key: Date.now(),
-        target: state.target,
-        count: nextTotalBursts,
-        perfect,
-        slots: nextSlots,
-      },
+      burst: { key: Date.now(), target: state.target, count: nextTotalBursts, perfect, slots: nextSlots },
       stepOutcome: outcome,
     }
   }

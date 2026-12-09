@@ -32,39 +32,22 @@ function heightPx(height: DictCardHeight, halfPx: number): number | 'none' {
 
 function searchFromPanel(lookup: EnglishLookupController, query: string) {
   const panel = lookup.panel
-  void lookup.runSearch(query, {
-    left: panel.left,
-    top: panel.top,
-    maxHeight: panel.maxHeight,
-  })
+  void lookup.runSearch(query, { left: panel.left, top: panel.top, maxHeight: panel.maxHeight })
 }
 
-export function EnglishLookupPanel({
-  lookup,
-  onFavorite,
-}: {
-  lookup: EnglishLookupController
-  onFavorite?: (query: string, summary: string) => void
-}) {
+export function EnglishLookupPanel({ lookup, onFavorite }: { lookup: EnglishLookupController; onFavorite?: (query: string, summary: string) => void }) {
   const { panel, panelRef } = lookup
   if (!panel.open) return null
 
   const audioUrl = preferredAudioUrl(panel.result?.audio) || (panel.query ? lookupVoiceUrl(panel.query) : null)
-  const summary =
-    firstHtmlSummary(panel.result?.oxford, panel.result?.bing, panel.result?.collins) ||
-    '暂无释义'
+  const summary = firstHtmlSummary(panel.result?.oxford, panel.result?.bing, panel.result?.collins) || '暂无释义'
 
   return (
     <div
       ref={panelRef as RefObject<HTMLDivElement>}
       data-testid="english-lookup-panel"
       className="fixed z-[55] flex flex-col overflow-hidden rounded-lg border border-border bg-background text-foreground shadow-xl"
-      style={{
-        left: panel.left,
-        top: panel.top,
-        width: panel.width,
-        height: panel.maxHeight,
-      }}
+      style={{ left: panel.left, top: panel.top, width: panel.width, height: panel.maxHeight }}
     >
       <div
         data-testid="english-lookup-header"
@@ -97,50 +80,29 @@ export function EnglishLookupPanel({
           <IconBtn title={panel.pinned ? '取消钉住' : '钉住'} onClick={lookup.togglePin}>
             {panel.pinned ? <Pin className="h-4 w-4" /> : <PinOff className="h-4 w-4" />}
           </IconBtn>
-          <IconBtn title="关闭" onClick={lookup.closePanel}>
-            <X className="h-4 w-4" />
-          </IconBtn>
+          <IconBtn title="关闭" onClick={lookup.closePanel}><X className="h-4 w-4" /></IconBtn>
         </form>
         <div className="mt-1 flex items-center justify-end gap-0.5">
-          <IconBtn
-            title="发音"
-            disabled={!audioUrl}
-            onClick={() => lookup.replayAudio()}
-          >
+          <IconBtn title="发音" disabled={!audioUrl} onClick={() => lookup.replayAudio()} >
             <Volume2 className="h-4 w-4" />
           </IconBtn>
           {onFavorite ? (
-            <IconBtn
-              title="收藏"
-              onClick={() => onFavorite(panel.query, summary)}
-            >
+            <IconBtn title="收藏" onClick={() => onFavorite(panel.query, summary)} >
               <Star className="h-4 w-4" />
             </IconBtn>
           ) : null}
-          <IconBtn
-            title="上一个"
-            disabled={!lookup.canHistoryBack}
-            onClick={() => lookup.goHistory(-1)}
-          >
+          <IconBtn title="上一个" disabled={!lookup.canHistoryBack} onClick={() => lookup.goHistory(-1)} >
             <ChevronLeft className="h-4 w-4" />
           </IconBtn>
-          <IconBtn
-            title="下一个"
-            disabled={!lookup.canHistoryForward}
-            onClick={() => lookup.goHistory(1)}
-          >
+          <IconBtn title="下一个" disabled={!lookup.canHistoryForward} onClick={() => lookup.goHistory(1)} >
             <ChevronRight className="h-4 w-4" />
           </IconBtn>
         </div>
       </div>
 
       <div className="min-h-0 flex-1 overflow-y-auto">
-        {panel.loading && !panel.result ? (
-          <div className="p-3 text-sm text-muted-foreground">查询中…</div>
-        ) : null}
-        {panel.error && !panel.result ? (
-          <div className="p-3 text-sm text-destructive">{panel.error}</div>
-        ) : null}
+        {panel.loading && !panel.result ? (<div className="p-3 text-sm text-muted-foreground">查询中…</div>) : null}
+        {panel.error && !panel.result ? (<div className="p-3 text-sm text-destructive">{panel.error}</div>) : null}
 
         <HtmlDictCard
           title="牛津高阶词典"
@@ -188,9 +150,7 @@ export function EnglishLookupPanel({
 }
 
 function englishWordAtPoint(clientX: number, clientY: number): string | null {
-  const documentWithCaret = document as Document & {
-    caretRangeFromPoint?: (x: number, y: number) => Range | null
-  }
+  const documentWithCaret = document as Document & { caretRangeFromPoint?: (x: number, y: number) => Range | null }
   const range = documentWithCaret.caretRangeFromPoint?.(clientX, clientY)
   const node = range?.startContainer
   if (!range || !node || node.nodeType !== Node.TEXT_NODE) return null
@@ -203,11 +163,7 @@ function englishWordAtPoint(clientX: number, clientY: number): string | null {
   return null
 }
 
-const RESIZE_HANDLES: Array<{
-  direction: LookupResizeDirection
-  className: string
-  label: string
-}> = [
+const RESIZE_HANDLES: Array<{ direction: LookupResizeDirection; className: string; label: string }> = [
   { direction: 'n', className: 'left-4 right-4 top-0 h-2 cursor-ns-resize', label: '从上边调整大小' },
   { direction: 'e', className: 'bottom-4 right-0 top-4 w-2 cursor-ew-resize', label: '从右边调整大小' },
   { direction: 's', className: 'bottom-0 left-4 right-4 h-2 cursor-ns-resize', label: '从下边调整大小' },
@@ -218,16 +174,7 @@ const RESIZE_HANDLES: Array<{
   { direction: 'sw', className: 'bottom-0 left-0 h-4 w-4 cursor-nesw-resize', label: '从左下角调整大小' },
 ]
 
-function HtmlDictCard({
-  title,
-  dict,
-  result,
-  sourceUrl,
-  height,
-  halfPx,
-  loading,
-  lookup,
-}: {
+function HtmlDictCard({ title, dict, result, sourceUrl, height, halfPx, loading, lookup }: {
   title: string
   dict: LookupDictId
   result?: HtmlDictResult
@@ -280,27 +227,14 @@ function HtmlDictCard({
               searchFromPanel(lookup, clickedWord)
             }
           }}
-          dangerouslySetInnerHTML={{
-            __html: (result.entries ?? []).map((entry) => entry.html).join(''),
-          }}
+          dangerouslySetInnerHTML={{ __html: (result.entries ?? []).map((entry) => entry.html).join('') }}
         />
-      ) : result?.error ? (
-        <div className="p-3 text-sm text-muted-foreground">{result.error}</div>
-      ) : null}
+      ) : result?.error ? (<div className="p-3 text-sm text-muted-foreground">{result.error}</div>) : null}
     </DictCard>
   )
 }
 
-function DictCard({
-  title,
-  sourceUrl,
-  height,
-  halfPx,
-  statusLabel: label,
-  onToggleTitle,
-  onExpandFull,
-  children,
-}: {
+function DictCard({ title, sourceUrl, height, halfPx, statusLabel: label, onToggleTitle, onExpandFull, children }: {
   title: string
   sourceUrl?: string | null
   height: DictCardHeight
@@ -319,11 +253,7 @@ function DictCard({
           className="inline-flex flex-1 items-center gap-1 text-left text-sm font-medium"
           onClick={onToggleTitle}
         >
-          {height === 'COLLAPSE' ? (
-            <ChevronDown className="h-3.5 w-3.5" />
-          ) : (
-            <ChevronUp className="h-3.5 w-3.5" />
-          )}
+          {height === 'COLLAPSE' ? (<ChevronDown className="h-3.5 w-3.5" />) : (<ChevronUp className="h-3.5 w-3.5" />)}
           <span>{title}</span>
           <span className="text-xs font-normal text-muted-foreground">{label}</span>
         </button>
@@ -340,12 +270,7 @@ function DictCard({
         ) : null}
       </div>
       {height !== 'COLLAPSE' ? (
-        <div
-          className="relative overflow-hidden"
-          style={{
-            maxHeight: maxH === 'none' ? undefined : maxH,
-          }}
-        >
+        <div className="relative overflow-hidden" style={{ maxHeight: maxH === 'none' ? undefined : maxH }} >
           {children}
           {height === 'HALF' ? (
             <button
@@ -364,17 +289,7 @@ function DictCard({
   )
 }
 
-function IconBtn({
-  title,
-  disabled,
-  onClick,
-  children,
-}: {
-  title: string
-  disabled?: boolean
-  onClick: () => void
-  children: ReactNode
-}) {
+function IconBtn({ title, disabled, onClick, children }: { title: string; disabled?: boolean; onClick: () => void; children: ReactNode }) {
   return (
     <button
       type="button"

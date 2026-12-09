@@ -46,12 +46,7 @@ export function isPassiveLiveStudyFollower(input: {
 }
 
 export type FreestyleLiveFollowAction =
-  | 'skip'
-  | 'wait-queue'
-  | 'seek'
-  | 'apply'
-  | 'consume-revision'
-  | 'abandon'
+  | 'skip' | 'wait-queue' | 'seek' | 'apply' | 'consume-revision' | 'abandon'
 
 export function resolveFreestyleLiveFollowAction(input: {
   applyDecision: 'skip' | 'consume-revision' | 'apply'

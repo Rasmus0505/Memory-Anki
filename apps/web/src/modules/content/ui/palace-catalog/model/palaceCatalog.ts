@@ -1,15 +1,10 @@
-import type {
-  PalaceGroupedItem,
-  PalaceGroupedListResponse,
-} from '@/shared/api/contracts'
+import type { PalaceGroupedItem, PalaceGroupedListResponse } from '@/shared/api/contracts'
 export {
   buildPalaceCatalogGroupedQueryKey,
   PALACE_CATALOG_GROUPED_QUERY_KEY,
 } from '@/modules/content/domain/palace-entity/api'
 
-type PalaceSearchableItem = PalaceGroupedItem & {
-  tags?: unknown
-}
+type PalaceSearchableItem = PalaceGroupedItem & { tags?: unknown }
 
 export interface PalaceCatalogScope {
   search: string
@@ -18,11 +13,7 @@ export interface PalaceCatalogScope {
 }
 
 export function createEmptyPalaceGroupedListResponse(): PalaceGroupedListResponse {
-  return {
-    groups: [],
-    ungrouped: [],
-    subjects: [],
-  }
+  return { groups: [], ungrouped: [], subjects: [] }
 }
 
 export function buildPalaceCatalogQuery(
@@ -39,18 +30,13 @@ export function filterGroupedPalacesByScope(
   scope: Pick<PalaceCatalogScope, 'selectedSubjectId' | 'showUncategorizedOnly'>,
 ): PalaceGroupedListResponse {
   if (scope.showUncategorizedOnly) {
-    return {
-      ...data,
-      subjects: data.subjects.filter((subject) => subject.subject == null),
-    }
+    return {...data, subjects: data.subjects.filter((subject) => subject.subject == null) }
   }
 
   if (scope.selectedSubjectId) {
     return {
       ...data,
-      subjects: data.subjects.filter(
-        (subject) => String(subject.subject?.id ?? '') === scope.selectedSubjectId,
-      ),
+      subjects: data.subjects.filter((subject) => String(subject.subject?.id ?? '') === scope.selectedSubjectId),
     }
   }
 
@@ -109,33 +95,21 @@ export function filterGroupedPalacesBySearch(
   return {
     ...data,
     groups: data.groups
-      .map((group) => ({
-        ...group,
-        palaces: group.palaces.filter((palace) => palaceMatchesSearch(palace, search)),
-      }))
+      .map((group) => ({...group, palaces: group.palaces.filter((palace) => palaceMatchesSearch(palace, search)) }))
       .filter((group) => group.palaces.length > 0),
     ungrouped: data.ungrouped.filter((palace) => palaceMatchesSearch(palace, search)),
     subjects: data.subjects
       .map((subject) => ({
         ...subject,
         chapter_groups: subject.chapter_groups
-          .map((group) => ({
-            ...group,
-            palaces: group.palaces.filter((palace) => palaceMatchesSearch(palace, search)),
-          }))
+          .map((group) => ({...group, palaces: group.palaces.filter((palace) => palaceMatchesSearch(palace, search)) }))
           .filter((group) => group.palaces.length > 0),
-        ungrouped_palaces: subject.ungrouped_palaces.filter((palace) =>
-          palaceMatchesSearch(palace, search),
-        ),
+        ungrouped_palaces: subject.ungrouped_palaces.filter((palace) => palaceMatchesSearch(palace, search)),
       }))
       .filter((subject) => subject.chapter_groups.length > 0 || subject.ungrouped_palaces.length > 0),
   }
 }
 
-/**
- * 只保留给定宫殿 id 的内容（记忆间隔段筛选）。章节与学科空了就一起收起，
- * 但章节的 `question_total` 保持原书总额，筛选不改变进度口径。
- */
 export function filterGroupedPalacesByPalaceIds(
   data: PalaceGroupedListResponse,
   palaceIds: ReadonlySet<number>,
@@ -143,15 +117,13 @@ export function filterGroupedPalacesByPalaceIds(
   const keep = <T extends { id: number }>(palace: T) => palaceIds.has(palace.id)
   return {
     ...data,
-    groups: data.groups
-      .map((group) => ({ ...group, palaces: group.palaces.filter(keep) }))
+    groups: data.groups.map((group) => ({ ...group, palaces: group.palaces.filter(keep) }))
       .filter((group) => group.palaces.length > 0),
     ungrouped: data.ungrouped.filter(keep),
     subjects: data.subjects
       .map((subject) => ({
         ...subject,
-        chapter_groups: subject.chapter_groups
-          .map((group) => ({ ...group, palaces: group.palaces.filter(keep) }))
+        chapter_groups: subject.chapter_groups.map((group) => ({ ...group, palaces: group.palaces.filter(keep) }))
           .filter((group) => group.palaces.length > 0),
         ungrouped_palaces: subject.ungrouped_palaces.filter(keep),
       }))
@@ -165,9 +137,7 @@ export function getPalaceCatalogScopeTitle(
 ) {
   if (scope.showUncategorizedOnly) return '未分类'
   return (
-    data.subjects.find(
-      (subject) => String(subject.subject?.id ?? '') === scope.selectedSubjectId,
-    )?.subject?.name ?? null
+    data.subjects.find((subject) => String(subject.subject?.id ?? '') === scope.selectedSubjectId)?.subject?.name ?? null
   )
 }
 

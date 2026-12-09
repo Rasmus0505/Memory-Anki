@@ -25,13 +25,7 @@ export function formatAiTime(value: string | null) {
  * 历史记录：本题 / 全部，可搜索（标题、题干、宫殿、对话内容），逐条删除或清空。
  * 删除是真删除（带确认），因为这是自己的问答草稿，不需要回收站。
  */
-export function QuizAiHistoryList({
-  questionId,
-  activeThreadId,
-  refreshKey,
-  onOpen,
-  onDeleted,
-}: {
+export function QuizAiHistoryList({ questionId, activeThreadId, refreshKey, onOpen, onDeleted }: {
   questionId: number | null
   activeThreadId: string | null
   /** Changing value re-reads the list (e.g. after a reply finished and a thread was added). */

@@ -1,11 +1,5 @@
 export const LIVE_STUDY_CLIENT_STORAGE_KEY = 'memory-anki.live-study.client-id'
-export const LIVE_STUDY_SURFACES = [
-  'idle',
-  'freestyle',
-  'palace_quiz',
-  'mindmap_review',
-  'english_course',
-] as const
+export const LIVE_STUDY_SURFACES = ['idle', 'freestyle', 'palace_quiz', 'mindmap_review', 'english_course'] as const
 
 export type LiveStudySurface = (typeof LIVE_STUDY_SURFACES)[number]
 
@@ -45,11 +39,7 @@ export interface LiveStudyCommandResponse {
 }
 
 const STUDY_FOLLOW_PREFIXES = ['/freestyle']
-const STUDY_FOLLOW_PATTERNS = [
-  /^\/palaces\/\d+$/,
-  /^\/palaces\/\d+\/quiz$/,
-  /^\/english\/listening\/courses\/\d+$/,
-]
+const STUDY_FOLLOW_PATTERNS = [/^\/palaces\/\d+$/, /^\/palaces\/\d+\/quiz$/, /^\/english\/listening\/courses\/\d+$/]
 
 function pathnameOf(path: string) {
   return path.split('?')[0] || '/'
@@ -154,9 +144,7 @@ export function decodeLiveStudyEnvelope(raw: unknown): LiveStudyEnvelope {
     publisherClientId:
       typeof record.publisher_client_id === 'string'
         ? record.publisher_client_id
-        : typeof record.publisherClientId === 'string'
-          ? record.publisherClientId
-          : null,
+        : typeof record.publisherClientId === 'string' ? record.publisherClientId : null,
     projection: decodeLiveStudyProjection(record.projection),
   }
 }

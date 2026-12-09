@@ -1,10 +1,5 @@
 /* Layout: app shell, navigation, route transitions, dashboard frame, mind-map fullscreen host. */
 
-/*
- * Enter/exit utilities compatible with the Radix `data-[state]` class vocabulary
- * (animate-in, fade-in-0, zoom-in-95, slide-in-from-*). Handwritten so the curves
- * use the app spring tokens instead of a generic plugin.
- */
 @keyframes ma-enter {
   from {
     opacity: var(--ma-enter-opacity, 1);
@@ -61,16 +56,15 @@
 }
 
 /* Radix popper content: rise from the side it is anchored to. */
-[data-radix-popper-content-wrapper] > [data-side='bottom'][data-state='open'],
-[data-radix-popper-content-wrapper] > [data-side='bottom'][data-state='delayed-open'] { --ma-enter-y: -6px; }
-[data-radix-popper-content-wrapper] > [data-side='top'][data-state='open'],
-[data-radix-popper-content-wrapper] > [data-side='top'][data-state='delayed-open'] { --ma-enter-y: 6px; }
+[data-radix-popper-content-wrapper] > [data-side='bottom'][data-state='open'], [data-radix-popper-content-wrapper] > [data-side='bottom'][data-state='delayed-open'] {
+  --ma-enter-y: -6px;
+}
+[data-radix-popper-content-wrapper] > [data-side='top'][data-state='open'], [data-radix-popper-content-wrapper] > [data-side='top'][data-state='delayed-open'] {
+  --ma-enter-y: 6px;
+}
 [data-radix-popper-content-wrapper] > [data-side='left'][data-state='open'] { --ma-enter-x: 6px; }
 [data-radix-popper-content-wrapper] > [data-side='right'][data-state='open'] { --ma-enter-x: -6px; }
-
-[data-radix-popper-content-wrapper] > [data-state] {
-  transform-origin: var(--radix-popper-transform-origin, center);
-}
+[data-radix-popper-content-wrapper] > [data-state] { transform-origin: var(--radix-popper-transform-origin, center); }
 
 /* Skeleton: a faint light sweep instead of a flat pulse. */
 @keyframes ma-shimmer {
@@ -80,33 +74,16 @@
 
 .ma-skeleton {
   background-color: var(--color-muted);
-  background-image: linear-gradient(
-    100deg,
-    transparent 20%,
-    hsl(0 0% 100% / 0.7) 46%,
-    transparent 70%
-  );
-  background-size: 220% 100%;
-  animation: ma-shimmer 1.6s var(--ease-in-out-soft) infinite;
+  background-image: linear-gradient( 100deg, transparent 20%, hsl(0 0% 100% / 0.7) 46%, transparent 70% );
+  background-size: 220% 100%; animation: ma-shimmer 1.6s var(--ease-in-out-soft) infinite;
 }
 
-.dark .ma-skeleton {
-  background-image: linear-gradient(
-    100deg,
-    transparent 20%,
-    hsl(228 30% 90% / 0.05) 48%,
-    transparent 72%
-  );
-}
+.dark .ma-skeleton { background-image: linear-gradient( 100deg, transparent 20%, hsl(228 30% 90% / 0.05) 48%, transparent 72% ); }
 
 /* Toasts: popover-tier cards with a spring entrance. */
 [data-sonner-toaster] [data-sonner-toast] {
-  border-radius: var(--radius-xl);
-  border-color: var(--color-border);
-  background: var(--color-popover);
-  color: var(--color-popover-foreground);
-  box-shadow: var(--shadow-popover);
-  font-family: var(--font-sans);
+  border-radius: var(--radius-xl); border-color: var(--color-border); background: var(--color-popover);
+  color: var(--color-popover-foreground); box-shadow: var(--shadow-popover); font-family: var(--font-sans);
 }
 
 /* Navigation active states. */
@@ -116,59 +93,31 @@
   100% { transform: scale(1) translateY(0); }
 }
 
-.ma-tab-active > svg {
-  animation: ma-tab-icon-pop 420ms var(--ease-spring) both;
-}
+.ma-tab-active > svg { animation: ma-tab-icon-pop 420ms var(--ease-spring) both; }
 
 /* Tactile press for any control that opts in. */
 .ma-pressable {
-  transition:
-    transform var(--duration-fast) var(--ease-out-expo),
-    translate var(--duration-base) var(--ease-out-expo),
-    box-shadow var(--duration-base) var(--ease-out-expo),
-    background-color var(--duration-fast) ease,
-    border-color var(--duration-fast) ease,
-    color var(--duration-fast) ease;
+  transition: transform var(--duration-fast) var(--ease-out-expo), translate var(--duration-base) var(--ease-out-expo), box-shadow var(--duration-base) var(--ease-out-expo), background-color var(--duration-fast) ease, border-color var(--duration-fast) ease, color var(--duration-fast) ease;
 }
 
-.ma-pressable:active:not(:disabled) {
-  transform: scale(0.97);
-  transition-duration: var(--duration-instant);
-}
+.ma-pressable:active:not(:disabled) { transform: scale(0.97); transition-duration: var(--duration-instant); }
 
 @media (prefers-reduced-motion: reduce) {
-  .animate-in,
-  .animate-out,
-  .ma-skeleton,
-  .ma-tab-active > svg,
-  .ma-tab-active > svg {
-    animation-duration: 1ms !important;
-    animation-iteration-count: 1 !important;
+  .animate-in, .animate-out, .ma-skeleton, .ma-tab-active > svg, .ma-tab-active > svg {
+    animation-duration: 1ms !important; animation-iteration-count: 1 !important;
   }
-  .ma-pressable:active:not(:disabled),
-  .ma-pressable:hover:not(:disabled) {
-    transform: none;
-    translate: none;
-  }
+  .ma-pressable:active:not(:disabled), .ma-pressable:hover:not(:disabled) { transform: none; translate: none; }
 }
 
 /* Depth-stack route change: the old page's ghost sinks behind the rising sheet. */
 .ma-route-ghost {
-  position: fixed;
-  z-index: 1;
-  overflow: hidden;
-  contain: strict;
-  pointer-events: none;
+  position: fixed; z-index: 1; overflow: hidden; contain: strict; pointer-events: none;
   will-change: transform, filter, opacity;
 }
 
 .ma-route-sheet {
-  position: relative;
-  z-index: 2;
-  min-height: 100dvh;
-  border-radius: 22px 22px 0 0;
-  background-color: var(--color-background);
-  will-change: transform, opacity;
+  position: relative; z-index: 2; min-height: 100dvh; border-radius: 22px 22px 0 0;
+  background-color: var(--color-background); will-change: transform, opacity;
 }
 
 /* 展示层全屏：原生全屏与 PWA visualViewport 全屏共用同一个稳定宿主。 */
@@ -190,9 +139,5 @@
 
 .memory-anki-mindmap-native-fullscreen[data-presentation-mode='viewport'] {
   box-sizing: border-box !important;
-  padding:
-    env(safe-area-inset-top, 0px)
-    env(safe-area-inset-right, 0px)
-    env(safe-area-inset-bottom, 0px)
-    env(safe-area-inset-left, 0px) !important;
+  padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px) !important;
 }

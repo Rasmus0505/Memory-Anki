@@ -18,12 +18,8 @@ def _aware(value: datetime | None) -> datetime | None:
     return as_utc(value) if value else None
 
 
-def write_schedule_row(
-    session: Session, schedule: UnitSchedule, *, log_seq: int
-) -> UnitScheduleRow:
-    row = session.get(UnitScheduleRow, schedule.unit_id) or UnitScheduleRow(
-        unit_id=schedule.unit_id
-    )
+def write_schedule_row(session: Session, schedule: UnitSchedule, *, log_seq: int) -> UnitScheduleRow:
+    row = session.get(UnitScheduleRow, schedule.unit_id) or UnitScheduleRow(unit_id=schedule.unit_id)
     card, intraday = schedule.card, schedule.intraday
     row.due_date = schedule.due_date
     row.has_passed = schedule.has_passed

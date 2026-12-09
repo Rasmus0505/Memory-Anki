@@ -11,9 +11,7 @@ from memory_anki.modules.quiz.application.question_contracts import json_dump, j
 FAST_CORRECT_DURATION_MS = 12_000
 
 
-def record_attempt_event(
-    session: Session, payload: dict[str, Any], *, commit: bool = True
-) -> dict[str, Any]:
+def record_attempt_event(session: Session, payload: dict[str, Any], *, commit: bool = True) -> dict[str, Any]:
     question_id = _positive_int(payload.get("question_id"))
     question = session.get(PalaceQuizQuestion, question_id) if question_id else None
     is_correct = payload.get("is_correct") if isinstance(payload.get("is_correct"), bool) else None

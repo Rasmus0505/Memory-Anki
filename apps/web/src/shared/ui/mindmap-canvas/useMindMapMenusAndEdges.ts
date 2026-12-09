@@ -36,8 +36,6 @@ interface UseMindMapMenusAndEdgesInput {
   selectedNodeIds?: readonly string[]
 }
 
-
-
 export function useMindMapMenusAndEdges({
   onNodeSelect,
   onNodeActivate,
@@ -76,10 +74,7 @@ export function useMindMapMenusAndEdges({
       setSelectedEdgeId(null)
       // Same rule as multi-drag: right-clicking an already-selected node keeps the multi-set.
       const alreadySelected = selectedNodeIds.includes(nodeId)
-      const targetNodeIds =
-        alreadySelected && selectedNodeIds.length > 1
-          ? [...selectedNodeIds]
-          : [nodeId]
+      const targetNodeIds = alreadySelected && selectedNodeIds.length > 1 ? [...selectedNodeIds] : [nodeId]
       if (!alreadySelected) {
         onNodeSelect(nodeId)
       }
@@ -87,17 +82,9 @@ export function useMindMapMenusAndEdges({
         setCtxMenu(null)
         onNodeContextAction(nodeId)
       } else {
-        setCtxMenu({
-          x: point.x,
-          y: point.y,
-          nodeId,
-          targetNodeIds,
-        })
+        setCtxMenu({ x: point.x, y: point.y, nodeId, targetNodeIds })
       }
-      dispatchGlobalFeedback('context_menu', {
-        point,
-        origin: 'node',
-      })
+      dispatchGlobalFeedback('context_menu', { point, origin: 'node' })
     },
     [contextActionOnly, onNodeContextAction, onNodeSelect, selectedNodeIds],
   )
@@ -119,10 +106,6 @@ export function useMindMapMenusAndEdges({
 
   const handleNodeClick = useCallback(
     (event: MouseEvent, node: Node) => {
-      // Edit mode only: ignore 2nd+ click of a double-click so yellow-emphasis
-      // re-select does not re-serialize HTML and swallow dblclick-to-edit.
-      // Readonly flip-card / review intentionally multi-clicks the same node
-      // (browser detail increments within the OS double-click window ~300–500ms).
       if (!readonly && event.detail > 1) return
       setSelectedEdgeId(null)
       setEdgeMenu(null)
@@ -134,19 +117,9 @@ export function useMindMapMenusAndEdges({
       if (mobileGuidedActive && nodeClickViewportPolicy === 'guided-center' && !additive) {
         centerNodeInCanvas(node.id)
       }
-      dispatchGlobalFeedback('node_select', {
-        point: { x: event.clientX, y: event.clientY },
-        origin: 'node',
-      })
+      dispatchGlobalFeedback('node_select', { point: { x: event.clientX, y: event.clientY }, origin: 'node' })
     },
-    [
-      centerNodeInCanvas,
-      mobileGuidedActive,
-      nodeClickViewportPolicy,
-      onNodeActivate,
-      onNodeSelect,
-      readonly,
-    ],
+    [centerNodeInCanvas, mobileGuidedActive, nodeClickViewportPolicy, onNodeActivate, onNodeSelect, readonly],
   )
 
   const handleNodeMouseEnter = useCallback(
@@ -178,10 +151,7 @@ export function useMindMapMenusAndEdges({
     (edgeId: string, sourceId: string, targetId: string) => {
       setEdgeMenu(null)
       setSelectedEdgeId(null)
-      dispatchGlobalFeedback('node_create', {
-        origin: 'edge',
-        label: 'CARD',
-      })
+      dispatchGlobalFeedback('node_create', { origin: 'edge', label: 'CARD' })
       onEdgeInsert?.(edgeId, sourceId, targetId)
     },
     [onEdgeInsert],

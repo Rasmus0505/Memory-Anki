@@ -65,9 +65,7 @@ export function useImportApplyController({
   const applyEditorStateRef = useRef(applyEditorState)
 
   const getRequestId = (error: unknown) =>
-    error instanceof Error && 'requestId' in error && typeof error.requestId === 'string'
-      ? error.requestId
-      : ''
+    error instanceof Error && 'requestId' in error && typeof error.requestId === 'string' ? error.requestId : ''
 
   applyEditorStateRef.current = applyEditorState
 
@@ -111,13 +109,7 @@ export function useImportApplyController({
         stage: 'start',
         requestSummary,
         jobId: currentJobId,
-        meta: {
-          entityKey,
-          applyMode,
-          sourceKind,
-          beforeNodeCount,
-          afterNodeCount,
-        },
+        meta: { entityKey, applyMode, sourceKind, beforeNodeCount, afterNodeCount },
       })
       await writeAppliedEditorState(applied.nextEditorState, {
         source: 'import',
@@ -135,13 +127,7 @@ export function useImportApplyController({
         requestSummary,
         responseSummary: `知识点数 ${beforeNodeCount} -> ${afterNodeCount}`,
         jobId: currentJobId,
-        meta: {
-          entityKey,
-          applyMode,
-          sourceKind,
-          beforeNodeCount,
-          afterNodeCount,
-        },
+        meta: { entityKey, applyMode, sourceKind, beforeNodeCount, afterNodeCount },
       })
       toast.success(applyMode === 'replace' ? '已覆盖当前脑图' : '已追加到选中知识点')
     } catch (nextError) {
@@ -153,20 +139,9 @@ export function useImportApplyController({
         errorMessage: nextError instanceof Error ? nextError.message : '导入结果应用失败，请稍后重试。',
         jobId: currentJobId,
         requestId,
-        meta: {
-          entityKey,
-          applyMode,
-          sourceKind,
-          beforeNodeCount,
-          afterNodeCount,
-          requestId,
-        },
+        meta: { entityKey, applyMode, sourceKind, beforeNodeCount, afterNodeCount, requestId },
       })
-      setError(
-        formatMindMapImportError(
-          nextError instanceof Error ? nextError.message : '导入结果应用失败，请稍后重试。',
-        ),
-      )
+      setError(formatMindMapImportError(nextError instanceof Error ? nextError.message : '导入结果应用失败，请稍后重试。'))
     } finally {
       setApplying(false)
     }
@@ -195,17 +170,9 @@ export function useImportApplyController({
         errorMessage: nextError instanceof Error ? nextError.message : '撤销导入失败，请稍后重试。',
         jobId: currentJobId,
         requestId,
-        meta: {
-          entityKey,
-          sourceKind,
-          requestId,
-        },
+        meta: { entityKey, sourceKind, requestId },
       })
-      setError(
-        formatMindMapImportError(
-          nextError instanceof Error ? nextError.message : '撤销导入失败，请稍后重试。',
-        ),
-      )
+      setError(formatMindMapImportError(nextError instanceof Error ? nextError.message : '撤销导入失败，请稍后重试。'))
     } finally {
       setUndoing(false)
     }

@@ -34,11 +34,6 @@ function readUnitReconcile(response: { unit_reconcile?: unknown } | null | undef
   return Boolean(response?.unit_reconcile)
 }
 
-/**
- * Autosave the full palace document from lookup edit mode.
- * Normal writes stay on palace_edit_autosave. A confirmed near-wipe retries as
- * palace_edit so the server accepts confirm_dangerous_change.
- */
 export async function persistMemoryLookupPalaceEdit(
   palaceId: number,
   state: MindMapEditorState,
@@ -48,20 +43,13 @@ export async function persistMemoryLookupPalaceEdit(
   const send = (confirmDangerous: boolean) => savePalaceEditorApi(palaceId, {
     ...state,
     expected_editor_fingerprint: expectedFingerprint || null,
-    ...(options?.syncReason
-      ? { sync_reason: options.syncReason, reconcile_units: true }
-      : {}),
-    ...(confirmDangerous
-      ? { editor_source: 'palace_edit' as const, confirm_dangerous_change: true }
-      : {}),
+    ...(options?.syncReason ? { sync_reason: options.syncReason, reconcile_units: true } : {}),
+    ...(confirmDangerous ? { editor_source: 'palace_edit' as const, confirm_dangerous_change: true } : {}),
   }, 'ack')
 
   try {
     const response = await send(Boolean(options?.confirmDangerous))
-    return {
-      editorFingerprint: readFingerprint(response),
-      unitReconcile: readUnitReconcile(response),
-    }
+    return { editorFingerprint: readFingerprint(response), unitReconcile: readUnitReconcile(response) }
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error || '')
     if (options?.confirmDangerous || !message.includes(DANGEROUS_SAVE_MESSAGE)) throw error
@@ -71,10 +59,7 @@ export async function persistMemoryLookupPalaceEdit(
     )
     if (!confirmed) throw error
     const response = await send(true)
-    return {
-      editorFingerprint: readFingerprint(response),
-      unitReconcile: readUnitReconcile(response),
-    }
+    return { editorFingerprint: readFingerprint(response), unitReconcile: readUnitReconcile(response) }
   }
 }
 
@@ -246,11 +231,5 @@ export function useMemoryLookupEditDocument(
     }, MEMORY_LOOKUP_EDIT_AUTOSAVE_MS)
   }, [clearTimer, saveCurrent])
 
-  return {
-    editorState: draft ?? sourceState,
-    handleEditorStateChange,
-    saveStatus,
-    saveError,
-    flush,
-  }
+  return { editorState: draft ?? sourceState, handleEditorStateChange, saveStatus, saveError, flush }
 }

@@ -1,11 +1,3 @@
-"""Palace / review / session domain ORM tables.
-
-Palace, Peg, Attachment, segments, mini-palaces, the unified review
-schedule/log tables, session progress, palace versions/groups, and the palace
-quiz questions all live here. Relationships use string references so
-cross-domain back-references resolve against the shared ``Base.metadata``.
-"""
-
 from __future__ import annotations
 
 from datetime import date, datetime
@@ -169,9 +161,7 @@ class Palace(Base):
         order_by="PalaceQuizOcrSource.page_number",
     )
 
-    primary_chapter_id: Mapped[int | None] = mapped_column(
-        Integer, ForeignKey("chapters.id"), nullable=True
-    )
+    primary_chapter_id: Mapped[int | None] = mapped_column(Integer, ForeignKey("chapters.id"), nullable=True)
     group_id: Mapped[int | None] = mapped_column(Integer, nullable=True)
     group_sort_order: Mapped[int] = mapped_column(Integer, default=0)
     title_mode: Mapped[str] = mapped_column(String(20), default="sync")
@@ -179,16 +169,12 @@ class Palace(Base):
     manual_title: Mapped[str] = mapped_column(String(200), default="")
     grouping_mode: Mapped[str] = mapped_column(String(20), default="auto")
     manual_group_chapter_id: Mapped[int | None] = mapped_column(Integer, nullable=True)
-    primary_chapter: Mapped[Chapter | None] = relationship(
-        "Chapter", foreign_keys=[primary_chapter_id]
-    )
+    primary_chapter: Mapped[Chapter | None] = relationship("Chapter", foreign_keys=[primary_chapter_id])
 
 
 class Peg(Base):
     __tablename__ = "pegs"
-    __table_args__ = (
-        Index("ix_pegs_palace_parent_sort", "palace_id", "parent_id", "sort_order"),
-    )
+    __table_args__ = (Index("ix_pegs_palace_parent_sort", "palace_id", "parent_id", "sort_order"),)
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
     palace_id: Mapped[int] = mapped_column(
@@ -220,9 +206,7 @@ class Peg(Base):
 
 class Attachment(Base):
     __tablename__ = "attachments"
-    __table_args__ = (
-        Index("ix_attachments_palace_id", "palace_id"),
-    )
+    __table_args__ = (Index("ix_attachments_palace_id", "palace_id"),)
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
     palace_id: Mapped[int] = mapped_column(
@@ -238,9 +222,7 @@ class Attachment(Base):
 
 class PalaceSegment(Base):
     __tablename__ = "palace_segments"
-    __table_args__ = (
-        Index("ix_palace_segments_palace_sort", "palace_id", "sort_order"),
-    )
+    __table_args__ = (Index("ix_palace_segments_palace_sort", "palace_id", "sort_order"),)
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
     palace_id: Mapped[int] = mapped_column(
@@ -269,9 +251,7 @@ class PalaceSegment(Base):
 
 class PalaceMiniPalace(Base):
     __tablename__ = "palace_mini_palaces"
-    __table_args__ = (
-        Index("ix_palace_mini_palaces_palace_sort", "palace_id", "sort_order"),
-    )
+    __table_args__ = (Index("ix_palace_mini_palaces_palace_sort", "palace_id", "sort_order"),)
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
     palace_id: Mapped[int] = mapped_column(
@@ -298,9 +278,7 @@ class PalaceMiniPalace(Base):
 
 class PalaceVersion(Base):
     __tablename__ = "palace_versions"
-    __table_args__ = (
-        Index("ix_palace_versions_palace_id_created_at", "palace_id", "created_at"),
-    )
+    __table_args__ = (Index("ix_palace_versions_palace_id_created_at", "palace_id", "created_at"),)
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
     palace_id: Mapped[int] = mapped_column(
@@ -453,12 +431,6 @@ class PalaceQuizQuestion(Base):
 
 
 class PalaceQuizQuestionNodeBinding(Base):
-    """Maps a quiz question to mind-map nodes.
-
-    ``palace_id`` is the **target** mind-map palace (the node lives there).
-    The question itself may be owned by a different palace (cross-palace edge).
-    """
-
     __tablename__ = "palace_quiz_question_node_bindings"
     __table_args__ = (
         UniqueConstraint(
@@ -504,9 +476,15 @@ class QuizAttemptEvent(Base):
     )
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
-    question_id: Mapped[int | None] = mapped_column(Integer, ForeignKey("palace_quiz_questions.id", ondelete="SET NULL"), nullable=True)
-    palace_id: Mapped[int | None] = mapped_column(Integer, ForeignKey("palaces.id", ondelete="SET NULL"), nullable=True)
-    chapter_id: Mapped[int | None] = mapped_column(Integer, ForeignKey("chapters.id", ondelete="SET NULL"), nullable=True)
+    question_id: Mapped[int | None] = mapped_column(
+        Integer, ForeignKey("palace_quiz_questions.id", ondelete="SET NULL"), nullable=True
+    )
+    palace_id: Mapped[int | None] = mapped_column(
+        Integer, ForeignKey("palaces.id", ondelete="SET NULL"), nullable=True
+    )
+    chapter_id: Mapped[int | None] = mapped_column(
+        Integer, ForeignKey("chapters.id", ondelete="SET NULL"), nullable=True
+    )
     scene: Mapped[str] = mapped_column(String(40), nullable=False, default="quiz")
     question_version: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
     answer_payload_json: Mapped[str] = mapped_column(Text, nullable=False, default="{}")

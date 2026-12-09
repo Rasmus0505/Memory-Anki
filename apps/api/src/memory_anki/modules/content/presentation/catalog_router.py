@@ -190,11 +190,6 @@ def _attach_search_hints(payload: dict, hints: dict[int, str]) -> dict:
 
 @router.get("/palaces/favorites", response_model=PalaceFavoriteIdsResponse)
 def api_list_favorites(s: Session = Depends(session_dep)):
-    """Active favorited palaces, for shelf cards and the freestyle rail stars.
-
-    Declared before ``/palaces/{palace_id}`` (core router) so the literal path
-    wins over the dynamic one.
-    """
     return {"ids": list_favorite_palace_ids(s)}
 
 
@@ -212,16 +207,20 @@ def api_list_grouped(
         palaces = list_catalog_palaces_by_subject(s, subject_id, search)
     explicit_map = _precomputed_palace_serialization_context(s, palaces)
     memory_map = batch_palace_due_rollups(s, palaces)
-    serialize = _cached_palace_serializer(
-        palace_card_json, palaces, explicit_map, memory_map
-    )
+    serialize = _cached_palace_serializer(palace_card_json, palaces, explicit_map, memory_map)
     chapter_grouped = build_chapter_grouped_palace_list(s, palaces, serialize)
     model_grouped = build_grouped_palace_list(s, palaces, serialize)
-    return _attach_search_hints(_attach_quiz_count_badges(s, {
-        "groups": model_grouped.get("groups", []),
-        "ungrouped": model_grouped.get("ungrouped", []),
-        "subjects": chapter_grouped.get("subjects", []),
-    }), hints)
+    return _attach_search_hints(
+        _attach_quiz_count_badges(
+            s,
+            {
+                "groups": model_grouped.get("groups", []),
+                "ungrouped": model_grouped.get("ungrouped", []),
+                "subjects": chapter_grouped.get("subjects", []),
+            },
+        ),
+        hints,
+    )
 
 
 @router.get("/palaces/grouped-summary")
@@ -229,16 +228,17 @@ def api_list_grouped_summary(search: str = "", subject_id: int | None = None, s:
     palaces = list_catalog_palaces_by_subject(s, subject_id, search)
     explicit_map = _precomputed_palace_serialization_context(s, palaces)
     memory_map = batch_palace_due_rollups(s, palaces)
-    serialize = _cached_palace_serializer(
-        palace_summary_json, palaces, explicit_map, memory_map
-    )
+    serialize = _cached_palace_serializer(palace_summary_json, palaces, explicit_map, memory_map)
     chapter_grouped = build_chapter_grouped_palace_list(s, palaces, serialize)
     model_grouped = build_grouped_palace_list(s, palaces, serialize)
-    return _attach_quiz_count_badges(s, {
-        "groups": model_grouped.get("groups", []),
-        "ungrouped": model_grouped.get("ungrouped", []),
-        "subjects": chapter_grouped.get("subjects", []),
-    })
+    return _attach_quiz_count_badges(
+        s,
+        {
+            "groups": model_grouped.get("groups", []),
+            "ungrouped": model_grouped.get("ungrouped", []),
+            "subjects": chapter_grouped.get("subjects", []),
+        },
+    )
 
 
 @router.get("/palaces/subjects")
@@ -269,9 +269,7 @@ def api_create_palace_template(data: dict, s: Session = Depends(session_dep)):
 
 @router.delete("/palace-templates/{template_id}")
 def api_delete_palace_template(template_id: int, s: Session = Depends(session_dep)):
-    return {
-        "ok": delete_template(s, template_id, uow=SqlAlchemyUnitOfWork(s))
-    }
+    return {"ok": delete_template(s, template_id, uow=SqlAlchemyUnitOfWork(s))}
 
 
 @router.post("/palace-templates/{template_id}/instantiate")

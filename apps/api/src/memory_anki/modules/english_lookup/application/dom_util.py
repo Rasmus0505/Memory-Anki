@@ -37,9 +37,7 @@ def text_content(node: HtmlElement | None, expression: str | None = None) -> str
 
 def class_contains(class_name: str) -> str:
     """XPath predicate: element has class token."""
-    return (
-        f"contains(concat(' ', normalize-space(@class), ' '), ' {class_name} ')"
-    )
+    return f"contains(concat(' ', normalize-space(@class), ' '), ' {class_name} ')"
 
 
 def remove_matches(node: HtmlElement, expression: str) -> None:

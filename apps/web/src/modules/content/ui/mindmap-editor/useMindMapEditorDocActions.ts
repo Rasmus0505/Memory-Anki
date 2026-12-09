@@ -34,10 +34,7 @@ import {
 } from './documentGraphProjection'
 import { isBlankMindMapText } from '@/shared/lib/mindmapRichText'
 import { setLastUsedMarkColor } from '@/shared/preferences/markColorLabels'
-import {
-  selectedInteraction,
-  type MindMapInteractionState,
-} from './mindMapEditorSurfaceKeyboard'
+import { selectedInteraction, type MindMapInteractionState } from './mindMapEditorSurfaceKeyboard'
 
 type EditorDoc = MindMapEditorState['editor_doc']
 
@@ -50,17 +47,8 @@ export function useMindMapEditorDocActions(deps: {
   replaceInteraction: (next: MindMapInteractionState) => void
   onNodeActive?: (nodes: ReturnType<typeof buildSelectionFromDoc>) => void
   undoEditorDoc: () => void
-  /**
-   * Asked before cards disappear, with every uid that goes away. Hosts that own
-   * quiz bindings use it to let the user re-home or drop the affected questions.
-   * Resolve false to abort the delete. Absent host = delete straight through.
-   */
   confirmDeleteNodes?: (removedNodeUids: readonly string[]) => Promise<boolean>
   branchScope?: MindMapBranchScope | null
-  /**
-   * True for the span of one menu action that escapes the scoped branch. The
-   * surface asks the host to widen the view first, so the change stays visible.
-   */
   isScopeEscaping?: () => boolean
   /** Host can widen the view, so structure rows stay enabled outside the scope. */
   canEscapeScope?: boolean
@@ -116,11 +104,6 @@ export function useMindMapEditorDocActions(deps: {
     [bypassesScope, branchScope, commitEditorDoc, getCurrentEditorDoc, onNodeActive, replaceInteraction],
   )
 
-  /**
-   * New card between the selected node and its existing children: the selected
-   * node keeps only the new card, and everything that was 子级 steps down to 孙级.
-   * Same editing hand-off as 添加子知识点 so the card can be named right away.
-   */
   const handleInsertChildLayer = useCallback(
     (nodeId: string) => {
       if (!bypassesScope() && !canAddMindMapBranchChild(branchScope, nodeId)) return
@@ -179,9 +162,6 @@ export function useMindMapEditorDocActions(deps: {
       if (!commitEditorDoc(nextEditorDoc)) return
       replaceInteraction({ mode: 'idle' })
       onNodeActive?.([])
-      // Object layer: one pop per card that actually goes away, then the result
-      // layer (toast chime). Both are after the confirm resolves, so cancelling
-      // the dialog stays silent.
       playEditLayeredPops({ role: 'remove', count: removedCount })
       toast.success(
         removedCount > 1 ? `已删除整条分支（${removedCount} 张卡片）` : '已删除卡片',
@@ -229,10 +209,7 @@ export function useMindMapEditorDocActions(deps: {
       if (!canEdit) return
       const unique = [...new Set(nodeIds.filter(Boolean))]
       if (unique.length === 0) return
-      const { document: nextEditorDoc, count } = highlightEditorDocNodes(
-        getCurrentEditorDoc(),
-        unique,
-      )
+      const { document: nextEditorDoc, count } = highlightEditorDocNodes(getCurrentEditorDoc(), unique)
       if (count === 0) {
         toast.warning('所选卡片没有可标记的文字')
         return
@@ -251,11 +228,7 @@ export function useMindMapEditorDocActions(deps: {
       if (!canEdit) return
       const unique = [...new Set(nodeIds.filter(Boolean))]
       if (unique.length === 0) return
-      const { document: nextEditorDoc, count } = setEditorDocMarkColors(
-        getCurrentEditorDoc(),
-        unique,
-        color,
-      )
+      const { document: nextEditorDoc, count } = setEditorDocMarkColors(getCurrentEditorDoc(), unique, color)
       if (count === 0) {
         toast.info(color ? '所选卡片已是该颜色' : '所选卡片没有标记颜色')
         return
@@ -281,11 +254,7 @@ export function useMindMapEditorDocActions(deps: {
       if (!canEdit) return
       const unique = [...new Set(nodeIds.filter(Boolean))]
       if (unique.length === 0) return
-      const { document: nextEditorDoc, count } = setEditorDocQuestionCards(
-        getCurrentEditorDoc(),
-        unique,
-        enabled,
-      )
+      const { document: nextEditorDoc, count } = setEditorDocQuestionCards(getCurrentEditorDoc(), unique, enabled)
       if (count === 0) {
         toast.info(enabled ? '所选卡片已是题目卡' : '所选卡片不是题目卡')
         return
@@ -363,8 +332,7 @@ export function useMindMapEditorDocActions(deps: {
         // Honouring it is the whole point: silently restoring the original text is
         // what made a cut look like it never happened.
         if (
-          currentInteraction.mode === 'editing' &&
-          currentInteraction.nodeId === nodeId &&
+          currentInteraction.mode === 'editing' && currentInteraction.nodeId === nodeId &&
           currentInteraction.createdFromDoc
         ) {
           // Abandoning a card that was created in this session is a cancel, not a 删除.
@@ -390,8 +358,7 @@ export function useMindMapEditorDocActions(deps: {
       }
       const nextEditorDoc = editEditorDocNode(getCurrentEditorDoc(), nodeId, trimmed)
       if (
-        currentInteraction.mode === 'editing' &&
-        currentInteraction.nodeId === nodeId &&
+        currentInteraction.mode === 'editing' && currentInteraction.nodeId === nodeId &&
         currentInteraction.createdFromDoc
       ) {
         commitEditorDocFrom(currentInteraction.createdFromDoc, nextEditorDoc)
@@ -414,12 +381,7 @@ export function useMindMapEditorDocActions(deps: {
   const handleRelocateNodes = useCallback(
     (sourceIds: string[], targetId: string, mode: 'before' | 'inside' | 'after') => {
       if (!bypassesScope() && !canRelocateMindMapBranchNodes(branchScope, sourceIds, targetId, mode)) return
-      const nextEditorDoc = relocateEditorDocNodes(
-        getCurrentEditorDoc(),
-        sourceIds,
-        targetId,
-        mode,
-      )
+      const nextEditorDoc = relocateEditorDocNodes(getCurrentEditorDoc(), sourceIds, targetId, mode)
       if (!commitEditorDoc(nextEditorDoc)) return
       const primaryId = sourceIds[0] ?? targetId
       replaceInteraction(selectedInteraction(primaryId, sourceIds))
@@ -429,13 +391,7 @@ export function useMindMapEditorDocActions(deps: {
   )
 
   const handleExtractSelection = useCallback(
-    (payload: {
-      sourceId: string
-      liveText: string
-      start: number
-      end: number
-      placement: MindMapExtractPlacement
-    }) => {
+    (payload: { sourceId: string; liveText: string; start: number; end: number; placement: MindMapExtractPlacement }) => {
       if (!canEdit) return
       const result = extractEditorDocSelectionWithResult(
         getCurrentEditorDoc(),
@@ -493,15 +449,9 @@ export function useMindMapEditorDocActions(deps: {
     [branchScope, canEscapeScope, getCurrentEditorDoc],
   )
 
-  const canMoveNodeUp = useCallback(
-    (nodeId: string) => canReorderNode(nodeId, 'up'),
-    [canReorderNode],
-  )
+  const canMoveNodeUp = useCallback((nodeId: string) => canReorderNode(nodeId, 'up'), [canReorderNode])
 
-  const canMoveNodeDown = useCallback(
-    (nodeId: string) => canReorderNode(nodeId, 'down'),
-    [canReorderNode],
-  )
+  const canMoveNodeDown = useCallback((nodeId: string) => canReorderNode(nodeId, 'down'), [canReorderNode])
 
   return {
     handleAddChild,

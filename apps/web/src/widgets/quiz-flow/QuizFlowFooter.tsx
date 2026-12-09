@@ -2,10 +2,6 @@ import type { ReactNode } from 'react'
 import { ArrowLeft, ArrowRight, ListChecks, Undo2 } from 'lucide-react'
 import { cn } from '@/shared/lib/utils'
 
-/**
- * 电脑端做题页底栏：真题和补漏共用同一条（撤销 · 上一题 · 下一题），只有左边的进度说明、
- * 额外按钮（真题的「接着做」）和最后一题的去向（补漏的「做完了，看下一步」）不同。
- */
 export function QuizFlowFooter({
   status,
   extra,

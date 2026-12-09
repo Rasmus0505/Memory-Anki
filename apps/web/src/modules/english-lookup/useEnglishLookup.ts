@@ -6,11 +6,7 @@ import {
   type MouseEvent as ReactMouseEvent,
   type PointerEvent as ReactPointerEvent,
 } from 'react'
-import {
-  lookupBingApi,
-  lookupCollinsApi,
-  lookupOxfordApi,
-} from './api'
+import { lookupBingApi, lookupCollinsApi, lookupOxfordApi } from './api'
 import { getLookupAudioManager } from './audioManager'
 import {
   countLookupWords,
@@ -43,11 +39,7 @@ import type {
   LookupDictId,
   LookupHistoryItem,
 } from './types'
-import {
-  LOOKUP_PANEL_MIN_HEIGHT,
-  LOOKUP_PANEL_MIN_WIDTH,
-  LOOKUP_PANEL_WIDTH,
-} from './types'
+import { LOOKUP_PANEL_MIN_HEIGHT, LOOKUP_PANEL_MIN_WIDTH, LOOKUP_PANEL_WIDTH } from './types'
 
 export type LookupResizeDirection = 'n' | 'e' | 's' | 'w' | 'nw' | 'ne' | 'se' | 'sw'
 
@@ -85,13 +77,7 @@ export function useEnglishLookup({ isActive }: UseEnglishLookupOptions) {
   const resultCacheRef = useRef<Map<string, EnglishLookupSearchResponse>>(new Map())
   const queryIdRef = useRef(0)
   const cardPreferencesRef = useRef(readLookupCardPreferences())
-  const dragRef = useRef<{
-    pointerId: number
-    startX: number
-    startY: number
-    originLeft: number
-    originTop: number
-  } | null>(null)
+  const dragRef = useRef<{ pointerId: number; startX: number; startY: number; originLeft: number; originTop: number } | null>(null)
   const resizeRef = useRef<{
     pointerId: number
     direction: LookupResizeDirection
@@ -170,13 +156,7 @@ export function useEnglishLookup({ isActive }: UseEnglishLookupOptions) {
           Math.max(remembered.height, LOOKUP_PANEL_MIN_HEIGHT),
           Math.max(LOOKUP_PANEL_MIN_HEIGHT, window.innerHeight - 16),
         )
-        return {
-          ...current,
-          left: clampPanelLeft(current.left, fittedWidth),
-          top,
-          width: fittedWidth,
-          maxHeight,
-        }
+        return {...current, left: clampPanelLeft(current.left, fittedWidth), top, width: fittedWidth, maxHeight }
       })
     }
 
@@ -223,10 +203,7 @@ export function useEnglishLookup({ isActive }: UseEnglishLookupOptions) {
 
       const current = panelSnapshotRef.current
       if (
-        options?.toggleSame &&
-        !current.pinned &&
-        current.open &&
-        current.query === query
+        options?.toggleSame && !current.pinned && current.open && current.query === query
       ) {
         closePanel()
         return
@@ -243,13 +220,7 @@ export function useEnglishLookup({ isActive }: UseEnglishLookupOptions) {
         height: position.maxHeight,
       })
       const resolvedPosition =
-        pinned && current.open
-          ? {
-              left: current.left,
-              top: current.top,
-              maxHeight: current.maxHeight,
-            }
-          : position
+        pinned && current.open ? { left: current.left, top: current.top, maxHeight: current.maxHeight } : position
 
       const cached = resultCacheRef.current.get(query) ?? null
       const dictionaryLookupAllowed = countLookupWords(query) <= 5
@@ -276,10 +247,7 @@ export function useEnglishLookup({ isActive }: UseEnglishLookupOptions) {
         ...cardPreferencesRef.current,
         autoPlayedQueryId: queryId,
       })
-      void getLookupAudioManager().play(
-        preferredAudioUrl((cached ?? pendingResult).audio),
-        query,
-      )
+      void getLookupAudioManager().play(preferredAudioUrl((cached ?? pendingResult).audio), query)
 
       if (cached) {
         pushHistory({ queryId, query, result: cached, error: null })
@@ -318,50 +286,29 @@ export function useEnglishLookup({ isActive }: UseEnglishLookupOptions) {
       void collinsPromise.then((result) => applyPartial('collins', result))
 
       try {
-        const [oxford, bing, collins] = await Promise.all([
-          oxfordPromise,
-          bingPromise,
-          collinsPromise,
-        ])
+        const [oxford, bing, collins] = await Promise.all([oxfordPromise, bingPromise, collinsPromise])
         const result: EnglishLookupSearchResponse = {
           ...pendingResult,
           oxford,
           bing,
           collins,
           audio: lookupVoicePair(query),
-          sourceUrls: {
-            oxford: oxford.sourceUrl,
-            bing: bing.sourceUrl,
-            collins: collins.sourceUrl,
-          },
+          sourceUrls: { oxford: oxford.sourceUrl, bing: bing.sourceUrl, collins: collins.sourceUrl },
         }
         resultCacheRef.current.set(query, result)
         if (queryIdRef.current !== queryId) return
         pushHistory({ queryId, query, result, error: null })
         setPanel((prev) => {
           if (prev.queryId !== queryId) return prev
-          return {
-            ...prev,
-            loading: false,
-            result,
-            error: null,
-            ...cardPreferencesRef.current,
-          }
+          return {...prev, loading: false, result, error: null,...cardPreferencesRef.current }
         })
       } catch (error) {
         if (queryIdRef.current !== queryId) return
-        const message =
-          error instanceof Error ? error.message : '查词失败，请重试。'
+        const message = error instanceof Error ? error.message : '查词失败，请重试。'
         pushHistory({ queryId, query, result: null, error: message })
         setPanel((prev) => {
           if (prev.queryId !== queryId) return prev
-          return {
-            ...prev,
-            loading: false,
-            result: null,
-            error: message,
-            ...cardPreferencesRef.current,
-          }
+          return {...prev, loading: false, result: null, error: message,...cardPreferencesRef.current }
         })
       }
     },
@@ -424,25 +371,15 @@ export function useEnglishLookup({ isActive }: UseEnglishLookupOptions) {
     if (!current.open) return
     const query = normalizeLookupQuery(current.searchInput)
     if (!isValidLookupQuery(query)) return
-    void runSearch(query, {
-      left: current.left,
-      top: current.top,
-      maxHeight: current.maxHeight,
-    })
+    void runSearch(query, { left: current.left, top: current.top, maxHeight: current.maxHeight })
   }, [runSearch])
 
   const setSearchInput = useCallback((value: string) => {
-    setPanel((current) =>
-      current.open ? { ...current, searchInput: value } : current,
-    )
+    setPanel((current) => current.open ? { ...current, searchInput: value } : current)
   }, [])
 
   const togglePin = useCallback(() => {
-    setPanel((current) =>
-      current.open
-        ? { ...current, pinned: !current.pinned, dragging: false }
-        : current,
-    )
+    setPanel((current) => current.open ? { ...current, pinned: !current.pinned, dragging: false } : current)
   }, [])
 
   const replayAudio = useCallback(() => {
@@ -502,8 +439,7 @@ export function useEnglishLookup({ isActive }: UseEnglishLookupOptions) {
       if (!current.open) return current
       const key = heightKey(which)
       const now = current[key]
-      const nextHeight: DictCardHeight =
-        now === 'COLLAPSE' ? 'HALF' : now === 'HALF' ? 'FULL' : 'COLLAPSE'
+      const nextHeight: DictCardHeight = now === 'COLLAPSE' ? 'HALF' : now === 'HALF' ? 'FULL' : 'COLLAPSE'
       const updated = { ...current, [key]: nextHeight }
       cardPreferencesRef.current = cardHeightsFrom(updated)
       writeLookupCardPreferences(cardPreferencesRef.current)
@@ -520,18 +456,12 @@ export function useEnglishLookup({ isActive }: UseEnglishLookupOptions) {
       const width = panelSnapshotRef.current.width
       const left = clampPanelLeft(drag.originLeft + (event.clientX - drag.startX), width)
       const top = clampPanelTop(drag.originTop + (event.clientY - drag.startY))
-      setPanel((current) =>
-        current.open
-          ? { ...current, left, top }
-          : current,
-      )
+      setPanel((current) => current.open ? { ...current, left, top } : current)
     }
     const onUp = () => {
       dragRef.current = null
       document.body.style.userSelect = ''
-      setPanel((current) =>
-        current.open ? { ...current, dragging: false } : current,
-      )
+      setPanel((current) => current.open ? { ...current, dragging: false } : current)
     }
     window.addEventListener('pointermove', onMove)
     window.addEventListener('pointerup', onUp)
@@ -577,9 +507,7 @@ export function useEnglishLookup({ isActive }: UseEnglishLookupOptions) {
       top = Math.min(clampPanelTop(top), window.innerHeight - height - 8)
       resizedSizeRef.current = { width, height }
 
-      setPanel((current) =>
-        current.open ? { ...current, left, top, width, maxHeight: height } : current,
-      )
+      setPanel((current) => current.open ? { ...current, left, top, width, maxHeight: height } : current)
     }
     const onUp = (event: PointerEvent) => {
       if (resizeRef.current?.pointerId !== event.pointerId) return
@@ -646,8 +574,7 @@ export function useEnglishLookup({ isActive }: UseEnglishLookupOptions) {
   )
 
   const canHistoryBack = historyMeta.index > 0
-  const canHistoryForward =
-    historyMeta.index >= 0 && historyMeta.index < historyMeta.length - 1
+  const canHistoryForward = historyMeta.index >= 0 && historyMeta.index < historyMeta.length - 1
 
   return {
     panel,
@@ -695,11 +622,7 @@ function heightKey(which: LookupDictId): `${LookupDictId}Height` {
 }
 
 function cardHeightsFrom(panel: EnglishLookupPanelState) {
-  return {
-    oxfordHeight: panel.oxfordHeight,
-    bingHeight: panel.bingHeight,
-    collinsHeight: panel.collinsHeight,
-  }
+  return { oxfordHeight: panel.oxfordHeight, bingHeight: panel.bingHeight, collinsHeight: panel.collinsHeight }
 }
 
 function pendingHtmlDictResult(): HtmlDictResult {

@@ -1,25 +1,7 @@
-"""Classify SQLite lock contention so HTTP layers can answer retryably.
-
-Why this module exists
-----------------------
-SQLite in WAL mode allows many concurrent readers but exactly ONE writer. When a
-second writer arrives it waits ``busy_timeout`` and then raises
-``sqlite3.OperationalError: database is locked``.
-
-That condition is **transient and safe to retry**, but it used to surface through
-the catch-all handler as an opaque 500 that the client could not distinguish from
-a real bug. It is now answered as a retryable 503 + ``Retry-After``.
-
-This module keeps the SQL-level knowledge out of the HTTP layer: the app package
-asks "is this a lock error?", it does not parse SQLite messages itself.
-"""
 from __future__ import annotations
 
 from collections.abc import Iterator
 
-# SQLite's messages for a writer that could not obtain the write lock. Kept
-# lowercase for a case-insensitive match; ``database is locked`` is the one seen
-# in production, the others name the same condition on a table/schema lock.
 _LOCK_MESSAGES = (
     "database is locked",
     "database table is locked",
@@ -32,12 +14,6 @@ _MAX_CAUSE_DEPTH = 10
 
 
 def _iter_causes(exc: BaseException) -> Iterator[BaseException]:
-    """Yield ``exc`` and its ``__cause__`` / ``__context__`` chain.
-
-    SQLAlchemy wraps the DBAPI error, so the message we need is usually one hop
-    down. ``from`` chains (``__cause__``) and implicit contexts (``__context__``)
-    are both followed; seen ids prevent a cycle from looping forever.
-    """
     seen: set[int] = set()
     current: BaseException | None = exc
     depth = 0
@@ -51,13 +27,6 @@ def _iter_causes(exc: BaseException) -> Iterator[BaseException]:
 
 
 def is_sqlite_lock_error(exc: BaseException) -> bool:
-    """True when ``exc`` is SQLite refusing a write because another writer holds it.
-
-    Deliberately matches on the message rather than the exception class:
-    ``sqlite3.OperationalError`` covers every SQLite operational failure (missing
-    table, bad SQL, disk I/O), and treating all of those as retryable would tell
-    the client to retry a request that can never succeed.
-    """
     for candidate in _iter_causes(exc):
         message = str(candidate).lower()
         if any(marker in message for marker in _LOCK_MESSAGES):

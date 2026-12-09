@@ -2,10 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import type { MindMapEditorState } from '@/shared/api/contracts'
 import { archiveMindMapEditorConflict, type MindMapEditorConflict } from '@/shared/persistence/mindmapEditorDraftStore'
 
-export type MindMapConflictResolution = {
-  ownerId: number
-  operationId: number
-} & ({ choice: 'local' | 'remote' } | { choice: 'manual'; snapshot: MindMapEditorState })
+export type MindMapConflictResolution = { ownerId: number; operationId: number } & ({ choice: 'local' | 'remote' } | { choice: 'manual'; snapshot: MindMapEditorState })
 
 export function useMindMapDocumentConflict(
   ownerId: number | null,
@@ -37,8 +34,7 @@ export function useMindMapDocumentConflict(
     resolving.current = true
     try {
       await archiveMindMapEditorConflict(draftKeyFor(conflict.ownerId), conflict)
-      if (!mounted.current || generation !== ownerGeneration.current
-        || currentOwner.current !== conflict.ownerId || conflictRef.current !== conflict) return false
+      if (!mounted.current || generation !== ownerGeneration.current || currentOwner.current !== conflict.ownerId || conflictRef.current !== conflict) return false
       const snapshot = resolution.choice === 'manual' ? resolution.snapshot
         : resolution.choice === 'local' ? conflict.localSnapshot : conflict.remoteSnapshot
       conflictRef.current = null
@@ -50,6 +46,5 @@ export function useMindMapDocumentConflict(
     }
   }, [apply, draftKeyFor])
   const visibleConflict = pendingConflict?.ownerId === ownerId ? pendingConflict : null
-  return { pendingConflict: visibleConflict,
-    conflictRef, publishConflict, resolveConflict }
+  return { pendingConflict: visibleConflict, conflictRef, publishConflict, resolveConflict }
 }

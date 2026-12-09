@@ -1,7 +1,4 @@
-import {
-  ReactFlowProvider,
-  type Viewport,
-} from '@xyflow/react'
+import { ReactFlowProvider, type Viewport } from '@xyflow/react'
 import '@xyflow/react/dist/style.css'
 import {
   Component,
@@ -63,10 +60,6 @@ export interface MindMapCanvasProps {
   onEditingDraftChange?: (nodeId: string, text: string) => void
   onKeyDownCapture?: (event: KeyboardEvent<HTMLDivElement>) => void
   onAddChild: (parentId: string) => void
-  /**
-   * Insert a card between `nodeId` and its current children, pushing what were
-   * 子级 down to 孙级. Hosts that cannot offer it leave it out (no menu row).
-   */
   onInsertChildLayer?: (nodeId: string) => void
   onAddSibling: (nodeId: string) => void
   onDelete: (nodeId: string) => void
@@ -77,10 +70,6 @@ export interface MindMapCanvasProps {
   onDeleteNodesOnly?: (nodeIds: string[]) => void
   /** Mark full card text with yellow emphasis (`data-emphasis="highlight"`). */
   onHighlightNodes?: (nodeIds: string[]) => void
-  /**
-   * Set or clear editor-only card mark color (`null` clears).
-   * Color is a CSS color string stored on node.data.markColor.
-   */
   onMarkColorNodes?: (nodeIds: string[], color: string | null) => void
   /** Toggle question-card flag for review auto-reveal. */
   onToggleQuestionCards?: (nodeIds: string[], enabled: boolean) => void
@@ -120,9 +109,6 @@ export interface MindMapCanvasProps {
   toolbarContent?: ReactNode
   /** Product host chrome after canvas tools (e.g. ladder progress). */
   toolbarCenterContent?: ReactNode
-  /** Host content between the canvas toolbar and the canvas itself. Freestyle
-   * draws its unit title row here: the toolbar owns the sheet's top edge.
-   */
   belowToolbarSlot?: ReactNode
   /** Optional map ↔ article handout quick-switch mode surfaced in the toolbar. */
   viewMode?: 'map' | 'article'
@@ -140,52 +126,25 @@ export interface MindMapCanvasProps {
   practiceModeActive?: boolean
   /** Expand all branches without locking editing. */
   forceExpanded?: boolean
-  /**
-   * Edit-mode fold seed derived from flip progress. Used when entering edit so
-   * unflipped branches stay folded. It is not re-applied while edit stays open.
-   */
   revealCollapsedNodeIds?: ReadonlySet<string> | null
-  /**
-   * Host re-entry identity (e.g. the page activation stamp). When it changes the
-   * canvas forgets manual folds and re-seeds the default expansion, so a resident
-   * editor page reopened later does not inherit last visit's expanded depth.
-   */
   collapseResetKey?: string | number | null
   /** Scene switches fit the current graph instead of re-centering the previous card. */
   sceneTransitionFit?: boolean
   /** Host fallback card when the previous center node is missing after a scene switch. */
   sceneTransitionFallbackNodeId?: string | null
-  /**
-   * One-shot first camera: center this card on the first measured canvas instead
-   * of fitting the whole graph. A host that already knows its target (e.g. the
-   * bound card in 查看宫殿) uses it to skip the whole-tree fit and the camera
-   * flight that follows it.
-   */
   initialFocusNodeId?: string | null
   /** Host English interaction mode: clickable words + long-press selection (no flip). */
   englishInteractionActive?: boolean
   onEnglishWordClick?: (word: string, event: import('react').MouseEvent<HTMLElement>) => void
   /** Host text-selection mode: native copy; no card click, select, or double-tap zoom. */
   textSelectionModeActive?: boolean
-  /**
-   * Study-surface keyboard pan: hold W/A/S/D to move the camera. Only the surface
-   * that owns those keys may enable it, so editors keep their own key contract.
-   */
   keyboardViewPan?: boolean
   mobileViewPolicy?: MindMapMobileViewPolicy
   nodeClickViewportPolicy?: MindMapNodeClickViewportPolicy
   contentChangeViewportPolicy?: MindMapContentChangeViewportPolicy
-  /**
-   * Host-owned manual zoom preference. The canvas keeps each mounted map's
-   * local pan while applying this value when it changes.
-   */
   preferredZoom?: number
   /** Reports only user-originated zoom changes, never fit/center camera work. */
   onUserZoomChange?: (zoom: number) => void
-  /**
-   * Product scene identity (edit / review / practice / rating / learn…).
-   * When it changes, the canvas re-centers the previous viewport-center card.
-   */
   sceneTransitionKey?: string | null
   viewCommand?: MindMapCanvasViewCommand | null
   recoveryKey?: string | number | null
@@ -198,11 +157,7 @@ interface MindMapCanvasRecoveryPanelProps {
   onRefresh: () => void
 }
 
-function MindMapCanvasRecoveryPanel({
-  title,
-  description,
-  onRefresh,
-}: MindMapCanvasRecoveryPanelProps) {
+function MindMapCanvasRecoveryPanel({ title, description, onRefresh }: MindMapCanvasRecoveryPanelProps) {
   return (
     <div className="absolute inset-0 z-20 flex items-center justify-center bg-paper/92 p-4 backdrop-blur-sm">
       <div className="max-w-sm mindmap-pop-in rounded-2xl border border-primary/25 bg-paper-card px-4 py-3 text-sm shadow-lift">
@@ -246,9 +201,7 @@ class MindMapCanvasErrorBoundary extends Component<
       stage: 'mindmap_canvas_error_boundary',
       error,
       responseSummary: info.componentStack ?? '',
-      meta: {
-        componentStack: info.componentStack ?? '',
-      },
+      meta: { componentStack: info.componentStack ?? '' },
     })
   }
 
@@ -321,22 +274,13 @@ function MindMapCanvasInner({
   })
   const expectedNodeCount = props.graphData.nodes.length
   const [canvasReadyTimedOut, setCanvasReadyTimedOut] = useState(false)
-  const blankCanvasDetected =
-    state.isCanvasReady && expectedNodeCount > 0 && state.displayNodes.length === 0
+  const blankCanvasDetected = state.isCanvasReady && expectedNodeCount > 0 && state.displayNodes.length === 0
   const canvasIssue = useMemo(() => {
     if (canvasReadyTimedOut) {
-      return {
-        reason: 'size',
-        title: '脑图容器尺寸异常',
-        description: '脑图数据还在，但容器尺寸暂时不可用。刷新脑图会重建宿主并重新测量画布。',
-      }
+      return { reason: 'size', title: '脑图容器尺寸异常', description: '脑图数据还在，但容器尺寸暂时不可用。刷新脑图会重建宿主并重新测量画布。' }
     }
     if (blankCanvasDetected) {
-      return {
-        reason: 'empty',
-        title: '脑图渲染为空',
-        description: '脑图数据还在，但 ReactFlow 当前没有渲染出节点。刷新脑图会重建宿主并保留当前翻卡进度。',
-      }
+      return { reason: 'empty', title: '脑图渲染为空', description: '脑图数据还在，但 ReactFlow 当前没有渲染出节点。刷新脑图会重建宿主并保留当前翻卡进度。' }
     }
     return null
   }, [blankCanvasDetected, canvasReadyTimedOut])
@@ -375,21 +319,16 @@ function MindMapCanvasInner({
   ])
 
   const dispatchFullscreenFeedback = (label: string, nextActive: boolean) => {
-    dispatchGlobalFeedback('mode_switch', {
-      origin: 'toolbar',
-      label: nextActive ? 'EXIT' : label,
-    })
+    dispatchGlobalFeedback('mode_switch', { origin: 'toolbar', label: nextActive ? 'EXIT' : label })
   }
 
   const handleToggleSystemFullscreen = () => {
-    dispatchFullscreenFeedback('SYSTEM_FOCUS', presentationMode === 'native')
-    ;(onToggleSystemFullscreen ?? onToggleFocusMode)?.()
+    dispatchFullscreenFeedback('SYSTEM_FOCUS', presentationMode === 'native');(onToggleSystemFullscreen ?? onToggleFocusMode)?.()
   }
 
   const handleToggleWebpageFullscreen = () => {
     const webpageActive = presentationMode === 'viewport' || (!showSystemFullscreenControl && focusMode)
-    dispatchFullscreenFeedback('VIEWPORT_FOCUS', webpageActive)
-    ;(onToggleWebpageFullscreen ?? onToggleFocusMode)?.()
+    dispatchFullscreenFeedback('VIEWPORT_FOCUS', webpageActive);(onToggleWebpageFullscreen ?? onToggleFocusMode)?.()
   }
 
   return (
@@ -423,9 +362,7 @@ function MindMapCanvasInner({
           onRefreshHost={onHostRefresh}
           onFitWholeTree={() => state.runFitView(240)}
           onFitSelectionBranch={state.fitSelectionBranch}
-          onExpandSelectionSubtree={
-            props.practiceModeActive ? undefined : state.expandSelectionSubtree
-          }
+          onExpandSelectionSubtree={ props.practiceModeActive ? undefined : state.expandSelectionSubtree }
           onExpandAllBranches={props.practiceModeActive ? undefined : state.expandAllBranches}
           onCollapseDeepBranches={props.practiceModeActive ? undefined : state.collapseDeepBranches}
           onToggleSystemFullscreen={handleToggleSystemFullscreen}
@@ -551,10 +488,7 @@ export function MindMapCanvas(props: MindMapCanvasProps) {
       // is not blank after edit↔review document switches, while retaining the
       // host's shared zoom preference.
       const preferredZoom = normalizeMindMapManualZoom(props.preferredZoom)
-      setControlledViewport({
-        ...DEFAULT_MINDMAP_VIEWPORT,
-        zoom: preferredZoom ?? DEFAULT_MINDMAP_VIEWPORT.zoom,
-      })
+      setControlledViewport({...DEFAULT_MINDMAP_VIEWPORT, zoom: preferredZoom ?? DEFAULT_MINDMAP_VIEWPORT.zoom })
     }
     if (options?.manual) {
       setManualRefreshEpoch((version) => version + 1)
@@ -562,10 +496,7 @@ export function MindMapCanvas(props: MindMapCanvasProps) {
     setHostEpoch((version) => version + 1)
   }, [props.preferredZoom])
   const refreshHost = useCallback(() => {
-    dispatchGlobalFeedback('toolbar_action', {
-      origin: 'toolbar',
-      label: 'HOST_REFRESH',
-    })
+    dispatchGlobalFeedback('toolbar_action', { origin: 'toolbar', label: 'HOST_REFRESH' })
     // Manual refresh may retry after a previous auto-recover of the same signature.
     autoRecoveredSignaturesRef.current.clear()
     remountHost({ resetViewport: true, manual: true })

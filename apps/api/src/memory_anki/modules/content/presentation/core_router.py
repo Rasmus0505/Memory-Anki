@@ -1,4 +1,3 @@
-
 from fastapi import APIRouter, Depends, Request
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel
@@ -64,6 +63,7 @@ def api_create(
     existing_response = mutation.existing()
     if existing_response is not None:
         return existing_response
+
     def prepare_atomic_side_effects(palace) -> None:
         mutation.save(palace_json(palace, s))
 
@@ -177,4 +177,3 @@ def api_set_favorite(
         uow=SqlAlchemyUnitOfWork(s),
     )
     return {"ok": True, "is_favorite": palace.is_favorite}
-

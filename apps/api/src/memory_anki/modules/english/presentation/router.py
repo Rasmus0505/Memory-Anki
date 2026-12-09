@@ -94,9 +94,7 @@ async def api_import_english_course(
         _validate_uploaded_video(video_file)
         english_bytes = await _read_subtitle_upload(english_subtitle, "英文字幕")
         chinese_bytes = (
-            await _read_subtitle_upload(chinese_subtitle, "中文字幕")
-            if chinese_subtitle is not None
-            else None
+            await _read_subtitle_upload(chinese_subtitle, "中文字幕") if chinese_subtitle is not None else None
         )
 
         english_text = decode_subtitle_bytes(english_bytes)
@@ -136,9 +134,7 @@ async def api_import_english_course(
                         break
                     file_size += len(chunk)
                     if file_size > MAX_UPLOAD_BYTES:
-                        raise EnglishCourseError(
-                            f"视频文件超过 {MAX_UPLOAD_BYTES // (1024 * 1024 * 1024)} GB 上限。"
-                        )
+                        raise EnglishCourseError(f"视频文件超过 {MAX_UPLOAD_BYTES // (1024 * 1024 * 1024)} GB 上限。")
                     target.write(chunk)
             if file_size <= 0:
                 raise EnglishCourseError("视频文件是空文件。")

@@ -1,8 +1,3 @@
-"""对一个复习单元评分：输入"当前排期 + 评分 + 此刻"，输出"新排期 + 这次的效果"。
-
-纯函数，不碰数据库、不读时钟。预览四个按钮就是对同一排期各算一次。
-"""
-
 from __future__ import annotations
 
 from dataclasses import dataclass, field, replace
@@ -59,9 +54,7 @@ def _effective_card(schedule: UnitSchedule) -> FsrsCard:
     )
 
 
-def _effective_early_step(
-    schedule: UnitSchedule, *, previous_interval: int, card: FsrsCard, today: date
-) -> int:
+def _effective_early_step(schedule: UnitSchedule, *, previous_interval: int, card: FsrsCard, today: date) -> int:
     if schedule.early_step is not None:
         return int(schedule.early_step)
     if not schedule.has_passed:
@@ -91,9 +84,7 @@ def rate(
     card = _effective_card(schedule)
     reviewed_on = calendar.study_day_of(card.last_review) if card.last_review else None
     previous_interval = max(0, (booked_due - reviewed_on).days) if reviewed_on else 0
-    step = _effective_early_step(
-        schedule, previous_interval=previous_interval, card=card, today=today
-    )
+    step = _effective_early_step(schedule, previous_interval=previous_interval, card=card, today=today)
     intraday = schedule.intraday
 
     booking = book_day(
@@ -124,20 +115,14 @@ def rate(
         day_deadline=calendar.day_deadline(today),
     )
     # 只排了 20 分钟复查时，锚定计数器还没真正落定；提前复习也不动它。
-    persisted_step = (
-        step if not booking.schedule_changed or plan.kind == "step" else booking.early_step
-    )
+    persisted_step = step if not booking.schedule_changed or plan.kind == "step" else booking.early_step
     next_schedule = replace(
         schedule,
         due_date=plan.due_date,
         has_passed=schedule.has_passed or booking.passed,
-        stage_index=project_stage(
-            current_stage=schedule.stage_index, rating=rating, booking=booking
-        ),
+        stage_index=project_stage(current_stage=schedule.stage_index, rating=rating, booking=booking),
         card=booking.card,
-        intraday=Intraday(
-            day=today, due_at=plan.due_at, retries=plan.retries, step_pending=plan.step_pending
-        ),
+        intraday=Intraday(day=today, due_at=plan.due_at, retries=plan.retries, step_pending=plan.step_pending),
         early_step=persisted_step,
         lapse_original_days=booking.lapse_original_days,
         lapse_started_on=booking.lapse_started_on,
@@ -164,10 +149,7 @@ def preview(
     horizon: ExamHorizon | None = None,
 ) -> list[RatingOutcome]:
     """四个评分按钮各自的结果，共用同一时刻。"""
-    return [
-        rate(schedule, rating, now=now, calendar=calendar, horizon=horizon)
-        for rating in RATING_LABELS
-    ]
+    return [rate(schedule, rating, now=now, calendar=calendar, horizon=horizon) for rating in RATING_LABELS]
 
 
 def interval_label_days(outcome: RatingOutcome, *, today: date) -> int:

@@ -7,9 +7,7 @@ interface MindMapImportSourceConfigPanelProps {
   model: MindMapImportSourceConfigModel
 }
 
-export function MindMapImportSourceConfigPanel({
-  model,
-}: MindMapImportSourceConfigPanelProps) {
+export function MindMapImportSourceConfigPanel({ model }: MindMapImportSourceConfigPanelProps) {
   const {
     applying,
     error,
@@ -74,9 +72,7 @@ export function MindMapImportSourceConfigPanel({
               {promptCopied ? '已复制' : '复制提示词'}
             </Button>
           </div>
-          <p className="text-xs text-muted-foreground">
-            若从外部复制的节点/JSON 格式有误，可复制此提示词到外部工具，把内容整理成可导入 JSON 后再粘贴回来。
-          </p>
+          <p className="text-xs text-muted-foreground">若从外部复制的节点/JSON 格式有误，可复制此提示词到外部工具，把内容整理成可导入 JSON 后再粘贴回来。</p>
           <pre className="max-h-36 overflow-auto whitespace-pre-wrap break-words rounded-md border border-border/70 bg-background/80 p-2 text-[11px] leading-relaxed text-muted-foreground">
             {manualImportFormatPrompt || '提示词加载中…'}
           </pre>
@@ -107,10 +103,7 @@ export function MindMapImportSourceConfigPanel({
         </div>
       </div>
 
-      <div
-        data-testid="mindmap-import-stream-status"
-        className="mt-3 text-xs text-muted-foreground"
-      >
+      <div data-testid="mindmap-import-stream-status" className="mt-3 text-xs text-muted-foreground" >
         {sourceTree
           ? `已生成草稿，共 ${nodeCount} 个知识点（手动导入，未调用 AI）`
           : '粘贴或导入 JSON/大纲后，点击「解析为脑图草稿」，再覆盖或追加到宫殿。'}

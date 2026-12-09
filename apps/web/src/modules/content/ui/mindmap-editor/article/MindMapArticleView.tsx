@@ -7,11 +7,7 @@ import {
   type MouseEvent as ReactMouseEvent,
   type ReactNode,
 } from 'react'
-import {
-  BookOpenText,
-  LocateFixed,
-  X,
-} from 'lucide-react'
+import { BookOpenText, LocateFixed, X } from 'lucide-react'
 import type { MindMapEditorState } from '@/shared/api/contracts'
 import type { MindMapCountBadge, MindMapNodeProgress } from '@/shared/ui/mindmap-canvas/adapter'
 import { MindMapCanvasToolbar } from '@/shared/ui/mindmap-canvas/MindMapCanvasToolbar'
@@ -225,8 +221,7 @@ export function MindMapArticleView({
 
   const allSectionsCollapsed = useMemo(() => {
     if (article.collapsibleUids.length === 0) return false
-    const topCollapsible = article.root.children
-      .filter((section) => section.children.length > 0)
+    const topCollapsible = article.root.children.filter((section) => section.children.length > 0)
       .map((section) => section.uid)
     if (topCollapsible.length === 0) return false
     return topCollapsible.every((uid) => collapsedUids.has(uid))
@@ -237,8 +232,7 @@ export function MindMapArticleView({
   }, [])
 
   const handleCollapseAll = useCallback(() => {
-    const topCollapsible = article.root.children
-      .filter((section) => section.children.length > 0)
+    const topCollapsible = article.root.children.filter((section) => section.children.length > 0)
       .map((section) => section.uid)
     setCollapsedUids(new Set(topCollapsible))
   }, [article.root.children])
@@ -324,9 +318,7 @@ export function MindMapArticleView({
 
     const scrollerRect = scroller.getBoundingClientRect()
     const thresholdY = scrollerRect.top + Math.min(140, scrollerRect.height * 0.28)
-    const sectionNodes = Array.from(
-      scroller.querySelectorAll<HTMLElement>('[data-article-toc-target="true"]'),
-    )
+    const sectionNodes = Array.from(scroller.querySelectorAll<HTMLElement>('[data-article-toc-target="true"]'))
     let currentToc: string | null = null
     for (const el of sectionNodes) {
       const rect = el.getBoundingClientRect()
@@ -420,10 +412,7 @@ export function MindMapArticleView({
             ) : null}
             <span className="min-w-0 flex-1 truncate">{item.title}</span>
             {item.hasHighlightInSubtree ? (
-              <span
-                className="size-1.5 shrink-0 rounded-[2px] bg-primary"
-                title="包含关联定位点"
-              />
+              <span className="size-1.5 shrink-0 rounded-[2px] bg-primary" title="包含关联定位点" />
             ) : null}
           </button>
         )
@@ -492,22 +481,15 @@ export function MindMapArticleView({
       <div ref={bodyHostRef} className="relative flex min-h-0 flex-1 overflow-hidden">
         {/* Desktop left TOC rail */}
         {isWide && hasToc && tocOpen ? (
-          <aside
-            aria-label="讲义章节目录"
-            className="flex w-56 shrink-0 flex-col border-r border-border/80 bg-card/60"
-          >
+          <aside aria-label="讲义章节目录" className="flex w-56 shrink-0 flex-col border-r border-border/80 bg-card/60" >
             <div className="flex items-center justify-between border-b border-border/60 px-3.5 py-2.5">
               <span className="flex items-center gap-1.5 text-xs font-medium tracking-wide text-muted-foreground">
                 <BookOpenText className="size-3.5" aria-hidden />
                 <span>目录</span>
               </span>
-              <span className="text-[11px] tabular-nums text-muted-foreground/80">
-                {article.sectionCount} 节
-              </span>
+              <span className="text-[11px] tabular-nums text-muted-foreground/80">{article.sectionCount} 节</span>
             </div>
-            <div className="min-h-0 flex-1 overflow-y-auto p-2.5">
-              {renderTocList()}
-            </div>
+            <div className="min-h-0 flex-1 overflow-y-auto p-2.5">{renderTocList()}</div>
           </aside>
         ) : null}
 
@@ -579,11 +561,7 @@ export function MindMapArticleView({
                   <span aria-hidden>·</span>
                   <span>约 {article.totalCharCount} 字</span>
                 </div>
-                {canEdit ? (
-                  <span className="text-[11px] text-muted-foreground/80">
-                    双击任意段落可就地修改
-                  </span>
-                ) : null}
+                {canEdit ? (<span className="text-[11px] text-muted-foreground/80"> 双击任意段落可就地修改 </span>) : null}
               </div>
 
               <div className="flex items-start gap-2">
@@ -614,9 +592,7 @@ export function MindMapArticleView({
               {article.root.noteLines.length > 0 ? (
                 <div className="mt-3 rounded-lg border border-border/65 bg-background/70 px-3.5 py-2.5 text-sm leading-relaxed text-muted-foreground">
                   {article.root.noteLines.map((line, index) => (
-                    <p key={index} className={index > 0 ? 'mt-1' : undefined}>
-                      {line}
-                    </p>
+                    <p key={index} className={index > 0 ? 'mt-1' : undefined}>{line}</p>
                   ))}
                 </div>
               ) : null}
@@ -624,13 +600,9 @@ export function MindMapArticleView({
 
             {/* Body sections */}
             {article.root.children.length > 0 ? (
-              <div className="mt-5">
-                {article.root.children.map((section, index) => renderNode(section, index))}
-              </div>
+              <div className="mt-5">{article.root.children.map((section, index) => renderNode(section, index))}</div>
             ) : (
-              <div className="py-12 text-center text-sm text-muted-foreground">
-                当前思维导图还没有子分支内容。
-              </div>
+              <div className="py-12 text-center text-sm text-muted-foreground">当前思维导图还没有子分支内容。</div>
             )}
 
             {/* Quiet end-of-handout colophon */}

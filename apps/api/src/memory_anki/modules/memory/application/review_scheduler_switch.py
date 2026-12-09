@@ -1,15 +1,3 @@
-"""One-time backfill for the unit scheduling policy.
-
-The schema migrations only add nullable columns. This module:
-
-- replays the effective ledger of a unit that has no FSRS checkpoint, and
-- infers the fixed early-ladder counter for every other unit from its booked
-  gap, without moving the due date the learner was promised.
-
-It is idempotent: units already carrying the current scheduler version are
-skipped, so a crash mid-run simply resumes on the next startup.
-"""
-
 from __future__ import annotations
 
 from collections.abc import Callable
@@ -86,21 +74,6 @@ def backfill_fsrs_scheduler(
     backup: Callable[[str], Any] | None = None,
     dry_run: bool = False,
 ) -> dict[str, Any]:
-    """Bring ``review_unit_states`` onto the current scheduling policy.
-
-    Two different jobs share this one-time pass:
-
-    - A unit with no FSRS checkpoint is seeded by replaying its effective
-      ledger (the original switch).
-    - A unit that already carries a card gets the fixed-ladder counter inferred
-      from its booked gap. Its due date is **not** moved: the learner keeps the
-      booking they were promised, and the new ladder governs the next rating.
-      A mature unit is stamped with the finished marker.
-
-    The first write takes a rescue backup. ``backup`` is invoked once before the
-    first write; the caller owns the transaction and the backup implementation,
-    keeping this application module free of a dependency on the backups module.
-    """
     stats = _Stats()
     samples: list[dict[str, Any]] = []
     units = (
@@ -124,13 +97,7 @@ def backfill_fsrs_scheduler(
             continue
         if unit.fsrs_last_review is not None:
             booked_gap = max(0, (unit.due_date - study_day_of(unit.fsrs_last_review)).days)
-            # The booked gap was recorded under the retired four-step ladder, so
-            # it is inferred with that ladder's table and then mapped onto the
-            # current two-checkpoint anchor. Any completed day-level fixed
-            # review has passed the overnight check and belongs to FSRS.
-            inferred = migrate_legacy_early_step(
-                infer_early_step(booked_gap_days=booked_gap)
-            )
+            inferred = migrate_legacy_early_step(infer_early_step(booked_gap_days=booked_gap))
             stats.stamped_early += 1
             if inferred is not None and inferred >= ANCHOR_GRADUATED_STEP:
                 stats.kept_mature += 1

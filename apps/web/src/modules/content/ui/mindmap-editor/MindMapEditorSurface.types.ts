@@ -163,14 +163,8 @@ export interface MindMapEditorSurfaceProps {
   onNodeHover?: (nodes: MindMapSelection[]) => void
   onSegmentSelect?: (segmentId: number | null) => void
   onCreateSegmentFromSelection?: () => void
-  onSegmentRangeDraftChange?: (payload: {
-    selectedNodeUids: string[]
-    overriddenConflictNodeUids: string[]
-  }) => void
-  onSegmentRangeModeToggle?: (payload: {
-    active: boolean
-    targetSegmentId: number | 'new' | null
-  }) => void
+  onSegmentRangeDraftChange?: (payload: { selectedNodeUids: string[]; overriddenConflictNodeUids: string[] }) => void
+  onSegmentRangeModeToggle?: (payload: { active: boolean; targetSegmentId: number | 'new' | null }) => void
   onSegmentRangeConfirm?: () => void
   onFullscreenChange?: (active: boolean) => void
   onFullscreenToggle?: (active?: boolean) => void

@@ -74,9 +74,7 @@ export function ExamSettingsCard() {
         </CardTitle>
       </CardHeader>
       <CardContent className="space-y-4">
-        <p className="max-w-[68ch] text-sm text-muted-foreground">
-          排期引擎会读取这里的考试日期与冲刺设置，考前自动压缩过长间隔并在加密期内拉回复习单元。
-        </p>
+        <p className="max-w-[68ch] text-sm text-muted-foreground">排期引擎会读取这里的考试日期与冲刺设置，考前自动压缩过长间隔并在加密期内拉回复习单元。</p>
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <label className="flex flex-col gap-1.5 text-sm">
             <span className="text-muted-foreground">考试名称</span>

@@ -75,12 +75,7 @@ export function AiAnswer({ text, streaming = false }: { text: string; streaming?
 }
 
 /** 发出去的消息：复制、编辑重发、撤回（和它之后的回答一起撤掉），像 Claude 那样。 */
-export function UserBubble({
-  message,
-  busy = false,
-  onEdit,
-  onWithdraw,
-}: {
+export function UserBubble({ message, busy = false, onEdit, onWithdraw }: {
   message: QuizAiMessage
   busy?: boolean
   onEdit?: (text: string) => Promise<boolean>
@@ -194,23 +189,9 @@ export function UserBubble({
   )
 }
 
-const EFFORT_SHORT: Record<string, string> = {
-  off: '思考关',
-  low: '思考低',
-  medium: '思考中',
-  high: '思考高',
-}
+const EFFORT_SHORT: Record<string, string> = { off: '思考关', low: '思考低', medium: '思考中', high: '思考高' }
 
-export function AssistantBubble({
-  message,
-  meta,
-  isLast,
-  canAppend,
-  appended,
-  busy,
-  onAppend,
-  onRetry,
-}: {
+export function AssistantBubble({ message, meta, isLast, canAppend, appended, busy, onAppend, onRetry }: {
   message: QuizAiMessage
   meta?: ReplyMeta
   isLast: boolean

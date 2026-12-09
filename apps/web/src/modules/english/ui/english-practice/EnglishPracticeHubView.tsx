@@ -1,14 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import {
-  ArrowRight,
-  CheckCircle2,
-  Clock,
-  FilePlus2,
-  RotateCcw,
-  Sparkles,
-  Target,
-} from 'lucide-react'
+import { ArrowRight, CheckCircle2, Clock, FilePlus2, RotateCcw, Sparkles, Target } from 'lucide-react'
 import { Button } from '@/shared/components/ui/button'
 import { cn } from '@/shared/lib/utils'
 import {
@@ -107,14 +99,11 @@ export default function EnglishPracticeHubView() {
   const nextPassage = overview?.nextPassage ?? null
 
   // Default to the year of the next passage to study, so the list opens on what matters now.
-  const activeYear =
-    selectedYear ?? nextPassage?.year ?? overview?.yearGroups[0]?.year ?? null
+  const activeYear = selectedYear ?? nextPassage?.year ?? overview?.yearGroups[0]?.year ?? null
   const visiblePassages = useMemo(() => {
     const group = overview?.yearGroups.find((g) => g.year === activeYear)
     if (!group) return []
-    return statusFilter === 'all'
-      ? group.passages
-      : group.passages.filter((p) => p.status === statusFilter)
+    return statusFilter === 'all' ? group.passages : group.passages.filter((p) => p.status === statusFilter)
   }, [overview, activeYear, statusFilter])
 
   return (
@@ -180,9 +169,7 @@ export default function EnglishPracticeHubView() {
                 <span className="font-display text-3xl font-semibold tabular-nums text-foreground">
                   {overview?.dueReviewCount ?? 0}
                 </span>
-                <span className="text-sm text-muted-foreground">
-                  到期 / 共 {overview?.totalReviewCount ?? 0} 条卡点
-                </span>
+                <span className="text-sm text-muted-foreground">到期 / 共 {overview?.totalReviewCount ?? 0} 条卡点</span>
               </div>
               <Sparkles className="size-5 text-ai-accent" />
             </div>
@@ -207,9 +194,7 @@ export default function EnglishPracticeHubView() {
           <div className="rounded-2xl border border-border bg-card p-4 shadow-soft">
             <div className="flex items-center justify-between gap-2">
               <div className="text-sm font-medium text-foreground">粘贴结构化英二真题 JSON（完形 / 阅读）</div>
-              <Button variant="ghost" size="sm" onClick={() => setImportOpen(false)}>
-                收起
-              </Button>
+              <Button variant="ghost" size="sm" onClick={() => setImportOpen(false)}>收起</Button>
             </div>
             <textarea
               value={importRaw}
@@ -220,9 +205,7 @@ export default function EnglishPracticeHubView() {
             />
             {importError ? <p className="mt-2 text-xs text-destructive">{importError}</p> : null}
             <div className="mt-3 flex justify-end gap-2">
-              <Button variant="outline" size="sm" onClick={() => setImportOpen(false)}>
-                取消
-              </Button>
+              <Button variant="outline" size="sm" onClick={() => setImportOpen(false)}>取消</Button>
               <Button size="sm" disabled={importing || !importRaw.trim()} onClick={() => void handleImport()}>
                 {importing ? '导入中…' : '导入真题'}
               </Button>
@@ -231,8 +214,7 @@ export default function EnglishPracticeHubView() {
         ) : null}
 
         {/* 4-Layer Error Stats Strip */}
-        {overview &&
-        Object.values(overview.errorLayerStats).some((count) => count > 0) ? (
+        {overview && Object.values(overview.errorLayerStats).some((count) => count > 0) ? (
           <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
             {(['L1', 'L2', 'L3', 'L4'] as const).map((layer) => (
               <div
@@ -253,11 +235,7 @@ export default function EnglishPracticeHubView() {
         {/* Year switcher + status filter: choose a year first, then a single passage */}
         {overview && overview.yearGroups.length > 0 ? (
           <div className="flex flex-col gap-3">
-            <div
-              role="tablist"
-              aria-label="选择年份"
-              className="flex gap-2 overflow-x-auto pb-1"
-            >
+            <div role="tablist" aria-label="选择年份" className="flex gap-2 overflow-x-auto pb-1" >
               {overview.yearGroups.map((group) => {
                 const active = group.year === activeYear
                 const masteredCount = group.passages.filter((p) => p.status === 'mastered').length
@@ -276,9 +254,7 @@ export default function EnglishPracticeHubView() {
                     )}
                   >
                     <span className="font-display text-sm font-semibold tabular-nums">{group.year} 年</span>
-                    <span className="text-[11px] tabular-nums">
-                      {masteredCount}/{group.passages.length} 通关
-                    </span>
+                    <span className="text-[11px] tabular-nums">{masteredCount}/{group.passages.length} 通关</span>
                   </button>
                 )
               })}
@@ -308,10 +284,7 @@ export default function EnglishPracticeHubView() {
         {/* Compact single-column list for the selected year */}
         <div className="flex flex-col divide-y divide-border/60 overflow-hidden rounded-2xl border border-border/80 bg-card shadow-soft">
           {visiblePassages.map((item) => (
-            <div
-              key={item.id}
-              className="flex items-center gap-3 px-4 py-2.5 transition-colors hover:bg-muted/40"
-            >
+            <div key={item.id} className="flex items-center gap-3 px-4 py-2.5 transition-colors hover:bg-muted/40" >
               <Link
                 to={`/english/practice/${encodeURIComponent(item.id)}`}
                 className="flex min-w-0 flex-1 items-center gap-3"
@@ -319,9 +292,7 @@ export default function EnglishPracticeHubView() {
                 <span className="shrink-0 rounded-md bg-secondary px-2 py-0.5 text-xs font-medium text-secondary-foreground">
                   {item.slot}
                 </span>
-                <span className="min-w-0 flex-1 truncate text-sm font-medium text-foreground">
-                  {item.title}
-                </span>
+                <span className="min-w-0 flex-1 truncate text-sm font-medium text-foreground">{item.title}</span>
                 <span
                   className={cn(
                     'inline-flex shrink-0 items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] font-medium',

@@ -17,14 +17,6 @@ def safe_filename_part(value: object, *, fallback: str = "item") -> str:
 
 
 def make_shared_temp_dir(*, prefix: str, dir: str | os.PathLike[str] | None = None) -> Path:
-    """Create a unique temp directory that inherits the parent's permissions.
-
-    ``tempfile.mkdtemp`` passes mode 0o700, which Python 3.13+ on Windows turns
-    into an owner-only ACL. Anything later moved out of such a folder keeps that
-    ACL, so on an NTFS USB drive the *other* computer (a different user SID)
-    gets "Access is denied" on backups and courier files. ``os.mkdir`` without
-    a mode inherits the parent ACL instead.
-    """
     parent = Path(dir) if dir is not None else Path(tempfile.gettempdir())
     parent.mkdir(parents=True, exist_ok=True)
     for _ in range(100):

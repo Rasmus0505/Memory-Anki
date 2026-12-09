@@ -29,33 +29,17 @@ import {
   type UnitPassState,
 } from '@/modules/quiz/ui/palace-quiz/model/quizNodeBindingAggregation'
 
-export function usePalaceQuizNodeBindings({
-  palaceId,
-  editorDoc,
-  enabled = true,
-}: {
-  palaceId: number | null | undefined
-  editorDoc: MindMapDocumentInput
-  enabled?: boolean
-}) {
+export function usePalaceQuizNodeBindings({ palaceId, editorDoc, enabled = true }: { palaceId: number | null | undefined; editorDoc: MindMapDocumentInput; enabled?: boolean }) {
   const [bindings, setBindings] = useState<QuizNodeBindingEdge[]>([])
   const [unitPassStates, setUnitPassStates] = useState<UnitPassState[]>([])
   const [loading, setLoading] = useState(false)
   const parentQuestionTotal = usePalaceParentQuestionTotal(palaceId, enabled)
-  const [completedQuestionIds, setCompletedQuestionIds] = useState<Set<number>>(
-    () => readQuizSessionCompletedIds(),
-  )
+  const [completedQuestionIds, setCompletedQuestionIds] = useState<Set<number>>(() => readQuizSessionCompletedIds())
   const [questionStates, setQuestionStates] = useState<Record<number, QuizRuntimeState>>(
     () => readQuizSessionStates(),
   )
   const refreshGenerationRef = useRef(0)
   const roundWrongQuestionIds = useQuizFlowWrongQuestions()
-  /**
-   * The round response is authoritative across windows, while the shared quiz
-   * session gives this map immediate local evidence after any quiz entry point
-   * answers. Both surfaces must render the same attention state during the
-   * short interval before the round write is acknowledged.
-   */
   const wrongQuestionIds = useMemo(() => {
     const next = new Set(roundWrongQuestionIds)
     for (const [rawId, state] of Object.entries(questionStates)) {
@@ -87,10 +71,6 @@ export function usePalaceQuizNodeBindings({
     }
     setLoading(true)
     try {
-      // A freestyle card mounts two independent consumers of this hook, and the
-      // feed mounts one more per preloaded card. Without sharing they each open
-      // their own connection for identical data, which is enough fan-out to
-      // starve the SQLite pool on a burst-opened feed.
       const response = await shareInFlightRequest(
         palaceQuizNodeBindingsCacheKey(palaceId),
         () => listPalaceQuizNodeBindingsApi(palaceId),
@@ -121,9 +101,6 @@ export function usePalaceQuizNodeBindings({
       setLoading(false)
       return
     }
-    // Do not spend a database connection on a card that was only active during
-    // a fast page turn. The active card remains responsive because the delay is
-    // shorter than the feed transition, while rapid paging coalesces naturally.
     const timer = window.setTimeout(() => { void refresh() }, 120)
     return () => {
       window.clearTimeout(timer)
@@ -150,9 +127,7 @@ export function usePalaceQuizNodeBindings({
   const questionFacts = useMemo(() => buildBoundQuestionFacts(bindings), [bindings])
 
   const countBadgeByNodeUid = useMemo(
-    () => buildCountBadgeByNodeUid(subtreeQuestions, questionFacts, {
-      wrongQuestionIds,
-    }),
+    () => buildCountBadgeByNodeUid(subtreeQuestions, questionFacts, { wrongQuestionIds }),
     [questionFacts, subtreeQuestions, wrongQuestionIds],
   )
 

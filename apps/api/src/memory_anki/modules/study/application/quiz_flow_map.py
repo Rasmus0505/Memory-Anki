@@ -1,8 +1,3 @@
-"""章节地图：学科 → 章节 → 宫殿 → 单元，带题数、已做、错题和本轮评分。
-
-服务器一次算好，前端只渲染；分批勾选、补漏待补、自动评分都读这一份。
-"""
-
 from __future__ import annotations
 
 from collections.abc import Mapping
@@ -108,9 +103,7 @@ def build_map(
         )
     tree = []
     for subject in sorted(subjects.values(), key=lambda s: (s["order"], str(s["name"]))):
-        chapters = sorted(
-            subject.pop("chapters").values(), key=lambda c: (c["order"], str(c["name"]))
-        )
+        chapters = sorted(subject.pop("chapters").values(), key=lambda c: (c["order"], str(c["name"])))
         tree.append({**subject, "chapters": chapters})
     question_nodes = {str(ref.id): sorted(ref.own_nodes) for ref in pool_refs if ref.own_nodes}
     return {

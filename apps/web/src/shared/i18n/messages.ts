@@ -9,26 +9,11 @@ export const APP_MESSAGES = {
     'zh-CN': '搜索操作、宫殿、记忆桩、题目、章节...（Ctrl+K）',
     'en-US': 'Search actions, palaces, pegs, questions, chapters... (Ctrl+K)',
   },
-  'command.noResults': {
-    'zh-CN': '没有找到对应操作。',
-    'en-US': 'No matching action found.',
-  },
-  'command.group.recent': {
-    'zh-CN': '最近访问',
-    'en-US': 'Recent',
-  },
-  'command.group.actions': {
-    'zh-CN': '操作',
-    'en-US': 'Actions',
-  },
-  'command.group.shortcuts': {
-    'zh-CN': '快捷键',
-    'en-US': 'Shortcuts',
-  },
-  'command.group.pages': {
-    'zh-CN': '页面',
-    'en-US': 'Pages',
-  },
+  'command.noResults': { 'zh-CN': '没有找到对应操作。', 'en-US': 'No matching action found.' },
+  'command.group.recent': { 'zh-CN': '最近访问', 'en-US': 'Recent' },
+  'command.group.actions': { 'zh-CN': '操作', 'en-US': 'Actions' },
+  'command.group.shortcuts': { 'zh-CN': '快捷键', 'en-US': 'Shortcuts' },
+  'command.group.pages': { 'zh-CN': '页面', 'en-US': 'Pages' },
 } as const
 
 export type AppMessageKey = keyof typeof APP_MESSAGES

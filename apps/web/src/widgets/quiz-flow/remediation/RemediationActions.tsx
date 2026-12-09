@@ -47,12 +47,6 @@ function MethodTab({ active, busy, icon, title, hint, onClick }: {
   )
 }
 
-/**
- * 补漏页的主操作区：上面两个大按钮就是出题方式本身——点哪个，立刻就是哪种方式（不是预览）。
- * 下面摊开这种方式的设置（改了立即生效，下一轮、别的设备也沿用）和操作按钮。
- * - 复制 / 导入：不会自动出题，也不会弹模型选择。
- * - AI 自动出题：第一次切过来时选一次模型，之后答错按设置自动出题，不再弹窗；模型随时可以换。
- */
 export function RemediationActions({ doc, batchText, pendingCount, copied, modelText, onRun, onSwitchMode, onChange, onChangeModel }: {
   doc: RemediationDoc
   /** 「第 1 批 · 」之类；不分批时为空 */

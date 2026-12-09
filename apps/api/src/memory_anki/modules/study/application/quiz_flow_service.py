@@ -1,12 +1,3 @@
-"""刷题流：打开（只读）、提交事件、即时改设置。
-
-- 打开：一次请求返回进度、题序、章节地图、当前附近的题目内容。不写任何东西。
-- 事件：前端按顺序发，编号唯一；答题同时记一条做题记录；开了「自动入排期」时，
-  受影响的单元按刷题结果评分。
-- 做题池每次按当下数据重算；范围变了，在第一条新事件前补一条 ``rescoped``，
-  让事件流重放出来的进度与看到的一致。
-"""
-
 from __future__ import annotations
 
 import json
@@ -53,10 +44,6 @@ CLIENT_EVENT_KINDS = {
     "palaces_unskipped",
     "cleared",
 }
-# Events that change what the learner has answered, and therefore what the unit's
-# auto rating should be. A rating must follow the *current* answers, so any of
-# these forces every unit in this round to be re-rated — otherwise undoing a wrong
-# answer and getting it right leaves the old bad rating in place.
 RESCORE_EVENT_KINDS = frozenset({"answer_undone", "cleared", "excluded", "restored"})
 FLOW_DEFAULTS: dict[str, Any] = {
     "auto_schedule": False,
@@ -71,12 +58,7 @@ FLOW_DEFAULTS: dict[str, Any] = {
 WINDOW = 12
 # Flow keys that describe *this* round (its chapter selection, manual ratings,
 # phase), not the learner's preferences. They must never leak into the next round.
-ROUND_ONLY_FLOW_KEYS = frozenset(
-    {"batch_unit_ids", "deferred_unit_ids", "manual_ratings", "stage", "settled_scopes"}
-)
-# The learner's last chosen 做题配置, stored in the database so a new round — on
-# this or the other computer (the DB travels via the USB courier) — starts with
-# it instead of the factory defaults.
+ROUND_ONLY_FLOW_KEYS = frozenset({"batch_unit_ids", "deferred_unit_ids", "manual_ratings", "stage", "settled_scopes"})
 DEFAULT_SETTINGS_KEY = "client_preferences.quiz_flow_defaults"
 
 
@@ -126,9 +108,7 @@ def _naive(value: datetime) -> datetime:
 
 
 def _client_pref(session: Session, key: str) -> dict[str, Any]:
-    row = session.execute(
-        text("SELECT value FROM config WHERE key = :k"), {"k": f"client_preferences.{key}"}
-    ).first()
+    row = session.execute(text("SELECT value FROM config WHERE key = :k"), {"k": f"client_preferences.{key}"}).first()
     try:
         value = json.loads(row[0]) if row and row[0] else {}
     except (TypeError, ValueError):
@@ -212,11 +192,6 @@ def _logged_ratings(session: Session, round_id: str) -> dict[str, int]:
 
 
 def _withdrawn_units(session: Session, round_id: str) -> set[str]:
-    """本轮曾经自动评分、后来因为撤销作答被撤回的单元。
-
-    撤回之后 ``_logged_ratings`` 里就没有它了，但「本轮评过」这个事实还在：再次作答时
-    评分必须重新跟上，不能因为单元还没答完（``ready=False``）就一直空着。
-    """
     rows = (
         session.query(ReviewLog.unit_id, ReviewLog.kind, ReviewLog.event_id, ReviewLog.target_event_id)
         .filter(ReviewLog.round_id == round_id, ReviewLog.source == "quiz_auto")
@@ -245,9 +220,7 @@ def _questions_window(session: Session, progress: QuizProgress) -> list[dict[str
     return read_questions_by_ids(session, ids[start : start + WINDOW])
 
 
-def _payload(
-    session: Session, row: StudyRound, c: Computed, *, with_questions: bool
-) -> dict[str, Any]:
+def _payload(session: Session, row: StudyRound, c: Computed, *, with_questions: bool) -> dict[str, Any]:
     flow = flow_settings(session, row)
     synced = _synced_ratings(session, row.round_id)
     tree = build_map(
@@ -348,12 +321,6 @@ def _new_round_settings(session: Session, carry: dict[str, Any]) -> dict[str, An
 
 
 def _prepare_sprint(session: Session, row: StudyRound, now: datetime) -> None:
-    """冲刺计划 → 本轮：每天自动重排一次；今天要学的新宫殿固定进本轮，并保证它们有复习单元。
-
-    - 固定进本轮：否则冲刺清单一变（学完、重排、跨天）宫殿会从章节地图里整个消失。
-    - 复习单元按主干分支切，一并放进本轮范围：刷题对错按软件原有规则给每个分支评分、写进 FSRS。
-    - 前几天做过题却没进 FSRS 的分支补评一次；收尾日之后才到期的复习拉回考前。
-    """
     if row.workspace != "primary":
         return
     from . import sprint_units
@@ -411,21 +378,13 @@ def settle_and_restart(
     carry_remediation: dict[str, Any] | None = None,
     expected_round_id: str | None = None,
 ) -> dict[str, Any]:
-    """结算本轮（存入历史）并按当下到期开新一轮。
-
-    没补完的错题（连同已出的补漏题和作答）在同一个事务里带进新一轮，不会因为结算而丢失。
-    ``expected_round_id``：只在当前这一轮还是它时才换（每天自动换轮用，两台设备同时打开
-    也只会换一次，不会把刚开的新一轮又结算掉）。
-    """
     if expected_round_id:
         active = active_round(session, workspace)
         if active is not None and active.round_id != expected_round_id:
             return read_session(session, workspace=workspace, now=now)
     new_row = start_round(session, workspace=workspace, now=now, settle=True)
     if isinstance(carry_remediation, dict) and carry_remediation.get("schema") == 2:
-        new_row.remediation_json = json.dumps(
-            {"v2": carry_remediation, "v2_version": 1}, ensure_ascii=False
-        )
+        new_row.remediation_json = json.dumps({"v2": carry_remediation, "v2_version": 1}, ensure_ascii=False)
     session.commit()
     return read_session(session, workspace=workspace, now=now)
 
@@ -440,14 +399,10 @@ def _require_round(session: Session, round_id: str) -> StudyRound:
 def _rescope_event(c: Computed) -> RoundEvent | None:
     if c.progress == c.state.progress:
         return None
-    return RoundEvent(
-        event_id=f"rescope:{uuid.uuid4().hex}", kind="rescoped", pool=c.pool, settings=c.settings
-    )
+    return RoundEvent(event_id=f"rescope:{uuid.uuid4().hex}", kind="rescoped", pool=c.pool, settings=c.settings)
 
 
-def _record_attempts(
-    session: Session, row: StudyRound, events: list[RoundEvent], c: Computed, now: datetime
-) -> None:
+def _record_attempts(session: Session, row: StudyRound, events: list[RoundEvent], c: Computed, now: datetime) -> None:
     for event in events:
         if event.kind != "answered" or event.state.get("resolved") is not True:
             continue
@@ -494,18 +449,12 @@ def _auto_schedule(
             # 撤销作答后这个单元已经没有作答了：本轮写过的自动评分必须撤掉，
             # 否则「我把这题撤销重做对了」之后排期还按做错算。
             if unit["synced_rating"] is not None:
-                change = retract_quiz_unit_rating(
-                    session, unit_id=unit["unit_id"], round_id=row.round_id, now=now
-                )
+                change = retract_quiz_unit_rating(session, unit_id=unit["unit_id"], round_id=row.round_id, now=now)
                 if change:
                     changes.append({**change, "title": unit["title"]})
             continue
         if unit["rating"] == unit["synced_rating"]:
             continue
-        # `ready` gates the *first* write (don't rate a unit the learner hasn't really
-        # touched). Once this round has already written an auto rating, it must keep
-        # following the answers: undoing the only wrong answer leaves the unit not
-        # "ready" by the plain rule, yet the stale bad rating still has to be replaced.
         if not unit["ready"] and unit["synced_rating"] is None and unit["unit_id"] not in withdrawn:
             continue
         change = apply_quiz_unit_rating(
@@ -582,9 +531,7 @@ def update_settings(
     c = compute(session, row, now)
     event = _rescope_event(c)
     if event is not None:
-        state, _ = append_events(
-            session, round_id=round_id, state=c.state, events=[event], device="server", now=now
-        )
+        state, _ = append_events(session, round_id=round_id, state=c.state, events=[event], device="server", now=now)
         c.state = state
     ratings = _resync_after_settings(session, row, c, now, before)
     session.commit()
@@ -595,12 +542,6 @@ def update_settings(
 def _resync_after_settings(
     session: Session, row: StudyRound, c: Computed, now: datetime, before: dict[str, Any]
 ) -> list[dict[str, Any]]:
-    """评分规则一变，已经做完的单元立刻按新规则重算并改写本轮的自动评分（可来回切换）。
-
-    - 改了「严格评分」：已自动写入排期的单元按新规则重评（替换本轮上一次自动评分）。
-    - 打开「自动入排期」：本轮之前已做完的单元补写排期。
-    - 关掉「自动入排期」：已写入的保留，之后不再自动写。
-    """
     after = flow_settings(session, row)
     if not after.get("auto_schedule"):
         return []
@@ -623,9 +564,7 @@ def rate_unit_manually(
     flow["manual_ratings"] = {**(flow.get("manual_ratings") or {}), unit_id: rating}
     stored["flow"] = flow
     row.settings_json = json.dumps(stored, ensure_ascii=False, sort_keys=True)
-    change = apply_quiz_unit_rating(
-        session, unit_id=unit_id, rating=rating, round_id=round_id, now=now
-    )
+    change = apply_quiz_unit_rating(session, unit_id=unit_id, rating=rating, round_id=round_id, now=now)
     session.commit()
     return {"change": change, "flow": flow}
 

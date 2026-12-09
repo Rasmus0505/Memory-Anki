@@ -37,20 +37,10 @@ interface UseRevealSessionOptions {
   resetCompletedOnDocChange?: boolean
   mode?: RevealFlowMode
   checkpointIds?: Iterable<string>
-  /**
-   * Optional legacy focus set: when non-empty, auto-reveal every non-focus node
-   * on entry and skip placeholder for free cards on expand. Product formal review
-   * no longer passes this (classic flip for all cards).
-   */
   focusNodeIds?: Iterable<string>
   /** Optional freestyle-only scope for cards that may be revealed. */
   allowedNodeIds?: Iterable<string>
   revealConfig?: FlipCardRevealConfig
-  /**
-   * `latest-only` is for latency-sensitive freestyle input: while a frame or data
-   * transition is still pending, later flip intent replaces earlier unprocessed
-   * intent instead of replaying the whole burst.
-   */
   pendingAdvancePolicy?: 'queue' | 'latest-only'
   /** Remote live-study reveal map. Replaces local state when the JSON changes. */
   syncedRevealMap?: Record<string, RevealState> | null
@@ -77,10 +67,7 @@ export function useRevealSession({
   pendingAdvancePolicy = 'queue',
   syncedRevealMap = null,
 }: UseRevealSessionOptions) {
-  const parsedDoc = React.useMemo(
-    () => parseEditorDoc(editorState?.editor_doc ?? null),
-    [editorState?.editor_doc],
-  )
+  const parsedDoc = React.useMemo(() => parseEditorDoc(editorState?.editor_doc ?? null), [editorState?.editor_doc])
   const root = React.useMemo(() => buildReviewTree(parsedDoc, title), [parsedDoc, title])
   const nodeMap = React.useMemo(() => flattenNodes(root), [root])
   const docFingerprint = React.useMemo(() => JSON.stringify(parsedDoc ?? {}), [parsedDoc])
@@ -88,18 +75,12 @@ export function useRevealSession({
     () => JSON.stringify(Array.from(checkpointIds, (value) => String(value || '').trim())),
     [checkpointIds],
   )
-  const normalizedCheckpointIds = React.useMemo(
-    () => JSON.parse(checkpointIdsKey) as string[],
-    [checkpointIdsKey],
-  )
+  const normalizedCheckpointIds = React.useMemo(() => JSON.parse(checkpointIdsKey) as string[], [checkpointIdsKey])
   const focusNodeIdsKey = React.useMemo(
     () => JSON.stringify(Array.from(focusNodeIds, (value) => String(value || '').trim())),
     [focusNodeIds],
   )
-  const normalizedFocusNodeIds = React.useMemo(
-    () => JSON.parse(focusNodeIdsKey) as string[],
-    [focusNodeIdsKey],
-  )
+  const normalizedFocusNodeIds = React.useMemo(() => JSON.parse(focusNodeIdsKey) as string[], [focusNodeIdsKey])
   const allowedNodeIdsKey = React.useMemo(
     () => allowedNodeIds == null
       ? null
@@ -107,9 +88,7 @@ export function useRevealSession({
     [allowedNodeIds],
   )
   const normalizedAllowedNodeIds = React.useMemo(
-    () => allowedNodeIdsKey == null
-      ? undefined
-      : JSON.parse(allowedNodeIdsKey) as string[],
+    () => allowedNodeIdsKey == null ? undefined : JSON.parse(allowedNodeIdsKey) as string[],
     [allowedNodeIdsKey],
   )
   const revealGranularity = revealConfig.granularity
@@ -123,21 +102,10 @@ export function useRevealSession({
       revealGranularity,
       revealStage,
     }),
-    [
-      mode,
-      normalizedAllowedNodeIds,
-      normalizedCheckpointIds,
-      normalizedFocusNodeIds,
-      revealGranularity,
-      revealStage,
-    ],
+    [mode, normalizedAllowedNodeIds, normalizedCheckpointIds, normalizedFocusNodeIds, revealGranularity, revealStage],
   )
   const [revealMap, setRevealMap] = React.useState<Record<string, RevealState>>(
-    () => buildInitialRevealState(
-      root,
-      syncedRevealMap ?? initialSnapshot?.revealMap ?? null,
-      revealOptions,
-    ),
+    () => buildInitialRevealState(root, syncedRevealMap ?? initialSnapshot?.revealMap ?? null, revealOptions),
   )
   const [redNodeIds, setRedNodeIds] = React.useState<Set<string>>(
     () => new Set((initialSnapshot?.redNodeIds ?? []).filter(Boolean)),
@@ -148,17 +116,7 @@ export function useRevealSession({
   const revealMapRef = React.useRef(revealMap)
   /** Live hover (cleared on mouseleave). */
   const hoveredNodeIdRef = React.useRef<string | null>(null)
-  /**
-   * Last non-null hover for a bulk flip. Survives mouseleave caused by
-   * reveal re-renders so the second phase press still has an anchor.
-   * Cleared only on session reset (not on transient leave).
-   */
   const stickyBulkTargetNodeIdRef = React.useRef<string | null>(null)
-  /**
-   * Locked bulk anchor while a two-phase bulk flip is incomplete.
-   * Survives layout shifts that put the pointer over newly revealed children
-   * (live hover would otherwise steal the target and make phase-2 a no-op).
-   */
   const lockedBulkTargetNodeIdRef = React.useRef<string | null>(null)
   const revealActionQueueRef = React.useRef<RevealAction[]>([])
   const revealActionFrameRef = React.useRef<number | null>(null)
@@ -174,9 +132,6 @@ export function useRevealSession({
   const syncedRevealKey = JSON.stringify(syncedRevealMap ?? null)
   React.useEffect(() => {
     if (syncedRevealMap == null) return
-    // Apply the tree-normalized map, not the raw cache/live echo. A raw map
-    // with extra or reordered keys used to setState, publish, and come back
-    // forever — and a late full restore then animated every card at once.
     const normalized = buildInitialRevealState(root, syncedRevealMap, revealOptions)
     if (JSON.stringify(revealMapRef.current) === JSON.stringify(normalized)) return
     const currentRevealed = countRevealedInMap(revealMapRef.current)
@@ -220,23 +175,12 @@ export function useRevealSession({
 
   const visibleEditorState = React.useMemo(() => {
     if (!editorState) return null
-    return buildVisibleEditorState(
-      editorState,
-      parsedDoc,
-      revealMap,
-      nodeMap,
-      title,
-      redNodeIds,
-    )
+    return buildVisibleEditorState(editorState, parsedDoc, revealMap, nodeMap, title, redNodeIds)
   }, [editorState, nodeMap, parsedDoc, redNodeIds, revealMap, title])
 
   const visibleEditorSyncKey = React.useMemo(
     () =>
-      JSON.stringify({
-        docVersion,
-        revealMap,
-        redNodeIds: [...redNodeIds].sort(),
-      }),
+      JSON.stringify({ docVersion, revealMap, redNodeIds: [...redNodeIds].sort() }),
     [docVersion, redNodeIds, revealMap],
   )
 
@@ -251,13 +195,7 @@ export function useRevealSession({
     setRevealMap((current) => {
       const nextMap = actions.reduce((nextRevealMap, action) => {
         if (action.type === 'advance') {
-          return advanceRevealStateForNodeClick(
-            action.nodeId,
-            nodeMap,
-            nextRevealMap,
-            revealOptions,
-            root,
-          )
+          return advanceRevealStateForNodeClick(action.nodeId, nodeMap, nextRevealMap, revealOptions, root)
         }
         if (action.type === 'bulk') {
           const nextBulkMap = advanceBulkRevealState(
@@ -270,26 +208,13 @@ export function useRevealSession({
           )
           if (
             lockedBulkTargetNodeIdRef.current === action.nodeId &&
-            !hasPendingBulkReveal(
-              action.nodeId,
-              nodeMap,
-              nextBulkMap,
-              action.scope,
-              revealOptions,
-              root,
-            )
+            !hasPendingBulkReveal(action.nodeId, nodeMap, nextBulkMap, action.scope, revealOptions, root)
           ) {
             lockedBulkTargetNodeIdRef.current = null
           }
           return nextBulkMap
         }
-        return hideRevealStateBranch(
-          action.nodeId,
-          nodeMap,
-          nextRevealMap,
-          revealOptions,
-          root,
-        )
+        return hideRevealStateBranch(action.nodeId, nodeMap, nextRevealMap, revealOptions, root)
       }, current)
       // Keep bulk lock / pending checks current before the next React commit.
       revealMapRef.current = nextMap
@@ -300,13 +225,9 @@ export function useRevealSession({
   const enqueueRevealAction = React.useCallback(
     (action: RevealAction, replacePendingAdvance = true) => {
       if (
-        replacePendingAdvance
-        && pendingAdvancePolicy === 'latest-only'
-        && action.type === 'advance'
+        replacePendingAdvance && pendingAdvancePolicy === 'latest-only' && action.type === 'advance'
       ) {
-        revealActionQueueRef.current = revealActionQueueRef.current.filter(
-          (queued) => queued.type !== 'advance',
-        )
+        revealActionQueueRef.current = revealActionQueueRef.current.filter((queued) => queued.type !== 'advance')
       }
       revealActionQueueRef.current.push(action)
       if (revealActionFrameRef.current !== null) return
@@ -339,12 +260,6 @@ export function useRevealSession({
     enqueueRevealAction({ type: 'advance', nodeId })
   }, [clearLockedBulkTarget, enqueueRevealAction])
 
-  /**
-   * Programmatic target activation has no visible ancestor to click first. When
-   * the target is initially hidden, replay only the prerequisite branch clicks
-   * needed to make it visible, then use the same advance action as a left click.
-   * `baseMap` lets a burst of Enters plan from unflushed earlier steps.
-   */
   const applyTargetRevealFrom = React.useCallback((
     baseMap: Record<string, RevealState>,
     nodes: MindMapSelection[],
@@ -372,12 +287,6 @@ export function useRevealSession({
     revealActionFrameRef.current = null
   }, [])
 
-  /**
-   * 收卡: fold the target's subtree and take the card back to the state the
-   * reveal stage gives it (待回忆 prompt in 两阶段, hidden in 直接显示). Pending
-   * flips are dropped first, so an Enter pressed a frame earlier cannot reopen
-   * the card after the retract.
-   */
   const retractTarget = React.useCallback((nodes: MindMapSelection[]) => {
     const nodeId = buildSelectionNodeId(nodes[0] ?? null)
     if (!nodeId) return false
@@ -408,34 +317,16 @@ export function useRevealSession({
     setHoveredNodeId(nodeId)
   }, [])
 
-  /**
-   * Bulk two-phase flip under hover, with selection then sticky-hover fallbacks.
-   * Priority while a bulk is incomplete:
-   *   locked bulk target → live hover → selection fallback → sticky last hover.
-   * Lock survives layout re-enter onto newly revealed children so phase-2 works.
-   * @returns true when a bulk action was enqueued.
-   */
   const handleBulkReveal = React.useCallback(
     (scope: BulkRevealScope, fallbackNodeId: string | null = null): boolean => {
       const lockedId = lockedBulkTargetNodeIdRef.current
       const revealSnapshot = revealMapRef.current
       const targetId =
-        lockedId && hasPendingBulkReveal(
-          lockedId,
-          nodeMap,
-          revealSnapshot,
-          scope,
-          revealOptions,
-          root,
-        )
+        lockedId && hasPendingBulkReveal(lockedId, nodeMap, revealSnapshot, scope, revealOptions, root)
           ? lockedId
           : (() => {
               if (lockedId) clearLockedBulkTarget()
-              return (
-                hoveredNodeIdRef.current ??
-                fallbackNodeId ??
-                stickyBulkTargetNodeIdRef.current
-              )
+              return (hoveredNodeIdRef.current ?? fallbackNodeId ?? stickyBulkTargetNodeIdRef.current)
             })()
 
       if (!targetId) return false
@@ -470,15 +361,7 @@ export function useRevealSession({
     if (mode !== 'segment-checkpoint') return
     const targetId = hoveredNodeIdRef.current
     if (!targetId) return
-    setRevealMap((current) =>
-      pourCheckpointRevealState(
-        targetId,
-        root,
-        nodeMap,
-        normalizedCheckpointIds,
-        current,
-      ),
-    )
+    setRevealMap((current) => pourCheckpointRevealState(targetId, root, nodeMap, normalizedCheckpointIds, current))
   }, [mode, nodeMap, normalizedCheckpointIds, root])
 
   const reset = React.useCallback(() => {
@@ -494,23 +377,17 @@ export function useRevealSession({
   const totalNodeCount = React.useMemo(() => countNodes(root), [root])
   const visibleNonRootCount = React.useMemo(
     () =>
-      collectNodeIds(root).filter(
-        (id) => id !== root.id && (revealMap[id] ?? 'hidden') !== 'hidden',
-      ).length,
+      collectNodeIds(root).filter((id) => id !== root.id && (revealMap[id] ?? 'hidden') !== 'hidden').length,
     [revealMap, root],
   )
   const revealedNonRootCount = React.useMemo(
     () =>
-      collectNodeIds(root).filter(
-        (id) => id !== root.id && (revealMap[id] ?? 'hidden') === 'revealed',
-      ).length,
+      collectNodeIds(root).filter((id) => id !== root.id && (revealMap[id] ?? 'hidden') === 'revealed').length,
     [revealMap, root],
   )
   const checkpointRevealComplete = React.useMemo(
     () =>
-      mode === 'segment-checkpoint'
-        ? checkpointNodesRevealed(root, normalizedCheckpointIds, revealMap)
-        : false,
+      mode === 'segment-checkpoint' ? checkpointNodesRevealed(root, normalizedCheckpointIds, revealMap) : false,
     [mode, normalizedCheckpointIds, revealMap, root],
   )
 

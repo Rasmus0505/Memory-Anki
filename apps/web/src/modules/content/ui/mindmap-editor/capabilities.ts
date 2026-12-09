@@ -39,10 +39,7 @@ interface CapabilityFactoryOptions {
   practiceModeActive: boolean
   revealMap?: Record<string, 'hidden' | 'placeholder' | 'revealed'>
   onCreateSegmentFromSelection?: () => void
-  onSegmentRangeDraftChange?: (payload: {
-    selectedNodeUids: string[]
-    overriddenConflictNodeUids: string[]
-  }) => void
+  onSegmentRangeDraftChange?: (payload: { selectedNodeUids: string[]; overriddenConflictNodeUids: string[] }) => void
   onNodeClick?: (nodes: MindMapSelection[]) => void
   onNodeContextMenu?: (nodes: MindMapSelection[]) => void
 }
@@ -54,38 +51,23 @@ export function createMindMapCapabilities(options: CapabilityFactoryOptions): Mi
   ]
 
   if (options.outlinedNodeUids && options.outlinedNodeUids.length > 0) {
-    capabilities.push({
-      key: 'outlined-nodes',
-      graphOptions: { outlinedNodeUids: options.outlinedNodeUids },
-    })
+    capabilities.push({ key: 'outlined-nodes', graphOptions: { outlinedNodeUids: options.outlinedNodeUids } })
   }
 
   if (options.mutedNodeUids && options.mutedNodeUids.length > 0) {
-    capabilities.push({
-      key: 'muted-nodes',
-      graphOptions: { mutedNodeUids: options.mutedNodeUids },
-    })
+    capabilities.push({ key: 'muted-nodes', graphOptions: { mutedNodeUids: options.mutedNodeUids } })
   }
 
   if (options.statusChipsByNodeUid && Object.keys(options.statusChipsByNodeUid).length > 0) {
-    capabilities.push({
-      key: 'status-chips',
-      graphOptions: { statusChipsByNodeUid: options.statusChipsByNodeUid },
-    })
+    capabilities.push({ key: 'status-chips', graphOptions: { statusChipsByNodeUid: options.statusChipsByNodeUid } })
   }
 
   if (options.countBadgeByNodeUid && Object.keys(options.countBadgeByNodeUid).length > 0) {
-    capabilities.push({
-      key: 'count-badges',
-      graphOptions: { countBadgeByNodeUid: options.countBadgeByNodeUid },
-    })
+    capabilities.push({ key: 'count-badges', graphOptions: { countBadgeByNodeUid: options.countBadgeByNodeUid } })
   }
 
   if (options.nodeProgressByNodeUid && Object.keys(options.nodeProgressByNodeUid).length > 0) {
-    capabilities.push({
-      key: 'node-progress',
-      graphOptions: { nodeProgressByNodeUid: options.nodeProgressByNodeUid },
-    })
+    capabilities.push({ key: 'node-progress', graphOptions: { nodeProgressByNodeUid: options.nodeProgressByNodeUid } })
   }
 
   if (options.revealMap) capabilities.push({ key: 'review-reveal', graphOptions: { revealMap: options.revealMap } })
@@ -125,11 +107,7 @@ function createSegmentCapability(options: CapabilityFactoryOptions): MindMapCapa
         })
       }
       if (options.onCreateSegmentFromSelection && !readonly) {
-        actions.push({
-          label: '将选中内容组成学习组',
-          icon: FolderTree,
-          onClick: options.onCreateSegmentFromSelection,
-        })
+        actions.push({ label: '将选中内容组成学习组', icon: FolderTree, onClick: options.onCreateSegmentFromSelection })
       }
       return actions
     },

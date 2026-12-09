@@ -1,15 +1,7 @@
 import { useCallback, useRef, useState } from 'react'
 import { toast } from '@/shared/feedback/toast'
-import {
-  buildQuizQuestionsCopyText,
-  type QuizCopyQuestion,
-} from './quizQuestionCopyText'
+import { buildQuizQuestionsCopyText, type QuizCopyQuestion } from './quizQuestionCopyText'
 
-/**
- * 复制题目: put the whole answering window's questions (stem, options, answer,
- * 解析) on the clipboard as plain text. The request id keeps a stale write from
- * clearing the busy state of a newer copy.
- */
 export function useCopyQuizQuestionsText() {
   const [copying, setCopying] = useState(false)
   const requestRef = useRef(0)

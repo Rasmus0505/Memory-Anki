@@ -33,9 +33,7 @@ def find_duplicate_question(
             PalaceQuizQuestion.classified_chapter_id == normalized_payload["classified_chapter_id"],
             PalaceQuizQuestion.deleted_at.is_(None),
         )
-    candidates = (
-        query.order_by(PalaceQuizQuestion.sort_order.asc(), PalaceQuizQuestion.id.asc()).all()
-    )
+    candidates = query.order_by(PalaceQuizQuestion.sort_order.asc(), PalaceQuizQuestion.id.asc()).all()
     for candidate in candidates:
         if exclude_question_id is not None and candidate.id == exclude_question_id:
             continue
@@ -60,9 +58,7 @@ def _normalize_import_text(value: Any) -> str:
         "？": "?",
         "！": "!",
     }
-    text = text.translate(
-        str.maketrans(punctuation_map)
-    )
+    text = text.translate(str.maketrans(punctuation_map))
     text = text.replace('"', "").replace("'", "")
     text = re.sub(r"^\s*\d+\s*[.、．]\s*", "", text)
     text = re.sub(r"\s+", "", text)
@@ -105,9 +101,7 @@ def build_existing_import_dedup_keys(
     excluded_ids = exclude_question_ids or set()
     return {
         question_row_to_import_dedup_key(question)
-        for question in session.query(PalaceQuizQuestion)
-        .filter(PalaceQuizQuestion.deleted_at.is_(None))
-        .all()
+        for question in session.query(PalaceQuizQuestion).filter(PalaceQuizQuestion.deleted_at.is_(None)).all()
         if question.id not in excluded_ids
     }
 

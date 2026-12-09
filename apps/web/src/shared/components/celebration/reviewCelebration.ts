@@ -1,16 +1,9 @@
 import { cue } from '@/shared/fx'
 import { APP_EVENT_NAMES, emitAppEvent } from '@/shared/events/appEvents'
-import {
-  triggerCelebration,
-  type CelebrationScenario,
-} from '@/shared/feedback/feedbackCenter'
+import { triggerCelebration, type CelebrationScenario } from '@/shared/feedback/feedbackCenter'
 
 export type ReviewCelebrationKind =
-  | 'milestone'
-  | 'branch_clear'
-  | 'all_clear_ready'
-  | 'session_complete'
-  | 'quiz_correct'
+  | 'milestone' | 'branch_clear' | 'all_clear_ready' | 'session_complete' | 'quiz_correct'
 
 const SCENARIO_BY_KIND: Record<ReviewCelebrationKind, CelebrationScenario> = {
   milestone: 'milestone',
@@ -39,9 +32,6 @@ export function emitReviewCelebration(args: {
     scenario: SCENARIO_BY_KIND[kind],
     soundEnabled,
     volume,
-    audioCue: {
-      kind: kind === 'quiz_correct' ? 'branch_clear' : kind,
-      milestoneStep,
-    },
+    audioCue: { kind: kind === 'quiz_correct' ? 'branch_clear' : kind, milestoneStep },
   })
 }

@@ -81,8 +81,7 @@ export default function Knowledge() {
   ))
 
   const selectedNodeUid =
-    selectedNodes?.[0]?.uid ||
-    (selectedNodes?.[0]?.rawData?.uid as string | undefined) ||
+    selectedNodes?.[0]?.uid || (selectedNodes?.[0]?.rawData?.uid as string | undefined) ||
     (selectedNodes?.[0]?.rawData?.data as Record<string, unknown> | undefined)?.uid as string | undefined
 
   const selectedNode = selectedNodes[0] ?? null
@@ -120,10 +119,7 @@ export default function Knowledge() {
     (meta as SubjectSummary | null)?.id === selectedSubjectId ? (meta as SubjectSummary | null) : null
   const activeSubject = selectedSubjectMeta ?? subjects.find((item) => item.id === selectedSubjectId) ?? null
   const isSubjectEditorReady = Boolean(
-    selectedSubjectId &&
-      selectedSubjectMeta?.id === selectedSubjectId &&
-      editorState &&
-      !isLoading,
+    selectedSubjectId && selectedSubjectMeta?.id === selectedSubjectId && editorState && !isLoading,
   )
   const applyImportedSubjectEditorState = useCallback(
     async (nextState: MindMapEditorState, context?: ImportApplyContext) => {
@@ -244,9 +240,7 @@ export default function Knowledge() {
     setSelectedSubjectId(items[0]?.id ?? null)
   }
 
-  const rowMenus = usePalaceMenuActions({
-    onChanged: () => refreshSubjects(),
-  })
+  const rowMenus = usePalaceMenuActions({ onChanged: () => refreshSubjects() })
 
   const handleCreateSubject = async () => {
     const name = newSubjectName.trim()
@@ -351,9 +345,7 @@ export default function Knowledge() {
           title="知识树编辑器"
           actions={
             <div className="flex flex-wrap items-center gap-2">
-              <Button asChild size="sm" variant="outline">
-                <Link to="/palaces">返回学科书架</Link>
-              </Button>
+              <Button asChild size="sm" variant="outline"><Link to="/palaces">返回学科书架</Link></Button>
               {renderStatus()}
             </div>
           }
@@ -503,9 +495,7 @@ export default function Knowledge() {
                       <div className="text-sm font-semibold">关联宫殿</div>
                       <div className="flex items-center gap-2">
                         {selectedChapterId ? (
-                          <Link to="/freestyle">
-                            <Button size="sm" variant="outline">开始思维导图复习</Button>
-                          </Link>
+                          <Link to="/freestyle"><Button size="sm" variant="outline">开始思维导图复习</Button></Link>
                         ) : null}
                       </div>
                     </div>
@@ -522,9 +512,7 @@ export default function Knowledge() {
                           >
                             <span>{palace.title}</span>
                             <span className="flex flex-wrap items-center justify-end gap-2">
-                              <Badge
-                                variant={palace.review_status === 'due' ? 'default' : 'outline'}
-                              >
+                              <Badge variant={palace.review_status === 'due' ? 'default' : 'outline'} >
                                 {palace.review_status === 'marking_required'
                                   ? '开始标记'
                                   : palace.review_status === 'due'
@@ -543,10 +531,7 @@ export default function Knowledge() {
                         ))}
                       </div>
                     ) : (
-                      <EmptyState
-                        variant="link"
-                        title="当前章节还没有关联任何宫殿"
-                      />
+                      <EmptyState variant="link" title="当前章节还没有关联任何宫殿" />
                     )}
                   </div>
                 </>

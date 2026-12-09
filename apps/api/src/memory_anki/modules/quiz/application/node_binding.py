@@ -36,13 +36,6 @@ def same_palace_binding_palace_id(
     question: PalaceQuizQuestion,
     requested_palace_id: int | None,
 ) -> int | None:
-    """Return the only palace a question may bind into, or None when it cannot.
-
-    A question belongs to exactly one palace; its chapter is decided by the
-    source material, never by the binder. Cross-palace edges are not a
-    supported shape, so a request naming a different target palace is rejected
-    instead of silently rewritten.
-    """
     owner_palace_id = getattr(question, "palace_id", None)
     if owner_palace_id is None:
         return None
@@ -135,10 +128,6 @@ def ensure_create_question_node_bindings(
     question_id: int,
     node_uids: list[str] | None = None,
 ) -> int:
-    """Ensure a palace-owned question has ≥1 node binding (default: palace root).
-
-    Does not commit — callers own the UnitOfWork / transaction boundary.
-    """
     palace = get_palace_or_raise(session, palace_id)
     editor_doc = getattr(palace, "editor_doc", None)
     descendants, _labels = collect_node_descendants(editor_doc)
@@ -150,9 +139,7 @@ def ensure_create_question_node_bindings(
     if node_uids:
         unknown = [uid for uid in node_uids if known_uids and uid not in known_uids]
         if unknown:
-            raise PalaceQuizValidationError(
-                f"节点不存在或不属于当前宫殿：{', '.join(unknown[:5])}"
-            )
+            raise PalaceQuizValidationError(f"节点不存在或不属于当前宫殿：{', '.join(unknown[:5])}")
         selected = list(node_uids)
         reason = "手动绑定"
     if not selected:
@@ -202,17 +189,6 @@ def rehome_orphaned_question_bindings(
     editor_doc: Any,
     previous_editor_doc: Any = None,
 ) -> dict[str, int]:
-    """Keep every question attached to a node that still exists.
-
-    Deleting a card must not orphan its questions: an edge whose ``node_uid`` is
-    gone from the document is moved to the nearest surviving ancestor when the
-    question has no other live binding, and dropped when the question is still
-    bound elsewhere (a second edge would only double-count it).
-
-    A document with no nodes at all is left untouched — there is nowhere safe to
-    point, and the caller may be hydrating a blank palace. Does not commit;
-    callers own the transaction boundary.
-    """
     descendants, _labels = collect_node_descendants(editor_doc)
     live_uids = {str(uid).strip() for uid in descendants if str(uid).strip()}
     if not live_uids:
@@ -246,11 +222,7 @@ def rehome_orphaned_question_bindings(
         )
         .all()
     )
-    live_questions = {
-        int(row.question_id)
-        for row in rows
-        if str(row.node_uid or "").strip() in live_uids
-    }
+    live_questions = {int(row.question_id) for row in rows if str(row.node_uid or "").strip() in live_uids}
     orphan_rows_by_question: dict[int, list[PalaceQuizQuestionNodeBinding]] = {}
     for row in rows:
         if str(row.node_uid or "").strip() in live_uids:
@@ -271,9 +243,7 @@ def rehome_orphaned_question_bindings(
         target_uid = nearest_live_parent_uid(str(kept.node_uid or "").strip())
         kept.node_uid = target_uid or root_uid
         kept.reason = (
-            REMOVED_NODE_ANCESTOR_REASON
-            if target_uid and target_uid != root_uid
-            else REMOVED_NODE_ROOT_REASON
+            REMOVED_NODE_ANCESTOR_REASON if target_uid and target_uid != root_uid else REMOVED_NODE_ROOT_REASON
         )
         kept.updated_at = now
         rehomed += 1
@@ -383,11 +353,7 @@ def list_palace_node_bindings(session: Session, palace_id: int) -> list[dict[str
         )
         .all()
     )
-    owner_ids = {
-        int(question.palace_id)
-        for _row, question in rows
-        if question.palace_id is not None
-    }
+    owner_ids = {int(question.palace_id) for _row, question in rows if question.palace_id is not None}
     titles = _palace_title_map(session, owner_ids | {palace_id})
     node_labels = _node_label_map(session, palace_id)
     target_title = titles.get(palace_id, "")
@@ -448,12 +414,6 @@ def mutate_quiz_node_bindings(
     add: list[dict[str, Any]] | None = None,
     remove: list[dict[str, Any]] | None = None,
 ) -> dict[str, Any]:
-    """Manually add/remove edges for questions owned by ``palace_id``.
-
-    A question binds into the palace that owns it, so every add item is written
-    against the question's own palace. Items naming a different
-    ``target_palace_id`` / ``palace_id`` are skipped rather than honored.
-    """
     get_palace_or_raise(session, palace_id)
 
     remove_rows = remove or []
@@ -503,9 +463,7 @@ def mutate_quiz_node_bindings(
     def _known_uids(target_id: int) -> set[str]:
         if target_id not in known_uids_by_palace:
             target_palace = get_palace_or_raise(session, target_id)
-            descendants, _labels = collect_node_descendants(
-                getattr(target_palace, "editor_doc", None)
-            )
+            descendants, _labels = collect_node_descendants(getattr(target_palace, "editor_doc", None))
             known_uids_by_palace[target_id] = set(descendants.keys())
         return known_uids_by_palace[target_id]
 
@@ -599,4 +557,3 @@ __all__ = [
     "resolve_palace_root_node_uid",
     "search_mindmap_nodes",
 ]
-

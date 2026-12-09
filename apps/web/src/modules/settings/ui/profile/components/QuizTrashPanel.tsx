@@ -17,13 +17,7 @@ import { toast } from '@/shared/feedback/toast'
 import { Badge } from '@/shared/components/ui/badge'
 import { Button } from '@/shared/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/shared/components/ui/card'
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
-} from '@/shared/components/ui/dialog'
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/shared/components/ui/dialog'
 import { appConfirm } from '@/shared/components/ui/native-dialog'
 import { EmptyState } from '@/shared/components/state-placeholders'
 
@@ -74,10 +68,7 @@ export function QuizTrashPanel() {
   }
 
   const handlePermanentDelete = async (item: QuizTrashItem) => {
-    const confirmed = await appConfirm('永久删除这道题？作答记录一并删除，不可恢复。', {
-      tone: 'danger',
-      confirmText: '永久删除',
-    })
+    const confirmed = await appConfirm('永久删除这道题？作答记录一并删除，不可恢复。', { tone: 'danger', confirmText: '永久删除' })
     if (!confirmed) return
     try {
       await permanentDeletePalaceQuizQuestionApi(item.id)
@@ -124,16 +115,11 @@ export function QuizTrashPanel() {
           </CardTitle>
         </CardHeader>
         <CardContent className="space-y-3">
-          <p className="text-sm text-muted-foreground">
-            恢复后回到原位置，作答记录和复习进度都保留。
-          </p>
+          <p className="text-sm text-muted-foreground">恢复后回到原位置，作答记录和复习进度都保留。</p>
           {loading ? (
             <div className="py-6 text-sm text-muted-foreground">正在读取回收站…</div>
           ) : items.length === 0 ? (
-            <EmptyState
-              variant="list"
-              title="回收站是空的"
-            />
+            <EmptyState variant="list" title="回收站是空的" />
           ) : (
             <>
               <div className="text-xs text-muted-foreground">共 {total} 道题</div>
@@ -142,9 +128,7 @@ export function QuizTrashPanel() {
                   key={item.id}
                   items={composeMenu(
                     [menuItem('预览', Eye, () => setPreview(item))],
-                    [menuItem('恢复题目', RotateCcw, () => void handleRestore(item), {
-                      disabled: item.palace_deleted,
-                    })],
+                    [menuItem('恢复题目', RotateCcw, () => void handleRestore(item), { disabled: item.palace_deleted })],
                     [menuItem('永久删除', Trash2, () => void handlePermanentDelete(item), { danger: true })],
                   )}
                 >
@@ -157,24 +141,13 @@ export function QuizTrashPanel() {
                       <div className="mt-1 flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
                         <Badge variant="outline">{getQuestionTypeLabel(item.question_type)}</Badge>
                         <span>{item.palace_title || '章节题'}</span>
-                        {item.palace_deleted ? (
-                          <Badge variant="destructive">宫殿已删除</Badge>
-                        ) : null}
+                        {item.palace_deleted ? (<Badge variant="destructive">宫殿已删除</Badge>) : null}
                         <span>删除于 {formatDeletedAt(item.deleted_at)}</span>
-                        <span>
-                          答对 {item.correct_count} / 作答 {item.attempt_count}
-                        </span>
+                        <span>答对 {item.correct_count} / 作答 {item.attempt_count}</span>
                       </div>
                     </div>
                     <div className="flex shrink-0 flex-wrap gap-2">
-                      <Button
-                        type="button"
-                        size="sm"
-                        variant="outline"
-                        onClick={() => setPreview(item)}
-                      >
-                        预览
-                      </Button>
+                      <Button type="button" size="sm" variant="outline" onClick={() => setPreview(item)} >预览</Button>
                       <Button
                         type="button"
                         size="sm"
@@ -234,9 +207,7 @@ export function QuizTrashPanel() {
               {preview.analysis ? (
                 <div>
                   <div className="font-medium">解析</div>
-                  <div className="mt-1 whitespace-pre-wrap text-muted-foreground">
-                    {preview.analysis}
-                  </div>
+                  <div className="mt-1 whitespace-pre-wrap text-muted-foreground">{preview.analysis}</div>
                 </div>
               ) : null}
             </div>

@@ -24,9 +24,7 @@ from ._base import Base
 
 class EnglishReadingProfile(Base):
     __tablename__ = "english_reading_profiles"
-    __table_args__ = (
-        Index("ix_english_reading_profiles_updated_at", "updated_at"),
-    )
+    __table_args__ = (Index("ix_english_reading_profiles_updated_at", "updated_at"),)
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
     declared_cefr: Mapped[str] = mapped_column(String(8), nullable=False, default="B1")
@@ -81,9 +79,7 @@ class EnglishReadingMaterial(Base):
 
 class EnglishReadingVersion(Base):
     __tablename__ = "english_reading_versions"
-    __table_args__ = (
-        Index("ix_english_reading_versions_material_created", "material_id", "created_at"),
-    )
+    __table_args__ = (Index("ix_english_reading_versions_material_created", "material_id", "created_at"),)
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
     material_id: Mapped[int] = mapped_column(
@@ -212,9 +208,7 @@ class EnglishReadingVocabularyNote(Base):
 
 class EnglishReadingLexiconCache(Base):
     __tablename__ = "english_reading_lexicon_cache"
-    __table_args__ = (
-        Index("ix_english_reading_lexicon_cache_updated", "updated_at"),
-    )
+    __table_args__ = (Index("ix_english_reading_lexicon_cache_updated", "updated_at"),)
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
     normalized_surface: Mapped[str] = mapped_column(String(320), nullable=False, unique=True)
@@ -234,9 +228,7 @@ class EnglishReadingLexiconCache(Base):
 
 class EnglishReadingDictionaryCache(Base):
     __tablename__ = "english_reading_dictionary_cache"
-    __table_args__ = (
-        Index("ix_english_reading_dictionary_cache_updated", "updated_at"),
-    )
+    __table_args__ = (Index("ix_english_reading_dictionary_cache_updated", "updated_at"),)
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
     normalized_surface: Mapped[str] = mapped_column(String(320), nullable=False, unique=True)
@@ -272,7 +264,9 @@ class EnglishReadingArticle(Base):
     content: Mapped[str] = mapped_column(Text, nullable=False, default="")
     word_count: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
     depth: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
-    parent_article_id: Mapped[int | None] = mapped_column(Integer, ForeignKey("english_reading_articles.id", ondelete="CASCADE"), nullable=True)
+    parent_article_id: Mapped[int | None] = mapped_column(
+        Integer, ForeignKey("english_reading_articles.id", ondelete="CASCADE"), nullable=True
+    )
     generation_config_json: Mapped[str] = mapped_column(Text, nullable=False, default="{}")
     created_at: Mapped[datetime | None] = mapped_column(DateTime, default=utc_now_naive)
     updated_at: Mapped[datetime | None] = mapped_column(DateTime, default=utc_now_naive, onupdate=utc_now_naive)
@@ -282,11 +276,15 @@ class EnglishReadingTarget(Base):
     __tablename__ = "english_reading_targets"
     __table_args__ = (
         Index("ix_english_reading_targets_article", "article_id", "start_offset"),
-        UniqueConstraint("article_id", "target_type", "start_offset", "end_offset", name="uq_english_reading_target_anchor"),
+        UniqueConstraint(
+            "article_id", "target_type", "start_offset", "end_offset", name="uq_english_reading_target_anchor"
+        ),
     )
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
-    article_id: Mapped[int] = mapped_column(Integer, ForeignKey("english_reading_articles.id", ondelete="CASCADE"), nullable=False)
+    article_id: Mapped[int] = mapped_column(
+        Integer, ForeignKey("english_reading_articles.id", ondelete="CASCADE"), nullable=False
+    )
     target_type: Mapped[str] = mapped_column(String(16), nullable=False)
     start_offset: Mapped[int] = mapped_column(Integer, nullable=False)
     end_offset: Mapped[int] = mapped_column(Integer, nullable=False)
@@ -305,7 +303,9 @@ class EnglishReadingExplanation(Base):
     )
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
-    target_id: Mapped[int] = mapped_column(Integer, ForeignKey("english_reading_targets.id", ondelete="CASCADE"), nullable=False)
+    target_id: Mapped[int] = mapped_column(
+        Integer, ForeignKey("english_reading_targets.id", ondelete="CASCADE"), nullable=False
+    )
     operation_id: Mapped[str] = mapped_column(String(80), nullable=False)
     explanation_type: Mapped[str] = mapped_column(String(24), nullable=False)
     cefr: Mapped[str] = mapped_column(String(8), nullable=False, default="B1")
@@ -323,8 +323,12 @@ class EnglishReadingGenerationRun(Base):
     )
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
-    owner_article_id: Mapped[int] = mapped_column(Integer, ForeignKey("english_reading_articles.id", ondelete="CASCADE"), nullable=False)
-    result_article_id: Mapped[int | None] = mapped_column(Integer, ForeignKey("english_reading_articles.id", ondelete="SET NULL"), nullable=True)
+    owner_article_id: Mapped[int] = mapped_column(
+        Integer, ForeignKey("english_reading_articles.id", ondelete="CASCADE"), nullable=False
+    )
+    result_article_id: Mapped[int | None] = mapped_column(
+        Integer, ForeignKey("english_reading_articles.id", ondelete="SET NULL"), nullable=True
+    )
     operation_id: Mapped[str] = mapped_column(String(80), nullable=False)
     status: Mapped[str] = mapped_column(String(20), nullable=False, default="running")
     target_ids_json: Mapped[str] = mapped_column(Text, nullable=False, default="[]")
@@ -344,6 +348,10 @@ class EnglishReadingArticleTargetLink(Base):
     )
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
-    article_id: Mapped[int] = mapped_column(Integer, ForeignKey("english_reading_articles.id", ondelete="CASCADE"), nullable=False)
-    target_id: Mapped[int] = mapped_column(Integer, ForeignKey("english_reading_targets.id", ondelete="CASCADE"), nullable=False)
+    article_id: Mapped[int] = mapped_column(
+        Integer, ForeignKey("english_reading_articles.id", ondelete="CASCADE"), nullable=False
+    )
+    target_id: Mapped[int] = mapped_column(
+        Integer, ForeignKey("english_reading_targets.id", ondelete="CASCADE"), nullable=False
+    )
     created_at: Mapped[datetime | None] = mapped_column(DateTime, default=utc_now_naive)

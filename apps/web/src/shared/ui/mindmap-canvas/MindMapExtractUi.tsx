@@ -2,19 +2,9 @@ import { createPortal } from 'react-dom'
 import type { ExtractDropMode } from './mindMapExtractDrag'
 import { getExtractPortalHost } from './mindMapExtractDrag'
 
-const MODE_LABEL: Record<ExtractDropMode, string> = {
-  before: '同级 · 前',
-  after: '同级 · 后',
-  inside: '成为子卡片',
-}
+const MODE_LABEL: Record<ExtractDropMode, string> = { before: '同级 · 前', after: '同级 · 后', inside: '成为子卡片' }
 
-export function ExtractDropPlaceholders({
-  mode,
-  visible,
-}: {
-  mode: ExtractDropMode | null
-  visible: boolean
-}) {
+export function ExtractDropPlaceholders({ mode, visible }: { mode: ExtractDropMode | null; visible: boolean }) {
   if (!visible || !mode) return null
   if (mode === 'before') {
     return (
@@ -78,11 +68,7 @@ export function ExtractDropPlaceholders({
   )
 }
 
-export function ExtractGhostPortal({
-  ghost,
-}: {
-  ghost: { x: number; y: number; text: string } | null
-}) {
+export function ExtractGhostPortal({ ghost }: { ghost: { x: number; y: number; text: string } | null }) {
   if (!ghost) return null
   const portalHost = getExtractPortalHost()
   if (!portalHost) return null
@@ -92,9 +78,7 @@ export function ExtractGhostPortal({
       className="pointer-events-none fixed z-[10000] max-w-[14rem] -translate-x-1/2 -translate-y-[110%] rounded-xl border-2 border-dashed border-primary bg-primary-soft/95 px-3 py-2 text-xs font-medium text-primary-strong shadow-xl"
       style={{ left: ghost.x, top: ghost.y - 8 }}
     >
-      <div className="mb-0.5 text-[11px] font-semibold uppercase tracking-wide text-primary/90">
-        新卡片
-      </div>
+      <div className="mb-0.5 text-[11px] font-semibold uppercase tracking-wide text-primary/90">新卡片</div>
       {ghost.text}
     </div>,
     portalHost,

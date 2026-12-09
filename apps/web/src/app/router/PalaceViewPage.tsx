@@ -7,11 +7,7 @@ import { buildAttachmentUrl, getPalaceEditorApi, savePalaceEditorApi } from '@/m
 import { PageHeader } from '@/shared/components/layout/PageHeader'
 import { MindMapSplitLayout, SplitPanelToggle } from '@/shared/components/layout/MindMapSplitLayout'
 import { LoadingState } from '@/shared/components/state-placeholders'
-import {
-  MindMapEditorSurface,
-  MindMapPageToolbar,
-  type MindMapEditorSurfaceHandle,
-} from '@/modules/content/public'
+import { MindMapEditorSurface, MindMapPageToolbar, type MindMapEditorSurfaceHandle } from '@/modules/content/public'
 import { Badge } from '@/shared/components/ui/badge'
 import { Card, CardContent } from '@/shared/components/ui/card'
 import { useMindMapDocumentSession } from '@/shared/hooks/useMindMapDocumentSession'
@@ -41,9 +37,7 @@ export default function PalaceView() {
   const { openQuizLauncher } = useQuizLauncher()
   const parsedPalaceId = id ? Number(id) : null
   const palaceId =
-    parsedPalaceId != null && Number.isFinite(parsedPalaceId) && parsedPalaceId > 0
-      ? parsedPalaceId
-      : null
+    parsedPalaceId != null && Number.isFinite(parsedPalaceId) && parsedPalaceId > 0 ? parsedPalaceId : null
   const isPwaClient = detectClientSource() === 'pwa'
   const mindMapFrameRef = useRef<MindMapEditorSurfaceHandle | null>(null)
   const [mindMapFullscreen, setMindMapFullscreen] = useState(false)
@@ -56,14 +50,7 @@ export default function PalaceView() {
   const [shouldMountMindMap, setShouldMountMindMap] = useState(false)
   const [hostReadyTimedOut, setHostReadyTimedOut] = useState(false)
 
-  const {
-    meta,
-    editorState: sessionEditorState,
-    isLoading,
-    error,
-    pendingConflict,
-    resolveConflict,
-  } = useMindMapDocumentSession({
+  const { meta, editorState: sessionEditorState, isLoading, error, pendingConflict, resolveConflict } = useMindMapDocumentSession({
     entityId: palaceId,
     adapter: {
       load: getPalaceEditorApi,
@@ -89,9 +76,7 @@ export default function PalaceView() {
     studyRoute: fullPath,
     isActive,
   })
-  const displayedEditorState = practice.editorMode === 'recall'
-    ? practice.activeMindMapEditorState
-    : editorState
+  const displayedEditorState = practice.editorMode === 'recall' ? practice.activeMindMapEditorState : editorState
 
   useEffect(() => {
     if (!palace || !editorState) {
@@ -156,10 +141,7 @@ export default function PalaceView() {
   }
 
   const handleOpenQuizPage = () => {
-    openQuizLauncher({
-      palaceId: palace.id,
-      scene: 'practice',
-    })
+    openQuizLauncher({ palaceId: palace.id, scene: 'practice' })
   }
 
   return (
@@ -245,10 +227,7 @@ export default function PalaceView() {
           <CardContent className={cn('flex min-h-0 flex-1 flex-col p-0', mindMapFullscreen && 'h-full')}>
             <div className="flex h-full min-h-0 flex-col gap-2">
               <MindMapPageToolbar
-                quizAction={{
-                  label: '做题',
-                  onClick: handleOpenQuizPage,
-                }}
+                quizAction={{ label: '做题', onClick: handleOpenQuizPage }}
                 immersiveAction={isPwaClient ? null : {
                   label: '半屏编辑',
                   active: mindMapFullscreen,
@@ -257,9 +236,7 @@ export default function PalaceView() {
                   },
                 }}
                 nativeFullscreenAction={{
-                  label: isPwaClient
-                    ? mindMapNativeFullscreen ? '退出全屏' : '全屏编辑'
-                    : '全屏编辑',
+                  label: isPwaClient ? mindMapNativeFullscreen ? '退出全屏' : '全屏编辑' : '全屏编辑',
                   active: mindMapNativeFullscreen,
                   onClick: () => {
                     void handleNativeFullscreenToolbarToggle()

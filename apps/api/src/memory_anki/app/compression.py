@@ -1,13 +1,3 @@
-"""响应压缩（gzip），纯 ASGI。
-
-为什么不用 Starlette 自带的 GZipMiddleware：这个版本会把 text/event-stream 也压缩并缓冲，
-实时推送（学习会话直播、AI 任务进度）就会卡住不动。这里只压缩白名单里的文本类型，
-在响应头那一刻就决定压不压；不压的原样流式透传。
-
-- 前端打包文件（带 hash 的 /assets/...）不会变：压缩结果按路径+ETag 缓存在内存里，只压一次。
-- 太小的响应不压（省 CPU，压了也不划算）。
-"""
-
 from __future__ import annotations
 
 import gzip

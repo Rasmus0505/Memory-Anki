@@ -11,25 +11,8 @@ import {
 
 const EMPTY_TREE: PalaceDirectoryTree = { subjects: [], ungrouped: [] }
 
-/**
- * Shared cache key for 「学科 → 章节 → 宫殿」.
- *
- * It lives under the catalog query prefix on purpose: the app-level
- * `PalaceCatalogQueryInvalidationBridge` already invalidates that prefix on
- * `PALACE_CATALOG_INVALIDATED_EVENT`, so a binding/title change from any
- * surface (knowledge page, drag here, unit reconcile) refreshes the directory
- * without this hook keeping its own event listener.
- */
-export const PALACE_DIRECTORY_TREE_QUERY_KEY = [
-  ...PALACE_CATALOG_GROUPED_QUERY_KEY,
-  'directory-tree',
-] as const
+export const PALACE_DIRECTORY_TREE_QUERY_KEY = [...PALACE_CATALOG_GROUPED_QUERY_KEY, 'directory-tree'] as const
 
-/**
- * Loads the three reads that together describe the tree. A chapter tree that
- * fails to load degrades to an empty chapter list for that subject instead of
- * hiding the whole directory.
- */
 async function loadPalaceDirectoryTree(): Promise<PalaceDirectoryTree> {
   const [subjects, grouped] = await Promise.all([
     getSubjectsApi(),
@@ -57,35 +40,15 @@ export interface UsePalaceDirectoryTreeOptions {
   enabled?: boolean
 }
 
-/**
- * Reads the palace directory from the shared query cache.
- *
- * Opening another palace swaps the editor route, which mounts a *new* editor
- * page instance — a hook with only local state therefore re-read the whole
- * catalog and flashed 「正在加载目录…」 on every chapter switch. The query cache
- * lets that new instance paint the directory it already has while the
- * revalidation runs in the background (default `staleTime` is 0, so freshness
- * is unchanged: every editor mount still re-reads the live catalog).
- */
-export function usePalaceDirectoryTree({
-  enabled = true,
-}: UsePalaceDirectoryTreeOptions = {}): UsePalaceDirectoryTreeResult {
-  const query = useQuery({
-    queryKey: PALACE_DIRECTORY_TREE_QUERY_KEY,
-    queryFn: loadPalaceDirectoryTree,
-    enabled,
-  })
+export function usePalaceDirectoryTree({ enabled = true }: UsePalaceDirectoryTreeOptions = {}): UsePalaceDirectoryTreeResult {
+  const query = useQuery({ queryKey: PALACE_DIRECTORY_TREE_QUERY_KEY, queryFn: loadPalaceDirectoryTree, enabled })
   const { refetch } = query
 
   const refresh = useCallback(async () => {
     await refetch()
   }, [refetch])
 
-  const error = query.error
-    ? query.error instanceof Error
-      ? query.error.message
-      : '加载宫殿目录失败。'
-    : null
+  const error = query.error ? query.error instanceof Error ? query.error.message : '加载宫殿目录失败。' : null
 
   return {
     tree: query.data ?? EMPTY_TREE,

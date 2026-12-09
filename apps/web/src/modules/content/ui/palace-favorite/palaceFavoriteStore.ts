@@ -1,19 +1,7 @@
 import { useSyncExternalStore } from 'react'
 import { APP_EVENT_NAMES, emitAppEvent, onAppEvent } from '@/shared/events/appEvents'
-import {
-  getFavoritePalaceIdsApi,
-  setPalaceFavoriteApi,
-} from '@/modules/content/domain/palace-entity/api'
+import { getFavoritePalaceIdsApi, setPalaceFavoriteApi } from '@/modules/content/domain/palace-entity/api'
 
-/**
- * One shared favorite set for the whole window.
- *
- * The palace catalog is served from a startup snapshot that a favorite toggle
- * does not rewrite, so every surface (shelf cards, the freestyle rail, the HUD,
- * the round sheet) reads this store instead of each palace payload. A toggle
- * publishes in the same tick and broadcasts `palaceFavoriteChanged`, so another
- * mounted page or another tab updates without a catalog reload.
- */
 const EMPTY: ReadonlySet<number> = new Set()
 let favoriteIds: ReadonlySet<number> = EMPTY
 let loaded = false
@@ -49,11 +37,6 @@ function listen() {
   })
 }
 
-/**
- * Vitest proxies a wholesale-mocked API module and throws on an export the
- * mock did not list. Reading through this guard keeps an old mock from taking
- * down every card that renders a star.
- */
 function optionalApi<T>(read: () => T): T | null {
   try {
     const value = read()
@@ -104,10 +87,6 @@ export function refreshPalaceFavorites(): Promise<void> {
   return loading
 }
 
-/**
- * Optimistically flip the flag, then persist. Reverts only when no newer change
- * for the same palace has superseded this one.
- */
 export async function setPalaceFavorite(palaceId: number, isFavorite: boolean): Promise<void> {
   const before = favoriteIds
   localRevision += 1
@@ -135,11 +114,7 @@ export function getPalaceFavoritesSnapshot(): ReadonlySet<number> {
 }
 
 export function usePalaceFavoriteIds(): ReadonlySet<number> {
-  return useSyncExternalStore(
-    subscribePalaceFavorites,
-    getPalaceFavoritesSnapshot,
-    getPalaceFavoritesSnapshot,
-  )
+  return useSyncExternalStore(subscribePalaceFavorites, getPalaceFavoritesSnapshot, getPalaceFavoritesSnapshot)
 }
 
 export function useIsPalaceFavorite(palaceId: number): boolean {

@@ -12,10 +12,6 @@ import type { QuizFlowWorkspaceModel } from './useQuizFlowWorkspace'
 
 const shortDay = (day: string) => day.slice(5).replace('-', '/')
 
-/**
- * 新宫殿冲刺进度：一颗小芯片说「能不能按时学完」，点开看剩多少、每天要多少、近几天实际多少。
- * 不设每日上限，只如实提示。
- */
 export function SprintPaceChip({ vm }: { vm: QuizFlowWorkspaceModel }) {
   const pace = vm.session?.sprint
   const [open, setOpen] = useState(false)

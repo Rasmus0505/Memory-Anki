@@ -11,16 +11,11 @@
 }
 
 .qf-icon-btn:active:not(:disabled) {
-  transform: scaleX(1.1) scaleY(0.86);
-  box-shadow: var(--shadow-qf-clay-pressed);
-  color: var(--color-qf-ink-strong);
+  transform: scaleX(1.1) scaleY(0.86); box-shadow: var(--shadow-qf-clay-pressed); color: var(--color-qf-ink-strong);
   transition-duration: 70ms;
 }
 
-.qf-icon-btn:disabled {
-  opacity: 0.3;
-  pointer-events: none;
-}
+.qf-icon-btn:disabled { opacity: 0.3; pointer-events: none; }
 
 .qf-swipe-track {
   position: relative;
@@ -52,60 +47,33 @@
 
 /* Tactile depth on the outgoing active card during live touch swipe (--qf-drag-p: 0..1) */
 .qf-card-active {
-  transform: scale(calc(1 - var(--qf-drag-p, 0) * 0.032));
-  opacity: calc(1 - var(--qf-drag-p, 0) * 0.14);
-  transition:
-    transform var(--qf-drag-ms, 0ms) cubic-bezier(0.22, 1, 0.36, 1),
-    opacity var(--qf-drag-ms, 0ms) cubic-bezier(0.22, 1, 0.36, 1);
+  transform: scale(calc(1 - var(--qf-drag-p, 0) * 0.032)); opacity: calc(1 - var(--qf-drag-p, 0) * 0.14);
+  transition: transform var(--qf-drag-ms, 0ms) cubic-bezier(0.22, 1, 0.36, 1), opacity var(--qf-drag-ms, 0ms) cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .qf-card-active {
-    transform: none;
-    opacity: 1;
-  }
+  .qf-card-active { transform: none; opacity: 1; }
 }
 
 /* Dedicated inner scroller inside rounded cards and bottom sheets (never overridden by card overflow:hidden). */
 .qf-scroll-panel {
-  overflow-y: auto;
-  overflow-x: hidden;
-  overscroll-behavior: contain;
-  touch-action: pan-y;
+  overflow-y: auto; overflow-x: hidden; overscroll-behavior: contain; touch-action: pan-y;
   -webkit-overflow-scrolling: touch;
 }
 
 .qf-card-glow {
-  position: absolute;
-  inset: 0 0 auto 0;
-  height: 11rem;
-  pointer-events: none;
-  background: radial-gradient(
-    90% 100% at 50% 0%,
-    color-mix(in srgb, var(--qf-accent, var(--color-qf-sky)) 9%, transparent),
-    transparent 74%
-  );
+  position: absolute; inset: 0 0 auto 0; height: 11rem; pointer-events: none;
+  background: radial-gradient( 90% 100% at 50% 0%, color-mix(in srgb, var(--qf-accent, var(--color-qf-sky)) 9%, transparent), transparent 74% );
   transition: background 420ms ease;
 }
 
 .qf-card-hairline {
-  position: absolute;
-  inset: 0 2.25rem auto 2.25rem;
-  height: 1px;
-  pointer-events: none;
-  background: linear-gradient(
-    90deg,
-    transparent,
-    color-mix(in srgb, var(--qf-accent, var(--color-qf-sky)) 72%, transparent),
-    transparent
-  );
+  position: absolute; inset: 0 2.25rem auto 2.25rem; height: 1px; pointer-events: none;
+  background: linear-gradient( 90deg, transparent, color-mix(in srgb, var(--qf-accent, var(--color-qf-sky)) 72%, transparent), transparent );
 }
 
 .qf-chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.35rem;
-  border-radius: 9999px;
+  display: inline-flex; align-items: center; gap: 0.35rem; border-radius: 9999px;
   border: 1px solid color-mix(in srgb, var(--qf-chip-color, var(--color-qf-sky)) 34%, transparent);
   background-color: color-mix(in srgb, var(--qf-chip-color, var(--color-qf-sky)) 13%, transparent);
   color: var(--qf-chip-color, var(--color-qf-sky));
@@ -113,45 +81,23 @@
 
 /* Vertical TikTok card transition animations (used for button/wheel/jump transitions) */
 @keyframes qf-enter-next {
-  from {
-    transform: translate3d(0, 100%, 0);
-  }
-  to {
-    transform: translate3d(0, 0, 0);
-  }
+  from { transform: translate3d(0, 100%, 0); }
+  to { transform: translate3d(0, 0, 0); }
 }
 
 @keyframes qf-enter-prev {
-  from {
-    transform: translate3d(0, -100%, 0);
-  }
-  to {
-    transform: translate3d(0, 0, 0);
-  }
+  from { transform: translate3d(0, -100%, 0); }
+  to { transform: translate3d(0, 0, 0); }
 }
 
 @keyframes qf-enter-fade {
-  from {
-    transform: scale(0.985);
-    opacity: 0;
-  }
-  to {
-    transform: scale(1);
-    opacity: 1;
-  }
+  from { transform: scale(0.985); opacity: 0; }
+  to { transform: scale(1); opacity: 1; }
 }
 
-.qf-anim-next {
-  animation: qf-enter-next 260ms cubic-bezier(0.22, 1, 0.36, 1) both;
-}
-
-.qf-anim-prev {
-  animation: qf-enter-prev 260ms cubic-bezier(0.22, 1, 0.36, 1) both;
-}
-
-.qf-anim-fade {
-  animation: qf-enter-fade 200ms ease-out both;
-}
+.qf-anim-next { animation: qf-enter-next 260ms cubic-bezier(0.22, 1, 0.36, 1) both; }
+.qf-anim-prev { animation: qf-enter-prev 260ms cubic-bezier(0.22, 1, 0.36, 1) both; }
+.qf-anim-fade { animation: qf-enter-fade 200ms ease-out both; }
 
 /* Jelly tactile option & CTA feedback inside the PWA dark quiz stage */
 /* 答对：果冻弹起——先压扁、再拉高、两次衰减回弹。 */
@@ -174,29 +120,14 @@
 }
 
 @keyframes qf-spark-burst {
-  0% {
-    transform: translate3d(-50%, -50%, 0) scale(1);
-    opacity: 1;
-  }
-  100% {
-    transform: translate3d(calc(-50% + var(--qf-sx, 0px)), calc(-50% + var(--qf-sy, 0px)), 0) scale(0);
-    opacity: 0;
-  }
+  0% { transform: translate3d(-50%, -50%, 0) scale(1); opacity: 1; }
+  100% { transform: translate3d(calc(-50% + var(--qf-sx, 0px)), calc(-50% + var(--qf-sy, 0px)), 0) scale(0); opacity: 0; }
 }
 
 @keyframes qf-pill-pop {
-  0% {
-    transform: scale(0.8);
-    opacity: 0;
-  }
-  65% {
-    transform: scale(1.06);
-    opacity: 1;
-  }
-  100% {
-    transform: scale(1);
-    opacity: 1;
-  }
+  0% { transform: scale(0.8); opacity: 0; }
+  65% { transform: scale(1.06); opacity: 1; }
+  100% { transform: scale(1); opacity: 1; }
 }
 
 @keyframes qf-nudge-down {
@@ -204,50 +135,30 @@
   50% { transform: translateY(3px); }
 }
 
-.qf-spark {
-  animation: qf-spark-burst 760ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
-}
-
-.qf-pill-pop {
-  animation: qf-pill-pop 320ms cubic-bezier(0.34, 1.56, 0.64, 1) both;
-}
-
-.qf-nudge {
-  animation: qf-nudge-down 1.4s ease-in-out infinite;
-}
+.qf-spark { animation: qf-spark-burst 760ms cubic-bezier(0.22, 1, 0.36, 1) forwards; }
+.qf-pill-pop { animation: qf-pill-pop 320ms cubic-bezier(0.34, 1.56, 0.64, 1) both; }
+.qf-nudge { animation: qf-nudge-down 1.4s ease-in-out infinite; }
 
 /* Primary jelly CTA button inside card footer */
 .qf-cta {
-  border-radius: 18px;
-  font-weight: 600;
-  background-color: var(--color-qf-ink-soft);
+  border-radius: 18px; font-weight: 600; background-color: var(--color-qf-ink-soft);
   color: var(--color-qf-ink-on-accent);
-  box-shadow:
-    inset 2px 3px 0 var(--color-qf-sheen-strong),
-    inset -3px -5px 10px var(--color-qf-cta-shade),
-    0 10px 22px -10px var(--color-qf-shadow);
+  box-shadow: inset 2px 3px 0 var(--color-qf-sheen-strong), inset -3px -5px 10px var(--color-qf-cta-shade), 0 10px 22px -10px var(--color-qf-shadow);
   transition: transform 260ms var(--ease-spring), filter 160ms ease, box-shadow 160ms ease;
 }
 
 .qf-cta[data-tone='ok'] {
   background-color: var(--color-qf-ok);
-  box-shadow:
-    inset 2px 3px 0 var(--color-qf-sheen),
-    inset -3px -5px 10px var(--color-qf-ok-shade),
-    0 10px 22px -10px color-mix(in srgb, var(--color-qf-ok) 45%, transparent);
+  box-shadow: inset 2px 3px 0 var(--color-qf-sheen), inset -3px -5px 10px var(--color-qf-ok-shade), 0 10px 22px -10px color-mix(in srgb, var(--color-qf-ok) 45%, transparent);
 }
 
 .qf-cta[data-tone='bad'] {
   background-color: var(--color-qf-bad);
-  box-shadow:
-    inset 2px 3px 0 var(--color-qf-sheen),
-    inset -3px -5px 10px var(--color-qf-bad-shade),
-    0 10px 22px -10px color-mix(in srgb, var(--color-qf-bad) 45%, transparent);
+  box-shadow: inset 2px 3px 0 var(--color-qf-sheen), inset -3px -5px 10px var(--color-qf-bad-shade), 0 10px 22px -10px color-mix(in srgb, var(--color-qf-bad) 45%, transparent);
 }
 
 .qf-cta:active:not(:disabled) {
-  transform: scaleX(1.04) scaleY(0.9) translateY(2px);
-  box-shadow: var(--shadow-qf-clay-pressed);
+  transform: scaleX(1.04) scaleY(0.9) translateY(2px); box-shadow: var(--shadow-qf-clay-pressed);
   transition-duration: 70ms;
 }
 
@@ -292,10 +203,7 @@
 }
 
 .qf-answer-theme [data-quiz-question-answer-surface] > div > div:first-child {
-  font-size: 1.125rem;
-  line-height: 1.58;
-  letter-spacing: -0.005em;
-  color: var(--color-qf-ink-strong);
+  font-size: 1.125rem; line-height: 1.58; letter-spacing: -0.005em; color: var(--color-qf-ink-strong);
 }
 
 .qf-answer-theme [data-quiz-option-index] {
@@ -321,49 +229,33 @@
 }
 
 .qf-answer-theme [data-quiz-option-index]:active:not(:disabled) {
-  transform: scaleX(1.025) scaleY(0.93) translateY(2px);
-  box-shadow: var(--shadow-qf-clay-pressed);
+  transform: scaleX(1.025) scaleY(0.93) translateY(2px); box-shadow: var(--shadow-qf-clay-pressed);
   transition-duration: 70ms;
 }
 
 .qf-answer-theme [data-quiz-option-index].border-success\/30 {
-  border-color: transparent;
-  background-color: color-mix(in srgb, var(--color-qf-ok) 30%, var(--color-qf-elevated));
+  border-color: transparent; background-color: color-mix(in srgb, var(--color-qf-ok) 30%, var(--color-qf-elevated));
   color: var(--color-qf-ink-strong);
-  box-shadow:
-    inset 2px 3px 0 color-mix(in srgb, var(--color-qf-ok) 40%, transparent),
-    inset -3px -5px 10px var(--color-qf-clay-dark),
-    0 8px 18px -8px color-mix(in srgb, var(--color-qf-ok) 40%, transparent);
+  box-shadow: inset 2px 3px 0 color-mix(in srgb, var(--color-qf-ok) 40%, transparent), inset -3px -5px 10px var(--color-qf-clay-dark), 0 8px 18px -8px color-mix(in srgb, var(--color-qf-ok) 40%, transparent);
   animation: qf-jelly-correct 620ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 .qf-answer-theme [data-quiz-option-index].border-destructive\/30 {
-  border-color: transparent;
-  background-color: color-mix(in srgb, var(--color-qf-bad) 28%, var(--color-qf-elevated));
-  color: var(--color-qf-ink-strong);
-  box-shadow: var(--shadow-qf-clay-pressed);
+  border-color: transparent; background-color: color-mix(in srgb, var(--color-qf-bad) 28%, var(--color-qf-elevated));
+  color: var(--color-qf-ink-strong); box-shadow: var(--shadow-qf-clay-pressed);
   animation: qf-jelly-wrong 520ms ease-out both;
 }
 
-.qf-answer-theme [data-quiz-option-index]:disabled:not(.border-success\/30):not(.border-destructive\/30) {
-  opacity: 0.48;
-}
+.qf-answer-theme [data-quiz-option-index]:disabled:not(.border-success\/30):not(.border-destructive\/30) { opacity: 0.48; }
 
 .qf-answer-theme [data-quiz-question-interaction] > div:last-child {
-  border-radius: 18px;
-  border-color: transparent;
-  background-color: var(--color-qf-glass);
+  border-radius: 18px; border-color: transparent; background-color: var(--color-qf-glass);
   box-shadow: var(--shadow-qf-clay-pressed);
 }
 
 /* Charge bar & bottom sheet */
-.qf-charge-track {
-  background-color: var(--color-qf-glass-hover);
-}
-
-.qf-charge-fill {
-  background-image: linear-gradient(90deg, var(--color-qf-sky), var(--color-qf-violet), var(--color-qf-amber));
-}
+.qf-charge-track { background-color: var(--color-qf-glass-hover); }
+.qf-charge-fill { background-image: linear-gradient(90deg, var(--color-qf-sky), var(--color-qf-violet), var(--color-qf-amber)); }
 
 /* Anticipation state on penultimate slot (1 away from full): restrained intermittent tremor + warm edge */
 @keyframes qf-slot-anticipate {
@@ -375,15 +267,9 @@
     transform: translate3d(-1.2px, -0.5px, 0);
     box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--color-qf-amber) 75%, transparent);
   }
-  82% {
-    transform: translate3d(1.2px, 0.5px, 0);
-  }
-  87% {
-    transform: translate3d(-0.9px, 0, 0);
-  }
-  92% {
-    transform: translate3d(0.7px, 0, 0);
-  }
+  82% { transform: translate3d(1.2px, 0.5px, 0); }
+  87% { transform: translate3d(-0.9px, 0, 0); }
+  92% { transform: translate3d(0.7px, 0, 0); }
 }
 
 .qf-charge-slot-anticipate {
@@ -401,62 +287,35 @@
   100% { transform: translate3d(0, 0, 0) scaleY(1.22); }
 }
 
-.qf-charge-tremor {
-  animation: qf-charge-tremor 130ms linear both;
-}
-
-.qf-no-scrollbar::-webkit-scrollbar {
-  display: none;
-}
-
-.qf-no-scrollbar {
-  -ms-overflow-style: none;
-  scrollbar-width: none;
-}
+.qf-charge-tremor { animation: qf-charge-tremor 130ms linear both; }
+.qf-no-scrollbar::-webkit-scrollbar { display: none; }
+.qf-no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
 
 /* External AI remediation card visual distinction */
 .qf-card-ai {
   border-color: color-mix(in srgb, var(--color-qf-variant) 42%, var(--color-qf-border));
-  background:
-    radial-gradient(120% 45% at 50% 0%, color-mix(in srgb, var(--color-qf-variant) 12%, transparent), transparent 65%),
-    linear-gradient(180deg, var(--color-qf-surface-top) 0%, var(--color-qf-surface-bottom) 100%);
+  background: radial-gradient(120% 45% at 50% 0%, color-mix(in srgb, var(--color-qf-variant) 12%, transparent), transparent 65%), linear-gradient(180deg, var(--color-qf-surface-top) 0%, var(--color-qf-surface-bottom) 100%);
 }
 
 .qf-card-ai .qf-card-hairline {
   height: 2px;
-  background: linear-gradient(
-    90deg,
-    transparent,
-    var(--color-qf-variant) 28%,
-    var(--color-qf-amber) 72%,
-    transparent
-  );
+  background: linear-gradient( 90deg, transparent, var(--color-qf-variant) 28%, var(--color-qf-amber) 72%, transparent );
 }
 
-/* ------------------------------------------------------------------ */
 /* 粘土进度条：凹槽 + 泥豆                                              */
-/* ------------------------------------------------------------------ */
-.qf-clay-groove {
-  background-color: transparent;
-}
+
+.qf-clay-groove { background-color: transparent; }
 
 /* 每一格是一个按出来的小凹坑：先看见要填几颗，再看泥豆落进去 */
 .qf-clay-socket {
-  border-radius: 9999px;
-  background-color: color-mix(in srgb, var(--color-qf-bg) 62%, var(--color-qf-elevated));
-  box-shadow:
-    inset 1.5px 2px 4px var(--color-qf-clay-dark),
-    inset -1px -1px 0 var(--color-qf-clay-light);
+  border-radius: 9999px; background-color: color-mix(in srgb, var(--color-qf-bg) 62%, var(--color-qf-elevated));
+  box-shadow: inset 1.5px 2px 4px var(--color-qf-clay-dark), inset -1px -1px 0 var(--color-qf-clay-light);
 }
 
 .qf-clay-bean {
   border-radius: 9999px;
-  background:
-    radial-gradient(120% 140% at 30% 20%, color-mix(in srgb, white 34%, var(--qf-bean)) 0%, var(--qf-bean) 48%, color-mix(in srgb, black 22%, var(--qf-bean)) 100%);
-  box-shadow:
-    inset 1px 1.5px 0 var(--color-qf-sheen),
-    inset -1px -2px 3px var(--color-qf-shade),
-    0 2px 3px -1px var(--color-qf-shade-deep);
+  background: radial-gradient(120% 140% at 30% 20%, color-mix(in srgb, white 34%, var(--qf-bean)) 0%, var(--qf-bean) 48%, color-mix(in srgb, black 22%, var(--qf-bean)) 100%);
+  box-shadow: inset 1px 1.5px 0 var(--color-qf-sheen), inset -1px -2px 3px var(--color-qf-shade), 0 2px 3px -1px var(--color-qf-shade-deep);
   transition: border-radius 260ms var(--ease-spring), background 300ms ease;
 }
 
@@ -484,21 +343,13 @@
   100% { transform: translateY(0) scale(1, 1); }
 }
 
-.qf-clay-bean-drop {
-  animation: qf-clay-bean-drop 520ms cubic-bezier(0.22, 1, 0.36, 1) both;
-}
+.qf-clay-bean-drop { animation: qf-clay-bean-drop 520ms cubic-bezier(0.22, 1, 0.36, 1) both; }
 
 /* 满格：泥豆挤成一整条，再果冻晃两下 */
-.qf-clay-bar-merged .qf-clay-bean-merged {
-  border-radius: 3px;
-}
+.qf-clay-bar-merged .qf-clay-bean-merged { border-radius: 3px; }
+.qf-clay-bar-merged > div:first-child .qf-clay-bean-merged { border-radius: 9999px 3px 3px 9999px; }
 
-.qf-clay-bar-merged > div:first-child .qf-clay-bean-merged {
-  border-radius: 9999px 3px 3px 9999px;
-}
-
-.qf-clay-bar-merged > div:nth-last-child(2) .qf-clay-bean-merged,
-.qf-clay-bar-merged > div:last-of-type .qf-clay-bean-merged {
+.qf-clay-bar-merged > div:nth-last-child(2) .qf-clay-bean-merged, .qf-clay-bar-merged > div:last-of-type .qf-clay-bean-merged {
   border-radius: 3px 9999px 9999px 3px;
 }
 
@@ -511,9 +362,7 @@
   100% { transform: scale(1, 1); }
 }
 
-.qf-clay-bar-merged {
-  animation: qf-clay-bar-wobble 640ms cubic-bezier(0.22, 1, 0.36, 1) both;
-}
+.qf-clay-bar-merged { animation: qf-clay-bar-wobble 640ms cubic-bezier(0.22, 1, 0.36, 1) both; }
 
 .qf-clay-crumb {
   border-radius: 40% 60% 55% 45%;
@@ -521,10 +370,7 @@
 }
 
 .qf-clay-chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.3rem;
-  border-radius: 9999px;
+  display: inline-flex; align-items: center; gap: 0.3rem; border-radius: 9999px;
   background-color: color-mix(in srgb, var(--qf-chip-color, var(--color-qf-amber)) 24%, var(--color-qf-elevated));
   color: color-mix(in srgb, var(--qf-chip-color, var(--color-qf-amber)) 70%, var(--color-qf-ink-strong));
   box-shadow: var(--shadow-qf-clay);
@@ -535,9 +381,8 @@
   box-shadow: 0 1px 2px var(--color-qf-shade-deep);
 }
 
-/* ------------------------------------------------------------------ */
 /* 电脑端刷题流：同一套深色粘土                                           */
-/* ------------------------------------------------------------------ */
+
 .qf-clay-desk {
   background-color: var(--color-qf-bg);
   color: var(--color-qf-ink);
@@ -552,19 +397,14 @@
 }
 
 .qf-clay-desk .ma-pressable {
-  border-color: transparent;
-  box-shadow: var(--shadow-qf-clay);
+  border-color: transparent; box-shadow: var(--shadow-qf-clay);
   transition: transform 260ms var(--ease-spring), box-shadow 160ms ease, background-color 160ms ease, color 160ms ease;
 }
 
-.qf-clay-desk .ma-pressable:hover:not(:disabled) {
-  transform: translateY(-1px);
-  box-shadow: var(--shadow-qf-clay-raised);
-}
+.qf-clay-desk .ma-pressable:hover:not(:disabled) { transform: translateY(-1px); box-shadow: var(--shadow-qf-clay-raised); }
 
 .qf-clay-desk .ma-pressable:active:not(:disabled) {
-  transform: scaleX(1.05) scaleY(0.9) translateY(1px);
-  box-shadow: var(--shadow-qf-clay-pressed);
+  transform: scaleX(1.05) scaleY(0.9) translateY(1px); box-shadow: var(--shadow-qf-clay-pressed);
   transition-duration: 70ms;
 }
 
@@ -574,27 +414,21 @@
   box-shadow: var(--shadow-qf-clay-raised);
 }
 
-/* ------------------------------------------------------------------ */
 /* 鼠标悬停：泥块微微鼓起、受光变亮（只在真有鼠标时生效，触屏不残留）   */
-/* ------------------------------------------------------------------ */
+
 @media (hover: hover) and (pointer: fine) {
   .qf-answer-theme [data-quiz-option-index]:hover:not(:disabled):not(:active) {
     transform: translateY(-2px) scale(1.006);
     background-color: color-mix(in srgb, var(--color-qf-clay-light) 40%, var(--color-qf-elevated));
-    box-shadow: var(--shadow-qf-clay-raised);
-    cursor: pointer;
+    box-shadow: var(--shadow-qf-clay-raised); cursor: pointer;
   }
 
   .qf-icon-btn:hover:not(:disabled):not(:active) {
-    transform: translateY(-1.5px) scale(1.04);
-    color: var(--color-qf-ink-strong);
+    transform: translateY(-1.5px) scale(1.04); color: var(--color-qf-ink-strong);
     box-shadow: var(--shadow-qf-clay-raised);
   }
 
-  .qf-cta:hover:not(:disabled):not(:active) {
-    transform: translateY(-2px) scale(1.012);
-    filter: brightness(1.06);
-  }
+  .qf-cta:hover:not(:disabled):not(:active) { transform: translateY(-2px) scale(1.012); filter: brightness(1.06); }
 
   /* 电脑刷题流里其余可点的东西（题号、右栏行、勾选框、开关）：统一轻抬 + 提亮 */
   .qf-clay-desk :is(button, [role='button'], [role='switch'], [role='checkbox'], summary, label[class*='cursor-pointer']):not(:disabled):not(.ma-pressable):not([data-quiz-option-index]) {
@@ -604,54 +438,32 @@
   .qf-clay-desk :is(button, [role='button'], [role='switch'], [role='checkbox'], summary, label[class*='cursor-pointer']):not(:disabled):not(.ma-pressable):not([data-quiz-option-index]):hover {
     filter: brightness(1.2);
     box-shadow: inset 0 0 0 1px var(--color-qf-border-strong), 0 4px 10px -6px var(--color-qf-shadow);
-    transform: translateY(-1px);
-    cursor: pointer;
+    transform: translateY(-1px); cursor: pointer;
   }
 
   .qf-clay-desk :is(button, [role='button']):not(:disabled):not(.ma-pressable):not([data-quiz-option-index]):active {
-    transform: scale(0.94, 0.9);
-    transition-duration: 70ms;
+    transform: scale(0.94, 0.9); transition-duration: 70ms;
   }
 }
 
 /* 配置里的单选/多选：选中 = 按进泥里 + 抹茶色边，一眼分得清 */
-.qf-clay-desk [role='radio'][aria-checked='true'],
-.qf-clay-desk label:has(> input[type='checkbox']:checked) {
+.qf-clay-desk [role='radio'][aria-checked='true'], .qf-clay-desk label:has(> input[type='checkbox']:checked) {
   border-color: color-mix(in srgb, var(--color-qf-ok) 70%, transparent) !important;
   background-color: color-mix(in srgb, var(--color-qf-ok) 14%, var(--color-qf-elevated)) !important;
   box-shadow: var(--shadow-qf-clay-pressed), inset 0 0 0 1px color-mix(in srgb, var(--color-qf-ok) 45%, transparent);
 }
 
-.qf-clay-desk [role='radio'][aria-checked='false'] {
-  box-shadow: var(--shadow-qf-clay);
-}
-
-html[data-quiz-drawer-open] [data-session-recorder-float] {
-  visibility: hidden;
-}
+.qf-clay-desk [role='radio'][aria-checked='false'] { box-shadow: var(--shadow-qf-clay); }
+html[data-quiz-drawer-open] [data-session-recorder-float] { visibility: hidden; }
 
 @media (prefers-reduced-motion: reduce) {
-  .qf-anim-next,
-.qf-anim-prev,
-.qf-anim-fade,
-.qf-pill-pop,
-.qf-nudge,
-.qf-charge-slot-anticipate,
-.qf-charge-tremor,
-.qf-clay-bean-drop,
-.qf-clay-bar-merged,
-.qf-answer-theme [data-quiz-option-index].border-success\/30,
-.qf-answer-theme [data-quiz-option-index].border-destructive\/30 {
+  .qf-anim-next, .qf-anim-prev, .qf-anim-fade, .qf-pill-pop, .qf-nudge, .qf-charge-slot-anticipate, .qf-charge-tremor, .qf-clay-bean-drop, .qf-clay-bar-merged, .qf-answer-theme [data-quiz-option-index].border-success\/30, .qf-answer-theme [data-quiz-option-index].border-destructive\/30 {
     animation: none !important;
   }
 
-  .qf-spark {
-    display: none !important;
-  }
+  .qf-spark { display: none !important; }
 
-  .qf-cta:active,
-  .qf-icon-btn:active:not(:disabled),
-  .qf-answer-theme [data-quiz-option-index]:active:not(:disabled) {
+  .qf-cta:active, .qf-icon-btn:active:not(:disabled), .qf-answer-theme [data-quiz-option-index]:active:not(:disabled) {
     transform: none !important;
   }
 }

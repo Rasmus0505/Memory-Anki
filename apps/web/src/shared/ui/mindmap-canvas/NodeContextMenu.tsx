@@ -1,12 +1,4 @@
-import {
-  useEffect,
-  useCallback,
-  useLayoutEffect,
-  useRef,
-  useState,
-  type ReactNode,
-  type ComponentType,
-} from 'react'
+import { useEffect, useCallback, useLayoutEffect, useRef, useState, type ReactNode, type ComponentType } from 'react'
 import { Plus, Pencil, Trash2 } from 'lucide-react'
 
 export interface ContextMenuActionTrailing {
@@ -83,9 +75,7 @@ export function NodeContextMenu({ x, y, onClose, actions, children }: NodeContex
           {action.separatorBefore ? <div className="my-1 h-px bg-border" /> : null}
           <div
             className={`flex w-full items-center gap-0.5 rounded-lg text-xs transition-colors
-              ${action.variant === 'danger'
-                ? 'text-destructive'
-                : ''
+              ${action.variant === 'danger' ? 'text-destructive' : ''
               } ${action.disabled ? 'opacity-40' : ''}`}
           >
             <button
@@ -98,9 +88,7 @@ export function NodeContextMenu({ x, y, onClose, actions, children }: NodeContex
                 if (!action.keepOpen) onClose()
               }}
               className={`flex min-w-0 flex-1 items-center gap-2 rounded-lg px-2.5 py-2 transition-colors
-                ${action.variant === 'danger'
-                  ? 'hover:bg-destructive/10'
-                  : 'hover:bg-secondary'
+                ${action.variant === 'danger' ? 'hover:bg-destructive/10' : 'hover:bg-secondary'
                 } ${action.disabled ? 'cursor-not-allowed opacity-40 hover:bg-transparent' : ''}`}
             >
               <action.icon className="h-3.5 w-3.5 shrink-0" />

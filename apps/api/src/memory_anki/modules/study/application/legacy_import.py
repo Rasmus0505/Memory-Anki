@@ -1,14 +1,3 @@
-"""一次性把旧库导入新核心的表（旧表只读，可重复运行）。
-
-- 每个复习单元：旧的有效评分 → ``history`` 行（只供分析）；旧库**当前存的排期**
-  → ``baseline`` 行 + ``unit_schedule``。不从历史重算：旧库有 79/137 个单元的排期
-  被批量脚本、冲刺压缩、手动改期直接改过，重算会改掉你看到的复习日。
-- 做题记录：``quiz_attempt_events`` + ``freestyle_quiz_attempts`` → ``question_attempt``。
-- 进行中的轮次：范围 + 设置 + 刷题进度（一条 ``seeded`` 事件）+ AI 补漏状态。
-
-所有行的事件编号带 ``migration:`` 前缀且唯一，重复运行不会重复写入。
-"""
-
 from __future__ import annotations
 
 import json
@@ -208,9 +197,7 @@ def _import_rounds(session: Session, *, migrated_at: datetime, report: ImportRep
     ).all()
     remediation = {
         r.round_id: r.payload_json
-        for r in session.execute(
-            text("SELECT round_id, payload_json FROM freestyle_remediation_sessions")
-        ).all()
+        for r in session.execute(text("SELECT round_id, payload_json FROM freestyle_remediation_sessions")).all()
     }
     seen_workspaces: set[str] = set()
     for row in sorted(rows, key=lambda r: str(r.updated_at or ""), reverse=True):
@@ -247,9 +234,7 @@ def _import_rounds(session: Session, *, migrated_at: datetime, report: ImportRep
             )
         )
         session.flush()
-        seed = RoundEvent(
-            event_id=f"migration:seed:{row.round_id}", kind="seeded", progress=parts.progress
-        )
+        seed = RoundEvent(event_id=f"migration:seed:{row.round_id}", kind="seeded", progress=parts.progress)
         session.add(
             StudyRoundEvent(
                 event_id=seed.event_id,

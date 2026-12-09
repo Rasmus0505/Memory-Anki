@@ -36,10 +36,7 @@ export function StatementSetJellyBlock({
 
     onStateChange((current) => ({
       ...current,
-      statementAnswers: {
-        ...(current.statementAnswers || {}),
-        [stmtId]: picked,
-      },
+      statementAnswers: {...(current.statementAnswers || {}), [stmtId]: picked },
       ...(allJudged ? { resolved: true, correct: allCorrect } : {}),
     }))
 
@@ -152,11 +149,7 @@ export function ClozeChoiceJellyBlock({
     if (currentState.resolved || !activeBlankId) return
     const nextChoices = { ...choices, [activeBlankId]: word }
     const nextEmpty = blanks.find((b) => !nextChoices[b.id])?.id ?? null
-    onStateChange((current) => ({
-      ...current,
-      clozeChoices: nextChoices,
-      activeClozeBlankId: nextEmpty,
-    }))
+    onStateChange((current) => ({...current, clozeChoices: nextChoices, activeClozeBlankId: nextEmpty }))
   }
 
   const clearBlank = (blankId: string) => {
@@ -214,9 +207,7 @@ export function ClozeChoiceJellyBlock({
           : (
             <div className="space-y-2">
               <p>{template}</p>
-              <div className="flex flex-wrap gap-2">
-                {blanks.map((b, idx) => renderSlot(b.id, idx))}
-              </div>
+              <div className="flex flex-wrap gap-2">{blanks.map((b, idx) => renderSlot(b.id, idx))}</div>
             </div>
           )}
       </div>

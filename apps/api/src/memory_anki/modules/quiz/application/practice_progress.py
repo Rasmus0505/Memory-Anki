@@ -38,10 +38,7 @@ def _palace_id(value: Any) -> int | None:
 
 
 def _clear_map(session: Session) -> dict[str, str]:
-    return {
-        row.scope_key: _text(row.cleared_at)
-        for row in session.query(QuizPracticeProgressClear).all()
-    }
+    return {row.scope_key: _text(row.cleared_at) for row in session.query(QuizPracticeProgressClear).all()}
 
 
 def _blocked_at(clears: dict[str, str], *, question_id: int, palace_id: int | None) -> str:
@@ -133,9 +130,9 @@ def clear_practice_progress(
     stamp = _text(cleared_at) or _stamp()
     if clear_all:
         _remember_clear(session, _ALL, stamp)
-        session.query(QuizPracticeProgress).filter(
-            QuizPracticeProgress.updated_at <= stamp
-        ).delete(synchronize_session=False)
+        session.query(QuizPracticeProgress).filter(QuizPracticeProgress.updated_at <= stamp).delete(
+            synchronize_session=False
+        )
     palace_set = {parsed for raw in palace_ids or [] if (parsed := _question_id(raw))}
     for palace_id in palace_set:
         _remember_clear(session, f"palace:{palace_id}", stamp)

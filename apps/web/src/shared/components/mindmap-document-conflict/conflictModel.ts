@@ -38,8 +38,7 @@ function index(snapshot: MindMapEditorState): IndexedDocument | null {
 
 export function plainConflictText(value: unknown): string {
   if (typeof value !== 'string') return ''
-  return value.replace(/<[^>]*>/g, ' ').replace(/&nbsp;/gi, ' ').replace(/&lt;/gi, '<')
-    .replace(/&gt;/gi, '>').replace(/&quot;/gi, '"').replace(/&amp;/gi, '&').replace(/\s+/g, ' ').trim()
+  return value.replace(/<[^>]*>/g, ' ').replace(/&nbsp;/gi, ' ').replace(/&lt;/gi, '<').replace(/&gt;/gi, '>').replace(/&quot;/gi, '"').replace(/&amp;/gi, '&').replace(/\s+/g, ' ').trim()
 }
 
 export function summarizeConflictSnapshot(snapshot: MindMapEditorState | null) {
@@ -60,10 +59,6 @@ export function summarizeConflictSnapshot(snapshot: MindMapEditorState | null) {
 
 export type SafeMergeResult = { snapshot: MindMapEditorState; reason: null } | { snapshot: null; reason: string }
 
-/** Conservative three-way merge: no inferred baseline, topology repair, or UID creation.
- * Each node (including rich text and extension fields) is atomic. Disjoint node
- * edits combine; competing edits, additions/deletions/moves require explicit recovery.
- */
 export function mergeIndependentNodeEdits(
   baseline: MindMapEditorState | null | undefined,
   local: MindMapEditorState,

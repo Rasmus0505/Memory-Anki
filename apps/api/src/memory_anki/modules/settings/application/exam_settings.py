@@ -33,9 +33,7 @@ def get_exam_settings(session: Session) -> dict[str, Any]:
             payload = loaded if isinstance(loaded, dict) else {}
         except json.JSONDecodeError:
             payload = {}
-    subject_ids = [
-        int(v) for v in payload.get("subject_ids") or [] if str(v).lstrip("-").isdigit()
-    ]
+    subject_ids = [int(v) for v in payload.get("subject_ids") or [] if str(v).lstrip("-").isdigit()]
     return {
         "exam_name": str(payload.get("exam_name") or ""),
         "exam_date": payload.get("exam_date") or None,
@@ -60,11 +58,7 @@ def save_exam_settings(session: Session, data: dict[str, Any]) -> dict[str, Any]
         current["intensive_from"] = _parse_date(data.get("intensive_from"))
     if "subject_ids" in data:
         ids = {int(v) for v in data.get("subject_ids") or [] if str(v).isdigit()}
-        known = (
-            {sid for (sid,) in session.query(Subject.id).filter(Subject.id.in_(ids))}
-            if ids
-            else set()
-        )
+        known = {sid for (sid,) in session.query(Subject.id).filter(Subject.id.in_(ids))} if ids else set()
         current["subject_ids"] = sorted(known)
     row = session.query(Config).filter(Config.key == EXAM_SETTINGS_KEY).one_or_none()
     value = json.dumps(current, ensure_ascii=False)

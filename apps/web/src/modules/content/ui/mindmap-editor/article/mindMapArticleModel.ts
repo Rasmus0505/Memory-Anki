@@ -1,8 +1,4 @@
-import type {
-  MindMapDoc,
-  MindMapDocNode,
-  MindMapEditorState,
-} from '@/shared/api/contracts'
+import type { MindMapDoc, MindMapDocNode, MindMapEditorState } from '@/shared/api/contracts'
 import {
   collectMindMapBranchScope,
   getMindMapMarkColor,
@@ -12,22 +8,13 @@ import {
   isMindMapQuestionCard,
   normalizeMindMapDocument,
 } from '@/modules/content/domain/mindmap-document-entity'
-import {
-  hasHighlightMarkup,
-  hasMindMapRichMarkup,
-  stripMindMapHtml,
-} from '@/shared/lib/mindmapRichText'
+import { hasHighlightMarkup, hasMindMapRichMarkup, stripMindMapHtml } from '@/shared/lib/mindmapRichText'
 import type { MindMapCountBadge, MindMapNodeProgress } from '@/shared/ui/mindmap-canvas/adapter'
 
 export type ArticleFontScale = 'compact' | 'comfortable' | 'large'
 
 export type ArticleNodePresentation =
-  | 'title'
-  | 'section'
-  | 'subsection'
-  | 'lead'
-  | 'paragraph'
-  | 'bullet'
+  | 'title' | 'section' | 'subsection' | 'lead' | 'paragraph' | 'bullet'
 
 export interface ArticleStatusChip {
   text: string
@@ -117,10 +104,7 @@ function formatSectionNumber(index: number): string {
 function splitNoteLines(value: unknown): string[] {
   const plain = stripMindMapHtml(value)
   if (!plain) return []
-  return plain
-    .split('\n')
-    .map((line) => line.trim())
-    .filter(Boolean)
+  return plain.split('\n').map((line) => line.trim()).filter(Boolean)
 }
 
 function resolvePresentation(
@@ -139,8 +123,7 @@ function resolvePresentation(
   }
   if (hasChildren) return 'lead'
   if (
-    plainText.length >= 28 ||
-    plainText.includes('\n') ||
+    plainText.length >= 28 || plainText.includes('\n') ||
     (plainText.length >= 20 && SENTENCE_PUNCT_RE.test(plainText))
   ) {
     return 'paragraph'
@@ -187,9 +170,7 @@ export function buildMindMapArticleModel(
     const isQuestionCard = isMindMapQuestionCard(rawNode)
     const hostChips = options.statusChipsByNodeUid?.[uid] ?? []
     const statusChips: ArticleStatusChip[] = [
-      ...(isQuestionCard
-        ? [{ text: '题', tone: 'info' as const, style: 'outline' as const }]
-        : []),
+      ...(isQuestionCard ? [{ text: '题', tone: 'info' as const, style: 'outline' as const }] : []),
       ...hostChips,
     ]
     const countBadges = (options.countBadgeByNodeUid?.[uid] ?? []).filter(
@@ -218,9 +199,7 @@ export function buildMindMapArticleModel(
     const hasChildren = children.length > 0
     const presentation = resolvePresentation(depth, hasChildren, plainText)
     const displayNumber =
-      depth === 1 && !hasExistingSectionPrefix(plainText)
-        ? formatSectionNumber(siblingIndex)
-        : null
+      depth === 1 && !hasExistingSectionPrefix(plainText) ? formatSectionNumber(siblingIndex) : null
 
     const articleNode: MindMapArticleNode = {
       uid,

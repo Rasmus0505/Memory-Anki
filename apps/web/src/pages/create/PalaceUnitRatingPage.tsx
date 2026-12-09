@@ -43,11 +43,7 @@ function dateLabel(value: string | null | undefined) {
 
 function mergeUnit(projection: PalaceUnitProjectionDto, unit: ReviewUnitDto) {
   const units = projection.units.map((item) => (item.id === unit.id ? { ...item, ...unit } : item))
-  const nextReviewDate =
-    units
-      .map((item) => item.due_date)
-      .filter(Boolean)
-      .sort()[0] ?? null
+  const nextReviewDate = units.map((item) => item.due_date).filter(Boolean).sort()[0] ?? null
   return {
     ...projection,
     units,
@@ -102,9 +98,7 @@ export default function PalaceUnitRatingPage() {
   }, [selectedUnitId])
   const getRatingDurationMs = useCallback(
     () =>
-      unitShownAtRef.current == null
-        ? null
-        : Math.max(0, Date.now() - unitShownAtRef.current),
+      unitShownAtRef.current == null ? null : Math.max(0, Date.now() - unitShownAtRef.current),
     [],
   )
 
@@ -152,18 +146,9 @@ export default function PalaceUnitRatingPage() {
     if (!active) return
     try {
       if (active.rated) {
-        await closeUnitReviewEncounterApi(
-          active.sessionId,
-          active.unitId,
-          active.encounterId,
-          operationId(),
-        )
+        await closeUnitReviewEncounterApi(active.sessionId, active.unitId, active.encounterId, operationId())
       } else {
-        await cancelUnratedUnitReviewEncounterApi(
-          active.sessionId,
-          active.unitId,
-          active.encounterId,
-        )
+        await cancelUnratedUnitReviewEncounterApi(active.sessionId, active.unitId, active.encounterId)
       }
     } catch {
       // A stale glance is cancelled by the next session start; never block the page.
@@ -203,12 +188,7 @@ export default function PalaceUnitRatingPage() {
         setSession(started)
         setEncounter(opened)
         activeRef.current = opened
-          ? {
-              sessionId: started.id,
-              unitId: unit.id,
-              encounterId: opened.id,
-              rated: false,
-            }
+          ? { sessionId: started.id, unitId: unit.id, encounterId: opened.id, rated: false }
           : null
       } catch (caught) {
         if (!cancelled) {
@@ -265,17 +245,12 @@ export default function PalaceUnitRatingPage() {
   const selectedNodeUidsKey = selectedUnit?.node_uids.join('|') ?? ''
   const scopeDoc = useMemo(() => {
     if (!palaceDoc || !selectedNodeUidsKey) return null
-    return filterMindMapDocumentToNodeUids(
-      palaceDoc as MindMapDocumentInput,
-      selectedNodeUidsKey.split('|'),
-    )
+    return filterMindMapDocumentToNodeUids(palaceDoc as MindMapDocumentInput, selectedNodeUidsKey.split('|'))
   }, [palaceDoc, selectedNodeUidsKey])
 
   const editorState = useMemo(
     () =>
-      scopeDoc
-        ? { editor_doc: scopeDoc, editor_config: {}, editor_local_config: {}, lang: 'zh' }
-        : null,
+      scopeDoc ? { editor_doc: scopeDoc, editor_config: {}, editor_local_config: {}, lang: 'zh' } : null,
     [scopeDoc],
   )
 
@@ -288,9 +263,7 @@ export default function PalaceUnitRatingPage() {
     <aside className="flex h-full min-h-0 flex-col" data-testid="unit-rating-list">
       <div className="flex h-11 shrink-0 items-center gap-1 border-b border-border/70 px-3 text-xs text-muted-foreground">
         <span className="font-medium tracking-wide">复习单元</span>
-        <span className="ml-auto tabular-nums">
-          {units.length} 个 · 今日到期 {projection?.due_unit_count ?? 0}
-        </span>
+        <span className="ml-auto tabular-nums">{units.length} 个 · 今日到期 {projection?.due_unit_count ?? 0}</span>
         <SplitPanelToggle />
       </div>
       <div className="min-h-0 flex-1 space-y-1 overflow-y-auto p-2">
@@ -305,9 +278,7 @@ export default function PalaceUnitRatingPage() {
               onClick={() => setSelectedId(unit.id)}
               className={cn(
                 'flex w-full flex-col items-start gap-0.5 rounded-md px-2.5 py-2 text-left transition-colors',
-                active
-                  ? 'bg-primary-soft text-primary-strong'
-                  : 'hover:bg-accent',
+                active ? 'bg-primary-soft text-primary-strong' : 'hover:bg-accent',
               )}
             >
               <span className="w-full truncate text-sm font-medium">{unit.title}</span>
@@ -321,9 +292,7 @@ export default function PalaceUnitRatingPage() {
           )
         })}
         {units.length === 0 && !loadError ? (
-          <p className="px-2 py-6 text-center text-xs text-muted-foreground">
-            这座宫殿还没有复习单元。标记永久标记后会出现。
-          </p>
+          <p className="px-2 py-6 text-center text-xs text-muted-foreground">这座宫殿还没有复习单元。标记永久标记后会出现。</p>
         ) : null}
       </div>
     </aside>
@@ -352,11 +321,7 @@ export default function PalaceUnitRatingPage() {
 
       {loadError ? (
         <div className="p-4">
-          <Card>
-            <CardContent className="py-4 text-sm text-destructive">
-              无法加载复习单元：{loadError}
-            </CardContent>
-          </Card>
+          <Card><CardContent className="py-4 text-sm text-destructive">无法加载复习单元：{loadError}</CardContent></Card>
         </div>
       ) : (
         <MindMapSplitLayout

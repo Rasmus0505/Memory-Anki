@@ -86,12 +86,6 @@ def _open_chat_completion(
     payload: dict[str, Any],
     accept_sse: bool = False,
 ) -> Any:
-    """POST the payload once. Raises the client's own error types.
-
-    Extracted so the streaming and non-streaming paths share one definition of
-    "which status codes retry": they previously carried two copies of this call and
-    its two error translations, which is the kind of pair that drifts apart.
-    """
     request_url = build_chat_completions_url(config.base_url)
     request = urllib.request.Request(
         request_url,
@@ -113,24 +107,11 @@ def _run_with_retries(
     payload: dict[str, Any],
     accept_sse: bool = False,
 ) -> Generator[Any, None, None]:
-    """Yield the first successful attempt's open response, sleeping between failures.
-
-    A generator so the streaming caller can keep its response open across the
-    yielded frames (`yield from`) while the non-streaming caller just takes the
-    first one. Each attempt is yielded at most once, so nothing is retried after
-    its body has started being consumed — which is what makes
-    "retry before the stream starts, never after" hold for both callers.
-
-    Retryable failures are the transport errors and the retryable HTTP statuses;
-    anything else (auth, 4xx contract errors) propagates immediately.
-    """
     max_retries = max(0, config.max_retries)
     for attempt in range(max_retries + 1):
         retry_after_seconds: float | None = None
         try:
-            yield _open_chat_completion(
-                config=config, payload=payload, accept_sse=accept_sse
-            )
+            yield _open_chat_completion(config=config, payload=payload, accept_sse=accept_sse)
             return
         except OpenAICompatibleHttpError as error:
             if attempt >= max_retries or not _should_retry_http_status(error.status_code):
@@ -274,12 +255,10 @@ def parse_chat_completion_stream(
         error_payload = payload.get("error")
         if isinstance(error_payload, dict):
             code = str(error_payload.get("code") or payload.get("code") or "").strip() or None
-            request_id = str(
-                error_payload.get("request_id")
-                or payload.get("request_id")
-                or payload.get("id")
-                or ""
-            ).strip() or None
+            request_id = (
+                str(error_payload.get("request_id") or payload.get("request_id") or payload.get("id") or "").strip()
+                or None
+            )
             message = str(error_payload.get("message") or payload.get("message") or protocol_error_message).strip()
             raise OpenAICompatibleProtocolError(
                 message,

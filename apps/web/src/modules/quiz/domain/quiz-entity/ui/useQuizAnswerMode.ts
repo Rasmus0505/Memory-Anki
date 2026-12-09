@@ -14,9 +14,7 @@ export function useQuizAnswerMode() {
       const detail = event instanceof CustomEvent ? event.detail : null
       const next =
         detail && typeof detail === 'object' && 'mcqMode' in detail
-          ? detail.mcqMode === 'subjective'
-            ? 'subjective'
-            : 'choice'
+          ? detail.mcqMode === 'subjective' ? 'subjective' : 'choice'
           : readQuizAnswerMode()
       setMode(next)
     }

@@ -1,10 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { LoaderCircle, MoreHorizontal } from 'lucide-react'
-import type {
-  FreestyleRatingScope,
-  UnitRating,
-  UnitRatingEffectDto,
-} from '@/modules/memory/public'
+import type { FreestyleRatingScope, UnitRating, UnitRatingEffectDto } from '@/modules/memory/public'
 import {
   palaceRatingEffectLine,
   palaceRatingPreviewLabel,
@@ -35,11 +31,7 @@ function scheduleDateLabel(value: string | null | undefined) {
   return year && month && day ? `${month}月${day}日` : value
 }
 
-export const FREESTYLE_RATINGS: Array<{
-  value: UnitRating
-  label: string
-  tone: FreestyleRatingTone
-}> = [
+export const FREESTYLE_RATINGS: Array<{ value: UnitRating; label: string; tone: FreestyleRatingTone }> = [
   { value: 1, label: '忘记', tone: 'again' },
   { value: 2, label: '困难', tone: 'hard' },
   { value: 3, label: '记得', tone: 'good' },
@@ -251,9 +243,7 @@ export function FreestyleRatingBar({
                 复制给助手
               </button>
               {onDismissError ? (
-                <button type="button" className="underline underline-offset-2" onClick={onDismissError}>
-                  收起
-                </button>
+                <button type="button" className="underline underline-offset-2" onClick={onDismissError}>收起</button>
               ) : null}
             </div>
           </div>
@@ -322,9 +312,7 @@ export function FreestyleRatingBar({
               <span className="shrink-0 text-stage-faint">已锁定</span>
             ) : showingRecorded ? (
               <span className="shrink-0 text-stage-faint">上次评分</span>
-            ) : shownRating != null ? (
-              <span className="shrink-0 text-stage-faint">再点取消</span>
-            ) : null}
+            ) : shownRating != null ? (<span className="shrink-0 text-stage-faint">再点取消</span>) : null}
           </div>
         ) : null}
         {blockedHint ? (
@@ -423,11 +411,7 @@ export function FreestyleRatingBar({
               type="button"
               disabled={busy}
               aria-pressed={removeArmed === 'round'}
-              aria-label={
-                removeArmed === 'round'
-                  ? '移除本队列：本轮不再安排复习，不改复习进度。再点确认移除'
-                  : '移除本队列：本轮不再安排复习，不改复习进度'
-              }
+              aria-label={ removeArmed === 'round' ? '移除本队列：本轮不再安排复习，不改复习进度。再点确认移除' : '移除本队列：本轮不再安排复习，不改复习进度' }
               title={removeArmed === 'round' ? '再点确认，本轮不再安排，不改复习进度' : '本轮不再安排这张卡，不改复习进度'}
               data-tone="neutral"
               data-selected={removeArmed === 'round' ? 'true' : undefined}
@@ -452,11 +436,7 @@ export function FreestyleRatingBar({
               type="button"
               disabled={busy}
               aria-pressed={removeArmed === 'permanent'}
-              aria-label={
-                removeArmed === 'permanent'
-                  ? '永久移除：以后不再安排复习。再点确认永久移除'
-                  : '永久移除：以后不再安排复习'
-              }
+              aria-label={ removeArmed === 'permanent' ? '永久移除：以后不再安排复习。再点确认永久移除' : '永久移除：以后不再安排复习' }
               title={removeArmed === 'permanent' ? '再点确认，此单元以后不再安排复习' : '此单元以后不再安排复习，历史记录保留'}
               data-tone="neutral"
               data-selected={removeArmed === 'permanent' ? 'true' : undefined}
@@ -477,17 +457,11 @@ export function FreestyleRatingBar({
           {FREESTYLE_RATINGS.map((item) => {
             const effect = ratingEffects.find((value) => value.rating === item.value)
             const palaceKind = effect
-              ? effect.passed
-                ? palaceDueCount <= 1 && effect.schedule_changed === false
-                  ? 'locked'
-                  : 'pass'
-                : 'fail'
+              ? effect.passed ? palaceDueCount <= 1 && effect.schedule_changed === false ? 'locked' : 'pass' : 'fail'
               : null
             // No real prediction yet: say the true thing, never a design label.
             const earlyHint = canRateWithoutPlan ? '计算中…' : null
-            const fallbackHint = hintMode
-              ? '继续'
-              : earlyHint ?? (reviewReady ? '计划不可用' : '这张还不能评分')
+            const fallbackHint = hintMode ? '继续' : earlyHint ?? (reviewReady ? '计划不可用' : '这张还不能评分')
             const hint = manuallyHandled
               ? '已评分'
               : effect

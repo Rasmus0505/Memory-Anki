@@ -1,8 +1,4 @@
-import type {
-  MindMapDoc,
-  MindMapDocNode,
-  MindMapEditorState,
-} from '@/shared/api/contracts'
+import type { MindMapDoc, MindMapDocNode, MindMapEditorState } from '@/shared/api/contracts'
 import type { MindMapSelection } from '@/modules/content/public'
 import type { RevealState } from './revealState'
 import {
@@ -38,10 +34,6 @@ export interface RevealFlowOptions {
   revealStage?: RevealStage
   /** Optional freestyle-only reveal scope. The root is always retained. */
   allowedNodeIds?: Iterable<string>
-  /**
-   * Formal-review due scope: auto-reveal every non-focus node; only focus
-   * (frozen due) nodes stay as flip targets. Ignored in segment-checkpoint mode.
-   */
   focusNodeIds?: Iterable<string>
 }
 
@@ -62,11 +54,7 @@ const DEFAULT_THEME = { template: 'default' as const, config: {} as const }
 
 function plainText(value: unknown): string {
   if (typeof value !== 'string') return ''
-  return value
-    .replace(/<br\s*\/?>/gi, '\n')
-    .replace(/<[^>]+>/g, '')
-    .replace(/&nbsp;/g, ' ')
-    .trim()
+  return value.replace(/<br\s*\/?>/gi, '\n').replace(/<[^>]+>/g, '').replace(/&nbsp;/g, ' ').trim()
 }
 
 function getNodeId(node: MindMapDocNode | undefined, fallbackId: string) {
@@ -99,13 +87,7 @@ export function buildReviewTree(
   fallbackTitle: string,
 ): ReviewMindMapNode {
   if (!doc?.root) {
-    return {
-      id: 'root',
-      text: fallbackTitle || '未命名导图',
-      note: '',
-      parentId: null,
-      children: [],
-    }
+    return { id: 'root', text: fallbackTitle || '未命名导图', note: '', parentId: null, children: [] }
   }
   return normalizeNode(doc.root, 'root', null)
 }
@@ -175,11 +157,7 @@ export function buildInitialRevealState(
   options: RevealFlowOptions = {},
 ) {
   if (options.mode === 'segment-checkpoint') {
-    const checkpointState = buildCheckpointRevealState(
-      root,
-      options.checkpointIds ?? [],
-      previous,
-    )
+    const checkpointState = buildCheckpointRevealState(root, options.checkpointIds ?? [], previous)
     return checkpointState
   }
   const allowedNodeIds = resolveAllowedNodeIds(root, options)
@@ -188,9 +166,7 @@ export function buildInitialRevealState(
     const walk = (node: ReviewMindMapNode) => {
       next[node.id] = node.id === root.id
         ? 'revealed'
-        : allowedNodeIds.has(node.id)
-          ? previous?.[node.id] ?? 'hidden'
-          : 'hidden'
+        : allowedNodeIds.has(node.id) ? previous?.[node.id] ?? 'hidden' : 'hidden'
       node.children.forEach(walk)
     }
     walk(root)
@@ -301,9 +277,7 @@ function findNextPendingLevel(
   revealMap: Record<string, RevealState>,
   allowedNodeIds: Set<string> | null = null,
 ): ReviewMindMapNode[] {
-  let frontier = allowedNodeIds
-    ? node.children.filter((child) => allowedNodeIds.has(child.id))
-    : [...node.children]
+  let frontier = allowedNodeIds ? node.children.filter((child) => allowedNodeIds.has(child.id)) : [...node.children]
 
   const seen = new Set<string>([node.id])
   while (frontier.length > 0) {
@@ -446,9 +420,7 @@ export function advanceBulkRevealState(
     return next
   }
 
-  const hasPlaceholder = targets.some(
-    (target) => (revealMap[target.id] ?? 'hidden') === 'placeholder',
-  )
+  const hasPlaceholder = targets.some((target) => (revealMap[target.id] ?? 'hidden') === 'placeholder')
   if (hasPlaceholder) {
     const next = { ...revealMap }
     for (const target of targets) {
@@ -522,13 +494,7 @@ export function planTargetRevealAdvances(
   let nextRevealMap = revealMap
   const advanceNodeIds: string[] = []
   const advance = (nodeId: string) => {
-    const next = advanceRevealStateForNodeClick(
-      nodeId,
-      nodeMap,
-      nextRevealMap,
-      options,
-      root,
-    )
+    const next = advanceRevealStateForNodeClick(nodeId, nodeMap, nextRevealMap, options, root)
     if (next === nextRevealMap) return false
     nextRevealMap = next
     advanceNodeIds.push(nodeId)
@@ -582,10 +548,7 @@ export function advanceRevealStateForNodeClick(
   // through its descendants in level order so the parent itself can drive the
   // whole branch without requiring the learner to select each child.
   if (state === 'placeholder') {
-    return {
-      ...revealMap,
-      [nodeId]: 'revealed',
-    }
+    return {...revealMap, [nodeId]: 'revealed' }
   }
   if (state !== 'revealed') return revealMap
 
@@ -596,17 +559,12 @@ export function advanceRevealStateForNodeClick(
 
   // First phase: make the selected hidden cards appear. Existing placeholders
   // stay in place, so mixed restored states are completed by later clicks.
-  const hasHidden = targets.some(
-    (child) => (revealMap[child.id] ?? 'hidden') === 'hidden',
-  )
+  const hasHidden = targets.some((child) => (revealMap[child.id] ?? 'hidden') === 'hidden')
   const next = { ...revealMap }
   if (hasHidden) {
     for (const child of targets) {
       if ((next[child.id] ?? 'hidden') !== 'hidden') continue
-      next[child.id] =
-        options.revealStage === 'direct'
-          ? 'revealed'
-          : firstAppearStateForChild(child, focusIds)
+      next[child.id] = options.revealStage === 'direct' ? 'revealed' : firstAppearStateForChild(child, focusIds)
     }
   } else {
     // Second phase: reveal the selected placeholders together.
@@ -643,8 +601,7 @@ export function retractRevealStateBranch(
   const foldedState: RevealState = options.revealStage === 'direct' ? 'hidden' : 'placeholder'
   const descendants = collectBulkRevealTargets(nodeId, nodeMap, 'subtree')
   const alreadyFolded =
-    state === foldedState
-    && descendants.every((node) => (revealMap[node.id] ?? 'hidden') === 'hidden')
+    state === foldedState && descendants.every((node) => (revealMap[node.id] ?? 'hidden') === 'hidden')
   if (alreadyFolded) return revealMap
   const next = { ...revealMap }
   next[nodeId] = foldedState
@@ -753,20 +710,11 @@ const ROOT_NODE_STYLE = {
   fontWeight: 'bold',
 }
 
-const EXPANDING_LINE_STYLE = {
-  lineColor: '#d97706',
-  lineWidth: 2,
-}
+const EXPANDING_LINE_STYLE = { lineColor: '#d97706', lineWidth: 2 }
 
-const DIRECT_LEVEL_VISIBLE_LINE_STYLE = {
-  lineColor: '#2563eb',
-  lineWidth: 4,
-}
+const DIRECT_LEVEL_VISIBLE_LINE_STYLE = { lineColor: '#2563eb', lineWidth: 4 }
 
-const SUBTREE_REVEALED_LINE_STYLE = {
-  lineColor: '#059669',
-  lineWidth: 6,
-}
+const SUBTREE_REVEALED_LINE_STYLE = { lineColor: '#059669', lineWidth: 6 }
 
 function cardSlotHasAppeared(state: RevealState | undefined) {
   return state === 'placeholder' || state === 'revealed'
@@ -801,15 +749,9 @@ function buildLineStylesByParentId(
       const child = node.children[index]
       const childAppeared = cardSlotHasAppeared(revealMap[child.id])
       const childSubtreeFullyRevealed = childrenAndDescendantsRevealed[index] === true
-      stylesByChildId.set(
-        child.id,
-        lineStyleForChildSubtree(childAppeared, childSubtreeFullyRevealed),
-      )
+      stylesByChildId.set(child.id, lineStyleForChildSubtree(childAppeared, childSubtreeFullyRevealed))
     }
-    return (
-      (revealMap[node.id] ?? 'hidden') === 'revealed' &&
-      childrenAndDescendantsRevealed.every(Boolean)
-    )
+    return ((revealMap[node.id] ?? 'hidden') === 'revealed' && childrenAndDescendantsRevealed.every(Boolean))
   }
 
   walk(root)
@@ -824,15 +766,8 @@ function getNodeVisualStyle(
 ): Record<string, string | number> {
   const nodeStyle = isRoot
     ? ROOT_NODE_STYLE
-    : redMarked
-      ? RED_NODE_STYLE
-      : state === 'placeholder'
-        ? PLACEHOLDER_NODE_STYLE
-        : REVEALED_NODE_STYLE
-  return {
-    ...nodeStyle,
-    ...lineStyle,
-  }
+    : redMarked ? RED_NODE_STYLE : state === 'placeholder' ? PLACEHOLDER_NODE_STYLE : REVEALED_NODE_STYLE
+  return {...nodeStyle,...lineStyle }
 }
 
 const PLACEHOLDER_CONTENT_KEYS = [
@@ -881,10 +816,7 @@ function stripRevealedLayoutFields(data: Record<string, unknown>) {
 
 function hasYellowEmphasisMarkup(value: unknown): boolean {
   if (typeof value !== 'string') return false
-  return (
-    value.includes('data-emphasis="highlight"')
-    || value.includes("data-emphasis='highlight'")
-  )
+  return (value.includes('data-emphasis="highlight"') || value.includes("data-emphasis='highlight'"))
 }
 
 function buildVisibleEditorDoc(
@@ -896,10 +828,7 @@ function buildVisibleEditorDoc(
 ): MindMapDoc {
   if (!source?.root) {
     return {
-      root: {
-        data: { text: fallbackTitle || '未命名导图' },
-        children: [],
-      },
+      root: { data: { text: fallbackTitle || '未命名导图' }, children: [] },
       layout: 'mindMap',
       theme: DEFAULT_THEME,
     }
@@ -928,10 +857,7 @@ function buildVisibleEditorDoc(
       // review / practice / any reveal-based mind-map mode — not only in the editor.
       nextData = stripRevealedLayoutFields(nextData)
       if (!plainText(nextData.text)) {
-        nextData.text =
-          fallbackId === 'root'
-            ? fallbackTitle || '未命名导图'
-            : nodeMap.get(id)?.text || ''
+        nextData.text = fallbackId === 'root' ? fallbackTitle || '未命名导图' : nodeMap.get(id)?.text || ''
       }
       if (hasYellowEmphasisMarkup(nextData.text)) {
         nextData.richText = true
@@ -966,10 +892,7 @@ function buildVisibleEditorDoc(
     layout: 'mindMap',
     theme: DEFAULT_THEME,
     ...structuredClone(source),
-    root: walk(source.root, 'root', true) ?? {
-      data: { text: fallbackTitle || '未命名导图' },
-      children: [],
-    },
+    root: walk(source.root, 'root', true) ?? { data: { text: fallbackTitle || '未命名导图' }, children: [] },
     view: null,
   }
 }
@@ -994,11 +917,7 @@ export function revealRemainingNodes(
   }
 
   walk(root)
-  return {
-    revealMap: nextRevealMap,
-    redNodeIds: nextRedNodeIds,
-    revealedRemaining,
-  }
+  return { revealMap: nextRevealMap, redNodeIds: nextRedNodeIds, revealedRemaining }
 }
 
 export function allNodesRevealed(
@@ -1006,10 +925,7 @@ export function allNodesRevealed(
   revealMap: Record<string, RevealState>,
 ) {
   const ids = collectNodeIds(root).filter((id) => id !== root.id)
-  return (
-    ids.length > 0 &&
-    ids.every((id) => (revealMap[id] ?? 'hidden') === 'revealed')
-  )
+  return (ids.length > 0 && ids.every((id) => (revealMap[id] ?? 'hidden') === 'revealed'))
 }
 
 export function checkpointNodesRevealed(
@@ -1018,10 +934,7 @@ export function checkpointNodesRevealed(
   revealMap: Record<string, RevealState>,
 ) {
   const checkpoints = sanitizeCheckpointNodeIds(root, checkpointIds)
-  return (
-    checkpoints.length > 0 &&
-    checkpoints.every((id) => (revealMap[id] ?? 'hidden') === 'revealed')
-  )
+  return (checkpoints.length > 0 && checkpoints.every((id) => (revealMap[id] ?? 'hidden') === 'revealed'))
 }
 
 export function buildVisibleEditorState(
@@ -1033,13 +946,7 @@ export function buildVisibleEditorState(
   redNodeIds: Set<string>,
 ): MindMapEditorState {
   return {
-    editor_doc: buildVisibleEditorDoc(
-      parsedDoc,
-      revealMap,
-      nodeMap,
-      title,
-      redNodeIds,
-    ),
+    editor_doc: buildVisibleEditorDoc(parsedDoc, revealMap, nodeMap, title, redNodeIds),
     editor_config: structuredClone(editorState.editor_config ?? {}),
     editor_local_config: structuredClone(editorState.editor_local_config ?? {}),
     lang: editorState.lang || 'zh',

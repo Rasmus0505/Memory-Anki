@@ -194,10 +194,6 @@ def _detect_alternate_data_home_warnings(
     app_home: Path,
     database_path: Path,
 ) -> list[dict[str, Any]]:
-    """Warn when another Memory Anki DB is present on USB / default local path.
-
-    Does not auto-switch homes; operators must align local-config deliberately.
-    """
     warnings: list[dict[str, Any]] = []
     candidates: list[tuple[str, Path]] = []
     # Default Windows local app data home.

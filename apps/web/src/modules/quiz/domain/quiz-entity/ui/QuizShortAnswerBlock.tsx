@@ -1,8 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import type {
-  PalaceQuizQuestion,
-  PalaceQuizQuestionDraft,
-} from '@/shared/api/contracts'
+import type { PalaceQuizQuestion, PalaceQuizQuestionDraft } from '@/shared/api/contracts'
 import { Button } from '@/shared/components/ui/button'
 import { Textarea } from '@/shared/components/ui/textarea'
 import { cn } from '@/shared/lib/utils'
@@ -64,13 +61,7 @@ function KeypointLamps({ points, animate }: { points: ShortAnswerKeypoint[]; ani
   )
 }
 
-export function QuizAnswerModeToggle({
-  mode,
-  onChange,
-}: {
-  mode: QuizAnswerMode
-  onChange: (mode: QuizAnswerMode) => void
-}) {
+export function QuizAnswerModeToggle({ mode, onChange }: { mode: QuizAnswerMode; onChange: (mode: QuizAnswerMode) => void }) {
   return (
     <div className="flex justify-end">
       <div
@@ -86,9 +77,7 @@ export function QuizAnswerModeToggle({
             onClick={() => onChange(value)}
             className={cn(
               'rounded-full px-2.5 py-1 font-medium transition-colors',
-              mode === value
-                ? 'bg-primary text-primary-foreground'
-                : 'text-muted-foreground hover:text-foreground',
+              mode === value ? 'bg-primary text-primary-foreground' : 'text-muted-foreground hover:text-foreground',
             )}
           >
             {value === 'choice' ? '选择' : '主观'}
@@ -101,12 +90,7 @@ export function QuizAnswerModeToggle({
 
 const TEXT_ENTRY_TAGS = new Set(['INPUT', 'TEXTAREA', 'SELECT'])
 
-function isShortcutSubmitKey(event: {
-  key: string
-  shiftKey: boolean
-  altKey: boolean
-  isComposing: boolean
-}) {
+function isShortcutSubmitKey(event: { key: string; shiftKey: boolean; altKey: boolean; isComposing: boolean }) {
   if (event.isComposing) return false
   if (event.key === 'Enter') return !event.shiftKey && !event.altKey
   return event.key === ' '
@@ -159,19 +143,14 @@ export function ShortAnswerBlock({
       if (submittedRef.current) return
       submittedRef.current = true
       justSubmittedRef.current = true
-      onStateChange((current) => ({
-        ...current,
-        shortAnswerSubmitted: true,
-      }))
+      onStateChange((current) => ({...current, shortAnswerSubmitted: true }))
       onShortAnswerSubmit?.()
       onSubmitted?.(anchor ?? rootRef.current)
     },
     [onShortAnswerSubmit, onStateChange, onSubmitted],
   )
 
-  const revealOptions = question.question_type === 'multiple_choice'
-    ? mcqRevealOptions(question)
-    : []
+  const revealOptions = question.question_type === 'multiple_choice' ? mcqRevealOptions(question) : []
   const subjectiveRewrite =
     question.question_type === 'multiple_choice'
       ? rewriteMcqForSubjective({
@@ -247,12 +226,7 @@ export function ShortAnswerBlock({
       <Textarea
         value={answerText}
         disabled={submitted}
-        onChange={(event) =>
-          onStateChange((current) => ({
-            ...current,
-            shortAnswerText: event.target.value,
-          }))
-        }
+        onChange={(event) => onStateChange((current) => ({...current, shortAnswerText: event.target.value })) }
         onKeyDown={(event) => {
           if (submitted) return
           if (event.nativeEvent.isComposing) return
@@ -271,18 +245,10 @@ export function ShortAnswerBlock({
       />
       <div className="flex flex-wrap items-center gap-2">
         {!submitted ? (
-          <Button
-            type="button"
-            data-feel-submit=""
-            onClick={(event) => submit(event.currentTarget)}
-          >
-            提交答案
-          </Button>
+          <Button type="button" data-feel-submit="" onClick={(event) => submit(event.currentTarget)} >提交答案</Button>
         ) : null}
         {extraAction}
-        {!submitted ? (
-          <span className="text-xs text-muted-foreground">Enter 提交，Shift+Enter 换行</span>
-        ) : null}
+        {!submitted ? (<span className="text-xs text-muted-foreground">Enter 提交，Shift+Enter 换行</span>) : null}
       </div>
       {submitted && keypoints.length > 0 ? (
         <KeypointLamps points={keypoints} animate={justSubmittedRef.current} />
@@ -345,10 +311,7 @@ export function ShortAnswerBlock({
           <div className={cn('font-medium', compact ? 'mt-3' : 'mt-4')}>解析</div>
           <div className={cn('whitespace-pre-wrap text-muted-foreground', compact ? 'mt-1.5' : 'mt-2')}>
             {subjectiveRewrite
-              ? formatMcqSubjectiveAnalysis(
-                  subjectiveRewrite.referenceAnswer || referenceAnswer,
-                  question.analysis,
-                )
+              ? formatMcqSubjectiveAnalysis(subjectiveRewrite.referenceAnswer || referenceAnswer, question.analysis)
               : question.analysis || '暂无解析'}
           </div>
         </div>

@@ -50,16 +50,10 @@ export function extractResponseMessage(
     return fallbackMessage
   }
   try {
-    const parsed = JSON.parse(normalized) as {
-      detail?: unknown
-      error?: unknown
-      message?: unknown
-    }
+    const parsed = JSON.parse(normalized) as { detail?: unknown; error?: unknown; message?: unknown }
     if (typeof parsed.detail === 'string' && parsed.detail.trim()) return parsed.detail
     if (
-      parsed.detail
-      && typeof parsed.detail === 'object'
-      && 'message' in parsed.detail
+      parsed.detail && typeof parsed.detail === 'object' && 'message' in parsed.detail
       && typeof parsed.detail.message === 'string'
       && parsed.detail.message.trim()
     ) {

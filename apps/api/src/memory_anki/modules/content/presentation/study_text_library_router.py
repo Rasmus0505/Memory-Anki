@@ -1,10 +1,3 @@
-"""Session text library.
-
-The startup script prepares this once, before the window opens. Page reads then
-return the in-memory copy. English audio and subject image files stay on disk
-until a page actually opens them.
-"""
-
 from contextlib import contextmanager
 
 from fastapi import APIRouter
@@ -58,9 +51,6 @@ def _build_study_text_library() -> dict:
 @router.get("/study-text-library")
 def api_study_text_library(scope: str = "full"):
     payload = read_prepared_study_text_library()
-    # The first screen only needs the shelf: grouped palaces and subjects. The
-    # per-palace editor text, questions and bindings are read when a palace is
-    # opened, so a summary read trims the startup payload without rebuilding it.
     if scope == "summary":
         return {
             "editors": [],

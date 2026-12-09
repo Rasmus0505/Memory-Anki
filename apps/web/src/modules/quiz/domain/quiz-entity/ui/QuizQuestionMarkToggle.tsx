@@ -1,17 +1,7 @@
 import { cn } from '@/shared/lib/utils'
 import { Button } from '@/shared/components/ui/button'
 
-export function QuizQuestionMarkToggle({
-  marked,
-  disabled = false,
-  size = 'sm',
-  onToggle,
-}: {
-  marked: boolean
-  disabled?: boolean
-  size?: 'default' | 'sm'
-  onToggle: (marked: boolean) => void
-}) {
+export function QuizQuestionMarkToggle({ marked, disabled = false, size = 'sm', onToggle }: { marked: boolean; disabled?: boolean; size?: 'default' | 'sm'; onToggle: (marked: boolean) => void }) {
   return (
     <div className="flex flex-wrap items-center gap-2" data-testid="quiz-question-mark-toggle">
       <Button

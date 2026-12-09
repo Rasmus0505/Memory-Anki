@@ -17,14 +17,7 @@ export interface MemoryLookupLayout {
 }
 
 export type MemoryLookupResizeDirection =
-  | 'n'
-  | 'e'
-  | 's'
-  | 'w'
-  | 'ne'
-  | 'nw'
-  | 'se'
-  | 'sw'
+  | 'n' | 'e' | 's' | 'w' | 'ne' | 'nw' | 'se' | 'sw'
 
 export interface MemoryLookupResizeState {
   direction: MemoryLookupResizeDirection
@@ -49,70 +42,14 @@ export const MEMORY_LOOKUP_RESIZE_HANDLE_STYLES: Record<
   MemoryLookupResizeDirection,
   CSSProperties
 > = {
-  n: {
-    position: 'absolute',
-    top: -6,
-    left: 14,
-    right: 14,
-    height: 14,
-    cursor: 'ns-resize',
-  },
-  e: {
-    position: 'absolute',
-    top: 14,
-    right: -6,
-    bottom: 14,
-    width: 14,
-    cursor: 'ew-resize',
-  },
-  s: {
-    position: 'absolute',
-    bottom: -6,
-    left: 14,
-    right: 14,
-    height: 14,
-    cursor: 'ns-resize',
-  },
-  w: {
-    position: 'absolute',
-    top: 14,
-    left: -6,
-    bottom: 14,
-    width: 14,
-    cursor: 'ew-resize',
-  },
-  nw: {
-    position: 'absolute',
-    top: -6,
-    left: -6,
-    width: 26,
-    height: 26,
-    cursor: 'nwse-resize',
-  },
-  ne: {
-    position: 'absolute',
-    top: -6,
-    right: -6,
-    width: 26,
-    height: 26,
-    cursor: 'nesw-resize',
-  },
-  se: {
-    position: 'absolute',
-    right: -6,
-    bottom: -6,
-    width: 26,
-    height: 26,
-    cursor: 'nwse-resize',
-  },
-  sw: {
-    position: 'absolute',
-    left: -6,
-    bottom: -6,
-    width: 26,
-    height: 26,
-    cursor: 'nesw-resize',
-  },
+  n: { position: 'absolute', top: -6, left: 14, right: 14, height: 14, cursor: 'ns-resize' },
+  e: { position: 'absolute', top: 14, right: -6, bottom: 14, width: 14, cursor: 'ew-resize' },
+  s: { position: 'absolute', bottom: -6, left: 14, right: 14, height: 14, cursor: 'ns-resize' },
+  w: { position: 'absolute', top: 14, left: -6, bottom: 14, width: 14, cursor: 'ew-resize' },
+  nw: { position: 'absolute', top: -6, left: -6, width: 26, height: 26, cursor: 'nwse-resize' },
+  ne: { position: 'absolute', top: -6, right: -6, width: 26, height: 26, cursor: 'nesw-resize' },
+  se: { position: 'absolute', right: -6, bottom: -6, width: 26, height: 26, cursor: 'nwse-resize' },
+  sw: { position: 'absolute', left: -6, bottom: -6, width: 26, height: 26, cursor: 'nesw-resize' },
 }
 
 function sanitizeNumber(value: unknown, fallback: number) {
@@ -145,14 +82,8 @@ export function sanitizeMemoryLookupLayout(
   return {
     x: sanitizeNumber(raw.x, fallback.x),
     y: sanitizeNumber(raw.y, fallback.y),
-    width: Math.max(
-      MEMORY_LOOKUP_MIN_WIDTH,
-      sanitizeNumber(raw.width, fallback.width),
-    ),
-    height: Math.max(
-      MEMORY_LOOKUP_MIN_HEIGHT,
-      sanitizeNumber(raw.height, fallback.height),
-    ),
+    width: Math.max(MEMORY_LOOKUP_MIN_WIDTH, sanitizeNumber(raw.width, fallback.width)),
+    height: Math.max(MEMORY_LOOKUP_MIN_HEIGHT, sanitizeNumber(raw.height, fallback.height)),
     collapsed: Boolean(raw.collapsed),
   }
 }
@@ -189,11 +120,7 @@ export function resolveMemoryLookupLayout(
   viewportHeight = typeof window === 'undefined' ? 900 : window.innerHeight,
 ) {
   const fallback = buildDefaultMemoryLookupLayout(viewportWidth, viewportHeight)
-  return clampMemoryLookupLayoutToViewport(
-    sanitizeMemoryLookupLayout(value, fallback),
-    viewportWidth,
-    viewportHeight,
-  )
+  return clampMemoryLookupLayoutToViewport(sanitizeMemoryLookupLayout(value, fallback), viewportWidth, viewportHeight)
 }
 
 export interface MemoryLookupChrome {
@@ -222,10 +149,7 @@ function memoryToLayout(memory: PalaceLookupWindowMemory, viewport = currentView
 
 export function readMemoryLookupChrome(): MemoryLookupChrome {
   const memory = readPalaceLookupMemory()
-  return {
-    pinned: memory?.pinned ?? false,
-    listCollapsed: memory?.listCollapsed ?? false,
-  }
+  return { pinned: memory?.pinned ?? false, listCollapsed: memory?.listCollapsed ?? false }
 }
 
 export function readMemoryLookupLayout() {
@@ -245,15 +169,9 @@ export function saveMemoryLookupLayout(
   const rememberSize = options.rememberSize === true
   const seeded = !previous
   writePalaceLookupMemory({
-    xRatio: rememberPosition || seeded
-      ? viewportRatio(display.x, viewport.width, -1.5, 1.5)
-      : previous.xRatio,
-    yRatio: rememberPosition || seeded
-      ? viewportRatio(display.y, viewport.height, -1.5, 1.5)
-      : previous.yRatio,
-    widthRatio: rememberSize || seeded
-      ? viewportRatio(display.width, viewport.width, 0.05, 1.5)
-      : previous.widthRatio,
+    xRatio: rememberPosition || seeded ? viewportRatio(display.x, viewport.width, -1.5, 1.5) : previous.xRatio,
+    yRatio: rememberPosition || seeded ? viewportRatio(display.y, viewport.height, -1.5, 1.5) : previous.yRatio,
+    widthRatio: rememberSize || seeded ? viewportRatio(display.width, viewport.width, 0.05, 1.5) : previous.widthRatio,
     heightRatio: rememberSize || seeded
       ? viewportRatio(display.height, viewport.height, 0.05, 1.5)
       : previous.heightRatio,
@@ -304,10 +222,5 @@ export function calculateResizedMemoryLookupLayout(
     nextTop = Math.max(Math.min(resizeState.y + deltaY, startBottom - minHeight), viewportTop)
   }
 
-  return {
-    x: nextLeft,
-    y: nextTop,
-    width: nextRight - nextLeft,
-    height: nextBottom - nextTop,
-  }
+  return { x: nextLeft, y: nextTop, width: nextRight - nextLeft, height: nextBottom - nextTop }
 }

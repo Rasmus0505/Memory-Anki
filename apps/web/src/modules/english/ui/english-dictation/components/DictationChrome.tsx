@@ -1,19 +1,5 @@
-import {
-  ArrowLeft,
-  CircleDot,
-  Eye,
-  EyeOff,
-  Keyboard,
-  LayoutPanelTop,
-  Repeat,
-  Volume2,
-  VolumeX,
-} from 'lucide-react'
-import {
-  getShortcutLabel,
-  type EnglishPlaybackMode,
-  type EnglishPracticeSettings,
-} from '@/modules/settings/public'
+import { ArrowLeft, CircleDot, Eye, EyeOff, Keyboard, LayoutPanelTop, Repeat, Volume2, VolumeX } from 'lucide-react'
+import { getShortcutLabel, type EnglishPlaybackMode, type EnglishPracticeSettings } from '@/modules/settings/public'
 import { cn } from '@/shared/lib/utils'
 import { LAYOUT_LABELS } from '../dictationLayout'
 import type { EnglishDictationLayout } from '@/modules/settings/public'
@@ -129,11 +115,7 @@ export function DictationHeader({
           aria-label={`播放模式：${playbackMode === 'continuous' ? '连播' : '单句'}`}
           data-playback-mode={playbackMode}
         >
-          {playbackMode === 'continuous' ? (
-            <Repeat className="size-4" />
-          ) : (
-            <CircleDot className="size-4" />
-          )}
+          {playbackMode === 'continuous' ? (<Repeat className="size-4" />) : (<CircleDot className="size-4" />)}
           <span>{playbackMode === 'continuous' ? '连播' : '单句'}</span>
         </button>
       </div>

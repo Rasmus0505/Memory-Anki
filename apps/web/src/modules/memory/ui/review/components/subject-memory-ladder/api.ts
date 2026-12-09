@@ -1,8 +1,5 @@
 import { request } from '@/shared/api/http'
-import {
-  MEMORY_LADDER_STAGE_COUNT,
-  type SubjectMemoryLadderResponse,
-} from './model'
+import { MEMORY_LADDER_STAGE_COUNT, type SubjectMemoryLadderResponse } from './model'
 
 function fail(): never {
   throw new Error('记忆间隔数据格式不兼容，请刷新后重试。')

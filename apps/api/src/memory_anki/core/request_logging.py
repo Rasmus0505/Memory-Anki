@@ -11,10 +11,6 @@ from starlette.types import ASGIApp, Message, Receive, Scope, Send
 from memory_anki.core.request_context import set_request_id
 from memory_anki.core.request_timing import RequestTiming, request_timing
 
-# Requests slower than this are escalated to WARNING so that the "加载单元超时"
-# class of bug leaves a duration behind in logs/pwa-api.log. Long-lived SSE
-# responses are excluded because their duration measures the stream lifetime,
-# not handler latency.
 SLOW_REQUEST_THRESHOLD_MS = 3_000
 
 

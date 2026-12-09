@@ -3,13 +3,7 @@ import type { PalaceQuizQuestion } from '@/shared/api/contracts'
 import type { PalaceQuizScopeKey } from '@/modules/quiz/ui/palace-quiz/model/palaceQuizPage'
 import { sortPalaceQuizQuestions } from '@/modules/quiz/ui/palace-quiz/model/questionBankOrder'
 
-export function usePalaceQuizQuestionBrowser({
-  questions,
-  segmentIds,
-}: {
-  questions: PalaceQuizQuestion[]
-  segmentIds: number[]
-}) {
+export function usePalaceQuizQuestionBrowser({ questions, segmentIds }: { questions: PalaceQuizQuestion[]; segmentIds: number[] }) {
   const [currentQuestionIndex, setCurrentQuestionIndex] = useState(0)
   const [questionScope, setQuestionScope] = useState<PalaceQuizScopeKey>('all')
 
@@ -27,10 +21,7 @@ export function usePalaceQuizQuestionBrowser({
     return sortPalaceQuizQuestions(scoped)
   }, [questionScope, questions])
 
-  const visibleQuestionIds = useMemo(
-    () => filteredQuestions.map((question) => question.id),
-    [filteredQuestions],
-  )
+  const visibleQuestionIds = useMemo(() => filteredQuestions.map((question) => question.id), [filteredQuestions])
   const currentQuestion = filteredQuestions[currentQuestionIndex] || null
 
   const navigateToQuestion = useCallback((questionId: number) => {

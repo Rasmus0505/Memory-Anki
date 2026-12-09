@@ -2,10 +2,6 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNo
 import { MoreHorizontal } from 'lucide-react'
 import { cn } from '@/shared/lib/utils'
 
-/**
- * 阶段切换滑块：量出当前按钮的位置和宽度，把一块底色平滑地移过去。
- * 用法：容器 position:relative，按钮挂 register(key)，渲染 <span style={style} className="qf-m-slider …" />。
- */
 export function useStageSlider<K extends string>(active: K) {
   const nodes = useRef(new Map<K, HTMLElement>())
   const [box, setBox] = useState<{ x: number; y: number; w: number; h: number } | null>(null)

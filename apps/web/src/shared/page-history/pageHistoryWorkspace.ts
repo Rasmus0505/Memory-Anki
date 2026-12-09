@@ -32,15 +32,9 @@ export function startPageHistoryWorkspaceHeartbeat(workspaceId: string) {
     at: Date.now(),
   })
   const handleMessage = (event: MessageEvent<unknown>) => {
-    const message = event.data as {
-      type?: string
-      workspaceId?: string
-      instanceId?: string
-    } | null
+    const message = event.data as { type?: string; workspaceId?: string; instanceId?: string } | null
     if (
-      message?.type !== 'heartbeat' ||
-      message.workspaceId !== currentWorkspaceId ||
-      !message.instanceId ||
+      message?.type !== 'heartbeat' || message.workspaceId !== currentWorkspaceId || !message.instanceId ||
       message.instanceId === instanceId ||
       instanceId < message.instanceId
     ) return

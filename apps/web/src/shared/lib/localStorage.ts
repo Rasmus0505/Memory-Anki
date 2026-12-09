@@ -50,9 +50,7 @@ export function useLocalStorageState<T>(
   isValid: (value: unknown) => value is T,
   preferenceKey?: PreferenceKey,
 ) {
-  const [value, setValue] = useState<T>(() =>
-    readLocalStorageValue(key, fallback, isValid, preferenceKey),
-  )
+  const [value, setValue] = useState<T>(() => readLocalStorageValue(key, fallback, isValid, preferenceKey))
   const valueRef = useRef(value)
 
   useEffect(() => {
@@ -63,9 +61,7 @@ export function useLocalStorageState<T>(
     if (!preferenceKey || typeof window === 'undefined') return undefined
 
     const unsubscribe = onAppEvent(CLIENT_PREFERENCES_UPDATED_EVENT, (eventDetail) => {
-      const detail = detailIsPreferencePatch(eventDetail)
-        ? eventDetail
-        : null
+      const detail = detailIsPreferencePatch(eventDetail) ? eventDetail : null
       if (!detail || !Object.prototype.hasOwnProperty.call(detail, preferenceKey)) return
       const nextValue = detail[preferenceKey]
       setValue(isValid(nextValue) ? nextValue : fallback)
@@ -76,9 +72,7 @@ export function useLocalStorageState<T>(
   const setPersistentValue = useCallback(
     (nextValue: T | ((current: T) => T)) => {
       const resolved =
-        typeof nextValue === 'function'
-          ? (nextValue as (current: T) => T)(valueRef.current)
-          : nextValue
+        typeof nextValue === 'function' ? (nextValue as (current: T) => T)(valueRef.current) : nextValue
       valueRef.current = resolved
       setValue(resolved)
       if (preferenceKey) {

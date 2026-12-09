@@ -1,12 +1,3 @@
-/**
- * 做题手感的声音词汇表：每个作答动作一个声音，全部走统一合成引擎（soundEngine）。
- *
- * 规则：
- * - 音高一律落在 D 大调五声音阶（pentatonicHz 的 degree），连续动作逐级抬升，听起来像在「弹一段旋律」。
- * - 层级：按压/打字 = micro，点选/连线/切题 = action，判定 = result，连击里程碑/彩蛋 = celebrate。
- * - 模式口味：预习更轻、补漏更脆（velocity 系数），真题标准。
- * - 答错只用温木低音，不刺耳、不惩罚。
- */
 import { triggerHaptic } from '@/shared/feedback/haptics'
 import {
   getReviewFeedbackEffectiveVolume,
@@ -16,12 +7,7 @@ import { SOUND_LAYERS, playLayeredSound, type MixSpec, type SoundPlayer, type So
 
 export type QuizFeelFlavor = 'real' | 'preview' | 'remediation' | 'plain'
 
-const FLAVOR_VELOCITY: Record<QuizFeelFlavor, number> = {
-  preview: 0.8,
-  plain: 0.9,
-  real: 1,
-  remediation: 1.08,
-}
+const FLAVOR_VELOCITY: Record<QuizFeelFlavor, number> = { preview: 0.8, plain: 0.9, real: 1, remediation: 1.08 }
 
 function volume(): number {
   if (typeof window === 'undefined') return 0

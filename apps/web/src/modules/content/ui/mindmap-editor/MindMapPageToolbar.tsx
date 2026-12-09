@@ -34,16 +34,8 @@ interface MindMapToolbarAction {
 }
 interface MindMapToolbarModeControl { value: 'edit' | 'preview' | 'recall'; onChange: (value: 'edit' | 'preview' | 'recall') => void; disabled?: boolean }
 interface MindMapToolbarToggleAction extends MindMapToolbarAction { active?: boolean }
-type OverflowAction = MindMapToolbarAction & {
-  destructive?: boolean
-  separatorBefore?: boolean
-  active?: boolean
-}
+type OverflowAction = MindMapToolbarAction & { destructive?: boolean; separatorBefore?: boolean; active?: boolean }
 
-/**
- * Plain overflow menu. Radix DropdownMenu's Popper anchor setState loops inside
- * the mind-map host and the canvas error boundary then unmounts 文字转脑图.
- */
 const OVERFLOW_MENU_MIN_WIDTH = 192
 const OVERFLOW_MENU_MARGIN = 8
 
@@ -65,17 +57,10 @@ function MindMapOverflowMenu({ actions }: { actions: OverflowAction[] }) {
       measured > 0 ? measured : OVERFLOW_MENU_MIN_WIDTH,
       Math.max(OVERFLOW_MENU_MIN_WIDTH, viewportWidth - OVERFLOW_MENU_MARGIN * 2),
     )
-    // Prefer right-aligning the panel to the trigger (the usual overflow-menu
-    // feel), but clamp inside the viewport so a trigger near the left edge can
-    // never push the panel off-screen.
     const maxLeft = Math.max(OVERFLOW_MENU_MARGIN, viewportWidth - OVERFLOW_MENU_MARGIN - menuWidth)
-    const left = Math.round(
-      Math.min(Math.max(rect.right - menuWidth, OVERFLOW_MENU_MARGIN), maxLeft),
-    )
+    const left = Math.round(Math.min(Math.max(rect.right - menuWidth, OVERFLOW_MENU_MARGIN), maxLeft))
     const top = Math.round(rect.bottom + 4)
-    setBox((current) => (
-      current && current.top === top && current.left === left ? current : { top, left }
-    ))
+    setBox((current) => (current && current.top === top && current.left === left ? current : { top, left }))
   }, [anchor])
 
   useEffect(() => {

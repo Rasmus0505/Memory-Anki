@@ -1,15 +1,6 @@
 import { useSyncExternalStore } from 'react'
 import { definePersonalPref } from '@/shared/preferences/personalPrefs'
 
-/**
- * 正向刺激：连击里程碑（必有）+ 随机彩蛋（偶尔、有冷却）。
- *
- * - 里程碑：连对 3 / 5 / 10 / 20 / 30 / 50 题，各给一次庆祝，越往后越华丽。
- * - 彩蛋：每次答对有小概率掉落；两次彩蛋之间至少再答对 3 题；答得快（或限时内答对）概率翻倍。
- *   彩蛋种类：金豆（最常见）、称号（带 5 金豆）、手感爆棚（稀有，10 金豆 + 大特效）。
- * - 金豆只是累计数字，存本机，在刷题流顶栏显示，不影响排期与统计。
- */
-
 export const COMBO_MILESTONES = [3, 5, 10, 20, 30, 50, 80, 100] as const
 
 export function comboMilestoneLevel(combo: number): number {

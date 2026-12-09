@@ -1,18 +1,5 @@
-import {
-  useCallback,
-  useEffect,
-  useLayoutEffect,
-  useMemo,
-  useRef,
-  useState,
-  type RefObject,
-} from 'react'
-import {
-  useReactFlow,
-  type Node,
-  type OnMove,
-  type Viewport,
-} from '@xyflow/react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from 'react'
+import { useReactFlow, type Node, type OnMove, type Viewport } from '@xyflow/react'
 import type { GraphData } from './adapter'
 import {
   findNearestNodeIdToViewportCenter,
@@ -77,11 +64,6 @@ interface UseMindMapViewportInput {
   sceneTransitionFit?: boolean
   /** Host fallback when the previous center card is absent from the next graph. */
   sceneTransitionFallbackNodeId?: string | null
-  /**
-   * One-shot first camera: center this card on the first measured canvas instead
-   * of fitting the whole graph. Host knows the target before the map mounts
-   * (查看宫殿 bound card), so no whole-tree fit or camera flight is needed.
-   */
   initialFocusNodeId?: string | null
   viewCommand: MindMapCanvasViewCommand | null
   /** Host 刷新脑图 epoch — fit once after remount so blank off-screen maps recover. */
@@ -105,16 +87,9 @@ function snapRestingViewport(viewport: Viewport): Viewport {
 /** How long the first camera keeps correcting as the freshly mounted layout settles. */
 const INITIAL_FOCUS_SETTLE_MS = 1500
 
-/**
- * React Flow's controlled-viewport sync reports a plain `{sync: true}` object as
- * the move source, and it fires right after mount. Treating it as a user pan
- * armed the manual-gesture lock, which made the initial bound-card centering
- * silently bail out. Only real DOM events are learner gestures.
- */
 function isUserCameraGesture(event: unknown): boolean {
   return typeof Event !== 'undefined' && event instanceof Event
 }
-
 
 export function useMindMapViewport({
   canvasRef,
@@ -138,8 +113,7 @@ export function useMindMapViewport({
   onUserZoomChange,
   setNodeSizeVersion,
 }: UseMindMapViewportInput) {
-  const { fitView, getViewport, setViewport, zoomIn, zoomOut, setCenter, screenToFlowPosition } =
-    useReactFlow()
+  const { fitView, getViewport, setViewport, zoomIn, zoomOut, setCenter, screenToFlowPosition } = useReactFlow()
   const pendingMeasuredNodeSizesRef = useRef<Map<string, NodeSize>>(new Map())
   const measureFrameRef = useRef<number | null>(null)
   const handledViewCommandNonceRef = useRef<number | null>(null)
@@ -151,36 +125,12 @@ export function useMindMapViewport({
   const manualViewportGestureRef = useRef(false)
   /** Wheel capture time. React Flow reports the panned camera before move-start. */
   const wheelPanUntilRef = useRef(0)
-  /**
-   * Deadline for an owed wheel commit.
-   *
-   * React Flow does not reliably bracket a wheel pan with moveStart/moveEnd, so
-   * its camera report can arrive after the short `wheelPanUntilRef` window has
-   * closed. Classifying on that window alone dropped real pans: the controlled
-   * viewport kept the pre-wheel camera, so the next re-render (editing a card)
-   * snapped the map back under the pointer.
-   *
-   * This is a deadline rather than a flag so a wheel that React Flow never
-   * reports cannot leave the state stuck open — after it lapses, unattributed
-   * drift is dropped again and the preserve guarantee is restored.
-   */
   const wheelPanOwedUntilRef = useRef(0)
-  /**
-   * Camera already applied for a wheel React Flow would ignore (`nopan` / `nowheel`).
-   * A later report of the pre-wheel camera must not overwrite it — that is the snap-back.
-   */
   const recoveredWheelViewportRef = useRef<Viewport | null>(null)
   /** Bumps on each wheel so an in-flight restore cannot write the old camera back. */
   const viewportEpochRef = useRef(0)
   const wheelEndTimerRef = useRef<number | null>(null)
   const userGestureStartZoomRef = useRef<number | null>(null)
-  /**
-   * Zoom the camera reported while a user gesture owned it. React Flow does not
-   * always bracket a wheel/pinch with one start, and its end can arrive after the
-   * wheel bridge timer has closed the gesture — relying on the start camera alone
-   * then sees "no zoom change" and drops the learner's preference. What actually
-   * matters is that the camera zoom moved under a user gesture.
-   */
   const userGestureZoomRef = useRef<number | null>(null)
   const explicitViewportTimeoutRef = useRef<number | null>(null)
   const controlledViewportRef = useRef<Viewport>(controlledViewport)
@@ -200,11 +150,6 @@ export function useMindMapViewport({
   /** Mount-time camera target; only the first value is used. */
   const initialFocusNodeIdRef = useRef(initialFocusNodeId)
   const initialFocusCenteredAtRef = useRef<number | null>(null)
-  /**
-   * Initial focus must wait for React Flow to finish mounting its viewport.
-   * Applying it in the same commit ran before the viewport's own initialization,
-   * which then overwrote the camera with the default `{x:4,y:18,zoom:1}`.
-   */
   const initialFocusPendingRef = useRef(false)
   /** Invalidates a scheduled first-size fitView when a host center command arrives. */
   const cameraCommandEpochRef = useRef(0)
@@ -212,30 +157,19 @@ export function useMindMapViewport({
   const isCanvasReady = canvasSize.width > 0 && canvasSize.height > 0
   const mobileGuidedActive =
     mobileViewPolicy === 'guided' ||
-    (mobileViewPolicy === 'auto' &&
-      readonly &&
-      canvasSize.width > 0 &&
-      canvasSize.width < 768)
+    (mobileViewPolicy === 'auto' && readonly && canvasSize.width > 0 && canvasSize.width < 768)
   // Phone editing keeps the one-finger camera; only its whole-tree fit floor changes.
   const mobileReadableFitActive =
-    !mobileGuidedActive &&
-    mobileViewPolicy === 'auto' &&
-    canvasSize.width > 0 &&
-    canvasSize.width < 768
+    !mobileGuidedActive && mobileViewPolicy === 'auto' && canvasSize.width > 0 && canvasSize.width < 768
   const fitMinZoom = mobileGuidedActive
     ? MINDMAP_MOBILE_FIT_MIN_ZOOM
-    : mobileReadableFitActive
-      ? MINDMAP_MOBILE_EDIT_FIT_MIN_ZOOM
-      : MINDMAP_FIT_MIN_ZOOM
+    : mobileReadableFitActive ? MINDMAP_MOBILE_EDIT_FIT_MIN_ZOOM : MINDMAP_FIT_MIN_ZOOM
   // `auto` keeps the phone camera; only explicit `guided` yields one-finger drag.
   // Freestyle uses `auto` so the map stays pannable; the feed pager changes cards.
   const yieldOneFingerPan = mobileViewPolicy === 'guided'
   const preserveViewport = contentChangeViewportPolicy === 'preserve'
   const graphContentSignature = useMemo(() => JSON.stringify(graphNodes), [graphNodes])
-  const parentById = useMemo(
-    () => new Map(graphNodes.map((node) => [node.id, node.parentId ?? null])),
-    [graphNodes],
-  )
+  const parentById = useMemo(() => new Map(graphNodes.map((node) => [node.id, node.parentId ?? null])), [graphNodes])
   if (parentByIdRef.current !== parentById) {
     previousParentByIdRef.current = parentByIdRef.current
     parentByIdRef.current = parentById
@@ -276,31 +210,13 @@ export function useMindMapViewport({
       lastAppliedPreferredZoomRef.current = null
       return
     }
-    // A guided host yields one-finger pan to a parent scroller and its fit owns the
-    // camera; none of them pass a preferred zoom. Freestyle passes a device-scoped
-    // value (desktop and phone keep separate slots), so a narrow canvas may apply
-    // the learner's own phone zoom without a desktop 1.4 leaking onto a phone.
     if (mobileViewPolicy === 'guided') return
-    // Before the first measurement a readonly `auto` canvas is most likely a phone
-    // (the fit below will own the camera anyway); applying the zoom first only
-    // produces a one-frame zoom flash.
     if (readonly && mobileViewPolicy === 'auto' && canvasSize.width === 0) return
     if (lastAppliedPreferredZoomRef.current === normalizedPreferredZoom) return
     lastAppliedPreferredZoomRef.current = normalizedPreferredZoom
     syncPreferredZoom(normalizedPreferredZoom)
-  }, [
-    canvasSize.width,
-    mobileViewPolicy,
-    normalizedPreferredZoom,
-    readonly,
-    syncPreferredZoom,
-  ])
+  }, [canvasSize.width, mobileViewPolicy, normalizedPreferredZoom, readonly, syncPreferredZoom])
 
-  /**
-   * True freeze: re-assert the locked {x,y,zoom} when React Flow drifts during
-   * layout. Never invent a new camera — only user gestures / explicit commands
-   * may rewrite preservedViewportRef.
-   */
   const restorePreservedViewport = useCallback((currentViewport?: Viewport) => {
     if (!preserveViewport || explicitViewportChangeRef.current) return
     if (manualViewportGestureRef.current) return
@@ -308,17 +224,11 @@ export function useMindMapViewport({
     if (sceneRecenterLockRef.current || pendingSceneRecenterNodeIdRef.current) return
     const current = currentViewport ?? getViewport()
     const preserved = preservedViewportRef.current
-    // On a phone the guided fit owns the camera. A pristine camera there is just
-    // the initial/default zoom (often a desktop 1.4), and freezing it here would
-    // undo the fit - one lonely root card over a blank sheet. Leave it to the fit
-    // until the learner actually moves the map. Before the first measurement a
-    // readonly `auto` canvas is about to be fitted too, so it counts as a phone.
     const mobileFitOwnsCamera =
       mobileGuidedActive || (readonly && mobileViewPolicy === 'auto' && canvasSize.width === 0)
     if (mobileFitOwnsCamera && isPristineMindMapViewport(preserved, preferredZoomInput)) return
     if (
-      Math.abs(current.x - preserved.x) < 0.01 &&
-      Math.abs(current.y - preserved.y) < 0.01 &&
+      Math.abs(current.x - preserved.x) < 0.01 && Math.abs(current.y - preserved.y) < 0.01 &&
       Math.abs(current.zoom - preserved.zoom) < 0.0001
     ) {
       return
@@ -332,8 +242,7 @@ export function useMindMapViewport({
     restoreViewportFrameRef.current = requestAnimationFrame(() => {
       restoreViewportFrameRef.current = null
       if (
-        manualViewportGestureRef.current
-        || performance.now() < wheelPanUntilRef.current
+        manualViewportGestureRef.current || performance.now() < wheelPanUntilRef.current
         || viewportEpochRef.current !== epoch
       ) return
       const locked = preservedViewportRef.current
@@ -342,8 +251,7 @@ export function useMindMapViewport({
       // Re-assert controlled source of truth on the next frame after RF applies.
       requestAnimationFrame(() => {
         if (
-          manualViewportGestureRef.current
-          || performance.now() < wheelPanUntilRef.current
+          manualViewportGestureRef.current || performance.now() < wheelPanUntilRef.current
           || viewportEpochRef.current !== epoch
         ) {
           explicitViewportChangeRef.current = false
@@ -351,8 +259,7 @@ export function useMindMapViewport({
         }
         const still = getViewport()
         if (
-          Math.abs(still.x - locked.x) >= 0.01 ||
-          Math.abs(still.y - locked.y) >= 0.01 ||
+          Math.abs(still.x - locked.x) >= 0.01 || Math.abs(still.y - locked.y) >= 0.01 ||
           Math.abs(still.zoom - locked.zoom) >= 0.0001
         ) {
           void setViewport(locked, { duration: 0 })
@@ -375,9 +282,6 @@ export function useMindMapViewport({
   ])
 
   const handleMoveStart = useCallback<OnMove>((event, viewport) => {
-    // Keep the existing auto-fit behavior for hosts that do not preserve a
-    // user camera. Freestyle opts into preserve mode, so it still gets the
-    // user-zoom notification below without changing other scenes.
     if (!preserveViewport) return
     // RF passes a DOM event for pointer/wheel pans; programmatic moves use null/undefined.
     // Also accept WheelEvent-like objects so panOnScroll does not get yanked by restore.
@@ -387,10 +291,6 @@ export function useMindMapViewport({
         explicitViewportTimeoutRef.current = null
       }
       explicitViewportChangeRef.current = false
-      // A ctrl/pinch wheel starts once, then React Flow reports the already-zoomed
-      // camera with a second move-start. Overwriting the gesture's start zoom with
-      // that report made move-end see "no zoom change" and silently drop the
-      // learner's zoom preference. Keep the first start of the gesture.
       const gestureAlreadyActive = manualViewportGestureRef.current
       manualViewportGestureRef.current = true
       if (!gestureAlreadyActive) {
@@ -409,26 +309,18 @@ export function useMindMapViewport({
     const owned = recoveredWheelViewportRef.current
     if (!owned) return false
     return (
-      Math.abs(viewport.x - owned.x) >= 0.51
-      || Math.abs(viewport.y - owned.y) >= 0.51
+      Math.abs(viewport.x - owned.x) >= 0.51 || Math.abs(viewport.y - owned.y) >= 0.51
       || Math.abs(viewport.zoom - owned.zoom) >= 0.0001
     )
   }, [])
 
   const handleViewportChange = useCallback((viewport: Viewport) => {
-    // Explicit programmatic camera (fit / center / zoom): must still write into
-    // controlled viewport. Dropping these reports leaves getViewport() stuck on
-    // the old camera under React Flow controlled mode, so toolbar fit appears dead.
     if (wheelReportIsStale(viewport)) return
     if (explicitViewportChangeRef.current) {
       preservedViewportRef.current = viewport
       commitControlledViewport(viewport)
       return
     }
-    // A wheel is unambiguous user intent, but React Flow does not always bracket
-    // a wheel pan with moveStart/moveEnd, so the camera report can arrive after
-    // the bridge window has closed. The owed deadline keeps that report attached
-    // to its own gesture instead of discarding it as drift.
     const wheelPan = performance.now() < Math.max(wheelPanUntilRef.current, wheelPanOwedUntilRef.current)
     if (
       (manualViewportGestureRef.current || wheelPan)
@@ -519,10 +411,6 @@ export function useMindMapViewport({
     }
     const userGestureCompleted = manualViewportGestureRef.current
     const gestureStartZoom = userGestureStartZoomRef.current
-    // A camera report already showed the zoom moving under this gesture; that is
-    // the authoritative signal when the end arrives after the wheel bookkeeping.
-    // The end itself can carry a pre-gesture camera (controlled-viewport
-    // re-application), so settle on what the learner actually zoomed to.
     const observedGestureZoom = userGestureZoomRef.current
     const settledZoom = observedGestureZoom ?? viewport.zoom
     const resting = snapRestingViewport(
@@ -543,8 +431,7 @@ export function useMindMapViewport({
     if (
       userGestureCompleted &&
       (
-        observedGestureZoom !== null
-        || gestureStartZoom === null
+        observedGestureZoom !== null || gestureStartZoom === null
         || Math.abs(settledZoom - gestureStartZoom) >= 0.0001
       )
     ) {
@@ -639,9 +526,7 @@ export function useMindMapViewport({
       }
       // Only currently laid-out (visible) RF nodes can be fitted.
       const idSet = new Set(ids)
-      const targets = ids.length > 0
-        ? nodes.filter((node) => idSet.has(node.id))
-        : nodes
+      const targets = ids.length > 0 ? nodes.filter((node) => idSet.has(node.id)) : nodes
       if (targets.length === 0) {
         runFitView(duration)
         return
@@ -657,16 +542,7 @@ export function useMindMapViewport({
         }), duration)
       })
     },
-    [
-      fitMinZoom,
-      fitView,
-      graphNodes,
-      isCanvasReady,
-      mobileGuidedActive,
-      nodes,
-      runExplicitViewportChange,
-      runFitView,
-    ],
+    [fitMinZoom, fitView, graphNodes, isCanvasReady, mobileGuidedActive, nodes, runExplicitViewportChange, runFitView],
   )
 
   const centerNodeInCanvas = useCallback(
@@ -676,9 +552,6 @@ export function useMindMapViewport({
       if (!target) {
         return
       }
-      // Prefer the rendered card so the camera lands on its real middle:
-      // NodeCard sizes itself from its own text, which can be narrower than the
-      // layout estimate and leave the card visibly off-center.
       const host = canvasRef.current
       const shell = host
         ? Array.from(host.querySelectorAll<HTMLElement>('[data-mindmap-node-id]'))
@@ -686,10 +559,7 @@ export function useMindMapViewport({
         : null
       if (host && shell) {
         const rect = shell.getBoundingClientRect()
-        const point = screenToFlowPosition({
-          x: rect.left + rect.width / 2,
-          y: rect.top + rect.height / 2,
-        })
+        const point = screenToFlowPosition({ x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 })
         runExplicitViewportChange(() => void setCenter(point.x, point.y, {
           duration,
           zoom: mobileGuidedActive ? MINDMAP_MOBILE_FIT_MAX_ZOOM : getViewport().zoom,
@@ -703,15 +573,7 @@ export function useMindMapViewport({
       runExplicitViewportChange(() => void setCenter(
         target.position.x + size.width / 2,
         target.position.y + size.height / 2,
-        {
-          duration,
-          // Keep the user's zoom across scene switches; only mobile guided overrides it.
-          // React Flow defaults an omitted zoom to maxZoom, which jumped the map to
-          // 1.4 on the first center instead of leaving it at the learner's zoom.
-          zoom: mobileGuidedActive
-            ? MINDMAP_MOBILE_FIT_MAX_ZOOM
-            : controlledViewportRef.current.zoom,
-        },
+        { duration, zoom: mobileGuidedActive ? MINDMAP_MOBILE_FIT_MAX_ZOOM : controlledViewportRef.current.zoom },
       ), duration)
     },
     [canvasRef, getViewport, isCanvasReady, measuredNodeSizesRef, mobileGuidedActive, nodes, runExplicitViewportChange, screenToFlowPosition, setCenter],
@@ -730,33 +592,16 @@ export function useMindMapViewport({
     )
     if (!picked) return
     const duration = MINDMAP_REVEAL_INTO_VIEW_DURATION_MS
-    const next = {
-      x: viewport.x + picked.dx,
-      y: viewport.y + picked.dy,
-      zoom: viewport.zoom,
-    }
+    const next = { x: viewport.x + picked.dx, y: viewport.y + picked.dy, zoom: viewport.zoom }
     cameraCommandEpochRef.current += 1
     runExplicitViewportChange(() => {
       void setViewport(next, { duration })
     }, duration)
-  }, [
-    canvasSize,
-    getViewport,
-    isCanvasReady,
-    measuredNodeSizesRef,
-    nodes,
-    runExplicitViewportChange,
-    setViewport,
-  ])
+  }, [canvasSize, getViewport, isCanvasReady, measuredNodeSizesRef, nodes, runExplicitViewportChange, setViewport])
 
   const resolveViewportCenterNodeId = useCallback(() => {
     if (!isCanvasReady) return null
-    return findNearestNodeIdToViewportCenter(
-      nodes,
-      getViewport(),
-      canvasSize,
-      measuredNodeSizesRef.current,
-    )
+    return findNearestNodeIdToViewportCenter(nodes, getViewport(), canvasSize, measuredNodeSizesRef.current)
   }, [canvasSize, getViewport, isCanvasReady, measuredNodeSizesRef, nodes])
 
   // Measure-driven re-layout rewrites node positions without changing graph
@@ -799,12 +644,7 @@ export function useMindMapViewport({
     const centerId = resolveViewportCenterNodeId()
     if (!centerId) return
     lastStableCenterNodeIdRef.current = centerId
-  }, [
-    controlledViewport,
-    isCanvasReady,
-    layoutFingerprint,
-    resolveViewportCenterNodeId,
-  ])
+  }, [controlledViewport, isCanvasReady, layoutFingerprint, resolveViewportCenterNodeId])
 
   const holdSceneRecenterLock = useCallback((anchorId: string, duration = 180) => {
     sceneRecenterLockRef.current = true
@@ -1014,8 +854,7 @@ export function useMindMapViewport({
     if (isDraggingNodeRef.current) return
     // Never fight the user mid pan/zoom/wheel — that causes a one-frame camera flash.
     if (
-      manualViewportGestureRef.current
-      || recoveredWheelViewportRef.current
+      manualViewportGestureRef.current || recoveredWheelViewportRef.current
       || performance.now() < Math.max(wheelPanUntilRef.current, wheelPanOwedUntilRef.current)
     ) return
     if (pendingSceneRecenterNodeIdRef.current || sceneRecenterLockRef.current) return
@@ -1154,12 +993,7 @@ export function useMindMapViewport({
       for (const node of nodes) {
         if (sourceIdSet.has(node.id) || blockedIds.has(node.id)) continue
         const { width, height } = getResolvedNodeSize(node, undefined, measuredSizes)
-        const rect = {
-          x: node.position.x,
-          y: node.position.y,
-          width,
-          height,
-        }
+        const rect = { x: node.position.x, y: node.position.y, width, height }
         const isRoot = (parentById.get(node.id) ?? null) == null
         const mode = resolveStructureDropMode(probeX, probeY, rect, {
           isRoot,
@@ -1167,39 +1001,26 @@ export function useMindMapViewport({
         })
         if (!mode) continue
 
-        const bodyHit =
-          probeX >= rect.x &&
-          probeX <= rect.x + width &&
-          probeY >= rect.y &&
-          probeY <= rect.y + height
+        const bodyHit = probeX >= rect.x && probeX <= rect.x + width && probeY >= rect.y && probeY <= rect.y + height
 
         // Prefer body hits; score near-gap candidates by distance to unpadded card.
         const left = rect.x - DROP_HIT_PADDING_X
         const right = rect.x + width + DROP_HIT_PADDING_X
         const top = rect.y - DROP_HIT_PADDING_Y
         const bottom = rect.y + height + DROP_HIT_PADDING_Y
-        const dx =
-          probeX < left ? left - probeX : probeX > right ? probeX - right : 0
-        const dy =
-          probeY < top ? top - probeY : probeY > bottom ? probeY - bottom : 0
+        const dx = probeX < left ? left - probeX : probeX > right ? probeX - right : 0
+        const dy = probeY < top ? top - probeY : probeY > bottom ? probeY - bottom : 0
         const edgeDist = Math.hypot(dx, dy)
         const score = bodyHit ? edgeDist * 0.25 : edgeDist + 8
         if (
-          !closest ||
-          (bodyHit && !closest.bodyHit) ||
-          (bodyHit === closest.bodyHit && score < closest.dist)
+          !closest || (bodyHit && !closest.bodyHit) || (bodyHit === closest.bodyHit && score < closest.dist)
         ) {
           closest = { id: node.id, dist: score, mode, bodyHit }
         }
       }
 
       const nextPreview: PreviewState | null = closest
-        ? {
-            sourceId: dragId,
-            sourceIds,
-            targetId: closest.id,
-            mode: closest.mode,
-          }
+        ? { sourceId: dragId, sourceIds, targetId: closest.id, mode: closest.mode }
         : null
 
       // Leave hysteresis: one-frame misses should not wipe the active placeholder.
@@ -1214,18 +1035,9 @@ export function useMindMapViewport({
               isWithinStructureDropLeaveZone(
                 probeX,
                 probeY,
-                {
-                  x: previousNode.position.x,
-                  y: previousNode.position.y,
-                  width,
-                  height,
-                },
+                { x: previousNode.position.x, y: previousNode.position.y, width, height },
                 previous.mode,
-                {
-                  isRoot,
-                  nearThresholdPx: DROP_NEAR_THRESHOLD_PX,
-                  leaveExtraPx: DROP_LEAVE_EXTRA_PX,
-                },
+                { isRoot, nearThresholdPx: DROP_NEAR_THRESHOLD_PX, leaveExtraPx: DROP_LEAVE_EXTRA_PX },
               )
             ) {
               return undefined
@@ -1301,10 +1113,7 @@ export function useMindMapViewport({
   }, [])
 
   const zoomInCanvas = useCallback(() => {
-    dispatchGlobalFeedback('toolbar_action', {
-      origin: 'toolbar',
-      label: 'ZOOM',
-    })
+    dispatchGlobalFeedback('toolbar_action', { origin: 'toolbar', label: 'ZOOM' })
     const currentZoom = normalizeMindMapManualZoom(getViewport().zoom)
     if (currentZoom !== undefined) {
       notifyUserZoomChange(currentZoom * 1.2)
@@ -1313,10 +1122,7 @@ export function useMindMapViewport({
   }, [getViewport, notifyUserZoomChange, runExplicitViewportChange, zoomIn])
 
   const zoomOutCanvas = useCallback(() => {
-    dispatchGlobalFeedback('toolbar_action', {
-      origin: 'toolbar',
-      label: 'ZOOM',
-    })
+    dispatchGlobalFeedback('toolbar_action', { origin: 'toolbar', label: 'ZOOM' })
     const currentZoom = normalizeMindMapManualZoom(getViewport().zoom)
     if (currentZoom !== undefined) {
       notifyUserZoomChange(currentZoom / 1.2)
@@ -1383,9 +1189,7 @@ export function useMindMapViewport({
     handledHostRefreshEpochRef.current = hostRefreshEpoch
     runFitView(
       0,
-      normalizedPreferredZoom === undefined
-        ? undefined
-        : () => syncPreferredZoom(normalizedPreferredZoom),
+      normalizedPreferredZoom === undefined ? undefined : () => syncPreferredZoom(normalizedPreferredZoom),
     )
   }, [hostRefreshEpoch, isCanvasReady, nodes.length, normalizedPreferredZoom, runFitView, syncPreferredZoom])
 

@@ -10,11 +10,7 @@ import { Input } from '@/shared/components/ui/input'
 import { Textarea } from '@/shared/components/ui/textarea'
 import { EmptyState } from '@/shared/components/state-placeholders'
 import { cn } from '@/shared/lib/utils'
-import type {
-  PalaceSegmentSummary,
-  PalaceQuizOcrSource,
-  PalaceQuizQuestion,
-} from '@/shared/api/contracts'
+import type { PalaceSegmentSummary, PalaceQuizOcrSource, PalaceQuizQuestion } from '@/shared/api/contracts'
 import { getPalaceQuizOcrSourcesApi } from '@/modules/quiz/domain/quiz-entity/api'
 import { QuizStemText } from '@/modules/quiz/domain/quiz-entity'
 import {
@@ -87,9 +83,7 @@ export function PalaceQuizManagePanel({
     try {
       const result = await getPalaceQuizOcrSourcesApi(palaceId)
       setOcrSources(result.items)
-      setExpandedOcrId((current) =>
-        current && result.items.some((item) => item.id === current) ? current : null,
-      )
+      setExpandedOcrId((current) => current && result.items.some((item) => item.id === current) ? current : null)
     } catch (nextError) {
       setOcrError(nextError instanceof Error ? nextError.message : '加载原始 OCR 失败。')
     } finally {
@@ -123,10 +117,7 @@ export function PalaceQuizManagePanel({
               )}
               批量删除所选
             </Button>
-            <Button type="button" size="sm" onClick={onStartCreateQuestion}>
-              <Plus className="size-4" />
-              新增题目
-            </Button>
+            <Button type="button" size="sm" onClick={onStartCreateQuestion}><Plus className="size-4" />新增题目</Button>
           </div>
         </CardHeader>
         <CardContent className="space-y-3">
@@ -172,20 +163,14 @@ export function PalaceQuizManagePanel({
             </label>
             <span className="text-muted-foreground">已选 {selectedQuestionIds.length} 题</span>
             {selectedQuestionIds.length > 0 ? (
-              <Button type="button" size="sm" variant="ghost" onClick={onClearSelection}>
-                清空选择
-              </Button>
+              <Button type="button" size="sm" variant="ghost" onClick={onClearSelection}>清空选择</Button>
             ) : null}
           </div>
           {filteredQuestions.length === 0 ? (
             <EmptyState
               variant={questions.length === 0 ? 'create' : 'search'}
               title={questions.length === 0 ? '题库里还没有题目' : '当前范围没有题目'}
-              description={
-                questions.length === 0
-                  ? '可以先手动新增一道题。'
-                  : '切换到全部题目，或单独新增题目。'
-              }
+              description={ questions.length === 0 ? '可以先手动新增一道题。' : '切换到全部题目，或单独新增题目。' }
               action={
                 questions.length === 0 ? (
                   <Button type="button" size="sm" variant="outline" onClick={onStartCreateQuestion}>
@@ -208,15 +193,9 @@ export function PalaceQuizManagePanel({
                       onSelect: () => onEditQuestion(question),
                       disabled: !canManuallyEditQuestion(question.question_type),
                     },
-                    select: {
-                      selected,
-                      onSelect: () => onToggleQuestionSelection(question.id, !selected),
-                    },
+                    select: { selected, onSelect: () => onToggleQuestionSelection(question.id, !selected) },
                     copyStem: { stem: question.stem },
-                    remove: {
-                      onSelect: () => void onDeleteQuestion(question.id),
-                      disabled: deleting,
-                    },
+                    remove: { onSelect: () => void onDeleteQuestion(question.id), disabled: deleting },
                   })}
                 >
                 <div
@@ -236,19 +215,13 @@ export function PalaceQuizManagePanel({
                         className="mt-1"
                         checked={selectedQuestionIds.includes(question.id)}
                         disabled={manageBulkDeleting || manageDeletingId === question.id}
-                        onChange={(event) =>
-                          onToggleQuestionSelection(question.id, event.target.checked)
-                        }
+                        onChange={(event) => onToggleQuestionSelection(question.id, event.target.checked) }
                       />
                       <div className="min-w-0 flex-1 space-y-1.5">
                         <div className="flex flex-wrap items-center gap-1.5">
                           <Badge variant="secondary">#{index + 1}</Badge>
-                          <Badge variant="outline">
-                            {getQuestionTypeLabel(question.question_type)}
-                          </Badge>
-                          <Badge
-                            variant={!(question.segment_ids?.length) ? 'secondary' : 'outline'}
-                          >
+                          <Badge variant="outline">{getQuestionTypeLabel(question.question_type)}</Badge>
+                          <Badge variant={!(question.segment_ids?.length) ? 'secondary' : 'outline'} >
                             {getQuestionOwnershipLabel(question)}
                           </Badge>
                         </div>
@@ -306,9 +279,7 @@ export function PalaceQuizManagePanel({
       <div className="space-y-4">
         <Card className="border-border/70 bg-card/92">
           <CardHeader>
-            <CardTitle className="text-base">
-              {editingQuestionId != null ? '编辑题目' : '手动新增题目'}
-            </CardTitle>
+            <CardTitle className="text-base">{editingQuestionId != null ? '编辑题目' : '手动新增题目'}</CardTitle>
           </CardHeader>
           <CardContent className="space-y-4">
           <div className="grid gap-2">
@@ -332,12 +303,7 @@ export function PalaceQuizManagePanel({
             <span className="text-sm font-medium">题干</span>
             <Textarea
               value={questionForm.stem}
-              onChange={(event) =>
-                setQuestionForm((current) => ({
-                  ...current,
-                  stem: event.target.value,
-                }))
-              }
+              onChange={(event) => setQuestionForm((current) => ({...current, stem: event.target.value })) }
               placeholder="输入题干"
               rows={4}
             />
@@ -389,10 +355,7 @@ export function PalaceQuizManagePanel({
                         ...current,
                         options: [
                           ...current.options,
-                          {
-                            id: String.fromCharCode(65 + current.options.length),
-                            text: '',
-                          },
+                          { id: String.fromCharCode(65 + current.options.length), text: '' },
                         ],
                       }))
                     }
@@ -408,11 +371,7 @@ export function PalaceQuizManagePanel({
                   {questionForm.options.map((option) => {
                     const checked = questionForm.correct_option_ids.includes(option.id)
                     return (
-                      <label
-                        key={option.id}
-                        className="flex items-center gap-1.5 text-sm"
-                        title={option.text}
-                      >
+                      <label key={option.id} className="flex items-center gap-1.5 text-sm" title={option.text} >
                         <Checkbox
                           aria-label={`选项 ${option.id} 是正确答案`}
                           checked={checked}
@@ -424,9 +383,7 @@ export function PalaceQuizManagePanel({
                               const order = current.options.map((item) => item.id)
                               return {
                                 ...current,
-                                correct_option_ids: next.sort(
-                                  (a, b) => order.indexOf(a) - order.indexOf(b),
-                                ),
+                                correct_option_ids: next.sort((a, b) => order.indexOf(a) - order.indexOf(b)),
                               }
                             })
                           }
@@ -444,10 +401,7 @@ export function PalaceQuizManagePanel({
               <Textarea
                 value={questionForm.reference_answer}
                 onChange={(event) =>
-                  setQuestionForm((current) => ({
-                    ...current,
-                    reference_answer: event.target.value,
-                  }))
+                  setQuestionForm((current) => ({...current, reference_answer: event.target.value }))
                 }
                 placeholder="输入参考答案"
                 rows={4}
@@ -459,12 +413,7 @@ export function PalaceQuizManagePanel({
             <span className="text-sm font-medium">解析</span>
             <Textarea
               value={questionForm.analysis}
-              onChange={(event) =>
-                setQuestionForm((current) => ({
-                  ...current,
-                  analysis: event.target.value,
-                }))
-              }
+              onChange={(event) => setQuestionForm((current) => ({...current, analysis: event.target.value })) }
               placeholder="输入解析"
               rows={5}
             />
@@ -479,19 +428,14 @@ export function PalaceQuizManagePanel({
               )}
               保存题目
             </Button>
-            <Button type="button" variant="outline" onClick={onResetForm}>
-              重置表单
-            </Button>
+            <Button type="button" variant="outline" onClick={onResetForm}>重置表单</Button>
           </div>
           </CardContent>
         </Card>
 
         <Card className="border-border/70 bg-card/92">
           <CardHeader className="flex flex-row items-center justify-between gap-3">
-            <CardTitle className="flex items-center gap-2 text-base">
-              <FileText className="size-4" />
-              原始 OCR
-            </CardTitle>
+            <CardTitle className="flex items-center gap-2 text-base"><FileText className="size-4" />原始 OCR</CardTitle>
             <Button
               type="button"
               size="sm"
@@ -513,10 +457,7 @@ export function PalaceQuizManagePanel({
                   const expanded = expandedOcrId === source.id
                   const previewText = source.raw_text.trim() || source.image_path || source.page_key
                   return (
-                    <div
-                      key={source.id}
-                      className="rounded-lg border border-border/70 bg-background/70 p-3"
-                    >
+                    <div key={source.id} className="rounded-lg border border-border/70 bg-background/70 p-3" >
                       <button
                         type="button"
                         className="flex w-full items-start justify-between gap-3 text-left"
@@ -537,9 +478,7 @@ export function PalaceQuizManagePanel({
                           {source.raw_text || '该来源仅记录了上传文件，没有可用 OCR 文本。'}
                         </pre>
                       ) : (
-                        <p className="mt-2 line-clamp-2 text-xs leading-5 text-muted-foreground">
-                          {previewText}
-                        </p>
+                        <p className="mt-2 line-clamp-2 text-xs leading-5 text-muted-foreground">{previewText}</p>
                       )}
                     </div>
                   )

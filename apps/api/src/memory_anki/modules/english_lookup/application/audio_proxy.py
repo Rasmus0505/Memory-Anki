@@ -1,10 +1,3 @@
-"""Same-origin audio proxy.
-
-Saladict plays dictionary MP3s from an extension origin that can send the
-dictionary Referer. The PWA is HTTPS on another host, so <audio src="https://oxford...">
-is hotlink-blocked. Fetch on the backend and stream through /english-lookup/audio.
-"""
-
 from __future__ import annotations
 
 import html

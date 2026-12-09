@@ -28,12 +28,6 @@ function routeName(route: AiRouteOption) {
   return `${route.model} · ${route.provider_name}${route.key_name ? `（${route.key_name}）` : ''}`
 }
 
-/**
- * 「AI 出题用哪个模型」弹窗：只在还没确认过模型、或主动「换模型」时出现。
- * 确认后会记住，之后出题直接用它；点取消就什么都不会生成。
- * 自动触发的出题多一个「改用复制 / 导入」：点了以后不再自动出题，也不会再弹这个窗。
- * 挂在应用最外层，所有 AI 出题入口共用。
- */
 export function AiGenerateConfirmHost() {
   const request = usePendingAiGenerate()
   const [settings, setSettings] = useState<AiSettings | null>(null)

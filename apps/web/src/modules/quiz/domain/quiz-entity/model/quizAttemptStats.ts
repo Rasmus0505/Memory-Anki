@@ -25,11 +25,7 @@ export function withOptimisticQuizAttempt(
     correct_count: correct ? question.correct_count + 1 : question.correct_count,
     incorrect_count: correct ? question.incorrect_count : question.incorrect_count + 1,
     probe_signal: prevSignal
-      ? {
-          ...prevSignal,
-          consecutive_correct: nextConsecutiveCorrect,
-          last_is_correct: correct,
-        }
+      ? {...prevSignal, consecutive_correct: nextConsecutiveCorrect, last_is_correct: correct }
       : {
           consecutive_correct: nextConsecutiveCorrect,
           consecutive_fast_correct: correct ? 1 : 0,

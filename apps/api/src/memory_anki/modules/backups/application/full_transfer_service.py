@@ -61,12 +61,6 @@ def build_full_archive(session: Session) -> tuple[bytes, str]:
 
 
 def build_progress_archive(session: Session) -> tuple[bytes, str]:
-    """Return a database-only archive for cross-device study progress sync.
-
-    Attachments (PDF library, subject files) are deliberately excluded: they are
-    large and rarely change, and an import of this archive must never touch the
-    files already on the receiving device.
-    """
     return _build_archive(
         session,
         include_attachments=False,
@@ -120,11 +114,7 @@ def inspect_archive(zip_bytes: bytes, session: Session) -> dict[str, Any]:
         _read_data_json(archive)
         current_revision = _current_alembic_revision(session)
         archive_revision = str(manifest.get("alembic_revision") or "")
-        attachment_count = sum(
-            1
-            for name in names
-            if name.startswith(ATTACHMENTS_PREFIX) and not name.endswith("/")
-        )
+        attachment_count = sum(1 for name in names if name.startswith(ATTACHMENTS_PREFIX) and not name.endswith("/"))
         contents = manifest.get("contents")
         if not isinstance(contents, list) or not contents:
             # Format version 1 archives always carried attachments.
@@ -156,9 +146,7 @@ def _import_archive(
 ) -> dict[str, Any]:
     preview = inspect_archive(zip_bytes, session)
     if not preview["schema_match"]:
-        raise FullTransferError(
-            "导出包的数据库版本与当前程序不一致，请先把两台设备升级到同一版本再迁移。"
-        )
+        raise FullTransferError("导出包的数据库版本与当前程序不一致，请先把两台设备升级到同一版本再迁移。")
     if restore_attachments and "attachments" not in preview["contents"]:
         raise FullTransferError("这个压缩包只含学习进度，请用学习进度导入，而不是整库导入。")
 
@@ -172,10 +160,6 @@ def _import_archive(
                 "table_counts": _replace_tables(bind, data),
                 "restored_attachments": 0,
             }
-        # Files are staged before the database transaction and originals remain
-        # available until the DB commit has succeeded.
-        # Entries outside attachments/ (e.g. the retired time-ledger/ folder of
-        # older archives) are ignored on purpose.
         roots = [(Path(ATTACHMENTS_DIR), ATTACHMENTS_PREFIX)]
         with tempfile.TemporaryDirectory(prefix="full-import-") as temporary:
             temp = Path(temporary)
@@ -187,7 +171,7 @@ def _import_archive(
                 for name in archive.namelist():
                     if not name.startswith(prefix) or name.endswith("/"):
                         continue
-                    relative = name[len(prefix):].replace("\\", "/")
+                    relative = name[len(prefix) :].replace("\\", "/")
                     path = (target / relative).resolve()
                     if target.resolve() not in path.parents:
                         continue
@@ -298,6 +282,3 @@ def _coerce_row_types(table: Table, row: dict[str, Any]) -> dict[str, Any]:
         else:
             cleaned[key] = value
     return cleaned
-
-
-

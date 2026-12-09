@@ -19,9 +19,7 @@ interface ProfileSettingsPageProps {
   shortcutsSettings: ReactNode
 }
 
-export default function ProfileSettingsPage({
-  shortcutsSettings,
-}: ProfileSettingsPageProps) {
+export default function ProfileSettingsPage({ shortcutsSettings }: ProfileSettingsPageProps) {
   const [tab, setTab] = useState<'config' | 'shortcuts' | 'runtime'>('config')
   const [loading, setLoading] = useState(true)
   const [clientPreferencesReady, setClientPreferencesReady] = useState(false)
@@ -30,8 +28,7 @@ export default function ProfileSettingsPage({
   const [savingAppHome, setSavingAppHome] = useState(false)
 
   useEffect(() => {
-    void getClientPreferencesApi()
-      .then(() => setClientPreferencesReady(true))
+    void getClientPreferencesApi().then(() => setClientPreferencesReady(true))
       .catch(() => setClientPreferencesReady(false))
       .finally(() => setLoading(false))
   }, [])
@@ -70,15 +67,11 @@ export default function ProfileSettingsPage({
 
 
   if (loading) {
-    return (
-      <ProfileSkeleton />
-    )
+    return (<ProfileSkeleton />)
   }
 
   return (
-    <ProfileLayout
-      title="复习与偏好"
-    >
+    <ProfileLayout title="复习与偏好" >
 
       <div className="inline-flex h-9 items-center self-start rounded-lg bg-muted p-1 shadow-[inset_0_0_0_1px_var(--color-border)]" role="tablist" aria-label="复习与偏好分区">
         {[
@@ -111,18 +104,10 @@ export default function ProfileSettingsPage({
           <ExamSettingsCard />
           <ThemeSettingsCard />
           <Card>
-            <CardHeader>
-              <CardTitle className="text-[17px] tracking-[0.01em]">宫殿复习排期</CardTitle>
-            </CardHeader>
+            <CardHeader><CardTitle className="text-[17px] tracking-[0.01em]">宫殿复习排期</CardTitle></CardHeader>
             <CardContent className="max-w-[68ch] space-y-3 text-sm leading-7 text-muted-foreground text-pretty">
-              <p>
-                每个记忆单元按自己的记忆状态单独排期（FSRS），目标记忆率 90%，最长间隔一年。
-                界面显示的是每个单元的真实间隔。
-              </p>
-              <p>
-                新卡只有两个固定节点：当天 20 分钟复查一次，第二天隔夜检验一次，之后交给算法。
-                忘记：当天再练；困难：算通过，但下一次间隔会被压短；记得或轻松：至少排到明天。
-              </p>
+              <p>每个记忆单元按自己的记忆状态单独排期（FSRS），目标记忆率 90%，最长间隔一年。 界面显示的是每个单元的真实间隔。</p>
+              <p>新卡只有两个固定节点：当天 20 分钟复查一次，第二天隔夜检验一次，之后交给算法。 忘记：当天再练；困难：算通过，但下一次间隔会被压短；记得或轻松：至少排到明天。</p>
             </CardContent>
           </Card>
         </div>
@@ -134,9 +119,7 @@ export default function ProfileSettingsPage({
             </div>
           ) : null}
           <Card>
-            <CardHeader>
-              <CardTitle className="text-base">数据库位置</CardTitle>
-            </CardHeader>
+            <CardHeader><CardTitle className="text-base">数据库位置</CardTitle></CardHeader>
             <CardContent className="space-y-3">
               <p className="text-sm text-muted-foreground">修改后请重启应用。</p>
               <div className="flex gap-2">
@@ -156,9 +139,7 @@ export default function ProfileSettingsPage({
               </CardTitle>
             </CardHeader>
             <CardContent className="space-y-4">
-              <div className="text-sm text-muted-foreground">
-                清理当前设备的离线缓存和 Service Worker，然后重新加载应用。学习数据不会被清除。
-              </div>
+              <div className="text-sm text-muted-foreground">清理当前设备的离线缓存和 Service Worker，然后重新加载应用。学习数据不会被清除。</div>
               <Button
                 type="button"
                 variant="outline"
@@ -180,9 +161,7 @@ export default function ProfileSettingsPage({
             </CardHeader>
             <CardContent className="space-y-3 text-sm text-muted-foreground">
               <p>JSON、Markdown、全库 ZIP 与宫殿导入统一放在“数据与备份”，安全操作与清库操作已物理分离。</p>
-              <Button asChild variant="outline">
-                <Link to="/profile/backups?tab=transfer">打开迁移与导入导出</Link>
-              </Button>
+              <Button asChild variant="outline"><Link to="/profile/backups?tab=transfer">打开迁移与导入导出</Link></Button>
             </CardContent>
           </Card>
         </div>

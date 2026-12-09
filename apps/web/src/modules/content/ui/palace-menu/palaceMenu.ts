@@ -92,13 +92,8 @@ export function buildPalaceMenu(parts: PalaceMenuParts): RowMenuEntry[] {
 
 export function buildChapterMenu(parts: ChapterMenuParts): RowMenuEntry[] {
   return composeMenu(
-    [
-      entry(parts.createPalace, '在此章节新建宫殿', Plus),
-      entry(parts.freestyle, '开始思维导图复习', Brain),
-    ],
-    [
-      entry(parts.rename, '重命名', Pencil),
-    ],
+    [entry(parts.createPalace, '在此章节新建宫殿', Plus), entry(parts.freestyle, '开始思维导图复习', Brain)],
+    [entry(parts.rename, '重命名', Pencil)],
     parts.remove
       ? menuItem(parts.remove.label ?? '删除章节', Trash2, parts.remove.onSelect, {
         danger: true,

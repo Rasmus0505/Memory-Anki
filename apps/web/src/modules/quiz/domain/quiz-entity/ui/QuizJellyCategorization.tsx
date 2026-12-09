@@ -46,10 +46,7 @@ export function CategorizationJellyBlock({
     if (!itemId || currentState.resolved) return
     onStateChange((current) => ({
       ...current,
-      categorizationAssignments: {
-        ...(current.categorizationAssignments || {}),
-        [itemId]: categoryId,
-      },
+      categorizationAssignments: {...(current.categorizationAssignments || {}), [itemId]: categoryId },
       selectedCategorizationItemId: null,
     }))
   }
@@ -183,9 +180,7 @@ export function CategorizationJellyBlock({
           className={cn(
             // 手机上待归类词卡钉在顶部：列表再长也不用翻回去才能拖。
             'sticky top-0 z-10 flex min-h-12 flex-wrap content-start items-center gap-2 rounded-2xl border border-dashed p-2.5 backdrop-blur transition-colors',
-            dragOverTray
-              ? 'border-primary bg-primary-soft/40'
-              : 'border-border/70 bg-background/95',
+            dragOverTray ? 'border-primary bg-primary-soft/40' : 'border-border/70 bg-background/95',
           )}
         >
           <p className={cn('w-full truncate text-xs', selectedItem ? 'font-medium text-primary' : 'text-muted-foreground')}>
@@ -276,9 +271,7 @@ export function CategorizationJellyBlock({
                 'min-h-20 rounded-2xl border p-2.5 transition-all sm:min-h-28 sm:p-3',
                 isDropHot
                   ? 'border-primary/70 bg-primary-soft/25 ring-2 ring-primary/25'
-                  : canTapAssign
-                    ? 'border-primary/40 bg-card/80'
-                    : 'border-border/65 bg-card/60',
+                  : canTapAssign ? 'border-primary/40 bg-card/80' : 'border-border/65 bg-card/60',
               )}
             >
               <button
@@ -376,10 +369,7 @@ export function CategorizationJellyBlock({
                             if (isSelected) {
                               unassignItem(item.id)
                             } else {
-                              onStateChange((current) => ({
-                                ...current,
-                                selectedCategorizationItemId: item.id,
-                              }))
+                              onStateChange((current) => ({...current, selectedCategorizationItemId: item.id }))
                             }
                           }}
                           className="ma-jelly-chip touch-none select-none min-w-0 px-2.5 py-1.5 text-left leading-snug"

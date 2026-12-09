@@ -39,19 +39,10 @@ export function useMindMapSelection({
       return
     }
     const primaryId =
-      selectedNodeId && nextIds.includes(selectedNodeId)
-        ? selectedNodeId
-        : nextIds[nextIds.length - 1]!
+      selectedNodeId && nextIds.includes(selectedNodeId) ? selectedNodeId : nextIds[nextIds.length - 1]!
     replaceInteraction(selectedInteraction(primaryId, nextIds))
     onNodeActiveRef.current?.(buildSelectionFromDoc(getCurrentEditorDoc(), primaryId))
-  }, [
-    getCurrentEditorDoc,
-    nodes,
-    onNodeActiveRef,
-    replaceInteraction,
-    selectedNodeId,
-    selectedNodeIds,
-  ])
+  }, [getCurrentEditorDoc, nodes, onNodeActiveRef, replaceInteraction, selectedNodeId, selectedNodeIds])
 
   const selectNode = useCallback(
     (nodeId: string | null, options?: { additive?: boolean }) => {
@@ -66,9 +57,7 @@ export function useMindMapSelection({
       // Skip redundant select→re-render on the second click of a double-click;
       // remounting yellow-emphasis markup mid-gesture can drop the dblclick event.
       if (
-        !options?.additive &&
-        current.mode === 'selected' &&
-        current.primaryId === nodeId &&
+        !options?.additive && current.mode === 'selected' && current.primaryId === nodeId &&
         current.nodeIds.length === 1 &&
         current.nodeIds[0] === nodeId
       ) {
@@ -76,11 +65,7 @@ export function useMindMapSelection({
       }
       if (options?.additive) {
         const existing =
-          current.mode === 'selected'
-            ? current.nodeIds
-            : current.mode === 'editing'
-              ? [current.nodeId]
-              : []
+          current.mode === 'selected' ? current.nodeIds : current.mode === 'editing' ? [current.nodeId] : []
         const set = new Set(existing)
         if (set.has(nodeId)) {
           set.delete(nodeId)

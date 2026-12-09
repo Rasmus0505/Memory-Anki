@@ -36,20 +36,6 @@ def resolve_palace_title(palace: Palace) -> str:
     return manual_title or palace.title or "未命名宫殿"
 
 
-def resolve_palace_group_source_chapter(session: Session, palace: Palace) -> Chapter | None:
-    grouping_mode = str(getattr(palace, "grouping_mode", "auto") or "auto")
-    if grouping_mode == "manual":
-        manual_group_chapter_id = getattr(palace, "manual_group_chapter_id", None)
-        if manual_group_chapter_id:
-            return session.query(Chapter).filter_by(id=manual_group_chapter_id).first()
-        return None
-
-    chapter = getattr(palace, "primary_chapter", None)
-    if chapter is None:
-        return None
-    return chapter.parent or chapter
-
-
 def resolve_palace_subject(palace: Palace) -> Any | None:
     chapter = getattr(palace, "primary_chapter", None)
     if chapter and getattr(chapter, "subject", None):
@@ -122,7 +108,9 @@ def _group_chapter_for_subject(
     ]
     if not candidates:
         return None
-    selected = min(candidates, key=lambda chapter: (-len(_chapter_outline_path(chapter)), _chapter_outline_path(chapter)))
+    selected = min(
+        candidates, key=lambda chapter: (-len(_chapter_outline_path(chapter)), _chapter_outline_path(chapter))
+    )
     return selected.parent or selected
 
 
@@ -132,14 +120,7 @@ def build_chapter_grouped_palace_list(
     palace_json_fn: Any,
 ) -> dict[str, Any]:
     subject_buckets: dict[int, dict[str, Any]] = {}
-    # One query for every palace instead of one per palace. `explicit_ids` is only
-    # read here (via `_group_chapter_for_subject`), and this is the grouping pass
-    # over the whole catalog, so a per-palace lookup made the grouped endpoint
-    # issue ~1 statement per palace (measured: 124 for 124 palaces, ~40 ms of a
-    # 271 ms response). The batch helper already existed for exactly this shape.
-    explicit_ids_by_palace = get_explicit_chapter_ids_by_palace(
-        session, [palace.id for palace in palaces]
-    )
+    explicit_ids_by_palace = get_explicit_chapter_ids_by_palace(session, [palace.id for palace in palaces])
     for palace in palaces:
         explicit_ids = explicit_ids_by_palace.get(palace.id, set())
         for subject in _owned_subjects(palace):
@@ -155,7 +136,9 @@ def build_chapter_grouped_palace_list(
                     "ungrouped_palaces": [],
                 },
             )
-            group_chapter = _group_chapter_for_subject(palace, subject.id, explicit_ids) if subject is not None else None
+            group_chapter = (
+                _group_chapter_for_subject(palace, subject.id, explicit_ids) if subject is not None else None
+            )
             if group_chapter is None:
                 subject_bucket["ungrouped_palaces"].append(palace_data)
                 continue
@@ -181,13 +164,18 @@ def build_chapter_grouped_palace_list(
         ungrouped_palaces = sorted(bucket["ungrouped_palaces"], key=_palace_outline_sort_key)
         for palace in ungrouped_palaces:
             palace.pop("_primary_chapter", None)
-        subjects.append({
-            "subject": bucket["subject"],
-            "chapter_groups": chapter_groups,
-            "ungrouped_palaces": ungrouped_palaces,
-        })
-    subjects.sort(key=lambda item: _subject_sort_key(subject_buckets[(item["subject"] or {}).get("id", 0)]["_subject"]))
+        subjects.append(
+            {
+                "subject": bucket["subject"],
+                "chapter_groups": chapter_groups,
+                "ungrouped_palaces": ungrouped_palaces,
+            }
+        )
+    subjects.sort(
+        key=lambda item: _subject_sort_key(subject_buckets[(item["subject"] or {}).get("id", 0)]["_subject"])
+    )
     return {"subjects": subjects}
+
 
 def build_grouped_palace_list(
     session: Session,
@@ -244,7 +232,7 @@ def build_subject_shelf_summary(session: Session, palaces: list[Palace]) -> dict
                 },
             )
             bucket["palace_ids"].add(palace.id)
-            for chapter in (getattr(palace, "chapters", []) or []):
+            for chapter in getattr(palace, "chapters", []) or []:
                 if subject is None or chapter.subject_id == subject.id:
                     bucket["chapter_ids"].add(chapter.id)
             if unit_counts["due_now_count"] > 0:
@@ -258,108 +246,24 @@ def build_subject_shelf_summary(session: Session, palaces: list[Palace]) -> dict
     for bucket in subject_buckets.values():
         has_due_review = bool(bucket["has_due_review"])
         has_due_later_today = bool(bucket["has_due_later_today"]) and not has_due_review
-        items.append({
-            "subject": bucket["subject"],
-            "palace_count": len(bucket["palace_ids"]),
-            "chapter_count": len(bucket["chapter_ids"]),
-            "review_status": "due_now" if has_due_review else "due_later_today" if has_due_later_today else "idle",
-            "has_due_review": has_due_review,
-            "has_due_later_today": has_due_later_today,
-            "due_now_count": bucket["due_now_count"],
-            "due_later_today_count": bucket["due_later_today_count"],
-        })
-    items.sort(key=lambda item: _subject_sort_key(subject_buckets[(item["subject"] or {}).get("id", 0)]["_subject"]))
-    return {"items": items}
-
-def build_today_new_palace_outline(session: Session, palaces: list[Palace]) -> list[dict[str, Any]]:
-    chapter_cache: dict[int, Chapter | None] = {}
-
-    def get_cached_chapter(chapter_id: int | None) -> Chapter | None:
-        if chapter_id is None:
-            return None
-        if chapter_id not in chapter_cache:
-            chapter_cache[chapter_id] = session.query(Chapter).filter_by(id=chapter_id).first()
-        return chapter_cache[chapter_id]
-
-    subject_buckets: dict[int, dict[str, Any]] = {}
-    for palace in palaces:
-        subject = resolve_palace_subject(palace)
-        subject_key = subject.id if subject is not None else 0
-        subject_bucket = subject_buckets.setdefault(
-            subject_key,
-            {
-                "_subject": subject,
-                "subject": subject_summary(subject),
-                "chapter_groups": {},
-                "ungrouped_palaces": [],
-            },
-        )
-
-        primary_chapter = getattr(palace, "primary_chapter", None)
-        parent_chapter = primary_chapter.parent if primary_chapter and getattr(primary_chapter, "parent", None) else None
-        palace_payload = {
-            "id": palace.id,
-            "title": resolve_palace_title(palace),
-            "created_at": palace.created_at.isoformat() if palace.created_at else None,
-            "primary_chapter": chapter_summary(primary_chapter),
-            "resolved_parent_chapter": chapter_summary(parent_chapter),
-        }
-
-        if primary_chapter is None:
-            subject_bucket["ungrouped_palaces"].append(palace_payload)
-            continue
-
-        group_chapter = parent_chapter or primary_chapter
-        chapter_groups = subject_bucket["chapter_groups"]
-        group_bucket = chapter_groups.setdefault(
-            group_chapter.id,
-            {
-                "_source_chapter": group_chapter,
-                "source_chapter": chapter_summary(group_chapter),
-                "palaces": [],
-            },
-        )
-        group_bucket["palaces"].append(palace_payload)
-
-    subjects: list[dict[str, Any]] = []
-    for bucket in subject_buckets.values():
-        chapter_groups = list(bucket["chapter_groups"].values())
-        chapter_groups.sort(key=lambda item: _chapter_outline_path(item.get("_source_chapter")))
-        for group in chapter_groups:
-            group["palaces"].sort(
-                key=lambda palace: (
-                    _chapter_outline_path(get_cached_chapter((palace.get("primary_chapter") or {}).get("id"))),
-                    str(palace.get("title") or ""),
-                    int(palace.get("id") or 0),
-                )
-            )
-            group.pop("_source_chapter", None)
-        ungrouped_palaces = sorted(
-            bucket["ungrouped_palaces"],
-            key=lambda palace: (str(palace.get("title") or ""), int(palace.get("id") or 0)),
-        )
-        subjects.append(
+        items.append(
             {
                 "subject": bucket["subject"],
-                "chapter_groups": chapter_groups,
-                "ungrouped_palaces": ungrouped_palaces,
+                "palace_count": len(bucket["palace_ids"]),
+                "chapter_count": len(bucket["chapter_ids"]),
+                "review_status": "due_now"
+                if has_due_review
+                else "due_later_today"
+                if has_due_later_today
+                else "idle",
+                "has_due_review": has_due_review,
+                "has_due_later_today": has_due_later_today,
+                "due_now_count": bucket["due_now_count"],
+                "due_later_today_count": bucket["due_later_today_count"],
             }
         )
-
-    subjects.sort(
-        key=lambda item: _subject_sort_key(subject_buckets[(item["subject"] or {}).get("id", 0)]["_subject"])
-    )
-    return subjects
-
-
-def palace_group_json(group: PalaceGroup) -> dict[str, Any]:
-    return {
-        "id": group.id,
-        "name": group.name,
-        "color": group.color,
-        "sort_order": group.sort_order,
-        "source_chapter_id": group.source_chapter_id,
-    }
+    items.sort(key=lambda item: _subject_sort_key(subject_buckets[(item["subject"] or {}).get("id", 0)]["_subject"]))
+    return {"items": items}
 
 
 __all__ = [
@@ -368,11 +272,8 @@ __all__ = [
     "build_chapter_grouped_palace_list",
     "build_grouped_palace_list",
     "build_subject_shelf_summary",
-    "build_today_new_palace_outline",
     "chapter_summary",
-    "palace_group_json",
     "resolve_palace_binding_status",
-    "resolve_palace_group_source_chapter",
     "resolve_palace_subject",
     "resolve_palace_title",
     "subject_summary",

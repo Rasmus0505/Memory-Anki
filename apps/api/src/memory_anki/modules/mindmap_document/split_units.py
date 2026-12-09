@@ -1,21 +1,3 @@
-"""Pure mind-map split topology shared by scheduling and freestyle queues.
-
-放在 `mindmap_document`（零依赖的纯文档上下文）是因为 `memory` 与 `practice`
-都需要它：context-map 禁止 `memory -> practice`，而 `check_review_application_boundary`
-另外禁止 `memory/application -> content`。这里只有纯树拓扑，无调度语义、
-无队列语义、无持久化。
-
-**倒水模型**：从宫殿根往下浇水。水流经未标记节点不截流；碰到永久标记时，
-标记节点及其下游被隔离成独立单元，直到下一个更深的永久标记。所有没有落入
-标记区域的节点共同组成根部剩余水流单元。永久标记只负责隔离，不负责选择
-复习范围；宫殿只要存在至少一个永久标记，所有非根节点都必须且只属于一个
-单元（隔离单元或剩余单元）。同一父节点的多个兄弟标记各自独立成单元，不再
-额外生成重叠的「自身」卡。
-
-`split_scheduling_units` 是唯一单元拓扑函数。Reviews 持久化并调和它的结果；
-正式复习与随心队列都只消费 Reviews 的公共单元投影，不自行再次切分。
-"""
-
 from __future__ import annotations
 
 from collections.abc import Iterator, Mapping, Sequence
@@ -119,11 +101,6 @@ def mark_region_uids(
     mark_uid: str,
     mark_anchors: set[str],
 ) -> list[str]:
-    """Nodes owned by ``mark_uid`` under the water-pour model.
-
-    Pour from the mark downward: keep every descendant until (but not into) a
-    deeper mark. Deeper mark subtrees are carved out as their own units.
-    """
     full = subtree_uids(nodes, mark_uid, include_self=True)
     if not full:
         return []
@@ -163,39 +140,21 @@ def iter_mark_regions(
     mark_uids: set[str],
     claimed: set[str] | None = None,
 ) -> Iterator[tuple[str, list[str], tuple[str, ...]]]:
-    """Water-pour phase 1: yield ``(mark_uid, ordered_region, folded_ancestors)``.
-
-    Shallow marks are processed first so the outer residual claims before inner
-    ones. ``claimed`` is mutated as regions are handed out (first claim wins),
-    letting callers keep their own accounting in the same pass.
-    """
     owned = claimed if claimed is not None else set()
     marks_ordered = sorted(
         mark_uids,
         key=lambda uid: (node_depth(nodes, uid, root_uid=root_uid), uid),
     )
     for mark_uid in marks_ordered:
-        region = [
-            uid
-            for uid in mark_region_uids(nodes, mark_uid, mark_uids)
-            if uid not in owned and uid in nodes
-        ]
+        region = [uid for uid in mark_region_uids(nodes, mark_uid, mark_uids) if uid not in owned and uid in nodes]
         if not region:
             continue
         folded = tuple(
-            uid
-            for uid in path_ancestors(nodes, mark_uid, root_uid=root_uid)
-            if uid not in owned and uid in nodes
+            uid for uid in path_ancestors(nodes, mark_uid, root_uid=root_uid) if uid not in owned and uid in nodes
         )
         region_set = set(region)
-        ordered_region = [
-            uid
-            for uid in subtree_uids(nodes, mark_uid, include_self=True)
-            if uid in region_set
-        ]
-        ordered_region.extend(
-            uid for uid in region if uid not in set(ordered_region)
-        )
+        ordered_region = [uid for uid in subtree_uids(nodes, mark_uid, include_self=True) if uid in region_set]
+        ordered_region.extend(uid for uid in region if uid not in set(ordered_region))
         yield mark_uid, ordered_region, folded
         owned.update(folded)
         owned.update(ordered_region)
@@ -207,11 +166,7 @@ def permanent_mark_uids_from_nodes(
     root_uid: str | None = None,
 ) -> set[str]:
     """Collect ``permanent_split_mark`` anchors from a projected tree."""
-    marks = {
-        str(uid)
-        for uid, node in nodes.items()
-        if node.get("permanent_split_mark") is True
-    }
+    marks = {str(uid) for uid, node in nodes.items() if node.get("permanent_split_mark") is True}
     return marks
 
 
@@ -221,18 +176,6 @@ def split_scheduling_units(
     root_uid: str | None,
     permanent_mark_uids: Sequence[str] | set[str] | None = None,
 ) -> list[SplitUnit]:
-    """Split one palace into isolation units plus one residual unit.
-
-    No permanent mark means no review units. A root mark makes the root water
-    flow itself a unit; deeper marks are carved out from it. Without a root
-    mark, every marked region is carved out and all remaining nodes form one
-    residual root unit. Unmarked ancestors never fold into an arbitrary marked
-    unit. Every non-root node lands in exactly one unit.
-
-    Output order is: the root isolation unit when the root itself is marked,
-    then a depth-first walk that emits each marked child's isolation unit before
-    that child's own walk. The residual unit stays last.
-    """
     if not root_uid or root_uid not in nodes:
         return []
     root = str(root_uid)
@@ -257,9 +200,7 @@ def split_scheduling_units(
     claimed: set[str] = set()
     isolation: dict[str, SplitUnit] = {}
     for mark_uid in ordered_marks:
-        members = tuple(
-            uid for uid in mark_region_uids(nodes, mark_uid, marks) if uid != root
-        )
+        members = tuple(uid for uid in mark_region_uids(nodes, mark_uid, marks) if uid != root)
         if not members:
             continue
         isolation[mark_uid] = SplitUnit(
@@ -271,11 +212,7 @@ def split_scheduling_units(
         claimed.update(members)
 
     def _children(uid: str) -> list[str]:
-        return [
-            str(child)
-            for child in (nodes.get(uid, {}).get("children") or [])
-            if str(child) in nodes
-        ]
+        return [str(child) for child in (nodes.get(uid, {}).get("children") or []) if str(child) in nodes]
 
     units: list[SplitUnit] = []
     emitted_marks: set[str] = set()

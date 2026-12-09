@@ -1,15 +1,6 @@
 import { stripMindMapHtml } from '@/shared/lib/mindmapRichText'
-import {
-  getMindMapNodeStoredText,
-  getMindMapNodeUid,
-  type MindMapNode,
-} from './document'
+import { getMindMapNodeStoredText, getMindMapNodeUid, type MindMapNode } from './document'
 
-/**
- * 正文字数统计，口径对齐 Obsidian 状态栏：
- * - `words`：汉字逐字计，英文/数字按词计（中文读者口中的“字数”）；
- * - `chars`：不计空白的可见字符数（含标点）。
- */
 export interface MindMapTextMetrics {
   words: number
   chars: number
@@ -41,18 +32,10 @@ export function countTextMetrics(plainText: string): MindMapTextMetrics {
   return { words: cjk + latin, chars }
 }
 
-/**
- * 卡片正文 → 可计数字的纯文本。
- *
- * `stripMindMapHtml` 只处理 `<br>`：`<div>甲</div><div>乙</div>` 直接拼接会把
- * 两段英文粘成一个词。这里先给块级标签补上换行，再做统一的标签/实体清洗。
- */
 export function mindMapTextToCountableText(value: unknown): string {
   if (typeof value !== 'string') return ''
   return stripMindMapHtml(
-    value
-      .replace(/<\/(?:div|p|li|h[1-6])>/gi, '\n')
-      .replace(/<(?:div|p|li|h[1-6])\b[^>]*>/gi, '\n'),
+    value.replace(/<\/(?:div|p|li|h[1-6])>/gi, '\n').replace(/<(?:div|p|li|h[1-6])\b[^>]*>/gi, '\n'),
   )
 }
 
@@ -60,15 +43,6 @@ export function countMindMapTextMetrics(value: unknown): MindMapTextMetrics {
   return countTextMetrics(mindMapTextToCountableText(value))
 }
 
-/**
- * 遍历整份文档统计正文。根卡也计入（它也是画布上看得到的文字）。
- *
- * `document` 必须是已规范化的 editor_doc：这里刻意不调用
- * `normalizeMindMapDocument`（它会 structuredClone 整份文档），
- * 因为这段统计会跟着每次文档变更重算。
- *
- * 传入 `cache` 时按 uid 复用未改动节点的结果，大图提交后重算只扫改过的卡。
- */
 export function collectMindMapTextMetrics(
   document: { root?: MindMapNode } | null | undefined,
   cache?: MindMapTextMetricsCache,
@@ -84,9 +58,7 @@ export function collectMindMapTextMetrics(
     const text = getMindMapNodeStoredText(node)
     const cached = cache?.get(uid)
     const metrics: MindMapNodeTextMetrics =
-      cached && cached.text === text
-        ? cached
-        : { text, ...countMindMapTextMetrics(text) }
+      cached && cached.text === text ? cached : { text, ...countMindMapTextMetrics(text) }
     if (cache && metrics !== cached) cache.set(uid, metrics)
     byUid.set(uid, metrics)
     words += metrics.words

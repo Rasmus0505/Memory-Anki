@@ -9,10 +9,7 @@ import {
   getEditorDocStoredText,
   isEditorDocRootNode,
 } from './documentGraphProjection'
-import {
-  selectedInteraction,
-  type MindMapInteractionState,
-} from './mindMapEditorSurfaceKeyboard'
+import { selectedInteraction, type MindMapInteractionState } from './mindMapEditorSurfaceKeyboard'
 
 interface UseMindMapNodeEditingOptions {
   interactionRef: MutableRefObject<MindMapInteractionState>
@@ -27,14 +24,6 @@ interface UseMindMapNodeEditingOptions {
   onNodeActive?: (nodes: MindMapSelection[]) => void
 }
 
-/**
- * The node-text editing session: begin → type → commit/cancel.
- *
- * Keystrokes deliberately stay on `interactionRef` rather than React state. Lifting
- * each one into state rebuilt the editor surface and the canvas and fingerprinted
- * the whole palace document, so the live editor is owned by NodeCard and only the
- * commit reads the ref.
- */
 export function useMindMapNodeEditing({
   interactionRef,
   replaceInteraction,
@@ -55,10 +44,6 @@ export function useMindMapNodeEditing({
     } else if (current.createdFromDoc) {
       commitEditorDocFrom(current.createdFromDoc, getCurrentEditorDoc())
     } else if (isBlankMindMapText(text)) {
-      // The learner emptied the card and left it that way (Ctrl+A → Ctrl+X, then
-      // switching cards): remove this card and promote its children. Restoring the
-      // original text here would make the cut look undone. Root keeps its text, and
-      // a card that was already blank has nothing to clear.
       const currentEditorDoc = getCurrentEditorDoc()
       if (
         !isEditorDocRootNode(currentEditorDoc, current.nodeId)
@@ -68,13 +53,7 @@ export function useMindMapNodeEditing({
       }
     }
     replaceInteraction(selectedInteraction(current.nodeId))
-  }, [
-    commitEditorDoc,
-    commitEditorDocFrom,
-    getCurrentEditorDoc,
-    interactionRef,
-    replaceInteraction,
-  ])
+  }, [commitEditorDoc, commitEditorDocFrom, getCurrentEditorDoc, interactionRef, replaceInteraction])
 
   const cancelEditing = useCallback(() => {
     const current = interactionRef.current
@@ -104,22 +83,10 @@ export function useMindMapNodeEditing({
       // Prefer stored markup (yellow emphasis HTML) so double-click edit keeps highlights.
       const stored = getEditorDocStoredText(editorDoc, nodeId).trim()
       const text = stored || selection[0]?.text || '未命名知识点'
-      replaceInteraction({
-        mode: 'editing',
-        nodeId,
-        originalText: text,
-        draftText: text,
-        selectAllOnStart: false,
-      })
+      replaceInteraction({ mode: 'editing', nodeId, originalText: text, draftText: text, selectAllOnStart: false })
       onNodeActive?.(selection)
     },
-    [
-      commitEditingDraft,
-      getCurrentEditorDoc,
-      interactionRef,
-      onNodeActive,
-      replaceInteraction,
-    ],
+    [commitEditingDraft, getCurrentEditorDoc, interactionRef, onNodeActive, replaceInteraction],
   )
 
   const updateEditingDraft = useCallback(

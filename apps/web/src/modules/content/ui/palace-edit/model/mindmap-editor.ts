@@ -1,12 +1,5 @@
-﻿import {
-  countEditorDocNodes,
-  fingerprintEditorDoc,
-} from '@/shared/lib/applyProgrammaticEditorState'
-import type {
-  MindMapDoc,
-  MindMapDocNode,
-  MindMapEditorState,
-} from '@/shared/api/contracts'
+﻿import { countEditorDocNodes, fingerprintEditorDoc } from '@/shared/lib/applyProgrammaticEditorState'
+import type { MindMapDoc, MindMapDocNode, MindMapEditorState } from '@/shared/api/contracts'
 
 export type RangeTarget = number | 'new' | null
 export type MindMapDisplayMode = 'edit' | 'preview' | 'recall'

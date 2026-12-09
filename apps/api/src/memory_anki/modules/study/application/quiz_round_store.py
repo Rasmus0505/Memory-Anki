@@ -52,11 +52,7 @@ def load_quiz_round(session: Session, round_id: str) -> tuple[QuizRound, int]:
 def known_event_ids(session: Session, event_ids: list[str]) -> set[str]:
     if not event_ids:
         return set()
-    rows = (
-        session.query(StudyRoundEvent.event_id)
-        .filter(StudyRoundEvent.event_id.in_(event_ids))
-        .all()
-    )
+    rows = session.query(StudyRoundEvent.event_id).filter(StudyRoundEvent.event_id.in_(event_ids)).all()
     return {row[0] for row in rows}
 
 

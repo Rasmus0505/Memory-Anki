@@ -1,9 +1,3 @@
-"""In-process live study room for PWA and desktop mirroring.
-
-The projection is ephemeral process memory. It must not be written to the
-database or the synced data directory.
-"""
-
 from __future__ import annotations
 
 import json
@@ -86,10 +80,7 @@ def get_live_study_projection() -> dict[str, Any]:
 
 
 def encode_live_sse(event: str, payload: dict[str, Any]) -> str:
-    return (
-        f"event: {event}\n"
-        f"data: {json.dumps(payload, ensure_ascii=False, separators=(',', ':'))}\n\n"
-    )
+    return f"event: {event}\ndata: {json.dumps(payload, ensure_ascii=False, separators=(',', ':'))}\n\n"
 
 
 def _copy_projection() -> dict[str, Any]:
@@ -165,9 +156,7 @@ def _refresh_controller_lease_locked(now: float | None = None) -> None:
     moment = time.monotonic() if now is None else now
     _controller_lease_until = moment + CONTROLLER_LEASE_SECONDS
     _projection["controller_heartbeat_at"] = iso_utc_now()
-    _projection["controller_lease_expires_at"] = (
-        utc_now() + timedelta(seconds=CONTROLLER_LEASE_SECONDS)
-    ).isoformat()
+    _projection["controller_lease_expires_at"] = (utc_now() + timedelta(seconds=CONTROLLER_LEASE_SECONDS)).isoformat()
 
 
 def _extract_controller_card_id(payload: dict[str, Any]) -> str | None:
@@ -200,9 +189,7 @@ def expire_disconnected_controllers(now: float | None = None) -> None:
         controller = _projection.get("controller_client_id")
         disconnected = controller is not None and controller in expired
         lease_expired = (
-            controller is not None
-            and _controller_lease_until is not None
-            and moment >= _controller_lease_until
+            controller is not None and _controller_lease_until is not None and moment >= _controller_lease_until
         )
         if not disconnected and not lease_expired:
             return
@@ -212,7 +199,9 @@ def expire_disconnected_controllers(now: float | None = None) -> None:
         _emit_locked("update", None)
 
 
-def subscribe_live_study(client_id: str, subscriber_id: str | None = None) -> tuple[str, queue.Queue[dict[str, Any] | None]]:
+def subscribe_live_study(
+    client_id: str, subscriber_id: str | None = None
+) -> tuple[str, queue.Queue[dict[str, Any] | None]]:
     identity = (subscriber_id or "").strip() or f"{client_id}:{uuid.uuid4()}"
     inbox: queue.Queue[dict[str, Any] | None] = queue.Queue(maxsize=SUBSCRIBER_QUEUE_SIZE)
     with _lock:
@@ -231,9 +220,7 @@ def unsubscribe_live_study(subscriber_id: str) -> None:
         if still_connected:
             return
         if _projection.get("controller_client_id") == client_id:
-            _controller_grace_until[client_id] = (
-                time.monotonic() + CONTROLLER_DISCONNECT_GRACE_SECONDS
-            )
+            _controller_grace_until[client_id] = time.monotonic() + CONTROLLER_DISCONNECT_GRACE_SECONDS
 
 
 def stream_live_study_events(client_id: str):
@@ -269,9 +256,7 @@ def _normalize_surface(value: Any) -> str | None:
 
 
 def _json_changed(current: Any, incoming: Any) -> bool:
-    return json.dumps(current, sort_keys=True, default=str) != json.dumps(
-        incoming, sort_keys=True, default=str
-    )
+    return json.dumps(current, sort_keys=True, default=str) != json.dumps(incoming, sort_keys=True, default=str)
 
 
 def apply_live_study_command(payload: dict[str, Any]) -> dict[str, Any]:

@@ -9,10 +9,6 @@ export interface MindMapNodeData {
   memoryAnkiRootKind?: string | null
   /** When true, parent reveal auto-shows this node's body during review flip. */
   memoryAnkiQuestionCard?: boolean
-  /**
-   * Editor-only card fill mark (CSS color, e.g. `#fecaca`).
-   * Not applied in review/practice projections.
-   */
   markColor?: string | null
   [key: string]: unknown
 }
@@ -155,10 +151,6 @@ export function editMindMapNode(document: MindMapDocumentInput, nodeUid: string,
   })
 }
 
-/**
- * Apply full-card yellow emphasis markup to one or more nodes.
- * Uses the shared highlight HTML format (`data-emphasis="highlight"`).
- */
 export function highlightMindMapNodes(
   document: MindMapDocumentInput,
   nodeUids: readonly string[],
@@ -202,10 +194,6 @@ export function getMindMapMarkColor(node: MindMapNode | null | undefined): strin
   return normalizeMindMapMarkColor(node?.data?.markColor)
 }
 
-/**
- * Set or clear card mark color on one or more nodes.
- * Pass `color: null` (or empty) to clear. Returns how many nodes changed.
- */
 export function setMindMapMarkColors(
   document: MindMapDocumentInput,
   nodeUids: readonly string[],
@@ -234,10 +222,6 @@ export function setMindMapMarkColors(
   return { document: nextDocument, count }
 }
 
-/**
- * Batch set/clear the question-card flag on non-root nodes.
- * Root is skipped so palace roots cannot become auto-revealed question cards.
- */
 export function setMindMapQuestionCards(
   document: MindMapDocumentInput,
   nodeUids: readonly string[],
@@ -282,11 +266,6 @@ export function addMindMapChildWithResult(document: MindMapDocumentInput, parent
   return { document: nextDocument, nodeUid }
 }
 
-/**
- * Insert a card *between* `parentUid` and the children it already has: the new card
- * becomes the parent's only child and adopts every existing child, so what used to
- * be 子级 steps down to 孙级. On a leaf this is just `addMindMapChildWithResult`.
- */
 export function insertMindMapChildLayerWithResult(
   document: MindMapDocumentInput,
   parentUid: string,
@@ -356,11 +335,6 @@ export function reparentMindMapNode(document: MindMapDocumentInput, sourceUid: s
   return relocateMindMapNode(document, sourceUid, targetUid, 'inside')
 }
 
-/**
- * Move a node relative to a target:
- * - inside: become last child of target
- * - before/after: become sibling of target (same parent); works across parents
- */
 export function relocateMindMapNode(
   document: MindMapDocumentInput,
   sourceUid: string,
@@ -370,10 +344,6 @@ export function relocateMindMapNode(
   return relocateMindMapNodes(document, [sourceUid], targetUid, mode)
 }
 
-/**
- * Move one or more nodes. Only top-level sources (not descendants of other sources) move.
- * Order follows document preorder so relative sibling order is preserved.
- */
 export function relocateMindMapNodes(
   document: MindMapDocumentInput,
   sourceUids: readonly string[],
@@ -451,10 +421,6 @@ export interface MindMapExtractSelectionResult extends MindMapDocumentCreateResu
   extractedText: string | null
 }
 
-/**
- * Cut a text range out of a node and insert it as a new card at the placement.
- * Uses the live editor text (not re-trimmed document text) so selection indices match the textarea.
- */
 export function extractMindMapSelectionWithResult(
   document: MindMapDocumentInput,
   sourceUid: string,
@@ -676,8 +642,7 @@ function selectTopLevelSourceUids(root: MindMapNode, sourceUids: readonly string
     const uid = getMindMapNodeUid(node, fallback)
     const isSelected = sourceSet.has(uid)
     if (isSelected && !underSelectedAncestor) topLevel.push(uid)
-    const nextUnder = underSelectedAncestor || isSelected
-    ;(node.children ?? []).forEach((child, index) => walk(child, nextUnder, `${uid}-${index}`))
+    const nextUnder = underSelectedAncestor || isSelected;(node.children ?? []).forEach((child, index) => walk(child, nextUnder, `${uid}-${index}`))
   }
   walk(root, false, 'root')
   return topLevel
@@ -689,8 +654,7 @@ function orderUidsDeepestFirst(root: MindMapNode, uids: readonly string[]) {
   let order = 0
   const walk = (node: MindMapNode, depth: number, fallback: string) => {
     const uid = getMindMapNodeUid(node, fallback)
-    if (uidSet.has(uid)) ranked.push({ uid, depth, order: order++ })
-    ;(node.children ?? []).forEach((child, index) => walk(child, depth + 1, `${uid}-${index}`))
+    if (uidSet.has(uid)) ranked.push({ uid, depth, order: order++ });(node.children ?? []).forEach((child, index) => walk(child, depth + 1, `${uid}-${index}`))
   }
   walk(root, 0, 'root')
   ranked.sort((a, b) => b.depth - a.depth || b.order - a.order)

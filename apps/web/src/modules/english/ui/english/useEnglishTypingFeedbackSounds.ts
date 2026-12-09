@@ -41,10 +41,5 @@ export function useEnglishTypingFeedbackSounds(sound: { enabled: boolean; master
     })
   }, [sound.enabled, sound.masterVolume])
 
-  return {
-    playKeySound,
-    playWrongSound,
-    playCorrectSound,
-    playSentenceComplete,
-  }
+  return { playKeySound, playWrongSound, playCorrectSound, playSentenceComplete }
 }

@@ -4,14 +4,6 @@ import { ChevronRight } from 'lucide-react'
 import { cn } from '@/shared/lib/utils'
 import { resolveOverlayPortalContainer } from '@/shared/lib/overlayPortal'
 
-/**
- * Right-click / long-press menu primitives.
- *
- * Radix opens this menu on `contextmenu` (mouse) and after a ~700ms press
- * (touch), which is exactly the Obsidian gesture pair the lists in this app
- * mirror. Styling is shared with `dropdown-menu` so a ⋯ menu and a right-click
- * menu never look like two different products.
- */
 const ContextMenu = ContextMenuPrimitive.Root
 const ContextMenuTrigger = ContextMenuPrimitive.Trigger
 const ContextMenuGroup = ContextMenuPrimitive.Group
@@ -54,9 +46,7 @@ const itemBase = cn(
 
 const ContextMenuItem = React.forwardRef<
   React.ElementRef<typeof ContextMenuPrimitive.Item>,
-  React.ComponentPropsWithoutRef<typeof ContextMenuPrimitive.Item> & {
-    variant?: 'default' | 'destructive'
-  }
+  React.ComponentPropsWithoutRef<typeof ContextMenuPrimitive.Item> & { variant?: 'default' | 'destructive' }
 >(function ContextMenuItem({ className, variant = 'default', ...props }, ref) {
   return (
     <ContextMenuPrimitive.Item
@@ -115,11 +105,7 @@ const ContextMenuSeparator = React.forwardRef<
   React.ComponentPropsWithoutRef<typeof ContextMenuPrimitive.Separator>
 >(function ContextMenuSeparator({ className, ...props }, ref) {
   return (
-    <ContextMenuPrimitive.Separator
-      ref={ref}
-      className={cn('-mx-1 my-1 h-px bg-border', className)}
-      {...props}
-    />
+    <ContextMenuPrimitive.Separator ref={ref} className={cn('-mx-1 my-1 h-px bg-border', className)} {...props} />
   )
 })
 
@@ -136,15 +122,9 @@ const ContextMenuLabel = React.forwardRef<
   )
 })
 
-function ContextMenuShortcut({
-  className,
-  ...props
-}: React.HTMLAttributes<HTMLSpanElement>) {
+function ContextMenuShortcut({ className,...props }: React.HTMLAttributes<HTMLSpanElement>) {
   return (
-    <span
-      className={cn('ml-auto pl-4 text-[11px] tracking-widest text-muted-foreground', className)}
-      {...props}
-    />
+    <span className={cn('ml-auto pl-4 text-[11px] tracking-widest text-muted-foreground', className)} {...props} />
   )
 }
 

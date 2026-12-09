@@ -1,16 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { LoaderCircle } from 'lucide-react'
-import {
-  getMindMapNodeUid,
-  normalizeMindMapDocument,
-  type MindMapDocumentInput,
-} from '@/modules/content/public'
+import { getMindMapNodeUid, normalizeMindMapDocument, type MindMapDocumentInput } from '@/modules/content/public'
 import { mutatePalaceQuizNodeBindingsApi } from '@/modules/quiz/domain/quiz-entity/api'
-import type {
-  MindMapDocNode,
-  PalaceQuizQuestion,
-  QuizNodeBindingEdge,
-} from '@/shared/api/contracts'
+import type { MindMapDocNode, PalaceQuizQuestion, QuizNodeBindingEdge } from '@/shared/api/contracts'
 import { Button } from '@/shared/components/ui/button'
 import { useConfirmEnter } from '@/shared/components/ui/confirm-dialog'
 import {
@@ -50,12 +42,6 @@ function survivingNodes(
   return rows
 }
 
-/**
- * The node a binding should fall back to when its own node is deleted: the
- * nearest ancestor that is not itself going away, per removed uid. Falls back to
- * the document root, then to the first surviving node, for a node whose whole
- * ancestor chain is being deleted.
- */
 function nearestSurvivingAncestorByRemovedUid(
   editorDoc: MindMapDocumentInput,
   removedNodeUids: readonly string[],
@@ -94,18 +80,7 @@ function nearestSurvivingAncestorByRemovedUid(
   return byRemovedUid
 }
 
-/**
- * Shown when deleting cards that still carry quiz bindings. Lists the questions so
- * the user can judge, then either moves each one to a surviving card or drops the
- * binding. Nothing is written until the user picks 确认删除.
- */
-export function QuizNodeDeleteGuardDialog({
-  request,
-  palaceId,
-  editorDoc,
-  questionById,
-  onResolve,
-}: {
+export function QuizNodeDeleteGuardDialog({ request, palaceId, editorDoc, questionById, onResolve }: {
   request: QuizNodeDeleteGuardRequest | null
   palaceId: number | null
   editorDoc: MindMapDocumentInput
@@ -144,27 +119,17 @@ export function QuizNodeDeleteGuardDialog({
   }, [request, defaultTargetByRemovedUid])
 
   const edges = useMemo(() => request?.affectedEdges ?? [], [request])
-  const questionCount = useMemo(
-    () => new Set(edges.map((edge) => edge.question_id)).size,
-    [edges],
-  )
+  const questionCount = useMemo(() => new Set(edges.map((edge) => edge.question_id)).size, [edges])
 
   const panelRef = useRef<HTMLDivElement>(null)
   const handleConfirm = async () => {
     if (!request || !palaceId || saving) return
-    const remove = edges.map((edge) => ({
-      question_id: edge.question_id,
-      node_uid: edge.node_uid,
-    }))
+    const remove = edges.map((edge) => ({ question_id: edge.question_id, node_uid: edge.node_uid }))
     const add = edges
       .map((edge) => {
         const target = targetByEdge[`${edge.question_id}:${edge.node_uid}`]
         if (!target) return null
-        return {
-          question_id: edge.question_id,
-          node_uid: target,
-          reason: '删除卡片时转移绑定',
-        }
+        return { question_id: edge.question_id, node_uid: target, reason: '删除卡片时转移绑定' }
       })
       .filter((item): item is NonNullable<typeof item> => item !== null)
 
@@ -200,9 +165,7 @@ export function QuizNodeDeleteGuardDialog({
       >
         <DialogHeader>
           <DialogTitle>这些卡片上还挂着题目</DialogTitle>
-          <DialogDescription>
-            {questionCount} 道题、{edges.length} 条绑定；默认转到最近的上层卡片。
-          </DialogDescription>
+          <DialogDescription>{questionCount} 道题、{edges.length} 条绑定；默认转到最近的上层卡片。</DialogDescription>
         </DialogHeader>
 
         <div className="max-h-[22rem] space-y-2 overflow-y-auto rounded-md border p-2">
@@ -224,9 +187,7 @@ export function QuizNodeDeleteGuardDialog({
                 <select
                   className="min-h-9 w-full rounded-md border bg-background px-2 text-sm"
                   value={targetByEdge[key] ?? ''}
-                  onChange={(event) =>
-                    setTargetByEdge((current) => ({ ...current, [key]: event.target.value }))
-                  }
+                  onChange={(event) => setTargetByEdge((current) => ({ ...current, [key]: event.target.value })) }
                 >
                   <option value="">解除绑定（不转移）</option>
                   {candidates.map((node) => (
@@ -241,9 +202,7 @@ export function QuizNodeDeleteGuardDialog({
         </div>
 
         <DialogFooter>
-          <Button type="button" variant="outline" disabled={saving} onClick={() => onResolve(false)}>
-            取消删除
-          </Button>
+          <Button type="button" variant="outline" disabled={saving} onClick={() => onResolve(false)}>取消删除</Button>
           <Button type="button" variant="destructive" disabled={saving} onClick={() => void handleConfirm()}>
             {saving ? <LoaderCircle className="mr-1 size-4 animate-spin" /> : null}
             确认删除

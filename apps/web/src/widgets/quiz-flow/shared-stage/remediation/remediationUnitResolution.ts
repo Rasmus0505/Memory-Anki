@@ -12,8 +12,7 @@ export interface KnownRemediationUnit {
 
 export function resolveCardTitle(card: Extract<FreestyleCard, { type: 'mindmap_branch' }>): string {
   return (
-    card.context_path.find((node) => node.uid === card.anchor_uid)?.text
-    || card.context_path.at(-1)?.text
+    card.context_path.find((node) => node.uid === card.anchor_uid)?.text || card.context_path.at(-1)?.text
     || card.palace_title
     || ''
   )
@@ -48,8 +47,7 @@ function findUnitByHint(
   if (!key) return undefined
   const scoped = requiredPalaceId ? pool.filter((u) => u.palaceId === requiredPalaceId) : pool
   const exact = scoped.find((u) => (
-    u.unitId === rawUnitHint
-    || normalizeUnitLookup(u.title) === key
+    u.unitId === rawUnitHint || normalizeUnitLookup(u.title) === key
     || (Boolean(u.palaceTitle) && normalizeUnitLookup(u.palaceTitle) === key)
   ))
   if (exact) return exact
@@ -199,8 +197,7 @@ export function resolveUnitAndPalace({
   }
 
   if (!matchedUnit && palaceId) {
-    matchedUnit = preferredUnits.find((u) => u.palaceId === palaceId)
-      ?? allUnits.find((u) => u.palaceId === palaceId)
+    matchedUnit = preferredUnits.find((u) => u.palaceId === palaceId) ?? allUnits.find((u) => u.palaceId === palaceId)
   }
   if (!matchedUnit) {
     matchedUnit = preferredUnits[0] ?? allUnits[0]

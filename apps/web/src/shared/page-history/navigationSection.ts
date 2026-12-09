@@ -1,13 +1,4 @@
-/**
- * Primary-shell section keys for the top-left back/forward controls.
- * Derived from `@/shared/routing/routeManifest` — the single source of truth
- * shared with `app/shell/navSections.ts` and the router fallback lists.
- */
-import {
-  NAV_SECTION_ROOTS,
-  resolveNavSection,
-  type NavSectionKey,
-} from '@/shared/routing/routeManifest'
+import { NAV_SECTION_ROOTS, resolveNavSection, type NavSectionKey } from '@/shared/routing/routeManifest'
 
 export type NavigationSectionKey = NavSectionKey
 

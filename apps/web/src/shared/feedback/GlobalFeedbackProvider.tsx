@@ -12,10 +12,7 @@ import {
   type FeedbackDescriptor,
   type GlobalFeedbackRequestDetail,
 } from '@/shared/feedback/globalFeedbackModel'
-import {
-  installIosTapHaptics,
-  syncIosHapticsEnabled,
-} from '@/shared/feedback/haptics'
+import { installIosTapHaptics, syncIosHapticsEnabled } from '@/shared/feedback/haptics'
 import { usePrefersReducedMotion } from '@/shared/lib/prefersReducedMotion'
 
 const PULSE_TTL_MS = 420
@@ -26,35 +23,19 @@ function getBurstTtlMs(descriptor: FeedbackDescriptor) {
   return 620
 }
 
-/**
- * Renders feedback only for explicit semantic requests.
- *
- * Ordinary pointer, keyboard, focus and route interactions deliberately stay
- * inside their owning controls. This keeps global effects meaningful and
- * prevents duplicate feedback from bubbling DOM events.
- */
 export function GlobalFeedbackProvider({ children }: React.PropsWithChildren) {
   const [bursts, setBursts] = React.useState<FeedbackBurst[]>([])
-  const [screenPulse, setScreenPulse] = React.useState<{
-    id: number
-    kind: 'soft' | 'navigation' | 'celebration'
-  } | null>(null)
+  const [screenPulse, setScreenPulse] = React.useState<{ id: number; kind: 'soft' | 'navigation' | 'celebration' } | null>(null)
   const burstIdRef = React.useRef(0)
   const pulseIdRef = React.useRef(0)
   const settings = useMindMapFeedbackSettings()
   const reducedMotion = usePrefersReducedMotion()
-  const { playEvent } = useMindMapFeedbackAudio(
-    settings.soundEnabled,
-    getReviewFeedbackEffectiveVolume(settings),
-  )
+  const { playEvent } = useMindMapFeedbackAudio(settings.soundEnabled, getReviewFeedbackEffectiveVolume(settings))
 
   const emitDescriptor = React.useCallback(
     (descriptor: FeedbackDescriptor, point: { x: number; y: number }, silentAudio = false) => {
       if (settings.soundEnabled && !silentAudio) {
-        playEvent(descriptor.audioEvent, {
-          origin: descriptor.origin,
-          audioScope: descriptor.audioScope,
-        })
+        playEvent(descriptor.audioEvent, { origin: descriptor.origin, audioScope: descriptor.audioScope })
       }
 
       const showVisual = settings.animationEnabled && !reducedMotion
@@ -85,10 +66,7 @@ export function GlobalFeedbackProvider({ children }: React.PropsWithChildren) {
     const descriptor = createMindMapFeedbackDescriptor(detail.event, detail)
     emitDescriptor(
       descriptor,
-      detail.point ?? {
-        x: window.innerWidth / 2,
-        y: Math.max(86, Math.round(window.innerHeight * 0.2)),
-      },
+      detail.point ?? { x: window.innerWidth / 2, y: Math.max(86, Math.round(window.innerHeight * 0.2)) },
       detail.silentAudio === true,
     )
   })

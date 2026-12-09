@@ -107,10 +107,7 @@ export function useRouteDepthTransition(args: {
             { opacity: 1, offset: 0.42 },
             { transform: 'translate3d(0, 0, 0)', opacity: 1, boxShadow: '0 -24px 60px color-mix(in srgb, var(--color-foreground) 18%, transparent)' },
           ]
-        : [
-            { transform: 'translate3d(0, 14px, 0)', opacity: 0 },
-            { transform: 'translate3d(0, 0, 0)', opacity: 1 },
-          ],
+        : [{ transform: 'translate3d(0, 14px, 0)', opacity: 0 }, { transform: 'translate3d(0, 0, 0)', opacity: 1 }],
       { duration: ghost ? DURATION_MS : 320, easing: ghost ? EASE_RISE : 'cubic-bezier(0.16, 1, 0.3, 1)' },
     ))
 

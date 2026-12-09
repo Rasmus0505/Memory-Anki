@@ -1,22 +1,10 @@
 import type { MindMapDocumentInput } from '@/modules/content/public'
 import type { QuizNodeBindingEdge } from '@/shared/api/contracts'
 import { Button } from '@/shared/components/ui/button'
-import {
-  Dialog,
-  DialogContent,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from '@/shared/components/ui/dialog'
+import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/shared/components/ui/dialog'
 import { QuizNodeBindingManualPanel } from './QuizNodeBindingManualPanel'
 
-export function QuizNodeBindingDialog({
-  open,
-  onOpenChange,
-  palaceId,
-  editorDoc = null,
-  onApplied,
-}: {
+export function QuizNodeBindingDialog({ open, onOpenChange, palaceId, editorDoc = null, onApplied }: {
   open: boolean
   onOpenChange: (open: boolean) => void
   palaceId: number | null
@@ -26,24 +14,16 @@ export function QuizNodeBindingDialog({
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-h-[85vh] max-w-2xl overflow-hidden sm:max-w-2xl">
-        <DialogHeader>
-          <DialogTitle>题库结合</DialogTitle>
-        </DialogHeader>
+        <DialogHeader><DialogTitle>题库结合</DialogTitle></DialogHeader>
         <div className="max-h-[55vh] space-y-4 overflow-y-auto pr-1">
           {palaceId ? (
-            <QuizNodeBindingManualPanel
-              palaceId={palaceId}
-              editorDoc={editorDoc}
-              onChanged={onApplied}
-            />
+            <QuizNodeBindingManualPanel palaceId={palaceId} editorDoc={editorDoc} onChanged={onApplied} />
           ) : (
             <div className="py-8 text-center text-sm text-muted-foreground">请先打开有效宫殿。</div>
           )}
         </div>
         <DialogFooter>
-          <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
-            关闭
-          </Button>
+          <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>关闭</Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>

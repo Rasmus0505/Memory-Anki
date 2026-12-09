@@ -3,11 +3,7 @@ const MAX_LOOKUP_CHARS = 1000
 
 /** Preserve sentence punctuation for translation while normalizing whitespace. */
 export function normalizeLookupQuery(raw: string): string {
-  return String(raw || '')
-    .trim()
-    .replace(/’/g, "'")
-    .replace(/[–—]/g, '-')
-    .replace(/\s+/g, ' ')
+  return String(raw || '').trim().replace(/’/g, "'").replace(/[–—]/g, '-').replace(/\s+/g, ' ')
 }
 
 export function countLookupWords(normalized: string): number {
@@ -19,10 +15,7 @@ export function isValidLookupQuery(normalized: string): boolean {
   return normalized.length > 0 && normalized.length <= MAX_LOOKUP_CHARS && countLookupWords(normalized) > 0
 }
 
-export function preferredAudioUrl(audio: {
-  us?: string | null
-  uk?: string | null
-} | null | undefined): string | null {
+export function preferredAudioUrl(audio: { us?: string | null; uk?: string | null } | null | undefined): string | null {
   if (!audio) return null
   return audio.us || audio.uk || null
 }
@@ -40,8 +33,7 @@ export function proxiedLookupAudioUrl(src: string | null | undefined): string | 
   const trimmed = src.trim()
   if (!trimmed) return null
   if (
-    trimmed.startsWith('/api/v1/english-lookup/audio') ||
-    trimmed.startsWith('/api/v1/english-lookup/voice') ||
+    trimmed.startsWith('/api/v1/english-lookup/audio') || trimmed.startsWith('/api/v1/english-lookup/voice') ||
     trimmed.startsWith('blob:') ||
     trimmed.startsWith('data:')
   ) {
@@ -54,8 +46,5 @@ export function mergeLookupAudio(
   current: { us: string | null; uk: string | null } | null | undefined,
   next?: { us: string | null; uk: string | null } | null,
 ): { us: string | null; uk: string | null } {
-  return {
-    us: current?.us || next?.us || null,
-    uk: current?.uk || next?.uk || null,
-  }
+  return { us: current?.us || next?.us || null, uk: current?.uk || next?.uk || null }
 }

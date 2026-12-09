@@ -1,9 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { MindMapEditorState } from '@/shared/api/contracts'
-import type {
-  PersistPalaceEditorOptions,
-  PersistPalaceEditorResult,
-} from './freestyleBranchCardSupport'
+import type { PersistPalaceEditorOptions, PersistPalaceEditorResult } from './freestyleBranchCardSupport'
 import { persistPalaceEditor } from './freestyleBranchCardSupport'
 import type { FreestyleEditorSaveState } from './FreestyleUnitReviewFlipCanvas'
 
@@ -44,10 +41,7 @@ export function useFreestyleUnitReviewPersistence({
   const activePersistRef = useRef(false)
   const lastSavedFingerprintRef = useRef(editorState.editor_fingerprint || '')
   const lastPersistResultRef = useRef<PersistPalaceEditorResult | null>(null)
-  const lastFailedPersistRef = useRef<{
-    state: MindMapEditorState
-    persistOptions?: PersistPalaceEditorOptions
-  } | null>(null)
+  const lastFailedPersistRef = useRef<{ state: MindMapEditorState; persistOptions?: PersistPalaceEditorOptions } | null>(null)
   const editedSinceReconcileRef = useRef(false)
   const returnReconcileRef = useRef<Promise<void> | null>(null)
   const leaveReconcileSentRef = useRef(false)
@@ -95,17 +89,12 @@ export function useFreestyleUnitReviewPersistence({
           const job = pendingPersistRef.current
           pendingPersistRef.current = null
           const fingerprintHint = lastSavedFingerprintRef.current || job.state.editor_fingerprint
-          const payload = fingerprintHint
-            ? { ...job.state, editor_fingerprint: fingerprintHint }
-            : job.state
+          const payload = fingerprintHint ? { ...job.state, editor_fingerprint: fingerprintHint } : job.state
           try {
             const result = await persistPalaceEditor(palaceId, payload, job.persistOptions)
             const fingerprint = result.state.editor_fingerprint
             if (fingerprint) lastSavedFingerprintRef.current = fingerprint
-            const adopted = {
-              ...job.state,
-              editor_fingerprint: fingerprint || job.state.editor_fingerprint,
-            }
+            const adopted = {...job.state, editor_fingerprint: fingerprint || job.state.editor_fingerprint }
             const isLatest = persistGenerationRef.current === job.generation
             if (isLatest) {
               editEditorStateRef.current = adopted
@@ -174,10 +163,7 @@ export function useFreestyleUnitReviewPersistence({
         editedSinceReconcileRef.current = false
         lastFailedPersistRef.current = null
         lastPersistResultRef.current = {
-          state: {
-            ...current,
-            editor_fingerprint: result.state.editor_fingerprint || current.editor_fingerprint,
-          },
+          state: {...current, editor_fingerprint: result.state.editor_fingerprint || current.editor_fingerprint },
           unitReconcile: result.unitReconcile,
         }
         leaveReconcileSentRef.current = true

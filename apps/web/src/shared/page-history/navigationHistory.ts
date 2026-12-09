@@ -13,10 +13,7 @@ export type NavigationHistoryAction = 'PUSH' | 'REPLACE' | 'POP'
 export function createNavigationHistoryState(
   entry: NavigationHistoryEntry,
 ): NavigationHistoryState {
-  return {
-    entries: [entry],
-    index: 0,
-  }
+  return { entries: [entry], index: 0 }
 }
 
 export function applyNavigationHistoryTransition(
@@ -50,10 +47,7 @@ export function applyNavigationHistoryTransition(
   if (truncated[truncated.length - 1]?.key === entry.key) {
     return { entries: truncated, index: truncated.length - 1 }
   }
-  return {
-    entries: [...truncated, entry],
-    index: truncated.length,
-  }
+  return { entries: [...truncated, entry], index: truncated.length }
 }
 
 export function canNavigateHistoryBack(state: NavigationHistoryState) {

@@ -12,10 +12,7 @@ import {
   LiveStudyPresenceContext,
   type LiveStudyPublishPatch,
 } from '@/modules/session/ui/live-presence/liveStudyPresenceContext'
-import {
-  applyRemoteClientPreferences,
-  refreshClientPreferences,
-} from '@/shared/preferences/clientPreferences'
+import { applyRemoteClientPreferences, refreshClientPreferences } from '@/shared/preferences/clientPreferences'
 
 const HELLO_SILENCE_MS = 2_000
 const HELLO_POLL_MS = 1_000
@@ -89,11 +86,7 @@ export function LiveStudyPresenceProvider({ children }: PropsWithChildren) {
 
     const hello = async () => {
       try {
-        const response = await publishLiveStudyCommand({
-          type: 'hello',
-          clientId,
-          operationId: createOperationId(),
-        })
+        const response = await publishLiveStudyCommand({ type: 'hello', clientId, operationId: createOperationId() })
         if (cancelled) return
         lastEnvelopeAt = Date.now()
         setConnected(true)
@@ -185,30 +178,15 @@ export function LiveStudyPresenceProvider({ children }: PropsWithChildren) {
   useEffect(() => {
     const localPath = `${location.pathname}${location.search}`
     if (
-      !shouldFollowLiveRoute({
-        localPath,
-        isController,
-        surface: projection.surface,
-        route: projection.route,
-      })
+      !shouldFollowLiveRoute({ localPath, isController, surface: projection.surface, route: projection.route })
     ) return
     navigate(projection.route, { replace: true })
   }, [isController, location.pathname, location.search, navigate, projection.route, projection.surface])
 
   const value = useMemo(
-    () => ({
-      clientId,
-      projection,
-      isController,
-      connected,
-      publish,
-    }),
+    () => ({ clientId, projection, isController, connected, publish }),
     [clientId, connected, isController, projection, publish],
   )
 
-  return (
-    <LiveStudyPresenceContext.Provider value={value}>
-      {children}
-    </LiveStudyPresenceContext.Provider>
-  )
+  return (<LiveStudyPresenceContext.Provider value={value}> {children} </LiveStudyPresenceContext.Provider>)
 }

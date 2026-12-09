@@ -123,13 +123,9 @@ def search(query: str) -> dict[str, Any]:
         body.append(f'<span class="pos">{html.escape(pos)}</span>')
     body.append('<div class="phonetics">')
     if phon["uk"] or audio["uk"]:
-        body.append(
-            f'<span class="dpron-i uk">UK {html.escape(phon["uk"])} {speaker_button(audio["uk"])}</span>'
-        )
+        body.append(f'<span class="dpron-i uk">UK {html.escape(phon["uk"])} {speaker_button(audio["uk"])}</span>')
     if phon["us"] or audio["us"]:
-        body.append(
-            f'<span class="dpron-i us">US {html.escape(phon["us"])} {speaker_button(audio["us"])}</span>'
-        )
+        body.append(f'<span class="dpron-i us">US {html.escape(phon["us"])} {speaker_button(audio["us"])}</span>')
     body.append("</div></div>")
     if senses_html:
         body.append("<ol class='senses'>")

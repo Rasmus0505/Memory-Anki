@@ -2,12 +2,7 @@ import { useCallback, useEffect, useRef, useState, type RefObject } from 'react'
 import { useReactFlow, type Edge, type Node } from '@xyflow/react'
 import type { GraphData } from './adapter'
 import { getEventFeedbackPoint } from './mindMapCanvasGeometry'
-import {
-  applyMindMapLayout,
-  type DropMode,
-  type NodeSize,
-  type PreviewState,
-} from './layout'
+import { applyMindMapLayout, type DropMode, type NodeSize, type PreviewState } from './layout'
 import { dispatchGlobalFeedback } from '@/shared/feedback/globalFeedbackModel'
 import { playEditLayeredPops } from '@/shared/feedback/mindmap-audio/webAudioFeedback'
 
@@ -74,9 +69,7 @@ export function resolveDragSourceIds(
   if (primaryNode?.parentId == null) {
     return graphData.nodes.map((node) => node.id)
   }
-  const selected = selectedNodeIds?.includes(primaryId)
-    ? selectedNodeIds.filter(Boolean)
-    : [primaryId]
+  const selected = selectedNodeIds?.includes(primaryId) ? selectedNodeIds.filter(Boolean) : [primaryId]
   const selectedSet = new Set(selected)
   const parentById = new Map(graphData.nodes.map((node) => [node.id, node.parentId ?? null]))
   const isUnderSelectedAncestor = (nodeId: string) => {
@@ -189,24 +182,15 @@ export function useMindMapDragInteractions({
     const sourceIds = dragSourceIdsRef.current
     const next = new Map<string, { x: number; y: number }>()
     const snap = (value: number) => Math.round(value)
-    next.set(primaryNode.id, {
-      x: snap(primaryNode.position.x),
-      y: snap(primaryNode.position.y),
-    })
+    next.set(primaryNode.id, { x: snap(primaryNode.position.x), y: snap(primaryNode.position.y) })
 
     if (primaryOrigin && sourceIds.length > 1) {
-      const delta = {
-        x: primaryNode.position.x - primaryOrigin.x,
-        y: primaryNode.position.y - primaryOrigin.y,
-      }
+      const delta = { x: primaryNode.position.x - primaryOrigin.x, y: primaryNode.position.y - primaryOrigin.y }
       for (const sourceId of sourceIds) {
         if (sourceId === primaryNode.id) continue
         const origin = originPositionsRef.current.get(sourceId)
         if (!origin) continue
-        next.set(sourceId, {
-          x: snap(origin.x + delta.x),
-          y: snap(origin.y + delta.y),
-        })
+        next.set(sourceId, { x: snap(origin.x + delta.x), y: snap(origin.y + delta.y) })
       }
     }
 
@@ -219,9 +203,7 @@ export function useMindMapDragInteractions({
       const live = liveDragPositionsRef.current
       if (live.size === 0) {
         setNodes((current) =>
-          current.map((item) =>
-            item.id === primaryNode.id ? { ...item, position: primaryNode.position } : item,
-          ),
+          current.map((item) => item.id === primaryNode.id ? { ...item, position: primaryNode.position } : item),
         )
         return
       }
@@ -259,10 +241,7 @@ export function useMindMapDragInteractions({
       for (const sourceId of sourceIds) {
         const sourceNode = currentNodes.find((item) => item.id === sourceId)
         if (sourceNode) {
-          origins.set(sourceId, {
-            x: sourceNode.position.x,
-            y: sourceNode.position.y,
-          })
+          origins.set(sourceId, { x: sourceNode.position.x, y: sourceNode.position.y })
         }
       }
       // Primary may already be slightly moved; prefer its start position from snapshot.
@@ -271,10 +250,7 @@ export function useMindMapDragInteractions({
       }
       originPositionsRef.current = origins
       liveDragPositionsRef.current = new Map(origins)
-      primaryOriginRef.current = origins.get(node.id) ?? {
-        x: node.position.x,
-        y: node.position.y,
-      }
+      primaryOriginRef.current = origins.get(node.id) ?? { x: node.position.x, y: node.position.y }
       setLiveDragVersion((version) => version + 1)
 
       // Select for toolbar/multi-select, but drag no longer requires a prior click.
@@ -282,10 +258,7 @@ export function useMindMapDragInteractions({
         onNodeSelect(node.id)
       }
       // One sound for the whole structure-drag gesture (no hover chatter).
-      dispatchGlobalFeedback('drag_start', {
-        point: getEventFeedbackPoint(_event),
-        origin: 'pointer',
-      })
+      dispatchGlobalFeedback('drag_start', { point: getEventFeedbackPoint(_event), origin: 'pointer' })
     },
     [
       clearSelectedEdge,
@@ -316,16 +289,8 @@ export function useMindMapDragInteractions({
         if (pending) {
           writeLiveDragPositions(pending.node)
           syncDragPositionsIntoNodes(pending.node)
-          const sourceIds =
-            dragSourceIdsRef.current.length > 0
-              ? dragSourceIdsRef.current
-              : [pending.node.id]
-          const nextPreview = checkOverlap(
-            pending.node.id,
-            pending.node,
-            pending.event,
-            sourceIds,
-          )
+          const sourceIds = dragSourceIdsRef.current.length > 0 ? dragSourceIdsRef.current : [pending.node.id]
+          const nextPreview = checkOverlap(pending.node.id, pending.node, pending.event, sourceIds)
           if (nextPreview !== undefined) {
             // Preview chrome re-render must still show the latest drag coordinates.
             setLiveDragVersion((version) => version + 1)
@@ -350,22 +315,13 @@ export function useMindMapDragInteractions({
       const pending = pendingDragRef.current
       pendingDragRef.current = null
       if (pending) {
-        const sourceIds =
-          dragSourceIdsRef.current.length > 0
-            ? dragSourceIdsRef.current
-            : [pending.node.id]
-        const flushed = checkOverlap(
-          pending.node.id,
-          pending.node,
-          pending.event,
-          sourceIds,
-        )
+        const sourceIds = dragSourceIdsRef.current.length > 0 ? dragSourceIdsRef.current : [pending.node.id]
+        const flushed = checkOverlap(pending.node.id, pending.node, pending.event, sourceIds)
         if (flushed !== undefined) {
           previewStateRef.current = flushed
         }
       } else {
-        const sourceIds =
-          dragSourceIdsRef.current.length > 0 ? dragSourceIdsRef.current : [node.id]
+        const sourceIds = dragSourceIdsRef.current.length > 0 ? dragSourceIdsRef.current : [node.id]
         const flushed = checkOverlap(node.id, node, _event, sourceIds)
         if (flushed !== undefined) {
           previewStateRef.current = flushed
@@ -374,8 +330,7 @@ export function useMindMapDragInteractions({
 
       const activePreview = previewStateRef.current
       let appliedDrop = false
-      const sourceIds =
-        dragSourceIdsRef.current.length > 0 ? dragSourceIdsRef.current : [node.id]
+      const sourceIds = dragSourceIdsRef.current.length > 0 ? dragSourceIdsRef.current : [node.id]
       if (activePreview && activePreview.sourceId === node.id) {
         const blocked = collectBlockedDescendants(graphData, sourceIds)
         if (!blocked.has(activePreview.targetId)) {
@@ -384,11 +339,7 @@ export function useMindMapDragInteractions({
       }
       flushPendingMeasuredNodeSizes()
       if (!appliedDrop) {
-        const nextLayout = applyMindMapLayout(
-          graphData,
-          measuredNodeSizesRef.current,
-          collapsedNodeIds,
-        )
+        const nextLayout = applyMindMapLayout(graphData, measuredNodeSizesRef.current, collapsedNodeIds)
         setNodes(nextLayout.nodes)
         setEdges(nextLayout.edges)
       }
@@ -403,10 +354,6 @@ export function useMindMapDragInteractions({
       commitPreviewState(null)
       resetPreviewFeedback()
       if (readonly) return
-      // Gesture sound, layered: `drag_start` fired when the drag began, this is the
-      // landing. A drop that actually re-parented the cards lands with one pop per
-      // moved card; a drop that snapped back is a soft denial instead, so an
-      // invalid target never sounds like success.
       if (appliedDrop) {
         playEditLayeredPops({ role: 'land', count: sourceIds.length })
       } else {

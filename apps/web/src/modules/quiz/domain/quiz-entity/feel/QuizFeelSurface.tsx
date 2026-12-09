@@ -23,19 +23,6 @@ import {
   soundWrong,
 } from './quizFeelSound'
 
-/**
- * 手感外壳：包住任何一道题的作答区，让「每一个动作都有回应」，而不用每个题型各写一遍。
- *
- * 题型组件只需要在 DOM 上声明状态：
- * - data-feel-item / data-quiz-option-index / .ma-jelly-chip：可点的选项（按下 = 果冻声）
- * - data-feel-picked="true"：当前被选中（点完后变成选中 = 上行音，取消 = 下行音）
- * - data-pair-tone：连线题已配对（新出现 = 扣合声）
- * - data-feel-move：排序的移动按钮
- * - data-quiz-submit / data-jelly-submit / data-feel-submit：提交按钮
- * - data-feel-verdict="ok|bad|miss|answer|idle"：判定后每一项的结果
- * 外壳负责：声音、震动、按压/揭晓动画、连击、彩蛋、限时速答、打字声。
- */
-
 const ITEM_SELECTOR = '[data-feel-item], [data-quiz-option-index], .ma-jelly-chip'
 const SUBMIT_SELECTOR = '[data-quiz-submit], [data-jelly-submit], [data-feel-submit]'
 const OBJECTIVE_TYPES = new Set(['multiple_choice', 'true_false', 'matching', 'ordering', 'categorization', 'statement_set', 'cloze_choice'])
@@ -51,14 +38,7 @@ function questionKeyOf(question: PalaceQuizQuestion | PalaceQuizQuestionDraft) {
   return 'id' in question && typeof question.id === 'number' ? `q${question.id}` : `d:${question.stem.slice(0, 40)}`
 }
 
-export function QuizFeelSurface({
-  question,
-  state,
-  subjective,
-  comboScopeKey,
-  getDurationMs,
-  children,
-}: {
+export function QuizFeelSurface({ question, state, subjective, comboScopeKey, getDurationMs, children }: {
   question: PalaceQuizQuestion | PalaceQuizQuestionDraft
   state: QuizRuntimeState | undefined
   /** 当前按主观题作答（简答，或选择题切到主观模式）：不显示倒计时。 */

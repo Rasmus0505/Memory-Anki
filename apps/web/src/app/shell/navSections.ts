@@ -1,12 +1,4 @@
-import {
-  BookCheck,
-  BookOpen,
-  ListChecks,
-  FolderTree,
-  Languages,
-  Shuffle,
-  type LucideIcon,
-} from 'lucide-react'
+import { BookCheck, BookOpen, ListChecks, FolderTree, Languages, Shuffle, type LucideIcon } from 'lucide-react'
 import {
   preloadEnglishPracticeHubPage,
   preloadEnglishWorkspacePage,
@@ -30,10 +22,6 @@ export interface NavSectionDefinition {
   icon: LucideIcon
   rememberLastVisited: boolean
   matches: (pathname: string) => boolean
-  /**
-   * Paths whose visits are remembered under this entry, beyond `matches`.
-   * Kept separate so the highlight/shell matcher stays one section per path.
-   */
   rememberMatches?: (pathname: string) => boolean
   warmup?: () => void
 }

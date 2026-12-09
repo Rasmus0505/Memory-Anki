@@ -1,10 +1,3 @@
-"""刷卡「只看某几个宫殿」：从宫殿菜单 / 章节菜单 / 编辑页进来时用。
-
-- 只读：告诉前端这些宫殿在本轮里有哪些卡、还有几张没到期（不在本轮）。
-- 「提前复习」：把这些没到期的卡加进本轮刷卡队列（存 scope.card_extra_unit_ids）。
-  只影响刷卡，不改刷题流的范围——刷题的题池和进度不会因此重算。
-"""
-
 from __future__ import annotations
 
 import json
@@ -60,9 +53,7 @@ def round_card_unit_ids(session: Session, row: StudyRound, now: datetime) -> tup
     return base + sprint, len(sprint)
 
 
-def resolve_palace_ids(
-    session: Session, *, palace_ids: list[int], chapter_id: int | None
-) -> list[int]:
+def resolve_palace_ids(session: Session, *, palace_ids: list[int], chapter_id: int | None) -> list[int]:
     """章节 → 它和所有子章节里的宫殿；再并上直接给的宫殿。"""
     result = {int(p) for p in palace_ids if int(p) > 0}
     if chapter_id:
@@ -116,9 +107,7 @@ def focus_info(session: Session, row: StudyRound, palace_ids: list[int]) -> dict
         marks = ",".join(str(int(p)) for p in palace_ids)
         titles = {
             int(r[0]): str(r[1] or "")
-            for r in session.execute(
-                text(f"SELECT id, title FROM palaces WHERE id IN ({marks})")
-            ).all()
+            for r in session.execute(text(f"SELECT id, title FROM palaces WHERE id IN ({marks})")).all()
         }
     return {
         "palace_ids": palace_ids,

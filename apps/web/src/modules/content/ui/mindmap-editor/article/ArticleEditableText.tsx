@@ -40,8 +40,7 @@ function renderEnglishWords(
   text: string,
   onWordClick: (word: string, event: ReactMouseEvent<HTMLElement>) => void,
 ) {
-  return String(text || '')
-    .split(ENGLISH_WORD_SPLIT)
+  return String(text || '').split(ENGLISH_WORD_SPLIT)
     .map((part, index) => {
       if (!part) return null
       if (/^[A-Za-z][A-Za-z'-]*$/.test(part)) {
@@ -89,9 +88,7 @@ export function ArticleEditableText({
   const editableRef = useRef<HTMLDivElement | null>(null)
   const composingRef = useRef(false)
   const finishedRef = useRef(false)
-  const [hasDomHighlight, setHasDomHighlight] = useState(
-    () => hasHighlightMarkup(storedText),
-  )
+  const [hasDomHighlight, setHasDomHighlight] = useState(() => hasHighlightMarkup(storedText))
 
   useLayoutEffect(() => {
     if (!editing) return
@@ -300,9 +297,5 @@ export function ArticleEditableText({
     )
   }
 
-  return (
-    <span className={cn('whitespace-pre-wrap break-words', className)}>
-      {plainText}
-    </span>
-  )
+  return (<span className={cn('whitespace-pre-wrap break-words', className)}> {plainText} </span>)
 }

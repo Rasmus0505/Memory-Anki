@@ -1,9 +1,5 @@
 import { Skeleton } from '@/shared/components/ui/skeleton'
-import {
-  SkeletonBlockRows,
-  SkeletonPageHeader,
-  SkeletonPanel,
-} from '@/shared/components/ui/skeleton-layout'
+import { SkeletonBlockRows, SkeletonPageHeader, SkeletonPanel } from '@/shared/components/ui/skeleton-layout'
 
 export function PalaceEditorSkeleton() {
   return (

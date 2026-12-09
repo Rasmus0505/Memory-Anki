@@ -5,15 +5,6 @@ import {
   isKeyboardShortcutSuspended,
 } from '@/shared/keyboard/keyboardTargets'
 
-/**
- * Keyboard pan for the review card: W/A/S/D move the camera, not the content.
- * The key direction is the direction the *view* travels, matching the wheel and
- * one-finger pan it sits next to (W looks further up the map).
- *
- * Speed is per second so a tap is a short step and a hold is a smooth glide;
- * browsers' own key-repeat rate never drives the motion, only the press/release
- * edges do.
- */
 export const MINDMAP_KEYBOARD_PAN_SPEED_PX_PER_SEC = 600
 
 /** A stalled tab must not teleport the camera when the frame finally lands. */
@@ -36,10 +27,6 @@ export function isMindMapPanKeyCode(code: string): code is PanKeyCode {
   return (PAN_KEY_CODES as readonly string[]).includes(code)
 }
 
-/**
- * Camera delta for one frame. Opposing keys cancel, so W+S holds still.
- * Exported for tests: the frame loop stays a thin wrapper around this.
- */
 export function resolveMindMapKeyboardPanDelta(
   pressed: Iterable<string>,
   elapsedMs: number,
@@ -84,11 +71,6 @@ export interface MindMapViewPanKeysOptions {
   endPan: () => void
 }
 
-/**
- * Hold W/A/S/D to pan the mind map. Motion runs on animation frames so a hold
- * glides instead of stepping at the OS key-repeat rate, and the keyboard owner
- * is the same viewport the wheel/touch pan already moves.
- */
 export function useMindMapViewPanKeys({ enabled, panBy, endPan }: MindMapViewPanKeysOptions) {
   useEffect(() => {
     if (!enabled || typeof window === 'undefined') return undefined

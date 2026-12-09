@@ -19,19 +19,9 @@ export interface RatingBubbleCopy {
   parts: MicroBubblePart[]
 }
 
-const TONE: Record<UnitRating, MicroBubbleTone> = {
-  1: 'error',
-  2: 'warn',
-  3: 'good',
-  4: 'fast',
-}
+const TONE: Record<UnitRating, MicroBubbleTone> = { 1: 'error', 2: 'warn', 3: 'good', 4: 'fast' }
 
-const ICON: Record<UnitRating, string> = {
-  1: '↺',
-  2: '🔨',
-  3: '🛡️',
-  4: '🚀',
-}
+const ICON: Record<UnitRating, string> = { 1: '↺', 2: '🔨', 3: '🛡️', 4: '🚀' }
 
 function timePart(durationMs: number | null): MicroBubblePart | null {
   if (durationMs == null || !Number.isFinite(durationMs)) return null

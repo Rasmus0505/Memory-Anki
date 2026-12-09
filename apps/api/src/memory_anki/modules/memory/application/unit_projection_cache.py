@@ -1,10 +1,3 @@
-"""Process-local memo for per-document review-unit projections.
-
-Keyed by a digest of the document's own content, so a document edited here or
-synced in from another device always misses. Nothing is persisted and no business state
-is written: this only avoids re-walking unchanged mind-map documents per request.
-"""
-
 from __future__ import annotations
 
 import hashlib
@@ -25,10 +18,6 @@ def document_digest(editor_doc: Any) -> str:
 
 
 def cached_document_projection[T](editor_doc: Any, compute: Callable[[Any], T]) -> T:
-    """Return `compute(editor_doc)`, reusing the result for identical content.
-
-    Callers must treat the returned value as read-only; it is shared across requests.
-    """
     key = document_digest(editor_doc)
     with _CACHE_LOCK:
         if key in _CACHE:

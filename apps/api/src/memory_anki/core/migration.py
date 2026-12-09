@@ -1,10 +1,3 @@
-"""文件系统级一次性迁移的状态轨道（migration-state.json）。
-
-收敛规则（2026-07 定）：
-- 动文件系统（搬数据目录、重排 APP_HOME）→ 用本模块 + migration-state.json；
-- 动数据库（schema 或数据修复）→ 一律写 Alembic 迁移，禁止再往 app_migrations 里加新 key。
-"""
-
 from __future__ import annotations
 
 import json
@@ -159,9 +152,7 @@ def _remove_empty_dir(path: Path) -> None:
 
 def ensure_three_root_layout_migrated() -> None:
     """Move a flat APP_HOME into 学习数据 / 学科附件 / 日志缓存 without overwriting."""
-    pending = [
-        (src, dest) for src, dest in _three_root_relocations() if src.exists()
-    ]
+    pending = [(src, dest) for src, dest in _three_root_relocations() if src.exists()]
     if not pending and is_app_migration_completed(THREE_ROOT_LAYOUT_MIGRATION_KEY):
         return
     moved: list[str] = []

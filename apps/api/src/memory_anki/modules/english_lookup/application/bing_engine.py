@@ -22,13 +22,8 @@ from memory_anki.modules.english_lookup.application.http_fetch import FetchError
 from memory_anki.modules.english_lookup.application.normalize import absolute_url
 
 HOST = "https://cn.bing.com"
-DICT_LINK = (
-    "https://cn.bing.com/dict/clientsearch?mkt=zh-CN&setLang=zh"
-    "&form=BDVEHC&ClientVer=BDDTV3.5.1.4320&q="
-)
-_MP3_RE = re.compile(
-    r"((?:https?:)?//[^'\"\s)]+\.mp3(?:\?[^'\"\s)]*)?|/[^'\"\s)]+\.mp3(?:\?[^'\"\s)]*)?)"
-)
+DICT_LINK = "https://cn.bing.com/dict/clientsearch?mkt=zh-CN&setLang=zh&form=BDVEHC&ClientVer=BDDTV3.5.1.4320&q="
+_MP3_RE = re.compile(r"((?:https?:)?//[^'\"\s)]+\.mp3(?:\?[^'\"\s)]*)?|/[^'\"\s)]+\.mp3(?:\?[^'\"\s)]*)?)")
 _AUDIO_ATTRS = ("data-pronunciation", "data-mp3link", "audiomd5")
 
 
@@ -67,10 +62,7 @@ def search(query: str) -> dict[str, Any]:
             word = (word_el.text_content() or "").strip()
             if word:
                 items.append(f"<li>{html.escape(word)}</li>")
-        markup = (
-            f"<div class='dict-bing'><p>{html.escape(related_title)}</p>"
-            f"<ul>{''.join(items)}</ul></div>"
-        )
+        markup = f"<div class='dict-bing'><p>{html.escape(related_title)}</p><ul>{''.join(items)}</ul></div>"
         return html_ok(source_url=url, entries=[{"id": "d-bing-entry0", "html": markup}])
 
     return html_error(url, "NO_RESULT", status="empty")
@@ -80,17 +72,15 @@ def _lex_result(root: Any, url: str, title: str) -> dict[str, Any]:
     audio: dict[str, str | None] = {"us": None, "uk": None}
     phsym_html: list[str] = []
     for node in xpath_all(root, f".//*[ {class_contains('client_def_hd_pn_list')} ]"):
-        lang = text_content(node, f".//*[ {class_contains('client_def_hd_pn')} ]") or (
-            node.text_content() or ""
-        ).strip()
+        lang = (
+            text_content(node, f".//*[ {class_contains('client_def_hd_pn')} ]") or (node.text_content() or "").strip()
+        )
         pron = _audio_from(node)
         if _lang_is_us(lang):
             audio["us"] = audio["us"] or pron
         elif _lang_is_uk(lang):
             audio["uk"] = audio["uk"] or pron
-        phsym_html.append(
-            f"<li>{html.escape(lang)} {speaker_button(pron)}</li>"
-        )
+        phsym_html.append(f"<li>{html.escape(lang)} {speaker_button(pron)}</li>")
 
     defs_html: list[str] = []
     for node in xpath_all(root, f".//*[ {class_contains('client_def_bar')} ]")[:12]:
@@ -136,11 +126,7 @@ def _lex_result(root: Any, url: str, title: str) -> dict[str, Any]:
     if defs_html:
         body.append(f"<ul class='cdef'>{''.join(defs_html)}</ul>")
     if infs:
-        body.append(
-            "<p class='infs'>词形："
-            + " / ".join(html.escape(item) for item in infs[:8])
-            + "</p>"
-        )
+        body.append("<p class='infs'>词形：" + " / ".join(html.escape(item) for item in infs[:8]) + "</p>")
     if sentences_html:
         body.append(f"<ol class='sentences'>{''.join(sentences_html)}</ol>")
     body.append("</div>")

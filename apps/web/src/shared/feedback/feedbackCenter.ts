@@ -1,8 +1,5 @@
 import { toast as sonnerToast, type ExternalToast } from 'sonner'
-import type {
-  MindMapFeedbackEvent,
-  MindMapFeedbackOrigin,
-} from '@/shared/feedback/feedbackEvents'
+import type { MindMapFeedbackEvent, MindMapFeedbackOrigin } from '@/shared/feedback/feedbackEvents'
 import {
   playWebAudioComboMilestone,
   playWebAudioFeedbackEvent,
@@ -47,10 +44,7 @@ interface FeedbackVisualRequest {
   label?: string
   level?: 'micro' | 'action' | 'milestone'
   origin?: MindMapFeedbackOrigin
-  point?: {
-    x: number
-    y: number
-  }
+  point?: { x: number; y: number }
   screenPulse?: 'soft' | 'navigation' | 'celebration' | null
 }
 
@@ -109,8 +103,7 @@ export function playFeedbackAudio(request: FeedbackAudioRequest) {
   if (!soundEnabled || volume <= 0) return
   if (
     request.event &&
-    (request.event === 'quiz_result_correct' ||
-      request.event === 'quiz_result_incorrect' ||
+    (request.event === 'quiz_result_correct' || request.event === 'quiz_result_incorrect' ||
       request.event === 'card_reveal') &&
     !settings.learningSoundsEnabled
   ) {
@@ -118,10 +111,7 @@ export function playFeedbackAudio(request: FeedbackAudioRequest) {
   }
 
   if (typeof request.milestoneStep === 'number') {
-    playWebAudioComboMilestone({
-      milestoneStep: request.milestoneStep,
-      volume,
-    })
+    playWebAudioComboMilestone({ milestoneStep: request.milestoneStep, volume })
     return
   }
 
@@ -151,8 +141,7 @@ export function isCelebrationAnimationEnabled(scenario?: CelebrationScenario) {
   const milestoneScenario = scenario === 'milestone' || scenario === 'review'
   const completionScenario = scenario === 'completion'
   return (
-    settings.animationEnabled &&
-    (!milestoneScenario || settings.milestoneEffectsEnabled) &&
+    settings.animationEnabled && (!milestoneScenario || settings.milestoneEffectsEnabled) &&
     (!completionScenario || settings.completionEffectsEnabled)
   )
 }

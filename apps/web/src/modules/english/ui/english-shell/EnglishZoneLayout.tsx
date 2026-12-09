@@ -1,37 +1,19 @@
 import type { ReactNode } from 'react'
 import { Link } from 'react-router-dom'
-import {
-  BookOpenText,
-  Captions,
-  type LucideIcon,
-} from 'lucide-react'
+import { BookOpenText, Captions, type LucideIcon } from 'lucide-react'
 import { PageContainer } from '@/shared/components/layout/PageLayout'
 import { PageHeader } from '@/shared/components/layout/PageHeader'
 import { cn } from '@/shared/lib/utils'
 
 export type EnglishHubZone = 'hub' | 'listening' | 'cloze'
 
-const ZONE_LINKS: Array<{
-  id: EnglishHubZone
-  label: string
-  to: string
-  icon: LucideIcon
-  primary?: boolean
-}> = [
+const ZONE_LINKS: Array<{ id: EnglishHubZone; label: string; to: string; icon: LucideIcon; primary?: boolean }> = [
   { id: 'listening', label: '听力', to: '/english/listening', icon: Captions, primary: true },
   { id: 'cloze', label: '完形', to: '/english/cloze', icon: BookOpenText },
 ]
 
 /** Sticky zone switcher for the listening workspace and course chrome. */
-export function EnglishZoneNav({
-  zone = 'hub',
-  sticky = true,
-  className,
-}: {
-  zone?: EnglishHubZone
-  sticky?: boolean
-  className?: string
-}) {
+export function EnglishZoneNav({ zone = 'hub', sticky = true, className }: { zone?: EnglishHubZone; sticky?: boolean; className?: string }) {
   return (
     <div
       role="navigation"
@@ -74,13 +56,7 @@ export function EnglishZoneLayout({
   title = '英语学习',
   description = '上传视频生成逐句听写课程。',
   showZoneNav = true,
-}: {
-  zone?: EnglishHubZone
-  children: ReactNode
-  title?: string
-  description?: string
-  showZoneNav?: boolean
-}) {
+}: { zone?: EnglishHubZone; children: ReactNode; title?: string; description?: string; showZoneNav?: boolean }) {
   return (
     <PageContainer wide className="gap-5">
       <PageHeader title={title} description={description} />

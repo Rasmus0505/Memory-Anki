@@ -1,10 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import {
-  useLocation,
-  useNavigate,
-  useNavigationType,
-  type NavigationType,
-} from 'react-router-dom'
+import { useLocation, useNavigate, useNavigationType, type NavigationType } from 'react-router-dom'
 import { resolveNavigationSection } from './navigationSection'
 import {
   applySectionHierarchicalBack,
@@ -18,17 +13,9 @@ import {
   type SectionNavigationHistoryState,
 } from './sectionNavigationHistory'
 import type { NavigationHistoryEntry } from './navigationHistory'
-import {
-  describeNavigationPath,
-  getNavigationSectionLabel,
-} from './sectionRouteHierarchy'
+import { describeNavigationPath, getNavigationSectionLabel } from './sectionRouteHierarchy'
 
-function toEntry(location: {
-  key: string
-  pathname: string
-  search: string
-  hash: string
-}): NavigationHistoryEntry {
+function toEntry(location: { key: string; pathname: string; search: string; hash: string }): NavigationHistoryEntry {
   return {
     key: location.key || 'default',
     fullPath: `${location.pathname}${location.search}${location.hash}`,
@@ -46,10 +33,7 @@ export function useNavigationHistory() {
   const navigate = useNavigate()
   const navigationType = useNavigationType()
   const [state, setState] = useState<SectionNavigationHistoryState>(() =>
-    createSectionNavigationHistoryState(
-      toEntry(location),
-      resolveNavigationSection(location.pathname),
-    ),
+    createSectionNavigationHistoryState(toEntry(location), resolveNavigationSection(location.pathname)),
   )
   const pendingDeltaRef = useRef<-1 | 1 | 0>(0)
   const pendingHierarchicalBackRef = useRef(false)
@@ -73,24 +57,15 @@ export function useNavigationHistory() {
         pendingDeltaRef.current = 0
       }
       pendingHierarchicalBackRef.current = false
-      return applySectionNavigationTransition(
-        current,
-        entry,
-        section,
-        toHistoryAction(navigationType),
-      )
+      return applySectionNavigationTransition(current, entry, section, toHistoryAction(navigationType))
     })
   }, [location, navigationType])
 
   return useMemo(() => {
-    const activeStack = state.activeSection
-      ? state.stacks[state.activeSection] ?? null
-      : null
+    const activeStack = state.activeSection ? state.stacks[state.activeSection] ?? null : null
     const backTarget = peekSectionBackTarget(state)
     const forwardTarget = peekSectionHistoryTarget(state, 1)
-    const sectionLabel = state.activeSection
-      ? getNavigationSectionLabel(state.activeSection)
-      : null
+    const sectionLabel = state.activeSection ? getNavigationSectionLabel(state.activeSection) : null
     const backTargetLabel = backTarget ? describeNavigationPath(backTarget.fullPath) : null
     const forwardTargetLabel = forwardTarget ? describeNavigationPath(forwardTarget.fullPath) : null
 

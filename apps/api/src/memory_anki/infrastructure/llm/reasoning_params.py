@@ -1,15 +1,3 @@
-"""Model-aware thinking / reasoning effort parameter mapping for OpenAI-compatible relays.
-
-Different model families on OpenAI-compatible relays use different fields to
-control (and especially to *disable*) chain-of-thought reasoning:
-- Omitting ``reasoning_effort`` when the user selects ``off`` causes hybrid
-  reasoning models (e.g. ``glm-5.3-flashx``, ``gpt-6.1-sol``, ``qwen3``) to
-  fall back to their heavy default thinking mode instead of turning it off.
-- Sending an unsupported value (such as ``reasoning_effort="none"`` on a model
-  that does not recognize it) can return HTTP 400; callers can inspect
-  :func:`is_unsupported_param_error` and retry with :func:`strip_reasoning_params`.
-"""
-
 from __future__ import annotations
 
 from typing import Any

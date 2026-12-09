@@ -41,8 +41,7 @@ export function isPalaceShelfViewSettings(value: unknown): value is PalaceShelfV
   if (!value || typeof value !== 'object') return false
   const candidate = value as PalaceShelfViewSettings
   return (
-    shelfDisplayModes.includes(candidate.displayMode) &&
-    shelfLayoutModes.includes(candidate.layoutMode) &&
+    shelfDisplayModes.includes(candidate.displayMode) && shelfLayoutModes.includes(candidate.layoutMode) &&
     listLayoutModes.includes(candidate.expandedLayoutMode) &&
     shelfDensityModes.includes(candidate.densityMode)
   )

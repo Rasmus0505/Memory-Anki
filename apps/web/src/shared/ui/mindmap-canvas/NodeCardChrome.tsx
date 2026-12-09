@@ -12,13 +12,7 @@ function cornerCountBadges(visual: MindMapNodeVisual): MindMapCountBadge[] {
   return []
 }
 
-export function NodeCardStatusChrome({
-  visual,
-  isRoot,
-  nodeId,
-  onCountBadgeClick,
-  onStatusChipClick,
-}: {
+export function NodeCardStatusChrome({ visual, isRoot, nodeId, onCountBadgeClick, onStatusChipClick }: {
   visual: MindMapNodeVisual
   isRoot: boolean
   nodeId: string
@@ -26,9 +20,7 @@ export function NodeCardStatusChrome({
   onStatusChipClick?: (nodeId: string, chipText: string) => void
 }) {
   const badges = cornerCountBadges(visual)
-  const countBadges = visual.progress
-    ? withRatioBadge(badges, visual.progress.count, visual.progress.total)
-    : badges
+  const countBadges = visual.progress ? withRatioBadge(badges, visual.progress.count, visual.progress.total) : badges
   return (
     <>
       {visual.statusChips && visual.statusChips.length > 0 ? (
@@ -81,17 +73,12 @@ export function NodeCardStatusChrome({
               ? 'bg-destructive'
               : visual.badge.tone === 'success'
                 ? 'bg-success'
-                : visual.badge.tone === 'warning'
-                  ? 'bg-warning'
-                  : 'bg-muted-foreground/40'
+                : visual.badge.tone === 'warning' ? 'bg-warning' : 'bg-muted-foreground/40'
           }`}
           title={visual.badge.title}
         />
       ) : null}
-      <NodeCountBadgeCluster
-        countBadges={countBadges}
-        onBadgeClick={(kind) => onCountBadgeClick?.(nodeId, kind)}
-      />
+      <NodeCountBadgeCluster countBadges={countBadges} onBadgeClick={(kind) => onCountBadgeClick?.(nodeId, kind)} />
     </>
   )
 }
@@ -246,18 +233,12 @@ export function NodeCardTextFace({
       onClick={nativeCopySurface ? undefined : onClick}
       onDoubleClick={nativeCopySurface ? undefined : onDoubleClick}
       onContextMenu={
-        nativeCopySurface
-          ? undefined
-          : showEnglishInteraction
-            ? (event) => event.preventDefault()
-            : onContextMenu
+        nativeCopySurface ? undefined : showEnglishInteraction ? (event) => event.preventDefault() : onContextMenu
       }
       onKeyDown={nativeCopySurface ? undefined : (event: KeyboardEvent<HTMLDivElement>) => {
         if (event.key === 'Enter' || event.key === ' ') event.preventDefault()
       }}
-      className={['mindmap-node-text nodrag', blockPanePan ? 'nopan' : '', textCls]
-        .filter(Boolean)
-        .join(' ')}
+      className={['mindmap-node-text nodrag', blockPanePan ? 'nopan' : '', textCls].filter(Boolean).join(' ')}
     >
       {concealed ? (
         // The real label stays in flow (invisible) so the card keeps its revealed

@@ -1,12 +1,4 @@
-import {
-  useCallback,
-  useEffect,
-  useMemo,
-  type RefObject,
-  useRef,
-  useState,
-  type MouseEvent,
-} from 'react'
+import { useCallback, useEffect, useMemo, type RefObject, useRef, useState, type MouseEvent } from 'react'
 import {
   type OnEdgesChange,
   type OnNodesChange,
@@ -32,10 +24,7 @@ import { useMindMapDragInteractions } from './useMindMapDragInteractions'
 import { useMindMapMenusAndEdges } from './useMindMapMenusAndEdges'
 import { useMindMapViewport } from './useMindMapViewport'
 import { dispatchGlobalFeedback } from '@/shared/feedback/globalFeedbackModel'
-import {
-  readMarkColorLabelsSettings,
-  setLastUsedMarkColor,
-} from '@/shared/preferences/markColorLabels'
+import { readMarkColorLabelsSettings, setLastUsedMarkColor } from '@/shared/preferences/markColorLabels'
 import type { MindMapCanvasProps } from './MindMapCanvas'
 
 export interface MarkColorFlyoutState {
@@ -61,8 +50,7 @@ type UseMindMapCanvasStateProps = MindMapCanvasProps & {
     const previous = currentById.get(node.id)
     if (!previous) return false
     if (
-      previous.position.x !== node.position.x
-      || previous.position.y !== node.position.y
+      previous.position.x !== node.position.x || previous.position.y !== node.position.y
       || previous.type !== node.type
       || previous.sourcePosition !== node.sourcePosition
       || previous.targetPosition !== node.targetPosition
@@ -83,9 +71,7 @@ function isSameMindMapEdges(current: Edge[], next: Edge[]): boolean {
     const previous = currentById.get(edge.id)
     if (!previous) return false
     if (
-      previous.source !== edge.source
-      || previous.target !== edge.target
-      || previous.type !== edge.type
+      previous.source !== edge.source || previous.target !== edge.target || previous.type !== edge.type
       || previous.label !== edge.label
       || JSON.stringify(previous.style) !== JSON.stringify(edge.style)
     ) {
@@ -150,7 +136,6 @@ export interface UseMindMapCanvasStateResult {
   preserveViewport: boolean
   controlledViewport: Viewport
 }
-
 
 export function useMindMapCanvasState(
   props: UseMindMapCanvasStateProps,
@@ -228,9 +213,6 @@ export function useMindMapCanvasState(
     (nodeId: string) => graphData.nodes.find((node) => node.id === nodeId)?.parentId == null,
     [graphData.nodes],
   )
-  // A host-provided first camera target must be visible when the first layout
-  // runs, or the initial center has nothing to land on and the branch stays
-  // folded. Keep its ancestors open in every fold seed below.
   const revealInitialFocusAncestors = useCallback(
     (collapsed: Set<string> | null | undefined) => {
       if (!collapsed || !initialFocusNodeId) return collapsed ?? null
@@ -315,11 +297,6 @@ export function useMindMapCanvasState(
   const [nodeSizeVersion, setNodeSizeVersion] = useState(0)
   const frameRef = useRef<HTMLDivElement>(null)
   const canvasRef = useRef<HTMLDivElement>(null)
-  // The initial node/edge state is laid out once here. There is deliberately no
-  // memo for it: the result is only read as `useNodesState`'s initial value, so a
-  // memo keyed on `graphData` recomputed a whole-tree layout on every flip and
-  // then discarded it. The live path is `applyGraphLayout` below, which reuses
-  // the current arrays when the layout is unchanged.
   const initialLayout = useMemo(
     () => applyMindMapLayout(graphData, measuredNodeSizesRef.current, collapsedNodeIds),
     // eslint-disable-next-line react-hooks/exhaustive-deps -- initial value only.
@@ -355,11 +332,6 @@ export function useMindMapCanvasState(
     return selectedNodeId ? [selectedNodeId] : []
   }, [selectedNodeId, selectedNodeIdsProp])
 
-  // Reconcile collapse when the node-id set or practice mode changes.
-  // Practice/review keep fully expanded so flip reveal is not fighting folds.
-  // Flip-derived folds seed only on edit entry. Later card edits use the same
-  // reconcile path as the ordinary editor, so a text edit or delete cannot
-  // snap an open branch shut.
   useEffect(() => {
     const transition = resolveCollapseTransition({
       previousCollapsed: collapsedNodeIdsRef.current,
@@ -376,12 +348,6 @@ export function useMindMapCanvasState(
     setCollapsedNodeIds(revealInitialFocusAncestors(transition.collapsed) ?? new Set())
   }, [forceExpanded, graphData.nodes, practiceModeActive, revealCollapsedNodeIds, revealInitialFocusAncestors])
 
-  /**
-   * Re-entry fold reset. The router keeps recently visited pages mounted, so
-   * without this the editor came back carrying the previous visit's manual
-   * expansion. Re-seed the entry folds exactly like a fresh mount: the default
-   * depth, or the flip-progress seed when edit was entered from a card.
-   */
   const collapseResetKeyRef = useRef(collapseResetKey)
   useEffect(() => {
     if (collapseResetKeyRef.current === collapseResetKey) return
@@ -431,65 +397,38 @@ export function useMindMapCanvasState(
   }, [graphData.nodes])
 
   const expandAllBranches = useCallback(() => {
-    dispatchGlobalFeedback('toolbar_action', {
-      origin: 'toolbar',
-      label: 'EXPAND_ALL',
-    })
+    dispatchGlobalFeedback('toolbar_action', { origin: 'toolbar', label: 'EXPAND_ALL' })
     setCollapsedNodeIds(new Set())
   }, [])
 
   const collapseDeepBranches = useCallback(() => {
-    dispatchGlobalFeedback('toolbar_action', {
-      origin: 'toolbar',
-      label: 'COLLAPSE_DEEP',
-    })
+    dispatchGlobalFeedback('toolbar_action', { origin: 'toolbar', label: 'COLLAPSE_DEEP' })
     setCollapsedNodeIds(
-      reconcileCollapsedNodeIds(new Set(), graphData.nodes, {
-        practiceModeActive: false,
-        forceDefault: true,
-      }),
+      reconcileCollapsedNodeIds(new Set(), graphData.nodes, { practiceModeActive: false, forceDefault: true }),
     )
   }, [graphData.nodes])
 
   const expandSubtree = useCallback(
     (nodeId: string) => {
       if (!nodeId || practiceModeActive) return
-      dispatchGlobalFeedback('toolbar_action', {
-        origin: 'toolbar',
-        label: 'EXPAND_SUBTREE',
-      })
-      setCollapsedNodeIds((previous) =>
-        expandSubtreeCollapsedIds(graphData.nodes, previous, nodeId),
-      )
+      dispatchGlobalFeedback('toolbar_action', { origin: 'toolbar', label: 'EXPAND_SUBTREE' })
+      setCollapsedNodeIds((previous) => expandSubtreeCollapsedIds(graphData.nodes, previous, nodeId))
     },
     [graphData.nodes, practiceModeActive],
   )
 
   const expandSelectionSubtree = useCallback(() => {
-    const focusId =
-      selectedNodeId
-      ?? selectedNodeIds[0]
-      ?? null
+    const focusId = selectedNodeId ?? selectedNodeIds[0] ?? null
     if (!focusId) return
     expandSubtree(focusId)
   }, [expandSubtree, selectedNodeId, selectedNodeIds])
 
   const fitSelectionBranch = useCallback(() => {
-    dispatchGlobalFeedback('toolbar_action', {
-      origin: 'toolbar',
-      label: 'FIT_BRANCH',
-    })
+    dispatchGlobalFeedback('toolbar_action', { origin: 'toolbar', label: 'FIT_BRANCH' })
     const focusId =
-      selectedNodeId
-      ?? selectedNodeIds[0]
-      ?? graphData.nodes.find((node) => node.parentId == null)?.id
-      ?? null
-    viewport.fitNodesInView(focusId ? [focusId] : null, {
-      includeDescendants: true,
-      duration: 240,
-    })
+      selectedNodeId ?? selectedNodeIds[0] ?? graphData.nodes.find((node) => node.parentId == null)?.id ?? null
+    viewport.fitNodesInView(focusId ? [focusId] : null, { includeDescendants: true, duration: 240 })
   }, [graphData.nodes, selectedNodeId, selectedNodeIds, viewport])
-
 
   const menus = useMindMapMenusAndEdges({
     onNodeSelect,
@@ -539,8 +478,7 @@ export function useMindMapCanvasState(
   const { clearEdgeSelection } = menus
   const { runFitView } = viewport
   // Practice: long-press = hide branch (via contextActionOnly). Edit: long-press = desktop right-click menu.
-  const touchLongPressEnabled =
-    (practiceModeActive || !readonly) && !textInteractionActive
+  const touchLongPressEnabled = (practiceModeActive || !readonly) && !textInteractionActive
   const handleTouchLongPress = useCallback(
     (nodeId: string, point: { x: number; y: number }) => {
       menus.openNodeContext(nodeId, point)
@@ -560,20 +498,13 @@ export function useMindMapCanvasState(
     (event: MouseEvent, node: Node) => {
       if (textSelectionModeActive || readonly) return
       const target = event.target instanceof HTMLElement ? event.target : null
-      // Yellow emphasis spans live under .mindmap-node-text; also treat data-emphasis
-      // as text so RF fallback still enters edit if DOM nesting is unusual (browser
-      // reparenting of <div> highlight markup out of an invalid <span> wrapper).
       const onCardText =
-        Boolean(target?.closest('.mindmap-node-text'))
-        || Boolean(target?.closest('[data-emphasis="highlight"]'))
+        Boolean(target?.closest('.mindmap-node-text')) || Boolean(target?.closest('[data-emphasis="highlight"]'))
         || Boolean(target?.closest('.mindmap-rich-text'))
       if (target?.closest('.mindmap-node-drag-surface') && !onCardText) {
         // Dragging the selected surface should not fall through to edit.
         return
       }
-      // NodeCard handles double-click first (stopPropagation). RF path is a
-      // fallback when the event still reaches the node wrapper (e.g. reparented
-      // highlight DOM). Always re-assert edit — beginEditing is idempotent.
       event.preventDefault()
       onEditingNodeChange?.(node.id)
     },
@@ -600,10 +531,7 @@ export function useMindMapCanvasState(
     [editingNodeId, handleFinishEdit, onEditingNodeChange],
   )
 
-  const [extractDrop, setExtractDrop] = useState<{
-    targetId: string
-    mode: 'before' | 'inside' | 'after'
-  } | null>(null)
+  const [extractDrop, setExtractDrop] = useState<{ targetId: string; mode: 'before' | 'inside' | 'after' } | null>(null)
 
   const handleExtractDropPreview = useCallback(
     (next: { targetId: string; mode: 'before' | 'inside' | 'after' } | null) => {
@@ -681,11 +609,7 @@ export function useMindMapCanvasState(
 
   const applyGraphLayout = useCallback(
     (options?: { resetDrag?: boolean }) => {
-      const nextLayout = applyMindMapLayout(
-        graphData,
-        measuredNodeSizesRef.current,
-        collapsedNodeIds,
-      )
+      const nextLayout = applyMindMapLayout(graphData, measuredNodeSizesRef.current, collapsedNodeIds)
       // Skip identical layouts so timer/parent re-renders with a new graphData identity
       // but the same structure do not force React Flow node replacement (review flicker).
       setNodes((current) => (isSameMindMapLayout(current, nextLayout.nodes) ? current : nextLayout.nodes))
@@ -847,10 +771,7 @@ export function useMindMapCanvasState(
   )
 
   const resetLayout = useCallback(() => {
-    dispatchGlobalFeedback('toolbar_action', {
-      origin: 'toolbar',
-      label: 'LAYOUT',
-    })
+    dispatchGlobalFeedback('toolbar_action', { origin: 'toolbar', label: 'LAYOUT' })
     const { nodes: newNodes, edges: newEdges } = applyMindMapLayout(
       graphData,
       measuredNodeSizesRef.current,

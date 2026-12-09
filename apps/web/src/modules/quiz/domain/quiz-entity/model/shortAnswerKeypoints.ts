@@ -1,8 +1,3 @@
-/**
- * 简答「要点灯」：把参考答案拆成要点，看你写的答案命中了哪些。
- *
- * 只是给自评做参照（不替你判对错）：命中判断用字符二元组重合度，容忍同义改写里常见的「多字少字、换顺序」。
- */
 
 export interface ShortAnswerKeypoint {
   text: string
@@ -27,15 +22,11 @@ function bigrams(text: string): string[] {
 export function splitShortAnswerKeypoints(reference: string): string[] {
   const source = (reference || '').replace(/\r/g, '').trim()
   if (!source) return []
-  let parts = source
-    .replace(LIST_MARKER, '\n')
-    .split(/\n+|[；;]|(?<=[。！？])/)
+  let parts = source.replace(LIST_MARKER, '\n').split(/\n+|[；;]|(?<=[。！？])/)
     .map((part) => part.replace(/^[：:，,、\s]+|[，,、。\s]+$/g, '').trim())
     .filter((part) => normalize(part).length >= 2)
   if (parts.length <= 1 && normalize(source).length > 28) {
-    parts = source
-      .split(/[，,、]/)
-      .map((part) => part.replace(/[。\s]+$/g, '').trim())
+    parts = source.split(/[，,、]/).map((part) => part.replace(/[。\s]+$/g, '').trim())
       .filter((part) => normalize(part).length >= 2)
   }
   // 太碎就合并相邻短句，保证每个要点有意义。

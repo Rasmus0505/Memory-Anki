@@ -1,12 +1,3 @@
-"""复习记录流 → 当前排期。
-
-记录只追加：``baseline``（起点）、``rating``（一次评分，带评分后的排期）、
-``undo``（撤销某一行）、``history``（迁移来的旧评分，只供分析）。
-
-当前排期 = 最后一条仍有效的 baseline/rating 行里存的排期。撤销一行就退回到
-它之前那条有效行——不需要重算 FSRS，也不会因为规则调整而改写历史。
-"""
-
 from __future__ import annotations
 
 from collections.abc import Iterable

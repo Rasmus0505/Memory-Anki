@@ -22,12 +22,7 @@ import {
 } from '@/modules/content/domain/knowledge-entity/api'
 import { setPalaceFavorite } from '@/modules/content/ui/palace-favorite'
 import { MovePalaceDialog, type ChapterTarget } from './MovePalaceDialog'
-import {
-  buildChapterMenu,
-  buildPalaceMenu,
-  buildSubjectMenu,
-  type MenuAction,
-} from './palaceMenu'
+import { buildChapterMenu, buildPalaceMenu, buildSubjectMenu, type MenuAction } from './palaceMenu'
 
 export interface PalaceMenuTarget {
   id: number
@@ -48,15 +43,7 @@ export interface SubjectMenuTarget {
 
 /** Verbs a host can hide when they do not apply (a dialog row cannot "open" itself). */
 export type PalaceMenuVerb =
-  | 'edit'
-  | 'progress'
-  | 'quiz'
-  | 'freestyle'
-  | 'rename'
-  | 'move'
-  | 'favorite'
-  | 'copyLink'
-  | 'remove'
+  | 'edit' | 'progress' | 'quiz' | 'freestyle' | 'rename' | 'move' | 'favorite' | 'copyLink' | 'remove'
 
 export interface PalaceMenuCallOptions {
   /** Replace the default 「打开」 (editor page opens in place, freestyle jumps the feed). */
@@ -87,12 +74,6 @@ export interface PalaceMenuActionsOptions {
   onChanged?: (id: number) => void | Promise<void>
   /** Called after a palace was deleted, before the list refreshes. */
   onDeleted?: (palaceId: number) => void
-  /**
-   * Runs before the binding write; returning false aborts the move.
-   *
-   * The editor uses it to flush unsaved canvas edits and ask before discarding
-   * them, because moving the palace that is open on screen reloads its document.
-   */
   beforeMove?: (palaceId: number, target: ChapterTarget) => Promise<boolean>
   /** Where 「打开」 goes when a host does not override it. */
   openPath?: (palaceId: number) => string
@@ -110,11 +91,7 @@ const DEFAULT_OPEN_PATH = (palaceId: number) => `/palaces/${palaceId}/edit`
 export function usePalaceMenuActions(options: PalaceMenuActionsOptions = {}) {
   const navigate = useNavigate()
   const { onChanged, onDeleted, openPath = DEFAULT_OPEN_PATH, beforeMove } = options
-  const [moveTarget, setMoveTarget] = useState<{
-    id: number
-    title: string
-    currentChapterId: number | null
-  } | null>(null)
+  const [moveTarget, setMoveTarget] = useState<{ id: number; title: string; currentChapterId: number | null } | null>(null)
 
   const afterMutation = useCallback(async (id: number) => {
     invalidatePalaceCatalogCache()
@@ -139,9 +116,7 @@ export function usePalaceMenuActions(options: PalaceMenuActionsOptions = {}) {
     const subjectIds = (detail.subjects ?? []).map((subject) => subject.id)
     // Keep the other subjects a palace is studied under; only chapter placement
     // changes here. (The editor's drag asks before dropping a subject.)
-    const nextSubjectIds = subjectIds.includes(target.subjectId)
-      ? subjectIds
-      : [...subjectIds, target.subjectId]
+    const nextSubjectIds = subjectIds.includes(target.subjectId) ? subjectIds : [...subjectIds, target.subjectId]
     await updatePalaceKnowledgeBindingApi(palaceId, {
       subject_ids: nextSubjectIds,
       chapter_ids: target.chapterId == null ? [] : [target.chapterId],
@@ -213,11 +188,7 @@ export function usePalaceMenuActions(options: PalaceMenuActionsOptions = {}) {
   }, [])
 
   const renameWithPrompt = useCallback(async (palace: PalaceMenuTarget) => {
-    const next = await appPrompt('新的宫殿名', {
-      title: '重命名宫殿',
-      defaultValue: palace.title,
-      confirmText: '保存',
-    })
+    const next = await appPrompt('新的宫殿名', { title: '重命名宫殿', defaultValue: palace.title, confirmText: '保存' })
     if (next == null) return
     await renamePalaceTo(palace.id, next)
   }, [renamePalaceTo])
@@ -242,31 +213,15 @@ export function usePalaceMenuActions(options: PalaceMenuActionsOptions = {}) {
       freestyle: omit.has('freestyle')
         ? undefined
         : { onSelect: () => navigate(`/freestyle?palaceId=${palace.id}`) },
-      rename: omit.has('rename')
-        ? undefined
-        : call.rename ?? { onSelect: () => void renameWithPrompt(palace) },
-      move: omit.has('move')
-        ? undefined
-        : { onSelect: () => void openMoveDialog(palace) },
+      rename: omit.has('rename') ? undefined : call.rename ?? { onSelect: () => void renameWithPrompt(palace) },
+      move: omit.has('move') ? undefined : { onSelect: () => void openMoveDialog(palace) },
       favorite: omit.has('favorite') || isFavorite === undefined
         ? undefined
         : { isFavorite, onSelect: () => void toggleFavorite(palace, isFavorite) },
-      copyLink: omit.has('copyLink')
-        ? undefined
-        : { onSelect: () => void copyLink(palace.id) },
-      remove: omit.has('remove')
-        ? undefined
-        : { onSelect: () => void removePalace(palace) },
+      copyLink: omit.has('copyLink') ? undefined : { onSelect: () => void copyLink(palace.id) },
+      remove: omit.has('remove') ? undefined : { onSelect: () => void removePalace(palace) },
     })
-  }, [
-    copyLink,
-    navigate,
-    openMoveDialog,
-    openPath,
-    removePalace,
-    renameWithPrompt,
-    toggleFavorite,
-  ])
+  }, [copyLink, navigate, openMoveDialog, openPath, removePalace, renameWithPrompt, toggleFavorite])
 
   const createPalaceIn = useCallback(async (subjectId: number, chapterId: number | null) => {
     try {
@@ -302,11 +257,7 @@ export function usePalaceMenuActions(options: PalaceMenuActionsOptions = {}) {
   }, [afterMutation])
 
   const renameChapterWithPrompt = useCallback(async (chapter: ChapterMenuTarget) => {
-    const next = await appPrompt('新的章节名', {
-      title: '重命名章节',
-      defaultValue: chapter.name,
-      confirmText: '保存',
-    })
+    const next = await appPrompt('新的章节名', { title: '重命名章节', defaultValue: chapter.name, confirmText: '保存' })
     if (next == null) return
     await renameChapterTo(chapter.id, next)
   }, [renameChapterTo])
@@ -358,9 +309,7 @@ export function usePalaceMenuActions(options: PalaceMenuActionsOptions = {}) {
       rename: omit.has('rename')
         ? undefined
         : call.rename ?? { onSelect: () => void renameChapterWithPrompt(chapter) },
-      remove: omit.has('remove')
-        ? undefined
-        : { onSelect: () => void removeChapter(chapter) },
+      remove: omit.has('remove') ? undefined : { onSelect: () => void removeChapter(chapter) },
     })
   }, [createPalaceIn, navigate, removeChapter, renameChapterWithPrompt])
 
@@ -377,11 +326,7 @@ export function usePalaceMenuActions(options: PalaceMenuActionsOptions = {}) {
   }, [afterMutation])
 
   const renameSubjectWithPrompt = useCallback(async (subject: SubjectMenuTarget) => {
-    const next = await appPrompt('新的学科名', {
-      title: '重命名学科',
-      defaultValue: subject.name,
-      confirmText: '保存',
-    })
+    const next = await appPrompt('新的学科名', { title: '重命名学科', defaultValue: subject.name, confirmText: '保存' })
     if (next == null) return
     await renameSubjectTo(subject.id, next)
   }, [renameSubjectTo])
@@ -419,15 +364,11 @@ export function usePalaceMenuActions(options: PalaceMenuActionsOptions = {}) {
       openKnowledge: omit.has('openKnowledge')
         ? undefined
         : { onSelect: () => navigate(`/knowledge?subjectId=${subject.id}`) },
-      createPalace: omit.has('createPalace')
-        ? undefined
-        : { onSelect: () => void createPalaceIn(subject.id, null) },
+      createPalace: omit.has('createPalace') ? undefined : { onSelect: () => void createPalaceIn(subject.id, null) },
       rename: omit.has('rename')
         ? undefined
         : call.rename ?? { onSelect: () => void renameSubjectWithPrompt(subject) },
-      remove: omit.has('remove')
-        ? undefined
-        : { onSelect: () => void removeSubject(subject) },
+      remove: omit.has('remove') ? undefined : { onSelect: () => void removeSubject(subject) },
     })
   }, [createPalaceIn, navigate, removeSubject, renameSubjectWithPrompt])
 

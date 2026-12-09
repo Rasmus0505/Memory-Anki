@@ -1,22 +1,9 @@
 import { useCallback, type ReactNode } from 'react'
 import { NodeToolbar, Position, useStore } from '@xyflow/react'
 import type { MindMapNodeStatusChip } from './adapter'
-import type {
-  SelectionToolbarAction,
-  SelectionToolbarPreferPosition,
-} from './selectionToolbar'
+import type { SelectionToolbarAction, SelectionToolbarPreferPosition } from './selectionToolbar'
 
-export function AdaptiveNodeToolbar({
-  nodeId,
-  children,
-  preferPosition = 'auto',
-  ariaLabel = '卡片快捷操作',
-}: {
-  nodeId: string
-  children: ReactNode
-  preferPosition?: SelectionToolbarPreferPosition
-  ariaLabel?: string
-}) {
+export function AdaptiveNodeToolbar({ nodeId, children, preferPosition = 'auto', ariaLabel = '卡片快捷操作' }: { nodeId: string; children: ReactNode; preferPosition?: SelectionToolbarPreferPosition; ariaLabel?: string }) {
   const placement = useStore(
     useCallback((state) => {
       const internalNode = state.nodeLookup.get(nodeId)
@@ -32,29 +19,15 @@ export function AdaptiveNodeToolbar({
       const screenCenterX = (absolute.x + measuredWidth / 2) * zoom + translateX
       const bottomSafe = state.height - 88
       let position: 'top' | 'bottom' =
-        preferPosition === 'bottom'
-          ? 'bottom'
-          : preferPosition === 'top'
-            ? 'top'
-            : screenTop < 76
-              ? 'bottom'
-              : 'top'
+        preferPosition === 'bottom' ? 'bottom' : preferPosition === 'top' ? 'top' : screenTop < 76 ? 'bottom' : 'top'
       if (preferPosition === 'bottom' && screenBottom > bottomSafe) position = 'top'
       if (preferPosition === 'top' && screenTop < 76) position = 'bottom'
       if (preferPosition === 'auto') position = screenTop < 76 ? 'bottom' : 'top'
-      const align =
-        screenCenterX < 170
-          ? 'start'
-          : screenCenterX > state.width - 170
-            ? 'end'
-            : 'center'
+      const align = screenCenterX < 170 ? 'start' : screenCenterX > state.width - 170 ? 'end' : 'center'
       return `${position}:${align}`
     }, [nodeId, preferPosition]),
   )
-  const [position, align] = placement.split(':') as [
-    'top' | 'bottom',
-    'start' | 'center' | 'end',
-  ]
+  const [position, align] = placement.split(':') as ['top' | 'bottom', 'start' | 'center' | 'end']
 
   return (
     <NodeToolbar

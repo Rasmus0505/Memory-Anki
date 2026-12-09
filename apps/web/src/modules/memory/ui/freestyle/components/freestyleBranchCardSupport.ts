@@ -22,9 +22,7 @@ export function plainContextLabel(
   palaceTitle: string | undefined,
   palaceId: number,
 ) {
-  const path = (contextPath || [])
-    .map((item) => stripMindMapHtml(item.text) || item.uid)
-    .filter(Boolean)
+  const path = (contextPath || []).map((item) => stripMindMapHtml(item.text) || item.uid).filter(Boolean)
   return path.length ? path.join(' / ') : palaceTitle || `宫殿 ${palaceId}`
 }
 
@@ -33,8 +31,7 @@ export const palaceEditorCache = new Map<number, Promise<MindMapEditorState>>()
 export function loadPalaceEditor(palaceId: number) {
   const cached = palaceEditorCache.get(palaceId)
   if (cached) return cached
-  const promise = getPalaceEditorApi(palaceId)
-    .then((response) => readMindMapEditorState(response))
+  const promise = getPalaceEditorApi(palaceId).then((response) => readMindMapEditorState(response))
     .catch((error) => {
       palaceEditorCache.delete(palaceId)
       throw error
@@ -64,10 +61,7 @@ function readUnitReconcile(response: unknown): PalaceUnitReconcileResult | null 
 
 function readSaveFingerprint(response: unknown): string {
   if (!response || typeof response !== 'object') return ''
-  const record = response as {
-    editor_fingerprint?: unknown
-    snapshot?: { revision?: unknown } | null
-  }
+  const record = response as { editor_fingerprint?: unknown; snapshot?: { revision?: unknown } | null }
   if (typeof record.editor_fingerprint === 'string' && record.editor_fingerprint.trim()) {
     return record.editor_fingerprint.trim()
   }
@@ -86,20 +80,14 @@ export function editorStateFromLocalSave(
   response: unknown,
 ): MindMapEditorState {
   const fingerprint = readSaveFingerprint(response)
-  return {
-    ...sent,
-    editor_fingerprint: fingerprint || sent.editor_fingerprint,
-  }
+  return {...sent, editor_fingerprint: fingerprint || sent.editor_fingerprint }
 }
 
 function adoptPersistedState(
   sent: MindMapEditorState,
   response: unknown,
 ): PersistPalaceEditorResult {
-  return {
-    state: editorStateFromLocalSave(sent, response),
-    unitReconcile: readUnitReconcile(response),
-  }
+  return { state: editorStateFromLocalSave(sent, response), unitReconcile: readUnitReconcile(response) }
 }
 
 function isEditorSaveConflict(error: unknown): boolean {
@@ -133,8 +121,7 @@ export async function persistPalaceEditor(
   const hasOptions = Boolean(
     options
     && (
-      options.reconcileUnits
-      || (options.syncReason != null && options.syncReason !== '')
+      options.reconcileUnits || (options.syncReason != null && options.syncReason !== '')
       || (options.editorSource != null && options.editorSource !== '')
     ),
   )
@@ -159,10 +146,7 @@ export async function persistPalaceEditor(
             editor_fingerprint: expectedFingerprint || state.editor_fingerprint,
             expected_editor_fingerprint: expectedFingerprint,
             ...(confirmDangerousChange
-              ? {
-                  editor_source: 'palace_edit' as const,
-                  confirm_dangerous_change: true,
-                }
+              ? { editor_source: 'palace_edit' as const, confirm_dangerous_change: true }
               : {}),
           },
           'ack',
@@ -171,9 +155,7 @@ export async function persistPalaceEditor(
       return savePalaceEditorWithOptionsApi(
         palaceId,
         buildOptionsPayload(
-          confirmDangerousChange
-            ? { confirm_dangerous_change: true, editor_source: 'palace_edit' }
-            : undefined,
+          confirmDangerousChange ? { confirm_dangerous_change: true, editor_source: 'palace_edit' } : undefined,
         ),
       )
     }
@@ -203,10 +185,7 @@ export async function persistPalaceEditor(
       error,
       requestSummary: `PUT /palaces/${palaceId}/editor`,
       requestId: errorRequestId(error),
-      meta: {
-        palaceId,
-        resolution: 'refresh_fingerprint_and_retry_local_document',
-      },
+      meta: { palaceId, resolution: 'refresh_fingerprint_and_retry_local_document' },
     })
 
     let remoteState: MindMapEditorState

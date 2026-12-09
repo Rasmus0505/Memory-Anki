@@ -1,11 +1,3 @@
-"""刷题进度跟着做题池走：范围变了，做过的题不丢。
-
-- 同一范围、同一批题：保留你当前的顺序和位置，只刷新统计。
-- 范围变了：本范围里已做的题排在最前，没做的按新顺序接在后面，位置落到第一道
-  没做的题；移出范围但做过的题"停放"起来，范围再变回来时原样回来。
-- 被你删掉（排除）的题永远不再出现。
-"""
-
 from __future__ import annotations
 
 import json
@@ -52,13 +44,9 @@ class QuizProgress:
     @classmethod
     def normalized(cls, **values: Any) -> QuizProgress:
         excluded = tuple(unique_positive(values.get("excluded_ids") or ()))
-        question_ids = tuple(
-            q for q in unique_positive(values.get("question_ids") or ()) if q not in set(excluded)
-        )
+        question_ids = tuple(q for q in unique_positive(values.get("question_ids") or ()) if q not in set(excluded))
         visible = set(question_ids)
-        completed = tuple(
-            q for q in unique_positive(values.get("completed_ids") or ()) if q in visible
-        )
+        completed = tuple(q for q in unique_positive(values.get("completed_ids") or ()) if q in visible)
         index = int(values.get("current_index") or 0)
         index = max(0, min(index, len(question_ids) - 1)) if question_ids else 0
         parked: Parked = values.get("parked") or Parked()
@@ -77,9 +65,7 @@ class QuizProgress:
             skipped_palace_ids=tuple(unique_positive(values.get("skipped_palace_ids") or ())),
             parked=Parked(
                 question_ids=parked_ids,
-                completed_ids=tuple(
-                    q for q in unique_positive(parked.completed_ids) if q in parked_set
-                ),
+                completed_ids=tuple(q for q in unique_positive(parked.completed_ids) if q in parked_set),
                 states={q: dict(s) for q, s in parked.states.items() if q in parked_set},
             ),
         )
@@ -92,9 +78,7 @@ def scope_signature(palace_ids: Sequence[int], settings: PoolSettings) -> str:
     if type_order not in {TYPE_INTERLEAVE, TYPE_OBJECTIVE_FIRST, TYPE_SUBJECTIVE_FIRST}:
         type_order = TYPE_INTERLEAVE
     nesting = (
-        settings.nesting
-        if settings.nesting in {NEST_PALACE_THEN_TYPE, "type_then_palace"}
-        else NEST_PALACE_THEN_TYPE
+        settings.nesting if settings.nesting in {NEST_PALACE_THEN_TYPE, "type_then_palace"} else NEST_PALACE_THEN_TYPE
     )
     return json.dumps(
         {
@@ -126,17 +110,11 @@ def _same_rules(previous: QuizProgress, signature: str, quiz_scope: str, seed: i
 def rescope(previous: QuizProgress, pool: QuizPool, settings: PoolSettings) -> QuizProgress:
     """把新算出的做题池合进已有进度。"""
     signature = scope_signature(pool.ordered_palace_ids, settings)
-    quiz_scope = (
-        settings.quiz_scope if settings.quiz_scope in (SCOPE_CROSS, SCOPE_SINGLE) else SCOPE_CROSS
-    )
+    quiz_scope = settings.quiz_scope if settings.quiz_scope in (SCOPE_CROSS, SCOPE_SINGLE) else SCOPE_CROSS
     seed = max(0, int(settings.seed))
     excluded = set(previous.excluded_ids)
     ordered = [q for q in unique_positive(pool.question_ids) if q not in excluded]
-    same_scope = (
-        previous.scope_signature == signature
-        and previous.quiz_scope == quiz_scope
-        and previous.seed == seed
-    )
+    same_scope = previous.scope_signature == signature and previous.quiz_scope == quiz_scope and previous.seed == seed
     if same_scope and set(previous.question_ids) == set(ordered):
         return previous
 
@@ -152,8 +130,8 @@ def rescope(previous: QuizProgress, pool: QuizPool, settings: PoolSettings) -> Q
         kept_set = set(kept)
         merged = kept + [q for q in ordered if q not in kept_set]
         here = previous.question_ids[previous.current_index] if previous.question_ids else None
-        current = merged.index(here) if here in kept_set else next(
-            (i for i, q in enumerate(merged) if q not in done), 0
+        current = (
+            merged.index(here) if here in kept_set else next((i for i, q in enumerate(merged) if q not in done), 0)
         )
     else:
         merged = in_scope_completed + [q for q in ordered if q not in done]

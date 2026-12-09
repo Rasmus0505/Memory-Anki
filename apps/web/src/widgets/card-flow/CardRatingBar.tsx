@@ -26,12 +26,7 @@ const SOLID: Record<number, string> = {
 }
 
 /** 四个评分按钮：每个都写清「选它之后什么时候再见到这张卡」。已评的高亮，再点别的就改评分。 */
-export function CardRatingBar({
-  previews,
-  current,
-  disabled,
-  onRate,
-}: {
+export function CardRatingBar({ previews, current, disabled, onRate }: {
   previews: RatingPreview[] | undefined
   current: number | null
   disabled: boolean

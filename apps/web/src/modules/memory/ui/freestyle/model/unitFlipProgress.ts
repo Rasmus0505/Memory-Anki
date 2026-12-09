@@ -1,9 +1,5 @@
 import type { RevealState } from '@/modules/memory/public'
 
-/**
- * Nodes the learner must reveal for this unit: its membership, plus the anchor.
- * Isolation and residual units both include an anchor that is not a member.
- */
 export function unitFlipTargetUids(
   nodeUids: Iterable<string> | null | undefined,
   anchorUid?: string | null,
@@ -18,10 +14,6 @@ export function unitFlipTargetUids(
   return [...ids]
 }
 
-/**
- * Flip targets for the current freestyle unit review — membership only,
- * never the whole palace document.
- */
 export function countUnitFlipProgress(
   revealMap: Record<string, RevealState | undefined>,
   unitNodeUids: Iterable<string> | null | undefined,
@@ -40,8 +32,5 @@ export function countUnitFlipProgress(
   for (const uid of ids) {
     if ((revealMap[uid] ?? 'hidden') === 'revealed') revealed += 1
   }
-  return {
-    revealed: Math.max(0, Math.min(total, revealed)),
-    total,
-  }
+  return { revealed: Math.max(0, Math.min(total, revealed)), total }
 }

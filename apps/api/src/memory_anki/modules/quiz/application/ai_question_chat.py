@@ -1,14 +1,3 @@
-"""刷题流「AI 问」：针对一道题向 AI 提问、追问，并把对话存在服务器。
-
-- 一段对话（thread）挂在一道题上；电脑和手机共用同一个后端，所以两边看到同一份历史。
-- 每条用户消息可以附带「题目+选项」「宫殿导图」两类背景，正文由前端拼好发来。
-  同一段对话里内容完全相同的背景只发给 AI 一次（后面标记为「已在对话中」），
-  避免每次追问都重复塞一整张导图。
-- 回答先占一行「生成中」，在后台任务里生成（见 ai_chat_jobs），边生成边写回正文；
-  关掉面板、断线都不会停，只有用户点停止才以「已停止」保存已生成的部分，
-  所以消息顺序永远正确，换设备打开也能看到进度。
-"""
-
 from __future__ import annotations
 
 import json
@@ -213,11 +202,7 @@ def message_payload(row: QuizAiChatMessage) -> dict[str, Any]:
 
 
 def thread_payload(session: Session, row: QuizAiChatThread) -> dict[str, Any]:
-    count = (
-        session.query(func.count(QuizAiChatMessage.id))
-        .filter(QuizAiChatMessage.thread_id == row.id)
-        .scalar()
-    )
+    count = session.query(func.count(QuizAiChatMessage.id)).filter(QuizAiChatMessage.thread_id == row.id).scalar()
     last = (
         session.query(QuizAiChatMessage)
         .filter(QuizAiChatMessage.thread_id == row.id, QuizAiChatMessage.role == "assistant")
@@ -259,9 +244,7 @@ def list_threads(
     keyword = query.strip()
     if keyword:
         like = f"%{keyword}%"
-        matching = session.query(QuizAiChatMessage.thread_id).filter(
-            QuizAiChatMessage.content.like(like)
-        )
+        matching = session.query(QuizAiChatMessage.thread_id).filter(QuizAiChatMessage.content.like(like))
         q = q.filter(
             or_(
                 QuizAiChatThread.title.like(like),
@@ -271,12 +254,7 @@ def list_threads(
             )
         )
     total = q.count()
-    rows = (
-        q.order_by(QuizAiChatThread.updated_at.desc())
-        .offset(max(0, offset))
-        .limit(max(1, min(limit, 200)))
-        .all()
-    )
+    rows = q.order_by(QuizAiChatThread.updated_at.desc()).offset(max(0, offset)).limit(max(1, min(limit, 200))).all()
     return {"items": [thread_payload(session, row) for row in rows], "total": total}
 
 
@@ -308,12 +286,8 @@ def delete_threads(
     ids = [row.id for row in q.all()]
     if not ids:
         return 0
-    session.query(QuizAiChatMessage).filter(QuizAiChatMessage.thread_id.in_(ids)).delete(
-        synchronize_session=False
-    )
-    session.query(QuizAiChatThread).filter(QuizAiChatThread.id.in_(ids)).delete(
-        synchronize_session=False
-    )
+    session.query(QuizAiChatMessage).filter(QuizAiChatMessage.thread_id.in_(ids)).delete(synchronize_session=False)
+    session.query(QuizAiChatThread).filter(QuizAiChatThread.id.in_(ids)).delete(synchronize_session=False)
     session.commit()
     return len(ids)
 
@@ -330,11 +304,7 @@ def rewind_from_message(session: Session, message_id: int) -> dict[str, Any]:
         .filter(QuizAiChatMessage.thread_id == thread_id, QuizAiChatMessage.id >= row.id)
         .delete(synchronize_session=False)
     )
-    left = (
-        session.query(func.count(QuizAiChatMessage.id))
-        .filter(QuizAiChatMessage.thread_id == thread_id)
-        .scalar()
-    )
+    left = session.query(func.count(QuizAiChatMessage.id)).filter(QuizAiChatMessage.thread_id == thread_id).scalar()
     thread = session.get(QuizAiChatThread, thread_id)
     thread_deleted = not left
     if thread is not None:
@@ -495,7 +465,7 @@ def prepare_ask(session: Session, provider: AiRuntimeProvider, data: dict[str, A
             if target is None or target.role != "user":
                 raise PalaceQuizValidationError("要编辑的消息不存在，或不是你发的消息。")
             old = _load_attachments(target.attachments_json)
-            for row in rows[rows.index(target):]:
+            for row in rows[rows.index(target) :]:
                 session.delete(row)
             rows = rows[: rows.index(target)]
             if raw_attachments is None:
@@ -519,7 +489,9 @@ def prepare_ask(session: Session, provider: AiRuntimeProvider, data: dict[str, A
                 user_message=content,
                 question_stem=thread.question_stem or str(data.get("question_stem") or ""),
                 palace_ids=extra_ctx.get("palace_ids") if isinstance(extra_ctx.get("palace_ids"), list) else None,
-                question_ids=extra_ctx.get("question_ids") if isinstance(extra_ctx.get("question_ids"), list) else None,
+                question_ids=extra_ctx.get("question_ids")
+                if isinstance(extra_ctx.get("question_ids"), list)
+                else None,
                 custom_note=str(extra_ctx.get("custom_note") or ""),
                 auto_recall=bool(extra_ctx.get("auto_recall")),
             )
@@ -590,10 +562,16 @@ def _stream_one(
             f"{'用户' if m['role'] == 'user' else '老师'}：\n{m['content']}" for m in plan.messages
         )
         yield from stream_gemini_text(
-            base_url=runtime.base_url, api_key=runtime.api_key, model=runtime.model,
-            instruction=instructions, prompt=transcript, thinking=level != "off",
-            effort=level if level != "off" else None, response_mime_type=None,
-            on_thought=on_thinking, on_status=on_status,
+            base_url=runtime.base_url,
+            api_key=runtime.api_key,
+            model=runtime.model,
+            instruction=instructions,
+            prompt=transcript,
+            thinking=level != "off",
+            effort=level if level != "off" else None,
+            response_mime_type=None,
+            on_thought=on_thinking,
+            on_status=on_status,
         )
         return
     payload = build_openai_reasoning_payload(
@@ -607,9 +585,12 @@ def _stream_one(
         metadata["on_reasoning"] = on_thinking
     use_temp = supports_temperature_for_model(runtime.model, default=runtime.supports_temperature)
     config = OpenAICompatibleChatConfig(
-        api_key=runtime.api_key, base_url=runtime.base_url, model=runtime.model,
+        api_key=runtime.api_key,
+        base_url=runtime.base_url,
+        model=runtime.model,
         temperature=0.4 if use_temp else None,
-        timeout_seconds=REPLY_TIMEOUT_SECONDS, max_retries=0,
+        timeout_seconds=REPLY_TIMEOUT_SECONDS,
+        max_retries=0,
     )
     messages = [{"role": "system", "content": instructions}, *plan.messages]
     produced_any = False
@@ -641,12 +622,20 @@ def _log_attempt(
     runtime = info["runtime"]
     tokens = extract_usage_tokens(info.get("stream_meta", {}).get("usage"))
     record_call(
-        plan.recorder, scene="ask", label=str(plan.thread.get("title") or ""),
-        relay=relay_label(runtime), model=runtime.model, effort=_effective_effort(runtime), ok=ok,
-        latency_ms=int((time.monotonic() - info["started"]) * 1000), error=error,
-        prompt_chars=info["prompt_chars"], reply_chars=produced,
+        plan.recorder,
+        scene="ask",
+        label=str(plan.thread.get("title") or ""),
+        relay=relay_label(runtime),
+        model=runtime.model,
+        effort=_effective_effort(runtime),
+        ok=ok,
+        latency_ms=int((time.monotonic() - info["started"]) * 1000),
+        error=error,
+        prompt_chars=info["prompt_chars"],
+        reply_chars=produced,
         reasoning_tokens=tokens.get("reasoning_tokens", 0),
-        attempt=info["attempt"], stopped=stopped,
+        attempt=info["attempt"],
+        stopped=stopped,
     )
 
 
@@ -658,12 +647,6 @@ def iter_reply(
     on_switch: Callable[[str], None] | None = None,
     on_usage: Callable[[dict[str, Any]], None] | None = None,
 ) -> Iterator[str]:
-    """Yield answer text. ``on_thinking`` receives the model's reasoning text when the
-    provider streams it, so a long think shows progress instead of a silent wait.
-
-    If a relay fails before writing any answer text, the next relay takes over
-    (``on_switch`` gets its name); once text has been shown, a failure is final.
-    """
     base_instructions = build_system_prompt(style=plan.style, location=plan.location)
     prompt_chars = sum(len(m["content"]) for m in plan.messages)
     chain = plan.chain
@@ -676,14 +659,21 @@ def iter_reply(
         produced = 0
         stream_meta: dict[str, Any] = {}
         attempt_info = {
-            "runtime": runtime, "attempt": attempt, "started": started,
-            "prompt_chars": prompt_chars, "stream_meta": stream_meta,
+            "runtime": runtime,
+            "attempt": attempt,
+            "started": started,
+            "prompt_chars": prompt_chars,
+            "stream_meta": stream_meta,
         }
 
         try:
             for delta in _stream_one(
-                plan, runtime, instructions=instructions, on_thinking=on_thinking,
-                on_status=on_status, stream_meta=stream_meta,
+                plan,
+                runtime,
+                instructions=instructions,
+                on_thinking=on_thinking,
+                on_status=on_status,
+                stream_meta=stream_meta,
             ):
                 if delta:
                     produced += len(delta)
@@ -708,7 +698,9 @@ def iter_reply(
         if on_usage is not None:
             tokens = extract_usage_tokens(stream_meta.get("usage"))
             on_usage({"effort": _effective_effort(runtime), **tokens})
-        _log_attempt(plan, attempt_info, produced, ok=bool(produced), error="" if produced else "模型没有返回任何内容")
+        _log_attempt(
+            plan, attempt_info, produced, ok=bool(produced), error="" if produced else "模型没有返回任何内容"
+        )
         return
     if len(errors) == 1:
         raise errors[0][1]

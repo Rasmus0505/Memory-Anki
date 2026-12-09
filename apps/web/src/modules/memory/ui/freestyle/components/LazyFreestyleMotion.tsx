@@ -8,9 +8,5 @@ const ComboChipView = lazyWithRetry(() =>
 )
 
 export function FreestyleComboChip(props: ComponentProps<typeof ComboChipComponent>) {
-  return (
-    <Suspense fallback={null}>
-      <ComboChipView {...props} />
-    </Suspense>
-  )
+  return (<Suspense fallback={null}> <ComboChipView {...props} /> </Suspense>)
 }

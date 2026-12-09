@@ -6,18 +6,6 @@ import {
 } from '@/shared/preferences/clientPreferences'
 import { onAppEvent } from '@/shared/events/appEvents'
 
-/**
- * Small personal settings that used to live only in one browser's localStorage
- * (so a new device / the phone started from factory defaults). They now live in
- * the database under one `personal_prefs` group, which travels with the data —
- * including between computers via the USB courier.
- *
- * localStorage stays as a boot cache: the value paints before the server
- * answers, and keeps working if the server is unreachable.
- *
- * Layout sizes (panel widths, window rects) deliberately stay per device: the
- * screens differ.
- */
 type Group = Record<string, unknown>
 
 interface Spec {

@@ -60,9 +60,5 @@ export function useProgrammaticEditorStateGuard() {
 
   useEffect(() => releaseGuard, [releaseGuard])
 
-  return {
-    beginGuard,
-    releaseGuard,
-    shouldBlockIncomingState,
-  }
+  return { beginGuard, releaseGuard, shouldBlockIncomingState }
 }

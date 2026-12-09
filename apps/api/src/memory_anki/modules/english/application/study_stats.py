@@ -10,9 +10,7 @@ from memory_anki.infrastructure.db._tables.english import EnglishCourse, English
 def get_english_study_stats(session: Session) -> dict[str, int]:
     total_courses = session.query(EnglishCourse).count()
     completed_courses = (
-        session.query(EnglishCourseProgress)
-        .filter(EnglishCourseProgress.is_completed.is_(True))
-        .count()
+        session.query(EnglishCourseProgress).filter(EnglishCourseProgress.is_completed.is_(True)).count()
     )
     return {
         "total_courses": total_courses,

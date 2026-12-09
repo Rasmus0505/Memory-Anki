@@ -42,14 +42,7 @@ function Pick<T extends string>({ label, value, options, onChange }: {
 }
 
 /** 数字输入框：输入时只改框里的数，离开输入框或按回车才生效（不然删掉重打的中途就被改成 1）。 */
-function NumericCommitInput({
-  value,
-  min = 1,
-  max,
-  ariaLabel,
-  className,
-  onCommit,
-}: {
+function NumericCommitInput({ value, min = 1, max, ariaLabel, className, onCommit }: {
   value: number
   min?: number
   max: number
@@ -89,19 +82,14 @@ function RemediationCountField() {
   const perQuestion = configuredPerQuestionCount(config)
   const modeValue: 'auto' | 'per_question' | 'fixed_total' = config.countMode === 'fixed_total'
     ? 'fixed_total'
-    : perQuestion != null
-      ? 'per_question'
-      : 'auto'
+    : perQuestion != null ? 'per_question' : 'auto'
   const options: ReadonlyArray<{ value: 'auto' | 'per_question' | 'fixed_total'; label: string }> = modeValue === 'fixed_total'
     ? [
         { value: 'auto', label: 'AI 自定' },
         { value: 'per_question', label: '每题指定' },
         { value: 'fixed_total', label: '固定总数' },
       ]
-    : [
-        { value: 'auto', label: 'AI 自定' },
-        { value: 'per_question', label: '每题指定' },
-      ]
+    : [{ value: 'auto', label: 'AI 自定' }, { value: 'per_question', label: '每题指定' }]
 
   const onModeChange = (next: 'auto' | 'per_question' | 'fixed_total') => {
     if (next === 'auto') {
@@ -228,9 +216,6 @@ export function RemediationOptionFields({ draft, edit, keys }: {
   )
 }
 
-/**
- * 题单顶部「做题配置」里的补漏一栏：只放出题方式和新题放哪两项；其余（分批、什么时候出）在补漏页。
- */
 export function RemediationQuickSettings({ doc, modelText, onSwitchMode, onChange }: {
   doc: RemediationDoc
   modelText: string | null

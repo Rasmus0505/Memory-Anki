@@ -32,8 +32,7 @@ vi.mock('@/modules/memory/ui/review/api', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/modules/memory/ui/review/api')>()),
   // The editor reads this for its 单元评分 entry and the mark-chip summary.
   // Tests that care queue their own projection with `queueReviewUnits`.
-  getPalaceReviewUnitsApi: (...args: [number]) =>
-    reviewUnitApiMocks.getPalaceReviewUnitsApi(...args),
+  getPalaceReviewUnitsApi: (...args: [number]) => reviewUnitApiMocks.getPalaceReviewUnitsApi(...args),
 }))
 
 /** One-shot projection for the next 单元评分 lookup in a test. */
@@ -42,24 +41,12 @@ export function queueReviewUnits(payload: unknown) {
 }
 
 vi.mock('sonner', () => ({
-  toast: {
-    success: vi.fn(),
-    info: vi.fn(),
-    warning: vi.fn(),
-    error: vi.fn(),
-    message: vi.fn(),
-  },
+  toast: { success: vi.fn(), info: vi.fn(), warning: vi.fn(), error: vi.fn(), message: vi.fn() },
 }))
 
-const mindMapFrameMockState = vi.hoisted(() => ({
-  nextMountId: 1,
-}))
+const mindMapFrameMockState = vi.hoisted(() => ({ nextMountId: 1 }))
 
-vi.mock('@/widgets/quiz-launcher', () => ({
-  useQuizLauncher: () => ({
-    openQuizLauncher: vi.fn(),
-  }),
-}))
+vi.mock('@/widgets/quiz-launcher', () => ({ useQuizLauncher: () => ({ openQuizLauncher: vi.fn() }) }))
 
 vi.mock('@/modules/content/ui/mindmap-editor', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/modules/content/ui/mindmap-editor')>()),
@@ -109,10 +96,7 @@ vi.mock('@/modules/content/ui/mindmap-editor', async (importOriginal) => ({
           data?: { text?: string; uid?: string }
           children?: Array<{
             data?: { text?: string; uid?: string }
-            children?: Array<{
-              data?: { text?: string; uid?: string }
-              children?: Array<unknown>
-            }>
+            children?: Array<{ data?: { text?: string; uid?: string }; children?: Array<unknown> }>
           }>
         }
       }
@@ -152,17 +136,11 @@ vi.mock('@/modules/content/ui/mindmap-editor', async (importOriginal) => ({
         <div>{`root-${String(root?.data?.text ?? '')}`}</div>
         <div>{`child-${String(child?.data?.text ?? '')}`}</div>
         <div>{`grandchild-${String(grandchild?.data?.text ?? '')}`}</div>
-        {onFullscreenToggle ? (
-          <button type="button" onClick={() => onFullscreenToggle()}>
-            切换半屏
-          </button>
-        ) : null}
+        {onFullscreenToggle ? (<button type="button" onClick={() => onFullscreenToggle()}> 切换半屏 </button>) : null}
         {onNodeClick && root?.data?.uid ? (
           <button
             type="button"
-            onClick={() =>
-              onNodeClick([{ uid: root.data?.uid ?? null, text: String(root.data?.text ?? '') }])
-            }
+            onClick={() => onNodeClick([{ uid: root.data?.uid ?? null, text: String(root.data?.text ?? '') }]) }
           >
             点击根节点
           </button>
@@ -170,9 +148,7 @@ vi.mock('@/modules/content/ui/mindmap-editor', async (importOriginal) => ({
         {onNodeClick && child?.data?.uid ? (
           <button
             type="button"
-            onClick={() =>
-              onNodeClick([{ uid: child.data?.uid ?? null, text: String(child.data?.text ?? '') }])
-            }
+            onClick={() => onNodeClick([{ uid: child.data?.uid ?? null, text: String(child.data?.text ?? '') }]) }
           >
             点击首子节点
           </button>
@@ -181,9 +157,7 @@ vi.mock('@/modules/content/ui/mindmap-editor', async (importOriginal) => ({
           <button
             type="button"
             onClick={() =>
-              onNodeClick([
-                { uid: grandchild.data?.uid ?? null, text: String(grandchild.data?.text ?? '') },
-              ])
+              onNodeClick([{ uid: grandchild.data?.uid ?? null, text: String(grandchild.data?.text ?? '') }])
             }
           >
             点击首孙节点
@@ -192,9 +166,7 @@ vi.mock('@/modules/content/ui/mindmap-editor', async (importOriginal) => ({
         {onNodeActive && root?.data?.uid ? (
           <button
             type="button"
-            onClick={() =>
-              onNodeActive([{ uid: root.data?.uid ?? null, text: String(root.data?.text ?? '') }])
-            }
+            onClick={() => onNodeActive([{ uid: root.data?.uid ?? null, text: String(root.data?.text ?? '') }]) }
           >
             选中根节点
           </button>
@@ -202,9 +174,7 @@ vi.mock('@/modules/content/ui/mindmap-editor', async (importOriginal) => ({
         {onNodeActive && child?.data?.uid ? (
           <button
             type="button"
-            onClick={() =>
-              onNodeActive([{ uid: child.data?.uid ?? null, text: String(child.data?.text ?? '') }])
-            }
+            onClick={() => onNodeActive([{ uid: child.data?.uid ?? null, text: String(child.data?.text ?? '') }]) }
           >
             选中首子节点
           </button>
@@ -239,19 +209,13 @@ vi.mock('@/modules/content/ui/mindmap-editor', async (importOriginal) => ({
     <div data-testid="mindmap-toolbar">
       {taskControl ? (
         <>
-          <button type="button" onClick={() => taskControl.onChange('build')}>
-            构建
-          </button>
-          <button type="button" onClick={() => taskControl.onChange('learn')}>
-            学习
-          </button>
+          <button type="button" onClick={() => taskControl.onChange('build')}>构建</button>
+          <button type="button" onClick={() => taskControl.onChange('learn')}>学习</button>
         </>
       ) : null}
       {segmentControl ? (
         <>
-          <button type="button" onClick={segmentControl.onToggle}>
-            学习组
-          </button>
+          <button type="button" onClick={segmentControl.onToggle}>学习组</button>
           {segmentControl.active ? (
             <>
               <select
@@ -265,32 +229,20 @@ vi.mock('@/modules/content/ui/mindmap-editor', async (importOriginal) => ({
               >
                 <option value="new">新建学习组</option>
                 {(segmentControl.options ?? []).map((option: { id: number; name: string }) => (
-                  <option key={option.id} value={String(option.id)}>
-                    {option.name}
-                  </option>
+                  <option key={option.id} value={String(option.id)}>{option.name}</option>
                 ))}
               </select>
-              <button type="button" onClick={segmentControl.onConfirm}>
-                确认
-              </button>
-              <button type="button" onClick={segmentControl.onCancel}>
-                取消
-              </button>
+              <button type="button" onClick={segmentControl.onConfirm}>确认</button>
+              <button type="button" onClick={segmentControl.onCancel}>取消</button>
             </>
           ) : null}
         </>
       ) : null}
       {modeControl ? (
         <>
-          <button type="button" onClick={() => modeControl.onChange('edit')}>
-            编辑模式
-          </button>
-          <button type="button" onClick={() => modeControl.onChange('preview')}>
-            预览模式
-          </button>
-          <button type="button" onClick={() => modeControl.onChange('recall')}>
-            回忆模式
-          </button>
+          <button type="button" onClick={() => modeControl.onChange('edit')}>编辑模式</button>
+          <button type="button" onClick={() => modeControl.onChange('preview')}>预览模式</button>
+          <button type="button" onClick={() => modeControl.onChange('recall')}>回忆模式</button>
         </>
       ) : null}
       {modeToggle ? <button type="button" onClick={modeToggle.onClick}>{modeToggle.label}</button> : null}
@@ -341,33 +293,15 @@ vi.mock('@/modules/content/ui/palace-edit/components/PalaceSegmentsPanel', () =>
 }))
 
 vi.mock('./PalaceVersionDialog', () => ({
-  PalaceVersionDialog: ({
-    open,
-    onRestoreVersion,
-  }: {
-    open: boolean
-    onRestoreVersion?: (versionId: number) => void
-  }) =>
-    open ? (
-      <div>
-        <button type="button" onClick={() => onRestoreVersion?.(1)}>
-          恢复版本1
-        </button>
-      </div>
-    ) : null,
+  PalaceVersionDialog: ({ open, onRestoreVersion }: { open: boolean; onRestoreVersion?: (versionId: number) => void }) =>
+    open ? (<div> <button type="button" onClick={() => onRestoreVersion?.(1)}> 恢复版本1 </button> </div>) : null,
 }))
 
 vi.mock('@/modules/produce/ui/mindmap-import', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/modules/produce/ui/mindmap-import')>()
   return {
     ...actual,
-    MindMapImportDrawer: ({
-      open,
-      onApplyReplace,
-      onApplyAppend,
-      className,
-      overlayClassName,
-    }: {
+    MindMapImportDrawer: ({ open, onApplyReplace, onApplyAppend, className, overlayClassName }: {
       open: boolean
       onApplyReplace: () => void
       onApplyAppend: () => void
@@ -377,12 +311,8 @@ vi.mock('@/modules/produce/ui/mindmap-import', async (importOriginal) => {
       open ? (
         <div>
           <div>{`drawer-${className ?? 'plain'}-${overlayClassName ?? 'overlay-plain'}`}</div>
-          <button type="button" onClick={onApplyReplace}>
-            覆盖当前脑图
-          </button>
-          <button type="button" onClick={onApplyAppend}>
-            追加到选中节点
-          </button>
+          <button type="button" onClick={onApplyReplace}>覆盖当前脑图</button>
+          <button type="button" onClick={onApplyAppend}>追加到选中节点</button>
         </div>
       ) : null,
   }
@@ -445,22 +375,9 @@ export function setupPalaceEditPageTestDefaults() {
   vi.spyOn(palaceApi, 'clearPracticeSessionProgressApi').mockResolvedValue({ ok: true } as never)
   vi.spyOn(palaceApi, 'updatePalaceApi').mockResolvedValue({ ok: true } as never)
   vi.spyOn(palaceApi, 'savePalaceEditorApi').mockImplementation(async (_id, data) => ({
-    palace: {
-      id: 101,
-      title: '测试宫殿',
-      description: '',
-      created_at: null,
-      attachments: [],
-      chapters: [],
-    },
+    palace: { id: 101, title: '测试宫殿', description: '', created_at: null, attachments: [], chapters: [] },
     editor_fingerprint: 'fp-test',
-    snapshot: {
-      schemaVersion: 1,
-      editorPreferences: {},
-      localPreferences: {},
-      language: 'zh',
-      revision: 'fp-test',
-    },
+    snapshot: { schemaVersion: 1, editorPreferences: {}, localPreferences: {}, language: 'zh', revision: 'fp-test' },
     editor_doc: data.editor_doc,
     editor_config: data.editor_config ?? {},
     editor_local_config: data.editor_local_config ?? {},
@@ -489,16 +406,8 @@ export function setupPalaceEditPageTestDefaults() {
 
 export function mockPalaceEditorResponse(editorDoc?: Record<string, unknown>) {
   vi.spyOn(palaceApi, 'getPalaceEditorApi').mockResolvedValue({
-    palace: {
-      id: 101,
-      title: '测试宫殿',
-      description: '',
-      created_at: null,
-      attachments: [],
-      chapters: [],
-    },
-    editor_doc:
-      editorDoc ?? { root: { data: { text: '测试宫殿', uid: 'root-1' }, children: [] } },
+    palace: { id: 101, title: '测试宫殿', description: '', created_at: null, attachments: [], chapters: [] },
+    editor_doc: editorDoc ?? { root: { data: { text: '测试宫殿', uid: 'root-1' }, children: [] } },
     editor_config: {},
     editor_local_config: {},
     lang: 'zh',

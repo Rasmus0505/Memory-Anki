@@ -2,14 +2,8 @@ import { useCallback, useMemo, useState, type ComponentType } from 'react'
 import { useParams, useSearchParams } from 'react-router-dom'
 import { BookOpen } from 'lucide-react'
 import { PalaceQuizManagePanel } from '@/modules/quiz/ui/palace-quiz/components/PalaceQuizManagePanel'
-import {
-  PalaceMemoryLookupDialog,
-  useQuestionLookupFocus,
-} from '@/widgets/palace-memory-lookup'
-import {
-  QuizKnowledgeDigressionDialog,
-  QuizKnowledgeEdgePicker,
-} from '@/widgets/quiz-knowledge-digression'
+import { PalaceMemoryLookupDialog, useQuestionLookupFocus } from '@/widgets/palace-memory-lookup'
+import { QuizKnowledgeDigressionDialog, QuizKnowledgeEdgePicker } from '@/widgets/quiz-knowledge-digression'
 import { PalaceQuizPracticePanel } from '@/modules/quiz/ui/palace-quiz/components/PalaceQuizPracticePanel'
 import {
   listQuestionNodeBindingsApi,
@@ -54,9 +48,7 @@ export default function PalaceQuizPage({ AnswerWindow }: { AnswerWindow?: Compon
   const [answerLaunch, setAnswerLaunch] = useState<{ questionId?: number } | null>(null)
   const parsedPalaceId = id ? Number(id) : null
   const palaceId =
-    parsedPalaceId != null && Number.isFinite(parsedPalaceId) && parsedPalaceId > 0
-      ? parsedPalaceId
-      : null
+    parsedPalaceId != null && Number.isFinite(parsedPalaceId) && parsedPalaceId > 0 ? parsedPalaceId : null
   const activeTab = readInitialTab(searchParams)
   const setActiveTab = (tab: PalaceQuizTabKey) => {
     setAnswerLaunch(null)
@@ -74,14 +66,10 @@ export default function PalaceQuizPage({ AnswerWindow }: { AnswerWindow?: Compon
   const [knowledgePickerEdges, setKnowledgePickerEdges] = useState<QuizNodeBindingEdge[]>([])
   const [knowledgeDigressionOpen, setKnowledgeDigressionOpen] = useState(false)
   const [knowledgeDigressionEdge, setKnowledgeDigressionEdge] = useState<QuizNodeBindingEdge | null>(null)
-  const { palace, questions, loading, error, setQuestions, refreshQuestions } =
-    usePalaceQuizResources(palaceId)
+  const { palace, questions, loading, error, setQuestions, refreshQuestions } = usePalaceQuizResources(palaceId)
   const miniPalaces = palace?.segments || []
 
-  const browser = usePalaceQuizQuestionBrowser({
-    questions,
-    segmentIds: miniPalaces.map((item) => item.id),
-  })
+  const browser = usePalaceQuizQuestionBrowser({ questions, segmentIds: miniPalaces.map((item) => item.id) })
   const quizSession = useQuizSessionProgress()
   const practiceQuestions = browser.filteredQuestions
   const { navigateToQuestion } = browser
@@ -120,13 +108,7 @@ export default function PalaceQuizPage({ AnswerWindow }: { AnswerWindow?: Compon
           state: quizSession.questionStates[browser.currentQuestion.id] || {},
         }
       : null,
-  }), [
-    activeTab,
-    browser.currentQuestion,
-    browser.currentQuestionIndex,
-    palaceId,
-    quizSession.questionStates,
-  ])
+  }), [activeTab, browser.currentQuestion, browser.currentQuestionIndex, palaceId, quizSession.questionStates])
   useLiveStudySurfaceMirror({
     surface: 'palace_quiz',
     route: fullPath,
@@ -195,17 +177,11 @@ export default function PalaceQuizPage({ AnswerWindow }: { AnswerWindow?: Compon
   }
 
   if (!palaceId) {
-    return (
-      <div className="flex min-h-[60vh] items-center justify-center text-sm text-muted-foreground">
-        宫殿不存在。
-      </div>
-    )
+    return (<div className="flex min-h-[60vh] items-center justify-center text-sm text-muted-foreground">宫殿不存在。</div>)
   }
 
   return (
-    <div
-      className="space-y-5"
-    >
+    <div className="space-y-5" >
       {AnswerWindow && answerLaunch && isActive && activeTab === 'practice' && !loading && browser.visibleQuestionIds.length > 0 ? (
         <AnswerWindow
           open
@@ -258,12 +234,7 @@ export default function PalaceQuizPage({ AnswerWindow }: { AnswerWindow?: Compon
         title={palace?.title ? `${palace.title} · 配套习题` : '宫殿配套习题'}
         actions={
           <>
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              onClick={() => setMemoryLookupOpen(true)}
-            >
+            <Button type="button" variant="outline" size="sm" onClick={() => setMemoryLookupOpen(true)} >
               <BookOpen className="size-4" />
               查看记忆宫殿
             </Button>
@@ -295,9 +266,7 @@ export default function PalaceQuizPage({ AnswerWindow }: { AnswerWindow?: Compon
       ) : null}
 
       {loading ? (
-        <div className="flex min-h-[40vh] items-center justify-center text-sm text-muted-foreground">
-          正在加载题库...
-        </div>
+        <div className="flex min-h-[40vh] items-center justify-center text-sm text-muted-foreground">正在加载题库...</div>
       ) : null}
 
       {!loading && activeTab === 'practice' ? (

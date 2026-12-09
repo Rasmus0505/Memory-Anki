@@ -25,9 +25,7 @@ export function ThemeSettingsCard() {
 
   return (
     <Card>
-      <CardHeader>
-        <CardTitle className="text-base">外观</CardTitle>
-      </CardHeader>
+      <CardHeader><CardTitle className="text-base">外观</CardTitle></CardHeader>
       <CardContent>
         <Label className="sr-only">主题</Label>
         <div className="grid grid-cols-3 gap-2">

@@ -9,18 +9,8 @@ interface HistoryState {
 }
 
 const HISTORY_LIMIT = 100
-/**
- * After a local publish (commit / undo / redo / stage), the parent may echo the
- * document back more than once: first as controlled-state setState, then as an
- * autosave response with backend normalization (uids, theme, layout, fingerprint).
- * Those echoes must not be treated as external branches, or redo is wiped.
- */
 const LOCAL_ECHO_ABSORB_MS = 8_000
 
-/**
- * Raw serialisation. Do not call this directly — it stringifies the whole palace
- * and every edit path compares two documents.
- */
 function fingerprint(editorDoc: EditorDoc) {
   return JSON.stringify(editorDoc ?? null)
 }
@@ -28,10 +18,6 @@ function fingerprint(editorDoc: EditorDoc) {
 /** Docs are immutable snapshots. Re-rendering with the same reference must not stringify the palace again. */
 const fingerprintCache = new WeakMap<object, string>()
 
-/**
- * The only fingerprint entry point. Every comparison in this module must use it,
- * otherwise an edit pays a full-document `JSON.stringify` per side per call.
- */
 function cachedFingerprint(editorDoc: EditorDoc) {
   if (editorDoc && typeof editorDoc === 'object') {
     const cached = fingerprintCache.get(editorDoc)
@@ -48,10 +34,7 @@ export function pushMindMapHistory(
   current: EditorDoc,
   limit = HISTORY_LIMIT,
 ): HistoryState {
-  return {
-    past: [...history.past, current].slice(-limit),
-    future: [],
-  }
+  return { past: [...history.past, current].slice(-limit), future: [] }
 }
 
 export function undoMindMapHistory(history: HistoryState, current: EditorDoc) {
@@ -59,10 +42,7 @@ export function undoMindMapHistory(history: HistoryState, current: EditorDoc) {
   if (previous === undefined) return null
   return {
     editorDoc: previous,
-    history: {
-      past: history.past.slice(0, -1),
-      future: [current, ...history.future],
-    } satisfies HistoryState,
+    history: { past: history.past.slice(0, -1), future: [current, ...history.future] } satisfies HistoryState,
   }
 }
 
@@ -71,10 +51,7 @@ export function redoMindMapHistory(history: HistoryState, current: EditorDoc) {
   if (next === undefined) return null
   return {
     editorDoc: next,
-    history: {
-      past: [...history.past, current].slice(-HISTORY_LIMIT),
-      future: history.future.slice(1),
-    } satisfies HistoryState,
+    history: { past: [...history.past, current].slice(-HISTORY_LIMIT), future: history.future.slice(1) } satisfies HistoryState,
   }
 }
 
@@ -188,9 +165,6 @@ export function useMindMapEditHistory(
     }
     if (cachedFingerprint(currentEditorDocRef.current) === incomingFingerprint) return
 
-    // Controlled-state / autosave may rewrite the doc we just published with a
-    // backend-normalized form (different fingerprint, same edit lineage).
-    // Absorb those echoes in place so undo's redo stack is not wiped.
     if (Date.now() < localEchoUntilMsRef.current) {
       currentEditorDocRef.current = incomingEditorDoc
       pendingLocalFingerprintsRef.current.clear()
@@ -207,15 +181,7 @@ export function useMindMapEditHistory(
     // writes. Recording them as 文档变更 dumps every flip as 新增 uuid.
   }, [incomingEditorDoc, incomingFingerprint, replaceHistory])
 
-  return {
-    ...availability,
-    commit,
-    stage,
-    commitFrom,
-    undo,
-    redo,
-    getCurrentEditorDoc,
-  }
+  return {...availability, commit, stage, commitFrom, undo, redo, getCurrentEditorDoc }
 }
 
 export type { HistoryState as MindMapEditHistoryState }

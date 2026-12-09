@@ -1,33 +1,9 @@
-import {
-  useCallback,
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-  type PointerEvent as ReactPointerEvent,
-} from 'react'
-import {
-  BookOpen,
-  ChevronDown,
-  Expand,
-  LoaderCircle,
-  Pin,
-  PinOff,
-  Search,
-  Shrink,
-  X,
-} from 'lucide-react'
+import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react'
+import { BookOpen, ChevronDown, Expand, LoaderCircle, Pin, PinOff, Search, Shrink, X } from 'lucide-react'
 import { getPalaceEditorApi, getPalacesGroupedApi } from '@/modules/content/public'
-import {
-  PalaceDirectoryTreeView,
-  usePalaceDirectoryTree,
-  usePalaceMenuActions,
-} from '@/modules/content/public'
+import { PalaceDirectoryTreeView, usePalaceDirectoryTree, usePalaceMenuActions } from '@/modules/content/public'
 import { usePalaceQuizNodeBindings } from '@/modules/quiz/public'
-import type {
-  MindMapEditorState,
-  PalaceGroupedListResponse,
-} from '@/shared/api/contracts'
+import type { MindMapEditorState, PalaceGroupedListResponse } from '@/shared/api/contracts'
 
 function ignoreLookupEditorChange(_nextState: MindMapEditorState) {}
 import {
@@ -44,12 +20,7 @@ import {
 import { MindMapEditorSurface } from '@/modules/content/public'
 import { Button } from '@/shared/components/ui/button'
 import { MobileSheetHeader } from '@/shared/components/ui/mobile-sheet'
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogTitle,
-} from '@/shared/components/ui/dialog'
+import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/shared/components/ui/dialog'
 import { Input } from '@/shared/components/ui/input'
 import { CLIENT_PREFERENCES_UPDATED_EVENT } from '@/shared/preferences/clientPreferences'
 import { onAppEvent } from '@/shared/events/appEvents'
@@ -108,18 +79,9 @@ export function PalaceMemoryLookupDialog({
   focusNodeUid?: string | null
   /** All bound node UIDs; the deepest one in the loaded tree becomes the camera center. */
   focusNodeUids?: readonly string[] | null
-  /**
-   * The host is still reading this question's bindings. Hold the map until the
-   * target is known so it opens already centered instead of fitting the whole
-   * palace and then flying across it.
-   */
   focusPending?: boolean
   /** When opening from a card, prefer the deepest bound node under this ancestor. */
   focusAncestorNodeUid?: string | null
-  /**
-   * 评分视图（做题「本轮最低」chip）：只显示根和永久标记节点，并列出每个节点的评分、
-   * 可直接改评分。默认 false，「查看宫殿」保持完整导图。
-   */
   ratingMode?: boolean
 }) {
   const [search, setSearch] = useState('')
@@ -143,12 +105,7 @@ export function PalaceMemoryLookupDialog({
   const listCollapsedRef = useRef(listCollapsed)
   pinnedRef.current = pinned
   listCollapsedRef.current = listCollapsed
-  const dragStateRef = useRef<{
-    startX: number
-    startY: number
-    originX: number
-    originY: number
-  } | null>(null)
+  const dragStateRef = useRef<{ startX: number; startY: number; originX: number; originY: number } | null>(null)
   const resizeStateRef = useRef<MemoryLookupResizeState | null>(null)
   const suppressCapsuleClickRef = useRef(false)
   const mindMapFullscreenRef = useRef(false)
@@ -184,18 +141,9 @@ export function PalaceMemoryLookupDialog({
   const directory = usePalaceDirectoryTree({ enabled: open })
   const rowMenus = usePalaceMenuActions()
   const selectedPalace = palaces.find((palace) => palace.id === selectedPalaceId) ?? null
-  // Paint only the document of the selected palace. Without this, switching to
-  // another question's palace mounted the previous palace for a frame, fitted
-  // it, then replaced it — the visible flash and stutter on every 查看宫殿.
-  const previewState = loadedPalaceId != null && loadedPalaceId === selectedPalaceId
-    ? loadedPreviewState
-    : null
+  const previewState = loadedPalaceId != null && loadedPalaceId === selectedPalaceId ? loadedPreviewState : null
   const requestedFocusNodeUids = useMemo(
-    () => normalizeMemoryLookupFocusNodeUids([
-      ...(focusNodeUids ?? []),
-      focusNodeUid,
-      focusAncestorNodeUid,
-    ]),
+    () => normalizeMemoryLookupFocusNodeUids([...(focusNodeUids ?? []), focusNodeUid, focusAncestorNodeUid]),
     [focusAncestorNodeUid, focusNodeUid, focusNodeUids],
   )
   const keywordHits = useMemo(
@@ -204,20 +152,14 @@ export function PalaceMemoryLookupDialog({
   )
   const searchFocusNodeUid = keywordHits.focusNodeUid
   const bindingFocusNodeUid = useMemo(
-    () => resolveMemoryLookupFocusNodeUid(
-      previewState,
-      requestedFocusNodeUids,
-      focusAncestorNodeUid,
-    ),
+    () => resolveMemoryLookupFocusNodeUid(previewState, requestedFocusNodeUids, focusAncestorNodeUid),
     [focusAncestorNodeUid, previewState, requestedFocusNodeUids],
   )
   const focusTargetUid = searchFocusNodeUid ?? bindingFocusNodeUid
   const palaceRootUid = getRootNodeUid(previewState)
   const centeredOnSearch = searchFocusNodeUid != null
   const centeredOnBinding = Boolean(
-    !centeredOnSearch
-    && requestedFocusNodeUids.length > 0
-    && focusTargetUid
+    !centeredOnSearch && requestedFocusNodeUids.length > 0 && focusTargetUid
     && requestedFocusNodeUids.includes(focusTargetUid)
     && focusTargetUid !== palaceRootUid,
   )
@@ -322,11 +264,9 @@ export function PalaceMemoryLookupDialog({
     const grade = rating as Parameters<typeof rerateReviewUnitsApi>[1]
     // The clicked mark and every mark it contains move together: one rating per
     // unit, each unit set to the same grade. Units already at this grade are skipped.
-    const unitIds = [ratingSelectedUid, ...ratingCascadeUids]
-      .map((uid) => ratingUnitByNode[uid])
+    const unitIds = [ratingSelectedUid, ...ratingCascadeUids].map((uid) => ratingUnitByNode[uid])
       .filter((unitId): unitId is string => Boolean(unitId))
-    const items = [...new Set(unitIds)]
-      .map((unitId) => ({ unitId, rating: ratingsByUnit[unitId] }))
+    const items = [...new Set(unitIds)].map((unitId) => ({ unitId, rating: ratingsByUnit[unitId] }))
       .filter((entry): entry is { unitId: string; rating: PalaceUnitRatingDto } => (
         entry.rating != null && entry.rating.rating !== rating
       ))
@@ -377,9 +317,6 @@ export function PalaceMemoryLookupDialog({
     })
   }, [currentPalaceId, followCurrentPalace, open])
 
-  // Fold the picker once a palace is known. Keyed on whether one is chosen, not
-  // on its id: the id arrives after the sheet opens, so keying on `open` alone
-  // left the picker expanded on a palace that was already selected.
   const hasSelectedPalace = selectedPalaceId != null
   useEffect(() => {
     if (!open) return
@@ -449,9 +386,7 @@ export function PalaceMemoryLookupDialog({
       setListError('')
       try {
         const data = await getPalacesGroupedApi(
-          submittedSearch
-            ? { search: submittedSearch, include_node_text: 'true' }
-            : undefined,
+          submittedSearch ? { search: submittedSearch, include_node_text: 'true' } : undefined,
         )
         if (cancelled) return
         setGroupedData(data)
@@ -512,17 +447,11 @@ export function PalaceMemoryLookupDialog({
     (event: ReactPointerEvent<HTMLElement>) => {
       const target = event.target
       if (
-        target instanceof Element &&
-        target.closest('[data-memory-lookup-control="true"]')
+        target instanceof Element && target.closest('[data-memory-lookup-control="true"]')
       ) {
         return
       }
-      dragStateRef.current = {
-        startX: event.clientX,
-        startY: event.clientY,
-        originX: layout.x,
-        originY: layout.y,
-      }
+      dragStateRef.current = { startX: event.clientX, startY: event.clientY, originX: layout.x, originY: layout.y }
       suppressCapsuleClickRef.current = false
       if ('setPointerCapture' in event.currentTarget) {
         event.currentTarget.setPointerCapture(event.pointerId)
@@ -562,11 +491,7 @@ export function PalaceMemoryLookupDialog({
         ) {
           suppressCapsuleClickRef.current = true
         }
-        persistLayout((current) => ({
-          ...current,
-          x: dragState.originX + deltaX,
-          y: dragState.originY + deltaY,
-        }), { position: true })
+        persistLayout((current) => ({...current, x: dragState.originX + deltaX, y: dragState.originY + deltaY }), { position: true })
       }
 
       if (resizeStateRef.current) {
@@ -577,10 +502,7 @@ export function PalaceMemoryLookupDialog({
           window.innerWidth,
           window.innerHeight,
         )
-        persistLayout((current) => ({
-          ...current,
-          ...nextLayout,
-        }), { position: true, size: true })
+        persistLayout((current) => ({...current,...nextLayout }), { position: true, size: true })
       }
     },
     [persistLayout],
@@ -624,10 +546,7 @@ export function PalaceMemoryLookupDialog({
     setPinned((current) => {
       const next = !current
       pinnedRef.current = next
-      saveMemoryLookupLayout(layout, {
-        pinned: next,
-        listCollapsed: listCollapsedRef.current,
-      })
+      saveMemoryLookupLayout(layout, { pinned: next, listCollapsed: listCollapsedRef.current })
       flushWindowLayoutRemotePersist()
       return next
     })
@@ -636,10 +555,7 @@ export function PalaceMemoryLookupDialog({
   const rememberListCollapsed = (next: boolean) => {
     listCollapsedRef.current = next
     setListCollapsed(next)
-    saveMemoryLookupLayout(layout, {
-      pinned: pinnedRef.current,
-      listCollapsed: next,
-    })
+    saveMemoryLookupLayout(layout, { pinned: pinnedRef.current, listCollapsed: next })
     flushWindowLayoutRemotePersist()
   }
 
@@ -703,9 +619,7 @@ export function PalaceMemoryLookupDialog({
               type="button"
               className={cn(
                 'w-full rounded-lg px-3 py-2 text-left transition-colors',
-                active
-                  ? 'bg-primary text-primary-foreground shadow-sm'
-                  : 'hover:bg-secondary',
+                active ? 'bg-primary text-primary-foreground shadow-sm' : 'hover:bg-secondary',
               )}
               onClick={() => {
                 setSelectedPalaceId(palace.id)
@@ -726,10 +640,7 @@ export function PalaceMemoryLookupDialog({
               </div>
               {submittedSearch && palace.search_hint ? (
                 <div
-                  className={cn(
-                    'mt-1 truncate text-xs',
-                    active ? 'text-primary-foreground/88' : 'text-foreground/80',
-                  )}
+                  className={cn('mt-1 truncate text-xs', active ? 'text-primary-foreground/88' : 'text-foreground/80')}
                   title={palace.search_hint}
                 >
                   {splitLookupHint(palace.search_hint, submittedSearch).map((part, index) =>
@@ -749,12 +660,7 @@ export function PalaceMemoryLookupDialog({
                   )}
                 </div>
               ) : null}
-              <div
-                className={cn(
-                  'mt-1 text-xs',
-                  active ? 'text-primary-foreground/78' : 'text-muted-foreground',
-                )}
-              >
+              <div className={cn('mt-1 text-xs', active ? 'text-primary-foreground/78' : 'text-muted-foreground')} >
                 {(palace.chapters?.length || 0)} 章节 · {(palace.segments?.length || 0)} 学习组
               </div>
             </button>
@@ -800,9 +706,7 @@ export function PalaceMemoryLookupDialog({
           sceneTransitionFallbackNodeId={focusTargetUid}
           countBadgeByNodeUid={ratingMode ? undefined : quizBindings.countBadgeByNodeUid}
           nodeProgressByNodeUid={ratingMode ? undefined : quizBindings.nodeProgressByNodeUid}
-          onEditorStateChange={
-            ratingMode ? ignoreLookupEditorChange : editDocument.handleEditorStateChange
-          }
+          onEditorStateChange={ ratingMode ? ignoreLookupEditorChange : editDocument.handleEditorStateChange }
           masteryByNodeUid={ratingMastery}
           onNodeClick={ratingMode ? handleRatingNodeClick : undefined}
           className="h-full min-h-0 w-full border-0"
@@ -838,9 +742,7 @@ export function PalaceMemoryLookupDialog({
         <MobileSheetHeader>
           <div className="min-w-0">
             <DialogTitle className="truncate text-base">查看记忆宫殿</DialogTitle>
-            <DialogDescription className="truncate text-xs">
-              {previewHeading}
-            </DialogDescription>
+            <DialogDescription className="truncate text-xs">{previewHeading}</DialogDescription>
           </div>
           <Button
             type="button"
@@ -868,9 +770,7 @@ export function PalaceMemoryLookupDialog({
               <span className="min-w-0 flex-1 truncate text-sm font-medium">
                 {selectedPalace ? getPalaceTitle(selectedPalace) : '选择宫殿'}
               </span>
-              <span className="shrink-0 text-xs text-muted-foreground">
-                {mobilePickerOpen ? '收起' : '换宫殿'}
-              </span>
+              <span className="shrink-0 text-xs text-muted-foreground">{mobilePickerOpen ? '收起' : '换宫殿'}</span>
               <ChevronDown
                 className={cn(
                   'size-4 shrink-0 text-muted-foreground transition-transform',
@@ -911,18 +811,10 @@ export function PalaceMemoryLookupDialog({
   if (layout.collapsed) {
     return (
       <Dialog open={open} onOpenChange={(nextOpen) => {
-          if (shouldBlockMemoryLookupClose({
-            nextOpen,
-            pinned,
-            mindMapFullscreenActive: mindMapFullscreenRef.current,
-          })) return
+          if (shouldBlockMemoryLookupClose({ nextOpen, pinned, mindMapFullscreenActive: mindMapFullscreenRef.current })) return
           handleDialogOpenChange(nextOpen)
         }} modal={false}>
-          <DialogContent
-            layout="unstyled"
-            className="fixed z-[241]"
-            style={{ left: layout.x, top: layout.y }}
-          >
+          <DialogContent layout="unstyled" className="fixed z-[241]" style={{ left: layout.x, top: layout.y }} >
             <DialogTitle className="sr-only">查看记忆宫殿</DialogTitle>
             <button
               type="button"
@@ -951,22 +843,13 @@ export function PalaceMemoryLookupDialog({
 
   return (
     <Dialog open={open} onOpenChange={(nextOpen) => {
-        if (shouldBlockMemoryLookupClose({
-          nextOpen,
-          pinned,
-          mindMapFullscreenActive: mindMapFullscreenRef.current,
-        })) return
+        if (shouldBlockMemoryLookupClose({ nextOpen, pinned, mindMapFullscreenActive: mindMapFullscreenRef.current })) return
         handleDialogOpenChange(nextOpen)
       }} modal={false}>
         <DialogContent
           layout="unstyled"
           className="fixed z-[241] rounded-lg border border-border/80 bg-card/98 shadow-2xl"
-        style={{
-          left: layout.x,
-          top: layout.y,
-          width: layout.width,
-          height: layout.height,
-        }}
+        style={{ left: layout.x, top: layout.y, width: layout.width, height: layout.height }}
       >
         <div className="flex h-full min-h-0 flex-col">
           <div
@@ -975,9 +858,7 @@ export function PalaceMemoryLookupDialog({
           >
             <div className="min-w-0 space-y-1">
               <DialogTitle className="text-base">查看记忆宫殿</DialogTitle>
-              <DialogDescription className="text-xs">
-                改动会自动保存。
-              </DialogDescription>
+              <DialogDescription className="text-xs">改动会自动保存。</DialogDescription>
             </div>
             <div className="flex shrink-0 items-center gap-1" data-memory-lookup-control="true">
               <Button
@@ -1067,9 +948,7 @@ export function PalaceMemoryLookupDialog({
             <div className="flex h-full min-h-0 flex-1 flex-col overflow-hidden p-3 sm:p-4">
               <div className="mb-3 flex min-h-9 shrink-0 items-center justify-between gap-3">
                 <div className="min-w-0">
-                  <div className="truncate text-sm font-semibold">
-                    {previewHeading}
-                  </div>
+                  <div className="truncate text-sm font-semibold">{previewHeading}</div>
                   <div className={cn(
                     'text-xs text-muted-foreground',
                     editDocument.saveStatus === 'error' && 'text-destructive',

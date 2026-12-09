@@ -1,33 +1,3 @@
-"""U 盘搬运箱：两台电脑各用本机硬盘学习，U 盘只负责"搬运"最新一份数据。
-
-Why (2026-12-01): running SQLite straight off a USB stick corrupted the database
-several times (``*.malformed-*`` copies) whenever the stick was pulled or the
-power was cut mid-write, and the two computers silently drifted onto different
-databases. The live database now always sits on a fixed local disk; the USB
-only ever receives a complete, verified snapshot that is swapped in atomically,
-so pulling the stick at any moment can at worst lose the snapshot being written
-— never the previous one, never the local data.
-
-USB layout (same as the old live home, so an older checkout still opens it)::
-
-    <卷标 MemoryAnki>:/memory anki data/
-        学习数据/memory_palace.db     latest complete snapshot (no -wal/-shm)
-        学习数据/...  学科附件/...      attachments, mirrored as a union
-        courier.json                   which generation the snapshot is
-
-Each device remembers in ``<APP_HOME>/courier-state.json`` which generation its
-local database was last in sync with and whether it has new study records since.
-That is enough to decide, without guessing from timestamps:
-
-* USB == synced, local changed   → save local to USB (normal case)
-* USB != synced, local unchanged → load the USB (the other computer studied)
-* USB != synced, local changed   → both studied: ask the learner, keep both copies
-
-This module is pure file / sqlite3 work so it can run before the ORM engine opens
-the database at startup. The live swap and background loop live in
-``modules/backups/application/usb_courier_service.py``.
-"""
-
 from __future__ import annotations
 
 import json
@@ -81,12 +51,6 @@ STATUS_ERROR = "error"
 class CourierError(RuntimeError):
     pass
 
-
-# ── "did this request really change data?" ───────────────────────────────────
-#
-# Only successful API writes that touched at least one row count as new study
-# records. Background housekeeping (projection repair, cache purges) and no-op
-# saves must not, or the courier would see "both computers changed" every time.
 
 _WRITE_PROBE: ContextVar[list[bool] | None] = ContextVar("courier_write_probe", default=None)
 
@@ -146,12 +110,6 @@ SEED_MARKER_NAME = "courier-seed-from-usb"
 
 
 def relocate_usb_local_config() -> Path | None:
-    """One-time move for a device whose local-config points at the USB.
-
-    Rewrites ``local_app_home`` to the local disk and leaves a marker so the
-    first start loads the USB snapshot into the new local home (the USB was this
-    device's only copy). Returns the new home, or None when nothing changed.
-    """
     from memory_anki.core.local_config import (
         _read_json as read_config,
     )
@@ -291,11 +249,6 @@ def _stat_matches(recorded: Any, current: dict[str, int] | None) -> bool:
 
 
 def read_usb_meta(root: Path) -> dict[str, Any] | None:
-    """The meta describing the snapshot currently on the USB (None if unknown).
-
-    ``courier.next.json`` is written *before* the snapshot is swapped in; when a
-    pull interrupted the final rename, it is the one that matches the file.
-    """
     db_stat = _db_stat(root / DB_RELATIVE)
     for name in (META_NAME, META_NEXT_NAME):
         meta = _read_json(root / name)
@@ -421,11 +374,6 @@ def _is_carried_file(relative: Path) -> bool:
 
 
 def mirror_files(source_home: Path, target_home: Path, *, since: float | None = None) -> int:
-    """Copy new or newer attachment files from one home to the other.
-
-    ``since`` (epoch seconds) skips source files not touched since the last
-    save, so a routine save does not stat every file on the slow USB.
-    """
     copied = 0
     for top in CARRIED_DIRS:
         source_dir = Path(source_home) / top
@@ -592,9 +540,6 @@ class Courier:
             mirror_files(root, self.app_home)
             self._set(STATUS_PENDING if self.state.dirty else STATUS_SYNCED)
             return
-        # U 盘是唯一的数据来源：U 盘上的一代和本机不同，就以 U 盘为准载入，不再弹窗让人选。
-        # 本机多出来的多半是换日时自动开新一轮之类的后台写入；真有 U 盘里没有的作答，
-        # 那份本机库另存一份不会被轮换删掉的备份，并在状态里说清楚。
         del force_import, local_exists
         self._import(root, fingerprint, reason="startup")
 

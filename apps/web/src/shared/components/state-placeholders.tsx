@@ -1,20 +1,9 @@
 import { type ReactNode } from 'react'
-import {
-  BookOpen,
-  Brain,
-  AlertTriangle,
-  Link2,
-  Search,
-  Sparkles,
-  type LucideIcon,
-} from 'lucide-react'
+import { BookOpen, Brain, AlertTriangle, Link2, Search, Sparkles, type LucideIcon } from 'lucide-react'
 import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from '@/shared/components/ui/empty'
 import { Skeleton } from '@/shared/components/ui/skeleton'
 import { cn } from '@/shared/lib/utils'
 
-/**
- * 空状态变体。每种变体对应不同的图标组合 + 配色 + 鼓励文案。
- */
 export type EmptyStateVariant = 'list' | 'search' | 'review' | 'create' | 'link'
 
 interface VariantConfig {
@@ -63,21 +52,7 @@ const VARIANT_CONFIGS: Record<EmptyStateVariant, VariantConfig> = {
   },
 }
 
-/**
- * 统一加载态，替代各页面重复手写的 "正在加载…" 纯文字。
- * 默认显示轻量骨架行，也可通过 children 自定义。
- */
-export function LoadingState({
-  text = '正在加载…',
-  className,
-  rows = 3,
-  children,
-}: {
-  text?: string
-  className?: string
-  rows?: number
-  children?: ReactNode
-}) {
+export function LoadingState({ text = '正在加载…', className, rows = 3, children }: { text?: string; className?: string; rows?: number; children?: ReactNode }) {
   if (children) {
     return <div className={cn('flex flex-col gap-3 py-10', className)}>{children}</div>
   }
@@ -97,24 +72,7 @@ export function LoadingState({
   )
 }
 
-/**
- * 统一空状态，提供图标、标题、描述和可选的引导动作。
- *
- * 支持两种模式：
- * 1. variant 模式：传入 variant（list/search/review/create/link），
- *    自动选择图标 + 配色 + 默认文案，仅需提供 action。
- * 2. 自定义模式：传入 icon/title/description，完全自定义。
- *
- * 替代各页面重复手写的灰色图标 + 文字。
- */
-export function EmptyState({
-  icon,
-  title,
-  description,
-  action,
-  className,
-  variant,
-}: {
+export function EmptyState({ icon, title, description, action, className, variant }: {
   icon?: ReactNode
   title?: string
   description?: ReactNode
@@ -146,17 +104,7 @@ export function EmptyState({
   )
 }
 
-export function ErrorState({
-  title = '加载失败',
-  description = '数据暂时没有加载出来，请稍后重试。',
-  action,
-  className,
-}: {
-  title?: string
-  description?: ReactNode
-  action?: ReactNode
-  className?: string
-}) {
+export function ErrorState({ title = '加载失败', description = '数据暂时没有加载出来，请稍后重试。', action, className }: { title?: string; description?: ReactNode; action?: ReactNode; className?: string }) {
   return (
     <Empty className={cn('bg-destructive/5', className)}>
       <EmptyHeader>

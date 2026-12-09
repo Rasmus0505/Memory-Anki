@@ -1,11 +1,3 @@
-"""Repository encapsulating Palace + Peg persistence.
-
-Wraps the SQLAlchemy ``session.query(Palace)`` / ``session.query(Peg)``
-calls previously scattered across ``palace_service``. The service now goes
-through this object so ORM details stay in infrastructure while the service
-expresses intent (list / get / add / delete / sync-pegs).
-"""
-
 from __future__ import annotations
 
 from sqlalchemy import or_, update
@@ -150,12 +142,6 @@ class PalaceRepository:
         return [int(row.id) for row in rows]
 
     def set_palace_favorite(self, palace: Palace, is_favorite: bool) -> None:
-        """Flip the curation flag without touching ``updated_at``.
-
-        The catalog sorts by ``updated_at``; letting the column's ``onupdate``
-        fire would jump a favorited palace to the top of the bookshelf. The
-        explicit self-reference keeps the stored timestamp unchanged.
-        """
         self._session.execute(
             update(Palace)
             .where(Palace.id == palace.id)
@@ -204,11 +190,7 @@ class PalaceRepository:
     # ---- Peg reads / writes ----
 
     def list_pegs(self, palace_id: int, *, parent_id: int | None) -> list[Peg]:
-        return (
-            self._session.query(Peg)
-            .filter_by(palace_id=palace_id, parent_id=parent_id)
-            .all()
-        )
+        return self._session.query(Peg).filter_by(palace_id=palace_id, parent_id=parent_id).all()
 
     def get_peg(self, peg_id: int) -> Peg | None:
         return self._session.query(Peg).filter_by(id=peg_id).first()

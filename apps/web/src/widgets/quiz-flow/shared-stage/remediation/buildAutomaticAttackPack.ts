@@ -16,9 +16,7 @@ export async function buildAttackPackText(
   const bindingQueryIds = scope === 'wrong_only'
     ? []
     : [...new Set(
-        questions
-          .map((q) => resolveAttackBindingSourceId(q))
-          .filter((id): id is number => id != null && id > 0),
+        questions.map((q) => resolveAttackBindingSourceId(q)).filter((id): id is number => id != null && id > 0),
       )]
   const bindings = scope === 'wrong_only'
     ? []

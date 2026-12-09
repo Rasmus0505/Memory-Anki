@@ -20,19 +20,9 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 export type { ShortcutBinding }
 export { getShortcutLabel, getShortcutSignature, isShortcutPressed, normalizeShortcutBindingValue }
 
-/**
- * Flip-card keyboard map. One scene covers every flip surface (随心页 and formal
- * 复习/练习), so a learner configures Enter/Backspace once instead of per mode.
- * W/A/S/D are not in this map: the 随心 mind map owns them as fixed view-port
- * pan keys (`useMindMapViewPanKeys`), so no flip action may capture them.
- */
 export type ShortcutScene = 'flip'
 export type MemoryAnkiShortcutActionId =
-  | 'flip_current_card'
-  | 'retract_current_card'
-  | 'page_previous_card'
-  | 'page_next_card'
-  | 'hide_child_cards'
+  | 'flip_current_card' | 'retract_current_card' | 'page_previous_card' | 'page_next_card' | 'hide_child_cards'
 
 export interface MemoryAnkiShortcutActionDefinition {
   id: MemoryAnkiShortcutActionId
@@ -43,10 +33,6 @@ export interface MemoryAnkiShortcutActionDefinition {
 }
 
 export type MemoryAnkiShortcutMap = Record<MemoryAnkiShortcutActionId, ShortcutBinding | null>
-/**
- * Return `false` to skip preventDefault (handler chose not to run, e.g. a focused
- * button must receive Enter). Other returns swallow the key.
- */
 export type MemoryAnkiShortcutHandlers = Partial<
   Record<MemoryAnkiShortcutActionId, (event: KeyboardEvent) => boolean | void>
 >
@@ -54,10 +40,6 @@ export type MemoryAnkiShortcutHandlers = Partial<
 export const MEMORY_ANKI_SHORTCUTS_STORAGE_KEY = 'memory_anki_shortcuts'
 export const MEMORY_ANKI_SHORTCUTS_UPDATED_EVENT = 'memory-anki-shortcuts-change'
 
-/**
- * Backspace is 收卡, so bare Backspace/Delete must be allowed here. Input fields
- * still never reach the map (`isEditableKeyboardTarget`), and dialogs suspend it.
- */
 export const MEMORY_ANKI_SHORTCUT_ALLOW_OPTIONS: ShortcutAllowOptions = {
   allowBareLetters: true,
   allowBareDeleteKeys: true,
@@ -68,15 +50,7 @@ function binding(
   key: string,
   modifiers: Partial<Pick<ShortcutBinding, 'shift' | 'ctrl' | 'alt' | 'meta'>> = {},
 ): ShortcutBinding {
-  return {
-    code,
-    key,
-    shift: false,
-    ctrl: false,
-    alt: false,
-    meta: false,
-    ...modifiers,
-  }
+  return { code, key, shift: false, ctrl: false, alt: false, meta: false,...modifiers }
 }
 
 const BARE_KEY_H = binding('KeyH', 'h', { shift: true })
@@ -119,14 +93,6 @@ export const MEMORY_ANKI_SHORTCUT_ACTIONS: MemoryAnkiShortcutActionDefinition[] 
   },
 ]
 
-/**
- * Keys the 随心 canvas always owns. A flip action must never capture them: the
- * page-turn and view-pan contracts are fixed even when the map is rebound.
- *
- * Space pages forward as a fixed alias, but a flip action still must not take
- * it: inside an open card editor Space is a typed character, and the keyboard
- * guards (target checks + `data-mindmap-editor-active`) keep it that way.
- */
 export const RESERVED_FLIP_SHORTCUT_CODES = [
   'Space',
   'PageUp',
@@ -279,25 +245,19 @@ export function useMemoryAnkiShortcuts(
   const shortcutsRef = useRef(shortcuts)
   shortcutsRef.current = shortcuts
 
-  const sceneActions = useMemo(
-    () => MEMORY_ANKI_SHORTCUT_ACTIONS.filter((action) => action.scene === scene),
-    [scene],
-  )
+  const sceneActions = useMemo(() => MEMORY_ANKI_SHORTCUT_ACTIONS.filter((action) => action.scene === scene), [scene])
 
   useEffect(() => {
     if (!enabled) return undefined
     const onKeyDown = (event: KeyboardEvent) => {
       if (
-        event.defaultPrevented ||
-        isEditableKeyboardTarget(event.target) ||
+        event.defaultPrevented || isEditableKeyboardTarget(event.target) ||
         isKeyboardOverlayTarget(event.target, { allowDialog: allowOverlayTarget }) ||
         isKeyboardShortcutSuspended()
       ) return
       // Bare letter shortcuts must not fire while IME is composing.
       if (event.isComposing || event.key === 'Process') return
-      const matchedAction = sceneActions.find((action) =>
-        isShortcutPressed(event, shortcutsRef.current[action.id]),
-      )
+      const matchedAction = sceneActions.find((action) => isShortcutPressed(event, shortcutsRef.current[action.id]))
       if (!matchedAction) return
       const handler = handlersRef.current[matchedAction.id]
       if (!handler) return

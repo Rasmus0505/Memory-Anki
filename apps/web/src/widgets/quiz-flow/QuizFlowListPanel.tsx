@@ -5,10 +5,6 @@ import type { QuizFlowWorkspaceModel } from './useQuizFlowWorkspace'
 
 const RATING_NAME: Record<number, string> = { 1: '忘记', 2: '困难', 3: '记得', 4: '简单' }
 
-/**
- * 题单 + 顶部「做题配置」：手机铺满屏幕，电脑从右侧划出。
- * 配置改了立即生效：题单马上按新配置重排，已做的题跟着修正。
- */
 export function QuizFlowListPanel({ vm, variant }: { vm: QuizFlowWorkspaceModel; variant: 'phone' | 'drawer' }) {
   const { session, progress, snapshot, remediation } = vm
   if (!session || !progress) return null

@@ -8,26 +8,14 @@ import { ScopedQuestionQuizDialog } from '@/widgets/quiz-flow'
 
 export type FreestyleEditorSaveState = 'idle' | 'saving' | 'saved' | 'error'
 
-export function FreestyleUnitReviewStatusBanner({
-  saveState,
-  onRetry,
-  quietStatus,
-}: {
-  saveState: FreestyleEditorSaveState
-  onRetry: () => void
-  quietStatus: string
-}) {
+export function FreestyleUnitReviewStatusBanner({ saveState, onRetry, quietStatus }: { saveState: FreestyleEditorSaveState; onRetry: () => void; quietStatus: string }) {
   if (saveState === 'saving' || saveState === 'saved' || saveState === 'error') {
     const isSaving = saveState === 'saving'
     const isError = saveState === 'error'
     return (
       <div
         data-testid={
-          isSaving
-            ? 'freestyle-return-saving'
-            : isError
-              ? 'freestyle-save-error'
-              : 'freestyle-save-saved'
+          isSaving ? 'freestyle-return-saving' : isError ? 'freestyle-save-error' : 'freestyle-save-saved'
         }
         role={isError ? 'alert' : 'status'}
         className={`fixed inset-x-0 bottom-24 z-40 flex justify-center sm:bottom-6 ${

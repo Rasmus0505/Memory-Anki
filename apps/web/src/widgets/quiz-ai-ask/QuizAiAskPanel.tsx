@@ -73,10 +73,6 @@ function useIsPhone() {
   return phone
 }
 
-/**
- * Phone keyboards shrink the visual viewport but not the layout viewport: keep
- * the sheet's bottom edge on top of the keyboard and its height inside what is left.
- */
 function useViewport() {
   const read = () => {
     const vv = typeof window !== 'undefined' ? window.visualViewport : null
@@ -100,11 +96,6 @@ function useViewport() {
   return box
 }
 
-/**
- * System Back (phone PWA) folds the raised sheet into its small bar instead of
- * leaving 刷题流. Returns `collapse(mode)` for the sheet's own buttons: it pops
- * the entry pushed on raise, and the popstate listener applies the mode.
- */
 function useBackToFold(raised: boolean) {
   const pending = useRef<'peek' | 'closed'>('peek')
   const raisedRef = useRef(raised)
@@ -126,12 +117,6 @@ function useBackToFold(raised: boolean) {
   }, [])
 }
 
-/**
- * 「AI 问」。
- * 电脑端：右侧整高停靠，左边是常显的历史记录（可收成窄栏），右边是聊天；做题区域在左边让出宽度。
- * 手机端：屏幕底部抽屉，可拖高拖低，拖到底收成一条小bar，回答在后台继续。
- * Only 停止 stops a reply; folding or closing never does.
- */
 export function QuizAiAskPanel() {
   const phone = useIsPhone()
   const viewport = useViewport()

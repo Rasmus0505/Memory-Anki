@@ -1,16 +1,9 @@
 import { useEffect, useState } from 'react'
-import {
-  getPalacesGroupedApi,
-  PALACE_CATALOG_INVALIDATED_EVENT,
-} from '@/modules/content/domain/palace-entity/api'
+import { getPalacesGroupedApi, PALACE_CATALOG_INVALIDATED_EVENT } from '@/modules/content/domain/palace-entity/api'
 import type { PalaceGroupedListResponse } from '@/shared/api/contracts'
 import { shareInFlightRequest } from '@/shared/api/inFlightRequest'
 import { onAppEvent } from '@/shared/events/appEvents'
 
-/**
- * Palace id → question total of the chapter that holds it. A palace outside any chapter takes its subject's
- * total instead. This is the denominator the palace list already uses for each palace's bar.
- */
 export function buildPalaceParentQuestionTotals(
   data: PalaceGroupedListResponse | null | undefined,
 ): ReadonlyMap<number, number> {
@@ -28,11 +21,6 @@ export function buildPalaceParentQuestionTotals(
   return totals
 }
 
-/**
- * One grouped-catalog read shared by every mounted node map. A feed mounts several cards at once, and each
- * would otherwise fire its own copy of the same request against the SQLite pool. The resolved map is kept
- * until the catalog is invalidated.
- */
 let parentTotalsCache: Promise<ReadonlyMap<number, number>> | null = null
 
 function loadParentTotals() {
@@ -47,10 +35,6 @@ function loadParentTotals() {
   return parentTotalsCache
 }
 
-/**
- * Chapter question total for one palace, read from the grouped catalog. Null while the catalog is loading or
- * when the palace is not listed; callers then keep their palace-wide denominator.
- */
 export function usePalaceParentQuestionTotal(
   palaceId: number | null | undefined,
   enabled = true,

@@ -1,7 +1,3 @@
-/**
- * Public surface for module `english-lookup`.
- * Saladict-style lookup (Oxford, Bing, Collins) with Youdao pronunciation.
- */
 export { useEnglishLookup, type EnglishLookupController } from './useEnglishLookup'
 export { EnglishLookupPanel } from './EnglishLookupPanel'
 export { LookupAnchor } from './LookupAnchor'

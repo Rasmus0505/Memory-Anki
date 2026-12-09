@@ -3,10 +3,6 @@ interface Point {
   y: number
 }
 
-/**
- * Named feedback targets. Elements opt in with `data-fx-anchor`, so effect code never
- * depends on test ids or component internals.
- */
 export const FX_ANCHORS = {
   /** The whole round progress rail. */
   progressRail: 'progress-rail',

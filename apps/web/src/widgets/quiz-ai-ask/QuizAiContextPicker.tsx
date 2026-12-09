@@ -10,11 +10,6 @@ import type { ExtraPalaceRef, ExtraQuestionRef } from './quizAiAskStore'
 
 type PickerTab = 'palace' | 'question' | 'note'
 
-/**
- * 「+ 加参考」轻量选择器：
- * 电脑端弹在按钮上方，手机端居中弹层。不用打字直接推荐同章其他宫殿和本宫殿相关题，
- * 输入关键词即可全库搜索任意宫殿导图或题库题目，也可贴一段临时笔记。
- */
 export function QuizAiContextPicker({
   palaceId,
   questionId,
@@ -75,13 +70,7 @@ export function QuizAiContextPicker({
     const delay = query.trim() ? 220 : 0
     const timer = window.setTimeout(() => {
       setLoading(true)
-      void searchQuizAiContextPicker({
-        palaceId,
-        questionId,
-        q: query.trim(),
-        kind: tab,
-        limit: 14,
-      })
+      void searchQuizAiContextPicker({ palaceId, questionId, q: query.trim(), kind: tab, limit: 14 })
         .then((res) => {
           if (!alive) return
           setPalaces(res.palaces)
@@ -119,11 +108,7 @@ export function QuizAiContextPicker({
     >
       <div className="flex items-center justify-between border-b border-qf-border px-3 py-2">
         <div role="tablist" aria-label="参考类型" className="flex items-center gap-1">
-          {([
-            ['palace', '其他导图', MapIcon],
-            ['question', '其他题目', FileQuestion],
-            ['note', '贴笔记', StickyNote],
-          ] as const).map(([id, label, Icon]) => (
+          {([['palace', '其他导图', MapIcon], ['question', '其他题目', FileQuestion], ['note', '贴笔记', StickyNote]] as const).map(([id, label, Icon]) => (
             <button
               key={id}
               type="button"
@@ -184,9 +169,7 @@ export function QuizAiContextPicker({
             <p className="px-1.5 pb-1 text-[11px] text-qf-faint">
               {mode === 'search'
                 ? `搜索结果（点选加入本次对话）`
-                : tab === 'palace'
-                  ? '同章与同学科宫殿（可点选最多 5 座）'
-                  : '本宫殿相关题目（优先显示错题，最多 6 题）'}
+                : tab === 'palace' ? '同章与同学科宫殿（可点选最多 5 座）' : '本宫殿相关题目（优先显示错题，最多 6 题）'}
             </p>
             {tab === 'palace' ? (
               palaces.length ? (
@@ -217,9 +200,7 @@ export function QuizAiContextPicker({
                     )
                   })}
                 </ul>
-              ) : !loading ? (
-                <p className="py-6 text-center text-[12.5px] text-qf-faint">没找到匹配的宫殿导图</p>
-              ) : null
+              ) : !loading ? (<p className="py-6 text-center text-[12.5px] text-qf-faint">没找到匹配的宫殿导图</p>) : null
             ) : questions.length ? (
               <ul className="flex flex-col gap-1">
                 {questions.map((item) => {
@@ -249,9 +230,7 @@ export function QuizAiContextPicker({
                   )
                 })}
               </ul>
-            ) : !loading ? (
-              <p className="py-6 text-center text-[12.5px] text-qf-faint">没找到匹配的题目</p>
-            ) : null}
+            ) : !loading ? (<p className="py-6 text-center text-[12.5px] text-qf-faint">没找到匹配的题目</p>) : null}
           </div>
         </>
       )}

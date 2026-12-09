@@ -1,10 +1,6 @@
 import { useEffect, useState } from 'react'
 import { getPalaceEditorApi } from '@/modules/content/public'
-import type {
-  MindMapEditorState,
-  PalaceGroupedItem,
-  PalaceGroupedListResponse,
-} from '@/shared/api/contracts'
+import type { MindMapEditorState, PalaceGroupedItem, PalaceGroupedListResponse } from '@/shared/api/contracts'
 import { stripMindMapHtml } from '@/shared/lib/mindmapRichText'
 
 export function shouldBlockMemoryLookupClose(input: {
@@ -17,10 +13,6 @@ export function shouldBlockMemoryLookupClose(input: {
 
 export type MemoryLookupEditSaveStatus = 'idle' | 'saving' | 'saved' | 'error'
 
-/**
- * The lookup is the normal palace editor (no view/flip modes), so the caption
- * only reports what the first camera did and whether edits are saved.
- */
 export function describeMemoryLookupPreview(input: {
   centeredOnBinding: boolean
   centeredOnSearch?: boolean
@@ -41,11 +33,7 @@ export function describeMemoryLookupPreview(input: {
 }
 
 export function createEmptyGroupedData(): PalaceGroupedListResponse {
-  return {
-    groups: [],
-    ungrouped: [],
-    subjects: [],
-  }
+  return { groups: [], ungrouped: [], subjects: [] }
 }
 
 export function flattenPalaces(
@@ -181,9 +169,7 @@ function pickDeepestEditorNodeUid(
   if (matches.length === 0) return null
   const ancestor = typeof preferredAncestorUid === 'string' ? preferredAncestorUid.trim() : ''
   const scoped = ancestor
-    ? matches.filter(
-        (location) => location.uid === ancestor || location.ancestorUids.includes(ancestor),
-      )
+    ? matches.filter((location) => location.uid === ancestor || location.ancestorUids.includes(ancestor))
     : matches
   const pool = scoped.length > 0 ? scoped : matches
   const picked = [...pool].sort((left, right) => {
@@ -227,10 +213,7 @@ export function findMemoryLookupKeywordHits(
   const nodeUids = walkEditorNodeLocations(editorState.editor_doc)
     .filter((location) => stripMindMapHtml(location.storedText).toLocaleLowerCase().includes(needle))
     .map((location) => location.uid)
-  return {
-    nodeUids,
-    focusNodeUid: nodeUids.find((uid) => uid !== rootUid) ?? null,
-  }
+  return { nodeUids, focusNodeUid: nodeUids.find((uid) => uid !== rootUid) ?? null }
 }
 
 export interface MemoryLookupBindingLike {
@@ -283,11 +266,7 @@ export function resolveMemoryLookupPalaceId(
   binding: MemoryLookupBindingLike | null | undefined,
   fallbackPalaceId?: number | null,
 ): number | null {
-  return (
-    positiveId(binding?.target_palace_id)
-    ?? positiveId(binding?.palace_id)
-    ?? positiveId(fallbackPalaceId)
-  )
+  return (positiveId(binding?.target_palace_id) ?? positiveId(binding?.palace_id) ?? positiveId(fallbackPalaceId))
 }
 
 function narrowViewportNow() {

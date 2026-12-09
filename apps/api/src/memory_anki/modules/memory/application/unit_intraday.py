@@ -1,37 +1,9 @@
-"""Same-day (intra-day) spacing for palace review units.
-
-FSRS books in whole study days: a pass lands at least one day out and a failed
-grade stays due today. That makes the second encounter of the same day an
-accident of queue length — a short session re-serves a failed card immediately,
-a long one leaves it for hours, and a new card is never re-checked at all.
-
-This module adds a small product-level ladder on top of FSRS:
-
-- a first-ever pass (and only that) is re-checked once after a short delay;
-- ``忘记`` returns after 10 minutes, then an hour, then once more near the end of
-  the study day;
-- a unit gets at most ``MAX_RETRIES_PER_DAY`` retries, after which it is booked
-  for tomorrow instead of being re-served all evening;
-- a retry that finally passes books tomorrow directly: the overnight check is
-  the confirmation, so no second same-day re-check is stacked on top.
-
-``困难`` is a *pass* on the current policy: it books a shortened day-level
-interval (``unit_fsrs_adapter``) and never produces a same-day retry.
-
-Delays are wall-clock, not card counts, so the spacing holds whether the learner
-rates quickly or leaves the page open. The FSRS interval itself is untouched:
-``plan_intraday`` only decides *when the unit may be served again today*.
-"""
-
 from __future__ import annotations
 
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta
 from typing import Literal
 
-# A first-ever pass is a fragile memory: one short re-check, then the overnight
-# check the next day. Twenty minutes is long enough to need retrieval, short
-# enough to still be the same study block. See docs/复习排期设计.md.
 STEP_DELAY = timedelta(minutes=20)
 
 # Failed grades (``忘记`` only). The third delay is the "today's last" pass; it is
@@ -101,14 +73,6 @@ def plan_intraday(
     fsrs_due_date: date,
     day_deadline: datetime,
 ) -> IntradayPlan:
-    """Project one rating onto the intra-day ladder.
-
-    ``fsrs_due_date`` is what the day-level scheduler would book (at least one
-    day out for a pass, today for a failure). ``schedule_locked`` marks an
-    ahead-of-date filler pass: it records the review without touching the
-    schedule, so it also gets no intra-day step. ``was_passed`` is the unit's
-    state before this rating, so ``False`` plus a pass is the very first pass.
-    """
     current = state.for_day(today)
     passed = int(rating) >= 2
 
@@ -126,9 +90,6 @@ def plan_intraday(
 
     if passed:
         if current.step_pending:
-            # The 20-minute re-check passed: this is the first real booking.
-            # The day-level due date is the anchor's (or FSRS' for a mature
-            # card); never keep the unit in today's queue.
             return IntradayPlan(
                 due_date=max(fsrs_due_date, today + timedelta(days=1)),
                 due_at=None,
@@ -152,9 +113,6 @@ def plan_intraday(
                 exhausted=False,
             )
         if current.retries > 0:
-            # A 忘记 retry finally passed. The overnight check tomorrow is the
-            # confirmation; stacking a same-day re-check on it would make one
-            # failure cost two visits for no extra evidence.
             return IntradayPlan(
                 due_date=today + timedelta(days=1),
                 due_at=None,

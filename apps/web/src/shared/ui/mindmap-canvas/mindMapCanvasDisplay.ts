@@ -96,26 +96,13 @@ export function buildDisplayNodes({
   const dragSourceIds = new Set(
     sourceIds?.length
       ? sourceIds
-      : previewState?.sourceIds?.length
-        ? previewState.sourceIds
-        : sourceId
-          ? [sourceId]
-          : [],
+      : previewState?.sourceIds?.length ? previewState.sourceIds : sourceId ? [sourceId] : [],
   )
-  const selectedIds = new Set(
-    selectedNodeIds?.length
-      ? selectedNodeIds
-      : selectedNodeId
-        ? [selectedNodeId]
-        : [],
-  )
+  const selectedIds = new Set(selectedNodeIds?.length ? selectedNodeIds : selectedNodeId ? [selectedNodeId] : [])
 
   return nodes.map((node) => {
     const preview = previewState && previewState.targetId === node.id ? previewState : null
-    const extractPreview =
-      extractDropTargetId === node.id && extractDropMode
-        ? { mode: extractDropMode }
-        : null
+    const extractPreview = extractDropTargetId === node.id && extractDropMode ? { mode: extractDropMode } : null
     const activeDrop = preview ?? extractPreview
     const previewNode = previewNodesById.get(node.id)
     const isSource = isDraggingNode && dragSourceIds.has(node.id)
@@ -128,12 +115,9 @@ export function buildDisplayNodes({
     // Live drag positions must win: setPreviewState re-renders can race ahead of
     // useNodesState and would otherwise feed React Flow a stale origin (snap-back).
     const livePosition = liveDragPositions?.get(node.id)
-    const rawPosition =
-      livePosition ?? (isSource || !previewNode ? node.position : previewNode.position)
+    const rawPosition = livePosition ?? (isSource || !previewNode ? node.position : previewNode.position)
     // Idle cards sit on whole pixels. Fractional translate() blurs the text.
-    const position = livePosition
-      ? rawPosition
-      : { x: Math.round(rawPosition.x), y: Math.round(rawPosition.y) }
+    const position = livePosition ? rawPosition : { x: Math.round(rawPosition.x), y: Math.round(rawPosition.y) }
     const zIndex = isSource ? 100 : activeDrop ? 50 : 1
     const isSelected = !textSelectionModeActive && selectedIds.has(node.id)
     const isEditing = node.id === editingNodeId
@@ -141,9 +125,7 @@ export function buildDisplayNodes({
     const canDrag = !readonly && !isEditing
     // Selection toolbar only on primary (last selected) node.
     const selectionToolbarActions =
-      !textSelectionModeActive && node.id === selectedNodeId
-        ? buildSelectionToolbarActions?.(node.id) ?? []
-        : []
+      !textSelectionModeActive && node.id === selectedNodeId ? buildSelectionToolbarActions?.(node.id) ?? [] : []
     const nextData = {
       ...(node.data as Record<string, unknown>),
       selected: isSelected,
@@ -171,12 +153,9 @@ export function buildDisplayNodes({
       onExtractDropPreview,
       readonly,
       onTouchLongPress:
-        touchLongPressEnabled && !englishInteractionActive && !textSelectionModeActive
-          ? onTouchLongPress
-          : undefined,
+        touchLongPressEnabled && !englishInteractionActive && !textSelectionModeActive ? onTouchLongPress : undefined,
       selectionToolbarActions: selectionToolbarActions.length > 0 ? selectionToolbarActions : undefined,
-      selectionToolbarPreferPosition:
-        selectionToolbarActions.length > 0 ? selectionToolbarPreferPosition : undefined,
+      selectionToolbarPreferPosition: selectionToolbarActions.length > 0 ? selectionToolbarPreferPosition : undefined,
       englishInteractionActive,
       onEnglishWordClick: englishInteractionActive ? onEnglishWordClick : undefined,
       textSelectionModeActive,
@@ -186,9 +165,7 @@ export function buildDisplayNodes({
     const selectable = textSelectionModeActive ? false : node.selectable
 
     if (
-      previous &&
-      previous.type === node.type &&
-      previous.sourcePosition === node.sourcePosition &&
+      previous && previous.type === node.type && previous.sourcePosition === node.sourcePosition &&
       previous.targetPosition === node.targetPosition &&
       previous.draggable === canDrag &&
       previous.dragHandle === dragHandle &&
@@ -209,12 +186,7 @@ export function buildDisplayNodes({
       position,
       // React Flow places nodes with translate(), which rasterizes the glyphs.
       // left/top keep the same spot and can spring without a transform layer.
-      style: {
-        ...node.style,
-        transform: 'none',
-        left: position.x,
-        top: position.y,
-      },
+      style: {...node.style, transform: 'none', left: position.x, top: position.y },
       zIndex,
       draggable: canDrag,
       dragHandle,
@@ -246,25 +218,13 @@ function buildDisplayEdge(
       : edge.className
   const style = {
     ...(edge.style ?? {}),
-    stroke:
-      edge.id === selectedEdgeId
-        ? '#4f6d67'
-        : edge.style?.stroke ?? '#89a89e',
-    strokeWidth:
-      edge.id === selectedEdgeId
-        ? Math.max(baseStrokeWidth + 1, 3)
-        : baseStrokeWidth,
-    opacity:
-      edge.id === selectedEdgeId
-        ? 1
-        : edge.style?.opacity ?? 0.94,
+    stroke: edge.id === selectedEdgeId ? '#4f6d67' : edge.style?.stroke ?? '#89a89e',
+    strokeWidth: edge.id === selectedEdgeId ? Math.max(baseStrokeWidth + 1, 3) : baseStrokeWidth,
+    opacity: edge.id === selectedEdgeId ? 1 : edge.style?.opacity ?? 0.94,
   }
 
   if (
-    previous &&
-    previous.source === edge.source &&
-    previous.target === edge.target &&
-    previous.type === edge.type &&
+    previous && previous.source === edge.source && previous.target === edge.target && previous.type === edge.type &&
     previous.label === edge.label &&
     previous.className === className &&
     shallowEqualNodeData((previous.style ?? {}) as Record<string, unknown>, style as Record<string, unknown>)
@@ -272,11 +232,7 @@ function buildDisplayEdge(
     return previous
   }
 
-  return {
-    ...edge,
-    className,
-    style,
-  }
+  return {...edge, className, style }
 }
 
 function shallowEqualNodeData(

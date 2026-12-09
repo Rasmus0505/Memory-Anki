@@ -48,11 +48,7 @@ export interface WindowLayoutsDocument {
 }
 
 export function emptyWindowLayoutsDocument(): WindowLayoutsDocument {
-  return {
-    palaceMemoryLookup: null,
-    floatingDialogs: {},
-    englishLookup: null,
-  }
+  return { palaceMemoryLookup: null, floatingDialogs: {}, englishLookup: null }
 }
 
 export function viewportRatio(part: number, whole: number, minimum = -1.5, maximum = 1.5) {
@@ -185,9 +181,7 @@ function writeAggregateLocal(document: WindowLayoutsDocument) {
 
 function documentHasMemory(document: WindowLayoutsDocument) {
   return Boolean(
-    document.palaceMemoryLookup
-    || document.englishLookup
-    || Object.keys(document.floatingDialogs).length > 0,
+    document.palaceMemoryLookup || document.englishLookup || Object.keys(document.floatingDialogs).length > 0,
   )
 }
 

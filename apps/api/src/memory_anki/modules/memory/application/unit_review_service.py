@@ -63,6 +63,7 @@ ENCOUNTER_CLOSED = "closed"
 # cancelled on leave, so freestyle never keeps a session open across other cards.
 FREESTYLE_UNIT_REVIEW_SCENE = "freestyle_unit_review"
 
+
 def _normalize_unit_review_client_source(value: Any) -> str | None:
     """Normalize the client source recorded on review sessions."""
     normalized = str(value or "").strip().lower()
@@ -81,9 +82,7 @@ def _load_study_summary(study: StudySession) -> dict[str, Any]:
     return raw if isinstance(raw, dict) else {}
 
 
-def _first_billable_encounter_started_at(
-    session: Session, study_session_id: str
-) -> datetime | None:
+def _first_billable_encounter_started_at(session: Session, study_session_id: str) -> datetime | None:
     row = (
         session.query(ReviewUnitEncounter)
         .filter(
@@ -115,25 +114,6 @@ def _delete_open_unrated_encounters(session: Session, study_session_id: str) -> 
 
 
 def _session_has_billable_progress(session: Session, study_session_id: str) -> bool:
-    """Does this study session already own real, billable progress?
-
-    Read-only on purpose, and wrapped in ``no_autoflush`` for a reason that is
-    not stylistic. Callers stage writes before asking this question (for example
-    ``cancel_unit_review_encounter`` deletes the encounter first, then asks
-    whether the session earned anything). A bare query would autoflush those
-    staged writes, which opens the SQLite write transaction *there* — and it then
-    stays open across everything the caller does until it commits. SQLite allows
-    one writer, so every other write in the product waits out ``busy_timeout``
-    (10s) and fails with "database is locked".
-
-    Measured: `POST /review/units/{id}/sessions -> 503 in 51302ms` with
-    `sql_total_ms=21.4` — 21 ms of real SQL, 51 s of holding the write lock. The
-    session watchdog named this function as the opener.
-
-    ``no_autoflush`` is correct here because the question is about *committed*
-    progress, not about rows this same call just staged. Flushing early would
-    also change the answer it is asking for.
-    """
     with session.no_autoflush:
         rated_closed = (
             session.query(ReviewUnitEncounter.id)
@@ -181,13 +161,6 @@ def _release_competing_freestyle_unit_sessions(
     keep_unit_id: str | None,
     keep_study_id: str | None = None,
 ) -> int:
-    """Ensure at most one freestyle unit-review session stays active.
-
-    Rapid freestyle scrolling used to leave an active StudySession per card with
-    the original started_at; later passes then billed the entire wall span.
-    Unrated competing sessions are abandoned; rated-but-incomplete sessions keep
-    their closed encounter history and only lose the open unrated glance.
-    """
     rows = (
         session.query(StudySession)
         .filter(
@@ -289,7 +262,10 @@ def start_unit_review_session(
 
 
 def get_unit_review_session(
-    session: Session, study_session_id: str, *, encounter_id: str | None = None,
+    session: Session,
+    study_session_id: str,
+    *,
+    encounter_id: str | None = None,
 ) -> dict[str, Any]:
     study = session.get(StudySession, study_session_id)
     if study is None or study.scene not in ("formal_unit_review", "freestyle_unit_review"):
@@ -302,17 +278,13 @@ def get_unit_review_session(
         .all()
     )
     requested_encounter = session.get(ReviewUnitEncounter, encounter_id) if encounter_id else None
-    if encounter_id and (
-        requested_encounter is None or requested_encounter.study_session_id != study.id
-    ):
+    if encounter_id and (requested_encounter is None or requested_encounter.study_session_id != study.id):
         raise ValueError("review encounter is outside the session")
     palace = session.get(Palace, study.palace_id) if study.palace_id is not None else None
     if study.palace_id is None:
         raise ValueError("unit review session has no palace")
     _, definitions = resolve_unit_definitions(session, study.palace_id)
-    definition_by_key = {
-        _active_unit_key(item.anchor_uid, item.unit_kind): item for item in definitions
-    }
+    definition_by_key = {_active_unit_key(item.anchor_uid, item.unit_kind): item for item in definitions}
     units = []
     for item, state in rows:
         payload = unit_payload(
@@ -356,9 +328,6 @@ def get_unit_review_session(
         "palace": {
             "id": palace.id,
             "title": palace.title or "",
-            # Always return a parsed object. Raw SQLite TEXT would arrive as a JSON
-            # string on the client and break permanent-mark chip/toggle helpers that
-            # expect editor_doc.root (L1/L2 invisible, click no-ops).
             "editor_doc": deserialize_editor_payload(palace.editor_doc, {}),
         }
         if palace is not None
@@ -382,9 +351,6 @@ def _fsrs_state_from_unit(state: ReviewUnitState) -> FsrsUnitState:
         last_review=state.fsrs_last_review,
     )
     if stored.is_empty():
-        # Inheritance and pre-switch rows carry only the legacy projection.
-        # Seeding from it keeps a mature unit from looking brand new on its
-        # first FSRS rating (which would book a one-day interval).
         return FsrsUnitState.from_legacy(
             stage_index=state.stage_index,
             has_passed=state.has_passed,
@@ -441,14 +407,6 @@ def _replay_fsrs_state(
     *,
     exclude_operation_ids: set[str] | None = None,
 ) -> FsrsUnitState:
-    """Rebuild FSRS state from effective history for legacy snapshots.
-
-    Ratings recorded before the switch have no FSRS fields in their before/after
-    snapshots. Undo and amendment still have the operation ledger, so replaying
-    the remaining effective rows is the honest fallback. A unit whose entire
-    ledger predates the switch has nothing to replay, so it starts from the
-    legacy position the snapshot restored instead of being treated as brand new.
-    """
     excluded = exclude_operation_ids or set()
     operations = (
         session.query(ReviewUnitRatingOperation)
@@ -521,16 +479,12 @@ def _state_snapshot(state: ReviewUnitState, item: ReviewSessionUnit) -> dict[str
             "has_passed": state.has_passed,
             "due_date": state.due_date.isoformat(),
             "last_passed_at": to_api_datetime(state.last_passed_at),
-            "hard_penalized_on": state.hard_penalized_on.isoformat()
-            if state.hard_penalized_on
-            else None,
+            "hard_penalized_on": state.hard_penalized_on.isoformat() if state.hard_penalized_on else None,
             "fsrs": state_payload(_fsrs_state_from_unit(state)),
             "intraday": _intraday_payload(_intraday_from_unit(state)),
             "early_step": state.early_step,
             "lapse_original_days": state.lapse_original_interval_days,
-            "lapse_started_on": (
-                state.lapse_started_on.isoformat() if state.lapse_started_on else None
-            ),
+            "lapse_started_on": (state.lapse_started_on.isoformat() if state.lapse_started_on else None),
         },
         "item": {
             "status": item.status,
@@ -554,9 +508,7 @@ def _restore_snapshot(
     state.has_passed = bool(state_data["has_passed"])
     state.due_date = date.fromisoformat(str(state_data["due_date"]))
     state.last_passed_at = (
-        datetime.fromisoformat(str(state_data["last_passed_at"]).replace("Z", "+00:00")).replace(
-            tzinfo=None
-        )
+        datetime.fromisoformat(str(state_data["last_passed_at"]).replace("Z", "+00:00")).replace(tzinfo=None)
         if state_data.get("last_passed_at")
         else None
     )
@@ -567,18 +519,11 @@ def _restore_snapshot(
     # position from the booked gap instead of restarting a young unit at zero.
     state.early_step = int(raw_step) if raw_step not in (None, "") else None
     raw_lapse_days = state_data.get("lapse_original_days")
-    state.lapse_original_interval_days = (
-        int(raw_lapse_days) if raw_lapse_days not in (None, "") else None
-    )
+    state.lapse_original_interval_days = int(raw_lapse_days) if raw_lapse_days not in (None, "") else None
     raw_lapse_on = str(state_data.get("lapse_started_on") or "").strip()[:10]
-    state.lapse_started_on = (
-        date.fromisoformat(raw_lapse_on) if raw_lapse_on else None
-    )
+    state.lapse_started_on = date.fromisoformat(raw_lapse_on) if raw_lapse_on else None
     snapshot_fsrs = _fsrs_state_from_snapshot(state_data)
     if snapshot_fsrs is None:
-        # A pre-switch snapshot has no FSRS fields. Clear the live columns so the
-        # caller's fallback (replay or legacy seed) owns the rebuilt card instead
-        # of leaving the state of the operation being undone behind.
         _apply_fsrs_state(state, None, clear=True)
     else:
         _apply_fsrs_state(state, snapshot_fsrs)
@@ -594,9 +539,7 @@ def _restore_snapshot(
     item.again_count = int(item_data["again_count"])
     item.final_rating = item_data.get("final_rating")
     item.completed_at = (
-        datetime.fromisoformat(str(item_data["completed_at"]).replace("Z", "+00:00")).replace(
-            tzinfo=None
-        )
+        datetime.fromisoformat(str(item_data["completed_at"]).replace("Z", "+00:00")).replace(tzinfo=None)
         if item_data.get("completed_at")
         else None
     )
@@ -609,12 +552,6 @@ def _schedule_lock_from_due(
     intraday_due_at: datetime | None = None,
     now: datetime | None = None,
 ) -> tuple[bool, date]:
-    """A unit reviewed ahead of its booked day is locked.
-
-    A same-day wait is enforced by the queue and the palace batch, not by this
-    flag: if the learner deliberately opens the card and rates it early, that is
-    a real attempt and should count.
-    """
     return due_date > today, due_date
 
 
@@ -635,11 +572,6 @@ def _effective_exam_date(settings: dict[str, Any]) -> Any:
 
 
 def _sprint_horizon(session: Session, today: date | None = None) -> SprintHorizon | None:
-    """Exam-horizon interval cap for this request, resolved once per session.
-
-    Cached on ``session.info`` so the four rating buttons a preview renders and
-    the rating the learner actually commits cannot disagree about the horizon.
-    """
     if _SPRINT_HORIZON_KEY in session.info:
         return session.info[_SPRINT_HORIZON_KEY]
     row = session.query(Config).filter(Config.key == EXAM_SETTINGS_KEY).one_or_none()
@@ -666,14 +598,6 @@ def clamp_due_dates_for_sprint(
     *,
     today: date | None = None,
 ) -> dict[str, int]:
-    """Pull due dates booked past the exam back inside the sprint horizon.
-
-    Enabling sprint mode only constrains future ratings. Units already booked
-    after the exam would otherwise never be reviewed again, so they are pulled
-    into the last week before it — late enough to stay honest about how long the
-    unit was really held, early enough to be seen once more. Spread is keyed on
-    the unit id so the whole backlog does not arrive on a single day.
-    """
     current = today or local_day()
     horizon = _sprint_horizon(session, current)
     if horizon is None:
@@ -752,11 +676,7 @@ def _rating_effects(
             intraday=baseline_intraday,
             now=preview_at,
             booked_due_date=baseline_due,
-            early_step=(
-                int(state_data["early_step"])
-                if state_data.get("early_step") not in (None, "")
-                else None
-            ),
+            early_step=(int(state_data["early_step"]) if state_data.get("early_step") not in (None, "") else None),
             lapse_original_days=(
                 int(state_data["lapse_original_days"])
                 if state_data.get("lapse_original_days") not in (None, "")
@@ -768,9 +688,6 @@ def _rating_effects(
                 else None
             ),
         )
-        # FSRS returns the real booked gap. The old nominal-stage interval and
-        # stage action remain in the payload for compatibility, but the UI must
-        # read these real numbers, not the retired ladder table.
         actual_interval = max(0, (result.due_date - today).days)
         target_interval = actual_interval
         if not result.passed:
@@ -811,19 +728,13 @@ def _encounter_payload(
 ) -> dict[str, Any]:
     snapshot = json.loads(encounter.baseline_state_json)
     if live_state is not None and encounter.selected_rating is None:
-        # An unrated glance is previewed against the unit as it is *now*. The
-        # frozen baseline predates any failure this unit already served today,
-        # and the commit path rates from the live same-day ladder; previewing
-        # the stale baseline would promise a different date than the tap books.
         state_data = snapshot.get("state")
         if isinstance(state_data, dict):
             state_data["intraday"] = _intraday_payload(_intraday_from_unit(live_state))
             state_data["early_step"] = live_state.early_step
             state_data["lapse_original_days"] = live_state.lapse_original_interval_days
             state_data["lapse_started_on"] = (
-                live_state.lapse_started_on.isoformat()
-                if live_state.lapse_started_on
-                else None
+                live_state.lapse_started_on.isoformat() if live_state.lapse_started_on else None
             )
     return {
         "id": encounter.id,
@@ -855,9 +766,7 @@ def _session_item(
     unit_id: str,
 ) -> ReviewSessionUnit:
     item = (
-        session.query(ReviewSessionUnit)
-        .filter_by(study_session_id=study_session_id, unit_id=unit_id)
-        .one_or_none()
+        session.query(ReviewSessionUnit).filter_by(study_session_id=study_session_id, unit_id=unit_id).one_or_none()
     )
     if item is None:
         raise ValueError("review unit is outside the session")
@@ -934,10 +843,6 @@ def open_unit_review_encounter(
     try:
         session.commit()
     except IntegrityError:
-        # Two starts for the same unit raced past the `existing` check above (the
-        # card glance and a rating's own prepare do this). The partial unique index
-        # keeps exactly one open encounter; the loser hands back the winner's glance
-        # instead of failing the card with a 500.
         session.rollback()
         winner = (
             session.query(ReviewUnitEncounter)
@@ -955,20 +860,9 @@ def _finish_stale_passed_freestyle_session(
     study: StudySession,
     unit_id: str,
 ) -> StudySession | None:
-    """Complete a passed glance that never closed its study session.
-
-    Swipe-back mints a new encounter_id. If the previous pass left
-    `ReviewSessionUnit.status == passed` with no open encounter, reusing that
-    session would 400 `passed review unit cannot start another encounter`.
-    Finish it so start can open an amend glance in the same round.
-    """
     if study.status != SESSION_ACTIVE:
         return study
-    item = (
-        session.query(ReviewSessionUnit)
-        .filter_by(study_session_id=study.id, unit_id=unit_id)
-        .one_or_none()
-    )
+    item = session.query(ReviewSessionUnit).filter_by(study_session_id=study.id, unit_id=unit_id).one_or_none()
     if item is None or item.status != ITEM_PASSED:
         return study
     open_row = (
@@ -994,11 +888,6 @@ def _release_failing_glance_for_new_encounter(
     unit_id: str,
     requested_encounter_id: str,
 ) -> None:
-    """Close a still-open 忘记/困难 glance when a new encounter id arrives.
-
-    The parent score already downgraded the unit and scheduled the 重练.
-    Returning that open glance would make the retry card start on 困难.
-    """
     requested = str(requested_encounter_id or "").strip()
     if not requested:
         return
@@ -1024,12 +913,6 @@ def _active_successor_state(
     session: Session,
     retired: ReviewUnitState,
 ) -> ReviewUnitState | None:
-    """The live unit that now owns this retired row's content.
-
-    Same identity is not enough. Unmarking B1 retires B1 and folds its nodes
-    into the root residual, so a stale card opening B1 must follow node
-    ownership, not only the anchor.
-    """
     from .unit_successors import resolve_unit_successors
 
     successor_id = resolve_unit_successors(session, [retired.id]).get(str(retired.id))
@@ -1053,23 +936,10 @@ def start_freestyle_unit_review_session(
 ) -> dict[str, Any]:
     state = session.get(ReviewUnitState, unit_id)
     if state is not None and not state.active:
-        # A structural edit retires the old row and may create its successor under
-        # a new id (unit_reconcile). The feed card still holds the old id, so follow
-        # the same palace + anchor to the live row instead of failing the start.
         state = _active_successor_state(session, state)
     if state is None or not state.active:
         raise ValueError("review unit not found")
 
-    # Queue projection may reconcile a stale editor document inside its request
-    # and return the new revision before that request is committed. Re-project
-    # here so the queue card and the session start observe the same unit state.
-    #
-    # Reconcile flushes but does not commit. Leaving that write transaction open
-    # across the rest of this handler (another palace walk, competing-session
-    # release) holds SQLite's single writer for the whole start. Every other
-    # write — including 做题's overlay ensure — then waits out busy_timeout and
-    # comes back 503 "数据正在写入中". Commit the projection before continuing
-    # so a glance start is a short write, not a lock on the rest of the product.
     projection = get_palace_unit_projection(session, state.palace_id, allow_reconcile=True)
     if session.new or session.dirty or session.deleted:
         session.commit()
@@ -1087,24 +957,19 @@ def start_freestyle_unit_review_session(
     if requested is not None and requested.unit_id == state.id and not identity:
         identity = json.loads(requested.baseline_state_json).get("attempt_identity", {})
     previous_rated = _same_day_attempt_source(
-        session, unit_id=state.id, round_id=requested_round_id,
-        identity=identity, encounter_id=encounter_id,
+        session,
+        unit_id=state.id,
+        round_id=requested_round_id,
+        identity=identity,
+        encounter_id=encounter_id,
     )
     latest_rated = _latest_rated_round_encounter(
-        session, unit_id=state.id, round_id=requested_round_id,
+        session,
+        unit_id=state.id,
+        round_id=requested_round_id,
     )
-    # An attempt the learner already re-practiced still opens: the feed keeps
-    # answered cards so swipe-back can read them, and the map needs this session
-    # to render. Such a glance is a read-only echo — ``get_unit_review_session``
-    # marks it ``rating_editable: false`` and every write path
-    # (``_rate_open_encounter`` / undo) still refuses it. A 400 here instead left
-    # the card blank, its tap stuck on 未保存 and the round unable to finish.
     not_due_ok = bool(allow_not_due or previous_rated is not None)
 
-    # Drop competing freestyle sessions from other units / clients before opening
-    # this card. Prevents multi-palace wall-clock rows that all share one start.
-    # Commit here too: the next lookup would autoflush these staged abandons and
-    # keep the write transaction open until the encounter commit at the end.
     _release_competing_freestyle_unit_sessions(session, keep_unit_id=state.id)
     if session.new or session.dirty or session.deleted:
         session.commit()
@@ -1181,11 +1046,7 @@ def start_freestyle_unit_review_session(
             raise ValueError("failed to create unit review session")
 
     requested_encounter_id = str(encounter_id or "").strip()
-    requested = (
-        session.get(ReviewUnitEncounter, requested_encounter_id)
-        if requested_encounter_id
-        else None
-    )
+    requested = session.get(ReviewUnitEncounter, requested_encounter_id) if requested_encounter_id else None
     if requested is not None:
         usable = (
             requested.study_session_id == study.id
@@ -1211,9 +1072,6 @@ def start_freestyle_unit_review_session(
         baseline = json.loads(previous_rated.baseline_state_json)
         baseline["amend_source_id"] = previous_rated.id
     elif latest_rated is not None and _effective_rating_day(session, latest_rated) == local_day():
-        # A freestyle session is a viewing/time owner, not the retry history.
-        # Moving past another card may have abandoned it; carry failed attempts
-        # into the new session without rolling the schedule back.
         previous_item = _session_item(session, latest_rated.study_session_id, state.id)
         for key in ("retry_count", "hard_count", "again_count"):
             baseline["item"][key] = getattr(previous_item, key)
@@ -1237,23 +1095,12 @@ def cancel_unrated_unit_review_encounter(
     unit_id: str,
     encounter_id: str,
 ) -> dict[str, Any]:
-    """Cancel a freestyle glance that never received a rating.
-
-    Leaving a card without scoring used to leave the open encounter + active
-    StudySession in place; the eventual pass then billed wall clock from first
-    open. Cancelling drops the unrated encounter and abandons empty sessions.
-    """
     requested_encounter_id = str(encounter_id or "").strip()
     if not requested_encounter_id:
         raise ValueError("encounter_id is required")
     study = session.get(StudySession, study_session_id)
     encounter = session.get(ReviewUnitEncounter, requested_encounter_id)
-    if (
-        study is None
-        or encounter is None
-        or encounter.study_session_id != study.id
-        or encounter.unit_id != unit_id
-    ):
+    if study is None or encounter is None or encounter.study_session_id != study.id or encounter.unit_id != unit_id:
         raise ValueError("review encounter not found")
     if encounter.status == ENCOUNTER_CLOSED:
         return {
@@ -1301,10 +1148,6 @@ def _apply_rating_from_snapshot(
 ) -> Any:
     _restore_snapshot(state, item, snapshot)
     if intraday_baseline is not None:
-        # A fresh attempt (a retry or a new step) rates from the unit's current
-        # same-day ladder. The attempt's baseline snapshot may predate the
-        # failure that scheduled this retry; rewinding the ladder would turn the
-        # retry into a first pass.
         _apply_intraday(state, intraday_baseline)
     today = local_day()
     now = utc_now_naive()
@@ -1316,9 +1159,6 @@ def _apply_rating_from_snapshot(
     )
     fsrs_state = _fsrs_state_from_snapshot(snapshot["state"])
     if fsrs_state is None:
-        # A snapshot recorded before the switch has no FSRS fields. Replaying
-        # the remaining effective ledger is exact; starting from an empty card
-        # would silently discard the unit's real history.
         fsrs_state = _replay_fsrs_state(
             session,
             state,
@@ -1380,34 +1220,20 @@ _RETRY_CARD_ID = re.compile(r"^retry:[^:]+:(.+):\d+$")
 
 
 def _identity_card_key(value: Any) -> str:
-    """An attempt's card identity ignores the content revision.
-
-    ``review_unit:<unit>:rN`` names the same review work at every revision. An
-    inline edit legitimately bumps N while the glance is open (the server adopts
-    the live revision), so comparing the raw id rejected the learner's next tap
-    with "rating attempt identity mismatch" — the first tap after 返回学习 failed
-    and only a second one (after a reload) landed.
-    """
     text = str(value or "").strip()
     match = _REVIEW_CARD_REVISION.match(text)
     return match.group(1) if match else text
 
 
 def _identity_unit(value: Any) -> str:
-    """The review unit an attempt card id belongs to, or "" when it names none.
-
-    Both presentations of one unit's work — the base card ``review_unit:<unit>:rN``
-    and its retry occurrence ``retry:<round>:<unit>:<attempt>`` — answer the same
-    unit, which is what makes them interchangeable for an open glance.
-    """
     text = _identity_card_key(value)
     if not text:
         return ""
     match = _RETRY_CARD_ID.match(text)
     if match:
         source = _identity_card_key(match.group(1))
-        return source[len("review_unit:"):] if source.startswith("review_unit:") else source
-    return text[len("review_unit:"):] if text.startswith("review_unit:") else ""
+        return source[len("review_unit:") :] if source.startswith("review_unit:") else source
+    return text[len("review_unit:") :] if text.startswith("review_unit:") else ""
 
 
 def _same_unit_identity(unit_id: str, stored: Any, current: Any) -> bool:
@@ -1426,8 +1252,7 @@ def attempt_identity_matches(stored: Any, current: Any) -> bool:
         return left == right
     return (
         _identity_card_key(left.get("card_id")) == _identity_card_key(right.get("card_id"))
-        and str(left.get("occurrence_id") or "").strip()
-        == str(right.get("occurrence_id") or "").strip()
+        and str(left.get("occurrence_id") or "").strip() == str(right.get("occurrence_id") or "").strip()
         and int(left.get("retry_attempt") or 0) == int(right.get("retry_attempt") or 0)
     )
 
@@ -1443,7 +1268,10 @@ def _attempt_identity(card_id: str, occurrence_id: str, retry_attempt: int) -> d
 
 
 def _latest_rated_round_encounter(
-    session: Session, *, unit_id: str, round_id: str,
+    session: Session,
+    *,
+    unit_id: str,
+    round_id: str,
 ) -> ReviewUnitEncounter | None:
     return (
         session.query(ReviewUnitEncounter)
@@ -1455,8 +1283,12 @@ def _latest_rated_round_encounter(
 
 
 def _same_day_attempt_source(
-    session: Session, *, unit_id: str, round_id: str,
-    identity: dict[str, Any], encounter_id: str,
+    session: Session,
+    *,
+    unit_id: str,
+    round_id: str,
+    identity: dict[str, Any],
+    encounter_id: str,
 ) -> ReviewUnitEncounter | None:
     candidates = (
         session.query(ReviewUnitEncounter)
@@ -1528,13 +1360,6 @@ class LaterAttemptExistsError(ValueError):
 
 
 def _rating_editable(session: Session, encounter: ReviewUnitEncounter) -> bool:
-    """Can this glance's grade still be written?
-
-    A glance opened to amend an earlier attempt carries that attempt as its
-    ``amend_source_id``. The later practice may not be newer than *this* glance
-    (an amend glance is minted seconds ago), so the source attempt has to be
-    asked too or a locked card would look editable.
-    """
     if _has_later_attempt(session, encounter):
         return False
     baseline = json.loads(encounter.baseline_state_json)
@@ -1566,11 +1391,6 @@ def _rate_open_encounter(
     skip_later_attempt_check: bool = False,
     horizon_override: SprintHorizon | None = None,
 ) -> dict[str, Any]:
-    """Apply a rating without committing.
-
-    Corrections reuse this attempt's frozen baseline. A distinct retry has a
-    new baseline containing the previous demotion and failed-attempt counters.
-    """
     baseline = json.loads(encounter.baseline_state_json)
     source = baseline_from or encounter
     if source is encounter and not encounter.effective_operation_id and baseline.get("amend_source_id"):
@@ -1581,17 +1401,18 @@ def _rate_open_encounter(
     if not skip_later_attempt_check:
         _assert_no_later_attempt(session, source)
     own_previous_id = encounter.effective_operation_id
-    own_previous = (
-        session.get(ReviewUnitRatingOperation, own_previous_id) if own_previous_id else None
-    )
-    if own_previous is not None and own_previous.undone_at is None and own_previous.replaced_at is None and own_previous.rating == rating and not batch_id:
+    own_previous = session.get(ReviewUnitRatingOperation, own_previous_id) if own_previous_id else None
+    if (
+        own_previous is not None
+        and own_previous.undone_at is None
+        and own_previous.replaced_at is None
+        and own_previous.rating == rating
+        and not batch_id
+    ):
         return json.loads(own_previous.after_state_json)
     previous_id = source.effective_operation_id or encounter.effective_operation_id
     previous = session.get(ReviewUnitRatingOperation, previous_id) if previous_id else None
     before = json.loads(source.baseline_state_json)
-    # Only a correction inside the same encounter rewinds the same-day ladder.
-    # A retry (or a correction of an earlier encounter's rating) must start from
-    # where the unit actually is now, or the wait it just served is forgotten.
     correcting_same_encounter = own_previous is not None and source is encounter
     live_intraday = None if correcting_same_encounter else _intraday_from_unit(state)
     resolved_horizon = horizon_override if horizon_override is not None else _sprint_horizon(session)
@@ -1678,15 +1499,6 @@ def _ensure_open_freestyle_rating_target(
     retry_attempt: int = 0,
     adopt_live_revision: bool = False,
 ) -> tuple[StudySession, ReviewUnitState, ReviewSessionUnit, ReviewUnitEncounter]:
-    """Return a live open glance, reopening the same round if the old session died.
-
-    Reopening retains the attempt identity; a retry never inherits the original
-    card's baseline merely because both belong to the same round.
-
-    Freestyle adopts the live revision: a content or topology edit bumps it, and
-    the reopen branch below opens a fresh encounter at the live revision. Only
-    formal review keeps the strict stale-revision rejection.
-    """
     state = session.get(ReviewUnitState, unit_id)
     if state is None or not state.active:
         raise ValueError("review unit not found")
@@ -1722,13 +1534,6 @@ def _ensure_open_freestyle_rating_target(
         snapshot = json.loads(encounter.baseline_state_json)
         stored_identity = snapshot.get("attempt_identity")
         if identity and stored_identity and not attempt_identity_matches(stored_identity, identity):
-            # The round can replace a unit's card under the learner: a pending
-            # retry occurrence the plan cancelled and re-presented as the unit's
-            # base card, or the other way round. The glance was opened for the
-            # card that was on screen then; nothing has been rated on it yet, so
-            # it is the same open work under a new card id. Rejecting it made the
-            # card permanently unsaveable — every retry resent the same two
-            # identities and answered 400 "rating attempt identity mismatch".
             if not _same_unit_identity(state.id, stored_identity, identity):
                 raise ValueError("rating attempt identity mismatch")
         if identity and identity != stored_identity:
@@ -1738,9 +1543,7 @@ def _ensure_open_freestyle_rating_target(
             encounter.baseline_state_json = json.dumps(snapshot, ensure_ascii=False)
         return study, state, _session_item(session, study.id, state.id), encounter
 
-    can_reopen = bool(requested_round_id) and (
-        study is None or study.scene == FREESTYLE_UNIT_REVIEW_SCENE
-    )
+    can_reopen = bool(requested_round_id) and (study is None or study.scene == FREESTYLE_UNIT_REVIEW_SCENE)
     if not can_reopen:
         if study is None or study.status != SESSION_ACTIVE:
             raise ValueError("active unit review session required")
@@ -1850,15 +1653,6 @@ def rerate_unit_rating(
     expected_revision: int,
     commit: bool = True,
 ) -> dict[str, Any]:
-    """Change the one rating of a 复习单元, whenever it was given.
-
-    Semantics (single source, shared by 正式复习 and 随心模式): a review unit has
-    exactly one rating. The unit is a cut of the mind map by its permanent marks,
-    and each rating in 随心模式 is a rating of one such unit. Re-rating replaces
-    that rating and recomputes the unit's schedule from the frozen pre-rating
-    baseline, as if the new rating had been given first. It does not stack a
-    second promotion on top of the old one.
-    """
     op_id = str(operation_id or "").strip()
     if not op_id:
         raise ValueError("operation_id is required")
@@ -1900,12 +1694,6 @@ def rerate_unit_ratings(
     rating: int | str,
     items: list[dict[str, Any]],
 ) -> dict[str, Any]:
-    """Set one rating on several units of one palace, all or nothing.
-
-    Used by the L1 cascade: a permanent mark's descendant marks are separate
-    units, and each keeps the single-rating rule of `rerate_unit_rating`. A
-    failing item rolls back every item, so the cascade never half-applies.
-    """
     if not items:
         raise ValueError("no review units to change")
     results: list[dict[str, Any]] = []
@@ -1934,11 +1722,7 @@ def rerate_unit_ratings(
 
 def list_latest_unit_ratings(session: Session, palace_id: int) -> dict[str, dict[str, Any]]:
     """Current live rating per active unit of one palace, for the rating view."""
-    states = (
-        session.query(ReviewUnitState)
-        .filter_by(palace_id=palace_id, active=True)
-        .all()
-    )
+    states = session.query(ReviewUnitState).filter_by(palace_id=palace_id, active=True).all()
     result: dict[str, dict[str, Any]] = {}
     for state in states:
         encounter = _latest_effective_encounter(session, state.id)
@@ -1969,21 +1753,12 @@ def close_unit_review_encounter(
         raise ValueError("operation_id is required")
     study = session.get(StudySession, study_session_id)
     encounter = session.get(ReviewUnitEncounter, encounter_id)
-    if (
-        study is None
-        or encounter is None
-        or encounter.study_session_id != study.id
-        or encounter.unit_id != unit_id
-    ):
+    if study is None or encounter is None or encounter.study_session_id != study.id or encounter.unit_id != unit_id:
         raise ValueError("review encounter not found")
     if round_id and encounter.round_id != str(round_id).strip():
         raise ValueError("round_id does not match the active encounter")
     if encounter.status == ENCOUNTER_CLOSED:
-        completion = (
-            json.loads(study.summary_json or "{}")
-            if study.status == SESSION_COMPLETED
-            else None
-        )
+        completion = json.loads(study.summary_json or "{}") if study.status == SESSION_COMPLETED else None
         return {
             "operation_id": encounter.close_operation_id or close_operation_id,
             "encounter": _encounter_payload(encounter, horizon=_sprint_horizon(session)),
@@ -2015,17 +1790,8 @@ def close_unit_review_encounter(
 def _complete_unit_review_session(session: Session, study: StudySession) -> dict[str, Any]:
     if study.status != SESSION_ACTIVE:
         raise ValueError("active unit review session not found")
-    # Callers have already staged the encounter close. A bare query would
-    # autoflush that write and hold SQLite's only writer across the rest of
-    # this function. Measured: close waited on the lock, then held it ~15s,
-    # and the next card's session start timed out in the learner's hands.
-    # These reads are about committed unit rows, not the close being staged.
     with session.no_autoflush:
-        items = (
-            session.query(ReviewSessionUnit)
-            .filter(ReviewSessionUnit.study_session_id == study.id)
-            .all()
-        )
+        items = session.query(ReviewSessionUnit).filter(ReviewSessionUnit.study_session_id == study.id).all()
         if not items or any(item.status != ITEM_PASSED for item in items):
             raise ValueError("all review units must pass before completion")
         now = utc_now_naive()
@@ -2056,14 +1822,9 @@ def _complete_unit_review_session(session: Session, study: StudySession) -> dict
             and staged.id not in counted_ids
             and staged.selected_rating is not None
         ):
-            if first_billable_at is None or (
-                staged.created_at is not None and staged.created_at < first_billable_at
-            ):
+            if first_billable_at is None or (staged.created_at is not None and staged.created_at < first_billable_at):
                 first_billable_at = staged.created_at
     if first_billable_at is not None:
-        # Align list "开始时间" with first real attempt, not a prior unrated glance
-        # that may have been cancelled — or an earlier scroll-past on another unit
-        # that shared a clock second in the inflated historical rows.
         study.started_at = first_billable_at
     study.status = SESSION_COMPLETED
     study.ended_at = now

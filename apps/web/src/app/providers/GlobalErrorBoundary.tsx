@@ -24,12 +24,8 @@ function GlobalErrorFallback({ error }: ErrorBoundaryFallbackProps) {
         }
         action={
           <div className="flex flex-wrap justify-center gap-2">
-            <Button type="button" onClick={() => window.location.reload()}>
-              刷新页面
-            </Button>
-            <Button type="button" variant="outline" onClick={() => window.history.back()}>
-              返回上一页
-            </Button>
+            <Button type="button" onClick={() => window.location.reload()}>刷新页面</Button>
+            <Button type="button" variant="outline" onClick={() => window.history.back()}>返回上一页</Button>
           </div>
         }
       />
@@ -57,9 +53,7 @@ class GlobalErrorBoundaryImpl extends Component<
       stage: 'error_boundary',
       error,
       responseSummary: info.componentStack ?? '',
-      meta: {
-        componentStack: info.componentStack ?? '',
-      },
+      meta: { componentStack: info.componentStack ?? '' },
     })
   }
 
@@ -79,9 +73,5 @@ class GlobalErrorBoundaryImpl extends Component<
 
 export function GlobalErrorBoundary({ children }: PropsWithChildren) {
   const location = useLocation()
-  return (
-    <GlobalErrorBoundaryImpl resetKey={location.pathname}>
-      {children}
-    </GlobalErrorBoundaryImpl>
-  )
+  return (<GlobalErrorBoundaryImpl resetKey={location.pathname}> {children} </GlobalErrorBoundaryImpl>)
 }

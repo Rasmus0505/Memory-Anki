@@ -35,8 +35,7 @@ export function collectMindMapSubtreeUids(
   const walk = (node: MindMapNode, indexPath: number[], inside: boolean) => {
     const uid = getMindMapNodeUid(node, indexPath.join('-') || 'root')
     const within = inside || uid === nodeUid
-    if (within && uid) collected.push(uid)
-    ;(Array.isArray(node.children) ? node.children : []).forEach((child, index) =>
+    if (within && uid) collected.push(uid);(Array.isArray(node.children) ? node.children : []).forEach((child, index) =>
       walk(child, [...indexPath, index], within),
     )
   }
@@ -44,23 +43,12 @@ export function collectMindMapSubtreeUids(
   return collected
 }
 
-/**
- * The document narrowed to one review unit: its member nodes plus the ancestor
- * spine that reaches them. Sibling branches are removed; the root always stays
- * as the layout anchor.
- *
- * An empty member set — or a set that matches no node, e.g. a stale unit whose
- * membership just changed — returns the whole document. A rating view must
- * never blank its canvas because of a cache race.
- */
 export function filterMindMapDocumentToNodeUids(
   documentInput: MindMapDocumentInput,
   nodeUids: readonly string[],
 ): MindMapDocumentV1 {
   const document = normalizeMindMapDocument(documentInput)
-  const keep = new Set(
-    nodeUids.map((uid) => String(uid ?? '').trim()).filter(Boolean),
-  )
+  const keep = new Set(nodeUids.map((uid) => String(uid ?? '').trim()).filter(Boolean))
   if (keep.size === 0) return document
   let matched = 0
   const prune = (node: MindMapNode, isRoot: boolean): boolean => {
@@ -109,12 +97,7 @@ export function collectMindMapBranchScope(
   const pathUids = pathUidsTo(doc.root, target)
   if (!pathUids) return null
   const subtreeUids = new Set(collectMindMapSubtreeUids(doc, target))
-  return {
-    branchUid: target,
-    pathUids,
-    keepUids: new Set([...pathUids, ...subtreeUids]),
-    subtreeUids,
-  }
+  return { branchUid: target, pathUids, keepUids: new Set([...pathUids, ...subtreeUids]), subtreeUids }
 }
 
 export function canAddMindMapBranchChild(scope: MindMapBranchScope | null | undefined, uid: string) {

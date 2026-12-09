@@ -3,11 +3,6 @@ import type { MindMapNode } from './adapter'
 /** Auto-collapse deep branches once a palace exceeds this many nodes. */
 export const AUTO_COLLAPSE_MIN_NODES = 36
 
-/**
- * Depth threshold for auto-collapse: nodes at this depth or deeper that still
- * have children start collapsed. Depth 0 = root. With `1`, root + first-level
- * children stay open; deeper branches fold until expanded.
- */
 export const AUTO_COLLAPSE_MAX_EXPANDED_DEPTH = 1
 
 export interface CollapseTreeIndex {
@@ -29,10 +24,7 @@ export function buildCollapseTreeIndex(nodes: readonly MindMapNode[]): CollapseT
 
   const depthById = new Map<string, number>()
   const roots = nodes.filter((node) => node.parentId == null)
-  const stack: Array<{ id: string; depth: number }> = roots.map((root) => ({
-    id: root.id,
-    depth: 0,
-  }))
+  const stack: Array<{ id: string; depth: number }> = roots.map((root) => ({ id: root.id, depth: 0 }))
   while (stack.length > 0) {
     const current = stack.pop()!
     depthById.set(current.id, current.depth)
@@ -61,10 +53,7 @@ export function countDescendants(
 /** Nodes whose children should start collapsed for large maps. */
 export function computeDefaultCollapsedNodeIds(
   nodes: readonly MindMapNode[],
-  options?: {
-    minNodes?: number
-    maxExpandedDepth?: number
-  },
+  options?: { minNodes?: number; maxExpandedDepth?: number },
 ): Set<string> {
   const minNodes = options?.minNodes ?? AUTO_COLLAPSE_MIN_NODES
   const maxExpandedDepth = options?.maxExpandedDepth ?? AUTO_COLLAPSE_MAX_EXPANDED_DEPTH
@@ -81,15 +70,6 @@ export function computeDefaultCollapsedNodeIds(
   return collapsed
 }
 
-/**
- * Keep user collapse choices for surviving nodes; seed defaults for brand-new
- * branch parents when the map is large enough to need auto-collapse.
- *
- * An empty `previous` is a valid expand-all choice — never treat it as
- * "uninitialized". Only `forceDefault: true` re-applies full defaults.
- * Pass `knownNodeIds` (ids from the prior tree) so brand-new deep parents can
- * still auto-collapse after the user expanded everything.
- */
 export function reconcileCollapsedNodeIds(
   previous: ReadonlySet<string>,
   nodes: readonly MindMapNode[],
@@ -135,9 +115,6 @@ export function reconcileCollapsedNodeIds(
     if (!knownNodeIds && previous.size === 0) continue
     const children = childrenByParent.get(node.id)
     if (!children?.length) continue
-    // A structural insert can create a new parent around children that were
-    // already visible. Keep that wrapper open so the existing branch does not
-    // suddenly disappear after the edit.
     if (knownNodeIds && children.some((childId) => knownNodeIds.has(childId))) continue
     const depth = depthById.get(node.id) ?? 0
     if (depth >= maxExpandedDepth) next.add(node.id)
@@ -146,16 +123,6 @@ export function reconcileCollapsedNodeIds(
   return next
 }
 
-/**
- * Collapse state that mirrors a reveal/flip session: a branch parent stays open
- * only when the learner has already flipped something inside it. Parents whose
- * children are all still hidden stay folded, so entering edit with an
- * unflipped branch does not dump the whole subtree open.
- *
- * A child counts as flipped-out when its own state is revealed/placeholder.
- * Subtree expansion is implied: flipping a deep card keeps its whole ancestor
- * chain open. Parents without children are never collapsed.
- */
 export function computeRevealCollapsedNodeIds(
   nodes: readonly MindMapNode[],
   revealMap: Readonly<Record<string, string>>,
@@ -165,10 +132,6 @@ export function computeRevealCollapsedNodeIds(
   return computeRevealCollapsedFromChildren(childrenByParent, revealMap, options)
 }
 
-/**
- * Parent-map variant for hosts that already hold `child → parent` (e.g. the
- * palace editor document) and must not rebuild a full graph just to fold.
- */
 export function computeRevealCollapsedNodeIdsFromParentMap(
   parentByUid: ReadonlyMap<string, string | null>,
   revealMap: Readonly<Record<string, string>>,
@@ -235,17 +198,6 @@ export function isNodeCollapsed(
   return collapsedNodeIds.has(nodeId)
 }
 
-/**
- * Single-click fold toggle: collapse adds only `nodeId`; expand removes it and
- * re-collapses any direct child that itself has children.
- *
- * Why re-fold children on expand: double-click uses `expandSubtreeCollapsedIds`,
- * which clears descendant folds so the whole branch can open. After that, a
- * plain toggle that only deleted the parent would dump the entire subtree open
- * again on the next expand. Re-collapsing branch children keeps single-click
- * expansion to one level (direct children visible; grandchildren stay folded).
- * Leaves (no children) stay expanded.
- */
 export function toggleCollapsedNodeId(
   nodes: readonly MindMapNode[],
   collapsedNodeIds: ReadonlySet<string>,
@@ -267,7 +219,6 @@ export function toggleCollapsedNodeId(
   next.add(nodeId)
   return next
 }
-
 
 /** Expand every ancestor so `nodeId` becomes visible. */
 export function expandAncestorsForNode(
@@ -336,11 +287,6 @@ export interface CollapseTransitionResult {
   knownNodeIds: Set<string>
 }
 
-/**
- * Flip-derived folds are an entry seed, not a live binding.
- * Re-applying them on every document edit would snap branches shut when the
- * learner edits or deletes a card — the ordinary editor never does that.
- */
 export function collapseModeKey(options: {
   practiceModeActive?: boolean
   forceExpanded?: boolean
@@ -379,11 +325,7 @@ export function resolveCollapseTransition(
   const previousMode = input.previousSignature.charAt(0)
   const modeChanged = previousMode !== modeKey
   if (modeChanged && modeKey === 'r' && input.revealCollapsedNodeIds) {
-    return {
-      signature,
-      collapsed: new Set(input.revealCollapsedNodeIds),
-      knownNodeIds,
-    }
+    return { signature, collapsed: new Set(input.revealCollapsedNodeIds), knownNodeIds }
   }
   return {
     signature,

@@ -82,33 +82,12 @@ export interface PalaceQuizAnswerPayload {
   reference_answer?: string
   correct_answer?: boolean
   false_explanation?: string
-  blanks?: Array<{
-    id: string
-    answer: string
-    aliases?: string[]
-  }>
-  pairs?: Array<{
-    left_id: string
-    left: string
-    right_id: string
-    right: string
-  }>
-  items?: Array<{
-    id: string
-    text: string
-    category_id?: string
-  }>
+  blanks?: Array<{ id: string; answer: string; aliases?: string[] }>
+  pairs?: Array<{ left_id: string; left: string; right_id: string; right: string }>
+  items?: Array<{ id: string; text: string; category_id?: string }>
   correct_order_ids?: string[]
-  categories?: Array<{
-    id: string
-    name: string
-  }>
-  statements?: Array<{
-    id: string
-    text: string
-    is_true: boolean
-    correction?: string
-  }>
+  categories?: Array<{ id: string; name: string }>
+  statements?: Array<{ id: string; text: string; is_true: boolean; correction?: string }>
   template?: string
   word_bank?: string[]
 }

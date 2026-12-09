@@ -10,10 +10,6 @@ function escapeId(id: string) {
   return typeof CSS !== 'undefined' && typeof CSS.escape === 'function' ? CSS.escape(id) : id.replace(/"/g, '\\"')
 }
 
-/**
- * Animates only ids that are new since the last render (expand, add child, extract).
- * Ids re-mounted by viewport virtualization are already "seen" and never replay.
- */
 export function useMindMapEnterMotion(
   container: RefObject<HTMLElement | null>,
   nodes: readonly Node[],
@@ -41,11 +37,9 @@ export function useMindMapEnterMotion(
 
     // Review/practice cards (and their incoming edges) are owned by useMindMapRevealMotion.
     const revealOwned = new Set(nodes.filter((node) => readRevealPhase(node) !== 'other').map((node) => node.id))
-    const freshNodes = nodeIds
-      .filter((id) => !previousNodes.has(id) && !revealOwned.has(id))
+    const freshNodes = nodeIds.filter((id) => !previousNodes.has(id) && !revealOwned.has(id))
       .slice(0, MAX_ANIMATED_PER_BATCH)
-    const freshEdges = edges
-      .filter((edge) => !previousEdges.has(edge.id) && !revealOwned.has(edge.target))
+    const freshEdges = edges.filter((edge) => !previousEdges.has(edge.id) && !revealOwned.has(edge.target))
       .map((edge) => edge.id)
       .slice(0, MAX_ANIMATED_PER_BATCH)
     if (freshNodes.length === 0 && freshEdges.length === 0) return

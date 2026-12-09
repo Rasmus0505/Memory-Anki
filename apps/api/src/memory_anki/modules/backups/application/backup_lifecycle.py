@@ -31,9 +31,6 @@ from memory_anki.modules.backups.application.storage_backup import (
 
 logger = logging.getLogger(__name__)
 
-# 自动备份只有一种：每个本地日历日第一次启动时做一份轻量数据库快照（不含附件）。
-# 编辑、周期、关机都不再写 U 盘：学习中途复制整库会拖慢每一次评分。
-# 启动后延迟一段时间再开始，避开刚开始学习的几分钟。
 DAILY_BACKUP_STARTUP_DELAY_SECONDS = 120.0
 
 # 保留策略：每次新建备份后自动清理超出上限的旧备份，避免磁盘无限增长。
@@ -62,11 +59,6 @@ def create_rescue_snapshot(reason: str) -> Path:
 
 
 def ensure_daily_backup() -> Path | None:
-    """每个本地日历日至多一份轻量数据库快照，不复制 PDF/视频。
-
-    The check and the write share one lock, so a launcher-triggered check and the
-    boot-time one can never both write today's snapshot.
-    """
     with _BACKUP_LOCK:
         if _daily_rolling_backup_exists():
             return None
@@ -111,9 +103,7 @@ def list_backups() -> list[dict]:
             raw_included_items = manifest.get("included_items")
             included_items = raw_included_items if isinstance(raw_included_items, list) else []
             included_keys = {
-                str(item.get("key"))
-                for item in included_items
-                if isinstance(item, dict) and item.get("included")
+                str(item.get("key")) for item in included_items if isinstance(item, dict) and item.get("included")
             }
             is_full = manifest.get("full")
             # 旧版 manifest 没有 full 字段：full 目录默认全量，rolling/rescue 默认轻量。
@@ -128,15 +118,11 @@ def list_backups() -> list[dict]:
                     "name": folder.name,
                     "path": str(folder),
                     "created_at": manifest.get("created_at")
-                    or datetime.fromtimestamp(folder.stat().st_mtime).isoformat(
-                        timespec="seconds"
-                    ),
+                    or datetime.fromtimestamp(folder.stat().st_mtime).isoformat(timespec="seconds"),
                     "reason": manifest.get("reason") or "",
                     "has_database": _backup_has_database(folder, manifest),
-                    "has_attachments": "attachments" in included_keys
-                    or (folder / "data" / "attachments").exists(),
-                    "has_english_data": "english" in included_keys
-                    or (folder / "english").exists(),
+                    "has_attachments": "attachments" in included_keys or (folder / "data" / "attachments").exists(),
+                    "has_english_data": "english" in included_keys or (folder / "english").exists(),
                     "included_items": sorted(included_keys),
                 }
             )
@@ -160,12 +146,6 @@ def restore_database_backup(backup_folder: str) -> Path:
 def start_startup_backups(
     delay_seconds: float = DAILY_BACKUP_STARTUP_DELAY_SECONDS,
 ) -> threading.Thread:
-    """Clean crash leftovers, then take today's backup once, off the serving path.
-
-    Runs in every startup mode (desktop/PWA healthcheck included). The daily check
-    uses the machine's local date, so it is at most one backup per local day.
-    """
-
     def run() -> None:
         try:
             cleanup_stale_backup_staging()
@@ -200,10 +180,6 @@ def stop_startup_backups() -> None:
 
 
 def prune_old_backups(root: Path, keep: int) -> int:
-    """按 mtime 倒序保留最近 keep 份备份目录，删除其余。
-
-    返回被删除的备份数量。出错时记录日志但不抛出，避免影响主备份流程。
-    """
     if keep <= 0 or not root.exists():
         return 0
     try:
@@ -277,10 +253,7 @@ def _daily_rolling_backup_exists() -> bool:
     prefix = datetime.now().strftime("%Y%m%d")
     if not ROLLING_BACKUPS_DIR.exists():
         return False
-    return any(
-        _is_backup_folder(child) and child.name.startswith(prefix)
-        for child in ROLLING_BACKUPS_DIR.iterdir()
-    )
+    return any(_is_backup_folder(child) and child.name.startswith(prefix) for child in ROLLING_BACKUPS_DIR.iterdir())
 
 
 def _is_backup_folder(child: Path) -> bool:

@@ -1,10 +1,3 @@
-"""AI 调用记录：每次调用（含自动切换备用中转站的每一次尝试）记一行。
-
-存成日志缓存目录下的 JSONL 文件，不进数据库：后台出题线程写日志时不会去抢
-SQLite 的写锁，清空也不影响学习数据。只记元信息（场景、中转站、模型、耗时、
-成败、字数），不记提示词和回答正文，也绝不记密钥。
-"""
-
 from __future__ import annotations
 
 import json
@@ -115,7 +108,8 @@ def read(*, limit: int = 200, scene: str = "", failed_only: bool = False) -> dic
         ],
     }
     filtered = [
-        row for row in reversed(rows)
+        row
+        for row in reversed(rows)
         if (not scene or row.get("scene") == scene) and (not failed_only or not row.get("ok"))
     ]
     return {"items": filtered[: max(1, min(limit, 500))], "total": len(filtered), "summary": summary}

@@ -19,34 +19,9 @@ import {
 
 export const API_BASE = '/api/v1'
 const MUTATION_ID_HEADER = 'X-Memory-Anki-Mutation-ID'
-/**
- * Correlation id for the server's request log.
- *
- * The backend already accepts and echoes this header
- * (`core/request_logging.py` reads `X-Request-ID`, stamps it on every log line
- * and returns it in the response), but the client never sent one, so the server
- * minted its own id per request and threw it away when the response failed to
- * arrive. That broke the causal chain in exactly the case that matters: a
- * request that times out or is killed by a lock has no response, therefore no
- * server-generated id, therefore nothing in the browser that can be matched
- * against `logs/pwa-api.log`. Diagnosing it required guessing from timestamps.
- *
- * Sending our own id fixes that: one user action, one id, visible in the copied
- * diagnostics AND in every server log line for that request.
- */
 const REQUEST_ID_HEADER = 'X-Request-ID'
-const LOW_INFORMATION_NETWORK_ERRORS = [
-  'load failed',
-  'failed to fetch',
-  'networkerror',
-  'network request failed',
-]
+const LOW_INFORMATION_NETWORK_ERRORS = ['load failed', 'failed to fetch', 'networkerror', 'network request failed']
 const LOCAL_GET_RETRY_DELAYS_MS = [250, 750]
-// 读请求超时预算。半开连接（手机休眠、Tailscale 重连、后端重启中）下 fetch 不会 reject，
-// 于是页面永远停在骨架屏且没有重试入口。超时把它变成一个可见、可重试的错误。
-// 写请求默认不设超时：请求已经发出去了，超时只会让客户端与服务端状态产生分歧，
-// 让 mutation queue 保持唯一权威。唯一的例外是显式传 timeoutMs 的写请求，见
-// PersistedRequestInit.timeoutMs。
 const GET_REQUEST_TIMEOUT_MS = 20_000
 const TIMEOUT_ERROR_NAME = 'MemoryAnkiRequestTimeoutError'
 
@@ -59,13 +34,6 @@ export interface RequestPersistenceOptions {
 
 export interface PersistedRequestInit extends RequestInit {
   persistence?: RequestPersistenceOptions | false
-  /**
-   * Optional per-request transport timeout, overriding the default
-   * "writes are never timed out" rule. Only use it for write requests that the
-   * caller retries itself and keeps out of the mutation queue (`persistence:
-   * false`) — otherwise a timeout would create a client/server divergence that
-   * the queue is supposed to prevent.
-   */
   timeoutMs?: number
 }
 
@@ -128,20 +96,12 @@ function ensureRequestId(headers: Record<string, string>) {
 
 function readBrowserRuntimeSummary() {
   if (typeof window === 'undefined') {
-    return {
-      currentUrl: '',
-      onlineStatus: 'unknown',
-      userAgent: '',
-    }
+    return { currentUrl: '', onlineStatus: 'unknown', userAgent: '' }
   }
   return {
     currentUrl: window.location.href,
     onlineStatus:
-      typeof navigator !== 'undefined' && 'onLine' in navigator
-        ? navigator.onLine
-          ? 'online'
-          : 'offline'
-        : 'unknown',
+      typeof navigator !== 'undefined' && 'onLine' in navigator ? navigator.onLine ? 'online' : 'offline' : 'unknown',
     userAgent: typeof navigator !== 'undefined' ? navigator.userAgent : '',
   }
 }
@@ -246,8 +206,7 @@ async function fetchWithTransientRetry(
           onAbort()
           return
         }
-        Promise.resolve()
-          .then(read)
+        Promise.resolve().then(read)
           .then(
             (value) => settle(() => resolve(value)),
             (error) => settle(() => reject(error)),
@@ -268,8 +227,7 @@ async function fetchWithTransientRetry(
       const rawMessage = normalized instanceof Error ? normalized.message : String(normalized || '')
       const runtime = readBrowserRuntimeSummary()
       if (
-        !shouldRetry
-        || isRequestTimeoutError(normalized)
+        !shouldRetry || isRequestTimeoutError(normalized)
         || !isLocalDesktopRuntime(runtime.currentUrl, runtime.userAgent)
         || !isLowInformationNetworkError(rawMessage)
         || attempt >= LOCAL_GET_RETRY_DELAYS_MS.length
@@ -282,11 +240,7 @@ async function fetchWithTransientRetry(
   throw lastError
 }
 
-function buildNetworkFailureMessage(input: {
-  method: string
-  requestUrl: string
-  error: unknown
-}) {
+function buildNetworkFailureMessage(input: { method: string; requestUrl: string; error: unknown }) {
   const rawMessage = input.error instanceof Error ? input.error.message : String(input.error || '')
   const runtime = readBrowserRuntimeSummary()
   const displayCurrentUrl = formatCurrentUrlForMessage(runtime.currentUrl, runtime.userAgent)
@@ -299,10 +253,7 @@ function buildNetworkFailureMessage(input: {
 
   if (isRequestTimeoutError(input.error)) {
     if (isLocalDesktopRuntime(runtime.currentUrl, runtime.userAgent)) {
-      lines.push(
-        '连接是通的，这一步还没完成。先继续看这张卡，软件会自己再试。',
-        '不用重启软件。若多次都这样，用「复制给助手」把下面的内容发过来即可。',
-      )
+      lines.push('连接是通的，这一步还没完成。先继续看这张卡，软件会自己再试。', '不用重启软件。若多次都这样，用「复制给助手」把下面的内容发过来即可。')
     } else {
       // A timeout means the request reached the server and the server is slow:
       // the TCP connection was established. A half-open link fails at connect or
@@ -317,10 +268,7 @@ function buildNetworkFailureMessage(input: {
     }
   } else if (isLowInformationNetworkError(rawMessage)) {
     if (isLocalDesktopRuntime(runtime.currentUrl, runtime.userAgent)) {
-      lines.push(
-        '本机服务正在重新连上，软件会自己再试。',
-        '先继续看题即可，不用重启。',
-      )
+      lines.push('本机服务正在重新连上，软件会自己再试。', '先继续看题即可，不用重启。')
     } else {
       lines.push(
         '这通常表示手机端没有真正连到 PWA 后端，或 Service Worker / Tailscale Serve 仍在使用旧连接。',
@@ -352,9 +300,7 @@ async function enqueueFailedRequest(input: {
 }) {
   if (!canPersistRequestBody(input.body)) return null
   const formDataEntries =
-    typeof FormData !== 'undefined' && input.body instanceof FormData
-      ? serializeFormData(input.body)
-      : undefined
+    typeof FormData !== 'undefined' && input.body instanceof FormData ? serializeFormData(input.body) : undefined
   const conflict = input.status != null && isConflictResponse(input.status, input.message || '')
   const mutation: EnqueueMutationInput = {
     mutationId: input.mutationId,
@@ -365,19 +311,11 @@ async function enqueueFailedRequest(input: {
     method: input.method,
     headers: input.headers,
     bodyKind:
-      typeof FormData !== 'undefined' && input.body instanceof FormData
-        ? 'formData'
-        : input.body
-          ? 'json'
-          : 'empty',
+      typeof FormData !== 'undefined' && input.body instanceof FormData ? 'formData' : input.body ? 'json' : 'empty',
     body: typeof input.body === 'string' ? input.body : null,
     formDataEntries,
     replayMode: input.persistence.replayMode ?? 'manual',
-    initialStatus: conflict
-      ? 'conflict'
-      : input.persistence.replayMode === 'auto'
-        ? 'pending'
-        : 'manual',
+    initialStatus: conflict ? 'conflict' : input.persistence.replayMode === 'auto' ? 'pending' : 'manual',
     errorMessage: input.message,
     conflictMessage: conflict ? input.message : undefined,
     lastResponseStatus: input.status,
@@ -414,10 +352,7 @@ function serializeFormData(formData: FormData): StoredFormDataEntry[] {
       entries.push({ name, value })
       return
     }
-    const fileName =
-      typeof File !== 'undefined' && value instanceof File && value.name
-        ? value.name
-        : undefined
+    const fileName = typeof File !== 'undefined' && value instanceof File && value.name ? value.name : undefined
     entries.push({ name, value, fileName })
   })
   return entries
@@ -443,14 +378,9 @@ export async function fetchWithMutationQueue(
   const body = options.body
   const requestStartedAt = new Date().toISOString()
   try {
-    const response = await fetch(requestUrl, {
-      ...options,
-      headers,
-    })
+    const response = await fetch(requestUrl, {...options, headers })
     if (
-      !replayRequest &&
-      method.toUpperCase() !== 'GET' &&
-      !response.ok &&
+      !replayRequest && method.toUpperCase() !== 'GET' && !response.ok &&
       (response.status >= 500 || isConflictResponse(response.status))
     ) {
       const message = await response.clone().text().catch(() => `HTTP ${response.status}`)
@@ -470,11 +400,7 @@ export async function fetchWithMutationQueue(
     }
     return response
   } catch (error) {
-    const networkMessage = buildNetworkFailureMessage({
-      method,
-      requestUrl: requestUrl,
-      error,
-    })
+    const networkMessage = buildNetworkFailureMessage({ method, requestUrl: requestUrl, error })
     if (!replayRequest && method.toUpperCase() !== 'GET') {
       await enqueueFailedRequest({
         url: requestUrl,
@@ -532,16 +458,9 @@ export async function request<T>(url: string, options?: PersistedRequestInit): P
   const requestStartedAt = new Date().toISOString()
 
   try {
-    timedResponse = await fetchWithTransientRetry(requestUrl, {
-      ...fetchOptions,
-      headers,
-    }, method, timeoutMs)
+    timedResponse = await fetchWithTransientRetry(requestUrl, {...fetchOptions, headers }, method, timeoutMs)
   } catch (error) {
-    const networkMessage = buildNetworkFailureMessage({
-      method,
-      requestUrl,
-      error,
-    })
+    const networkMessage = buildNetworkFailureMessage({ method, requestUrl, error })
     if (persistence) {
       await enqueueFailedRequest({
         url: requestUrl,
@@ -558,11 +477,7 @@ export async function request<T>(url: string, options?: PersistedRequestInit): P
       stage: 'network_failure',
       error: networkMessage,
       requestSummary: `${method} ${requestUrl}`,
-      meta: {
-        method,
-        url: requestUrl,
-        originalError: error instanceof Error ? error.message : String(error),
-      },
+      meta: { method, url: requestUrl, originalError: error instanceof Error ? error.message : String(error) },
     })
     note(false, null, networkMessage, Boolean(persistence))
     throw new Error(networkMessage, { cause: error })
@@ -590,12 +505,7 @@ export async function request<T>(url: string, options?: PersistedRequestInit): P
           message,
         })
       }
-      console.error('[API ERROR]', {
-        url: requestUrl,
-        method,
-        status: response.status,
-        body,
-      })
+      console.error('[API ERROR]', { url: requestUrl, method, status: response.status, body })
       logAppError({
         feature: 'API 请求',
         stage: 'http_error',
@@ -603,12 +513,7 @@ export async function request<T>(url: string, options?: PersistedRequestInit): P
         requestSummary: `${method} ${requestUrl}`,
         responseSummary: body.slice(0, 1200),
         requestId,
-        meta: {
-          method,
-          url: requestUrl,
-          status: response.status,
-          requestId,
-        },
+        meta: { method, url: requestUrl, status: response.status, requestId },
       })
       note(
         false,
@@ -645,23 +550,13 @@ export async function request<T>(url: string, options?: PersistedRequestInit): P
           error,
           requestSummary: `${method} ${requestUrl}`,
           requestId,
-          meta: {
-            method,
-            url: requestUrl,
-            contentType,
-            requestId,
-          },
+          meta: { method, url: requestUrl, contentType, requestId },
         })
         note(false, response.status, error instanceof Error ? error.message || 'JSON 解析失败' : 'JSON 解析失败', false)
         throw buildRequestError(
           error instanceof Error ? error.message || 'JSON 解析失败' : 'JSON 解析失败',
           requestId,
-          {
-            feature: persistence?.description || 'API 响应解析',
-            method,
-            url: requestUrl,
-            status: response.status,
-          },
+          { feature: persistence?.description || 'API 响应解析', method, url: requestUrl, status: response.status },
         )
       }
     }
@@ -671,11 +566,7 @@ export async function request<T>(url: string, options?: PersistedRequestInit): P
   } catch (error) {
     const normalized = timedResponse.normalizeBodyError(error)
     if (!isRequestTimeoutError(normalized)) throw error
-    const networkMessage = buildNetworkFailureMessage({
-      method,
-      requestUrl,
-      error: normalized,
-    })
+    const networkMessage = buildNetworkFailureMessage({ method, requestUrl, error: normalized })
     logAppError({
       feature: 'API 请求',
       stage: 'network_failure',
@@ -722,9 +613,7 @@ export async function uploadWithFormData<T>(
       if (typeof parsed.detail === 'string' && parsed.detail.trim()) {
         message = parsed.detail
       } else if (
-        parsed.detail
-        && typeof parsed.detail === 'object'
-        && 'message' in parsed.detail
+        parsed.detail && typeof parsed.detail === 'object' && 'message' in parsed.detail
         && typeof parsed.detail.message === 'string'
         && parsed.detail.message.trim()
       ) {

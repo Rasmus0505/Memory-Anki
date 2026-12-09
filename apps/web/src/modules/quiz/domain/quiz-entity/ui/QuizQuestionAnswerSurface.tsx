@@ -8,21 +8,8 @@ import { cn } from '@/shared/lib/utils'
 
 type QuizQuestion = PalaceQuizQuestion | PalaceQuizQuestionDraft
 
-type QuizQuestionMark = {
-  marked: boolean
-  disabled?: boolean
-  onToggle: (marked: boolean) => void
-}
+type QuizQuestionMark = { marked: boolean; disabled?: boolean; onToggle: (marked: boolean) => void }
 
-/**
- * Shared answer surface for every quiz presentation.
- *
- * The host owns scope, navigation, persistence and any metadata/actions. This
- * component owns only the visual order that must stay identical: scaled stem,
- * answer interaction and optional mark control. Keeping that boundary lets
- * palace practice, freestyle and direct question-set windows use the same answering
- * evidence without sharing their queue or management state.
- */
 export function QuizQuestionAnswerSurface({
   question,
   state,

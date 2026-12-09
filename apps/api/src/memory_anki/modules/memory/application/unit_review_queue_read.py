@@ -25,7 +25,9 @@ def list_round_unit_ratings(session: Session, round_id: str) -> dict[str, int]:
         return {}
     ratings: dict[str, int] = {}
     log_rows = (
-        session.query(ReviewLog.unit_id, ReviewLog.rating, ReviewLog.event_id, ReviewLog.kind, ReviewLog.target_event_id)
+        session.query(
+            ReviewLog.unit_id, ReviewLog.rating, ReviewLog.event_id, ReviewLog.kind, ReviewLog.target_event_id
+        )
         .filter(ReviewLog.round_id == rid)
         .all()
     )

@@ -1,14 +1,3 @@
-"""Reconcile live editor topology into stable review-unit rows.
-
-Separated from the projection read model because reconcile is the write path: it
-decides unit identity, membership, and which earned progress carries over a
-permanent-mark change.
-
-Imports stay one-way (projection -> reconcile) so the read model can heal a
-lagging hash mid-request without a cycle. The helpers reconcile needs from the
-projection's world are defined locally for that reason.
-"""
-
 from __future__ import annotations
 
 import json
@@ -39,11 +28,6 @@ from .unit_schedule_projection import _change_entry, _schedule_snapshot_from_row
 
 
 def _active_unit_key(anchor_uid: str, unit_kind: str) -> tuple[str, str]:
-    """Active units are unique per palace on this pair, not on the anchor alone.
-
-    The palace root anchors both its residual unit and a root-mark unit when the
-    root itself is marked, so the anchor alone cannot identify a unit.
-    """
     return (str(anchor_uid), str(unit_kind))
 
 
@@ -70,9 +54,6 @@ def _invalidate_active_sessions(session: Session, palace_id: int) -> int:
         row.status = "invalidated"
         row.ended_at = now
         row.completion_method = "unit_topology_changed"
-        # An invalidated session is never resumable. Leaving an encounter open
-        # made reloads look like a live card even though its frozen unit topology
-        # had already changed. Close it without assigning a rating or duration.
         (
             session.query(ReviewUnitEncounter)
             .filter(
@@ -96,13 +77,6 @@ def _apply_memory_state(
     *,
     replace_existing: bool = False,
 ) -> bool:
-    """Copy the frozen contributor checkpoint selected for this topology.
-
-    A topology change must adopt the checkpoint chosen from entry-time sources,
-    even when the target row previously carried a stronger state: the resulting
-    schedule is the conservative contributor projection. Content-only edits, on
-    the other hand, only heal a missing checkpoint and never replace memory.
-    """
     if source is None or not has_fsrs_checkpoint(source):
         return False
     if has_fsrs_checkpoint(target) and not replace_existing:
@@ -121,11 +95,6 @@ def _apply_memory_state(
     if target.fsrs_last_review is not None:
         reviewed_on = study_day_of(target.fsrs_last_review)
         if target.due_date < reviewed_on:
-            # A merge can inherit a never-studied fragment's stale due date while
-            # the memory checkpoint comes from a different unit. A booking before
-            # the last review is not a schedule at all: the panel reads the gap
-            # as zero and paints a studied unit as 首学. New content still arrives
-            # now -- clamped to today, never "before" the review it inherits.
             target.due_date = max(local_day(), reviewed_on)
             target.fsrs_due_at = datetime.combine(target.due_date, time(4))
     return True
@@ -140,9 +109,7 @@ def reconcile_palace_units(session: Session, palace_id: int) -> dict[str, Any]:
     # Inheritance looks past the active set on purpose: an inactive row still
     # carries the ladder position earned before its mark was removed.
     candidates = inheritance_candidates(session, palace_id)
-    old_by_key = {
-        _active_unit_key(row.anchor_uid, row.unit_kind): row for row in old_states
-    }
+    old_by_key = {_active_unit_key(row.anchor_uid, row.unit_kind): row for row in old_states}
     changes: list[dict[str, Any]] = []
 
     if not definitions:
@@ -162,9 +129,7 @@ def reconcile_palace_units(session: Session, palace_id: int) -> dict[str, Any]:
             )
         invalidated = _invalidate_active_sessions(session, palace_id) if old_states else 0
         session.flush()
-        _, marked_definitions = resolve_unit_definitions(
-            session, palace_id, include_permanently_removed=True
-        )
+        _, marked_definitions = resolve_unit_definitions(session, palace_id, include_permanently_removed=True)
         return {
             "palace_id": palace_id,
             "mark_required": not marked_definitions,
@@ -178,17 +143,12 @@ def reconcile_palace_units(session: Session, palace_id: int) -> dict[str, Any]:
 
     used_ids: set[str] = set()
     changed = False
-    # Snapshot the active set as it stood on entry. The loop below activates and
-    # deactivates rows, and liveness questions must not be answered by units this
-    # same reconcile just brought back.
     active_on_entry = [row for row in candidates if row.active]
     source_by_id = {row.id: row for row in candidates}
     inheritance_plans = []
     for definition in definitions:
         members = set(definition.node_uids)
-        current = old_by_key.get(
-            _active_unit_key(definition.anchor_uid, definition.unit_kind)
-        )
+        current = old_by_key.get(_active_unit_key(definition.anchor_uid, definition.unit_kind))
         overlapping = sources_for_members(candidates, members, tree["nodes"])
         # A region still covered by a live unit was never abandoned; only a
         # region with no live owner at all can be a resurrection.
@@ -204,23 +164,34 @@ def reconcile_palace_units(session: Session, palace_id: int) -> dict[str, Any]:
         )
         inherited_step = inherited_early_step(sources)
         memory_source = inheritance_memory_source(sources, candidates, members)
-        inheritance_plans.append((
-            definition, current, live_region, inherited_stage, inherited_due,
-            inherited_passed, inherited_last_passed, inherited_step, memory_source,
-        ))
+        inheritance_plans.append(
+            (
+                definition,
+                current,
+                live_region,
+                inherited_stage,
+                inherited_due,
+                inherited_passed,
+                inherited_last_passed,
+                inherited_step,
+                memory_source,
+            )
+        )
 
     # Resolve and validate every source before touching any persisted unit.
     for index, plan in enumerate(inheritance_plans):
-        (definition, current, live_region, inherited_stage, inherited_due,
-         inherited_passed, inherited_last_passed, inherited_step,
-         memory_source) = plan
+        (
+            definition,
+            current,
+            live_region,
+            inherited_stage,
+            inherited_due,
+            inherited_passed,
+            inherited_last_passed,
+            inherited_step,
+            memory_source,
+        ) = plan
         if current is None:
-            # No active unit owns this identity. Either the region is still
-            # represented by other active units (a resized unit, a split) and
-            # the overlap vote above carried the schedule, or nothing active
-            # covers it -- every mark was deleted and this one is added back --
-            # in which case the deactivated row still holds the earned progress
-            # and is reactivated instead of restarting at first-learning.
             resurrect_source = find_resurrectable(
                 candidates,
                 anchor_uid=definition.anchor_uid,
@@ -240,9 +211,7 @@ def reconcile_palace_units(session: Session, palace_id: int) -> dict[str, Any]:
                 resurrect.has_passed = inherited_passed
                 resurrect.due_date = inherited_due
                 resurrect.early_step = inherited_step
-                resurrect.node_uids_json = json.dumps(
-                    definition.node_uids, ensure_ascii=False
-                )
+                resurrect.node_uids_json = json.dumps(definition.node_uids, ensure_ascii=False)
                 resurrect.membership_hash = definition.membership_hash
                 resurrect.content_hash = definition.content_hash
                 resurrect.topology_order = index

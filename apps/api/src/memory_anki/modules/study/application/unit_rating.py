@@ -1,12 +1,3 @@
-"""把一次单元评分写进新核心：``review_log`` 追加一行、刷新 ``unit_schedule``。
-
-过渡期（旧随心刷卡还在用，第 5 阶段才换）：旧表 ``review_unit_states`` 仍是排期的
-"当前值"来源，新核心评分后同步写回旧表，让仪表盘、随心、宫殿页看到同一个排期。
-
-同一轮里同一单元被刷题自动评分多次时（比如又答错一题，评分从记得变忘记），
-撤销本轮上一次的自动评分再按新评分重排，而不是叠加两次——与旧版"后写覆盖"一致。
-"""
-
 from __future__ import annotations
 
 import json
@@ -53,9 +44,7 @@ def exam_horizon(session: Session, now: datetime):
 
 
 def _legacy_schedule(session: Session, unit_id: str) -> UnitSchedule | None:
-    row = session.execute(
-        text("SELECT * FROM review_unit_states WHERE id = :id"), {"id": unit_id}
-    ).first()
+    row = session.execute(text("SELECT * FROM review_unit_states WHERE id = :id"), {"id": unit_id}).first()
     return legacy_unit_schedule(row) if row is not None else None
 
 
@@ -203,12 +192,6 @@ def retract_quiz_unit_rating(
     round_id: str,
     now: datetime,
 ) -> dict[str, Any] | None:
-    """撤销本轮对这个单元的自动评分，回到写入之前的排期。
-
-    撤销作答后如果这个单元已经没有任何作答，它就不再该有自动评分：留着旧评分等于
-    「我明明把这题做对了，排期却还按我做错算」。这里追加一条 undo 行把本轮最后一条
-    自动评分作废，并把它之前的排期写回当前值。
-    """
     current = _legacy_schedule(session, unit_id)
     if current is None:
         return None
@@ -273,9 +256,7 @@ def apply_card_rating(
         raise ValueError("unit not found")
     rows = (
         session.query(ReviewLog)
-        .filter(
-            ReviewLog.unit_id == unit_id, ReviewLog.round_id == round_id, ReviewLog.source == "card"
-        )
+        .filter(ReviewLog.unit_id == unit_id, ReviewLog.round_id == round_id, ReviewLog.source == "card")
         .order_by(ReviewLog.seq.asc())
         .all()
     )
@@ -373,9 +354,7 @@ def card_ratings(session: Session, round_id: str) -> list[dict[str, Any]]:
                 "unit_id": r.unit_id,
                 "occurrence": occurrence,
                 "rating": int(r.rating or 0),
-                "reappear": ("step" if schedule.intraday.step_pending else "retry")
-                if due_at
-                else None,
+                "reappear": ("step" if schedule.intraday.step_pending else "retry") if due_at else None,
                 "reappear_at": due_at,
             }
         )

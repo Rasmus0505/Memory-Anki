@@ -57,11 +57,6 @@ export interface RevealMotionPlan {
   deals: string[]
 }
 
-/**
- * A card flips when it turns from 待回忆 into its answer, or when it comes back
- * already revealed (a folded-away branch re-opening removes and re-adds its nodes).
- * The first projection never animates.
- */
 export function planRevealMotion(
   previous: ReadonlyMap<string, RevealPhase> | null,
   nodes: readonly Node[],
@@ -81,19 +76,9 @@ export function planRevealMotion(
   return { flips: flips.sort(order).map((node) => node.id), deals: deals.sort(order).map((node) => node.id) }
 }
 
-/**
- * iOS webviews are killed — and reload into the same death — when one commit
- * turns over a restored palace. A tap or a small branch stays under the cap.
- */
 export const MAX_ANIMATED_FLIPS = 8
 export const MAX_ANIMATED_DEALS = 12
 const GESTURE_WINDOW_MS = 800
-/**
- * Layout springs on node left/top and edge `d` run for 360ms. While they run,
- * the card slides out from under a rapid click (pointerup misses) and the path
- * tween stalls the main thread. Hold them off a little longer than that spring
- * so a burst of reveal clicks lands on a still card.
- */
 export const REVEAL_LAYOUT_HOLD_MS = 480
 
 export interface RevealLayoutHold {
@@ -191,15 +176,9 @@ function flipCard(card: HTMLElement, delay: number, playback: FxPlayback) {
   const FLIP_MS = flipMs()
   const rebound = themeMotion().flipOvershootDeg * REBOUND_SHARE
   clearFx(card)
-  // The paper face turns. The glyphs stay on the card and only fade, so a
-  // rotate/scale never rasterizes them. Every keyframe carries the same
-  // transform functions so the cover interpolates per function, not as a matrix.
   const cover = fxElement('mindmap-flip-cover', card)
   const sheen = fxElement('mindmap-flip-sheen', cover)
 
-  // Press squish → fast start (no ease-in dead time) → spring through edge-on →
-  // landing wobble. The press pose matches the CSS :active squish, so the cover
-  // takes over from the pressed card without a jump.
   removeWhenDone(cover.animate(
     [
       { transform: `${PERSPECTIVE} rotateX(0deg) translateY(0px) scale(1.02, 0.95)`, opacity: 1, easing: 'cubic-bezier(0.2, 0.8, 0.3, 1)' },
@@ -213,12 +192,7 @@ function flipCard(card: HTMLElement, delay: number, playback: FxPlayback) {
   ), cover)
   card.querySelectorAll<HTMLElement>('.mindmap-node-text, .mindmap-node-concealed').forEach((text) => {
     text.animate(
-      [
-        { opacity: 1 },
-        { opacity: 0, offset: FLIP_TURN },
-        { opacity: 0, offset: FLIP_TURN + 0.0001 },
-        { opacity: 1 },
-      ],
+      [{ opacity: 1 }, { opacity: 0, offset: FLIP_TURN }, { opacity: 0, offset: FLIP_TURN + 0.0001 }, { opacity: 1 }],
       { duration: FLIP_MS, delay, fill: 'backwards' },
     )
   })
@@ -532,11 +506,7 @@ export function useMindMapRevealMotion(
       const lead = edgeId ? INK_LEAD_MS : 0
       jobs.push({
         selector: cardSelector(id),
-        run: (card, elapsed) => flipCard(
-          card as HTMLElement,
-          Math.max(0, slot + lead - elapsed),
-          playback,
-        ),
+        run: (card, elapsed) => flipCard(card as HTMLElement, Math.max(0, slot + lead - elapsed), playback),
       })
     })
     plan.deals.slice(0, MAX_ANIMATED_DEALS).forEach((id, index) => {

@@ -1,9 +1,4 @@
-import {
-  showMicroBubble,
-  type MicroBubblePart,
-  type MicroBubblePlacement,
-  type MicroBubbleTone,
-} from '@/shared/fx'
+import { showMicroBubble, type MicroBubblePart, type MicroBubblePlacement, type MicroBubbleTone } from '@/shared/fx'
 
 export interface AnswerDurationBubbleOptions {
   /** Known at the click for every self-scored question type. */
@@ -42,42 +37,18 @@ export function answerBubbleCopy(
   }
 
   if (!correct) {
-    return {
-      tone: 'error',
-      icon: '✕',
-      parts: [
-        { text: time, strong: true },
-        { text: ' · 错选干扰项', muted: true },
-      ],
-    }
+    return { tone: 'error', icon: '✕', parts: [{ text: time, strong: true }, { text: ' · 错选干扰项', muted: true }] }
   }
 
   if (seconds < 3.5) {
     if (consecutiveCorrect >= 2) {
-      return {
-        tone: 'fast',
-        icon: '⚡',
-        parts: [
-          { text: time, strong: true },
-          { text: ' · 肌肉记忆预警', muted: true },
-        ],
-      }
+      return { tone: 'fast', icon: '⚡', parts: [{ text: time, strong: true }, { text: ' · 肌肉记忆预警', muted: true }] }
     }
-    return {
-      tone: 'good',
-      icon: '⚡',
-      parts: [
-        { text: time, strong: true },
-        { text: ' · 秒选', muted: true },
-      ],
-    }
+    return { tone: 'good', icon: '⚡', parts: [{ text: time, strong: true }, { text: ' · 秒选', muted: true }] }
   }
 
   if (seconds <= 10) {
-    const parts: MicroBubblePart[] = [
-      { text: time, strong: true },
-      { text: ' · 提取稳健', muted: true },
-    ]
+    const parts: MicroBubblePart[] = [{ text: time, strong: true }, { text: ' · 提取稳健', muted: true }]
     if (previousDurationMs != null) {
       const delta = (previousDurationMs - durationMs) / 1000
       if (Math.abs(delta) >= 0.3) {
@@ -90,14 +61,7 @@ export function answerBubbleCopy(
     return { tone: 'good', icon: '✓', parts }
   }
 
-  return {
-    tone: 'warn',
-    icon: '⏳',
-    parts: [
-      { text: time, strong: true },
-      { text: ' · 检索吃力', muted: true },
-    ],
-  }
+  return { tone: 'warn', icon: '⏳', parts: [{ text: time, strong: true }, { text: ' · 检索吃力', muted: true }] }
 }
 
 /**

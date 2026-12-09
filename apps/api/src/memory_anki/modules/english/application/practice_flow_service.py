@@ -117,16 +117,13 @@ def _summarize_passage(passage: dict[str, Any], attempt: dict[str, Any] | None) 
     answers = att.get("answers") or {}
     answered = sum(1 for q in questions if q["id"] in answers and answers[q["id"]])
     correct = sum(
-        1
-        for q in questions
-        if q["id"] in answers and str(answers[q["id"]]).upper() == str(q["answer"]).upper()
+        1 for q in questions if q["id"] in answers and str(answers[q["id"]]).upper() == str(q["answer"]).upper()
     )
     graded = bool(att.get("graded"))
     mastered = bool(att.get("mastered"))
     wrong_count = (answered - correct) if graded else 0
     active_marks = [
-        m for m in (att.get("textMarks") or [])
-        if isinstance(m, dict) and not m.get("archivedFromPriorRun")
+        m for m in (att.get("textMarks") or []) if isinstance(m, dict) and not m.get("archivedFromPriorRun")
     ]
     mark_count = len(active_marks)
     rounds = att.get("remediationRounds") or []
@@ -192,8 +189,7 @@ def get_practice_overview(
             years_map.setdefault(int(summary["year"]), []).append(summary)
 
         year_groups = [
-            {"year": yr, "passages": items}
-            for yr, items in sorted(years_map.items(), key=lambda pair: -pair[0])
+            {"year": yr, "passages": items} for yr, items in sorted(years_map.items(), key=lambda pair: -pair[0])
         ]
 
         return {
@@ -288,11 +284,11 @@ def save_passage_state(
         questions = passage.get("questions") or []
         if updated.get("graded") and questions:
             all_correct = all(
-                str(updated["answers"].get(q["id"]) or "").upper() == str(q["answer"]).upper()
-                for q in questions
+                str(updated["answers"].get(q["id"]) or "").upper() == str(q["answer"]).upper() for q in questions
             )
             active_marks = [
-                m for m in (updated.get("textMarks") or [])
+                m
+                for m in (updated.get("textMarks") or [])
                 if isinstance(m, dict) and not m.get("archivedFromPriorRun")
             ]
             if all_correct and not active_marks:
@@ -367,7 +363,9 @@ def reset_passage_for_second_run(
 
         preserved_q_marks: dict[str, Any] = {}
         for qid, qm in (existing.get("questionMarks") or {}).items():
-            if isinstance(qm, dict) and (qm.get("aiEvidenceSentence") or qm.get("aiDistractorTrap") or qm.get("aiSummary")):
+            if isinstance(qm, dict) and (
+                qm.get("aiEvidenceSentence") or qm.get("aiDistractorTrap") or qm.get("aiSummary")
+            ):
                 preserved_q_marks[qid] = {
                     "reasons": [],
                     "note": "",
@@ -432,9 +430,7 @@ def import_practice_passages(
 
         store = _load_store(store_path)
         existing_by_id = {
-            str(p["id"]): p
-            for p in (store.get("customPassages") or [])
-            if isinstance(p, dict) and p.get("id")
+            str(p["id"]): p for p in (store.get("customPassages") or []) if isinstance(p, dict) and p.get("id")
         }
         for passage in normalized:
             existing_by_id[passage["id"]] = passage

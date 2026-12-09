@@ -37,10 +37,6 @@ function release(element: HTMLElement | null) {
   element.removeAttribute('data-pressed')
 }
 
-/**
- * Marks the `.ma-lit` / `.ma-tilt` surface under the pointer: `data-lit` while the
- * mouse is over it (hover lift), `data-pressed` while a finger holds it (press sink).
- */
 export function installPointerLight() {
   if (typeof document === 'undefined') return () => undefined
   if (prefersReducedMotion()) return () => undefined

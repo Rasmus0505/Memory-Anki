@@ -6,10 +6,7 @@ interface FreestyleMindMapImportDrawerProps {
   targetNodeLabel: string
 }
 
-export function FreestyleMindMapImportDrawer({
-  mindMapImport,
-  targetNodeLabel,
-}: FreestyleMindMapImportDrawerProps) {
+export function FreestyleMindMapImportDrawer({ mindMapImport, targetNodeLabel }: FreestyleMindMapImportDrawerProps) {
   return (
     <MindMapImportDrawer
       open={mindMapImport.importOpen}

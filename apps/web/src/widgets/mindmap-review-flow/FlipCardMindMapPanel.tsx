@@ -18,11 +18,7 @@ import { detectClientSource } from '@/shared/lib/clientSource'
 import { resolveMindMapSceneChrome } from '@/shared/ui/mindmap-canvas'
 import { stripMindMapHtml } from '@/shared/lib/mindmapRichText'
 import { buildFlipCardToolbar } from './buildFlipCardToolbar'
-import {
-  buildGuidedMindMapModel,
-  getGuidedPath,
-  toGuidedSelection,
-} from './flipCardGuidedModel'
+import { buildGuidedMindMapModel, getGuidedPath, toGuidedSelection } from './flipCardGuidedModel'
 import { useMindMapEnglishMode } from './useMindMapEnglishMode'
 
 type FlipCardToolbarExtensions = Pick<
@@ -87,37 +83,21 @@ export interface FlipCardMindMapPanelProps extends FlipCardSurfaceExtensions {
   className?: string
   surfaceClassName?: string
   toolbarExtensions?: FlipCardToolbarExtensions
-  revealSettings?: {
-    settings: FlipCardRevealConfig
-    updateSettings: (next: FlipCardRevealConfig) => void
-  }
+  revealSettings?: { settings: FlipCardRevealConfig; updateSettings: (next: FlipCardRevealConfig) => void }
   /** Freestyle-only mode selector; formal palace review leaves this unset. */
-  freestyleFlipMode?: {
-    value: 'free' | 'focused'
-    onChange: (value: 'free' | 'focused') => void
-  }
+  freestyleFlipMode?: { value: 'free' | 'focused'; onChange: (value: 'free' | 'focused') => void }
   /** Delegate canvas fullscreen buttons to the enclosing freestyle page. */
   hostFullscreenControl?: boolean
   /** Host chrome after canvas tools (e.g. palace ladder progress). */
   toolbarCenterContent?: ReactNode
-  /**
-   * Host row rendered between the map toolbar and the canvas. Freestyle puts the
-   * unit title here so the toolbar, not the title, owns the sheet's top edge.
-   */
   belowToolbarSlot?: ReactNode
   /** When true, hide 网页内全屏 / 系统全屏 / 清屏 from the overflow menu only (features stay available). */
   hidePresentationOverflowActions?: boolean
-  /**
-   * compact: freestyle/PWA — denser mobile guided rail so the map keeps height.
-   */
   chromeDensity?: 'default' | 'compact'
   onToggleFullscreen: (active?: boolean) => void
   onToggleMode?: () => void
   /** Defaults: enter edit "编辑", leave edit "复习". Freestyle uses "返回随心". */
-  modeToggleLabels?: {
-    enterEdit?: string
-    leaveEdit?: string
-  }
+  modeToggleLabels?: { enterEdit?: string; leaveEdit?: string }
   /** Freestyle shortens the text toggle to 文字. Other hosts leave this unset. */
   textActionLabel?: string
   visibleEditorState: MindMapEditorState
@@ -145,20 +125,11 @@ export interface FlipCardMindMapPanelProps extends FlipCardSurfaceExtensions {
   onPaneLongPress?: () => void
   onNativeFullscreenChange?: (active: boolean) => void
   onUiClearedChange?: (active: boolean) => void
-  /**
-   * Current permanent-mark unit membership. Nodes outside the unit are dimmed,
-   * while ancestors remain visible as path context.
-   */
   activeUnitNodeUids?: string[] | null
   /** Freestyle inline edit: keep palace-root → unit spine + subtree. */
   scopeBranchUid?: string | null
   /** Freestyle inline edit: do not auto-collapse the scoped branch. */
   forceExpanded?: boolean
-  /**
-   * Edit-mode fold seed from flip progress. Applied only when entering edit,
-   * and it wins over `forceExpanded` for that entry. Later card edits keep
-   * the canvas folds; they do not re-apply this set.
-   */
   revealCollapsedNodeIds?: ReadonlySet<string> | null
   /** Changing this forgets manual folds and re-seeds the default expansion. */
   collapseResetKey?: string | number | null
@@ -276,12 +247,7 @@ export const FlipCardMindMapPanel = forwardRef<MindMapEditorSurfaceHandle, FlipC
       ...toolbarExtensions,
       moreActions: [
         ...(toolbarExtensions?.moreActions ?? []),
-        {
-          label: '翻卡设置',
-          onClick: () => setRevealSettingsOpen(true),
-          separatorBefore: true,
-          opensOverlay: true,
-        },
+        { label: '翻卡设置', onClick: () => setRevealSettingsOpen(true), separatorBefore: true, opensOverlay: true },
       ],
     }
   }, [freestyleFlipMode, isEditMode, revealSettingsControl, toolbarExtensions])
@@ -300,9 +266,7 @@ export const FlipCardMindMapPanel = forwardRef<MindMapEditorSurfaceHandle, FlipC
   }), [])
 
   const [textModeActive, setTextModeActive] = useState(false)
-  const frameEditorState = isEditMode && editableEditorState
-    ? editableEditorState
-    : visibleEditorState
+  const frameEditorState = isEditMode && editableEditorState ? editableEditorState : visibleEditorState
   // Prefer a host-stable key so review/edit/learn toggles do not remount the canvas provider.
   // modeSyncVersion only bumps soft content identity — never force a ReactFlow recovery remount.
   const frameForceSyncKey = hostForceSyncKey ?? undefined
@@ -320,22 +284,16 @@ export const FlipCardMindMapPanel = forwardRef<MindMapEditorSurfaceHandle, FlipC
     [frameEditorState, unitScopeEditorState],
   )
   const guidedCurrentUid =
-    activeGuidedUid && guidedModel.byUid.has(activeGuidedUid)
-      ? activeGuidedUid
-      : guidedModel.rootUid
+    activeGuidedUid && guidedModel.byUid.has(activeGuidedUid) ? activeGuidedUid : guidedModel.rootUid
   const guidedCurrentIndex = guidedCurrentUid
     ? guidedModel.nodes.findIndex((node) => node.uid === guidedCurrentUid)
     : -1
-  const guidedCurrentNode = guidedCurrentUid
-    ? guidedModel.byUid.get(guidedCurrentUid) ?? null
-    : null
+  const guidedCurrentNode = guidedCurrentUid ? guidedModel.byUid.get(guidedCurrentUid) ?? null : null
   const guidedParentNode = guidedCurrentNode?.parentUid
     ? guidedModel.byUid.get(guidedCurrentNode.parentUid) ?? null
     : null
   const guidedNextNode =
-    guidedCurrentIndex >= 0
-      ? guidedModel.nodes[guidedCurrentIndex + 1] ?? null
-      : guidedModel.nodes[0] ?? null
+    guidedCurrentIndex >= 0 ? guidedModel.nodes[guidedCurrentIndex + 1] ?? null : guidedModel.nodes[0] ?? null
   const guidedPath = useMemo(
     () => getGuidedPath(guidedModel.byUid, guidedCurrentUid),
     [guidedCurrentUid, guidedModel.byUid],
@@ -370,30 +328,18 @@ export const FlipCardMindMapPanel = forwardRef<MindMapEditorSurfaceHandle, FlipC
       }
     }
     return keepFullOpacity
-  }, [
-    activeUnitUidSet,
-    isEditMode,
-    unitScopeModel.byUid,
-  ])
+  }, [activeUnitUidSet, isEditMode, unitScopeModel.byUid])
 
   const unitScopeMutedUids = useMemo(() => {
     if (isEditMode || unitScopeContextUids.size === 0) return [] as string[]
-    return guidedModel.nodes
-      .map((node) => node.uid)
+    return guidedModel.nodes.map((node) => node.uid)
       .filter((uid) => uid !== guidedModel.rootUid && !unitScopeContextUids.has(uid))
-  }, [
-    guidedModel.nodes,
-    guidedModel.rootUid,
-    unitScopeContextUids,
-    isEditMode,
-  ])
+  }, [guidedModel.nodes, guidedModel.rootUid, unitScopeContextUids, isEditMode])
 
   const resolvedOutlinedNodeUids = useMemo(() => {
     const hostOutlinedUids = outlinedNodeUidsProp ?? []
     if (unitScopeContextUids.size === 0) return hostOutlinedUids
-    const unitPathUids = guidedModel.nodes
-      .map((node) => node.uid)
-      .filter((uid) => unitScopeContextUids.has(uid))
+    const unitPathUids = guidedModel.nodes.map((node) => node.uid).filter((uid) => unitScopeContextUids.has(uid))
     return [...new Set([...hostOutlinedUids, ...unitPathUids])]
   }, [guidedModel.nodes, outlinedNodeUidsProp, unitScopeContextUids])
 
@@ -635,11 +581,7 @@ export const FlipCardMindMapPanel = forwardRef<MindMapEditorSurfaceHandle, FlipC
         confirmDeleteNodes={isEditMode ? confirmDeleteNodes : undefined}
         onNodeActive={handleNodeActive}
         onNodeClick={isEditMode ? onEditNodeClick : handlePanelNodeClick}
-        onNodeContextMenu={
-          isEditMode
-            ? onEditNodeContextMenu
-            : onNodeContextMenu
-        }
+        onNodeContextMenu={ isEditMode ? onEditNodeContextMenu : onNodeContextMenu }
         onNodeHover={isEditMode ? undefined : onNodeHover}
         onPaneDoubleClick={englishModeActive || (!isEditMode && textModeActive) ? undefined : onPaneDoubleClick}
         onPaneLongPress={englishModeActive || (!isEditMode && textModeActive) ? undefined : onPaneLongPress}

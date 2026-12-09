@@ -54,17 +54,13 @@ export function QuizShortcutSettingsSection() {
       const signature = getShortcutSignature(captured.value)
       const conflict = QUIZ_SHORTCUT_ACTIONS.find(
         (action) =>
-          action.id !== recordingActionId
-          && getShortcutSignature(shortcuts[action.id]) === signature,
+          action.id !== recordingActionId && getShortcutSignature(shortcuts[action.id]) === signature,
       )
       if (conflict) {
         setCaptureError(`与「${conflict.label}」冲突，请换一个快捷键。`)
         return
       }
-      const next = writeQuizShortcuts({
-        ...shortcuts,
-        [recordingActionId]: captured.value,
-      })
+      const next = writeQuizShortcuts({...shortcuts, [recordingActionId]: captured.value })
       setShortcuts(next)
       setRecordingActionId(null)
       setCaptureError('')

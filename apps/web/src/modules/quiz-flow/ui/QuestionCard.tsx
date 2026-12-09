@@ -1,21 +1,11 @@
 import type { ReactNode, RefObject } from 'react'
 import { Pencil, Trash2 } from 'lucide-react'
-import {
-  QuizQuestionAnswerSurface,
-  QuizQuestionEditForm,
-  type QuizRuntimeState,
-} from '@/modules/quiz/public'
+import { QuizQuestionAnswerSurface, QuizQuestionEditForm, type QuizRuntimeState } from '@/modules/quiz/public'
 import type { QuizQuestionFormState } from '@/modules/quiz/public'
 import { getQuestionTypeLabel } from '@/modules/quiz/public'
 import type { PalaceQuizQuestion } from '@/shared/api/contracts'
 import { cn } from '@/shared/lib/utils'
 
-/**
- * 一道题：题头（题号 · 题型 · 宫殿，右侧编辑与删除）、题干与作答区、标记。
- * 「选择 / 主观」作答方式不再放在卡片上，统一在设置里。
- * 真题和补漏共用这一张卡：补漏只多一枚级别徽章（`badge`）、题干上方「补的是哪道错题」（`topSlot`）
- * 和答完后的后果说明（`afterSlot`）。
- */
 export function QuestionCard({
   question,
   state,

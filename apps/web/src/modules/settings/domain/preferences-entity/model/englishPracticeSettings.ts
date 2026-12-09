@@ -43,26 +43,11 @@ export interface EnglishMaskSettings {
 
 export interface EnglishPracticeSettings {
   shortcuts: EnglishPracticeShortcutMap
-  sound: {
-    enabled: boolean
-    masterVolume: number
-  }
-  flow: {
-    autoAdvanceOnPass: boolean
-  }
-  replay: {
-    autoReplayOnPass: boolean
-    singleSentenceLoopEnabled: boolean
-  }
-  playback: {
-    mode: EnglishPlaybackMode
-  }
-  stage: {
-    layout: EnglishDictationLayout
-    playbackSpeed: number
-    showFilmstrip: boolean
-    mask: EnglishMaskSettings
-  }
+  sound: { enabled: boolean; masterVolume: number }
+  flow: { autoAdvanceOnPass: boolean }
+  replay: { autoReplayOnPass: boolean; singleSentenceLoopEnabled: boolean }
+  playback: { mode: EnglishPlaybackMode }
+  stage: { layout: EnglishDictationLayout; playbackSpeed: number; showFilmstrip: boolean; mask: EnglishMaskSettings }
 }
 
 export interface EnglishShortcutActionDefinition {
@@ -126,30 +111,11 @@ export const ENGLISH_DICTATION_SHORTCUT_OPTIONS = {
 
 export const DEFAULT_ENGLISH_PRACTICE_SETTINGS: EnglishPracticeSettings = {
   shortcuts: DEFAULT_ENGLISH_SHORTCUTS,
-  sound: {
-    enabled: true,
-    masterVolume: 0.5,
-  },
-  flow: {
-    autoAdvanceOnPass: false,
-  },
-  replay: {
-    autoReplayOnPass: false,
-    singleSentenceLoopEnabled: false,
-  },
-  playback: {
-    mode: 'single',
-  },
-  stage: {
-    layout: 'theater',
-    playbackSpeed: 1,
-    showFilmstrip: true,
-    mask: {
-      enabled: false,
-      blur: 18,
-      opacity: 72,
-    },
-  },
+  sound: { enabled: true, masterVolume: 0.5 },
+  flow: { autoAdvanceOnPass: false },
+  replay: { autoReplayOnPass: false, singleSentenceLoopEnabled: false },
+  playback: { mode: 'single' },
+  stage: { layout: 'theater', playbackSpeed: 1, showFilmstrip: true, mask: { enabled: false, blur: 18, opacity: 72 } },
 }
 
 export function captureShortcutFromKeyboardEvent(event: KeyboardEvent) {
@@ -166,12 +132,7 @@ export function captureShortcutFromKeyboardEvent(event: KeyboardEvent) {
 function isLegacyResetBinding(value: unknown) {
   const binding = normalizeShortcutBindingValue(value)
   return Boolean(
-    binding
-      && binding.key === 'delete'
-      && !binding.shift
-      && !binding.ctrl
-      && !binding.alt
-      && !binding.meta,
+    binding && binding.key === 'delete' && !binding.shift && !binding.ctrl && !binding.alt && !binding.meta,
   )
 }
 
@@ -229,9 +190,7 @@ function sanitizeLayout(value: unknown): EnglishDictationLayout {
 }
 
 function sanitizePlaybackMode(value: unknown): EnglishPlaybackMode {
-  return value === 'continuous' || value === 'single'
-    ? value
-    : DEFAULT_ENGLISH_PRACTICE_SETTINGS.playback.mode
+  return value === 'continuous' || value === 'single' ? value : DEFAULT_ENGLISH_PRACTICE_SETTINGS.playback.mode
 }
 
 export function sanitizeEnglishPracticeSettings(value: unknown): EnglishPracticeSettings {
@@ -246,12 +205,7 @@ export function sanitizeEnglishPracticeSettings(value: unknown): EnglishPractice
     shortcuts: sanitizeEnglishShortcutMap(raw.shortcuts),
     sound: {
       enabled: sanitizeBoolean(rawSound.enabled, DEFAULT_ENGLISH_PRACTICE_SETTINGS.sound.enabled),
-      masterVolume: sanitizeNumber(
-        rawSound.masterVolume,
-        DEFAULT_ENGLISH_PRACTICE_SETTINGS.sound.masterVolume,
-        0,
-        1,
-      ),
+      masterVolume: sanitizeNumber(rawSound.masterVolume, DEFAULT_ENGLISH_PRACTICE_SETTINGS.sound.masterVolume, 0, 1),
     },
     flow: {
       autoAdvanceOnPass: sanitizeBoolean(
@@ -269,9 +223,7 @@ export function sanitizeEnglishPracticeSettings(value: unknown): EnglishPractice
         DEFAULT_ENGLISH_PRACTICE_SETTINGS.replay.singleSentenceLoopEnabled,
       ),
     },
-    playback: {
-      mode: sanitizePlaybackMode(rawPlayback.mode),
-    },
+    playback: { mode: sanitizePlaybackMode(rawPlayback.mode) },
     stage: {
       layout: sanitizeLayout(rawStage.layout),
       playbackSpeed: sanitizeNumber(
@@ -280,27 +232,11 @@ export function sanitizeEnglishPracticeSettings(value: unknown): EnglishPractice
         0.5,
         2,
       ),
-      showFilmstrip: sanitizeBoolean(
-        rawStage.showFilmstrip,
-        DEFAULT_ENGLISH_PRACTICE_SETTINGS.stage.showFilmstrip,
-      ),
+      showFilmstrip: sanitizeBoolean(rawStage.showFilmstrip, DEFAULT_ENGLISH_PRACTICE_SETTINGS.stage.showFilmstrip),
       mask: {
-        enabled: sanitizeBoolean(
-          rawMask.enabled,
-          DEFAULT_ENGLISH_PRACTICE_SETTINGS.stage.mask.enabled,
-        ),
-        blur: sanitizeNumber(
-          rawMask.blur,
-          DEFAULT_ENGLISH_PRACTICE_SETTINGS.stage.mask.blur,
-          0,
-          40,
-        ),
-        opacity: sanitizeNumber(
-          rawMask.opacity,
-          DEFAULT_ENGLISH_PRACTICE_SETTINGS.stage.mask.opacity,
-          20,
-          100,
-        ),
+        enabled: sanitizeBoolean(rawMask.enabled, DEFAULT_ENGLISH_PRACTICE_SETTINGS.stage.mask.enabled),
+        blur: sanitizeNumber(rawMask.blur, DEFAULT_ENGLISH_PRACTICE_SETTINGS.stage.mask.blur, 0, 40),
+        opacity: sanitizeNumber(rawMask.opacity, DEFAULT_ENGLISH_PRACTICE_SETTINGS.stage.mask.opacity, 20, 100),
       },
     },
   }

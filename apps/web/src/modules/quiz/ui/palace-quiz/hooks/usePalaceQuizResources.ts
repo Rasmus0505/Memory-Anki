@@ -9,10 +9,7 @@ function preparedQuiz(palaceId: number | null) {
   const editor = peekPalaceEditor(palaceId)
   const questions = peekPalaceQuestions(palaceId)
   if (!editor?.palace || questions == null) return null
-  return {
-    palace: editor.palace as PalaceQuizPageMeta,
-    questions,
-  }
+  return { palace: editor.palace as PalaceQuizPageMeta, questions }
 }
 
 export function usePalaceQuizResources(palaceId: number | null) {
@@ -59,13 +56,5 @@ export function usePalaceQuizResources(palaceId: number | null) {
     setQuestions(await loadPalaceQuizQuestions(palaceId))
   }
 
-  return {
-    palace,
-    questions,
-    loading,
-    error,
-    setPalace,
-    setQuestions,
-    refreshQuestions,
-  }
+  return { palace, questions, loading, error, setPalace, setQuestions, refreshQuestions }
 }

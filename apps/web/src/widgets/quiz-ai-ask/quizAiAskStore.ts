@@ -33,14 +33,6 @@ import type {
 
 export type { ExtraPalaceRef, ExtraQuestionRef, QuizAiState, ReplyMeta, RunStage, RunState, SheetMode }
 
-/*
- * 「AI 问」 lives outside any component: the sheet can be dragged down, closed,
- * or the learner can move on to the next question while a reply is still being
- * generated. Replies are generated on the server in the background; this store
- * only listens (and re-listens after a dropped connection). The one thing that
- * stops a reply is the 停止 button.
- */
-
 interface TargetSlot {
   target: QuizAiAskTarget | null
   onQuestionUpdated?: (question: PalaceQuizQuestion) => void
@@ -492,9 +484,7 @@ export async function editAndResendQuizAi(messageId: number, text: string): Prom
   const original = thread.messages[index]
   const optimistic: QuizAiMessage = { ...original, id: tempId--, content, status: 'done', error: '', created_at: new Date().toISOString() }
   patchThread(key, (current) => ({ ...current, messages: current.messages.slice(0, index) }))
-  return run({
-    thread_id: thread.id, message: content, edit_message_id: messageId, ...quizAiChoiceBody(),
-  }, key, optimistic)
+  return run({ thread_id: thread.id, message: content, edit_message_id: messageId, ...quizAiChoiceBody() }, key, optimistic)
 }
 
 /** 撤回：这条消息和它之后的消息都删掉（服务器上也删）。 */

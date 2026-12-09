@@ -27,11 +27,6 @@ function resolveAccent(question: PalaceQuizQuestion, state: QuizRuntimeState): s
   return 'var(--color-qf-violet)'
 }
 
-/**
- * Lightweight, non-interactive mirror of an adjacent question card mounted only
- * during an active vertical swipe so the next/previous card glides in smoothly
- * attached to the user's finger (Douyin-style).
- */
 export function PwaSwipeNeighborCard({
   position,
   question,
@@ -68,9 +63,7 @@ export function PwaSwipeNeighborCard({
     question.answer_payload.correct_option_ids
       ?? (question.answer_payload.correct_option_id ? [question.answer_payload.correct_option_id] : []),
   )
-  const selectedIds = new Set(
-    state.selectedOptionIds ?? (state.selectedOptionId ? [state.selectedOptionId] : []),
-  )
+  const selectedIds = new Set(state.selectedOptionIds ?? (state.selectedOptionId ? [state.selectedOptionId] : []))
   const hasNextForCard = index != null && questionCount > 0 ? index < questionCount - 1 : position === 'prev'
   const ctaTone = answered ? (state.correct === false ? 'bad' : 'ok') : undefined
 
@@ -219,10 +212,7 @@ export function PwaSwipeNeighborCard({
                       <div
                         key={opt.id}
                         className="flex items-start gap-2.5 rounded-[18px] px-3.5 py-3 text-[0.9375rem] leading-[1.48] text-[var(--color-qf-ink)]"
-                        style={{
-                          backgroundColor: optBg,
-                          boxShadow: optRing,
-                        }}
+                        style={{ backgroundColor: optBg, boxShadow: optRing }}
                       >
                         <span className="shrink-0 font-semibold text-[var(--color-qf-muted)]">{opt.id}.</span>
                         <span className="min-w-0 flex-1">{opt.text}</span>

@@ -25,8 +25,7 @@ export function isConfirmEnter(
   if (target instanceof HTMLTextAreaElement || target instanceof HTMLSelectElement) return false
   if (target instanceof HTMLElement && target.isContentEditable) return false
   if (
-    !options?.allowTextInput
-    && target instanceof HTMLInputElement
+    !options?.allowTextInput && target instanceof HTMLInputElement
     && !['button', 'submit', 'checkbox', 'radio'].includes(target.type)
   ) {
     return false
@@ -74,14 +73,6 @@ export interface ConfirmDialogProps {
   onCancel?: () => void
 }
 
-/**
- * 统一确认弹窗，替代全项目散落的 window.confirm / window.alert。
- *
- * - tone="danger"：确认按钮用 destructive 样式（删除、覆盖等不可逆操作）
- * - tone="default"：确认按钮用主操作样式
- *
- * 关闭（点遮罩 / ESC / 取消）统一走 onCancel；点确认走 onConfirm 后再关闭。
- */
 export function ConfirmDialog({
   open,
   onOpenChange,
@@ -121,9 +112,7 @@ export function ConfirmDialog({
           {description ? <DialogDescription>{description}</DialogDescription> : null}
         </DialogHeader>
         <DialogFooter>
-          <Button variant="outline" onClick={() => handleOpenChange(false)}>
-            {cancelText}
-          </Button>
+          <Button variant="outline" onClick={() => handleOpenChange(false)}>{cancelText}</Button>
           <Button
             variant={tone === 'danger' ? 'destructive' : 'default'}
             disabled={confirmDisabled}

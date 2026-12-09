@@ -1,10 +1,3 @@
-"""HTTP fetch for dictionary pages.
-
-Python's urllib honors the Windows system proxy. A paused Clash/V2Ray
-listener (commonly 127.0.0.1:7890/7897) then fails every lookup with
-connection refused. Probe that proxy and fall back to a direct connection.
-"""
-
 from __future__ import annotations
 
 import socket
@@ -21,9 +14,7 @@ _PROXY_PROBE_TIMEOUT_SECONDS: Final[float] = 0.2
 # Browser-like UA reduces Cambridge 403 rate (Saladict uses real browser cookies;
 # we send a stable desktop UA without credentials).
 _USER_AGENT = (
-    "Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
-    "AppleWebKit/537.36 (KHTML, like Gecko) "
-    "Chrome/122.0.0.0 Safari/537.36"
+    "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122.0.0.0 Safari/537.36"
 )
 
 _DEFAULT_HEADERS: Final[dict[str, str]] = {

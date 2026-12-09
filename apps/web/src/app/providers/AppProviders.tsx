@@ -34,20 +34,12 @@ export function AppProviders({ children }: PropsWithChildren) {
         stage: 'global_error',
         error: event.error ?? event.message ?? '未知前端错误',
         responseSummary: typeof event.filename === 'string' ? `${event.filename}:${event.lineno}:${event.colno}` : '',
-        meta: {
-          source: event.filename || '',
-          lineno: event.lineno || 0,
-          colno: event.colno || 0,
-        },
+        meta: { source: event.filename || '', lineno: event.lineno || 0, colno: event.colno || 0 },
       })
     }
 
     const handleUnhandledRejection = (event: PromiseRejectionEvent) => {
-      logAppError({
-        feature: 'unhandledrejection',
-        stage: 'global_promise_error',
-        error: event.reason,
-      })
+      logAppError({ feature: 'unhandledrejection', stage: 'global_promise_error', error: event.reason })
     }
 
     window.addEventListener('error', handleWindowError)

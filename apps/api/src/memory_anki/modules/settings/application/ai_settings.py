@@ -1,18 +1,3 @@
-"""AI 设置：供应商 → 密钥 → 模型。
-
-- 一个供应商 = 一个地址 + 接口格式；下面可以挂多个密钥；每个密钥各有自己能用的模型
-  （可从供应商一键拉取后勾选）。同一个供应商的不同密钥可以对应不同模型。
-- 一条「线路」= 供应商 + 密钥 + 模型。刷题流的出题和「AI 问」都从线路里选：
-  默认线路由设置决定，「AI 问」里还能临时换线路和思考程度。
-- 失败自动备用：选中的线路出错时，先换其他密钥/供应商里同一个模型，最后回到默认线路。
-- 思考程度：off / low / medium / high，设置里有默认值，调用时可单次覆盖。
-
-密钥只写不读：接口只返回「是否已填」和末尾 4 位。配置键都以 ``ai.`` 开头，
-``/settings`` 的通用读取接口会跳过这个前缀，密钥不会从那里漏出去。
-
-旧版只有一个中转站（``ai.base_url`` 等散键）；第一次读取时自动变成第一个供应商的第一个密钥。
-"""
-
 from __future__ import annotations
 
 import json
@@ -283,7 +268,9 @@ def public_ai_settings(session: Session | None) -> dict[str, Any]:
         "usable_count": len(routes),
         # 兼容旧字段（= 默认线路所在供应商）
         "model": default.model if default else DEFAULT_MODEL,
-        "protocol": next((p.protocol for p in settings.providers if default and p.id == default.provider_id), DEFAULT_PROTOCOL),
+        "protocol": next(
+            (p.protocol for p in settings.providers if default and p.id == default.provider_id), DEFAULT_PROTOCOL
+        ),
         "thinking_enabled": settings.default_effort != "off",
     }
 
@@ -395,19 +382,33 @@ def update_ai_settings(session: Session, payload: dict[str, Any]) -> dict[str, A
         merged_key = _merge_key(key, key_patch)
         provider_patch = {k: payload[k] for k in ("base_url", "protocol") if k in payload}
         providers[0] = replace(_merge_provider(first, provider_patch), keys=(merged_key, *first.keys[1:]))
-    _write(session, PROVIDERS_KEY, json.dumps(
-        [
-            {
-                "id": p.id, "name": p.name, "base_url": p.base_url, "protocol": p.protocol, "enabled": p.enabled,
-                "keys": [
-                    {"id": k.id, "name": k.name, "api_key": k.api_key, "enabled": k.enabled, "models": list(k.models)}
-                    for k in p.keys
-                ],
-            }
-            for p in providers
-        ],
-        ensure_ascii=False,
-    ))
+    _write(
+        session,
+        PROVIDERS_KEY,
+        json.dumps(
+            [
+                {
+                    "id": p.id,
+                    "name": p.name,
+                    "base_url": p.base_url,
+                    "protocol": p.protocol,
+                    "enabled": p.enabled,
+                    "keys": [
+                        {
+                            "id": k.id,
+                            "name": k.name,
+                            "api_key": k.api_key,
+                            "enabled": k.enabled,
+                            "models": list(k.models),
+                        }
+                        for k in p.keys
+                    ],
+                }
+                for p in providers
+            ],
+            ensure_ascii=False,
+        ),
+    )
     if "default_route" in payload:
         route = _route_from(payload.get("default_route"))
         _write(session, DEFAULT_ROUTE_KEY, json.dumps(route.as_dict()) if route else "")
@@ -487,8 +488,10 @@ def _draft(session: Session, payload: dict[str, Any]) -> tuple[AiProvider, AiKey
     if provider is None:
         provider = _provider_from_dict({"id": "draft"}, 0)
     if key is None:
-        key = (provider.keys[0] if provider.keys else _key_from_dict({"id": "draft"}, 0))
-    provider = _merge_provider(replace(provider, keys=()), {k: payload[k] for k in ("base_url", "protocol") if k in payload})
+        key = provider.keys[0] if provider.keys else _key_from_dict({"id": "draft"}, 0)
+    provider = _merge_provider(
+        replace(provider, keys=()), {k: payload[k] for k in ("base_url", "protocol") if k in payload}
+    )
     key = _merge_key(key, {k: payload[k] for k in ("api_key",) if k in payload})
     if not provider.base_url or not key.api_key:
         raise AiSettingsError("先填好这个供应商的地址和这把密钥。")
@@ -538,29 +541,52 @@ def test_ai_connection(session: Session, payload: dict[str, Any] | None = None) 
         prompt = "请只回复两个字：你好"
         if provider.protocol == "gemini":
             reply = call_gemini_text(
-                base_url=provider.base_url, api_key=key.api_key, model=model,
-                instruction="简短回答。", prompt=prompt, thinking=False, effort=None,
-                response_mime_type=None, timeout=60,
+                base_url=provider.base_url,
+                api_key=key.api_key,
+                model=model,
+                instruction="简短回答。",
+                prompt=prompt,
+                thinking=False,
+                effort=None,
+                response_mime_type=None,
+                timeout=60,
             )
         else:
             reply = call_chat_completion_text(
                 config=OpenAICompatibleChatConfig(
-                    api_key=key.api_key, base_url=provider.base_url, model=model,
-                    timeout_seconds=60, max_retries=0,
+                    api_key=key.api_key,
+                    base_url=provider.base_url,
+                    model=model,
+                    timeout_seconds=60,
+                    max_retries=0,
                 ),
                 messages=[{"role": "user", "content": prompt}],
             )
     except Exception as exc:  # noqa: BLE001 - every failure becomes a readable message
         message = _connection_error(exc)
         if label:
-            ai_call_log.append({
-                "scene": "test", "label": "测试连接", "relay": label, "model": model,
-                "ok": False, "latency_ms": int((time.monotonic() - started) * 1000), "error": message,
-            })
+            ai_call_log.append(
+                {
+                    "scene": "test",
+                    "label": "测试连接",
+                    "relay": label,
+                    "model": model,
+                    "ok": False,
+                    "latency_ms": int((time.monotonic() - started) * 1000),
+                    "error": message,
+                }
+            )
         return {"ok": False, "message": message}
     latency = int((time.monotonic() - started) * 1000)
-    ai_call_log.append({
-        "scene": "test", "label": "测试连接", "relay": label, "model": model,
-        "ok": True, "latency_ms": latency, "reply_chars": len(reply),
-    })
+    ai_call_log.append(
+        {
+            "scene": "test",
+            "label": "测试连接",
+            "relay": label,
+            "model": model,
+            "ok": True,
+            "latency_ms": latency,
+            "reply_chars": len(reply),
+        }
+    )
     return {"ok": True, "message": "连接成功", "reply": reply.strip()[:80], "latency_ms": latency}

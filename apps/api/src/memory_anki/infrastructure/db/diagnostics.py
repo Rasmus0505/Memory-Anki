@@ -1,4 +1,5 @@
 """Bounded DB latency diagnostics; never log SQL text or bound parameters."""
+
 from __future__ import annotations
 
 import logging

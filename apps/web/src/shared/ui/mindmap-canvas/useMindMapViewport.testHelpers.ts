@@ -40,12 +40,5 @@ export function flowNode(id: string, x: number, y: number) {
 }
 
 export function graphNode(id: string, parentId: string | null): MindMapNode {
-  return {
-    id,
-    type: 'chapter',
-    label: id,
-    originalId: 1,
-    parentId,
-    metadata: {},
-  }
+  return { id, type: 'chapter', label: id, originalId: 1, parentId, metadata: {} }
 }

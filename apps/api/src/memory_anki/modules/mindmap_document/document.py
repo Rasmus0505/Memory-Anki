@@ -35,10 +35,7 @@ def normalize_editor_doc(doc: Any, *, root_text: str, root_kind: str) -> dict[st
     root_children = root.get("children")
     if not isinstance(root_children, list):
         root_children = []
-    root["children"] = [
-        _normalize_editor_node(node, path=(index,))
-        for index, node in enumerate(root_children)
-    ]
+    root["children"] = [_normalize_editor_node(node, path=(index,)) for index, node in enumerate(root_children)]
     clone["theme"] = ensure_editor_dict(clone.get("theme")) or copy.deepcopy(DEFAULT_THEME)
     clone["theme"].setdefault("template", DEFAULT_THEME["template"])
     clone["theme"].setdefault("config", copy.deepcopy(DEFAULT_THEME["config"]))
@@ -56,9 +53,9 @@ def build_editor_state_fingerprint(state: dict[str, Any]) -> str:
         "editor_local_config": state.get("editor_local_config"),
         "lang": state.get("lang") or "zh",
     }
-    encoded = json.dumps(
-        payload, ensure_ascii=False, sort_keys=True, separators=(",", ":"), default=str
-    ).encode("utf-8")
+    encoded = json.dumps(payload, ensure_ascii=False, sort_keys=True, separators=(",", ":"), default=str).encode(
+        "utf-8"
+    )
     return hashlib.sha256(encoded).hexdigest()
 
 
@@ -136,9 +133,7 @@ def _build_legacy_node_uid(data: dict[str, Any], *, path: tuple[int, ...]) -> st
         "text": stringify_editor_value(data.get("text")).strip(),
         "type": node_type,
     }
-    encoded = json.dumps(
-        seed, ensure_ascii=False, sort_keys=True, separators=(",", ":")
-    ).encode("utf-8")
+    encoded = json.dumps(seed, ensure_ascii=False, sort_keys=True, separators=(",", ":")).encode("utf-8")
     return f"{node_type}-legacy-{hashlib.sha256(encoded).hexdigest()[:16]}"
 
 
@@ -159,6 +154,7 @@ def _normalize_editor_node(node: Any, *, path: tuple[int, ...]) -> dict[str, Any
         else []
     )
     return normalized
+
 
 def collect_node_descendants(
     editor_doc: Any,

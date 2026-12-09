@@ -30,9 +30,7 @@ export function formatQuizSelectedAnswer(
     )).join('；')
   }
   if (state.orderingIds?.length) {
-    return state.orderingIds
-      .map((id) => payload.items?.find((item) => item.id === id)?.text ?? id)
-      .join(' → ')
+    return state.orderingIds.map((id) => payload.items?.find((item) => item.id === id)?.text ?? id).join(' → ')
   }
   if (state.categorizationAssignments && Object.keys(state.categorizationAssignments).length) {
     return Object.entries(state.categorizationAssignments).map(([id, category]) => (

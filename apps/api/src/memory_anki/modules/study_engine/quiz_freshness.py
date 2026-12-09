@@ -1,16 +1,3 @@
-"""近期答对过的题不再重出（纯计算）。
-
-复习单元到期时，原来会把单元里的题全部再出一遍：昨天刚答对的题今天又来一遍，既没有
-复习价值又浪费时间。这里按每道题自己的最近一次作答来筛：
-
-- 最近一次作答（其他轮次、更早的学习日）是答对、且距今不到 ``days`` 个学习日 → 这次不出；
-- 答错过的、从没做过的、很久没见的题照常出；
-- 一个单元的题全被筛掉时，抽 ``keep_per_unit`` 道最久没见的题做抽查，单元照样能评分；
-- 本轮已经作答过的题（``pinned``）永远留在题池里，作答记录不会因为改设置而消失。
-
-``history``：题目 → (距今第几个学习日, 最近一次是否答对)。只含其他轮次的作答。
-"""
-
 from __future__ import annotations
 
 from collections.abc import Iterable, Mapping, Sequence
@@ -68,11 +55,7 @@ def drop_recent_correct(
     """返回 (留下的题, 被跳过的题号)。顺序保持输入顺序。"""
     if days <= 0 or not history:
         return list(questions), []
-    skip = {
-        q.id
-        for q in questions
-        if q.id not in pinned and is_recent_correct(history.get(q.id), days)
-    }
+    skip = {q.id for q in questions if q.id not in pinned and is_recent_correct(history.get(q.id), days)}
     if not skip:
         return list(questions), []
     # 整个单元都被筛掉：抽最久没见的几道（同样久按题号）留下做抽查。

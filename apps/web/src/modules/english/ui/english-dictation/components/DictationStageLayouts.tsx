@@ -100,11 +100,7 @@ export function DictationStageLayouts({
               className="ed-theater__filmstrip"
             />
           ) : null}
-          <DictationHintBar
-            settings={settings}
-            onOpenShortcuts={onOpenShortcuts}
-            className="ed-theater__hints"
-          />
+          <DictationHintBar settings={settings} onOpenShortcuts={onOpenShortcuts} className="ed-theater__hints" />
         </div>
       </div>
     )

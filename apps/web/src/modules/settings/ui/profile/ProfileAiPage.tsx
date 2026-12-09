@@ -9,10 +9,6 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/shared/components/ui
 import { AiLogsPanel } from './ai/AiLogsPanel'
 import { AiProvidersPanel } from './ai/AiProvidersPanel'
 
-/**
- * AI 设置：模型（供应商 → 密钥 → 模型 + 默认思考程度）、出题方案、调用记录。
- * 「出题方案」由页面层传进来（它属于刷题流的出题组件）。密钥只写不读。
- */
 export default function ProfileAiPage({ plansPanel }: { plansPanel?: ReactNode }) {
   const [settings, setSettings] = useState<AiSettings | null>(null)
   const [error, setError] = useState('')

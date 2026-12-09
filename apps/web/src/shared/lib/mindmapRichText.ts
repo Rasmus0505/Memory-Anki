@@ -4,17 +4,12 @@ export const HIGHLIGHT_BG = '#fef08c'
 export const HIGHLIGHT_SPAN_ATTR = 'data-emphasis="highlight"'
 export const HIGHLIGHT_SPAN_STYLE = `background-color:${HIGHLIGHT_BG};color:inherit`
 
-const SCRIPT_OR_EVENT_RE =
-  /<\s*script\b[^>]*>.*?<\s*\/\s*script\s*>|on\w+\s*=\s*("[^"]*"|'[^']*'|[^\s>]+)/gi
+const SCRIPT_OR_EVENT_RE = /<\s*script\b[^>]*>.*?<\s*\/\s*script\s*>|on\w+\s*=\s*("[^"]*"|'[^']*'|[^\s>]+)/gi
 const DISALLOWED_TAG_RE = /<\/?(?!\/?\s*(?:div|br|span|u|mark)\b)[a-zA-Z][^>]*>/gi
 
 export function stripMindMapHtml(value: unknown): string {
   if (typeof value !== 'string') return ''
-  return value
-    .replace(/<br\s*\/?>/gi, '\n')
-    .replace(/<[^>]+>/g, '')
-    .replace(/&nbsp;/g, ' ')
-    .replace(/&lt;/g, '<')
+  return value.replace(/<br\s*\/?>/gi, '\n').replace(/<[^>]+>/g, '').replace(/&nbsp;/g, ' ').replace(/&lt;/g, '<')
     .replace(/&gt;/g, '>')
     .replace(/&amp;/g, '&')
     .replace(/&quot;/g, '"')
@@ -31,10 +26,7 @@ export function isBlankMindMapText(value: unknown): boolean {
 
 export function hasHighlightMarkup(value: unknown): boolean {
   if (typeof value !== 'string') return false
-  return (
-    value.includes('data-emphasis="highlight"')
-    || value.includes("data-emphasis='highlight'")
-  )
+  return (value.includes('data-emphasis="highlight"') || value.includes("data-emphasis='highlight'"))
 }
 
 /** True when a value contains one of the editor's supported HTML tags. */
@@ -49,11 +41,7 @@ export function sanitizeMindMapRichHtml(value: unknown): string {
 }
 
 export function escapeHtmlText(text: string): string {
-  return text
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;')
+  return text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
 }
 
 export function wrapHighlightHtml(innerHtmlOrText: string, alreadyEscaped = false): string {
@@ -87,10 +75,7 @@ export function applyEmphasisMarksToHtml(
     const escaped = escapeHtmlText(fragment)
     const index = html.indexOf(escaped)
     if (index < 0) continue
-    html =
-      html.slice(0, index)
-      + wrapHighlightHtml(escaped, true)
-      + html.slice(index + escaped.length)
+    html = html.slice(0, index) + wrapHighlightHtml(escaped, true) + html.slice(index + escaped.length)
   }
   if (!hasHighlightMarkup(html)) return ''
   return `<div>${html}</div>`

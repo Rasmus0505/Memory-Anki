@@ -22,12 +22,7 @@ export class RouteErrorBoundary extends Component<
   PropsWithChildren<RouteErrorBoundaryProps>,
   RouteErrorBoundaryState
 > {
-  state: RouteErrorBoundaryState = {
-    error: null,
-    repairing: false,
-    componentStack: '',
-    copyStatus: 'idle',
-  }
+  state: RouteErrorBoundaryState = { error: null, repairing: false, componentStack: '', copyStatus: 'idle' }
 
   static getDerivedStateFromError(error: Error): RouteErrorBoundaryState {
     return { error, repairing: false, componentStack: '', copyStatus: 'idle' }
@@ -91,9 +86,7 @@ export class RouteErrorBoundary extends Component<
           description={
             <span className="space-y-2">
               <span className="block">
-                {chunkError
-                  ? '应用可能刚发布了新版本，旧的页面资源已不存在。刷新页面即可加载最新版本。'
-                  : '页面渲染遇到异常，导航仍然可用。你可以重试渲染，或刷新整页。'}
+                {chunkError ? '应用可能刚发布了新版本，旧的页面资源已不存在。刷新页面即可加载最新版本。' : '页面渲染遇到异常，导航仍然可用。你可以重试渲染，或刷新整页。'}
               </span>
               {error.message ? (
                 <span className="block text-xs text-muted-foreground">错误信息：{error.message}</span>
@@ -112,18 +105,12 @@ export class RouteErrorBoundary extends Component<
                     <Button type="button" disabled={repairing} onClick={() => void this.handleChunkRecovery()}>
                       {repairing ? '正在修复…' : '修复并刷新'}
                     </Button>
-                    <Button type="button" variant="outline" onClick={() => window.location.reload()}>
-                      直接刷新
-                    </Button>
+                    <Button type="button" variant="outline" onClick={() => window.location.reload()}>直接刷新</Button>
                   </>
                 ) : (
                   <>
-                    <Button type="button" onClick={this.handleRetry}>
-                      重试
-                    </Button>
-                    <Button type="button" variant="outline" onClick={() => window.location.reload()}>
-                      刷新页面
-                    </Button>
+                    <Button type="button" onClick={this.handleRetry}>重试</Button>
+                    <Button type="button" variant="outline" onClick={() => window.location.reload()}>刷新页面</Button>
                   </>
                 )}
                 <Button type="button" variant="outline" onClick={() => void this.copyDiagnostics()}>

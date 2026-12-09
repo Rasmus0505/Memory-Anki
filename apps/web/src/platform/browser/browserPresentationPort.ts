@@ -21,8 +21,7 @@ function session(release: () => void): PresentationSession {
 
 function fullscreenElement() {
   const webkitDocument = document as WebkitFullscreenDocument
-  return document.fullscreenElement
-    ?? webkitDocument.webkitFullscreenElement
+  return document.fullscreenElement ?? webkitDocument.webkitFullscreenElement
     ?? webkitDocument.webkitCurrentFullScreenElement
     ?? null
 }
@@ -54,8 +53,7 @@ export const browserPresentationPort: PresentationPort = {
   async exitFullscreen() {
     if (!fullscreenElement()) return
     const webkitDocument = document as WebkitFullscreenDocument
-    const exit = document.exitFullscreen
-      ?? webkitDocument.webkitExitFullscreen
+    const exit = document.exitFullscreen ?? webkitDocument.webkitExitFullscreen
       ?? webkitDocument.webkitCancelFullScreen
     if (!exit) return
     try {
@@ -78,9 +76,7 @@ export const browserPresentationPort: PresentationPort = {
       '--memory-anki-mindmap-fullscreen-width',
       '--memory-anki-mindmap-fullscreen-height',
     ] as const
-    const previousProperties = Object.fromEntries(
-      properties.map((name) => [name, root.style.getPropertyValue(name)]),
-    ) as Record<(typeof properties)[number], string>
+    const previousProperties = Object.fromEntries(properties.map((name) => [name, root.style.getPropertyValue(name)])) as Record<(typeof properties)[number], string>
     const previousBodyStyle = body.getAttribute('style')
     const previousRootOverflow = root.style.overflow
 

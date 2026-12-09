@@ -75,9 +75,7 @@ def save_subject_editor_state(
 
 
 def sync_subject_editor_root(subject: Subject) -> None:
-    payload = sync_editor_root_payload(
-        subject.editor_doc, root_text=subject.name, root_kind="subject"
-    )
+    payload = sync_editor_root_payload(subject.editor_doc, root_text=subject.name, root_kind="subject")
     if payload is not None:
         subject.editor_doc = payload
 

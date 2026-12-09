@@ -67,10 +67,6 @@ export interface StagePracticeProps {
 const noop = () => undefined
 const noDuration = () => null
 
-/**
- * 只看做错的 / 标记的：真题没有，补漏回看时用。
- * 这一行从开始做就一直在（没有错题时按钮是灰的）：原来第一次答错才冒出来，整张题卡被往下挤一行。
- */
 export function PracticeFilterChips({ filter, counts, onFilter }: {
   filter: PracticeFilter
   counts: { all: number; wrong: number; marked: number }

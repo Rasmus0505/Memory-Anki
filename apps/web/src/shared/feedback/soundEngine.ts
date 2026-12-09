@@ -1,12 +1,3 @@
-/**
- * Memory Anki 统一音效引擎（五音色四层混搭，零外部音频资源）。
- *
- * 五种音色全部落在 D 大调五声音阶，按四个层级分工：
- * - L1 触感（干声、最轻）：极简（界面/打字/翻页）、果冻（刷题按压/滑动）
- * - L2 动作（小房间、中等）：卡林巴（前进/展开/评分/答对）、温木（收起/删除/出错/石块）、果冻（充能）
- * - L3 结果（双层、较响）：卡林巴主旋律 + 晶透高音点亮
- * - L4 庆祝（三层、最响）：温木低音托底 + 卡林巴 + 晶透高音
- */
 
 import { REVIEW_FEEDBACK_EFFECTIVE_VOLUME_MAX } from '@/shared/feedback/reviewFeedbackSettings'
 
@@ -42,12 +33,7 @@ export interface SoundPlayer {
 export const SOUND_LAYERS = {
   touch: (timbre: SoundTimbre): MixSpec => ({ layers: [{ timbre }], dry: true }),
   act: (timbre: SoundTimbre): MixSpec => ({ layers: [{ timbre }] }),
-  result: {
-    layers: [
-      { timbre: 'kalimba' as const },
-      { timbre: 'glass' as const, min: 2, vel: 0.5 },
-    ],
-  } satisfies MixSpec,
+  result: { layers: [{ timbre: 'kalimba' as const }, { timbre: 'glass' as const, min: 2, vel: 0.5 }] } satisfies MixSpec,
   celebrate: {
     layers: [
       { timbre: 'marimba' as const, max: 0, vel: 0.7 },
@@ -58,16 +44,9 @@ export const SOUND_LAYERS = {
 } as const
 
 /** 四档响度系数：保证 L1 触感 < L2 动作 < L3 结果 < L4 庆祝 的清晰层级。 */
-export const TIER_GAIN: Record<SoundTier, number> = {
-  micro: 0.24,
-  action: 0.48,
-  result: 0.74,
-  celebrate: 1.0,
-}
+export const TIER_GAIN: Record<SoundTier, number> = { micro: 0.24, action: 0.48, result: 0.74, celebrate: 1.0 }
 
-/* -------------------------------------------------------------------------- */
 /* Shared AudioContext & iOS Safari PWA unlock                                */
-/* -------------------------------------------------------------------------- */
 
 let sharedAudioContext: AudioContext | null = null
 
@@ -76,10 +55,7 @@ const PENDING_SOUND_MAX_AGE_MS = 450
 /** Keep short tones off a currentTime that WebKit has already consumed. */
 const AUDIO_SCHEDULE_LEAD_S = 0.03
 
-type PendingSound = {
-  at: number
-  play: (context: AudioContext) => void
-}
+type PendingSound = { at: number; play: (context: AudioContext) => void }
 
 let pendingSound: PendingSound | null = null
 let stateListenerContext: AudioContext | null = null
@@ -97,12 +73,6 @@ function isAudible(context: AudioContext) {
   return context.state === 'running'
 }
 
-/**
- * True when the browser can never make this context audible again, so it must be
- * replaced. Only `closed` is terminal. Mobile Safari's `interrupted` state looks
- * dead but resumes fine once the app is back in the foreground with a user gesture,
- * so replacing it on every wake-up would churn contexts for nothing.
- */
 function isDeadContext(context: AudioContext) {
   return (context.state as string) === 'closed'
 }
@@ -185,17 +155,11 @@ function unlockAudioContextForIosSafariGesture() {
 if (typeof document !== 'undefined') {
   const passiveUnlockEvents = ['touchstart', 'pointerdown'] as const
   for (const eventName of passiveUnlockEvents) {
-    document.addEventListener(eventName, unlockAudioContextForIosSafariGesture, {
-      passive: true,
-      capture: true,
-    })
+    document.addEventListener(eventName, unlockAudioContextForIosSafariGesture, { passive: true, capture: true })
   }
   const gestureUnlockEvents = ['touchend', 'pointerup', 'click'] as const
   for (const eventName of gestureUnlockEvents) {
-    document.addEventListener(eventName, unlockAudioContextForIosSafariGesture, {
-      passive: false,
-      capture: true,
-    })
+    document.addEventListener(eventName, unlockAudioContextForIosSafariGesture, { passive: false, capture: true })
   }
   // Coming back from the background or the lock screen: the context may be
   // interrupted (or closed) and resume() alone will not bring it back.
@@ -260,9 +224,7 @@ export function clampFeedbackVolume(value: number) {
   return Math.max(0, Math.min(REVIEW_FEEDBACK_EFFECTIVE_VOLUME_MAX, value))
 }
 
-/* -------------------------------------------------------------------------- */
 /* Master bus: limiter + warm small-room reverb                               */
-/* -------------------------------------------------------------------------- */
 
 interface AudioBus {
   wet: AudioNode
@@ -364,9 +326,7 @@ function getAudioBus(context: AudioContext): AudioBus {
   return bus
 }
 
-/* -------------------------------------------------------------------------- */
 /* Synthesis primitives (D major pentatonic)                                  */
-/* -------------------------------------------------------------------------- */
 
 const PENTA = [0, 2, 4, 7, 9] as const
 
@@ -466,9 +426,7 @@ function nz(
   src.stop(t + a + d + 0.05)
 }
 
-/* -------------------------------------------------------------------------- */
 /* The 5 Timbre Families                                                      */
-/* -------------------------------------------------------------------------- */
 
 interface TimbreFamily {
   reg: number
@@ -558,9 +516,7 @@ const TIMBRES: Record<SoundTimbre, TimbreFamily> = {
   },
 }
 
-/* -------------------------------------------------------------------------- */
 /* Layered Player & Public Runner                                             */
-/* -------------------------------------------------------------------------- */
 
 function makeMixPlayer(c: AudioContext, o: AudioNode, t0: number, spec: MixSpec): SoundPlayer {
   const base = TIMBRES[spec.layers[0]!.timbre]

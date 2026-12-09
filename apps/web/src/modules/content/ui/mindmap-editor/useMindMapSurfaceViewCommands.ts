@@ -3,10 +3,7 @@ import type { MindMapEditorState } from '@/shared/api/contracts'
 import type { MindMapSelection } from '@/modules/content/domain/mindmap-document-entity'
 import type { MindMapCanvasViewCommand } from '@/shared/ui/mindmap-canvas'
 import { buildSelectionFromDoc } from './documentGraphProjection'
-import {
-  selectedInteraction,
-  type MindMapInteractionState,
-} from './mindMapEditorSurfaceKeyboard'
+import { selectedInteraction, type MindMapInteractionState } from './mindMapEditorSurfaceKeyboard'
 
 interface UseMindMapSurfaceViewCommandsOptions {
   focusRequestNodeUid: string | null
@@ -55,26 +52,16 @@ export function useMindMapSurfaceViewCommands({
         return
       }
       viewCommandNonceRef.current += 1
-      setViewCommand({
-        type: 'center',
-        nodeId: nodeUid,
-        nonce: viewCommandNonceRef.current,
-      })
+      setViewCommand({ type: 'center', nodeId: nodeUid, nonce: viewCommandNonceRef.current })
     },
     [commitEditingDraft, getCurrentEditorDoc, interactionRef, onNodeActiveRef, replaceInteraction],
   )
 
   const requestFitView = useCallback(() => {
     viewCommandNonceRef.current += 1
-    setViewCommand({
-      type: 'fit',
-      nonce: viewCommandNonceRef.current,
-    })
+    setViewCommand({ type: 'fit', nonce: viewCommandNonceRef.current })
   }, [])
 
-  // Each focusRequestNonce must run at most once. Including requestFocusNode in deps is
-  // unsafe: hosts pass unstable onNodeActive, which used to recreate requestFocusNode and
-  // re-enter this effect, nesting setViewCommand until React #185 (max update depth).
   useEffect(() => {
     if (!focusRequestNodeUid || focusRequestNonce <= 0) return
     if (handledFocusRequestNonceRef.current === focusRequestNonce) return
@@ -89,11 +76,7 @@ export function useMindMapSurfaceViewCommands({
     if (handledRevealFollowNonceRef.current === revealFollowNonce) return
     handledRevealFollowNonceRef.current = revealFollowNonce
     viewCommandNonceRef.current += 1
-    setViewCommand({
-      type: 'reveal',
-      nodeIds: revealFollowNodeIds,
-      nonce: viewCommandNonceRef.current,
-    })
+    setViewCommand({ type: 'reveal', nodeIds: revealFollowNodeIds, nonce: viewCommandNonceRef.current })
   }, [revealFollowNodeIds, revealFollowNonce])
 
   return { viewCommand, requestFocusNode, requestFitView }

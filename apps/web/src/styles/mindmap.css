@@ -2,90 +2,41 @@
 
 /* Mind-map frame scene chrome: border + soft glow + top accent by product mode. */
 
-/*
- * English / text-selection modes (PWA + desktop):
- * - Allow native text selection (double-tap word, drag range, system Copy)
- * - Prefer whole-word wrapping (layout also widens cards for long English tokens)
- * - Keep touch from being stolen by map pan when interacting with node text
- * - Restore iOS/Android callout; role=button + :active transform otherwise eats it
- */
-[data-english-mode='true'] .mindmap-node-text,
-[data-text-mode='true'] .mindmap-node-text {
-  -webkit-user-select: text;
-  user-select: text;
-  touch-action: auto;
-  -webkit-touch-callout: default;
-  overflow-wrap: break-word;
-  word-break: normal;
+[data-english-mode='true'] .mindmap-node-text, [data-text-mode='true'] .mindmap-node-text {
+  -webkit-user-select: text; user-select: text; touch-action: auto; -webkit-touch-callout: default;
+  overflow-wrap: break-word; word-break: normal;
 }
 
-[data-text-mode='true'] .mindmap-node-text:active {
-  transform: none;
+[data-text-mode='true'] .mindmap-node-text:active { transform: none; }
+[data-english-mode='true'] .mindmap-node-text [data-reading-word='true'] { -webkit-touch-callout: none; }
+
+.memory-anki-mindmap-viewport .react-flow__node, .mindmap-node-text, .mindmap-node-type {
+  -webkit-font-smoothing: auto; -moz-osx-font-smoothing: auto; text-rendering: auto;
 }
 
-[data-english-mode='true'] .mindmap-node-text [data-reading-word='true'] {
-  -webkit-touch-callout: none;
-}
+.mindmap-node-text { position: relative; overflow-wrap: break-word; word-break: normal; }
+.mindmap-node-text.select-none, .mindmap-node-text.select-none * { -webkit-user-select: none; user-select: none; }
 
-.memory-anki-mindmap-viewport .react-flow__node,
-.mindmap-node-text,
-.mindmap-node-type {
-  -webkit-font-smoothing: auto;
-  -moz-osx-font-smoothing: auto;
-  text-rendering: auto;
-}
-
-.mindmap-node-text {
-  position: relative;
-  overflow-wrap: break-word;
-  word-break: normal;
-}
-
-/*
- * Highlight spans paint a background. Chrome then drops dblclick on that text
- * unless selection is blocked on the span itself, not only the parent.
- * English / text-select modes override this below.
- */
-.mindmap-node-text.select-none,
-.mindmap-node-text.select-none * {
-  -webkit-user-select: none;
-  user-select: none;
-}
-
-[data-english-mode='true'] .mindmap-node-text,
-[data-english-mode='true'] .mindmap-node-text *,
-[data-text-mode='true'] .mindmap-node-text,
-[data-text-mode='true'] .mindmap-node-text * {
-  -webkit-user-select: text;
-  user-select: text;
+[data-english-mode='true'] .mindmap-node-text, [data-english-mode='true'] .mindmap-node-text *, [data-text-mode='true'] .mindmap-node-text, [data-text-mode='true'] .mindmap-node-text * {
+  -webkit-user-select: text; user-select: text;
 }
 
 /* Shared card typography: identical in display / edit / english / text / concealed. */
 .mindmap-node-type {
-  font-family: var(--font-sans);
-  font-kerning: normal;
-  text-wrap: pretty;
-  text-autospace: normal;
-  line-break: strict;
+  font-family: var(--font-sans); font-kerning: normal; text-wrap: pretty; text-autospace: normal; line-break: strict;
   letter-spacing: 0;
 }
 
 /* English words: underline + inset glow only — zero width change, zero re-wrap. */
 .mindmap-reading-word {
-  cursor: pointer;
-  border-radius: 3px;
-  color: inherit;
-  text-decoration: underline dotted 1.5px hsl(168 51% 50% / 0.55);
-  text-underline-offset: 0.24em;
+  cursor: pointer; border-radius: 3px; color: inherit;
+  text-decoration: underline dotted 1.5px hsl(168 51% 50% / 0.55); text-underline-offset: 0.24em;
   transition: background-color 150ms ease, box-shadow 150ms ease, text-decoration-color 200ms ease;
   animation: mindmap-reading-word-in 350ms ease both;
 }
 
-.mindmap-reading-word:hover,
-.mindmap-reading-word:focus-visible {
-  outline: none;
-  background-color: hsl(168 63% 88% / 0.8);
-  box-shadow: 0 0 0 2px hsl(168 63% 88% / 0.8);
+.mindmap-reading-word:hover, .mindmap-reading-word:focus-visible {
+  outline: none; background-color: hsl(168 63% 88% / 0.8); box-shadow: 0 0 0 2px hsl(168 63% 88% / 0.8);
   text-decoration-color: var(--color-primary);
 }
 
@@ -95,20 +46,12 @@
 
 /* Text-select mode: faint letter-paper rules aligned to the line box. */
 [data-text-mode='true'] .mindmap-node-text::before {
-  content: '';
-  position: absolute;
-  inset: 0 -4px;
-  pointer-events: none;
-  background: repeating-linear-gradient(
-    to bottom,
-    transparent 0 calc(1lh - 1px),
-    hsl(168 60% 55% / 0.2) calc(1lh - 1px) 1lh
-  );
+  content: ''; position: absolute; inset: 0 -4px; pointer-events: none;
+  background: repeating-linear-gradient( to bottom, transparent 0 calc(1lh - 1px), hsl(168 60% 55% / 0.2) calc(1lh - 1px) 1lh );
   animation: mindmap-rules-in 300ms ease both;
 }
 
-[data-text-mode='true'] .mindmap-node-text::selection,
-[data-text-mode='true'] .mindmap-node-text *::selection {
+[data-text-mode='true'] .mindmap-node-text::selection, [data-text-mode='true'] .mindmap-node-text *::selection {
   background: hsl(168 76% 60% / 0.3);
 }
 
@@ -117,29 +60,12 @@
 }
 
 /* Concealed: real label keeps the box size, placeholder sits on top. */
-.mindmap-node-concealed-sizer {
-  visibility: hidden;
-}
+.mindmap-node-concealed-sizer { visibility: hidden; }
 
 .mindmap-node-text > .mindmap-node-concealed {
-  position: absolute;
-  inset: 0;
-  margin: auto;
-  width: max-content;
-  height: max-content;
+  position: absolute; inset: 0; margin: auto; width: max-content; height: max-content;
 }
 
-/*
- * Yellow knowledge emphasis — must remain visible in every mind-map surface
- * (edit / review / practice / lookup / import / rating), not only the editor chrome.
- * Markup may include inline styles; these rules are a mode-independent fallback
- * so highlights never disappear when a host omits Tailwind utilities.
- */
-/*
- * Highlighter stroke: soft-edged marker band across the lower ~60% of the line.
- * No padding, so highlighted text wraps exactly like plain text in every mode.
- * `background` (not background-color) with !important beats stored inline styles.
- */
 [data-emphasis='highlight'],
 .mindmap-node-text [data-emphasis='highlight'],
 .mindmap-rich-text [data-emphasis='highlight'],
@@ -172,12 +98,7 @@
     background-color 180ms ease;
 }
 
-/* Scene badge sits clear of the in-canvas toolbar (top bar) from sm up; below
-   that the row is too tight to share, so the badge hides (see bottom of file). */
-.memory-anki-mindmap-scene > .memory-anki-mindmap-scene-label {
-  top: 0.45rem;
-  right: 0.5rem;
-}
+.memory-anki-mindmap-scene > .memory-anki-mindmap-scene-label { top: 0.45rem; right: 0.5rem; }
 
 .memory-anki-mindmap-scene::before {
   content: "";
@@ -213,26 +134,14 @@
 }
 
 .memory-anki-mindmap-scene-label::before {
-  content: "";
-  width: 0.4rem;
-  height: 0.4rem;
-  border-radius: 999px;
-  background: currentColor;
-  opacity: 0.9;
+  content: ""; width: 0.4rem; height: 0.4rem; border-radius: 999px; background: currentColor; opacity: 0.9;
 }
 
 /* —— 编辑：琥珀工坊，温暖的施工感 —— */
 .memory-anki-mindmap-scene-edit {
   border-color: color-mix(in oklab, var(--color-primary) 42%, var(--color-paper-line)) !important;
-  box-shadow:
-    0 0 0 1px color-mix(in oklab, var(--color-primary) 20%, transparent),
-    0 0 28px color-mix(in oklab, var(--color-primary) 14%, transparent),
-    var(--shadow-soft);
-  background-image: linear-gradient(
-    180deg,
-    color-mix(in oklab, var(--color-primary) 6%, transparent),
-    transparent 42%
-  );
+  box-shadow: 0 0 0 1px color-mix(in oklab, var(--color-primary) 20%, transparent), 0 0 28px color-mix(in oklab, var(--color-primary) 14%, transparent), var(--shadow-soft);
+  background-image: linear-gradient( 180deg, color-mix(in oklab, var(--color-primary) 6%, transparent), transparent 42% );
 }
 
 .memory-anki-mindmap-scene-edit::before {
@@ -240,49 +149,32 @@
 }
 
 .memory-anki-mindmap-scene-edit .memory-anki-mindmap-scene-label {
-  color: var(--color-primary-strong);
-  border-color: color-mix(in oklab, var(--color-primary) 35%, transparent);
+  color: var(--color-primary-strong); border-color: color-mix(in oklab, var(--color-primary) 35%, transparent);
   background: color-mix(in oklab, var(--color-paper-card) 86%, var(--color-primary));
 }
 
 /* —— 正式复习：暖梅子，沉静庄重 —— */
 .memory-anki-mindmap-scene-review {
   border-color: color-mix(in oklab, hsl(318 24% 46%) 40%, var(--color-paper-line)) !important;
-  box-shadow:
-    0 0 0 1px color-mix(in oklab, hsl(318 24% 46%) 18%, transparent),
-    0 0 30px color-mix(in oklab, hsl(318 24% 46%) 12%, transparent),
-    var(--shadow-soft);
-  background-image: linear-gradient(
-    180deg,
-    color-mix(in oklab, hsl(318 24% 46%) 6%, transparent),
-    transparent 44%
-  );
+  box-shadow: 0 0 0 1px color-mix(in oklab, hsl(318 24% 46%) 18%, transparent), 0 0 30px color-mix(in oklab, hsl(318 24% 46%) 12%, transparent), var(--shadow-soft);
+  background-image: linear-gradient( 180deg, color-mix(in oklab, hsl(318 24% 46%) 6%, transparent), transparent 44% );
 }
 
-.memory-anki-mindmap-scene-review::before {
-  background: linear-gradient(90deg, hsl(318 28% 52%), hsl(340 40% 58%));
-}
+.memory-anki-mindmap-scene-review::before { background: linear-gradient(90deg, hsl(318 28% 52%), hsl(340 40% 58%)); }
 
 .memory-anki-mindmap-scene-review .memory-anki-mindmap-scene-label {
-  color: hsl(318 28% 36%);
-  border-color: color-mix(in oklab, hsl(318 24% 46%) 32%, transparent);
+  color: hsl(318 28% 36%); border-color: color-mix(in oklab, hsl(318 24% 46%) 32%, transparent);
   background: color-mix(in oklab, var(--color-paper-card) 88%, hsl(318 24% 46%));
 }
 
-.dark .memory-anki-mindmap-scene-review .memory-anki-mindmap-scene-label {
-  color: hsl(318 28% 36%);
-}
+.dark .memory-anki-mindmap-scene-review .memory-anki-mindmap-scene-label { color: hsl(318 28% 36%); }
 
 /* 随心复习由卡片外壳承载身份，画布不再叠加舞台边框。 */
 .memory-anki-mindmap-frame.freestyle-review-map-surface.memory-anki-mindmap-scene-review {
-  border-color: transparent !important;
-  box-shadow: none !important;
-  background-image: none !important;
+  border-color: transparent !important; box-shadow: none !important; background-image: none !important;
 }
 
-.memory-anki-mindmap-frame.freestyle-review-map-surface.memory-anki-mindmap-scene-review::before {
-  content: none;
-}
+.memory-anki-mindmap-frame.freestyle-review-map-surface.memory-anki-mindmap-scene-review::before { content: none; }
 
 .memory-anki-mindmap-frame.freestyle-review-map-surface.memory-anki-mindmap-scene-review .memory-anki-mindmap-scene-label {
   display: none;
@@ -291,84 +183,48 @@
 /* —— 练习：青绿，轻量训练感 —— */
 .memory-anki-mindmap-scene-practice {
   border-color: color-mix(in oklab, var(--color-success) 42%, var(--color-border)) !important;
-  box-shadow:
-    0 0 0 1px color-mix(in oklab, var(--color-success) 18%, transparent),
-    0 0 28px color-mix(in oklab, var(--color-success) 12%, transparent),
-    var(--shadow-soft);
-  background-image: linear-gradient(
-    180deg,
-    color-mix(in oklab, var(--color-success) 7%, transparent),
-    transparent 44%
-  );
+  box-shadow: 0 0 0 1px color-mix(in oklab, var(--color-success) 18%, transparent), 0 0 28px color-mix(in oklab, var(--color-success) 12%, transparent), var(--shadow-soft);
+  background-image: linear-gradient( 180deg, color-mix(in oklab, var(--color-success) 7%, transparent), transparent 44% );
 }
 
 .memory-anki-mindmap-scene-practice::before {
-  background: linear-gradient(
-    90deg,
-    color-mix(in oklab, var(--color-success) 85%, white),
-    color-mix(in oklab, hsl(180 48% 42%) 80%, var(--color-success))
-  );
+  background: linear-gradient( 90deg, color-mix(in oklab, var(--color-success) 85%, white), color-mix(in oklab, hsl(180 48% 42%) 80%, var(--color-success)) );
 }
 
 .memory-anki-mindmap-scene-practice .memory-anki-mindmap-scene-label {
-  color: var(--color-success);
-  border-color: color-mix(in oklab, var(--color-success) 32%, transparent);
+  color: var(--color-success); border-color: color-mix(in oklab, var(--color-success) 32%, transparent);
   background: color-mix(in oklab, var(--color-background) 90%, var(--color-success));
 }
 
 /* —— 评分：琥珀脉冲，当前最醒目 —— */
 .memory-anki-mindmap-scene-rating {
   border-color: color-mix(in oklab, var(--color-warning) 55%, var(--color-border)) !important;
-  box-shadow:
-    0 0 0 1px color-mix(in oklab, var(--color-warning) 28%, transparent),
-    0 0 0 4px color-mix(in oklab, var(--color-warning) 10%, transparent),
-    0 0 34px color-mix(in oklab, var(--color-warning) 22%, transparent),
-    var(--shadow-soft);
-  background-image: linear-gradient(
-    180deg,
-    color-mix(in oklab, var(--color-warning) 10%, transparent),
-    transparent 48%
-  );
+  box-shadow: 0 0 0 1px color-mix(in oklab, var(--color-warning) 28%, transparent), 0 0 0 4px color-mix(in oklab, var(--color-warning) 10%, transparent), 0 0 34px color-mix(in oklab, var(--color-warning) 22%, transparent), var(--shadow-soft);
+  background-image: linear-gradient( 180deg, color-mix(in oklab, var(--color-warning) 10%, transparent), transparent 48% );
   animation: memory-anki-mindmap-scene-rating-glow 2.4s ease-in-out infinite;
 }
 
 .memory-anki-mindmap-scene-rating::before {
-  background: linear-gradient(
-    90deg,
-    color-mix(in oklab, var(--color-warning) 90%, white),
-    color-mix(in oklab, hsl(18 90% 56%) 80%, var(--color-warning))
-  );
+  background: linear-gradient( 90deg, color-mix(in oklab, var(--color-warning) 90%, white), color-mix(in oklab, hsl(18 90% 56%) 80%, var(--color-warning)) );
 }
 
 .memory-anki-mindmap-scene-rating .memory-anki-mindmap-scene-label {
-  color: hsl(28 80% 34%);
-  border-color: color-mix(in oklab, var(--color-warning) 40%, transparent);
+  color: hsl(28 80% 34%); border-color: color-mix(in oklab, var(--color-warning) 40%, transparent);
   background: color-mix(in oklab, var(--color-background) 86%, var(--color-warning));
 }
 
-.dark .memory-anki-mindmap-scene-rating .memory-anki-mindmap-scene-label {
-  color: hsl(38 95% 72%);
-}
+.dark .memory-anki-mindmap-scene-rating .memory-anki-mindmap-scene-label { color: hsl(38 95% 72%); }
 
 .memory-anki-mindmap-scene-default {
   /* keep host borders; only mild transition base */
 }
 
 @keyframes memory-anki-mindmap-scene-rating-glow {
-  0%,
-  100% {
-    box-shadow:
-      0 0 0 1px color-mix(in oklab, var(--color-warning) 24%, transparent),
-      0 0 0 3px color-mix(in oklab, var(--color-warning) 8%, transparent),
-      0 0 26px color-mix(in oklab, var(--color-warning) 16%, transparent),
-      var(--shadow-soft);
+  0%, 100% {
+    box-shadow: 0 0 0 1px color-mix(in oklab, var(--color-warning) 24%, transparent), 0 0 0 3px color-mix(in oklab, var(--color-warning) 8%, transparent), 0 0 26px color-mix(in oklab, var(--color-warning) 16%, transparent), var(--shadow-soft);
   }
   50% {
-    box-shadow:
-      0 0 0 1px color-mix(in oklab, var(--color-warning) 36%, transparent),
-      0 0 0 5px color-mix(in oklab, var(--color-warning) 14%, transparent),
-      0 0 40px color-mix(in oklab, var(--color-warning) 26%, transparent),
-      var(--shadow-soft);
+    box-shadow: 0 0 0 1px color-mix(in oklab, var(--color-warning) 36%, transparent), 0 0 0 5px color-mix(in oklab, var(--color-warning) 14%, transparent), 0 0 40px color-mix(in oklab, var(--color-warning) 26%, transparent), var(--shadow-soft);
   }
 }
 
@@ -396,94 +252,52 @@
 }
 
 .mindmap-node-card--root {
-  background:
-    radial-gradient(120% 140% at 0% 0%, hsl(168 80% 96% / 0.9), transparent 60%),
-    linear-gradient(160deg, hsl(0 0% 100%), hsl(168 60% 96%));
-  box-shadow:
-    0 1px 0 hsl(0 0% 100% / 0.95) inset,
-    0 2px 4px hsl(40 22% 22% / 0.08),
-    0 14px 30px -12px hsl(168 50% 36% / 0.24);
+  background: radial-gradient(120% 140% at 0% 0%, hsl(168 80% 96% / 0.9), transparent 60%), linear-gradient(160deg, hsl(0 0% 100%), hsl(168 60% 96%));
+  box-shadow: 0 1px 0 hsl(0 0% 100% / 0.95) inset, 0 2px 4px hsl(40 22% 22% / 0.08), 0 14px 30px -12px hsl(168 50% 36% / 0.24);
   font-weight: 650;
 }
 
 /* Selection: primary ring + soft halo, box-shadow only (no layout change). */
 .mindmap-node-card--selected {
-  box-shadow:
-    0 0 0 2px var(--color-primary),
-    0 0 0 6px color-mix(in oklab, var(--color-primary) 18%, transparent),
-    0 12px 30px -10px color-mix(in oklab, var(--color-primary) 48%, transparent);
+  box-shadow: 0 0 0 2px var(--color-primary), 0 0 0 6px color-mix(in oklab, var(--color-primary) 18%, transparent), 0 12px 30px -10px color-mix(in oklab, var(--color-primary) 48%, transparent);
 }
 
 @media (hover: hover) and (pointer: fine) {
   .mindmap-node-shell:hover > .mindmap-node-card:not(.mindmap-node-card--selected):not(.mindmap-node-card--editing) {
-    top: -1px;
-    box-shadow:
-      0 1px 0 hsl(0 0% 100% / 0.9) inset,
-      var(--shadow-lift);
+    top: -1px; box-shadow: 0 1px 0 hsl(0 0% 100% / 0.9) inset, var(--shadow-lift);
   }
 }
 
 .mindmap-node-shell:active > .mindmap-node-card:not(.mindmap-node-card--editing) {
-  box-shadow:
-    0 1px 0 hsl(0 0% 100% / 0.9) inset,
-    0 1px 2px hsl(40 22% 22% / 0.16);
+  box-shadow: 0 1px 0 hsl(0 0% 100% / 0.9) inset, 0 1px 2px hsl(40 22% 22% / 0.16);
 }
 
 /* Press before the flip: a concealed card squishes under the finger, and the flip's cover starts from the same pose. */
 @media (prefers-reduced-motion: no-preference) {
-  .mindmap-node-shell:active > .mindmap-node-card--concealed:not(.mindmap-node-card--editing) {
-    transform: scale(1.02, 0.95);
-  }
+  .mindmap-node-shell:active > .mindmap-node-card--concealed:not(.mindmap-node-card--editing) { transform: scale(1.02, 0.95); }
 }
 
-/*
- * In-place editing: the same paper card lights up. Border stays 1px and padding is
- * the display padding, so the card box is pixel-identical to display mode; the ring
- * is box-shadow only (no layout).
- */
 .mindmap-node-card.mindmap-node-card--editing {
-  background: hsl(168 70% 98%);
-  border-color: var(--color-primary);
-  box-shadow:
-    0 0 0 1px var(--color-primary),
-    0 0 0 5px color-mix(in oklab, var(--color-primary) 16%, transparent),
-    0 14px 30px -12px color-mix(in oklab, var(--color-primary) 45%, transparent);
+  background: hsl(168 70% 98%); border-color: var(--color-primary);
+  box-shadow: 0 0 0 1px var(--color-primary), 0 0 0 5px color-mix(in oklab, var(--color-primary) 16%, transparent), 0 14px 30px -12px color-mix(in oklab, var(--color-primary) 45%, transparent);
   animation: mindmap-editor-glow var(--duration-base) var(--ease-out-expo) both;
 }
 
-.mindmap-node-editor {
-  caret-color: var(--color-primary);
-  cursor: text;
-}
-
-.mindmap-node-editor::selection,
-.mindmap-node-editor *::selection {
-  background: hsl(168 76% 60% / 0.3);
-}
+.mindmap-node-editor { caret-color: var(--color-primary); cursor: text; }
+.mindmap-node-editor::selection, .mindmap-node-editor *::selection { background: hsl(168 76% 60% / 0.3); }
 
 @keyframes mindmap-editor-glow {
-  from {
-    box-shadow:
-      0 0 0 0 var(--color-primary),
-      0 0 0 0 transparent,
-      0 6px 16px -8px hsl(40 22% 26% / 0.16);
-  }
+  from { box-shadow: 0 0 0 0 var(--color-primary), 0 0 0 0 transparent, 0 6px 16px -8px hsl(40 22% 26% / 0.16); }
 }
 
 /* Concealed (待回忆): frosted paper shimmer instead of plain blur. */
 .mindmap-node-concealed {
   display: inline-block;
   background: linear-gradient(100deg, var(--color-paper-muted) 30%, var(--color-primary) 50%, var(--color-paper-muted) 70%);
-  background-size: 250% 100%;
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
-  /* Static frost. An infinite background-position sweep repaints every concealed
-     node on every mounted palace; shimmer only the card under the pointer. */
+  background-size: 250% 100%; -webkit-background-clip: text; background-clip: text; color: transparent;
   background-position: 40% 0;
 }
-.mindmap-node-shell:hover .mindmap-node-concealed,
-.mindmap-node-card--selected .mindmap-node-concealed {
+.mindmap-node-shell:hover .mindmap-node-concealed, .mindmap-node-card--selected .mindmap-node-concealed {
   animation: mindmap-concealed-sheen 2.8s var(--ease-in-out-soft) infinite;
 }
 
@@ -493,27 +307,17 @@
 }
 
 /* —— 待回忆：淡靛纸背（斜纹 + 内虚线框），翻牌时同一张纸翻走 —— */
-.mindmap-node-card--concealed,
-.mindmap-flip-cover {
-  background:
-    repeating-linear-gradient(135deg, hsl(168 70% 60% / 0.07) 0 6px, transparent 6px 12px),
-    radial-gradient(120% 140% at 0% 0%, hsl(168 80% 97%), transparent 60%),
-    linear-gradient(160deg, hsl(168 70% 94%), hsl(168 52% 88%));
+.mindmap-node-card--concealed, .mindmap-flip-cover {
+  background: repeating-linear-gradient(135deg, hsl(168 70% 60% / 0.07) 0 6px, transparent 6px 12px), radial-gradient(120% 140% at 0% 0%, hsl(168 80% 97%), transparent 60%), linear-gradient(160deg, hsl(168 70% 94%), hsl(168 52% 88%));
   border-color: hsl(168 50% 70% / 0.6);
 }
 
-.mindmap-node-card--concealed::after,
-.mindmap-flip-cover::after {
-  content: '';
-  position: absolute;
-  inset: 3px;
-  border: 1px dashed hsl(168 50% 52% / 0.3);
-  border-radius: 11px;
+.mindmap-node-card--concealed::after, .mindmap-flip-cover::after {
+  content: ''; position: absolute; inset: 3px; border: 1px dashed hsl(168 50% 52% / 0.3); border-radius: 11px;
   pointer-events: none;
 }
 
-.mindmap-node-card--concealed .mindmap-node-concealed,
-.mindmap-flip-cover .mindmap-node-concealed {
+.mindmap-node-card--concealed .mindmap-node-concealed, .mindmap-flip-cover .mindmap-node-concealed {
   background-image: linear-gradient(100deg, hsl(168 51% 38% / 0.55) 30%, hsl(168 85% 56%) 50%, hsl(168 51% 38% / 0.55) 70%);
 }
 
@@ -533,14 +337,9 @@
 }
 
 .mindmap-flip-sheen {
-  position: absolute;
-  inset: 0;
-  z-index: 6;
-  border-radius: inherit;
+  position: absolute; inset: 0; z-index: 6; border-radius: inherit;
   background: linear-gradient(105deg, transparent 30%, hsl(168 70% 92% / 0.85) 48%, hsl(168 85% 70% / 0.35) 54%, transparent 68%);
-  background-size: 260% 100%;
-  mix-blend-mode: screen;
-  pointer-events: none;
+  background-size: 260% 100%; mix-blend-mode: screen; pointer-events: none;
 }
 
 /* Long-press pending: a primary ring that breathes outward. */
@@ -556,102 +355,52 @@
 }
 
 /* Toolbars, flyouts, chips: spring pop-in. */
-.mindmap-pop-in,
-.react-flow__node-toolbar > * {
-  animation: mindmap-pop-in 260ms var(--ease-spring) both;
-  transform-origin: center bottom;
+.mindmap-pop-in, .react-flow__node-toolbar > * {
+  animation: mindmap-pop-in 260ms var(--ease-spring) both; transform-origin: center bottom;
 }
 
 @keyframes mindmap-pop-in {
   from { opacity: 0; transform: translateY(4px) scale(0.92); }
 }
 
-.mindmap-collapse-toggle {
-  transition:
-    border-color var(--duration-fast) ease,
-    color var(--duration-fast) ease;
-}
+.mindmap-collapse-toggle { transition: border-color var(--duration-fast) ease, color var(--duration-fast) ease; }
 
 /* Layout spring on left/top. The node transform is cleared so this does not rasterize text. */
-.memory-anki-mindmap-viewport[data-motion-settled='true'][data-dragging='false'][data-large-graph='false']
-  .react-flow__node:not(.dragging) {
+.memory-anki-mindmap-viewport[data-motion-settled='true'][data-dragging='false'][data-large-graph='false'] .react-flow__node:not(.dragging) {
   transition: left 360ms var(--ease-spring-soft), top 360ms var(--ease-spring-soft);
 }
 
-.memory-anki-mindmap-viewport[data-motion-settled='true'][data-dragging='false'][data-large-graph='false']
-  .react-flow__edge-path {
+.memory-anki-mindmap-viewport[data-motion-settled='true'][data-dragging='false'][data-large-graph='false'] .react-flow__edge-path {
   transition: d 360ms var(--ease-spring-soft), stroke 200ms ease;
 }
 
-/*
- * Reveal clicks must not ride that spring. left/top keeps moving the card
- * between pointerdown and pointerup, so a rapid click misses until the 360ms
- * ends, and interpolating edge `d` stalls the main thread. The paper flip
- * itself stays on WAAPI. data-reveal-motion is set for the gesture burst.
- */
-.memory-anki-mindmap-viewport[data-motion-settled='true'][data-reveal-motion='true'][data-dragging='false'][data-large-graph='false']
-  .react-flow__node:not(.dragging) {
+.memory-anki-mindmap-viewport[data-motion-settled='true'][data-reveal-motion='true'][data-dragging='false'][data-large-graph='false'] .react-flow__node:not(.dragging) {
   transition: none;
 }
 
-.memory-anki-mindmap-viewport[data-motion-settled='true'][data-reveal-motion='true'][data-dragging='false'][data-large-graph='false']
-  .react-flow__edge-path {
+.memory-anki-mindmap-viewport[data-motion-settled='true'][data-reveal-motion='true'][data-dragging='false'][data-large-graph='false'] .react-flow__edge-path {
   transition: none;
 }
 
-.react-flow__edge.selected .react-flow__edge-path,
-.react-flow__edge:hover .react-flow__edge-path {
+.react-flow__edge.selected .react-flow__edge-path, .react-flow__edge:hover .react-flow__edge-path {
   stroke: var(--color-primary) !important;
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .memory-anki-mindmap-scene-rating,
-  .mindmap-node-card--editing,
-  .mindmap-reading-word,
-  [data-text-mode='true'] .mindmap-node-text::before,
-  .mindmap-node-concealed,
-  .mindmap-node-longpress-ring,
-  .mindmap-pop-in,
-  .react-flow__node-toolbar > * {
+  .memory-anki-mindmap-scene-rating, .mindmap-node-card--editing, .mindmap-reading-word, [data-text-mode='true'] .mindmap-node-text::before, .mindmap-node-concealed, .mindmap-node-longpress-ring, .mindmap-pop-in, .react-flow__node-toolbar > * {
     animation: none !important;
   }
-  .mindmap-flip-cover,
-  .mindmap-flip-sheen {
-    display: none;
-  }
-  .memory-anki-mindmap-viewport .react-flow__node,
-  .memory-anki-mindmap-viewport .react-flow__edge-path,
-  .mindmap-node-card,
-  .mindmap-collapse-toggle {
+  .mindmap-flip-cover, .mindmap-flip-sheen { display: none; }
+  .memory-anki-mindmap-viewport .react-flow__node, .memory-anki-mindmap-viewport .react-flow__edge-path, .mindmap-node-card, .mindmap-collapse-toggle {
     transition: none !important;
   }
-  .mindmap-node-shell:hover > .mindmap-node-card,
-  .mindmap-node-shell:active > .mindmap-node-card {
-    transform: none !important;
-  }
+  .mindmap-node-shell:hover > .mindmap-node-card, .mindmap-node-shell:active > .mindmap-node-card { transform: none !important; }
 }
 
-/*
- * Phone: the badge is absolutely positioned at the frame's top-right, which at
- * 393px lands inside the toolbar row and covers its right-most button (重做).
- * The scene is already unmistakable from the surrounding chrome there, so the
- * label yields rather than sitting on a control.
- * Must stay after the base `.memory-anki-mindmap-scene-label` block — equal
- * specificity, so source order is what makes this win.
- */
 @media (max-width: 639px) {
-  .memory-anki-mindmap-scene-label {
-    display: none;
-  }
+  .memory-anki-mindmap-scene-label { display: none; }
 }
 
-/*
- * 正文统计（Obsidian 状态栏口径：字数 · 字符数）。
- *
- * 它是浮在画布右下角的一枚小胶囊，不占布局、不抢指针：画布这一页不接受
- * 第二条底栏（见 foundation.css 的「画布就是这一页」），所以背景只用纸面
- * 半透明色，压在卡片上也读得清。编辑某张卡时前面追加「本卡 N 字」。
- */
 .memory-anki-mindmap-text-stats {
   position: absolute;
   z-index: 6;
@@ -676,57 +425,21 @@
   box-shadow: 0 1px 2px hsl(40 22% 20% / 0.06);
 }
 
-.memory-anki-mindmap-text-stats-sep {
-  opacity: 0.55;
-}
+.memory-anki-mindmap-text-stats-sep { opacity: 0.55; }
 
-/*
- * 复习 / 练习 / 评分场景的底边整条被评分条占着（全宽、z-index 更高，frame 又
- * 开了 isolation，靠层级压不上去），统计行整体抬到评分条上方。编辑场景里
- * 宿主会收起评分条，保持默认贴底。
- */
-.memory-anki-mindmap-scene-review > .memory-anki-mindmap-text-stats,
-.memory-anki-mindmap-scene-practice > .memory-anki-mindmap-text-stats,
-.memory-anki-mindmap-scene-rating > .memory-anki-mindmap-text-stats {
-  /* 评分条含“已选效果”提示行时桌面端约 6.9rem 高，留出一指余量；放到左下，
-     让开评分条右上方的连击 chip 与右侧翻页条。 */
-  right: auto;
-  left: 0.65rem;
-  bottom: calc(7.25rem + env(safe-area-inset-bottom, 0px));
+.memory-anki-mindmap-scene-review > .memory-anki-mindmap-text-stats, .memory-anki-mindmap-scene-practice > .memory-anki-mindmap-text-stats, .memory-anki-mindmap-scene-rating > .memory-anki-mindmap-text-stats {
+  right: auto; left: 0.65rem; bottom: calc(7.25rem + env(safe-area-inset-bottom, 0px));
 }
 
 @media (max-width: 639px) {
-  .memory-anki-mindmap-text-stats {
-    right: 0.5rem;
-    font-size: 0.62rem;
-  }
+  .memory-anki-mindmap-text-stats { right: 0.5rem; font-size: 0.62rem; }
 }
 
-/*
- * 精排讲义文章阅读视图（纸与灯体系）：
- * - 白天：暖白纸页 + 墨色字 + 松墨章节号；
- * - 深夜（.dark）：暖黑书桌 + 米白字 + 琥珀荧光高亮，保证低光下正文与重点都高对比度可读。
- */
-.mindmap-article-surface {
-  background-image: var(--ma-grain);
-}
-
-.mindmap-article-sheet {
-  font-kerning: normal;
-  text-wrap: pretty;
-  line-break: strict;
-}
+.mindmap-article-surface { background-image: var(--ma-grain); }
+.mindmap-article-sheet { font-kerning: normal; text-wrap: pretty; line-break: strict; }
 
 .dark .mindmap-article-surface [data-emphasis='highlight'] {
-  background:
-    linear-gradient(
-      104deg,
-      var(--color-article-mark-start) 0.4%,
-      var(--color-article-mark-head) 2.5%,
-      var(--color-article-mark-body) 60%,
-      var(--color-article-mark-tail) 96%,
-      var(--color-article-mark-end) 99.6%
-    ) 0 72% / 100% 56% no-repeat !important;
+  background: linear-gradient( 104deg, var(--color-article-mark-start) 0.4%, var(--color-article-mark-head) 2.5%, var(--color-article-mark-body) 60%, var(--color-article-mark-tail) 96%, var(--color-article-mark-end) 99.6% ) 0 72% / 100% 56% no-repeat !important;
   color: var(--color-article-mark-ink);
 }
 
@@ -739,18 +452,11 @@
     box-shadow: 0 0 0 4px color-mix(in oklab, var(--color-primary) 18%, transparent);
     background-color: color-mix(in oklab, var(--color-primary) 11%, transparent);
   }
-  100% {
-    box-shadow: 0 0 0 0 transparent;
-  }
+  100% { box-shadow: 0 0 0 0 transparent; }
 }
 
-.mindmap-article-locate-pulse {
-  animation: mindmap-article-locate-pulse 1.5s var(--ease-out-expo) 1;
-}
+.mindmap-article-locate-pulse { animation: mindmap-article-locate-pulse 1.5s var(--ease-out-expo) 1; }
 
 @media (prefers-reduced-motion: reduce) {
-  .mindmap-article-locate-pulse {
-    animation: none;
-    outline: 1.5px solid var(--color-primary);
-  }
+  .mindmap-article-locate-pulse { animation: none; outline: 1.5px solid var(--color-primary); }
 }

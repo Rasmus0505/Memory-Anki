@@ -24,11 +24,7 @@ from memory_anki.modules.mindmap_document.api import (
 
 
 def build_subject_editor_doc(subject: Subject) -> dict[str, Any]:
-    root_children = [
-        _chapter_to_editor_node(chapter)
-        for chapter in subject.chapters
-        if chapter.parent_id is None
-    ]
+    root_children = [_chapter_to_editor_node(chapter) for chapter in subject.chapters if chapter.parent_id is None]
     return {
         "root": {
             "data": {
@@ -47,12 +43,7 @@ def build_subject_editor_doc(subject: Subject) -> dict[str, Any]:
 
 
 def sync_subject_editor_doc_from_chapters(session: Session, subject: Subject) -> None:
-    chapters = (
-        session.query(Chapter)
-        .filter_by(subject_id=subject.id)
-        .order_by(Chapter.sort_order, Chapter.id)
-        .all()
-    )
+    chapters = session.query(Chapter).filter_by(subject_id=subject.id).order_by(Chapter.sort_order, Chapter.id).all()
     by_parent: dict[int | None, list[Chapter]] = {}
     for chapter in chapters:
         by_parent.setdefault(chapter.parent_id, []).append(chapter)

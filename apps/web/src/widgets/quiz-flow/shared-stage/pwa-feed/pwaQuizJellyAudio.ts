@@ -29,9 +29,7 @@ export function playPwaJellyPress() {
   })
 }
 
-/* -------------------------------------------------------------------------- */
 /* L2→L3: 456 充能（音高 + 音色层 + 响度逐格递进）与答错（温木）                  */
-/* -------------------------------------------------------------------------- */
 
 export interface ChargeStepAcousticPlan {
   degree: number
@@ -51,12 +49,6 @@ const CHARGE_DEGREE_LADDER: Record<number, readonly number[]> = {
   6: [-4, -2, 0, 1, 3],
 }
 
-/**
- * 为 4–6 格进度条的每一格计算音高、音色层数与响度档位：
- * - 第 1 格：纯果冻轻落（单层）
- * - 中段：渐进抬升音高并叠入卡林巴木质共鸣，后半段带轻微五度回声
- * - 倒数第 1 格（差一格满）：升至 result 档并叠入晶透高音 + 悬留双音，拉满临爆预期
- */
 export function buildChargeStepPlan(stepIndex: number, target: number): ChargeStepAcousticPlan {
   const safeTarget = Math.max(2, Math.round(target))
   const clampedStep = Math.max(1, Math.min(safeTarget - 1, Math.round(stepIndex)))
@@ -106,12 +98,7 @@ export function buildChargeStepPlan(stepIndex: number, target: number): ChargeSt
   return {
     degree,
     tier: 'action',
-    spec: {
-      layers: [
-        { timbre: 'bubble', vel: upperMid ? 0.85 : 0.92 },
-        { timbre: 'kalimba', vel: kalimbaVel },
-      ],
-    },
+    spec: { layers: [{ timbre: 'bubble', vel: upperMid ? 0.85 : 0.92 }, { timbre: 'kalimba', vel: kalimbaVel }] },
     velocity,
     duration,
     overtoneDegree: upperMid ? degree + 2 : null,
@@ -121,15 +108,7 @@ export function buildChargeStepPlan(stepIndex: number, target: number): ChargeSt
   }
 }
 
-export function playPwaChargeStep({
-  stepIndex,
-  target,
-  correct,
-}: {
-  stepIndex: number
-  target: number
-  correct: boolean
-}) {
+export function playPwaChargeStep({ stepIndex, target, correct }: { stepIndex: number; target: number; correct: boolean }) {
   if (correct) triggerHaptic('success')
   const volume = currentVolume()
   if (volume <= 0) return
@@ -152,26 +131,17 @@ export function playPwaChargeStep({
   })
 }
 
-/* -------------------------------------------------------------------------- */
 /* L4: 充满爆发 / 全对爆发（温木低音 + 卡林巴 + 晶透高音）                       */
-/* -------------------------------------------------------------------------- */
 
 function burstRecipe(p: SoundPlayer, lift: number) {
-  const tremorShift = lift >= 2 ? 1 : 0
-  ;[-2, -1, 0].forEach((d, i) => p.n(d + tremorShift, i * 40, 0.36 + i * 0.1, 0.055))
+  const tremorShift = lift >= 2 ? 1 : 0;[-2, -1, 0].forEach((d, i) => p.n(d + tremorShift, i * 40, 0.36 + i * 0.1, 0.055))
   p.fx.thump(130, 110, 0.62)
   p.fx.whoosh(120, 260, 'up', 0.32)
   const release = lift >= 1 ? [-5, -2, 0, 3] : [-5, -2, 0, 2]
   release.forEach((d, i) => p.n(d, 130 + i * 26, 0.56, 0.62))
 }
 
-export function playPwaChargeBurst({
-  perfect = false,
-  burstCount = 1,
-}: {
-  perfect?: boolean
-  burstCount?: number
-} = {}) {
+export function playPwaChargeBurst({ perfect = false, burstCount = 1 }: { perfect?: boolean; burstCount?: number } = {}) {
   triggerHaptic('milestone')
   const volume = currentVolume()
   if (volume <= 0) return

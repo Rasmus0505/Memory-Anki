@@ -1,11 +1,3 @@
-/**
- * Display helpers for FSRS intervals.
- *
- * FSRS schedules each unit at its own real interval, so the UI must never claim
- * a "level" or a nominal "N天级". Units are still grouped into the same ten
- * buckets the backend reports (`interval_days` per bucket), but every label is a
- * day range and every current-unit label is the unit's own booked gap.
- */
 
 /** Bucket lower bounds, mirrored from the backend's legacy compatibility table. */
 export const INTERVAL_BAND_BOUNDS = [0, 1, 3, 7, 14, 30, 60, 120, 240, 365] as const

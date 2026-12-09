@@ -25,14 +25,7 @@ interface DictationMaskProps {
 
 const HANDLES: ResizeDirection[] = ['nw', 'n', 'ne', 'e', 'se', 's', 'sw', 'w']
 
-export function DictationMask({
-  rect,
-  blur,
-  opacity,
-  isPlaying,
-  onChange,
-  onCommit,
-}: DictationMaskProps) {
+export function DictationMask({ rect, blur, opacity, isPlaying, onChange, onCommit }: DictationMaskProps) {
   const containerRef = useRef<HTMLDivElement>(null)
   const dragRef = useRef<DragState | null>(null)
   const latestRectRef = useRef(rect)
@@ -106,10 +99,7 @@ export function DictationMask({
         onPointerDown={(event) => beginDrag(event, 'move')}
       >
         <div className="ed-mask__grain" aria-hidden />
-        <div className="ed-mask__grip" aria-hidden>
-          <GripHorizontal className="size-4" />
-          <span>遮挡板</span>
-        </div>
+        <div className="ed-mask__grip" aria-hidden><GripHorizontal className="size-4" /><span>遮挡板</span></div>
         {HANDLES.map((direction) => (
           <span
             key={direction}

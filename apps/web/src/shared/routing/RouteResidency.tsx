@@ -14,13 +14,7 @@ const RouteResidencyContext = createContext<RouteResidencyValue>({
   becameActiveAt: 0,
 })
 
-export function RouteResidencyProvider({
-  value,
-  children,
-}: {
-  value: RouteResidencyValue
-  children: ReactNode
-}) {
+export function RouteResidencyProvider({ value, children }: { value: RouteResidencyValue; children: ReactNode }) {
   return <RouteResidencyContext.Provider value={value}>{children}</RouteResidencyContext.Provider>
 }
 

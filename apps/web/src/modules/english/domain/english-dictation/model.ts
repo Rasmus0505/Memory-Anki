@@ -1,10 +1,3 @@
-/**
- * Pure sentence-spelling state for the English dictation stage.
- *
- * Framework-free on purpose: the page only renders this model and forwards
- * keyboard input. Whole-word judgment keeps per-letter colours meaningful while
- * an unfinished word never blocks the active row.
- */
 
 export type DictationWordStatus = 'pending' | 'active' | 'correct' | 'wrong'
 
@@ -30,11 +23,7 @@ export interface DictationSentenceSession {
 }
 
 export type DictationOutcome =
-  | 'ignored'
-  | 'typing'
-  | 'word-correct'
-  | 'word-wrong'
-  | 'complete'
+  | 'ignored' | 'typing' | 'word-correct' | 'word-wrong' | 'complete'
 
 export interface DictationStep {
   session: DictationSentenceSession
@@ -84,18 +73,12 @@ export function splitDisplayTokens(text: string): Array<{ lead: string; answer: 
   return output
 }
 
-/**
- * Build words from the display sentence when it agrees with the normalized
- * token list. Otherwise (e.g. "$5" → "five dollars") the token list is the
- * spellable source of truth and punctuation is trimmed away.
- */
 export function buildDictationWords(textEn: string, tokens?: string[] | null): DictationWord[] {
   const display = splitDisplayTokens(textEn)
   const expectedTokens = (tokens || []).map(normalizeToken).filter(Boolean)
   const displayComparable = display.map((token) => normalizeToken(token.answer))
   const displayMatches =
-    expectedTokens.length > 0 &&
-    displayComparable.length === expectedTokens.length &&
+    expectedTokens.length > 0 && displayComparable.length === expectedTokens.length &&
     displayComparable.every((value, index) => value === expectedTokens[index])
 
   if (display.length > 0 && (expectedTokens.length === 0 || displayMatches)) {
@@ -321,10 +304,7 @@ export function markDictationSessionSolved(session: DictationSentenceSession): D
 }
 
 export function buildDictationInputText(session: DictationSentenceSession): string {
-  return session.words
-    .map((word) => word.answer)
-    .filter(Boolean)
-    .join(' ')
+  return session.words.map((word) => word.answer).filter(Boolean).join(' ')
 }
 
 export function getLetterState(
@@ -336,9 +316,7 @@ export function getLetterState(
   if (typed) {
     if (typed.hinted) return 'hinted'
     const expected = word.answer[index] || ''
-    return normalizeComparableChar(typed.char) === normalizeComparableChar(expected)
-      ? 'correct'
-      : 'wrong'
+    return normalizeComparableChar(typed.char) === normalizeComparableChar(expected) ? 'correct' : 'wrong'
   }
   if (isActive && word.status === 'active' && index === word.chars.length) return 'caret'
   return 'empty'
@@ -383,12 +361,5 @@ export function countDictationProgress(session: DictationSentenceSession): Dicta
       if (normalizeComparableChar(char.char) !== normalizeComparableChar(expected)) errorLetters += 1
     })
   }
-  return {
-    totalWords: session.words.length,
-    correctWords,
-    totalLetters,
-    typedLetters,
-    hintedLetters,
-    errorLetters,
-  }
+  return { totalWords: session.words.length, correctWords, totalLetters, typedLetters, hintedLetters, errorLetters }
 }

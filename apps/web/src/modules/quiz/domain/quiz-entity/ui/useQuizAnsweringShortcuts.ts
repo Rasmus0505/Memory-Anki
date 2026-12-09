@@ -36,11 +36,6 @@ function enterOnUnrelatedControl(event: KeyboardEvent) {
   return Boolean(target.closest('button, [role="button"], a'))
 }
 
-/**
- * Space on a focused control belongs to that control: it activates buttons,
- * links and menu items. Option buttons are reported separately because after
- * the answer is revealed Space pages on from a focused option.
- */
 function spaceOnControl(event: KeyboardEvent) {
   if (!isQuizSpaceKey(event)) return { option: false, unrelated: false }
   const target = event.target

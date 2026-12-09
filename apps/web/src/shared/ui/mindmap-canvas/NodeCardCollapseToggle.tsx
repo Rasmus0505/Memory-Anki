@@ -7,13 +7,7 @@ export const COLLAPSE_DOUBLE_TAP_MS = 320
 /** Clicks this soon after a pointer-level double tap belong to that gesture. */
 const GESTURE_CLICK_GRACE_MS = 400
 
-export function NodeCardCollapseToggle({
-  nodeId,
-  collapsed,
-  descendantCount,
-  onToggleCollapse,
-  onExpandSubtree,
-}: {
+export function NodeCardCollapseToggle({ nodeId, collapsed, descendantCount, onToggleCollapse, onExpandSubtree }: {
   nodeId: string
   collapsed: boolean
   descendantCount: number

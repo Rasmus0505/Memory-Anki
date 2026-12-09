@@ -47,8 +47,7 @@ export function applyPalacePracticeLiveView(
 }
 
 export function palacePracticeSameInteraction(previous: PalacePracticeLiveView, next: PalacePracticeLiveView) {
-  return previous.editorMode === next.editorMode
-    && previous.currentNodeUid === next.currentNodeUid
+  return previous.editorMode === next.editorMode && previous.currentNodeUid === next.currentNodeUid
     && JSON.stringify(previous.revealMap) === JSON.stringify(next.revealMap)
     && JSON.stringify(previous.redNodeIds) === JSON.stringify(next.redNodeIds)
 }

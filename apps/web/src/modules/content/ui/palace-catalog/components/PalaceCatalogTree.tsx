@@ -143,9 +143,7 @@ export function PalaceCatalogTree({
         onRenameSubject={rowMenus.renameSubjectTo}
         renderBucketMeta={(bucketKey) => (bucketKey === 'root:ungrouped' && !hideSubjectRows ? (
           <Button asChild size="icon" variant="ghost" className={cn('size-7 text-muted-foreground', HOVER_REVEAL)}>
-            <Link to="/palaces/list?uncategorized=true" aria-label="打开 未分类 书架" title="打开未分类的宫殿列表">
-              <ListTree />
-            </Link>
+            <Link to="/palaces/list?uncategorized=true" aria-label="打开 未分类 书架" title="打开未分类的宫殿列表"><ListTree /></Link>
           </Button>
         ) : null)}
         renderSubjectMeta={(subject) => {

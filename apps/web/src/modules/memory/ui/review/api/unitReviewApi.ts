@@ -218,11 +218,7 @@ export interface UndoContentScheduleBatchResultDto {
   palace_id: number
   operation_id: string | null
   restored_count: number
-  restored: Array<{
-    unit_id: string
-    anchor_uid: string
-    after: UnitScheduleSnapshotDto
-  }>
+  restored: Array<{ unit_id: string; anchor_uid: string; after: UnitScheduleSnapshotDto }>
   invalidated_session_count: number
 }
 
@@ -392,10 +388,7 @@ export async function closeUnitReviewEncounterApi(
     `/review/session/${sessionId}/units/${unitId}/encounters/${encounterId}/close`,
     {
       method: 'POST',
-      body: JSON.stringify({
-        operation_id: operationId,
-        ...(roundId ? { round_id: roundId } : {}),
-      }),
+      body: JSON.stringify({ operation_id: operationId,...(roundId ? { round_id: roundId } : {}) }),
       persistence: false,
     },
   )
@@ -419,10 +412,7 @@ export async function cancelUnratedUnitReviewEncounterApi(
     }
   }>(
     `/review/session/${sessionId}/units/${unitId}/encounters/${encounterId}/cancel`,
-    {
-      method: 'POST',
-      body: JSON.stringify({}),
-    },
+    { method: 'POST', body: JSON.stringify({}) },
   )
   return response.item
 }

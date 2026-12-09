@@ -10,13 +10,7 @@ export interface GuidedMindMapNode {
 
 function getGuidedNodeText(value: unknown, fallback: string) {
   if (typeof value !== 'string') return fallback
-  return (
-    value
-      .replace(/<br\s*\/?>/gi, '\n')
-      .replace(/<[^>]+>/g, '')
-      .replace(/&nbsp;/g, ' ')
-      .trim() || fallback
-  )
+  return (value.replace(/<br\s*\/?>/gi, '\n').replace(/<[^>]+>/g, '').replace(/&nbsp;/g, ' ').trim() || fallback)
 }
 
 export function buildGuidedMindMapModel(editorState: MindMapEditorState) {
@@ -34,14 +28,9 @@ export function buildGuidedMindMapModel(editorState: MindMapEditorState) {
     // Mismatch here makes in-round nodes look out-of-scope (muted) in rating mode.
     const uid = String(data.uid ?? data.memoryAnkiId ?? (indexPath.join('-') || 'root'))
     const fallback = indexPath.length === 0 ? '未命名导图' : '未命名知识点'
-    const guidedNode = {
-      uid,
-      text: getGuidedNodeText(data.text, fallback),
-      parentUid,
-    }
+    const guidedNode = { uid, text: getGuidedNodeText(data.text, fallback), parentUid }
     nodes.push(guidedNode)
-    byUid.set(uid, guidedNode)
-    ;(node.children ?? []).forEach((child, index) => {
+    byUid.set(uid, guidedNode);(node.children ?? []).forEach((child, index) => {
       walk(child, uid, [...indexPath, index])
     })
   }
@@ -68,14 +57,7 @@ export function getGuidedPath(
 }
 
 export function toGuidedSelection(node: GuidedMindMapNode): MindMapSelection {
-  return {
-    uid: node.uid,
-    text: node.text,
-    note: '',
-    memoryAnkiId: null,
-    memoryAnkiNodeType: null,
-    rawData: {},
-  }
+  return { uid: node.uid, text: node.text, note: '', memoryAnkiId: null, memoryAnkiNodeType: null, rawData: {} }
 }
 
 export function collectSubtreeUids(

@@ -1,7 +1,4 @@
-import {
-  LONG_PRESS_DELAY_MS,
-  LONG_PRESS_MOVE_TOLERANCE_PX,
-} from './nodeCardModel'
+import { LONG_PRESS_DELAY_MS, LONG_PRESS_MOVE_TOLERANCE_PX } from './nodeCardModel'
 
 export const PANE_DOUBLE_CLICK_WINDOW_MS = 350
 
@@ -57,11 +54,6 @@ interface ActivePaneHold {
   longPressFired: boolean
 }
 
-/**
- * Pane-only double-tap / long-press. Pointer movement beyond the node-card
- * tolerance cancels the hold; we do not listen to React Flow onMoveStart
- * because d3-zoom can fire that on pane pointerdown.
- */
 export function createPaneModeGestureMachine(options: PaneModeGestureMachineOptions = {}) {
   const now = options.now ?? Date.now
   const setTimeoutFn = options.setTimeoutFn ?? ((callback, delayMs) => window.setTimeout(callback, delayMs))
@@ -131,8 +123,7 @@ export function createPaneModeGestureMachine(options: PaneModeGestureMachineOpti
     }
     const at = now()
     if (
-      lastTap
-      && at - lastTap.at <= doubleClickWindowMs
+      lastTap && at - lastTap.at <= doubleClickWindowMs
       && Math.hypot(input.x - lastTap.x, input.y - lastTap.y) <= moveTolerancePx
     ) {
       lastTap = null
@@ -153,11 +144,5 @@ export function createPaneModeGestureMachine(options: PaneModeGestureMachineOpti
     lastTap = null
   }
 
-  return {
-    pointerDown,
-    pointerMove,
-    pointerUp,
-    pointerCancel,
-    dispose,
-  }
+  return { pointerDown, pointerMove, pointerUp, pointerCancel, dispose }
 }

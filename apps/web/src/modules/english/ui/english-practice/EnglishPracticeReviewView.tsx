@@ -5,10 +5,7 @@ import { Button } from '@/shared/components/ui/button'
 import { cue } from '@/shared/fx'
 import { cn } from '@/shared/lib/utils'
 import { EnglishLookupPanel, useEnglishLookup } from '@/modules/english-lookup/public'
-import {
-  getEnglishPracticeReviewPoolApi,
-  rateEnglishPracticeReviewItemApi,
-} from '../../domain/english-entity/api'
+import { getEnglishPracticeReviewPoolApi, rateEnglishPracticeReviewItemApi } from '../../domain/english-entity/api'
 import { isSpeechSupported, speakEnglishText, stopEnglishSpeech } from './englishSpeech'
 import type { EnglishReviewPoolItem, EnglishReviewPoolResponse } from '../../domain/english-practice/types'
 import { EnglishZoneLayout } from '../english-shell'
@@ -66,15 +63,7 @@ export default function EnglishPracticeReviewView() {
 
     if (filterMode === 'due') {
       const remaining = items.filter((it) => it.id !== current.id)
-      setPool((prev) =>
-        prev
-          ? {
-              ...prev,
-              items: remaining,
-              dueCount: Math.max(0, prev.dueCount - 1),
-            }
-          : prev,
-      )
+      setPool((prev) => prev ? {...prev, items: remaining, dueCount: Math.max(0, prev.dueCount - 1) } : prev)
       setActiveIndex(0)
       if (remaining.length === 0) cue('round.complete', {})
     } else {
@@ -88,10 +77,7 @@ export default function EnglishPracticeReviewView() {
         {/* Top bar */}
         <div className="flex flex-wrap items-center justify-between gap-2">
           <Button asChild variant="outline" size="sm" className="gap-1.5">
-            <Link to="/english/practice">
-              <ArrowLeft className="size-4" />
-              返回英语刷题流
-            </Link>
+            <Link to="/english/practice"><ArrowLeft className="size-4" />返回英语刷题流</Link>
           </Button>
 
           <div className="inline-flex rounded-lg border border-border bg-muted p-0.5 text-xs">
@@ -130,13 +116,9 @@ export default function EnglishPracticeReviewView() {
             </div>
             <div className="flex gap-2">
               {filterMode === 'due' && (pool?.totalCount ?? 0) > 0 ? (
-                <Button variant="outline" size="sm" onClick={() => setFilterMode('all')}>
-                  翻看全部卡点
-                </Button>
+                <Button variant="outline" size="sm" onClick={() => setFilterMode('all')}>翻看全部卡点</Button>
               ) : null}
-              <Button asChild size="sm">
-                <Link to="/english/practice">去刷真题</Link>
-              </Button>
+              <Button asChild size="sm"><Link to="/english/practice">去刷真题</Link></Button>
             </div>
           </div>
         ) : (
@@ -149,22 +131,16 @@ export default function EnglishPracticeReviewView() {
                 <span className="rounded-md bg-ai-accent-soft px-2 py-0.5 font-medium text-ai-accent">
                   {itemTypeLabel(current.itemType)}
                 </span>
-                <span>
-                  {current.year} 年 · {current.passageTitle}
-                </span>
+                <span>{current.year} 年 · {current.passageTitle}</span>
               </div>
-              <span className="font-mono tabular-nums">
-                {activeIndex + 1} / {items.length}
-              </span>
+              <span className="font-mono tabular-nums">{activeIndex + 1} / {items.length}</span>
             </div>
 
             {/* Active recall prompt */}
             <div className="rounded-xl border border-border/70 bg-background p-4">
               {current.itemType === 'word' ? (
                 <>
-                  <div className="font-display text-2xl font-semibold text-foreground">
-                    {current.text}
-                  </div>
+                  <div className="font-display text-2xl font-semibold text-foreground">{current.text}</div>
                   {current.contextSentence ? (
                     <p className="mt-2.5 text-sm leading-7 text-muted-foreground">
                       {revealed
@@ -175,9 +151,7 @@ export default function EnglishPracticeReviewView() {
                 </>
               ) : (
                 <>
-                  <p className="text-base leading-8 text-foreground">
-                    {current.contextSentence || current.text}
-                  </p>
+                  <p className="text-base leading-8 text-foreground">{current.contextSentence || current.text}</p>
                 </>
               )}
 

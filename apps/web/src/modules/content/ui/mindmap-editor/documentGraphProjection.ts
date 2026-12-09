@@ -62,10 +62,6 @@ export interface EditorDocGraphOptions {
   >
   countBadgeByNodeUid?: Record<string, MindMapCountBadge[]>
   nodeProgressByNodeUid?: Record<string, MindMapNodeProgress>
-  /**
-   * Freestyle inline-edit scope: keep the palace-root → branch spine and the
-   * branch subtree. Missing uid falls back to the full document.
-   */
   scopeBranchUid?: string | null
 }
 
@@ -121,8 +117,7 @@ export function editorDocToGraph(
       ? [{ text: '题', tone: 'info' as const, style: 'outline' as const }]
       : []
     const statusChips = [...questionCardChip, ...hostStatusChips]
-    const segmentMuted =
-      options.segmentColorMode === 'active-only' && segment != null && !activeSegment
+    const segmentMuted = options.segmentColorMode === 'active-only' && segment != null && !activeSegment
     // Editor-only card fill from markColor; review/practice use revealMap and skip it.
     const markFill = options.revealMap ? null : getMindMapMarkColor(node)
     nodes.push({
@@ -137,25 +132,12 @@ export function editorDocToGraph(
         uid,
         layoutRole: depth === 0 ? 'root' : depth >= 2 ? 'leaf' : 'branch',
         branchColor,
-        // Deliberately not carrying `rawNode` here. It embedded the original
-        // document node *with its whole subtree*, so `isSameMindMapLayout`
-        // stringified O(N x subtree) text on every layout pass, and the field had
-        // no reader anywhere. Removing it fixes that serialization cost only.
-        //
-        // It does NOT by itself restore card identity reuse: an earlier note
-        // claimed it did, and measurement disproved that (0/200 cards reused on a
-        // re-projection). The remaining churn comes from `metadata` and `visual`
-        // being rebuilt as fresh objects — `shallowEqualNodeData` compares by
-        // reference. See `reuseUnchangedMetadata` in the canvas layout for where
-        // that is actually addressed.
         markColor: markFill,
         visual: buildNodeVisual({
           revealState,
           borderColor: rangeSelected.has(uid)
             ? '#0ea5e9'
-            : outlinedSet.has(uid)
-              ? '#16a34a'
-              : (segmentVisible ? segment?.color : null),
+            : outlinedSet.has(uid) ? '#16a34a' : (segmentVisible ? segment?.color : null),
           fillColor: markFill,
           muted: segmentMuted || mutedSet.has(uid),
           secondaryMarked: false,
@@ -233,11 +215,7 @@ export function extractEditorDocSelectionWithResult(
   placement: MindMapExtractPlacement,
 ): EditorDocCreateResult & { extractedText: string | null } {
   const result = extractMindMapSelectionWithResult(editorDoc, sourceUid, liveText, start, end, placement)
-  return {
-    editorDoc: result.document as MindMapDoc,
-    nodeUid: result.nodeUid,
-    extractedText: result.extractedText,
-  }
+  return { editorDoc: result.document as MindMapDoc, nodeUid: result.nodeUid, extractedText: result.extractedText }
 }
 
 export function addEditorDocChildWithResult(
@@ -302,18 +280,14 @@ function buildNodeVisual(options: {
       ? { tone: 'success' as const, title: manualLabel === 'mastered' ? '手动标记已掌握' : masteryStatus }
       : masteryStatus === 'reinforce'
         ? { tone: 'warning' as const, title: masteryStatus }
-        : masteryStatus
-          ? { tone: 'neutral' as const, title: masteryStatus }
-          : null)
+        : masteryStatus ? { tone: 'neutral' as const, title: masteryStatus } : null)
   return {
     concealText: options.revealState === 'hidden',
     revealed: options.revealState === 'revealed',
     placeholder: options.revealState === 'placeholder',
     borderColor: options.borderColor ?? null,
     fillColor: options.fillColor ?? null,
-    outlineTones: [
-      ...(options.secondaryMarked ? ['info' as const] : []),
-    ],
+    outlineTones: [...(options.secondaryMarked ? ['info' as const] : [])],
     highlighted: options.highlighted,
     muted: options.muted,
     badge,

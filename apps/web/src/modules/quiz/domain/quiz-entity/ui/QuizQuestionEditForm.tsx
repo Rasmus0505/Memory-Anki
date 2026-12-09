@@ -15,22 +15,7 @@ import {
   type QuizQuestionFormState,
 } from '../model/quizQuestionForm'
 
-/**
- * In-place editor for one hand-written question.
- *
- * Lives in the Quiz entity because both the Palace Quiz management card and the
- * do-question overlays edit the same fields; a second copy would drift the
- * multi-select answer handling apart. The host owns the save call and decides
- * what happens to the question afterwards (the overlays also clear the answered
- * state so the edited question can be taken again).
- */
-export function QuizQuestionEditForm({
-  question,
-  saving = false,
-  onSave,
-  onCancel,
-  className,
-}: {
+export function QuizQuestionEditForm({ question, saving = false, onSave, onCancel, className }: {
   question: PalaceQuizQuestion
   saving?: boolean
   /** Called with the normalized draft, after local validation passes. */
@@ -38,17 +23,14 @@ export function QuizQuestionEditForm({
   onCancel: () => void
   className?: string
 }) {
-  const [form, setForm] = useState<QuizQuestionFormState>(() =>
-    buildQuestionFormFromQuestion(question),
-  )
+  const [form, setForm] = useState<QuizQuestionFormState>(() => buildQuestionFormFromQuestion(question))
 
   useEffect(() => {
     setForm(buildQuestionFormFromQuestion(question))
   }, [question])
 
   const isChoice = form.question_type === 'multiple_choice'
-  const update = (patch: Partial<QuizQuestionFormState>) =>
-    setForm((current) => ({ ...current, ...patch }))
+  const update = (patch: Partial<QuizQuestionFormState>) => setForm((current) => ({ ...current, ...patch }))
 
   const toggleCorrect = (optionId: string, checked: boolean) => {
     setForm((current) => {
@@ -56,10 +38,7 @@ export function QuizQuestionEditForm({
         ? [...current.correct_option_ids.filter((item) => item !== optionId), optionId]
         : current.correct_option_ids.filter((item) => item !== optionId)
       const order = current.options.map((option) => option.id)
-      return {
-        ...current,
-        correct_option_ids: next.sort((a, b) => order.indexOf(a) - order.indexOf(b)),
-      }
+      return {...current, correct_option_ids: next.sort((a, b) => order.indexOf(a) - order.indexOf(b)) }
     })
   }
 
@@ -133,9 +112,7 @@ export function QuizQuestionEditForm({
                 onClick={() =>
                   update({
                     options: form.options.filter((_, itemIndex) => itemIndex !== index),
-                    correct_option_ids: form.correct_option_ids.filter(
-                      (item) => item !== option.id,
-                    ),
+                    correct_option_ids: form.correct_option_ids.filter((item) => item !== option.id),
                   })
                 }
               >
@@ -149,15 +126,7 @@ export function QuizQuestionEditForm({
               size="sm"
               variant="outline"
               onClick={() =>
-                update({
-                  options: [
-                    ...form.options,
-                    {
-                      id: String.fromCharCode(65 + form.options.length),
-                      text: '',
-                    },
-                  ],
-                })
+                update({ options: [...form.options, { id: String.fromCharCode(65 + form.options.length), text: '' }] })
               }
             >
               <Plus className="size-3.5" />
@@ -165,18 +134,12 @@ export function QuizQuestionEditForm({
             </Button>
           </div>
 
-          <span className="mt-1 text-xs font-medium text-muted-foreground">
-            正确答案（多选题勾选多个）
-          </span>
+          <span className="mt-1 text-xs font-medium text-muted-foreground">正确答案（多选题勾选多个）</span>
           <div className="flex flex-wrap gap-x-4 gap-y-2">
             {form.options.map((option) => {
               const checked = form.correct_option_ids.includes(option.id)
               return (
-                <label
-                  key={option.id}
-                  className="flex items-center gap-1.5 text-sm"
-                  title={option.text}
-                >
+                <label key={option.id} className="flex items-center gap-1.5 text-sm" title={option.text} >
                   <Checkbox
                     aria-label={`选项 ${option.id} 是正确答案`}
                     checked={checked}
@@ -211,15 +174,9 @@ export function QuizQuestionEditForm({
       </div>
 
       <div className="flex flex-wrap items-center gap-2">
-        <Button type="button" size="sm" loading={saving} loadingText="保存中" onClick={submit}>
-          保存题目
-        </Button>
-        <Button type="button" size="sm" variant="outline" disabled={saving} onClick={onCancel}>
-          取消编辑
-        </Button>
-        <span className="text-[11px] text-muted-foreground">
-          保存后这道题的作答记录会清空，可以重新作答。
-        </span>
+        <Button type="button" size="sm" loading={saving} loadingText="保存中" onClick={submit}>保存题目</Button>
+        <Button type="button" size="sm" variant="outline" disabled={saving} onClick={onCancel}>取消编辑</Button>
+        <span className="text-[11px] text-muted-foreground">保存后这道题的作答记录会清空，可以重新作答。</span>
       </div>
     </div>
   )

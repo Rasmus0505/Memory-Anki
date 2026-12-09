@@ -1,4 +1,1 @@
-export {
-  QuizKnowledgeDigressionDialog,
-  QuizKnowledgeEdgePicker,
-} from './QuizKnowledgeDigressionDialog'
+export { QuizKnowledgeDigressionDialog, QuizKnowledgeEdgePicker } from './QuizKnowledgeDigressionDialog'

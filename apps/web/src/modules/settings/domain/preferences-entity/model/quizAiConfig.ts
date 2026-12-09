@@ -4,12 +4,6 @@ import type { AiReasoningEffort, AiRouteRef, AiRuntimeOptions } from '@/shared/a
 import { useAiRemediationPrefs } from '@/shared/preferences/aiRemediationPrefs'
 import { lastAiGenerateChoice, requestAiGenerateConfirm } from './aiGenerateConfirm'
 
-/**
- * 刷题流 AI（补漏/预习出题）用的模型。`config` 只回答「配好了没有」和显示用的名字；
- * 真正出题前调用 `confirm()`：确认过一次的模型会记住，之后直接用、不再弹窗；
- * 还没确认过（或记住的模型已经删了）才弹窗选模型和思考程度。`ask: true` 强制弹窗（「换模型」）。
- * 返回带 `options.route` / `effort` 的配置；没配置或点了取消返回 null（什么都不生成）。
- */
 export interface SavedQuizAiConfig {
   options: AiRuntimeOptions
   effort: AiReasoningEffort
@@ -36,9 +30,7 @@ export function useSavedQuizAiConfig(enabled: boolean) {
     try {
       const settings = await getAiSettingsApi()
       setRoutes(settings.routes ?? [])
-      const resolved = settings.configured
-        ? { options: {}, effort: 'default' as const, label: settings.model }
-        : null
+      const resolved = settings.configured ? { options: {}, effort: 'default' as const, label: settings.model } : null
       setConfig(resolved)
       return resolved
     } catch {
@@ -68,11 +60,7 @@ export function useSavedQuizAiConfig(enabled: boolean) {
       ? usable
       : await requestAiGenerateConfirm({ purpose, onSwitchToManual: options?.onSwitchToManual })
     if (!choice) return null
-    return {
-      options: { route: choice.route },
-      effort: choice.effort,
-      label: choice.route?.model ?? saved.label,
-    }
+    return { options: { route: choice.route }, effort: choice.effort, label: choice.route?.model ?? saved.label }
   }, [])
 
   useEffect(() => {

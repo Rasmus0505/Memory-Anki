@@ -1,30 +1,14 @@
 import { useCallback, useEffect, useRef, useState, type MouseEvent, type PointerEvent } from 'react'
 import { triggerHaptic } from '@/shared/feedback/haptics'
-import {
-  LONG_PRESS_DELAY_MS,
-  LONG_PRESS_MOVE_TOLERANCE_PX,
-  SYNTHETIC_CONTEXT_MENU_WINDOW_MS,
-} from './nodeCardModel'
+import { LONG_PRESS_DELAY_MS, LONG_PRESS_MOVE_TOLERANCE_PX, SYNTHETIC_CONTEXT_MENU_WINDOW_MS } from './nodeCardModel'
 
 interface UseNodeCardLongPressInput {
   nodeId: string
-  /**
-   * When false, long-press is disabled (e.g. node is mid text-edit so native selection wins).
-   * Parent also omits `onTouchLongPress` when the canvas scene does not support it.
-   */
   enabled?: boolean
   onTouchLongPress?: (nodeId: string, point: { x: number; y: number }) => void
 }
 
-/**
- * Touch long-press → context action (practice hide / edit menu), with synthetic contextmenu suppression.
- * Desktop mouse uses native right-click; this path is for touch/pen (PWA).
- */
-export function useNodeCardLongPress({
-  nodeId,
-  enabled = true,
-  onTouchLongPress,
-}: UseNodeCardLongPressInput) {
+export function useNodeCardLongPress({ nodeId, enabled = true, onTouchLongPress }: UseNodeCardLongPressInput) {
   const longPressTimerRef = useRef<number | null>(null)
   const longPressStartRef = useRef<{ pointerId: number; x: number; y: number } | null>(null)
   const longPressTriggeredRef = useRef(false)
@@ -66,10 +50,7 @@ export function useNodeCardLongPress({
     (event: PointerEvent<HTMLDivElement>) => {
       const pointerType = event.pointerType || 'touch'
       if (
-        !enabled
-        || !onTouchLongPress
-        || pointerType === 'mouse'
-        || event.isPrimary === false
+        !enabled || !onTouchLongPress || pointerType === 'mouse' || event.isPrimary === false
       ) {
         return
       }
@@ -104,8 +85,7 @@ export function useNodeCardLongPress({
       if (longPressTriggeredRef.current) return
       const start = longPressStartRef.current
       if (!start || event.pointerId !== start.pointerId) return
-      const movedTooFar =
-        Math.hypot(event.clientX - start.x, event.clientY - start.y) > LONG_PRESS_MOVE_TOLERANCE_PX
+      const movedTooFar = Math.hypot(event.clientX - start.x, event.clientY - start.y) > LONG_PRESS_MOVE_TOLERANCE_PX
       if (movedTooFar) abortLongPress()
     },
     [abortLongPress],
@@ -124,8 +104,7 @@ export function useNodeCardLongPress({
       sourceCapabilities?: { firesTouchEvents?: boolean } | null
     }
     const isSyntheticTouchContextMenu =
-      nativeEvent.pointerType === 'touch' ||
-      nativeEvent.sourceCapabilities?.firesTouchEvents === true
+      nativeEvent.pointerType === 'touch' || nativeEvent.sourceCapabilities?.firesTouchEvents === true
     const shouldSuppressSyntheticContextMenu =
       isSyntheticTouchContextMenu && Date.now() <= suppressSyntheticContextMenuUntilRef.current
 

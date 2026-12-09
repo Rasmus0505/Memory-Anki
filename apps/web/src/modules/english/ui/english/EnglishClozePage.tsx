@@ -43,14 +43,7 @@ async function copyText(text: string) {
   return ok
 }
 
-function WordButton({
-  token,
-  suggested,
-  marked,
-  lookupMode,
-  onMark,
-  onLookup,
-}: {
+function WordButton({ token, suggested, marked, lookupMode, onMark, onLookup }: {
   token: Extract<ClozeToken, { kind: 'word' | 'blank' }>
   suggested: boolean
   marked: boolean
@@ -127,11 +120,7 @@ export default function EnglishClozePage() {
   }
 
   return (
-    <EnglishZoneLayout
-      zone="cloze"
-      title="完形阅读"
-      description="浅蓝是难词，琥珀是你标的；点一下切换，再点取消。"
-    >
+    <EnglishZoneLayout zone="cloze" title="完形阅读" description="浅蓝是难词，琥珀是你标的；点一下切换，再点取消。" >
       <div className="flex flex-col gap-4" data-testid="english-cloze-page">
         <div className="flex flex-wrap items-center gap-2">
           <div className="flex min-w-0 flex-1 gap-1 overflow-x-auto pb-1" role="tablist" aria-label="年份">
@@ -193,9 +182,7 @@ export default function EnglishClozePage() {
           </button>
         </div>
 
-        {yearVocab.length ? (
-          <p className="text-sm text-muted-foreground">这一年 {yearVocab.length} 个生词。</p>
-        ) : null}
+        {yearVocab.length ? (<p className="text-sm text-muted-foreground">这一年 {yearVocab.length} 个生词。</p>) : null}
 
         {error ? <p className="text-sm text-destructive">{error}</p> : null}
         {!error && corpus && corpus.years.length === 0 ? (

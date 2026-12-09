@@ -16,10 +16,7 @@ export const mindMapPresentationMachine = createMachine({
   initial: 'embedded',
   states: {
     embedded: {
-      on: {
-        ENTER_NATIVE_REQUESTED: 'requestingNativeFullscreen',
-        ENTER_VIEWPORT_REQUESTED: 'viewportFullscreen',
-      },
+      on: { ENTER_NATIVE_REQUESTED: 'requestingNativeFullscreen', ENTER_VIEWPORT_REQUESTED: 'viewportFullscreen' },
     },
     requestingNativeFullscreen: {
       on: {
@@ -28,12 +25,7 @@ export const mindMapPresentationMachine = createMachine({
         EXIT_REQUESTED: 'exitingFullscreen',
       },
     },
-    nativeFullscreen: {
-      on: {
-        EXIT_REQUESTED: 'exitingFullscreen',
-        HOST_FULLSCREEN_EXITED: 'exitingFullscreen',
-      },
-    },
+    nativeFullscreen: { on: { EXIT_REQUESTED: 'exitingFullscreen', HOST_FULLSCREEN_EXITED: 'exitingFullscreen' } },
     viewportFullscreen: { on: { EXIT_REQUESTED: 'exitingFullscreen' } },
     exitingFullscreen: { on: { PRESENTATION_EXITED: 'embedded' } },
   },

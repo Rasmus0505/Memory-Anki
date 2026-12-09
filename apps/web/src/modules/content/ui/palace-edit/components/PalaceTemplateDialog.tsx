@@ -10,13 +10,7 @@ import {
 import type { PalaceTemplateSummary } from '@/shared/api/contracts'
 import { EmptyState } from '@/shared/components/state-placeholders'
 import { Button } from '@/shared/components/ui/button'
-import {
-  Dialog,
-  DialogClose,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-} from '@/shared/components/ui/dialog'
+import { Dialog, DialogClose, DialogContent, DialogHeader, DialogTitle } from '@/shared/components/ui/dialog'
 import { Input } from '@/shared/components/ui/input'
 import { appConfirm } from '@/shared/components/ui/native-dialog'
 import { toast } from '@/shared/feedback/toast'
@@ -31,18 +25,10 @@ function formatCreatedAt(value: string | null) {
   if (!value) return '创建时间未知'
   const date = new Date(value)
   if (Number.isNaN(date.getTime())) return '创建时间未知'
-  return date.toLocaleDateString('zh-CN', {
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-  })
+  return date.toLocaleDateString('zh-CN', { year: 'numeric', month: '2-digit', day: '2-digit' })
 }
 
-export function PalaceTemplateDialog({
-  open,
-  onOpenChange,
-  onCreated,
-}: PalaceTemplateDialogProps) {
+export function PalaceTemplateDialog({ open, onOpenChange, onCreated }: PalaceTemplateDialogProps) {
   const [templates, setTemplates] = useState<PalaceTemplateSummary[]>([])
   const [title, setTitle] = useState('')
   const [loading, setLoading] = useState(false)
@@ -113,18 +99,12 @@ export function PalaceTemplateDialog({
         className="h-[min(78vh,760px)] max-w-2xl overflow-hidden rounded-lg border-border/70 bg-background/98 p-0"
       >
         <DialogHeader>
-          <div>
-            <DialogTitle>从模板创建宫殿</DialogTitle>
-          </div>
+          <div><DialogTitle>从模板创建宫殿</DialogTitle></div>
           <DialogClose onClick={() => onOpenChange(false)} />
         </DialogHeader>
 
         <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-hidden p-6">
-          <Input
-            value={title}
-            onChange={(event) => setTitle(event.target.value)}
-            placeholder="新宫殿标题（留空则使用模板名）"
-          />
+          <Input value={title} onChange={(event) => setTitle(event.target.value)} placeholder="新宫殿标题（留空则使用模板名）" />
 
           <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
             {loading ? (
@@ -163,17 +143,11 @@ export function PalaceTemplateDialog({
                     className="flex flex-col gap-3 rounded-lg border border-border/70 bg-card/90 px-4 py-4 data-[state=open]:border-primary/50 sm:flex-row sm:items-center sm:justify-between"
                   >
                     <div className="min-w-0 space-y-1">
-                      <div className="truncate text-sm font-medium text-foreground">
-                        {template.name || '未命名模板'}
-                      </div>
+                      <div className="truncate text-sm font-medium text-foreground">{template.name || '未命名模板'}</div>
                       {template.description ? (
-                        <div className="line-clamp-2 text-sm text-muted-foreground">
-                          {template.description}
-                        </div>
+                        <div className="line-clamp-2 text-sm text-muted-foreground">{template.description}</div>
                       ) : null}
-                      <div className="text-xs text-muted-foreground">
-                        {formatCreatedAt(template.created_at)}
-                      </div>
+                      <div className="text-xs text-muted-foreground">{formatCreatedAt(template.created_at)}</div>
                     </div>
                     <div className="flex shrink-0 flex-wrap gap-2">
                       <Button

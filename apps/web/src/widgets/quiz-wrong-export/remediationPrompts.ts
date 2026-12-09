@@ -10,17 +10,10 @@ import {
   type AttackPackTypeMode,
 } from './attackPackConfig'
 import { resolveRemediationCountBudget } from './remediationCountLimit'
-import {
-  formatDiagnosisMemoryPromptBlock,
-  type RemediationDiagnosisEntry,
-} from './diagnosisMemory'
+import { formatDiagnosisMemoryPromptBlock, type RemediationDiagnosisEntry } from './diagnosisMemory'
 
 export type RemediationPromptStrategy =
-  | 'adaptive_tiered'
-  | 'sibling_trap'
-  | 'exam_transfer'
-  | 'anchor_breakdown'
-  | 'raw_only'
+  | 'adaptive_tiered' | 'sibling_trap' | 'exam_transfer' | 'anchor_breakdown' | 'raw_only'
 
 export interface RemediationStrategyMeta {
   id: RemediationPromptStrategy
@@ -97,11 +90,6 @@ const EXAMPLE_BY_TYPE: Record<AttackPackQuestionType, string> = {
 /** 情境要贴合学科本身，不能一律写成「某校某教师」，更禁止编造假学术元评论壳。 */
 const SITUATION_HINT = '情境取材贴合本学科真题考法（教育史用时期排除、双人/双学制对比或史料条文；教原/教心用不点破术语的真实教学或行为微场景；政治用帽子辨析、经典著作时期配对或生活时政材料；研究方法用具体实验设计缺陷），严禁写「某研究者整理/对其处理最恰当的评价」类元评论套壳'
 
-/**
- * 命题质量硬约束（2026-12 经真实错题 + 真题对照实测迭代 V2）：
- * 重点根除 AI 出题六大病灶（元评论套壳、辩证万能送分句、异类选项泄密、机械 2×2 凑项、
- * 题干/否定项泄题、选项长度失衡），并给出真题级干扰项与多点交互题底线。
- */
 export const QUALITY_RULES = `【命题质量硬约束（混进历年真题卷也分辨不出是 AI 出的）】
 1. 对准漏洞、不重复：先读懂「我的误选」与「正确答案」的分歧点，每道新题直接检验这个具体概念边界（换角度、换材料），不跑到同章别的考点，不照抄或微调原题及【已有题目】，同批新题问法两两不同。
 2. 禁元评论套壳与辩证废话：严禁编造「某研究者梳理…对其处理/评价最恰当的是」「专题索引归档有误的是」类假学术壳；严禁出现「应区分 X 与 Y」「应分别考察」「不能混为一谈」「兼顾…与…」类不背书也能靠语感秒选的送分句。
@@ -132,12 +120,6 @@ export interface WrongAttemptRecord {
   correct_text?: string | null
 }
 
-/**
- * 错题历史：这些知识点上以前还错在哪。
- *
- * 第一次错和反复错需要的补救深度完全不同。只带当前这一题的误选，AI 不知道学生是不是在同一组
- * 概念上反复摔跤；把近几次做错的记录一起给它，它才能往真正的顽固盲区上挖。
- */
 export function wrongHistoryBlock(
   history: Readonly<Record<string, readonly WrongAttemptRecord[]>>,
   questionIds: readonly number[],
@@ -151,11 +133,7 @@ export function wrongHistoryBlock(
     lines.push(`- 原题 ${qid}：近期还错选过 ${picks}${wrong.length >= 2 ? '（反复错）' : ''}`)
   }
   if (!lines.length) return ''
-  return [
-    '【这些知识点上你以前还错在哪（反复错的地方才是真正的盲区）】',
-    ...lines,
-    '出题时优先往这些反复错的混淆点上挖，不要只盯着最后一次的误选。',
-  ].join('\n')
+  return ['【这些知识点上你以前还错在哪（反复错的地方才是真正的盲区）】',...lines, '出题时优先往这些反复错的混淆点上挖，不要只盯着最后一次的误选。'].join('\n')
 }
 
 /**
@@ -262,10 +240,7 @@ function buildCountDirective(
   totalCapOverride?: number | null,
 ): { directive: string; coverageRule: string } {
   const count = sourceCount && sourceCount > 0 ? Math.floor(sourceCount) : 0
-  const budget = resolveRemediationCountBudget(config, {
-    sourceCount: count || undefined,
-    totalCapOverride,
-  })
+  const budget = resolveRemediationCountBudget(config, { sourceCount: count || undefined, totalCapOverride })
   const coverageRule = budget.fewerThanSources && budget.totalMax != null
     ? `新题总数严格不超过 ${budget.totalMax} 道（错题多于上限时，优先为最薄弱的错题出题，不必每道错题都覆盖）`
     : '每道错题至少有 1 道新题'
@@ -316,19 +291,14 @@ function buildCountDirective(
   }
 
   if (budget.totalMax != null) {
-    const overflowHint = budget.fewerThanSources
-      ? '（错题多于上限时，优先挑选最薄弱的错题出题）'
-      : ''
+    const overflowHint = budget.fewerThanSources ? '（错题多于上限时，优先挑选最薄弱的错题出题）' : ''
     return {
       directive: `【题量要求】由你根据错题复杂度与薄弱档位自行决定题量（通常每道错题 1~2 道），但本次生成的新题总数严格不超过 ${budget.totalMax} 道${overflowHint}。`,
       coverageRule,
     }
   }
 
-  return {
-    directive: '【题量要求】由你根据错题复杂度与薄弱档位自行决定题量（通常每道错题 1~2 道，多点交互题可一题覆盖整块基础）。',
-    coverageRule,
-  }
+  return { directive: '【题量要求】由你根据错题复杂度与薄弱档位自行决定题量（通常每道错题 1~2 道，多点交互题可一题覆盖整块基础）。', coverageRule }
 }
 
 function buildTypeDirective(
@@ -451,10 +421,7 @@ export function buildRemediationPromptHeader({
         .join('\n\n')}`
     : ''
 
-  const { directive: typeDirective, allowedTypes } = buildTypeDirective(
-    resolved.typeMode,
-    resolved.selectedTypes,
-  )
+  const { directive: typeDirective, allowedTypes } = buildTypeDirective(resolved.typeMode, resolved.selectedTypes)
 
   const template = resolved.customTemplate?.trim() || DEFAULT_ATTACK_PACK_TEMPLATE
   const combinedPrior = !template.includes('{{错因病历}}') && diagnosisMemoryBlock
@@ -510,8 +477,7 @@ export function buildRemediationPromptHeader({
     sourceCount ?? (wrongQuestionIds.length || undefined),
     totalCapOverride,
   )
-  const rendered = withLocation
-    .replaceAll('{{学科身份}}', examinerIdentity(learnerLocation, resolved.examTarget))
+  const rendered = withLocation.replaceAll('{{学科身份}}', examinerIdentity(learnerLocation, resolved.examTarget))
     .replaceAll('{{学习位置}}', locationBlock)
     .replaceAll('{{难度要求}}', difficultyBlock)
     .replaceAll('{{解析要求}}', explanation)

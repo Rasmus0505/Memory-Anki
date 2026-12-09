@@ -7,11 +7,6 @@ const Slider = React.forwardRef<
   React.ComponentPropsWithoutRef<typeof SliderPrimitive.Root> & {
     /** Accessible name for the draggable thumb (the element with role="slider"). */
     thumbAriaLabel?: string
-    /**
-     * Decorative/interactive stops drawn over the track, between it and the
-     * thumb. Callers position them with percentages; this keeps the thumb on
-     * top so a drag that starts on the thumb still wins.
-     */
     stops?: React.ReactNode
   }
 >(({ className, thumbAriaLabel, stops, ...props }, ref) => (

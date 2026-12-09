@@ -9,18 +9,10 @@ import {
   type KeyboardEvent as ReactKeyboardEvent,
 } from 'react'
 import type { MindMapEditorState } from '@/shared/api/contracts'
-import {
-  MindMapCanvas,
-  mindMapSceneChromeClassName,
-  mindMapSceneChromeLabel,
-} from '@/shared/ui/mindmap-canvas'
+import { MindMapCanvas, mindMapSceneChromeClassName, mindMapSceneChromeLabel } from '@/shared/ui/mindmap-canvas'
 import { WidgetErrorBoundary } from '@/shared/components/widget-error-boundary'
 import { collectMindMapBranchScope } from '@/modules/content/domain/mindmap-document-entity'
-import {
-  buildSelectionFromDoc,
-  editorDocToGraph,
-  normalizeEditorDocTree,
-} from './documentGraphProjection'
+import { buildSelectionFromDoc, editorDocToGraph, normalizeEditorDocTree } from './documentGraphProjection'
 import { dispatchGlobalFeedback } from '@/shared/feedback/globalFeedbackModel'
 import {
   buildMindMapEditorSurfaceClassName,
@@ -40,17 +32,11 @@ import { useMindMapSurfaceViewCommands } from './useMindMapSurfaceViewCommands'
 import { createMindMapCapabilities } from './capabilities'
 import { useMindMapGraphOptionsSignature } from './useMindMapGraphOptionsSignature'
 import { detectClientSource } from '@/shared/lib/clientSource'
-import {
-  collectRevealMap,
-  focusMindMapNodeText,
-} from './mindMapEditorSurfaceDom'
+import { collectRevealMap, focusMindMapNodeText } from './mindMapEditorSurfaceDom'
 import { useMindMapSelection } from './hooks/useMindMapSelection'
 import { useMindMapViewMode } from './hooks/useMindMapViewMode'
 import { MindMapArticleView } from './article'
-import {
-  createMindMapCanvasKeyDownHandler,
-  type MindMapInteractionState,
-} from './mindMapEditorSurfaceKeyboard'
+import { createMindMapCanvasKeyDownHandler, type MindMapInteractionState } from './mindMapEditorSurfaceKeyboard'
 import {
   EMPTY_MASTERY_BY_UID,
   EMPTY_SEGMENT_RANGE_DRAFT,
@@ -156,16 +142,12 @@ export const MindMapEditorSurface = forwardRef<MindMapEditorSurfaceHandle, MindM
   const selectedNodeId =
     interaction.mode === 'selected'
       ? interaction.primaryId
-      : interaction.mode === 'editing'
-        ? interaction.nodeId
-        : null
+      : interaction.mode === 'editing' ? interaction.nodeId : null
   const selectedNodeIds = useMemo(
     () =>
       interaction.mode === 'selected'
         ? interaction.nodeIds
-        : interaction.mode === 'editing'
-          ? [interaction.nodeId]
-          : [],
+        : interaction.mode === 'editing' ? [interaction.nodeId] : [],
     [interaction],
   )
   const editingNodeId = interaction.mode === 'editing' ? interaction.nodeId : null
@@ -183,10 +165,7 @@ export const MindMapEditorSurface = forwardRef<MindMapEditorSurfaceHandle, MindM
   const editorLang = editorState.lang
   // Depend on document/config pieces, not the whole editorState object — hosts often
   // pass a fresh shell every render while editor_doc stays referentially stable.
-  const normalizedEditorDoc = useMemo(
-    () => normalizeEditorDocTree(editorDoc),
-    [editorDoc],
-  )
+  const normalizedEditorDoc = useMemo(() => normalizeEditorDocTree(editorDoc), [editorDoc])
   const textStats = useMindMapTextStats(normalizedEditorDoc)
   const normalizedEditorState = useMemo<MindMapEditorState>(
     () => ({
@@ -231,18 +210,12 @@ export const MindMapEditorSurface = forwardRef<MindMapEditorSurfaceHandle, MindM
     statusChipsByNodeUid, countBadgeByNodeUid, nodeProgressByNodeUid, practiceModeActive, providedCapabilities,
   })
   const branchScope = useMemo(
-    () => scopeBranchUid
-      ? collectMindMapBranchScope(normalizedEditorState.editor_doc, scopeBranchUid)
-      : null,
+    () => scopeBranchUid ? collectMindMapBranchScope(normalizedEditorState.editor_doc, scopeBranchUid) : null,
     [normalizedEditorState.editor_doc, scopeBranchUid],
   )
   const graphData = useMemo(
     () =>
-      editorDocToGraph(normalizedEditorState.editor_doc, {
-        ...graphOptions,
-        readonly,
-        scopeBranchUid,
-      }),
+      editorDocToGraph(normalizedEditorState.editor_doc, {...graphOptions, readonly, scopeBranchUid }),
     // graphOptions is read from the latest closure when signature changes.
     // eslint-disable-next-line react-hooks/exhaustive-deps -- signature tracks decoration content
     [graphOptionsSignature, normalizedEditorState.editor_doc, readonly, scopeBranchUid],
@@ -292,17 +265,11 @@ export const MindMapEditorSurface = forwardRef<MindMapEditorSurfaceHandle, MindM
   const publishEditorDoc = useCallback(
     (nextEditorDoc: MindMapEditorState['editor_doc']) => {
       if (readonly) return
-      onEditorStateChange({
-        ...normalizedEditorState,
-        editor_doc: nextEditorDoc,
-      })
+      onEditorStateChange({...normalizedEditorState, editor_doc: nextEditorDoc })
     },
     [normalizedEditorState, onEditorStateChange, readonly],
   )
-  const editHistory = useMindMapEditHistory(
-    normalizedEditorState.editor_doc,
-    publishEditorDoc,
-  )
+  const editHistory = useMindMapEditHistory(normalizedEditorState.editor_doc, publishEditorDoc)
   const {
     canUndo,
     canRedo,
@@ -446,10 +413,8 @@ export const MindMapEditorSurface = forwardRef<MindMapEditorSurfaceHandle, MindM
   )
 
   const canEdit = !readonly && !practiceModeActive && !capabilities.some((capability) => capability.locksEditing)
-  const resolvedNodeClickViewportPolicy =
-    nodeClickViewportPolicy ?? 'preserve'
-  const resolvedContentChangeViewportPolicy =
-    contentChangeViewportPolicy ?? 'preserve'
+  const resolvedNodeClickViewportPolicy = nodeClickViewportPolicy ?? 'preserve'
+  const resolvedContentChangeViewportPolicy = contentChangeViewportPolicy ?? 'preserve'
   // Scene identity for center-card re-anchor across edit/review/practice/rating.
   const resolvedSceneTransitionKey =
     sceneTransitionKey
@@ -701,9 +666,7 @@ export const MindMapEditorSurface = forwardRef<MindMapEditorSurfaceHandle, MindM
       data-testid="mindmap-frame-native"
     >
       {sceneLabel && viewMode === 'map' ? (
-        <span className="memory-anki-mindmap-scene-label" data-testid="mindmap-scene-label">
-          {sceneLabel}
-        </span>
+        <span className="memory-anki-mindmap-scene-label" data-testid="mindmap-scene-label">{sceneLabel}</span>
       ) : null}
       <div className="h-full w-full">{viewMode === 'article' ? articleView : canvas}</div>
       {uiCleared || viewMode === 'article' ? null : (

@@ -11,30 +11,13 @@ export interface InlineRenameInputProps {
   className?: string
 }
 
-/**
- * The row *becomes* an input (Obsidian's rename), instead of a dialog covering
- * the list: the eye stays on the row that is being renamed, and the siblings
- * stay visible for context.
- *
- * Enter and blur save, Escape cancels. Keyboard events stop here so app-level
- * shortcuts (space to flip, W/A/S/D panning) never fire while typing a name.
- */
-export function InlineRenameInput({
-  defaultValue,
-  onCommit,
-  onCancel,
-  ariaLabel = '重命名',
-  className,
-}: InlineRenameInputProps) {
+export function InlineRenameInput({ defaultValue, onCommit, onCancel, ariaLabel = '重命名', className }: InlineRenameInputProps) {
   const [value, setValue] = useState(defaultValue)
   const inputRef = useRef<HTMLInputElement>(null)
   const settledRef = useRef(false)
   const blurTimerRef = useRef<number | null>(null)
 
   useEffect(() => {
-    // The rename usually starts from a context menu, and closing that menu
-    // moves focus to <body> a tick or two after this input mounts. Focus now,
-    // then reclaim it a few times until the menu has fully unmounted.
     let cancelled = false
     const focus = () => {
       if (cancelled) return

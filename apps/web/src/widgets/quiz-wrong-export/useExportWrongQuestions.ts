@@ -14,11 +14,7 @@ import {
 } from './exportWrongQuestionsText'
 import type { AttackPackConfig, LearnerLocation } from './attackPackConfig'
 import type { RemediationDiagnosisEntry } from './diagnosisMemory'
-import type {
-  PriorRoundWrongRecord,
-  RemediationPromptStrategy,
-  UnitDiagnosisContext,
-} from './remediationPrompts'
+import type { PriorRoundWrongRecord, RemediationPromptStrategy, UnitDiagnosisContext } from './remediationPrompts'
 
 export type WrongQuestionsExportMode = 'wrong-only' | 'with-palaces' | 'attack-pack'
 
@@ -38,11 +34,6 @@ export interface TieredRemediationExportOptions {
   totalCapOverride?: number | null
 }
 
-/**
- * Copy this round's wrong questions. 「完整宫殿」 additionally reads each
- * involved palace's mind map and complete question bank, because the wrong
- * question alone loses the context that explains it.
- */
 export function useExportWrongQuestions() {
   const [exporting, setExporting] = useState<WrongQuestionsExportMode | null>(null)
   const requestRef = useRef(0)
@@ -114,8 +105,7 @@ export function useExportWrongQuestions() {
           })
         } else {
           const bindingQueryIds = [...new Set(
-            wrongQuestions
-              .map((question) => resolveAttackBindingSourceId(question))
+            wrongQuestions.map((question) => resolveAttackBindingSourceId(question))
               .filter((id): id is number => id != null && id > 0),
           )]
           const responses = await Promise.all(bindingQueryIds.map((id) => listQuestionNodeBindingsApi(id)))
@@ -123,10 +113,7 @@ export function useExportWrongQuestions() {
           const palaceIds = [...new Set(wrongQuestions.flatMap((question) => (
             resolveAttackBindings(question, bindings, fallbackPalaceId).map((binding) => binding.palaceId)
           )))].sort((a, b) => a - b)
-          const { palaces } = await loadPalaceSections(
-            palaceIds,
-            materialScope !== 'wrong_with_full_palace',
-          )
+          const { palaces } = await loadPalaceSections(palaceIds, materialScope !== 'wrong_with_full_palace')
           text = buildTieredRemediationPackText({
             strategy: remediationOptions?.strategy ?? 'adaptive_tiered',
             roundNumber: remediationOptions?.roundNumber ?? 1,

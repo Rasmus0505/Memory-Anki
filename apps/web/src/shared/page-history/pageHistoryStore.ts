@@ -28,10 +28,7 @@ const emptyDeviceState = (): DeviceHistoryState => ({
   lastWorkspacePath: null,
 })
 
-const emptySessionState = (): SessionHistoryState => ({
-  version: PAGE_HISTORY_VERSION,
-  snapshots: {},
-})
+const emptySessionState = (): SessionHistoryState => ({ version: PAGE_HISTORY_VERSION, snapshots: {} })
 
 function isRestorableWorkspacePath(fullPath: string) {
   return fullPath !== '/' && !fullPath.startsWith('/?') && !fullPath.startsWith('/#')
@@ -40,8 +37,7 @@ function isRestorableWorkspacePath(fullPath: string) {
 function isSnapshot(value: unknown): value is PageHistorySnapshot {
   if (!value || typeof value !== 'object') return false
   const snapshot = value as Partial<PageHistorySnapshot>
-  return snapshot.version === PAGE_HISTORY_VERSION &&
-    typeof snapshot.pageKey === 'string' &&
+  return snapshot.version === PAGE_HISTORY_VERSION && typeof snapshot.pageKey === 'string' &&
     typeof snapshot.fullPath === 'string' &&
     typeof snapshot.locationKey === 'string' &&
     typeof snapshot.savedAt === 'number' &&
@@ -89,9 +85,7 @@ function readSessionState(): SessionHistoryState {
     if (!raw) return emptySessionState()
     const parsed = JSON.parse(raw) as Partial<SessionHistoryState>
     if (
-      parsed.version !== PAGE_HISTORY_VERSION ||
-      !parsed.snapshots ||
-      typeof parsed.snapshots !== 'object'
+      parsed.version !== PAGE_HISTORY_VERSION || !parsed.snapshots || typeof parsed.snapshots !== 'object'
     ) return emptySessionState()
     return {
       version: PAGE_HISTORY_VERSION,

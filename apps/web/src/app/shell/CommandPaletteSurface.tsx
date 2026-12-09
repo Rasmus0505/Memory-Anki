@@ -1,24 +1,11 @@
 import { useState } from 'react'
-import {
-  BookOpen,
-  FileText,
-  FolderTree,
-  History,
-  Keyboard,
-  ListChecks,
-  MapPin,
-  type LucideIcon,
-} from 'lucide-react'
+import { BookOpen, FileText, FolderTree, History, Keyboard, ListChecks, MapPin, type LucideIcon } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
 import { usePalaceMenuActions } from '@/modules/content/public'
 import { buildQuestionMenu } from '@/shared/ui/row-context-menu/questionMenu'
 import { RowContextMenu } from '@/shared/ui/row-context-menu/RowContextMenu'
 import { composeMenu, menuItem } from '@/shared/ui/row-context-menu/compose'
-import {
-  getShortcutLabel,
-  MEMORY_ANKI_SHORTCUT_ACTIONS,
-  type MemoryAnkiShortcutMap,
-} from '@/modules/settings/public'
+import { getShortcutLabel, MEMORY_ANKI_SHORTCUT_ACTIONS, type MemoryAnkiShortcutMap } from '@/modules/settings/public'
 import type { GlobalSearchResponse } from '@/shared/api/contracts'
 import {
   CommandDialog,
@@ -33,11 +20,6 @@ import { navSections } from '@/app/shell/navSections'
 import type { RecentVisit } from '@/app/shell/recentVisits'
 import { COMMAND_PAGES } from '@/shared/routing/routeManifest'
 import { translateAppMessage } from '@/shared/i18n/messages'
-
-/**
- * 命令面板的重 UI（cmdk + Radix Dialog）。它被 GlobalCommandPalette 懒加载，
- * 因此 cmdk 只随本模块进入异步块，不进首屏静态依赖。
- */
 
 export interface CommandPaletteAction {
   label: string
@@ -106,11 +88,7 @@ export default function CommandPaletteSurface({
           {actions.map((action) => {
             const Icon = action.icon
             return (
-              <CommandItem
-                key={action.label}
-                value={action.label}
-                onSelect={() => runAndClose(action.run)}
-              >
+              <CommandItem key={action.label} value={action.label} onSelect={() => runAndClose(action.run)} >
                 <Icon className="size-4" />
                 <span>{action.label}</span>
                 {action.shortcut ? <CommandShortcut>{action.shortcut}</CommandShortcut> : null}
@@ -180,9 +158,7 @@ export default function CommandPaletteSurface({
                   <BookOpen className="size-4" />
                   <span className="truncate">{hit.title}</span>
                   {hit.snippet ? (
-                    <span className="min-w-0 truncate text-xs text-muted-foreground">
-                      {hit.snippet}
-                    </span>
+                    <span className="min-w-0 truncate text-xs text-muted-foreground">{hit.snippet}</span>
                   ) : null}
                 </CommandItem>
               </RowContextMenu>
@@ -261,9 +237,7 @@ export default function CommandPaletteSurface({
               <RowContextMenu
                 key={`chapter-${hit.id}`}
                 container={menuHost}
-                items={composeMenu([
-                  menuItem('打开知识库', FolderTree, () => runAndClose(() => navigate('/knowledge'))),
-                ])}
+                items={composeMenu([menuItem('打开知识库', FolderTree, () => runAndClose(() => navigate('/knowledge')))])}
               >
                 <CommandItem
                   value={`chapter-${hit.id}-${query}`}

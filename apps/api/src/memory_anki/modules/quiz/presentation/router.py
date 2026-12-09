@@ -328,9 +328,7 @@ def api_record_quiz_attempt_event(data: dict, s: Session = Depends(session_dep))
         if isinstance(qid, int) and qid > 0:
             rows = list_question_rows_by_ids(s, question_ids=[qid])
             if rows:
-                serialized = attach_probe_signals_to_serialized_questions(
-                    s, serialize_question_rows(rows)
-                )
+                serialized = attach_probe_signals_to_serialized_questions(s, serialize_question_rows(rows))
                 response["question"] = serialized[0]
     return response
 
@@ -462,7 +460,8 @@ def api_generate_remediation(data: dict = Body(...), s: Session = Depends(sessio
 
     try:
         text = generate_remediation(
-            SettingsAiRuntimeProvider(s), prompt=str(data.get("prompt") or ""),
+            SettingsAiRuntimeProvider(s),
+            prompt=str(data.get("prompt") or ""),
             reasoning_effort=data.get("reasoning_effort"),
             route=(data.get("ai_options") or {}).get("route") if isinstance(data.get("ai_options"), dict) else None,
             release_db=_release_db,
@@ -481,7 +480,11 @@ def api_generate_remediation(data: dict = Body(...), s: Session = Depends(sessio
 def api_remediation_wrong_history(data: dict = Body(...), s: Session = Depends(session_dep)):
     """这些题最近几次做错的记录（新的在前），出题时给 AI 当上下文。"""
     raw = data.get("question_ids")
-    ids = [int(q) for q in raw if isinstance(q, int | str) and str(q).lstrip("-").isdigit()] if isinstance(raw, list) else []
+    ids = (
+        [int(q) for q in raw if isinstance(q, int | str) and str(q).lstrip("-").isdigit()]
+        if isinstance(raw, list)
+        else []
+    )
     limit = data.get("limit_per_question")
     per_question = int(limit) if isinstance(limit, int) else 3
     history = recent_wrong_attempts(s, question_ids=ids, limit_per_question=max(1, min(per_question, 10)))

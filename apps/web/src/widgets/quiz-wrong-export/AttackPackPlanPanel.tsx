@@ -108,10 +108,6 @@ const PREVIEW_TYPE: ReadonlyArray<{ id: PreviewTypeMode; label: string; hint: st
   { id: 'choice', label: '选择为主', hint: '贴近考试手感' },
 ]
 
-/**
- * 出题方案：把补漏 / 预习出题拆成可以自由组装的模块（策略、难度、题量、题型、解析详略…），
- * 也可以一键套用常用组合、把当前组合存成自己的。保存后下次出题（自动或复制）立即生效。
- */
 export function AttackPackPlanPanel() {
   const [config, update, saveConfig] = useAttackPackConfig()
   const [naming, setNaming] = useState(false)
@@ -121,9 +117,7 @@ export function AttackPackPlanPanel() {
   const perQuestion = configuredPerQuestionCount(config)
   const countUiMode: 'auto' | 'per_question' | 'fixed_total' = config.countMode === 'fixed_total'
     ? 'fixed_total'
-    : perQuestion != null
-      ? 'per_question'
-      : 'auto'
+    : perQuestion != null ? 'per_question' : 'auto'
 
   const toggleType = (type: AttackPackQuestionType) => {
     const has = config.selectedTypes.includes(type)

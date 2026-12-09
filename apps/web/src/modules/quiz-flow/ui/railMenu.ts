@@ -45,10 +45,6 @@ export type RailMenuEntry =
 
 const KIND_WORD: Record<RailTarget['kind'], string> = { subject: '整科', chapter: '整章', palace: '这个宫殿', unit: '这个单元' }
 
-/**
- * 菜单内容按行的类型给，只列在这一行有意义的操作；分四段：
- * 去做题 / 看宫殿 → 做题范围 → 状态 → 复制。
- */
 export function railMenuEntries(target: RailTarget, actions: RailMenuActions): RailMenuEntry[] {
   const groups: RailMenuEntry[][] = []
   const { palace, unit, tally } = target

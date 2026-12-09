@@ -56,8 +56,7 @@ def create_palace_version(
         for peg in session.query(Peg).filter_by(palace_id=palace.id).order_by(Peg.sort_order, Peg.id).all()
     ]
     chapter_snapshot = [
-        {"id": chapter.id, "name": chapter.name, "subject_id": chapter.subject_id}
-        for chapter in palace.chapters
+        {"id": chapter.id, "name": chapter.name, "subject_id": chapter.subject_id} for chapter in palace.chapters
     ]
     latest_version = (
         session.query(PalaceVersion)
@@ -199,17 +198,8 @@ def prune_expired_palace_versions(
     retention: timedelta = VERSION_RETENTION,
     batch_size: int = PRUNE_BATCH_SIZE,
 ) -> int:
-    """Delete versions older than the retention window, in short batches.
-
-    Every palace keeps its newest version even when that one is past the window,
-    so no palace loses its last restore point. Each batch is its own transaction,
-    so a long prune never holds the single SQLite writer lock for long.
-    """
     cutoff = (now or utc_now_naive()) - retention
-    newest_ids = [
-        row[0]
-        for row in session.query(func.max(PalaceVersion.id)).group_by(PalaceVersion.palace_id).all()
-    ]
+    newest_ids = [row[0] for row in session.query(func.max(PalaceVersion.id)).group_by(PalaceVersion.palace_id).all()]
     total = 0
     while True:
         ids = [
@@ -248,11 +238,7 @@ def get_palace_version_detail(session: Session, palace_id: int, version_id: int)
         normalize_editor_doc,
     )
 
-    version = (
-        session.query(PalaceVersion)
-        .filter_by(id=version_id, palace_id=palace_id)
-        .first()
-    )
+    version = session.query(PalaceVersion).filter_by(id=version_id, palace_id=palace_id).first()
     if version is None:
         return None
     editor_doc = deserialize_version_json(version.editor_doc, {})
@@ -308,8 +294,7 @@ def build_version_signature_from_palace(
         for peg in _ordered_pegs(session, palace.id)
     ]
     chapter_snapshot = [
-        {"id": chapter.id, "name": chapter.name, "subject_id": chapter.subject_id}
-        for chapter in palace.chapters
+        {"id": chapter.id, "name": chapter.name, "subject_id": chapter.subject_id} for chapter in palace.chapters
     ]
     return (
         palace.title or "",
@@ -335,11 +320,6 @@ def build_version_signature(version: PalaceVersion) -> tuple[str, str | None, st
 
 
 def _ordered_pegs(session: Session, palace_id: int) -> list[Peg]:
-    """All pegs of a palace in parent-before-child order with a single query.
-
-    Avoids the N+1 lazy `Peg.children` walk that previously issued one SELECT
-    per parent node — expensive on slow (USB) storage for large palaces.
-    """
     all_pegs = session.query(Peg).filter_by(palace_id=palace_id).all()
     by_parent: dict[int | None, list[Peg]] = {}
     for peg in all_pegs:

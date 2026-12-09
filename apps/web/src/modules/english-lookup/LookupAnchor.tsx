@@ -1,12 +1,6 @@
 import type { LookupAnchorState } from './types'
 
-export function LookupAnchor({
-  anchor,
-  onClick,
-}: {
-  anchor: LookupAnchorState | null
-  onClick: () => void
-}) {
+export function LookupAnchor({ anchor, onClick }: { anchor: LookupAnchorState | null; onClick: () => void }) {
   if (!anchor?.visible) return null
   return (
     <button

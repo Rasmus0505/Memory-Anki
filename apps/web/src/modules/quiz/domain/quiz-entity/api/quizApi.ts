@@ -181,17 +181,8 @@ export function purgeQuizTrashApi() {
 }
 
 export interface QuizPracticeProgressWire {
-  items: Array<{
-    question_id: number
-    palace_id: number | null
-    state: Record<string, unknown>
-    updated_at: string
-  }>
-  clears: {
-    all: string | null
-    palaces: Record<string, string>
-    questions: Record<string, string>
-  }
+  items: Array<{ question_id: number; palace_id: number | null; state: Record<string, unknown>; updated_at: string }>
+  clears: { all: string | null; palaces: Record<string, string>; questions: Record<string, string> }
 }
 
 export function getQuizPracticeProgressApi() {
@@ -202,11 +193,7 @@ export function saveQuizPracticeProgressApi(items: QuizPracticeProgressWire['ite
   return request<QuizPracticeProgressWire>('/quiz/practice-progress', {
     method: 'PUT',
     body: JSON.stringify({ items }),
-    persistence: {
-      resourceKey: 'quiz-practice-progress',
-      description: '保存做题进度',
-      replayMode: 'auto',
-    },
+    persistence: { resourceKey: 'quiz-practice-progress', description: '保存做题进度', replayMode: 'auto' },
   })
 }
 
@@ -277,9 +264,7 @@ export function recordPalaceQuizChoiceAttemptApi(
       ...(Array.isArray(selectedOptionId)
         ? { selected_option_ids: selectedIds }
         : { selected_option_id: selectedOptionId }),
-      ...(typeof options?.durationMs === 'number'
-        ? { duration_ms: Math.max(0, Math.round(options.durationMs)) }
-        : {}),
+      ...(typeof options?.durationMs === 'number' ? { duration_ms: Math.max(0, Math.round(options.durationMs)) } : {}),
     }),
     persistence: {
       resourceKey: `palace-quiz-question:${questionId}:attempt:${resourceKeyPart}`,
@@ -294,17 +279,9 @@ export function recordPalaceQuizChoiceAttemptApi(
 
 export function recordPalaceQuizObjectiveAttemptApi(
   questionId: number,
-  options: {
-    isCorrect: boolean
-    durationMs?: number | null
-    answerPayload?: Record<string, unknown>
-    scene?: string
-  },
+  options: { isCorrect: boolean; durationMs?: number | null; answerPayload?: Record<string, unknown>; scene?: string },
 ) {
-  return request<{
-    item: Record<string, unknown>
-    question?: PalaceQuizQuestion
-  }>('/palace-quiz-attempt-events', {
+  return request<{ item: Record<string, unknown>; question?: PalaceQuizQuestion }>('/palace-quiz-attempt-events', {
     method: 'POST',
     body: JSON.stringify({
       question_id: questionId,
@@ -312,9 +289,7 @@ export function recordPalaceQuizObjectiveAttemptApi(
       scene: options.scene ?? 'palace_quiz',
       update_question_stats: true,
       ...(options.answerPayload ? { answer_payload: options.answerPayload } : {}),
-      ...(typeof options.durationMs === 'number'
-        ? { duration_ms: Math.max(0, Math.round(options.durationMs)) }
-        : {}),
+      ...(typeof options.durationMs === 'number' ? { duration_ms: Math.max(0, Math.round(options.durationMs)) } : {}),
     }),
     persistence: {
       resourceKey: `palace-quiz-question:${questionId}:objective-attempt`,
@@ -353,13 +328,7 @@ export function palaceQuizNodeBindingsCacheKey(palaceId: number) {
 /** Per-复习单元 node coverage and 已学 state, read-only. Feeds the mind-map node progress colour. */
 export function listPalaceUnitPassStatesApi(palaceId: number) {
   return request<{
-    items: Array<{
-      unit_id: string
-      anchor_uid: string
-      unit_kind: string
-      node_uids: string[]
-      passed: boolean
-    }>
+    items: Array<{ unit_id: string; anchor_uid: string; unit_kind: string; node_uids: string[]; passed: boolean }>
     item_count: number
   }>(`/review/palaces/${palaceId}/unit-pass-states`)
 }
@@ -388,10 +357,7 @@ export function searchQuizMindmapNodesApi(query: string, options?: { palaceId?: 
 export function getPalaceQuizQuestionsByIdsApi(questionIds: number[]) {
   return request<{ items: import('@/shared/api/contracts').PalaceQuizQuestion[]; item_count: number }>(
     `/palace-quiz-questions/by-ids`,
-    {
-      method: 'POST',
-      body: JSON.stringify({ question_ids: questionIds }),
-    },
+    { method: 'POST', body: JSON.stringify({ question_ids: questionIds }) },
   )
 }
 
@@ -411,12 +377,7 @@ export function mutatePalaceQuizNodeBindingsApi(
       target_palace_id?: number
       palace_id?: number
     }>
-    remove?: Array<{
-      question_id: number
-      node_uid: string
-      target_palace_id?: number
-      palace_id?: number
-    }>
+    remove?: Array<{ question_id: number; node_uid: string; target_palace_id?: number; palace_id?: number }>
   },
 ) {
   invalidateSharedRequest(palaceQuizNodeBindingsCacheKey(palaceId))

@@ -1,8 +1,3 @@
-"""FSRS 记忆卡状态，以及与官方 ``fsrs`` 库之间的换算。
-
-引擎里只有这个文件 import ``fsrs``。时间一律是带时区的 UTC。
-"""
-
 from __future__ import annotations
 
 from dataclasses import dataclass

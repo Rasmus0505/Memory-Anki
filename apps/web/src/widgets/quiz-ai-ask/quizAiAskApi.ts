@@ -3,12 +3,7 @@ import { API_BASE, request } from '@/shared/api/http'
 import { iterateSseBlocks } from '@/shared/api/sse'
 
 export type QuizAiAttachmentKind =
-  | 'question'
-  | 'mindmap'
-  | 'extra_mindmap'
-  | 'extra_question'
-  | 'note'
-  | 'auto_recall'
+  | 'question' | 'mindmap' | 'extra_mindmap' | 'extra_question' | 'note' | 'auto_recall'
 
 export interface QuizAiAttachmentInfo {
   kind: QuizAiAttachmentKind

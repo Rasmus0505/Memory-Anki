@@ -17,19 +17,8 @@ function readNarrowViewport() {
   return window.matchMedia(NARROW_VIEWPORT_QUERY).matches
 }
 
-/**
- * The learner's freestyle display preferences.
- *
- * Mind-map zoom is remembered per device class: a desktop window and a phone
- * keep separate values, so switching units restores the learner's own zoom on
- * either without a desktop 1.4 being applied to a phone. Before the learner
- * zooms on a phone the phone value is `null`, which leaves the per-card fit
- * in charge (the map opens on a readable tree instead of a blank corner).
- */
 export function useFreestyleDisplayPrefs() {
-  const [settings, setSettings] = useState<FreestyleDisplaySettings>(
-    () => readFreestyleDisplaySettings(),
-  )
+  const [settings, setSettings] = useState<FreestyleDisplaySettings>(() => readFreestyleDisplaySettings())
   const [narrowViewport, setNarrowViewport] = useState(readNarrowViewport)
 
   useEffect(() => {
@@ -52,9 +41,7 @@ export function useFreestyleDisplayPrefs() {
   }, [])
 
   const flipMode = settings.flip_mode
-  const mindmapZoom = narrowViewport
-    ? settings.mindmap_zoom_phone ?? undefined
-    : settings.mindmap_zoom
+  const mindmapZoom = narrowViewport ? settings.mindmap_zoom_phone ?? undefined : settings.mindmap_zoom
 
   const updateFlipMode = useCallback((next: FreestyleFlipMode) => {
     setSettings((current) => ({ ...current, flip_mode: next }))

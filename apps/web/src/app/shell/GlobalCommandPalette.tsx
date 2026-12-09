@@ -2,10 +2,7 @@ import { Suspense, useDeferredValue, useEffect, useMemo, useState } from 'react'
 import { Brain, Plus, Search } from 'lucide-react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { globalSearchApi } from '@/modules/search/public'
-import {
-  readMemoryAnkiShortcuts,
-  type MemoryAnkiShortcutMap,
-} from '@/modules/settings/public'
+import { readMemoryAnkiShortcuts, type MemoryAnkiShortcutMap } from '@/modules/settings/public'
 import type { GlobalSearchResponse } from '@/shared/api/contracts'
 import { navSections } from '@/app/shell/navSections'
 import { readRecentVisits, recordRecentVisit, type RecentVisit } from '@/app/shell/recentVisits'
@@ -20,9 +17,7 @@ function isEditableTarget(target: EventTarget | null) {
   if (!element) return false
   const tagName = element.tagName.toLowerCase()
   return (
-    tagName === 'input' ||
-    tagName === 'textarea' ||
-    tagName === 'select' ||
+    tagName === 'input' || tagName === 'textarea' || tagName === 'select' ||
     Boolean(element.closest('[contenteditable="true"]'))
   )
 }

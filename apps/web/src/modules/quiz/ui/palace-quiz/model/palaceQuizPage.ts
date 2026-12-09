@@ -5,9 +5,6 @@ import type {
   PalaceQuizSourceMeta,
 } from '@/shared/api/contracts'
 
-// Question form state, its builders and `canManuallyEditQuestion` moved to the
-// Quiz entity so the do-question overlays edit through the same model. Kept
-// re-exported here for the Palace Quiz management card's existing imports.
 export {
   buildDraftFromForm,
   buildEmptyQuestionForm,

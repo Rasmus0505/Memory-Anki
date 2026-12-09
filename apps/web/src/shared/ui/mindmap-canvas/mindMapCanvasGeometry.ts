@@ -17,8 +17,7 @@ export function hasMeaningfulSizeChange(
 ) {
   const previousSize = sizes.get(nodeId)
   return (
-    !previousSize ||
-    Math.abs(previousSize.width - nextSize.width) > 1 ||
+    !previousSize || Math.abs(previousSize.width - nextSize.width) > 1 ||
     Math.abs(previousSize.height - nextSize.height) > 1
   )
 }
@@ -37,10 +36,6 @@ export function getViewportCenterFlowPoint(
   }
 }
 
-/**
- * Node whose card center is nearest the current viewport center.
- * Used to re-anchor the camera after edit/review/practice scene switches.
- */
 export function findNearestNodeIdToViewportCenter(
   nodes: readonly Node[],
   viewport: Viewport,
@@ -65,11 +60,6 @@ export function findNearestNodeIdToViewportCenter(
   return bestId
 }
 
-/**
- * Whether a card's screen-space AABB intersects the canvas viewport.
- * `marginPx` expands (positive) or shrinks (negative) the hit box — use a small
- * negative margin so barely-clipped cards still count as visible.
- */
 export function nodeIntersectsViewport(
   node: Node,
   viewport: Viewport,
@@ -86,20 +76,13 @@ export function nodeIntersectsViewport(
   const right = left + size.width * viewport.zoom
   const bottom = top + size.height * viewport.zoom
   return !(
-    right < -marginPx
-    || bottom < -marginPx
-    || left > canvasSize.width + marginPx
+    right < -marginPx || bottom < -marginPx || left > canvasSize.width + marginPx
     || top > canvasSize.height + marginPx
   )
 }
 
 export const SCENE_FIT_SENTINEL = '__scene_fit__'
 
-/**
- * Pick the card to re-center after an edit/review scene switch.
- * Prefer the previous center card, then a still-present ancestor, then a host
- * fallback (unit anchor), then the graph root. Fit only when the new graph is empty.
- */
 export function resolveSceneRecenterAnchorId(options: {
   requestedId?: string | null
   presentIds: Iterable<string>
@@ -107,9 +90,7 @@ export function resolveSceneRecenterAnchorId(options: {
   fallbackId?: string | null
   rootId?: string | null
 }): string | typeof SCENE_FIT_SENTINEL {
-  const present = options.presentIds instanceof Set
-    ? options.presentIds
-    : new Set(options.presentIds)
+  const present = options.presentIds instanceof Set ? options.presentIds : new Set(options.presentIds)
   if (present.size === 0) return SCENE_FIT_SENTINEL
 
   const requested = String(options.requestedId || '').trim()
@@ -143,19 +124,9 @@ function revealInnerRect(
 ) {
   const padX = Math.max(0, Math.min(paddingPx, Math.max(0, (canvasSize.width - 1) / 2)))
   const padY = Math.max(0, Math.min(paddingPx, Math.max(0, (canvasSize.height - 1) / 2)))
-  return {
-    left: padX,
-    top: padY,
-    right: canvasSize.width - padX,
-    bottom: canvasSize.height - padY,
-  }
+  return { left: padX, top: padY, right: canvasSize.width - padX, bottom: canvasSize.height - padY }
 }
 
-/**
- * Smallest screen-space pan that puts a rect fully inside the padded viewport.
- * A rect larger than the viewport is aligned to the nearer edge, and a rect that
- * already covers the viewport does not move.
- */
 export function minimalShiftToRevealRect(
   rect: { left: number; top: number; right: number; bottom: number },
   canvasSize: { width: number; height: number },
@@ -191,18 +162,9 @@ function screenRectForNode(
   const size = getResolvedNodeSize(node, undefined, measuredSizes)
   const left = node.position.x * viewport.zoom + viewport.x
   const top = node.position.y * viewport.zoom + viewport.y
-  return {
-    left,
-    top,
-    right: left + size.width * viewport.zoom,
-    bottom: top + size.height * viewport.zoom,
-  }
+  return { left, top, right: left + size.width * viewport.zoom, bottom: top + size.height * viewport.zoom }
 }
 
-/**
- * Among the candidate cards, the one that needs the largest minimal pan to be
- * fully visible. Fully visible cards are ignored. Returns null when none are clipped.
- */
 export function pickMostOutOfViewNodeId(
   nodes: readonly Node[],
   candidateIds: readonly string[],
@@ -218,11 +180,7 @@ export function pickMostOutOfViewNodeId(
   for (const id of candidateIds) {
     const node = byId.get(id)
     if (!node) continue
-    const shift = minimalShiftToRevealRect(
-      screenRectForNode(node, viewport, measuredSizes),
-      canvasSize,
-      paddingPx,
-    )
+    const shift = minimalShiftToRevealRect(screenRectForNode(node, viewport, measuredSizes), canvasSize, paddingPx)
     const magnitude = Math.hypot(shift.dx, shift.dy)
     if (magnitude <= 0.5 || magnitude <= bestMagnitude + 0.5) continue
     best = { nodeId: id, dx: shift.dx, dy: shift.dy }

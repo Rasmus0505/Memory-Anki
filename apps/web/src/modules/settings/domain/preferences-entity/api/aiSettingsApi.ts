@@ -14,11 +14,7 @@ export function getAiSettingsApi() {
 }
 
 export function updateAiSettingsApi(data: AiSettingsUpdate) {
-  return request<AiSettings>('/settings/ai', {
-    method: 'PUT',
-    body: JSON.stringify(data),
-    persistence: false,
-  })
+  return request<AiSettings>('/settings/ai', { method: 'PUT', body: JSON.stringify(data), persistence: false })
 }
 
 /** 测试 / 拉模型：已保存的供应商+密钥传 id；正在编辑的可带上没保存的地址、格式、新密钥一起测。 */

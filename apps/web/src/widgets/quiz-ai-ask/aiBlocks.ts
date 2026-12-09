@@ -1,13 +1,3 @@
-/**
- * 「AI 问」的回答格式：AI 按约定把答案分成「块」，界面把每块渲染成卡片。
- *
- *   ::: 结论
- *   一两句话的直接答案
- *   :::
- *
- * 流式输出时最后一块可能还没写完（没有结尾的 :::），照样先渲染出来。
- * AI 没按格式写（旧对话、换了不听话的模型）时，整段当普通 Markdown 显示。
- */
 export type AiBlockKind =
   | 'conclusion' | 'options' | 'points' | 'wrong' | 'compare' | 'table' | 'timeline'
   | 'mindmap' | 'mnemonic' | 'exam' | 'warn' | 'other'

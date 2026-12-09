@@ -22,10 +22,6 @@ export function writeHistoryCollapsed(value: boolean) {
   }
 }
 
-/**
- * 电脑端 AI 问 左侧历史栏：常显，可收成一条窄栏（只剩展开和新对话两个按钮）。
- * 历史列表和手机端的历史页是同一个组件，只是这里始终可见。
- */
 export function QuizAiDockSidebar({
   collapsed,
   onToggle,

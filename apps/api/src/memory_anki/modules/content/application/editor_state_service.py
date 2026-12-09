@@ -43,18 +43,10 @@ STALE_OVERWRITE_SOURCES = {"version_restore", "backup_restore"}
 DANGEROUS_EDITOR_SOURCES = {"review_edit", "practice_edit", "unknown"}
 # Autosave (including mid-pass permanent-mark toggles) skips schedule reconcile.
 # Explicit leave / idle / finished-mark-pass / return-to-review still run it.
-RECONCILE_SYNC_REASONS = frozenset(
-    {"editor_leave", "editor_idle", "mark_change", "return_to_review"}
-)
+RECONCILE_SYNC_REASONS = frozenset({"editor_leave", "editor_idle", "mark_change", "return_to_review"})
 
 
 def _editor_doc_matches_stored(palace: Palace, doc_input: Any) -> bool:
-    """Deep equality between the incoming doc and the stored one.
-
-    The stored doc is the serialized normalized form; comparing the parsed
-    stored doc to the client doc ignores key ordering while still treating
-    child order as content.
-    """
     try:
         stored_doc = json.loads(palace.editor_doc or "")
     except (TypeError, ValueError):
@@ -68,14 +60,6 @@ def _should_reconcile_units(
     editor_source: str,
     sync_reason: str | None,
 ) -> bool:
-    """Decide whether this save should reconcile review units.
-
-    Pure ``palace_edit_autosave`` never reconciles mid-edit — including permanent-mark
-    set changes — so the user can toggle many marks continuously. Mark / membership
-    reconcile runs only when the client sends an explicit leave/idle/mark_change /
-    return_to_review reason, ``reconcile_units``, or a non-autosave editor source.
-    Due/projection paths still heal lagging unit hashes if a session dies mid-edit.
-    """
     if bool(payload.get("reconcile_units")):
         return True
     if editor_source != "palace_edit_autosave":
@@ -146,26 +130,16 @@ def save_palace_editor_state(
     sync_reason = str(payload.get("sync_reason") or "").strip() or None
     allow_stale_overwrite = bool(payload.get("allow_stale_overwrite"))
     if allow_stale_overwrite and editor_source not in STALE_OVERWRITE_SOURCES:
-        raise ValueError(
-            "已拒绝普通编辑器保存绕过版本校验；请重新加载当前宫殿后再保存。"
-        )
+        raise ValueError("已拒绝普通编辑器保存绕过版本校验；请重新加载当前宫殿后再保存。")
     current_state = get_palace_editor_state(palace)
     local_config = resolve_local_config(palace.editor_local_config, local_input, lang_input)
-    incoming_config = (
-        ensure_editor_dict(config_input)
-        if config_input is not None
-        else current_state["editor_config"]
-    )
+    incoming_config = ensure_editor_dict(config_input) if config_input is not None else current_state["editor_config"]
     incoming_lang = extract_editor_lang(local_config)
     saved_editor_doc = current_state["editor_doc"]
     saved_editor_config = current_state["editor_config"]
     saved_editor_local_config = local_config
     saved_lang = incoming_lang
 
-    # An exact replay of the current document is idempotent even when the client
-    # still carries the previous revision token. This heals a stale fingerprint
-    # after this device's own successful autosave without weakening conflict
-    # protection for genuinely different content.
     identical_editor_doc = (
         doc_input is not None
         and incoming_config == current_state["editor_config"]
@@ -227,9 +201,6 @@ def save_palace_editor_state(
         doc = sanitize_palace_editor_doc(palace, doc, session=session)
         next_node_count = count_editor_doc_nodes(doc)
         node_drop = existing_node_count - next_node_count
-        # Only block bootstrap/hydration echoes that replay a much smaller tree.
-        # Normal palace_edit_autosave must accept intentional branch deletes; near-wipes
-        # still go through is_dangerous_structure_change + confirm_dangerous_change.
         stale_bootstrap_like_write = (
             editor_source == "host_bootstrap_sync"
             and existing_node_count >= MIN_DANGEROUS_NODE_COUNT
@@ -242,9 +213,7 @@ def save_palace_editor_state(
                 "已阻止旧态覆盖当前宫殿：启动同步/自动保存写回的节点数明显少于当前库，请先完成恢复或显式确认覆盖。"
             )
         if editor_source in DANGEROUS_EDITOR_SOURCES and next_node_count < existing_node_count:
-            raise ValueError(
-                "当前编辑内容来自复习/练习视图或未确认同步态，已拒绝写回宫殿，避免未显示节点被误删。"
-            )
+            raise ValueError("当前编辑内容来自复习/练习视图或未确认同步态，已拒绝写回宫殿，避免未显示节点被误删。")
         if editor_source not in SAFE_EXPLICIT_OVERWRITE_SOURCES and allow_dangerous_delete:
             raise ValueError("只有正式宫殿编辑器或受控恢复流程才能确认危险删除。")
         if (
@@ -259,9 +228,7 @@ def save_palace_editor_state(
             and not allow_dangerous_delete
             and not (allow_stale_overwrite and editor_source in SAFE_EXPLICIT_OVERWRITE_SOURCES)
         ):
-            raise ValueError(
-                "检测到危险结构变更：新导图节点数骤减，已拒绝保存。请在正式编辑中确认后再执行。"
-            )
+            raise ValueError("检测到危险结构变更：新导图节点数骤减，已拒绝保存。请在正式编辑中确认后再执行。")
         should_reconcile = _should_reconcile_units(
             payload=payload,
             editor_source=editor_source,
@@ -320,13 +287,6 @@ def mark_palace_root_permanent(
     *,
     uow: UnitOfWork | None = None,
 ) -> dict[str, Any]:
-    """Mark the palace root as one permanent scheduling unit.
-
-    The review queue can never serve an unmarked palace, so 「加入本轮」 from the
-    freestyle directory needs a way to create the unit it is about to schedule.
-    Repeating the call is a no-op for the document; the reconcile still runs so a
-    lagging projection heals.
-    """
     state = get_palace_editor_state(palace)
     doc = state.get("editor_doc")
     if not isinstance(doc, dict):
@@ -362,12 +322,6 @@ def mark_palace_branches_permanent(
     *,
     uow: UnitOfWork | None = None,
 ) -> dict[str, Any] | None:
-    """按主干分支切复习单元：根节点不再整体标记，每个一级分支各标一个永久标记。
-
-    每个分支单独评分、单独排复习——错在哪个分支就只复习哪个分支。已有的
-    整宫单元在调和时按重叠继承进度（已学阶段、到期日、FSRS 记忆状态），不会从头学。
-    已经是这个形状时不保存，返回 None。
-    """
     state = get_palace_editor_state(palace)
     doc = state.get("editor_doc")
     root = doc.get("root") if isinstance(doc, dict) else None
@@ -404,9 +358,7 @@ def mark_palace_branches_permanent(
 
 
 def sync_palace_editor_root(palace: Palace) -> None:
-    payload = sync_editor_root_payload(
-        palace.editor_doc, root_text=palace.title, root_kind="palace"
-    )
+    payload = sync_editor_root_payload(palace.editor_doc, root_text=palace.title, root_kind="palace")
     if payload is not None:
         palace.editor_doc = payload
 

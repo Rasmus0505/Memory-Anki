@@ -30,10 +30,6 @@ def count_lookup_words(normalized: str) -> int:
 
 
 def validate_lookup_query(raw: str) -> tuple[str, int]:
-    """Return (normalized, word_count) or raise-ready empty.
-
-    Callers should reject empty or word_count > 5.
-    """
     normalized = normalize_lookup_query(raw)
     word_count = count_lookup_words(normalized)
     return normalized, word_count

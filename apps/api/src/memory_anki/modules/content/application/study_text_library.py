@@ -1,9 +1,3 @@
-"""One-shot text snapshot of active palace editors.
-
-Audio files and subject attachments are not included. Callers compose quiz
-questions onto this payload through the quiz public API.
-"""
-
 from __future__ import annotations
 
 from typing import Any

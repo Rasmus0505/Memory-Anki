@@ -14,25 +14,10 @@ import {
   sharedAudioStartTime,
 } from '@/shared/feedback/soundEngine'
 
-export {
-  getSharedAudioContext,
-  runWithSharedAudioContext,
-  sharedAudioOutput,
-  sharedAudioStartTime,
-}
+export { getSharedAudioContext, runWithSharedAudioContext, sharedAudioOutput, sharedAudioStartTime }
 
 export type PopRole =
-  | 'reveal'
-  | 'deal'
-  | 'fold'
-  | 'remove'
-  | 'lift'
-  | 'select'
-  | 'unlink'
-  | 'deny'
-  | 'land'
-  | 'close'
-  | 'grade'
+  | 'reveal' | 'deal' | 'fold' | 'remove' | 'lift' | 'select' | 'unlink' | 'deny' | 'land' | 'close' | 'grade'
 
 export interface LayeredPopOptions {
   role: PopRole
@@ -210,24 +195,19 @@ export function playWebAudioFeedbackEvent(args: {
       break
     case 'all_clear_ready':
       playLayeredSound(SOUND_LAYERS.celebrate, 'celebrate', feedbackVolume, (p) => {
-        ;[0, 2, 3, 5, 7].forEach((d, i) => p.n(d, i * 60, 0.55, 0.3))
-        ;[-5, 0, 2, 3].forEach((d) => p.n(d, 330, 0.5, 0.9))
+        ;[0, 2, 3, 5, 7].forEach((d, i) => p.n(d, i * 60, 0.55, 0.3));[-5, 0, 2, 3].forEach((d) => p.n(d, 330, 0.5, 0.9))
       })
       break
     case 'session_complete':
       playLayeredSound(SOUND_LAYERS.celebrate, 'celebrate', feedbackVolume, (p) => {
-        ;[-5, -3, -2, 0].forEach((d, i) => p.n(d, i * 110, 0.5, 0.25))
-        ;[-5, -2, 0, 2, 5].forEach((d, i) => p.n(d, 480 + i * 12, 0.5, 1.2))
+        ;[-5, -3, -2, 0].forEach((d, i) => p.n(d, i * 110, 0.5, 0.25));[-5, -2, 0, 2, 5].forEach((d, i) => p.n(d, 480 + i * 12, 0.5, 1.2))
         p.fx.shimmer(560, 0.3)
       })
       break
   }
 }
 
-export function playWebAudioComboMilestone(args: {
-  milestoneStep: number
-  volume?: number
-}) {
+export function playWebAudioComboMilestone(args: { milestoneStep: number; volume?: number }) {
   const { milestoneStep, volume = 1 } = args
   const feedbackVolume = clampFeedbackVolume(volume)
   if (feedbackVolume <= 0) return

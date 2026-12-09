@@ -12,12 +12,7 @@ interface DictationTranslationProps {
   onToggle: () => void
 }
 
-export function DictationTranslation({
-  sentence,
-  completed,
-  visible,
-  onToggle,
-}: DictationTranslationProps) {
+export function DictationTranslation({ sentence, completed, visible, onToggle }: DictationTranslationProps) {
   const hasTranslation = Boolean(sentence?.textZh?.trim())
   return (
     <button
@@ -31,18 +26,9 @@ export function DictationTranslation({
       data-testid="english-course-inline-translation"
       title={completed ? '显示或隐藏本句译文' : '完成本句后显示译文'}
     >
-      <span className="ed-translation__badge">
-        <Languages className="size-3.5" />
-        译
-      </span>
+      <span className="ed-translation__badge"><Languages className="size-3.5" />译</span>
       <span className="ed-translation__body">
-        {!completed
-          ? '本句完成后显示中文译文'
-          : !visible
-            ? '译文已隐藏 · Enter 显示'
-            : hasTranslation
-              ? sentence?.textZh
-              : '本句没有中文译文'}
+        {!completed ? '本句完成后显示中文译文' : !visible ? '译文已隐藏 · Enter 显示' : hasTranslation ? sentence?.textZh : '本句没有中文译文'}
       </span>
     </button>
   )
@@ -74,11 +60,7 @@ export function DictationTypingStage({
   const touchMode = isTouchPrimaryInput()
   const statusCopy = session.completed
     ? completedHint || '本句完成'
-    : session.usedHint
-      ? '正在使用提示 · 输完整个单词才会判定'
-      : touchMode
-        ? '轻触句子区域唤起键盘 · 整词判定'
-        : '逐词拼写 · 整词输错会自动清空重来'
+    : session.usedHint ? '正在使用提示 · 输完整个单词才会判定' : touchMode ? '轻触句子区域唤起键盘 · 整词判定' : '逐词拼写 · 整词输错会自动清空重来'
 
   return (
     <section

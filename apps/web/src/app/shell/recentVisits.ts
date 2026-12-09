@@ -19,9 +19,7 @@ export function readRecentVisits(): RecentVisit[] {
     if (!Array.isArray(parsed)) return []
     return parsed.filter(
       (item): item is RecentVisit =>
-        typeof item === 'object' &&
-        item !== null &&
-        typeof (item as RecentVisit).path === 'string' &&
+        typeof item === 'object' && item !== null && typeof (item as RecentVisit).path === 'string' &&
         typeof (item as RecentVisit).label === 'string' &&
         typeof (item as RecentVisit).visitedAt === 'number',
     )

@@ -1,7 +1,3 @@
-/**
- * Public surface for module `quiz`.
- * Other modules may import only from this file.
- */
 import { lazy } from 'react'
 
 export * from './domain/quiz-entity'

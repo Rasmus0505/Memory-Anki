@@ -29,14 +29,20 @@ router = APIRouter(tags=["import-export"])
 
 @router.get("/export/json")
 def api_export_json(s: Session = Depends(session_dep)):
-    return PlainTextResponse(export_json(s), media_type="application/json",
-                             headers={"Content-Disposition": "attachment; filename=palaces.json"})
+    return PlainTextResponse(
+        export_json(s),
+        media_type="application/json",
+        headers={"Content-Disposition": "attachment; filename=palaces.json"},
+    )
 
 
 @router.get("/export/markdown")
 def api_export_md(s: Session = Depends(session_dep)):
-    return PlainTextResponse(export_markdown(s), media_type="text/markdown",
-                             headers={"Content-Disposition": "attachment; filename=palaces.md"})
+    return PlainTextResponse(
+        export_markdown(s),
+        media_type="text/markdown",
+        headers={"Content-Disposition": "attachment; filename=palaces.md"},
+    )
 
 
 @router.get("/export/full")

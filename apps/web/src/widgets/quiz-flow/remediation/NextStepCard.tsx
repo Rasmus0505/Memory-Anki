@@ -70,10 +70,6 @@ function Primary({ onClick, children, busy }: { onClick: () => void; children: R
   )
 }
 
-/**
- * 补漏页最上面的一张卡：永远只告诉你「现在怎样、下一步做什么」。
- * 一个主按钮；不常用的处理收进「其他处理」，每一项都写明后果。
- */
 export function NextStepCard({
   controller,
   onPractice,
@@ -147,9 +143,7 @@ export function NextStepCard({
     return (
       <Card tone="bad" title={`${failed.length} 道错题的 AI 出题失败了`} detail={doc.mode === 'manual' ? `${where(failed)}。现在是「复制 / 导入」方式：复制提示词给外部 AI，再把回复导入。` : '可能是网络或模型配置问题。重试不会重复出题。'}>
         {doc.mode === 'manual' ? <Primary onClick={() => onOpenImport(roots(failed))}>复制 / 导入</Primary> : (
-          <Primary onClick={retry}>
-            <RotateCcw className="size-4" /> 重试
-          </Primary>
+          <Primary onClick={retry}><RotateCcw className="size-4" /> 重试</Primary>
         )}
         <OtherChoices choices={[
           ...(doc.mode === 'manual' ? [{ label: '再让 AI 试一次', hint: '用记住的模型重新出这一级，不会重复出题。', onSelect: retry }] : []),
@@ -230,9 +224,7 @@ export function NextStepCard({
   }
   return (
     <Card tone="ok" title="错题全部处理完了" detail={`${summary.cleared} 道击碎${summary.parked ? `，${summary.parked} 道先放着` : ''}。`}>
-      <Primary onClick={onBackToMain}>
-        <PartyPopper className="size-4" /> 回到真题
-      </Primary>
+      <Primary onClick={onBackToMain}><PartyPopper className="size-4" /> 回到真题</Primary>
     </Card>
   )
 }

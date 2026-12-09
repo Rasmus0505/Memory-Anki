@@ -1,8 +1,5 @@
 import type { ClientPreferences } from '@/shared/api/contracts'
-import {
-  getClientPreferencesApi,
-  updateClientPreferencesApi,
-} from '@/modules/settings/public'
+import { getClientPreferencesApi, updateClientPreferencesApi } from '@/modules/settings/public'
 import { APP_EVENT_NAMES, emitAppEvent } from '@/shared/events/appEvents'
 
 export const CLIENT_PREFERENCES_UPDATED_EVENT = APP_EVENT_NAMES.clientPreferencesUpdated
@@ -52,10 +49,7 @@ export function getClientPreferenceCacheStatus<T>(
 ): { hasEntry: boolean; value: T | null } {
   const hasEntry = Object.prototype.hasOwnProperty.call(cache, key)
   const value = cache[key]
-  return {
-    hasEntry,
-    value: isValid(value) ? value : null,
-  }
+  return { hasEntry, value: isValid(value) ? value : null }
 }
 
 export async function initializeClientPreferences() {
@@ -68,8 +62,7 @@ export async function initializeClientPreferences() {
       // Do not let that older GET response roll the optimistic value back.
       Object.entries(response.items || {}).forEach(([rawKey, value]) => {
         const key = rawKey as PreferenceKey
-        if (locallyWrittenBeforeInitialization.has(key)) return
-        ;(cache as Record<PreferenceKey, ClientPreferences[PreferenceKey]>)[key] =
+        if (locallyWrittenBeforeInitialization.has(key)) return;(cache as Record<PreferenceKey, ClientPreferences[PreferenceKey]>)[key] =
           value as ClientPreferences[PreferenceKey]
       })
       initialized = true
@@ -96,8 +89,7 @@ export function applyRemoteClientPreferences(items: Partial<ClientPreferences> |
   Object.entries(items).forEach(([rawKey, value]) => {
     const key = rawKey as PreferenceKey
     if ((inFlightSaves[key] ?? 0) > 0) return
-    if (arePreferenceValuesEqual(cache[key], value)) return
-    ;(cache as Record<PreferenceKey, ClientPreferences[PreferenceKey]>)[key] =
+    if (arePreferenceValuesEqual(cache[key], value)) return;(cache as Record<PreferenceKey, ClientPreferences[PreferenceKey]>)[key] =
       value as ClientPreferences[PreferenceKey]
     ;(changedPatch as Record<PreferenceKey, ClientPreferences[PreferenceKey]>)[key] =
       value as ClientPreferences[PreferenceKey]
@@ -129,26 +121,19 @@ export async function refreshClientPreferences() {
 
 export async function saveClientPreference<T>(key: PreferenceKey, value: T) {
   if (arePreferenceValuesEqual(cache[key], value)) {
-    return {
-      value: cache[key] as T,
-      persisted: true,
-    }
+    return { value: cache[key] as T, persisted: true }
   }
   if (!initialized) locallyWrittenBeforeInitialization.add(key)
   const requestVersion = (latestSaveVersion[key] ?? 0) + 1
   latestSaveVersion[key] = requestVersion
   inFlightSaves[key] = (inFlightSaves[key] ?? 0) + 1
   // Indexed assignment through keyof needs a cast: TS wants intersection of all value types.
-  ;(cache as Record<PreferenceKey, ClientPreferences[PreferenceKey]>)[key] =
-    value as ClientPreferences[PreferenceKey]
+  ;(cache as Record<PreferenceKey, ClientPreferences[PreferenceKey]>)[key] = value as ClientPreferences[PreferenceKey]
   emitUpdate({ [key]: value } as Partial<ClientPreferences>)
   try {
     const response = await updateClientPreferencesApi({ [key]: value })
     if (latestSaveVersion[key] !== requestVersion) {
-      return {
-        value: cache[key] as T,
-        persisted: true,
-      }
+      return { value: cache[key] as T, persisted: true }
     }
     const items = response.items || {}
     const changedPatch: Partial<ClientPreferences> = {}
@@ -165,16 +150,10 @@ export async function saveClientPreference<T>(key: PreferenceKey, value: T) {
     if (Object.keys(changedPatch).length > 0) {
       emitUpdate(changedPatch)
     }
-    return {
-      value: cache[key] as T,
-      persisted: true,
-    }
+    return { value: cache[key] as T, persisted: true }
   } catch {
     // Keep optimistic cache even if the network request fails.
-    return {
-      value: cache[key] as T,
-      persisted: false,
-    }
+    return { value: cache[key] as T, persisted: false }
   } finally {
     inFlightSaves[key] = Math.max(0, (inFlightSaves[key] ?? 1) - 1)
   }

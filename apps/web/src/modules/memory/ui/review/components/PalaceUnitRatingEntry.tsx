@@ -1,27 +1,13 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Brain } from 'lucide-react'
-import {
-  getPalaceReviewUnitsApi,
-  type PalaceUnitProjectionDto,
-} from '@/modules/memory/ui/review/api'
+import { getPalaceReviewUnitsApi, type PalaceUnitProjectionDto } from '@/modules/memory/ui/review/api'
 import { intervalBadgeLabel, intervalOutlookLabel } from '@/modules/memory/ui/review/model/intervalBands'
 import { Button } from '@/shared/components/ui/button'
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogTitle,
-} from '@/shared/components/ui/dialog'
+import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/shared/components/ui/dialog'
 import { APP_EVENT_NAMES, onAppEvent } from '@/shared/events/appEvents'
 
 export type PalaceUnitRow = PalaceUnitProjectionDto['units'][number]
 
-/**
- * The editor's 单元评分 entry and the mark-chip summary both read one unit
- * projection. It is loaded on first need (hover/focus or a chip click) instead
- * of on every editor mount: most editing sessions never look at it, and an
- * eager fetch only adds a request and a late state update to every page.
- */
 export function usePalaceReviewUnits(palaceId?: number | null) {
   const [units, setUnits] = useState<PalaceUnitRow[]>([])
   const [loading, setLoading] = useState(false)
@@ -68,11 +54,6 @@ export function usePalaceReviewUnits(palaceId?: number | null) {
   return { units, loading, requested, load, dueCount: units.filter((unit) => unit.due).length }
 }
 
-
-/**
- * The permanent-mark chip opens one unit's summary. Question-card chips pass
- * through untouched: only a uid the editor actually marked is a unit.
- */
 export function usePalaceUnitSummary(
   reviewUnits: ReturnType<typeof usePalaceReviewUnits>,
   permanentMarkUids: readonly string[],
@@ -89,26 +70,13 @@ export function usePalaceUnitSummary(
   )
   const unit = uid
     ? (reviewUnits.units.find((item) => (
-      item.node_uids.includes(uid)
-      || (item.unit_kind === 'palace' && item.anchor_uid === uid)
+      item.node_uids.includes(uid) || (item.unit_kind === 'palace' && item.anchor_uid === uid)
     )) ?? null)
     : null
   return { uid, unit, onChipClick, clear }
 }
 
-export function PalaceUnitRatingEntry({
-  units,
-  loading,
-  requested,
-  onLoad,
-  onOpen,
-}: {
-  units: PalaceUnitRow[]
-  loading: boolean
-  requested: boolean
-  onLoad: () => void
-  onOpen: () => void
-}) {
+export function PalaceUnitRatingEntry({ units, loading, requested, onLoad, onOpen }: { units: PalaceUnitRow[]; loading: boolean; requested: boolean; onLoad: () => void; onOpen: () => void }) {
   const dueCount = units.filter((unit) => unit.due).length
   return (
     <button
@@ -141,13 +109,7 @@ export function PalaceUnitRatingEntry({
  * next due date, plus the way to the rating page. Rating itself stays on that
  * page, where the four previews and the map are both visible.
  */
-export function UnitSummaryDialog({
-  open,
-  unit,
-  loading,
-  onClose,
-  onRate,
-}: {
+export function UnitSummaryDialog({ open, unit, loading, onClose, onRate }: {
   open: boolean
   unit: PalaceUnitRow | null
   loading: boolean
@@ -164,11 +126,7 @@ export function UnitSummaryDialog({
       <DialogContent className="max-w-sm">
         <DialogTitle>{unit?.title ?? '复习单元'}</DialogTitle>
         <DialogDescription>
-          {unit
-            ? '这段内容会作为一个复习单元独立排期。'
-            : loading
-              ? '正在读取复习单元…'
-              : '这个标记还没成为复习单元；退出标记模式后生效。'}
+          {unit ? '这段内容会作为一个复习单元独立排期。' : loading ? '正在读取复习单元…' : '这个标记还没成为复习单元；退出标记模式后生效。'}
         </DialogDescription>
         {unit ? (
           <div className="space-y-3 text-sm">
@@ -184,12 +142,8 @@ export function UnitSummaryDialog({
               </dd>
             </dl>
             <div className="flex justify-end gap-2">
-              <Button type="button" variant="ghost" size="sm" onClick={onClose}>
-                关闭
-              </Button>
-              <Button type="button" size="sm" onClick={() => onRate(unit.id)}>
-                去评分
-              </Button>
+              <Button type="button" variant="ghost" size="sm" onClick={onClose}>关闭</Button>
+              <Button type="button" size="sm" onClick={() => onRate(unit.id)}>去评分</Button>
             </div>
           </div>
         ) : null}

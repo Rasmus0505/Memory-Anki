@@ -1,14 +1,3 @@
-"""刷题流「AI 问」的后台生成任务。
-
-回答在服务器的后台线程里生成，和浏览器的连接脱钩：
-- 收起面板、切到下一题、手机切后台、网络抖一下，都不会让回答停下；
-- 浏览器随时可以重新接上（回放已生成的部分再继续实时推送）；
-- 只有用户点「停止」（POST .../stop）才会真正停止，并保存停止前的部分。
-
-生成过程中每隔一小段时间把已生成的正文写回数据库，换设备打开也能看到进度。
-任务表只在本进程内存里（桌面版是单进程），服务重启后残留的「生成中」消息按中断处理。
-"""
-
 from __future__ import annotations
 
 import logging
@@ -45,7 +34,9 @@ class ReplyJob:
     finalize_lock: threading.Lock = field(default_factory=threading.Lock)
     finalized: bool = False
 
-    def finalize(self, new_session: Callable[[], Session], event: str, *, status: str, error: str = "") -> dict[str, Any] | None:
+    def finalize(
+        self, new_session: Callable[[], Session], event: str, *, status: str, error: str = ""
+    ) -> dict[str, Any] | None:
         """Write the final row and emit the last event — exactly once, whoever gets here first."""
         with self.finalize_lock:
             if self.finalized:
@@ -185,6 +176,7 @@ def _run(job: ReplyJob, new_session: Callable[[], Session], friendly_error: Erro
 
     set_stage("connecting")
     try:
+
         def on_switch(relay: str) -> None:
             if not job.stop_requested.is_set():
                 set_stage("switching", relay=relay)
@@ -220,7 +212,9 @@ def _run(job: ReplyJob, new_session: Callable[[], Session], friendly_error: Erro
         return
     if not job.content.strip():
         job.finalize(
-            new_session, "error", status="error",
+            new_session,
+            "error",
+            status="error",
             error="模型没有返回任何内容，可能触发了安全拦截或中转站异常，请重试或换个问法。",
         )
         return

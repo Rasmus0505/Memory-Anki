@@ -1,10 +1,5 @@
 import type { QuizRuntimeState } from '@/modules/quiz/domain/quiz-entity/model/quizRuntime'
 
-/**
- * Question-owned 已做 shared by node-bound badges, toolbar overlay, palace quiz,
- * and freestyle quiz cards. A refresh restores it. It is cleared only when the
- * learner chooses to clear it, or the settlement page chooses to clear it.
- */
 const STORAGE_KEY = 'memory-anki.quiz.practice-progress.v1'
 
 export interface QuizPracticeProgressItem {
@@ -15,11 +10,7 @@ export interface QuizPracticeProgressItem {
 
 export interface QuizPracticeProgressSnapshot {
   items: Record<string, QuizPracticeProgressItem>
-  clears: {
-    all: string | null
-    palaces: Record<string, string>
-    questions: Record<string, string>
-  }
+  clears: { all: string | null; palaces: Record<string, string>; questions: Record<string, string> }
 }
 
 const completedIds = new Set<number>()
@@ -101,14 +92,7 @@ export function readQuizPracticeProgressSnapshot(): QuizPracticeProgressSnapshot
       updatedAt: updatedAtByQuestion[questionId] || '',
     }
   }
-  return {
-    items,
-    clears: {
-      all: clears.all,
-      palaces: { ...clears.palaces },
-      questions: { ...clears.questions },
-    },
-  }
+  return { items, clears: { all: clears.all, palaces: { ...clears.palaces }, questions: { ...clears.questions } } }
 }
 
 function saveSnapshot() {
@@ -267,8 +251,7 @@ export function clearQuizSessionProgressForPalaces(palaceIdList: readonly number
   const drop = new Set(palaceIdList.filter((id) => Number.isInteger(id) && id > 0))
   if (drop.size === 0) return
   for (const palaceId of drop) clears.palaces[String(palaceId)] = stamp
-  const removeIds = Object.entries(palaceIds)
-    .filter(([, palaceId]) => drop.has(palaceId))
+  const removeIds = Object.entries(palaceIds).filter(([, palaceId]) => drop.has(palaceId))
     .map(([questionId]) => Number(questionId))
   for (const questionId of removeIds) {
     delete questionStates[questionId]

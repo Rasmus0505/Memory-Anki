@@ -30,21 +30,9 @@ function singleLine(value: unknown) {
 }
 
 function splitNoteLines(value: unknown) {
-  return stripMindMapHtml(value)
-    .split('\n')
-    .map((line) => line.trim())
-    .filter(Boolean)
+  return stripMindMapHtml(value).split('\n').map((line) => line.trim()).filter(Boolean)
 }
 
-/**
- * Plain-text outline of a mind map: one `- ` bullet per card, two spaces per
- * level, and each card's note (body) as an indented 备注 line.
- *
- * Built for pasting into an AI chat as study background, so it keeps only the
- * text hierarchy — no JSON, node ids, styling, or editor markup. A card with no
- * text is skipped and its children move up one level rather than inventing a
- * placeholder card.
- */
 export function buildMindMapOutlineText(
   document: unknown,
   options: MindMapOutlineOptions = {},

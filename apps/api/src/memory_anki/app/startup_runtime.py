@@ -50,11 +50,6 @@ def _seed_default_config_rows(session: Session) -> None:
 
 
 def _run_review_scheduler_switch() -> None:
-    """Backfill FSRS unit state once, with a rescue snapshot before writing.
-
-    Hermetic Playwright runs seed their own fixtures and must not be rewritten
-    by a production data migration.
-    """
     if os.environ.get("MEMORY_ANKI_E2E") == "1":
         return
     from memory_anki.modules.backups.application.backup_lifecycle import (
@@ -76,9 +71,6 @@ def _run_review_scheduler_switch() -> None:
             clamp_result = clamp_due_dates_for_sprint(session)
             logger.info("review scheduler switch: %s clamp=%s", summary, clamp_result)
     except Exception:
-        # The backfill is idempotent and leaves the marker unset on failure, so a
-        # broken or half-migrated database must not stop the app from starting.
-        # The next startup retries it.
         session.rollback()
         logger.exception("review scheduler switch failed; will retry on next startup")
     finally:

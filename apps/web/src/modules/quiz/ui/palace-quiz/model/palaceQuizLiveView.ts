@@ -32,9 +32,7 @@ export function decodePalaceQuizLiveView(raw: unknown): PalaceQuizLiveView | nul
     questionState: questionRaw && typeof questionRaw.questionId === 'number'
       ? {
           questionId: questionRaw.questionId,
-          state: (questionRaw.state && typeof questionRaw.state === 'object'
-            ? questionRaw.state
-            : {}) as QuizRuntimeState,
+          state: (questionRaw.state && typeof questionRaw.state === 'object' ? questionRaw.state : {}) as QuizRuntimeState,
         }
       : null,
   }
@@ -59,25 +57,15 @@ export function applyPalaceQuizLiveView(
   const byId = remote.questionId != null ? questionIds.indexOf(remote.questionId) : -1
   const questionIndex = !ready
     ? current.questionIndex
-    : byId >= 0
-      ? byId
-      : Math.max(0, Math.min(remote.questionIndex, Math.max(0, questionIds.length - 1)))
+    : byId >= 0 ? byId : Math.max(0, Math.min(remote.questionIndex, Math.max(0, questionIds.length - 1)))
   const questionStates = { ...current.questionStates }
   if (remote.questionState) {
     questionStates[remote.questionState.questionId] = remote.questionState.state
   }
-  return {
-    tab: remote.tab,
-    viewMode: remote.viewMode,
-    questionIndex,
-    questionStates,
-    ready,
-  }
+  return { tab: remote.tab, viewMode: remote.viewMode, questionIndex, questionStates, ready }
 }
 
 export function palaceQuizSameInteraction(previous: PalaceQuizLiveView, next: PalaceQuizLiveView) {
-  return previous.questionId === next.questionId
-    && previous.tab === next.tab
-    && previous.viewMode === next.viewMode
+  return previous.questionId === next.questionId && previous.tab === next.tab && previous.viewMode === next.viewMode
     && JSON.stringify(previous.questionState) === JSON.stringify(next.questionState)
 }

@@ -51,9 +51,7 @@ class EnglishCourse(Base):
 
 class EnglishSentence(Base):
     __tablename__ = "english_sentences"
-    __table_args__ = (
-        Index("ix_english_sentences_course_sentence", "course_id", "sentence_index"),
-    )
+    __table_args__ = (Index("ix_english_sentences_course_sentence", "course_id", "sentence_index"),)
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
     course_id: Mapped[int] = mapped_column(
@@ -74,9 +72,7 @@ class EnglishSentence(Base):
 
 class EnglishCourseProgress(Base):
     __tablename__ = "english_course_progress"
-    __table_args__ = (
-        Index("ix_english_course_progress_completed_updated", "is_completed", "updated_at"),
-    )
+    __table_args__ = (Index("ix_english_course_progress_completed_updated", "is_completed", "updated_at"),)
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
     course_id: Mapped[int] = mapped_column(
@@ -137,9 +133,7 @@ class EnglishPatternPrompt(Base):
     """High-frequency question under a topic pattern."""
 
     __tablename__ = "english_pattern_prompts"
-    __table_args__ = (
-        Index("ix_english_pattern_prompts_pattern_index", "pattern_id", "prompt_index"),
-    )
+    __table_args__ = (Index("ix_english_pattern_prompts_pattern_index", "pattern_id", "prompt_index"),)
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
     pattern_id: Mapped[int] = mapped_column(

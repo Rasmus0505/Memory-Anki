@@ -17,7 +17,6 @@ KEY_TABLES = [
     "pegs",
     "palace_segments",
     "palace_quiz_questions",
-
     "review_logs",
     "study_sessions",
     "subjects",
@@ -90,9 +89,7 @@ def verify_backup(backup_dir: Path | None = None) -> tuple[dict[str, Any], Path 
                 report["problems"].append(f"备份库缺少表 {table}。")
             live = live_counts.get(table)
             if live is not None and live >= 0 and count >= 0 and count < live:
-                report["problems"].append(
-                    f"表 {table}：备份 {count} 行 < 生产 {live} 行（备份时点差异）。"
-                )
+                report["problems"].append(f"表 {table}：备份 {count} 行 < 生产 {live} 行（备份时点差异）。")
     finally:
         shutil.rmtree(temp_dir, ignore_errors=True)
 

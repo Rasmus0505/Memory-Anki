@@ -180,9 +180,7 @@ def api_remediation_doc_write(
     if not isinstance(doc, dict):
         raise HTTPException(status_code=400, detail="doc 必须是对象")
     try:
-        return remediation_doc.write_doc(
-            session, round_id, base_version=int(data.get("base_version") or 0), doc=doc
-        )
+        return remediation_doc.write_doc(session, round_id, base_version=int(data.get("base_version") or 0), doc=doc)
     except remediation_doc.RemediationConflict as exc:
         session.rollback()
         raise HTTPException(status_code=409, detail={"code": "stale", **exc.current}) from exc

@@ -18,11 +18,6 @@ import type { PalaceQuizQuestion } from '@/shared/api/contracts'
 import { dispatchGlobalFeedback } from '@/shared/feedback/globalFeedbackModel'
 import { toast } from '@/shared/feedback/toast'
 
-/**
- * 作答、标记、编辑、删题都走一处：
- * - 作答中的半成品（填空正在输入、配对选了左边）只在本地；
- * - 一旦判定（resolved），立即作为「answered」事件进发件箱，界面马上变色，后台送达。
- */
 export function useQuizFlowAnswering(store: QuizFlowStore, snapshot: QuizFlowSnapshot) {
   const [drafts, setDrafts] = useState<Record<number, QuizRuntimeState>>({})
   const [editingId, setEditingId] = useState<number | null>(null)

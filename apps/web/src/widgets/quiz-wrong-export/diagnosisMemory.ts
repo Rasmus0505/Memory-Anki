@@ -29,11 +29,7 @@ function normalizeText(value: unknown, maxLen: number): string {
 }
 
 function normalizeStringList(raw: unknown, maxItems: number, maxLen: number): string[] {
-  const items = Array.isArray(raw)
-    ? raw
-    : typeof raw === 'string' && raw.trim()
-      ? [raw]
-      : []
+  const items = Array.isArray(raw) ? raw : typeof raw === 'string' && raw.trim() ? [raw] : []
   const seen = new Set<string>()
   const result: string[] = []
   for (const entry of items) {

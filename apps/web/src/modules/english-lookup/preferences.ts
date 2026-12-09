@@ -25,18 +25,12 @@ function isCardHeight(value: unknown): value is DictCardHeight {
   return value === 'COLLAPSE' || value === 'HALF' || value === 'FULL'
 }
 
-function cardPreferencesFromUnknown(parsed: {
-  oxfordHeight?: unknown
-  bingHeight?: unknown
-  collinsHeight?: unknown
-} | null | undefined): EnglishLookupCardPreferences {
+function cardPreferencesFromUnknown(parsed: { oxfordHeight?: unknown; bingHeight?: unknown; collinsHeight?: unknown } | null | undefined): EnglishLookupCardPreferences {
   return {
     oxfordHeight: isCardHeight(parsed?.oxfordHeight)
       ? parsed.oxfordHeight
       : DEFAULT_LOOKUP_CARD_PREFERENCES.oxfordHeight,
-    bingHeight: isCardHeight(parsed?.bingHeight)
-      ? parsed.bingHeight
-      : DEFAULT_LOOKUP_CARD_PREFERENCES.bingHeight,
+    bingHeight: isCardHeight(parsed?.bingHeight) ? parsed.bingHeight : DEFAULT_LOOKUP_CARD_PREFERENCES.bingHeight,
     collinsHeight: isCardHeight(parsed?.collinsHeight)
       ? parsed.collinsHeight
       : DEFAULT_LOOKUP_CARD_PREFERENCES.collinsHeight,
@@ -46,17 +40,14 @@ function cardPreferencesFromUnknown(parsed: {
 export function readLookupCardPreferences(): EnglishLookupCardPreferences {
   const remembered = readEnglishLookupMemory()
   if (remembered && (
-    isCardHeight(remembered.oxfordHeight)
-    || isCardHeight(remembered.bingHeight)
+    isCardHeight(remembered.oxfordHeight) || isCardHeight(remembered.bingHeight)
     || isCardHeight(remembered.collinsHeight)
   )) {
     return cardPreferencesFromUnknown(remembered)
   }
   if (typeof window === 'undefined') return DEFAULT_LOOKUP_CARD_PREFERENCES
   try {
-    const parsed = JSON.parse(
-      window.localStorage.getItem(ENGLISH_LOOKUP_CARD_STATE_KEY) ?? '{}',
-    ) as Partial<EnglishLookupCardPreferences>
+    const parsed = JSON.parse(window.localStorage.getItem(ENGLISH_LOOKUP_CARD_STATE_KEY) ?? '{}') as Partial<EnglishLookupCardPreferences>
     return cardPreferencesFromUnknown(parsed)
   } catch {
     return DEFAULT_LOOKUP_CARD_PREFERENCES
@@ -74,10 +65,7 @@ export function writeLookupCardPreferences(preferences: EnglishLookupCardPrefere
   })
   if (typeof window === 'undefined') return
   try {
-    window.localStorage.setItem(
-      ENGLISH_LOOKUP_CARD_STATE_KEY,
-      JSON.stringify(preferences),
-    )
+    window.localStorage.setItem(ENGLISH_LOOKUP_CARD_STATE_KEY, JSON.stringify(preferences))
   } catch {
     // A storage failure must not block dictionary interaction.
   }
@@ -87,9 +75,7 @@ export function readLookupPanelSize(fallback: { width: number; height: number })
   const remembered = readEnglishLookupMemory()
   const viewport = currentViewportSize()
   return {
-    width: remembered?.widthRatio == null
-      ? fallback.width
-      : pixelsFromRatio(remembered.widthRatio, viewport.width),
+    width: remembered?.widthRatio == null ? fallback.width : pixelsFromRatio(remembered.widthRatio, viewport.width),
     height: remembered?.heightRatio == null
       ? fallback.height
       : pixelsFromRatio(remembered.heightRatio, viewport.height),

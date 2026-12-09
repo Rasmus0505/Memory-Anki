@@ -6,20 +6,8 @@ import {
 
 export type FeedbackPreset = 'focus' | 'balanced' | 'motivating'
 
-/**
- * 反馈场景键：
- * - review        普通复习 / 翻卡
- * - milestone     连击 / 里程碑
- * - completion    完成结算
- * - timerInterval 计时阶段提醒
- * - timerRound    计时整轮完成
- */
 export type FeedbackSceneKey =
-  | 'review'
-  | 'milestone'
-  | 'completion'
-  | 'timerInterval'
-  | 'timerRound'
+  | 'review' | 'milestone' | 'completion' | 'timerInterval' | 'timerRound'
 
 /** `null` = 跟随当前预设；显式布尔 = 用户覆盖，预设不再改写。 */
 export type FeedbackChannelOverride = boolean | null
@@ -54,10 +42,6 @@ export interface ReviewFeedbackSceneSettings {
   soundEnabled: boolean
   animationEnabled: boolean
   cooldownMs: number
-  /**
-   * 该场景相对全局基础音量的增强系数（0~3，1.0 = 与全局一致）。
-   * 最终音量 = 全局有效音量 × 场景 volumeBoost。
-   */
   volumeBoost?: number
 }
 
@@ -78,19 +62,8 @@ export interface GameplayFeedbackFxSettings {
   screenShakeIntensity: number
 }
 
-export const DEFAULT_GAMEPLAY_FEEDBACK_FX: GameplayFeedbackFxSettings = {
-  screenShakeIntensity: 100,
-}
+export const DEFAULT_GAMEPLAY_FEEDBACK_FX: GameplayFeedbackFxSettings = { screenShakeIntensity: 100 }
 
-/**
- * Every way the app responds to you: sound, animation, celebration.
- *
- * Schema v4 removed fields that were stored but never read (`visualStyle`,
- * `soundTheme`, top-level `confettiAmount`, `baseVolumeMultiplier`,
- * `globalIntensity`), folded `mode` into the sound/animation switches it
- * duplicated, and moved `keepScreenAwake` / `desktopNotificationsEnabled` to
- * the timer and break-guard configs that are their only consumers.
- */
 export interface ReviewFeedbackSettings {
   schemaVersion: 5
   preset: FeedbackPreset
@@ -117,8 +90,7 @@ export const DEFAULT_REVIEW_MILESTONE_STEPS = [4, 8, 12, 20]
 export const REVIEW_FEEDBACK_VOLUME_MAX = 2
 /** Per-scene boost ceiling; the effective ceiling is base volume × this. */
 export const REVIEW_FEEDBACK_SCENE_BOOST_MAX = 3
-export const REVIEW_FEEDBACK_EFFECTIVE_VOLUME_MAX =
-  REVIEW_FEEDBACK_VOLUME_MAX * REVIEW_FEEDBACK_SCENE_BOOST_MAX
+export const REVIEW_FEEDBACK_EFFECTIVE_VOLUME_MAX = REVIEW_FEEDBACK_VOLUME_MAX * REVIEW_FEEDBACK_SCENE_BOOST_MAX
 
 const DEFAULT_REVIEW_SCENE: ReviewFeedbackSceneSettings = {
   enabled: true,
@@ -176,11 +148,7 @@ const DEFAULT_SCENES: ReviewFeedbackScenesSettings = {
     cooldownMs: 8000,
     volumeBoost: DEFAULT_SCENE_VOLUME_BOOSTS.timerInterval,
   },
-  timerRound: {
-    ...DEFAULT_REVIEW_SCENE,
-    cooldownMs: 12000,
-    volumeBoost: DEFAULT_SCENE_VOLUME_BOOSTS.timerRound,
-  },
+  timerRound: {...DEFAULT_REVIEW_SCENE, cooldownMs: 12000, volumeBoost: DEFAULT_SCENE_VOLUME_BOOSTS.timerRound },
 }
 
 export const DEFAULT_REVIEW_FEEDBACK_SETTINGS: ReviewFeedbackSettings = {
@@ -219,9 +187,7 @@ function sanitizeSteps(value: unknown, fallback: number[]) {
   if (!Array.isArray(value)) return fallback
   const deduped = Array.from(
     new Set(
-      value
-        .map((item) => Number(item))
-        .filter((item) => Number.isInteger(item) && item > 0)
+      value.map((item) => Number(item)).filter((item) => Number.isInteger(item) && item > 0)
         .map((item) => Math.round(item)),
     ),
   ).sort((a, b) => a - b)
@@ -252,10 +218,7 @@ function sanitizeMilestoneSceneSettings(
 ): ReviewMilestoneSceneSettings {
   const raw = value && typeof value === 'object' ? (value as Record<string, unknown>) : {}
   const base = sanitizeSceneSettings(raw, fallback, inheritedSoundEnabled, inheritedAnimationEnabled)
-  return {
-    ...base,
-    steps: sanitizeSteps(raw.steps, fallback.steps),
-  }
+  return {...base, steps: sanitizeSteps(raw.steps, fallback.steps) }
 }
 
 function readLegacyCelebrationScenes(raw: Record<string, unknown>): ReviewFeedbackScenesSettings {
@@ -300,11 +263,6 @@ function readLegacyCelebrationScenes(raw: Record<string, unknown>): ReviewFeedba
   }
 }
 
-/**
- * Convert a timer_focus_config `celebration.{secondaryInterval,primaryGoal}`
- * entry into a feedback scene. Used by timerConfigMigration to carry the old
- * per-event timer celebration settings into their new home.
- */
 export function timerCelebrationEventToScene(
   value: unknown,
   fallback: ReviewFeedbackSceneSettings,
@@ -336,11 +294,7 @@ export function sanitizeReviewFeedbackSettings(value: unknown): ReviewFeedbackSe
   const preset: FeedbackPreset =
     raw.preset === 'focus' || raw.preset === 'motivating' || raw.preset === 'balanced'
       ? raw.preset
-      : raw.globalIntensity === 'quiet'
-        ? 'focus'
-        : raw.globalIntensity === 'immersive'
-          ? 'motivating'
-          : 'balanced'
+      : raw.globalIntensity === 'quiet' ? 'focus' : raw.globalIntensity === 'immersive' ? 'motivating' : 'balanced'
   // v3 `mode: 'quiet'` gated the same paths sound/animation already gate, so it
   // collapses into them rather than surviving as a redundant third switch.
   const quietLegacyMode = raw.mode === 'quiet'
@@ -362,12 +316,7 @@ export function sanitizeReviewFeedbackSettings(value: unknown): ReviewFeedbackSe
       soundEnabled,
       animationEnabled,
     ),
-    timerRound: sanitizeSceneSettings(
-      scenesRaw.timerRound,
-      fallbackScenes.timerRound,
-      soundEnabled,
-      animationEnabled,
-    ),
+    timerRound: sanitizeSceneSettings(scenesRaw.timerRound, fallbackScenes.timerRound, soundEnabled, animationEnabled),
   }
 
   return {
@@ -394,12 +343,6 @@ function sanitizeChannelOverride(value: unknown): FeedbackChannelOverride {
   return typeof value === 'boolean' ? value : null
 }
 
-/**
- * Preset-derived defaults, with explicit user overrides always winning.
- *
- * Presets used to write these three booleans directly, so turning off a channel
- * and then touching any preset card silently switched it back on.
- */
 export function resolveFeedbackChannels(
   settings: Pick<
     ReviewFeedbackSettings,
@@ -429,24 +372,14 @@ export function applyFeedbackPreset(
   const animationEnabled = settings.animationEnabled
   const scenes: ReviewFeedbackScenesSettings = {
     ...settings.scenes,
-    review: {
-      ...settings.scenes.review,
-      enabled: !focus,
-      soundEnabled: soundEnabled && !focus,
-      animationEnabled,
-    },
+    review: {...settings.scenes.review, enabled: !focus, soundEnabled: soundEnabled && !focus, animationEnabled },
     milestone: {
       ...settings.scenes.milestone,
       enabled: !focus,
       soundEnabled: soundEnabled && !focus,
       animationEnabled: animationEnabled && !focus,
     },
-    completion: {
-      ...settings.scenes.completion,
-      enabled: true,
-      soundEnabled,
-      animationEnabled,
-    },
+    completion: {...settings.scenes.completion, enabled: true, soundEnabled, animationEnabled },
     timerInterval: {
       ...settings.scenes.timerInterval,
       enabled: true,
@@ -461,22 +394,9 @@ export function applyFeedbackPreset(
     },
   }
 
-  return {
-    ...settings,
-    schemaVersion: 5,
-    preset,
-    // Deliberately does not touch learningSounds/milestoneEffects/
-    // completionEffectsEnabled: those are user overrides, and writing them here
-    // is what let a preset click silently re-enable a channel the user closed.
-    scenes,
-    celebration: buildCelebrationFromScenes(scenes),
-  }
+  return {...settings, schemaVersion: 5, preset, scenes, celebration: buildCelebrationFromScenes(scenes) }
 }
 
-/**
- * 某个反馈场景的最终有效音量 = 全局有效音量 × 该场景的 volumeBoost。
- * 用于"每个提示单独设置音量"——解决部分场景声音过小的问题。
- */
 export function getSceneEffectiveVolume(
   settings: ReviewFeedbackSettings,
   sceneKey: FeedbackSceneKey,
@@ -513,11 +433,7 @@ export function readReviewFeedbackSettings() {
 
 function dispatchReviewFeedbackSettingsChange(settings: ReviewFeedbackSettings) {
   if (typeof window === 'undefined') return
-  window.dispatchEvent(
-    new CustomEvent(REVIEW_FEEDBACK_SETTINGS_UPDATED_EVENT, {
-      detail: settings,
-    }),
-  )
+  window.dispatchEvent(new CustomEvent(REVIEW_FEEDBACK_SETTINGS_UPDATED_EVENT, { detail: settings }))
 }
 
 export function writeReviewFeedbackSettings(settings: ReviewFeedbackSettings) {

@@ -11,21 +11,10 @@ import {
   useRef,
   useState,
 } from 'react'
-import {
-  PanelLeftClose,
-  PanelLeftOpen,
-  PanelRightClose,
-  PanelRightOpen,
-} from 'lucide-react'
+import { PanelLeftClose, PanelLeftOpen, PanelRightClose, PanelRightOpen } from 'lucide-react'
 import { cn } from '@/shared/lib/utils'
 
 export type MindMapSplitSide = 'start' | 'end'
-/**
- * There is no rail column any more: the collapse button lives in the panel's
- * title row and a collapsed panel leaves only a small edge tab. `never` means
- * the host renders its own toggle elsewhere, so the layout draws neither.
- * `always` / `below-lg` are kept for existing callers and behave the same.
- */
 export type MindMapSplitRailMode = 'always' | 'below-lg' | 'never'
 /** `page`: card surface beside the canvas. `inset`: inherit (panels inside a dialog). */
 export type MindMapSplitSurface = 'page' | 'inset'
@@ -41,11 +30,6 @@ interface SplitPanelContextValue {
 
 const SplitPanelContext = createContext<SplitPanelContextValue | null>(null)
 
-/**
- * The panel's own collapse button, meant for its title row (beside the panel
- * name). Outside a split layout it renders nothing, so shared panels such as
- * the palace directory can always include it.
- */
 export function SplitPanelToggle({ className }: { className?: string }) {
   const context = useContext(SplitPanelContext)
   const register = context?.registerHeaderToggle
@@ -121,12 +105,6 @@ function writeStoredSideWidth(width: number) {
   }
 }
 
-/**
- * Mind-map host split: the canvas always keeps remaining space.
- * The panel collapses to nothing but an edge tab; its collapse button sits in
- * the panel's own title row (`SplitPanelToggle`).
- * Below `md` the open panel overlays the canvas instead of stacking above it.
- */
 export function MindMapSplitLayout({
   side = 'start',
   collapsed,
@@ -231,11 +209,7 @@ export function MindMapSplitLayout({
   }, [clampSideWidth, isStart, setStoredSideWidth, sideWidth])
 
   if (hidden) {
-    return (
-      <div className={cn('flex min-h-0 min-w-0 flex-1 flex-col', className)}>
-        {children}
-      </div>
-    )
+    return (<div className={cn('flex min-h-0 min-w-0 flex-1 flex-col', className)}> {children} </div>)
   }
 
   const OpenIcon = isStart ? PanelLeftOpen : PanelRightOpen
@@ -299,9 +273,7 @@ export function MindMapSplitLayout({
       // A folded panel is clipped, not removed: inert keeps Tab out of it.
       inert={collapsed}
     >
-      <div className="flex h-full min-h-0 w-full flex-col overflow-y-auto">
-        {sidePanel}
-      </div>
+      <div className="flex h-full min-h-0 w-full flex-col overflow-y-auto">{sidePanel}</div>
       {cornerToggle}
     </aside>
   )
@@ -334,11 +306,7 @@ export function MindMapSplitLayout({
     </div>
   ) : null
 
-  const main = (
-    <section className="flex min-h-0 min-w-0 flex-1 flex-col">
-      {children}
-    </section>
-  )
+  const main = (<section className="flex min-h-0 min-w-0 flex-1 flex-col"> {children} </section>)
 
   return (
     <SplitPanelContext.Provider value={splitContext}>
@@ -350,19 +318,7 @@ export function MindMapSplitLayout({
           onClick={() => onCollapsedChange(true)}
         />
       ) : null}
-      {isStart ? (
-        <>
-          {aside}
-          {resizeHandle}
-          {main}
-        </>
-      ) : (
-        <>
-          {main}
-          {resizeHandle}
-          {aside}
-        </>
-      )}
+      {isStart ? (<> {aside} {resizeHandle} {main} </>) : (<> {main} {resizeHandle} {aside} </>)}
       {edgeTab}
     </div>
     </SplitPanelContext.Provider>

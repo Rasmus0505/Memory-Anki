@@ -10,9 +10,7 @@ from ._base import Base
 
 class QuizPracticeProgress(Base):
     __tablename__ = "quiz_practice_progress"
-    __table_args__ = (
-        Index("ix_quiz_practice_progress_palace", "palace_id"),
-    )
+    __table_args__ = (Index("ix_quiz_practice_progress_palace", "palace_id"),)
 
     question_id: Mapped[int] = mapped_column(Integer, primary_key=True)
     palace_id: Mapped[int | None] = mapped_column(Integer, nullable=True)

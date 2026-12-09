@@ -1,19 +1,13 @@
 import { useCallback, useEffect, useRef, type PointerEvent } from 'react'
 import { triggerHaptic } from '@/shared/feedback/haptics'
-import {
-  createPaneModeGestureMachine,
-  isMindMapPaneTarget,
-} from './paneModeGestures'
+import { createPaneModeGestureMachine, isMindMapPaneTarget } from './paneModeGestures'
 
 interface UsePaneModeGesturesInput {
   onDoubleClick?: () => void
   onLongPress?: () => void
 }
 
-export function usePaneModeGestures({
-  onDoubleClick,
-  onLongPress,
-}: UsePaneModeGesturesInput) {
+export function usePaneModeGestures({ onDoubleClick, onLongPress }: UsePaneModeGesturesInput) {
   const onDoubleClickRef = useRef(onDoubleClick)
   const onLongPressRef = useRef(onLongPress)
   onDoubleClickRef.current = onDoubleClick
@@ -56,11 +50,7 @@ export function usePaneModeGestures({
 
   const onPointerMoveCapture = useCallback((event: PointerEvent<HTMLDivElement>) => {
     if (!enabled) return
-    machineRef.current?.pointerMove({
-      pointerId: event.pointerId,
-      x: event.clientX,
-      y: event.clientY,
-    })
+    machineRef.current?.pointerMove({ pointerId: event.pointerId, x: event.clientX, y: event.clientY })
   }, [enabled])
 
   const onPointerUpCapture = useCallback((event: PointerEvent<HTMLDivElement>) => {
@@ -87,10 +77,5 @@ export function usePaneModeGestures({
     }
   }
 
-  return {
-    onPointerDownCapture,
-    onPointerMoveCapture,
-    onPointerUpCapture,
-    onPointerCancelCapture,
-  }
+  return { onPointerDownCapture, onPointerMoveCapture, onPointerUpCapture, onPointerCancelCapture }
 }

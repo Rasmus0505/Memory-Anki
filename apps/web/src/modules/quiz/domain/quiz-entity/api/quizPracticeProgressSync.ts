@@ -33,10 +33,6 @@ function wireToSnapshot(wire: QuizPracticeProgressWire): QuizPracticeProgressSna
   }
 }
 
-/**
- * Restore 已做 from the database after refresh, and push later local answers.
- * A failed request leaves the local copy in place.
- */
 export type QuizProgressSyncStatus = 'syncing' | 'pending' | 'synced' | 'unavailable'
 
 export function startQuizPracticeProgressSync(onStatus?: (status: QuizProgressSyncStatus) => void) {
@@ -47,11 +43,7 @@ export function startQuizPracticeProgressSync(onStatus?: (status: QuizProgressSy
   let pushRequested = false
   let lastPullSucceeded = false
   const pushedItems = new Map<number, string>()
-  const pushedClears = {
-    all: '',
-    palaces: {} as Record<string, string>,
-    questions: {} as Record<string, string>,
-  }
+  const pushedClears = { all: '', palaces: {} as Record<string, string>, questions: {} as Record<string, string> }
 
   function remember(snapshot: QuizPracticeProgressSnapshot) {
     pushedItems.clear()

@@ -1,11 +1,6 @@
 import { isOwnerSkipped, openPlayback, type FxPlayback } from './owner'
 import { resolveFxGate, type FxGate, type FxScene } from './policy'
 
-/**
- * Cue → recipe director. Business code states *what happened* (`cue('grade.commit', …)`);
- * a recipe decides how that feels through sound, haptics and CSS jelly.
- */
-
 // Declaration-merged by recipe modules: `declare module '…/director' { interface FxCueMap { … } }`.
 // eslint-disable-next-line @typescript-eslint/no-empty-object-type
 export interface FxCueMap {}

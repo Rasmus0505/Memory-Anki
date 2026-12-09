@@ -72,14 +72,11 @@ export function buildPalaceCatalogTree(grouped: PalaceGroupedListResponse | null
       if (chapterId != null && group.question_total != null) chapterQuestionTotals.set(chapterId, group.question_total)
     }
   }
-  const shelfQuestionTotal = [...subjectQuestionTotals.values()].reduce((sum, value) => sum + value, 0)
-
-  ;(grouped.subjects ?? []).forEach((subjectGroup, subjectOrder) => {
+  const shelfQuestionTotal = [...subjectQuestionTotals.values()].reduce((sum, value) => sum + value, 0);(grouped.subjects ?? []).forEach((subjectGroup, subjectOrder) => {
     const subjectId = subjectGroup.subject?.id ?? null
     const subjectTotal = subjectId != null ? subjectQuestionTotals.get(subjectId) : undefined
     const chapterIndex = new Map<number, DirectoryChapterNode>()
-    const chapterNodes: DirectoryChapterNode[] = []
-    ;(subjectGroup.chapter_groups ?? []).forEach((group, groupOrder) => {
+    const chapterNodes: DirectoryChapterNode[] = [];(subjectGroup.chapter_groups ?? []).forEach((group, groupOrder) => {
       const chapter = group.source_chapter
       if (!chapter || typeof chapter.id !== 'number') return
       const chapterTotal = chapterQuestionTotals.get(chapter.id)
@@ -115,8 +112,7 @@ export function buildPalaceCatalogTree(grouped: PalaceGroupedListResponse | null
       if (parent && parent !== node) parent.children.push(node)
       else roots.push(node)
     }
-    const ungrouped: DirectoryPalaceNode[] = []
-    ;(subjectGroup.ungrouped_palaces ?? []).forEach((palace, palaceOrder) => {
+    const ungrouped: DirectoryPalaceNode[] = [];(subjectGroup.ungrouped_palaces ?? []).forEach((palace, palaceOrder) => {
       if (take(palace)) {
         ungrouped.push(toPalaceNode(
           palace,

@@ -16,9 +16,6 @@ import { REMEDIATION_PROMPT_STRATEGIES, type RemediationPromptStrategy } from '@
 import type { LegacyRemediationPayload } from './remediationApi'
 import { lineageOf, type MainWrong, type PlannedJob, type RemediationDoc, type RemediationQuestion } from './remediationModel'
 
-/**
- * 新会话数据 ↔ 旧的出题提示词与解析器（两者已在旧版跑通，只换数据来源）。
- */
 export function unitCards(session: QuizFlowSession): FreestyleReviewUnitCard[] {
   const titles = new Map<number, string>()
   session.map.subjects.forEach((s) => s.chapters.forEach((c) => c.palaces.forEach((p) => titles.set(p.palace_id, p.title))))
@@ -56,8 +53,7 @@ export function bindingData(session: QuizFlowSession): QuizUnitBindingData {
 export function mainWrongList(session: QuizFlowSession, states: Readonly<Record<string, QuizRuntimeState>>): MainWrong[] {
   const unitOf = new Map<number, string>()
   for (const unit of session.map.units) for (const id of unit.question_ids) if (!unitOf.has(id)) unitOf.set(id, unit.unit_id)
-  return session.progress.question_ids
-    .filter((id) => states[id]?.resolved && states[id]?.correct === false)
+  return session.progress.question_ids.filter((id) => states[id]?.resolved && states[id]?.correct === false)
     .map((id) => {
       const palaceId = session.question_palace_ids[String(id)] ?? 0
       return { id, palaceId, unitId: unitOf.get(id) ?? `palace:${palaceId}` }
@@ -212,8 +208,7 @@ export function importGenerated(
       parentId: lineage.parentId,
       unitId: item.remediationMeta.unitId || '',
       // 宫殿归属优先看 AI 标的，其次看这条链的根题在哪座宫殿（手动攻坚包可能跨多座宫殿）。
-      palaceId: item.remediationMeta.palaceId
-        || session.question_palace_ids[String(lineage.rootId)]
+      palaceId: item.remediationMeta.palaceId || session.question_palace_ids[String(lineage.rootId)]
         || doc.questions[lineage.rootId]?.palaceId
         || doc.carried_roots.find((root) => root.id === lineage.rootId)?.palaceId
         || context.palaceId || 0,
@@ -236,7 +231,6 @@ export function importGenerated(
   )
   return { added, rejected, duplicates, trimmed, errors: parsed.errors.map((error) => error.message) }
 }
-
 
 /** 旧版补漏记录（R 级题与作答）→ 新的补漏航线文档，作答一道不丢。 */
 export function fromLegacyPayload(legacy: LegacyRemediationPayload): Pick<RemediationDoc, 'questions' | 'states'> {
@@ -270,7 +264,6 @@ export function fromLegacyPayload(legacy: LegacyRemediationPayload): Pick<Remedi
   }
   return { questions, states }
 }
-
 
 /** 读进补漏记录时顺手修掉早先导入留下的问题：选项里自带字母（「A.设备更新…」）、同一道题导入了两遍。 */
 export function withCleanOptionLetters(doc: RemediationDoc): RemediationDoc {

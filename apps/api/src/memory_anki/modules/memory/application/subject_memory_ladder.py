@@ -1,11 +1,3 @@
-"""Read-only subject memory ladder.
-
-Groups active review units onto the ten scheduling stages. This query never
-reconciles, repairs, or commits: a palace appears in every stage where it
-already has an active unit, and the shown review time is the earliest due
-date among those units.
-"""
-
 from __future__ import annotations
 
 from collections import defaultdict
@@ -60,9 +52,7 @@ def _palace_card(
 
 def _finish_stages(stages: list[dict[str, Any]]) -> list[dict[str, Any]]:
     for stage in stages:
-        stage["palaces"].sort(
-            key=lambda item: (item["due_date"], item["title"], item["palace_id"])
-        )
+        stage["palaces"].sort(key=lambda item: (item["due_date"], item["title"], item["palace_id"]))
     return stages
 
 
@@ -74,11 +64,7 @@ def get_subject_memory_ladder(
     """Map active units to subject stages without writing schedule state."""
     today = today or local_day()
     with session.no_autoflush:
-        subjects = (
-            session.query(Subject)
-            .order_by(Subject.sort_order.asc(), Subject.id.asc())
-            .all()
-        )
+        subjects = session.query(Subject).order_by(Subject.sort_order.asc(), Subject.id.asc()).all()
         links = session.query(
             palace_subject_table.c.palace_id,
             palace_subject_table.c.subject_id,
@@ -118,11 +104,7 @@ def get_subject_memory_ladder(
     stages_by_subject: dict[int | None, list[dict[str, Any]]] = {
         int(subject.id): _empty_stages() for subject in subjects
     }
-    unassigned_ids = [
-        palace_id
-        for palace_id in palaces
-        if not subjects_by_palace.get(palace_id)
-    ]
+    unassigned_ids = [palace_id for palace_id in palaces if not subjects_by_palace.get(palace_id)]
     if unassigned_ids:
         stages_by_subject[None] = _empty_stages()
 
@@ -155,11 +137,7 @@ def get_subject_memory_ladder(
                 "subject_id": int(subject.id),
                 "name": subject.name,
                 "color": subject.color or "#6366f1",
-                "palace_count": len({
-                    palace["palace_id"]
-                    for stage in stages
-                    for palace in stage["palaces"]
-                }),
+                "palace_count": len({palace["palace_id"] for stage in stages for palace in stage["palaces"]}),
                 "stages": stages,
             }
         )
@@ -170,11 +148,7 @@ def get_subject_memory_ladder(
                 "subject_id": None,
                 "name": UNASSIGNED_SUBJECT_NAME,
                 "color": UNASSIGNED_SUBJECT_COLOR,
-                "palace_count": len({
-                    palace["palace_id"]
-                    for stage in stages
-                    for palace in stage["palaces"]
-                }),
+                "palace_count": len({palace["palace_id"] for stage in stages for palace in stage["palaces"]}),
                 "stages": stages,
             }
         )

@@ -79,10 +79,7 @@ export function PalaceCreateSetup({ busy, onCreate }: PalaceCreateSetupProps) {
               <span className="ml-1.5 font-normal tabular-nums text-muted-foreground">已选 {selectedIds.length}</span>
             </Label>
             <Button asChild type="button" size="sm" variant="ghost" className="-mr-2 text-muted-foreground">
-              <Link to="/knowledge">
-                <ExternalLink className="size-3.5" />
-                管理学科思维导图
-              </Link>
+              <Link to="/knowledge"><ExternalLink className="size-3.5" />管理学科思维导图</Link>
             </Button>
           </div>
           <div className="relative"><Search className="absolute left-3 top-2.5 size-4 text-muted-foreground" /><Input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="搜索学科" className="pl-9" /></div>

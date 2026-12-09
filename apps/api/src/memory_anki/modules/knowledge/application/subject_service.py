@@ -1,4 +1,5 @@
 """Application services for knowledge subjects."""
+
 from __future__ import annotations
 
 from collections.abc import Callable
@@ -81,7 +82,6 @@ def update_subject(
     return subject_json(sub)
 
 
-
 def get_subject_delete_impact(session: Session, subject_id: int) -> dict | None:
     subject = session.query(Subject).filter_by(id=subject_id).first()
     if subject is None:
@@ -95,6 +95,7 @@ def get_subject_delete_impact(session: Session, subject_id: int) -> dict | None:
         "chapter_count": chapter_count,
         "blocked": palace_count > 0 or chapter_count > 0,
     }
+
 
 def delete_subject(
     session: Session,

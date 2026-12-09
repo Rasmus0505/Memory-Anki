@@ -85,9 +85,7 @@ export interface PalaceEditorMeta {
   explicit_chapter_ids?: number[]
   inherited_chapter_ids?: number[]
   binding_revision?: number
-  chapters?: Array<ChapterSummary & {
-    subject?: { id: number; name: string } | null
-  }>
+  chapters?: Array<ChapterSummary & { subject?: { id: number; name: string } | null }>
   pegs?: Array<{ id: number; name: string; content: string; children: unknown[] }>
   attachments: Array<{ id: number; filename?: string; original_name: string; file_size: number }>
   review_status?: 'marking_required' | 'due' | 'scheduled'

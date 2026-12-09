@@ -7,11 +7,7 @@ import {
   searchQuizMindmapNodesApi,
 } from '@/modules/quiz/domain/quiz-entity/api'
 import type { QuizMindmapNodeSearchHit } from '@/shared/api/contracts'
-import {
-  getMindMapNodeUid,
-  normalizeMindMapDocument,
-  type MindMapDocumentInput,
-} from '@/modules/content/public'
+import { getMindMapNodeUid, normalizeMindMapDocument, type MindMapDocumentInput } from '@/modules/content/public'
 import type { MindMapDocNode, PalaceQuizQuestion, QuizNodeBindingEdge } from '@/shared/api/contracts'
 import { Button } from '@/shared/components/ui/button'
 import { Input } from '@/shared/components/ui/input'
@@ -33,15 +29,7 @@ function flattenNodes(
   return rows
 }
 
-export function QuizNodeBindingManualPanel({
-  palaceId,
-  editorDoc,
-  onChanged,
-}: {
-  palaceId: number
-  editorDoc: MindMapDocumentInput
-  onChanged?: (items: QuizNodeBindingEdge[]) => void
-}) {
+export function QuizNodeBindingManualPanel({ palaceId, editorDoc, onChanged }: { palaceId: number; editorDoc: MindMapDocumentInput; onChanged?: (items: QuizNodeBindingEdge[]) => void }) {
   const [loading, setLoading] = useState(false)
   const [saving, setSaving] = useState(false)
   const [bindings, setBindings] = useState<QuizNodeBindingEdge[]>([])
@@ -96,9 +84,7 @@ export function QuizNodeBindingManualPanel({
       const stem = String(question?.stem || '').toLowerCase()
       const nodeText = String(nodeLabelByUid.get(edge.node_uid) || edge.node_uid).toLowerCase()
       return (
-        stem.includes(keyword) ||
-        nodeText.includes(keyword) ||
-        String(edge.question_id).includes(keyword) ||
+        stem.includes(keyword) || nodeText.includes(keyword) || String(edge.question_id).includes(keyword) ||
         edge.node_uid.toLowerCase().includes(keyword)
       )
     })
@@ -126,12 +112,7 @@ export function QuizNodeBindingManualPanel({
     setSaving(true)
     try {
       const result = await mutatePalaceQuizNodeBindingsApi(palaceId, {
-        remove: [
-          {
-            question_id: edge.question_id,
-            node_uid: edge.node_uid,
-          },
-        ],
+        remove: [{ question_id: edge.question_id, node_uid: edge.node_uid }],
       })
       setBindings(result.items)
       onChanged?.(result.items)
@@ -153,13 +134,7 @@ export function QuizNodeBindingManualPanel({
     setSaving(true)
     try {
       const result = await mutatePalaceQuizNodeBindingsApi(palaceId, {
-        add: [
-          {
-            question_id: questionId,
-            node_uid: nodeUid,
-            reason: addReason.trim() || '手动绑定',
-          },
-        ],
+        add: [{ question_id: questionId, node_uid: nodeUid, reason: addReason.trim() || '手动绑定' }],
       })
       setBindings(result.items)
       onChanged?.(result.items)
@@ -259,11 +234,7 @@ export function QuizNodeBindingManualPanel({
               ))}
             </select>
           ) : null}
-          {addNodeUid ? (
-            <div className="text-xs text-muted-foreground">
-              当前选中：宫 {palaceId} · {addNodeUid}
-            </div>
-          ) : null}
+          {addNodeUid ? (<div className="text-xs text-muted-foreground">当前选中：宫 {palaceId} · {addNodeUid}</div>) : null}
         </div>
         <div className="flex flex-wrap items-end gap-2">
           <label className="min-w-[12rem] flex-1 space-y-1 text-xs">
@@ -310,9 +281,7 @@ export function QuizNodeBindingManualPanel({
                       {edge.source || 'ai'}
                     </span>
                   </div>
-                  {stem ? (
-                    <div className="truncate text-xs text-muted-foreground">{stem}</div>
-                  ) : null}
+                  {stem ? (<div className="truncate text-xs text-muted-foreground">{stem}</div>) : null}
                 </div>
                 <Button
                   type="button"

@@ -78,12 +78,6 @@ class StudySession(Base):
 
 
 class FreestyleRoundState(Base):
-    """Authoritative resumable plan for one freestyle round.
-
-    The plan is intentionally JSON: queue cards are projections owned by Practice,
-    while Reviews remains the owner of scheduling and encounter state.
-    """
-
     __tablename__ = "freestyle_round_states"
     __table_args__ = (
         Index("ix_freestyle_round_states_scope_status", "scope_key", "status", "updated_at"),
@@ -102,11 +96,6 @@ class FreestyleRoundState(Base):
     scope_key: Mapped[str] = mapped_column(String(256), nullable=False)
     status: Mapped[str] = mapped_column(String(20), nullable=False, default="active")
     version: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
-    # Keep SQLAlchemy's version counter as the last line of defence against a
-    # lost update (a stale session must not clobber a newer plan). It used to
-    # escape as an unhandled ``StaleDataError`` → HTTP 500; the round service now
-    # converts that into its own retryable conflict at the commit choke point.
-    # See docs/incidents/0003-round-stale-data-500.md.
     __mapper_args__ = {"version_id_col": version, "version_id_generator": False}
 
     config_json: Mapped[str] = mapped_column(Text, nullable=False, default="{}")
@@ -125,9 +114,7 @@ class FreestyleRemediationSession(Base):
     """Persisted AI remediation rounds, answers, and attack-batch state per round."""
 
     __tablename__ = "freestyle_remediation_sessions"
-    __table_args__ = (
-        Index("ix_freestyle_remediation_sessions_updated", "updated_at"),
-    )
+    __table_args__ = (Index("ix_freestyle_remediation_sessions_updated", "updated_at"),)
 
     round_id: Mapped[str] = mapped_column(String(256), primary_key=True)
     version: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
@@ -141,17 +128,8 @@ class FreestyleRemediationSession(Base):
 
 
 class FreestyleRoundOperationReceipt(Base):
-    """Durable operation identity for a round write.
-
-    ``last_operation_id`` only remembers the latest write, so a retried rating
-    or learning batch could apply again after another operation landed. The
-    receipt keeps every accepted operation id.
-    """
-
     __tablename__ = "freestyle_round_operation_receipts"
-    __table_args__ = (
-        Index("ix_freestyle_round_operation_receipts_round", "round_id"),
-    )
+    __table_args__ = (Index("ix_freestyle_round_operation_receipts_round", "round_id"),)
 
     operation_id: Mapped[str] = mapped_column(String(128), primary_key=True)
     round_id: Mapped[str] = mapped_column(String(128), nullable=False)
@@ -220,18 +198,8 @@ class Config(Base):
 
 
 class FreestyleRatingIntent(Base):
-    """A rating the learner chose that the server has not acknowledged (未保存).
-
-    Written when a save fails and cleared when the same operation finally lands.
-    It lives on the server, not in one browser, so every device that opens the
-    round sees the same 未保存 grade and can retry it. Keyed by round + card: a
-    newer tap replaces the older intent.
-    """
-
     __tablename__ = "freestyle_rating_intents"
-    __table_args__ = (
-        Index("ix_freestyle_rating_intents_round", "round_id"),
-    )
+    __table_args__ = (Index("ix_freestyle_rating_intents_round", "round_id"),)
 
     round_id: Mapped[str] = mapped_column(String(128), primary_key=True)
     card_id: Mapped[str] = mapped_column(String(256), primary_key=True)

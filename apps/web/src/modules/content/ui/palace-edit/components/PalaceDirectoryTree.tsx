@@ -31,7 +31,6 @@ import {
   writeDirectoryScrollTop,
 } from '../model/palaceDirectoryViewState'
 
-
 /** `sidebar`: compact panel beside a canvas. `page`: a full-page catalog list. */
 export type PalaceDirectoryTreeSize = 'sidebar' | 'page'
 
@@ -81,10 +80,6 @@ export interface PalaceDirectoryTreeViewProps {
   searchPlaceholder?: string
   emptyState?: ReactNode
   className?: string
-  /**
-   * Keeps folds and scroll position across remounts that share this key (the
-   * editor remounts per palace). Omit to start folded every mount.
-   */
   viewStateKey?: string
   size?: PalaceDirectoryTreeSize
   /** Drive the filter from outside (the page owns its search box). */
@@ -105,28 +100,10 @@ export interface PalaceDirectoryTreeViewProps {
   renderBucketMeta?: (bucketKey: string) => ReactNode
   /** Mark this text inside chapter and palace names (the host's search term). */
   highlight?: string
-  /**
-   * Palaces that still have cards in the host's round (随心), each with how far
-   * it has got: 还没评分 / 有待重练 / 已评分完. They get a small dot in that colour,
-   * and their ancestors a fainter one carrying the least-advanced status below
-   * them, so a folded chapter still shows what is left. The palace on screen
-   * keeps the filled row.
-   */
   queuedPalaces?: ReadonlyMap<number, RoundPalaceStatus>
-  /**
-   * Expand and scroll to the current palace whenever it changes. True for
-   * editors and catalogs; the freestyle feed turns it off so paging cards does
-   * not keep yanking the directory, and only reveals its first palace.
-   */
   revealCurrent?: boolean
 }
 
-
-/**
- * Pure tree rendering for 「学科 → 章节 → 宫殿」. Data loading and the host's
- * selection semantics stay outside so the editor panel and the lookup dialog
- * can share exactly one visual language.
- */
 export function PalaceDirectoryTreeView({
   tree,
   currentPalaceId,
@@ -175,11 +152,6 @@ export function PalaceDirectoryTreeView({
   const activeRowRef = useRef<HTMLButtonElement | null>(null)
   const scrollContainerRef = useRef<HTMLDivElement | null>(null)
 
-  /**
-   * Inline rename: the row itself becomes an input. The menu entry that starts
-   * it is owned by the host, which hands back this `beginRename` through the
-   * row-menu builder — so 「重命名」 keeps one implementation for every list.
-   */
   const beginRename = useCallback((key: string) => setRenamingKey(key), [])
   const commitRename = useCallback((
     handler: ((id: number, next: string) => void | Promise<void>) | undefined,
@@ -195,9 +167,6 @@ export function PalaceDirectoryTreeView({
     writeDirectoryExpandedKeys(viewStateKey, expanded)
   }, [expanded, viewStateKey])
 
-  // Restore before paint so the remounted panel never shows a top-of-list frame
-  // first; the reveal effect below then only scrolls when the active row is
-  // actually outside the restored viewport.
   useLayoutEffect(() => {
     if (!viewStateKey) return
     const savedTop = readDirectoryScrollTop(viewStateKey)
@@ -214,9 +183,6 @@ export function PalaceDirectoryTreeView({
     lastCollapseSignal.current = collapseSignal
     setExpanded(new Set())
   }, [collapseSignal])
-  // A search must reveal what it found: rows are folded by default, so keeping
-  // the manual fold state here would hide every match behind a collapsed
-  // subject/chapter and look like an empty result.
   const searching = expandAll || keyword.trim().length > 0
 
   const toggle = useCallback((key: string) => {
@@ -232,9 +198,6 @@ export function PalaceDirectoryTreeView({
   // marks do not blink while a search narrows what is rendered.
   const queueMarks = useMemo(() => collectQueueMarks(tree, queuedPalaces), [tree, queuedPalaces])
 
-  // Opening a palace from anywhere (including the tree itself) reveals its path.
-  // A feed host that turns `revealCurrent` off reveals only its first palace:
-  // after that the dots keep the round legible without the list moving.
   const revealedPalaceRef = useRef<number | null>(null)
   const pendingScrollRef = useRef(false)
   useEffect(() => {
@@ -288,11 +251,6 @@ export function PalaceDirectoryTreeView({
     onDrop: (event: DragEvent) => bindFromEvent(event, chapterId, subjectId),
   })
 
-  /**
-   * A row's question share: a hairline along the bottom edge with the number at
-   * its right end, aligned under the row's label. Rows without totals draw
-   * nothing, so the editor's directory stays plain.
-   */
   const questionShareLine = (share: number | undefined, depth: number) => {
     if (share == null) return null
     const percent = Math.round(Math.min(1, Math.max(0, share)) * 100)
@@ -569,11 +527,7 @@ export function PalaceDirectoryTreeView({
           'data-[state=open]:text-foreground',
         )}
       >
-        <span
-          className="size-2 shrink-0 rounded-[2px]"
-          style={{ backgroundColor: subject.color }}
-          aria-hidden
-        />
+        <span className="size-2 shrink-0 rounded-[2px]" style={{ backgroundColor: subject.color }} aria-hidden />
         <span className="truncate"><Highlighted text={subject.name} query={highlight} /></span>
       </button>
     )
@@ -660,9 +614,7 @@ export function PalaceDirectoryTreeView({
             正在加载目录…
           </div>
         ) : null}
-        {error ? (
-          <p className="px-1 py-2 text-[13px] text-destructive">{error}</p>
-        ) : null}
+        {error ? (<p className="px-1 py-2 text-[13px] text-destructive">{error}</p>) : null}
         {!loading && !error && !hasAnySubject && !hasRootUngrouped ? (
           <p className="px-1 py-3 text-[13px] text-muted-foreground">
             {searching
@@ -671,9 +623,7 @@ export function PalaceDirectoryTreeView({
           </p>
         ) : null}
         {filtered.subjects.map((subject) => renderSubject(subject, 0))}
-        {hasRootUngrouped
-          ? renderUngroupedBucket('root:ungrouped', '未分类', filtered.ungrouped, 0)
-          : null}
+        {hasRootUngrouped ? renderUngroupedBucket('root:ungrouped', '未分类', filtered.ungrouped, 0) : null}
       </div>
     </div>
   )

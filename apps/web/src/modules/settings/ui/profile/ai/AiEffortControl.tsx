@@ -13,15 +13,7 @@ export function effortLabel(effort: AiEffort) {
 }
 
 /** 思考程度四档分段按钮。 */
-export function AiEffortControl({
-  value,
-  onChange,
-  size = 'md',
-}: {
-  value: AiEffort
-  onChange: (next: AiEffort) => void
-  size?: 'sm' | 'md'
-}) {
+export function AiEffortControl({ value, onChange, size = 'md' }: { value: AiEffort; onChange: (next: AiEffort) => void; size?: 'sm' | 'md' }) {
   return (
     <div role="radiogroup" aria-label="思考程度" className="inline-flex rounded-lg bg-muted p-0.5 shadow-[inset_0_0_0_1px_var(--color-border)]">
       {AI_EFFORT_OPTIONS.map((option) => (

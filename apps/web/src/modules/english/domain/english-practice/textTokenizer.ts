@@ -1,23 +1,7 @@
 export type PracticeParagraphToken =
-  | {
-      kind: 'word'
-      text: string
-      cleanKey: string
-      tokenIndex: number
-      sentenceIndex: number
-    }
-  | {
-      kind: 'blank'
-      blankNumber: number
-      raw: string
-      tokenIndex: number
-      sentenceIndex: number
-    }
-  | {
-      kind: 'gap'
-      text: string
-      sentenceIndex: number
-    }
+  | { kind: 'word'; text: string; cleanKey: string; tokenIndex: number; sentenceIndex: number }
+  | { kind: 'blank'; blankNumber: number; raw: string; tokenIndex: number; sentenceIndex: number }
+  | { kind: 'gap'; text: string; sentenceIndex: number }
 
 export interface ParsedSentence {
   sentenceIndex: number
@@ -34,9 +18,7 @@ const SENTENCE_SPLIT_RE = /[^.!?。！？]+(?:[.!?。！？]+["'”’)\]]*|$)/g
 
 /** Split a paragraph into sentences with deterministic word/blank token indices for zero-drag touch selection. */
 export function parseParagraphSentences(paragraph: string): ParsedSentence[] {
-  const rawSentences = (paragraph.match(SENTENCE_SPLIT_RE) || [paragraph])
-    .map((s) => s)
-    .filter((s) => s.length > 0)
+  const rawSentences = (paragraph.match(SENTENCE_SPLIT_RE) || [paragraph]).map((s) => s).filter((s) => s.length > 0)
 
   let nextTokenIndex = 0
   const sentences: ParsedSentence[] = []
@@ -50,11 +32,7 @@ export function parseParagraphSentences(paragraph: string): ParsedSentence[] {
     let match = BLANK_OR_WORD_RE.exec(rawSentence)
     while (match) {
       if (match.index > cursor) {
-        tokens.push({
-          kind: 'gap',
-          text: rawSentence.slice(cursor, match.index),
-          sentenceIndex,
-        })
+        tokens.push({ kind: 'gap', text: rawSentence.slice(cursor, match.index), sentenceIndex })
       }
 
       const blankNumStr = match[2] || match[3] || match[4] || match[5] || match[6]
@@ -84,21 +62,11 @@ export function parseParagraphSentences(paragraph: string): ParsedSentence[] {
     }
 
     if (cursor < rawSentence.length) {
-      tokens.push({
-        kind: 'gap',
-        text: rawSentence.slice(cursor),
-        sentenceIndex,
-      })
+      tokens.push({ kind: 'gap', text: rawSentence.slice(cursor), sentenceIndex })
     }
 
     const endTokenIndex = Math.max(startTokenIndex, nextTokenIndex - 1)
-    sentences.push({
-      sentenceIndex,
-      text: rawSentence.trim(),
-      startTokenIndex,
-      endTokenIndex,
-      tokens,
-    })
+    sentences.push({ sentenceIndex, text: rawSentence.trim(), startTokenIndex, endTokenIndex, tokens })
   })
 
   return sentences
@@ -134,11 +102,7 @@ export function extractSpanText(
 }
 
 /** Tokenize a single sentence for `span_select` drills (0-indexed word tokens). */
-export function tokenizeSpanDrillText(text: string): Array<{
-  kind: 'word' | 'gap'
-  text: string
-  wordIndex?: number
-}> {
+export function tokenizeSpanDrillText(text: string): Array<{ kind: 'word' | 'gap'; text: string; wordIndex?: number }> {
   const result: Array<{ kind: 'word' | 'gap'; text: string; wordIndex?: number }> = []
   const wordRe = /[A-Za-z]+(?:['’-][A-Za-z]+)*/g
   let cursor = 0

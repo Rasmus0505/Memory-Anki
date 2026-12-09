@@ -30,11 +30,6 @@ def _is_direct_loopback(request: Request) -> bool:
 
 
 class ApiTokenAuthMiddleware:
-    """Validate remote API token; allow when token is unset or request is local.
-
-    Pure ASGI so GET /session/live/stream is not buffered by BaseHTTPMiddleware.
-    """
-
     def __init__(self, app: ASGIApp, token: str | None):
         self.app = app
         self.token = (token or "").strip()

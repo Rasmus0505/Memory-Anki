@@ -4,15 +4,7 @@ import { cn } from '@/shared/lib/utils'
 import type { QuizAiQuickPrompt } from './quizAiAskContext'
 import type { ExtraPalaceRef, ExtraQuestionRef } from './quizAiAskTypes'
 
-function ContextToggle({
-  on,
-  disabled,
-  onClick,
-  icon,
-  children,
-  title,
-  ariaLabel,
-}: {
+function ContextToggle({ on, disabled, onClick, icon, children, title, ariaLabel }: {
   on: boolean
   disabled?: boolean
   onClick: () => void

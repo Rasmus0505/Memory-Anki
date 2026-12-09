@@ -2,9 +2,6 @@ import { Suspense } from 'react'
 import { AppProviders } from '@/app/providers/AppProviders'
 import { lazyWithRetry } from '@/shared/lib/lazyWithRetry'
 
-// These are the first dynamic imports after the entry bundle. They need the
-// same bounded recovery as route chunks so a stalled PWA asset request cannot
-// leave the application-level Suspense fallback on screen indefinitely.
 const DesktopApp = lazyWithRetry(() => import('@/app/DesktopApp'))
 
 function AppFallback() {
@@ -16,11 +13,5 @@ function AppFallback() {
 }
 
 export default function App() {
-  return (
-    <AppProviders>
-      <Suspense fallback={<AppFallback />}>
-        <DesktopApp />
-      </Suspense>
-    </AppProviders>
-  )
+  return (<AppProviders> <Suspense fallback={<AppFallback />}> <DesktopApp /> </Suspense> </AppProviders>)
 }

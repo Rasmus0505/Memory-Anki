@@ -54,11 +54,6 @@ class UnitDefinition:
 
 
 def _active_unit_key(anchor_uid: str, unit_kind: str) -> tuple[str, str]:
-    """Active units are unique per palace on this pair, not on the anchor alone.
-
-    The palace root anchors both its residual unit and a root-mark unit when the
-    root itself is marked, so the anchor alone cannot identify a unit.
-    """
     return (str(anchor_uid), str(unit_kind))
 
 
@@ -66,10 +61,7 @@ def _states_in_topology_order(
     states: list[ReviewUnitState],
     definitions: list[UnitDefinition],
 ) -> list[ReviewUnitState]:
-    order = {
-        _active_unit_key(item.anchor_uid, item.unit_kind): index
-        for index, item in enumerate(definitions)
-    }
+    order = {_active_unit_key(item.anchor_uid, item.unit_kind): index for index, item in enumerate(definitions)}
     return sorted(
         states,
         key=lambda row: (
@@ -107,9 +99,7 @@ def resolve_unit_definitions(
     removed = _permanently_removed_keys(session, palace_id)
     if removed:
         definitions = [
-            item
-            for item in definitions
-            if _active_unit_key(item.anchor_uid, item.unit_kind) not in removed
+            item for item in definitions if _active_unit_key(item.anchor_uid, item.unit_kind) not in removed
         ]
     return tree, definitions
 
@@ -131,11 +121,7 @@ _DocumentProjection = tuple[str | None, dict[str, dict[str, Any]], tuple[UnitDef
 
 def warm_unit_projection_cache(session: Session) -> int:
     """Read-only: project every live palace once so the first shelf/queue request is warm."""
-    palaces = (
-        session.query(Palace)
-        .filter(Palace.deleted_at.is_(None), Palace.archived.is_(False))
-        .all()
-    )
+    palaces = session.query(Palace).filter(Palace.deleted_at.is_(None), Palace.archived.is_(False)).all()
     for palace in palaces:
         _definitions_for_palace(palace)
     return len(palaces)
@@ -168,12 +154,7 @@ def _project_document(editor_doc: Any) -> _DocumentProjection:
     for split in splits:
         node_uids = tuple(str(uid) for uid in split.node_uids)
         membership_hash = _digest([split.unit_root_uid, split.kind, *node_uids])
-        content_hash = _digest(
-            [
-                f"{uid}:{nodes.get(uid, {}).get('content_fingerprint') or ''}"
-                for uid in node_uids
-            ]
-        )
+        content_hash = _digest([f"{uid}:{nodes.get(uid, {}).get('content_fingerprint') or ''}" for uid in node_uids])
         definitions.append(
             UnitDefinition(
                 anchor_uid=str(split.unit_root_uid),
@@ -210,9 +191,6 @@ def _invalidate_active_sessions(session: Session, palace_id: int) -> int:
         row.status = "invalidated"
         row.ended_at = now
         row.completion_method = "unit_topology_changed"
-        # An invalidated session is never resumable. Leaving an encounter open
-        # made reloads look like a live card even though its frozen unit topology
-        # had already changed. Close it without assigning a rating or duration.
         (
             session.query(ReviewUnitEncounter)
             .filter(
@@ -231,19 +209,9 @@ def _invalidate_active_sessions(session: Session, palace_id: int) -> int:
 
 
 def repair_absurd_due_dates(session: Session, *, today: date | None = None) -> int:
-    """Pull due dates past the ladder cap back to today.
-
-    A date beyond the longest interval plus fuzz is not a schedule. Inactive
-    rows are included so the next mark cannot inherit the parked date.
-    Revision stays put: the queue card id is the unit id plus revision.
-    """
     current = today or local_day()
     limit = latest_schedulable_due(current)
-    rows = (
-        session.query(ReviewUnitState)
-        .filter(ReviewUnitState.due_date > limit)
-        .all()
-    )
+    rows = session.query(ReviewUnitState).filter(ReviewUnitState.due_date > limit).all()
     # Startup tests pass a MagicMock session. A real query returns a list.
     if not isinstance(rows, list):
         return 0
@@ -264,15 +232,6 @@ def adjust_unit_schedule(
     has_passed: bool | None = None,
     reason: str = "manual_adjust",
 ) -> dict[str, Any]:
-    """Manually set stage / due / has_passed on one active review unit.
-
-    Does not change content_hash or membership. Bumps revision and invalidates
-    active formal/freestyle review sessions for the palace.
-
-    ``operation_id`` is the durable replay key. Reusing it for the same unit
-    returns the original result without applying the patch again; reusing it
-    for another unit is rejected.
-    """
     op_id = str(operation_id or "").strip()
     if not op_id:
         raise ValueError("operation_id is required")
@@ -287,14 +246,9 @@ def adjust_unit_schedule(
     today = local_day()
     if due_date is not None:
         row.due_date = assert_schedulable_due(_parse_due_date(due_date), today=today)
-        row.stage_index = stage_from_legacy_interval_days(
-            max(0, (row.due_date - today).days)
-        )
+        row.stage_index = stage_from_legacy_interval_days(max(0, (row.due_date - today).days))
         row.fsrs_due_at = datetime.combine(row.due_date, time(4))
     elif stage_index is not None:
-        # ``stage_index`` is now only a display bucket. If a caller still sends
-        # it, book the matching nominal interval so the queue and the label do
-        # not disagree; a due date is the authoritative field.
         row.stage_index = clamp_stage(int(stage_index))
         row.due_date = today + timedelta(days=INTERVAL_DAYS[row.stage_index])
         row.fsrs_due_at = datetime.combine(row.due_date, time(4))
@@ -344,8 +298,6 @@ def adjust_unit_schedule(
     return result
 
 
-
-
 def undo_content_schedule_batch(
     session: Session,
     batch_id: str,
@@ -353,11 +305,6 @@ def undo_content_schedule_batch(
     palace_id: int | None = None,
     operation_id: str | None = None,
 ) -> dict[str, Any]:
-    """Restore stage/due/has_passed from a content-reconcile demotion batch.
-
-    Does not roll back content_hash or membership. Bumps unit revision and
-    invalidates active review sessions for the palace.
-    """
     batch = session.get(ReviewUnitScheduleBatch, str(batch_id or "").strip())
     if batch is None:
         raise ValueError(f"schedule batch not found: {batch_id}")
@@ -423,11 +370,7 @@ def unit_payload(
         "anchor_uid": row.anchor_uid,
         "unit_kind": row.unit_kind,
         "title": definition.title if definition is not None else "",
-        "node_uids": (
-            list(definition.node_uids)
-            if definition is not None
-            else json_load_list(row.node_uids_json)
-        ),
+        "node_uids": (list(definition.node_uids) if definition is not None else json_load_list(row.node_uids_json)),
         "revision": row.revision,
         "stage_index": row.stage_index,
         "interval_days": unit_interval_days(row),
@@ -443,24 +386,14 @@ def _unit_hashes_lag(
     states: list[ReviewUnitState],
     definitions: list[UnitDefinition],
 ) -> bool:
-    """True when stored unit hashes disagree with live editor_doc definitions.
-
-    Covers mid-edit process kill: editor_doc advanced without leave reconcile, so
-    ReviewUnitState membership/content hashes (and schedule) lag the live tree.
-    """
-    by_key = {
-        _active_unit_key(item.anchor_uid, item.unit_kind): item for item in definitions
-    }
+    by_key = {_active_unit_key(item.anchor_uid, item.unit_kind): item for item in definitions}
     if {_active_unit_key(row.anchor_uid, row.unit_kind) for row in states} != set(by_key):
         return True
     for row in states:
         definition = by_key.get(_active_unit_key(row.anchor_uid, row.unit_kind))
         if definition is None:
             return True
-        if (
-            row.membership_hash != definition.membership_hash
-            or row.content_hash != definition.content_hash
-        ):
+        if row.membership_hash != definition.membership_hash or row.content_hash != definition.content_hash:
             return True
     return False
 
@@ -498,12 +431,8 @@ def get_palace_unit_projection(
             reconcile_palace_units(session, palace_id)
             tree, definitions = resolve_unit_definitions(session, palace_id)
             states = _active_states(session, palace_id)
-    _, marked_definitions = resolve_unit_definitions(
-        session, palace_id, include_permanently_removed=True
-    )
-    definition_by_key = {
-        _active_unit_key(item.anchor_uid, item.unit_kind): item for item in definitions
-    }
+    _, marked_definitions = resolve_unit_definitions(session, palace_id, include_permanently_removed=True)
+    definition_by_key = {_active_unit_key(item.anchor_uid, item.unit_kind): item for item in definitions}
     states = _states_in_topology_order(states, definitions)
     favorite_states = [row for row in states if not row.permanently_removed]
     due = [row for row in states if row.due_date <= local_day()]
@@ -513,18 +442,12 @@ def get_palace_unit_projection(
         "title": tree.get("title") or "",
         "mark_required": not marked_definitions,
         "permanent_mark_count": sum(
-            1
-            for node in (tree.get("nodes") or {}).values()
-            if node.get("permanent_split_mark")
+            1 for node in (tree.get("nodes") or {}).values() if node.get("permanent_split_mark")
         ),
         "unit_count": len(states),
         "due_unit_count": len(due),
         "next_review_date": next_due.isoformat() if next_due else None,
-        "review_status": (
-            "marking_required"
-            if not marked_definitions
-            else ("due" if due else "scheduled")
-        ),
+        "review_status": ("marking_required" if not marked_definitions else ("due" if due else "scheduled")),
         "units": [
             unit_payload(
                 row,
@@ -536,14 +459,6 @@ def get_palace_unit_projection(
         "favorite_unit_count": sum(1 for row in favorite_states if row.is_favorite),
         "all_active_units_favorite": bool(favorite_states) and all(row.is_favorite for row in favorite_states),
     }
-
-
-
-
-
-
-
-
 
 
 __all__ = [

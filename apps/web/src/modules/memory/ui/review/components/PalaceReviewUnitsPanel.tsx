@@ -235,12 +235,7 @@ export function PalaceReviewUnitsPanel({
     if (!palaceId || !effectiveUndoToken || undoing) return
     const confirmed = await appConfirm(
       '将撤销最近一次内容变更对复习进度的影响（间隔/到期等会回滚）。确定继续？',
-      {
-        title: '撤销内容对进度的影响',
-        confirmText: '撤销',
-        cancelText: '取消',
-        tone: 'danger',
-      },
+      { title: '撤销内容对进度的影响', confirmText: '撤销', cancelText: '取消', tone: 'danger' },
     )
     if (!confirmed) return
     setUndoing(true)
@@ -334,11 +329,7 @@ export function PalaceReviewUnitsPanel({
             onClick={() => void handleReconcile()}
             className="gap-1.5"
           >
-            {reconciling ? (
-              <LoaderCircle className="size-3.5 animate-spin" />
-            ) : (
-              <RefreshCw className="size-3.5" />
-            )}
+            {reconciling ? (<LoaderCircle className="size-3.5 animate-spin" />) : (<RefreshCw className="size-3.5" />)}
             立即调和进度
           </Button>
           {effectiveUndoToken ? (
@@ -350,11 +341,7 @@ export function PalaceReviewUnitsPanel({
               onClick={() => void handleUndoBatch()}
               className="gap-1.5 border-amber-500/40 text-amber-700 dark:text-amber-300"
             >
-              {undoing ? (
-                <LoaderCircle className="size-3.5 animate-spin" />
-              ) : (
-                <Undo2 className="size-3.5" />
-              )}
+              {undoing ? (<LoaderCircle className="size-3.5 animate-spin" />) : (<Undo2 className="size-3.5" />)}
               撤销这次内容对进度的影响
             </Button>
           ) : null}
@@ -386,15 +373,11 @@ export function PalaceReviewUnitsPanel({
           {error ? (
             <div className="space-y-3 py-6 text-center">
               <p className="text-sm text-destructive">{error}</p>
-              <Button type="button" size="sm" variant="outline" onClick={() => void loadUnits()}>
-                重试
-              </Button>
+              <Button type="button" size="sm" variant="outline" onClick={() => void loadUnits()}>重试</Button>
             </div>
           ) : null}
           {!loading && !error && units.length === 0 ? (
-            <p className="py-8 text-center text-sm text-muted-foreground">
-              当前宫殿没有永久标记复习单元。
-            </p>
+            <p className="py-8 text-center text-sm text-muted-foreground">当前宫殿没有永久标记复习单元。</p>
           ) : null}
           <ul className="space-y-2">
             {units.map((unit) => {
@@ -468,9 +451,7 @@ export function PalaceReviewUnitsPanel({
                           <div className="mt-1 rounded-lg border border-border bg-muted/40 px-2.5 py-2 text-sm text-foreground">
                             {unit.interval_days > 0
                               ? `${intervalDaysLabel(unit.interval_days)}（FSRS 按记忆状态自动排期）`
-                              : unit.has_passed
-                                ? '今天重练（FSRS 会在下次评分时重排）'
-                                : '待首学'}
+                              : unit.has_passed ? '今天重练（FSRS 会在下次评分时重排）' : '待首学'}
                           </div>
                         </label>
                         <label className="block text-xs text-muted-foreground">

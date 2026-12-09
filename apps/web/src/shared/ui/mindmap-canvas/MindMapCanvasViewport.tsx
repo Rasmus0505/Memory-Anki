@@ -15,10 +15,7 @@ import { useRef } from 'react'
 import { nodeTypes } from './nodeTypes'
 import { useMindMapEnterMotion } from './useMindMapEnterMotion'
 import { useMindMapRevealMotion } from './useMindMapRevealMotion'
-import {
-  MINDMAP_MANUAL_MAX_ZOOM,
-  MINDMAP_MANUAL_MIN_ZOOM,
-} from './mindMapViewportConfig'
+import { MINDMAP_MANUAL_MAX_ZOOM, MINDMAP_MANUAL_MIN_ZOOM } from './mindMapViewportConfig'
 import { usePaneModeGestures } from './usePaneModeGestures'
 import { useAxisLockedPan } from './useAxisLockedPan'
 import './mindMapAxisLock.css'
@@ -102,10 +99,7 @@ export function MindMapCanvasViewport({
   mobileGuided = false,
   yieldOneFingerPan = false,
 }: MindMapCanvasViewportProps) {
-  const paneGestures = usePaneModeGestures({
-    onDoubleClick: onPaneDoubleClick,
-    onLongPress: onPaneLongPress,
-  })
+  const paneGestures = usePaneModeGestures({ onDoubleClick: onPaneDoubleClick, onLongPress: onPaneLongPress })
   const frameRef = useRef<HTMLDivElement>(null)
   const motionSettled = useMindMapEnterMotion(frameRef, nodes, edges)
   useMindMapRevealMotion(frameRef, nodes, edges)
@@ -173,9 +167,6 @@ export function MindMapCanvasViewport({
         onlyRenderVisibleElements={onlyRenderVisible}
         proOptions={{ hideAttribution: true }}
         panOnScroll={!yieldOneFingerPan}
-        // Only explicit `guided` yields one-finger drag to a parent scroller.
-        // `auto` still uses the phone camera, but standalone maps stay pannable.
-        // Two-finger pinch still pans/zooms via zoomOnPinch.
         panOnDrag={!yieldOneFingerPan}
         preventScrolling={!yieldOneFingerPan}
         autoPanOnNodeDrag={false}
@@ -193,12 +184,7 @@ export function MindMapCanvasViewport({
           className="!left-4 !top-4 !bottom-auto !rounded-lg !border !border-paper-line !bg-paper-card/92 !shadow-lift max-sm:!hidden"
         />
         {!simplifiedDecorations ? (
-          <Background
-            variant={BackgroundVariant.Dots}
-            gap={32}
-            size={1}
-            color="var(--memory-anki-mindmap-dot)"
-          />
+          <Background variant={BackgroundVariant.Dots} gap={32} size={1} color="var(--memory-anki-mindmap-dot)" />
         ) : null}
       </ReactFlow>
     </div>

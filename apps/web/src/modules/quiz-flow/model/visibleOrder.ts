@@ -69,14 +69,7 @@ export function studyScope(session: QuizFlowSession, keys: readonly BatchKey[]):
   const label = all ? '全部题目'
     : titles.length <= 2 ? titles.join('、')
       : `${titles.slice(0, 2).join('、')} 等 ${palaceIds.size} 座宫殿`
-  return {
-    all,
-    questionIds: all ? null : batchQuestionIds(session, keys),
-    unitIds,
-    palaceIds,
-    wholePalaceIds,
-    label,
-  }
+  return { all, questionIds: all ? null : batchQuestionIds(session, keys), unitIds, palaceIds, wholePalaceIds, label }
 }
 
 /** 一道题（或一条补漏链的根）在不在范围里：按题号、单元、整宫三种归属判断。 */

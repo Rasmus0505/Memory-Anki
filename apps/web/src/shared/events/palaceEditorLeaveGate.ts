@@ -1,8 +1,3 @@
-/**
- * Freestyle stays mounted while a palace editor is open. Its queue update must
- * wait until that editor's leave reconcile has started and finished, otherwise
- * a same-commit rebuild reads the old units.
- */
 
 let pending = 0
 const waiters: Array<() => void> = []

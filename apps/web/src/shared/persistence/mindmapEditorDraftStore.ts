@@ -24,12 +24,6 @@ function nowIso() {
   return new Date().toISOString()
 }
 
-/**
- * Draft writes are strict (they settle on transaction commit and reject on
- * abort) so an offline editor save is never acknowledged before it is durable.
- * Reads degrade to `null` instead of throwing: a draft that cannot be read is
- * simply absent, and the editor falls back to server state.
- */
 const idb = createIdbHandle({
   db: DB_NAME,
   version: DB_VERSION,
@@ -81,8 +75,7 @@ export async function writeMindMapEditorDraft(input: {
     snapshot: input.snapshot,
     baseEditorFingerprint: input.baseEditorFingerprint ?? '',
     baseSnapshot: input.baseSnapshot,
-    contentFingerprint:
-      input.contentFingerprint ?? stableMindMapEditorContentFingerprint(input.snapshot),
+    contentFingerprint: input.contentFingerprint ?? stableMindMapEditorContentFingerprint(input.snapshot),
     changeVersion: input.changeVersion,
     updatedAt: nowIso(),
   }
@@ -105,9 +98,7 @@ function warnMemoryOnlyDraftsOnce() {
 export async function readMindMapEditorDraft(
   resourceKey: string,
 ): Promise<MindMapEditorDraftRecord | null> {
-  const result = await readStore<MindMapEditorDraftRecord | undefined>((store) =>
-    store.get(resourceKey),
-  )
+  const result = await readStore<MindMapEditorDraftRecord | undefined>((store) => store.get(resourceKey))
   if (result === null) {
     return memoryStore.get(resourceKey) ?? null
   }

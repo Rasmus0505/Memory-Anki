@@ -4,10 +4,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { useRouteResidency } from '@/shared/routing/RouteResidency'
 import { PalaceCatalogTree } from '@/modules/content/ui/palace-catalog/components/PalaceCatalogTree'
-import {
-  getPalacesGroupedApi,
-  PALACE_CATALOG_INVALIDATED_EVENT,
-} from '@/modules/content/domain/palace-entity/api'
+import { getPalacesGroupedApi, PALACE_CATALOG_INVALIDATED_EVENT } from '@/modules/content/domain/palace-entity/api'
 import { Button } from '@/shared/components/ui/button'
 import { Card } from '@/shared/components/ui/card'
 import { EmptyState } from '@/shared/components/state-placeholders'
@@ -86,18 +83,13 @@ export default function PalaceList() {
 
   const groupedData = palaceCatalogQuery.data ?? createEmptyPalaceGroupedListResponse()
   const loadError = palaceCatalogQuery.error
-    ? palaceCatalogQuery.error instanceof Error
-      ? palaceCatalogQuery.error.message
-      : '加载记忆宫殿失败。'
+    ? palaceCatalogQuery.error instanceof Error ? palaceCatalogQuery.error.message : '加载记忆宫殿失败。'
     : null
   const hasLoaded = palaceCatalogQuery.data !== undefined
   const isInitialLoading = palaceCatalogQuery.isPending && !hasLoaded
 
   const fetchData = useCallback(async () => {
-    await queryClient.invalidateQueries({
-      queryKey: PALACE_CATALOG_GROUPED_QUERY_KEY,
-      refetchType: 'none',
-    })
+    await queryClient.invalidateQueries({ queryKey: PALACE_CATALOG_GROUPED_QUERY_KEY, refetchType: 'none' })
     const result = await palaceCatalogQuery.refetch()
     if (result.error) throw result.error
     return result.data ?? createEmptyPalaceGroupedListResponse()
@@ -107,16 +99,10 @@ export default function PalaceList() {
     () => (stagePalaceIds ? filterGroupedPalacesByPalaceIds(groupedData, stagePalaceIds) : groupedData),
     [groupedData, stagePalaceIds],
   )
-  const hasVisiblePalaces = useMemo(
-    () => flattenGroupedPalaces(visibleGroupedData).length > 0,
-    [visibleGroupedData],
-  )
+  const hasVisiblePalaces = useMemo(() => flattenGroupedPalaces(visibleGroupedData).length > 0, [visibleGroupedData])
 
   const currentSubjectTitle = useMemo(() => {
-    return getPalaceCatalogScopeTitle(groupedData, {
-      selectedSubjectId,
-      showUncategorizedOnly,
-    })
+    return getPalaceCatalogScopeTitle(groupedData, { selectedSubjectId, showUncategorizedOnly })
   }, [groupedData, selectedSubjectId, showUncategorizedOnly])
 
   useEffect(() => {
@@ -134,11 +120,7 @@ export default function PalaceList() {
     void queryClient.invalidateQueries({ queryKey: PALACE_CATALOG_GROUPED_QUERY_KEY })
   }, [becameActiveAt, isActive, queryClient])
 
-  const cardActions = usePalaceListCardActions({
-    fetchData,
-    navigate,
-    subjectId: selectedSubjectId,
-  })
+  const cardActions = usePalaceListCardActions({ fetchData, navigate, subjectId: selectedSubjectId })
 
   if (isInitialLoading) {
     return <PalaceListSkeleton />
@@ -166,18 +148,10 @@ export default function PalaceList() {
           <div className="flex flex-wrap items-center gap-2">
             {selectedSubjectId || showUncategorizedOnly ? (
               <Link to="/palaces">
-                <Button size="sm" variant="outline">
-                  <ChevronLeft className="size-4" />
-                  返回书架
-                </Button>
+                <Button size="sm" variant="outline"><ChevronLeft className="size-4" />返回书架</Button>
               </Link>
             ) : null}
-            <Link to="/palaces/new">
-              <Button size="sm">
-                <Plus className="size-4" />
-                新建宫殿
-              </Button>
-            </Link>
+            <Link to="/palaces/new"><Button size="sm"><Plus className="size-4" />新建宫殿</Button></Link>
           </div>
         }
       />
@@ -295,18 +269,12 @@ export default function PalaceList() {
                 title={
                   activeStage
                     ? (search ? '这一段间隔里没有匹配的宫殿' : `「${stageLabel(activeStage.interval_days)}」间隔段没有宫殿`)
-                    : search
-                      ? '没有匹配的记忆宫殿'
-                      : '这个书架还没有宫殿'
+                    : search ? '没有匹配的记忆宫殿' : '这个书架还没有宫殿'
                 }
                 description={
                   activeStage
-                    ? (search
-                        ? '换一个关键词，或查看全部宫殿。'
-                        : '这一段间隔暂时没有宫殿；换一段，或查看全部宫殿。')
-                    : search
-                      ? '换一个关键词，或清除搜索后查看全部宫殿。'
-                      : '新建一个宫殿，或回到学科书架选择其他分类。'
+                    ? (search ? '换一个关键词，或查看全部宫殿。' : '这一段间隔暂时没有宫殿；换一段，或查看全部宫殿。')
+                    : search ? '换一个关键词，或清除搜索后查看全部宫殿。' : '新建一个宫殿，或回到学科书架选择其他分类。'
                 }
                 action={
                   activeStage ? (
@@ -314,12 +282,7 @@ export default function PalaceList() {
                       查看全部宫殿
                     </Button>
                   ) : (
-                    <Button asChild variant="outline" size="sm">
-                      <Link to="/palaces/new">
-                        <Plus />
-                        新建宫殿
-                      </Link>
-                    </Button>
+                    <Button asChild variant="outline" size="sm"><Link to="/palaces/new"><Plus />新建宫殿</Link></Button>
                   )
                 }
               />

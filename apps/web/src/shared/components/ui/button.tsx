@@ -49,13 +49,9 @@ const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
 
     if (asChild) {
       const child = React.Children.only(children)
-      type ButtonChildProps = React.HTMLAttributes<HTMLElement> & {
-        'data-feedback'?: string
-      }
+      type ButtonChildProps = React.HTMLAttributes<HTMLElement> & { 'data-feedback'?: string }
       if (!React.isValidElement<ButtonChildProps>(child)) return null
-      const childElement = child as React.ReactElement<ButtonChildProps> & {
-        ref?: React.Ref<HTMLButtonElement>
-      }
+      const childElement = child as React.ReactElement<ButtonChildProps> & { ref?: React.Ref<HTMLButtonElement> }
 
       return React.cloneElement(childElement, {
         ...props,

@@ -1,10 +1,6 @@
 import type { PalaceQuizQuestion } from '@/shared/api/contracts'
 
-const TIER_LABEL: Record<string, string> = {
-  L1_anchor: '锚定',
-  L2_discriminate: '辨析',
-  L3_transfer: '迁移',
-}
+const TIER_LABEL: Record<string, string> = { L1_anchor: '锚定', L2_discriminate: '辨析', L3_transfer: '迁移' }
 
 export function formatAiBadgeLabel(question: PalaceQuizQuestion): string {
   const round = question.source_meta?.remediation_round
@@ -16,13 +12,7 @@ export function formatAiBadgeLabel(question: PalaceQuizQuestion): string {
   return parts.join(' · ')
 }
 
-export function QuizAiTrapNote({
-  question,
-  answered,
-}: {
-  question: PalaceQuizQuestion
-  answered: boolean
-}) {
+export function QuizAiTrapNote({ question, answered }: { question: PalaceQuizQuestion; answered: boolean }) {
   const trapNote = question.source_meta?.trap_note
   if (!answered || !trapNote) return null
   return (

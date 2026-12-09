@@ -2,19 +2,7 @@ const RELEASE_CHECK_MS = 60_000
 
 function requestSkipWaiting(worker: ServiceWorker | null) { worker?.postMessage({ type: 'SKIP_WAITING' }) }
 
-/**
- * A ready update activates silently in the background and never reloads or prompts.
- *
- * Reloading in place throws away everything the learner is holding: the open
- * quiz, the half-rated card, the palace map they are reading. The new worker
- * takes control quietly in the background while retaining the previous cache
- * generation for the active page, and the new release is picked up automatically
- * on the next launch or navigation.
- */
-export function shouldAutoReloadForControllerChange(_input: {
-  pathname?: string
-  userInteracted: boolean
-}): boolean {
+export function shouldAutoReloadForControllerChange(_input: { pathname?: string; userInteracted: boolean }): boolean {
   return false
 }
 

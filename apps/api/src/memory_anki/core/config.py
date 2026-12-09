@@ -19,10 +19,6 @@ from memory_anki.core.storage_layout import get_managed_storage_items
 load_dotenv()
 
 
-# ---------------------------------------------------------------------------
-# Environment-based settings
-# ---------------------------------------------------------------------------
-
 class EnvSettings(BaseSettings):
     """All settings that come from environment variables or .env files."""
 
@@ -42,15 +38,7 @@ def get_env_settings() -> EnvSettings:
     return _env
 
 
-# Re-export each setting as a module-level constant so existing imports work
-# unchanged (e.g. `from memory_anki.core.config import MEMORY_ANKI_API_TOKEN`).
-# 【冻结】以下 re-export 仅为兼容存量 import，禁止新增条目；新字段经 get_env_settings() 访问。
 MEMORY_ANKI_API_TOKEN = _env.MEMORY_ANKI_API_TOKEN
-
-
-# ---------------------------------------------------------------------------
-# Path / directory constants (computed from APP_HOME, not from env vars)
-# ---------------------------------------------------------------------------
 
 
 def _resolve_app_home() -> tuple[Path, str]:
@@ -88,10 +76,6 @@ DATABASE_URL = f"sqlite:///{DB_PATH}"
 WEB_DIST_DIR = Path(os.environ["MEMORY_ANKI_WEB_DIST"]) if os.environ.get("MEMORY_ANKI_WEB_DIST") else None
 
 
-# ---------------------------------------------------------------------------
-# Application defaults (string dict used as runtime settings seed)
-# ---------------------------------------------------------------------------
-
 DEFAULTS = {
     "default_review_mode": "flashcard",
     "desired_retention": "0.90",
@@ -101,11 +85,6 @@ DEFAULTS = {
     "enable_fuzzing": "false",
     "daily_new_limit": "20",
 }
-
-
-# ---------------------------------------------------------------------------
-# Runtime directory bootstrap
-# ---------------------------------------------------------------------------
 
 
 def ensure_runtime_dirs() -> None:

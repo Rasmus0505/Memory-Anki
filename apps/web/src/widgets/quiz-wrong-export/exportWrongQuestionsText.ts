@@ -41,10 +41,6 @@ function extractCjkBigrams(text: string): Set<string> {
   return set
 }
 
-/**
- * 从这些宫殿里挑几道真题当范本：优先挑与本次错题知识点相近、有逐项排错解析、
- * 带真题/权威题库标记的标准 4 选项真题，排除当前错题本身与 AI 生成题。
- */
 export function pickExamExemplars(
   palaces: readonly AttackPalaceSection[],
   limit = 4,
@@ -85,10 +81,7 @@ export function pickExamExemplars(
       })
     }
   }
-  return scored
-    .sort((a, b) => b.score - a.score)
-    .slice(0, limit)
-    .map((item) => item.exemplar)
+  return scored.sort((a, b) => b.score - a.score).slice(0, limit).map((item) => item.exemplar)
 }
 
 /**
@@ -240,11 +233,7 @@ export function buildTieredRemediationPackText({
           node_name: '导图节点',
         }))
       } else {
-        boundNodes = [{
-          palace_id: question.palace_id ?? fallbackPalaceId ?? 0,
-          node_id: 'root',
-          node_name: '导图节点',
-        }]
+        boundNodes = [{ palace_id: question.palace_id ?? fallbackPalaceId ?? 0, node_id: 'root', node_name: '导图节点' }]
       }
     }
     return [
@@ -256,12 +245,9 @@ export function buildTieredRemediationPackText({
   })
 
   const fullBankSections = materialScope === 'wrong_with_full_palace'
-    ? palaces
-        .filter((palace) => (palace.questions?.length ?? 0) > 0)
+    ? palaces.filter((palace) => (palace.questions?.length ?? 0) > 0)
         .map((palace) => {
-          const bank = (palace.questions ?? [])
-            .map((q, idx) => buildQuizQuestionCopyBlock(q, idx))
-            .join('\n\n')
+          const bank = (palace.questions ?? []).map((q, idx) => buildQuizQuestionCopyBlock(q, idx)).join('\n\n')
           return `宫殿：${palace.title || palace.palaceId}（共 ${palace.questions?.length ?? 0} 题）\n\n${bank}`
         })
     : []
@@ -314,11 +300,7 @@ export function buildWrongQuestionsText(wrongQuestions: readonly PalaceQuizQuest
   ].join('\n\n')
 }
 
-export function buildWrongQuestionsWithPalacesText({
-  wrongQuestions,
-  palaces,
-  questionStates,
-}: {
+export function buildWrongQuestionsWithPalacesText({ wrongQuestions, palaces, questionStates }: {
   wrongQuestions: readonly PalaceQuizQuestion[]
   palaces: readonly PalaceExportSection[]
   questionStates?: Readonly<Record<number, QuizRuntimeState>>

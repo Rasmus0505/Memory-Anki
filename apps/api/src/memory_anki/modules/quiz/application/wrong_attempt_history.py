@@ -1,9 +1,3 @@
-"""错题历史：出题时告诉 AI「这个知识点上你以前还错在哪」。
-
-一道题反复错和第一次错，需要的补救深度完全不同。只带当前这一题的误选，AI 不知道学生是不是
-在同一组概念上反复摔跤；把近几次做错的记录一起给它，它才能往真正的顽固盲区上挖。
-"""
-
 from __future__ import annotations
 
 import json
@@ -46,10 +40,7 @@ def recent_wrong_attempts(
     if not question_ids:
         return {}
     ids = [int(q) for q in question_ids][:200]
-    questions = {
-        int(q.id): q
-        for q in session.query(PalaceQuizQuestion).filter(PalaceQuizQuestion.id.in_(ids)).all()
-    }
+    questions = {int(q.id): q for q in session.query(PalaceQuizQuestion).filter(PalaceQuizQuestion.id.in_(ids)).all()}
     rows = (
         session.query(QuestionAttempt)
         .filter(

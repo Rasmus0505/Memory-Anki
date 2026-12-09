@@ -23,8 +23,7 @@ def _attachments_dir() -> Path:
 
 
 @router.post("/palaces/{palace_id}/upload")
-async def api_upload(palace_id: int, file: UploadFile = File(...),
-                     s: Session = Depends(session_dep)):
+async def api_upload(palace_id: int, file: UploadFile = File(...), s: Session = Depends(session_dep)):
     original_name = file.filename or "file"
     attachment = create_attachment(
         s,

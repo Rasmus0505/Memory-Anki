@@ -133,9 +133,7 @@ def global_search(session: Session, query: str, limit: int = PER_GROUP_LIMIT) ->
             {
                 "id": question.id,
                 "palace_id": question.palace_id,
-                "palace_title": resolve_palace_title(question.palace)
-                if question.palace
-                else "",
+                "palace_title": resolve_palace_title(question.palace) if question.palace else "",
                 "snippet": _snippet(question.stem, query),
             }
             for question in questions

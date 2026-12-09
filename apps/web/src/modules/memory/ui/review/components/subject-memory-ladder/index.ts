@@ -1,7 +1,4 @@
-export {
-  SubjectMemoryLadder,
-  type SubjectMemoryLadderProps,
-} from './SubjectMemoryLadder'
+export { SubjectMemoryLadder, type SubjectMemoryLadderProps } from './SubjectMemoryLadder'
 export { useSubjectMemoryLadder } from './useSubjectMemoryLadder'
 export {
   MEMORY_LADDER_STAGE_COUNT,

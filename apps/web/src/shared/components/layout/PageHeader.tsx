@@ -12,10 +12,6 @@ interface PageHeaderProps {
   compact?: boolean
   /** Collapse the title bar to a thin rail so a mind map can fill the page. */
   collapsible?: boolean
-  /**
-   * Long instructional copy is a desktop luxury: on a phone it can eat the
-   * whole first screen before any content. Keep it from sm up only.
-   */
   hideDescriptionOnMobile?: boolean
 }
 
@@ -63,9 +59,7 @@ export function PageHeader({
       <div className="flex min-w-0 items-center gap-2">
         {leading}
         <div className="min-w-0 space-y-1">
-          {eyebrow ? (
-            <div className="text-xs font-medium text-muted-foreground">{eyebrow}</div>
-          ) : null}
+          {eyebrow ? (<div className="text-xs font-medium text-muted-foreground">{eyebrow}</div>) : null}
           <h1
             className={cn(
               'break-words font-semibold',

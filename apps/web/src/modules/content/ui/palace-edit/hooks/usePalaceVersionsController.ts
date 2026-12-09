@@ -78,10 +78,7 @@ export function usePalaceVersionsController({
 
   const handleRestoreVersion = async (versionId: number) => {
     if (!palace) return
-    const confirmed = await appConfirm(
-      '恢复历史版本只会回滚当前宫殿内容，不会影响其他宫殿和复习记录。确定继续吗？',
-      { title: '恢复历史版本', tone: 'danger' },
-    )
+    const confirmed = await appConfirm('恢复历史版本只会回滚当前宫殿内容，不会影响其他宫殿和复习记录。确定继续吗？', { title: '恢复历史版本', tone: 'danger' })
     if (!confirmed) return
     await restorePalaceVersionApi(palace.id, versionId)
     await reload()

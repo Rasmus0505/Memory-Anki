@@ -1,9 +1,3 @@
-"""补漏航线的状态文档（AI 补漏题、作答、每条错题链的处置、插入位置）。
-
-存在本轮 ``study_round.remediation_json`` 的 ``v2`` 键下，带版本号：两台设备同时改时，
-后到的一方拿到 409 和最新文档，重新应用自己的那一步改动即可，不会互相覆盖。
-"""
-
 from __future__ import annotations
 
 import json
@@ -44,9 +38,7 @@ def read_doc(session: Session, round_id: str) -> dict[str, Any]:
     }
 
 
-def write_doc(
-    session: Session, round_id: str, *, base_version: int, doc: dict[str, Any]
-) -> dict[str, Any]:
+def write_doc(session: Session, round_id: str, *, base_version: int, doc: dict[str, Any]) -> dict[str, Any]:
     row = session.get(StudyRound, round_id)
     if row is None:
         raise ValueError("round not found")

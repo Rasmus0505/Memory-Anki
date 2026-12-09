@@ -1,18 +1,3 @@
-/**
- * Split-mark helpers for freestyle / palace editor.
- *
- * Mark points are freestyle split anchors: nodes the user designates so a palace
- * can be practiced in smaller branches. Temporary and permanent marks share the
- * same topology (same parent/child structure, same auto level derivation from
- * marked ancestors). Only lifecycle differs:
- * - temporary: freestyle session marks stored via temporary-marks API; cleared
- *   after the marked branch is rated successfully (记得/轻松 settlement).
- * - permanent: `permanentSplitMark` flags on editor_doc nodes; persist with the
- *   palace editor and remain until the user removes them.
- *
- * Levels (L1/L2/…) are derived automatically: a marked node's level = 1 + count
- * of marked ancestors. Colors come from PERMANENT_MARK_COLORS by level.
- */
 
 export const PERMANENT_MARK_COLORS = [
   { level: 1, border: '#f59e0b', fill: 'rgba(245, 158, 11, 0.18)', label: 'L1' },
@@ -22,11 +7,7 @@ export const PERMANENT_MARK_COLORS = [
   { level: 5, border: '#22c55e', fill: 'rgba(34, 197, 94, 0.16)', label: 'L5' },
 ] as const
 
-export const TEMPORARY_MARK_COLOR = {
-  border: '#eab308',
-  fill: 'rgba(234, 179, 8, 0.2)',
-  label: '临时',
-} as const
+export const TEMPORARY_MARK_COLOR = { border: '#eab308', fill: 'rgba(234, 179, 8, 0.2)', label: '临时' } as const
 
 export type EditorDocNode = {
   data?: Record<string, unknown> | null
@@ -34,18 +15,10 @@ export type EditorDocNode = {
   [key: string]: unknown
 }
 
-export type EditorDoc = {
-  root?: EditorDocNode | null
-  [key: string]: unknown
-}
+export type EditorDoc = { root?: EditorDocNode | null; [key: string]: unknown }
 
 export type SplitMarkChipTone = 'warning' | 'info' | 'success' | 'danger' | 'neutral'
 
-/**
- * Toolbar label for the permanent-mark toggle. Freestyle edit mode and the
- * palace editor both expose this as a dedicated toolbar button, so the copy
- * lives here instead of drifting between the two hosts.
- */
 export function permanentMarkToggleLabel(active: boolean, markedCount: number): string {
   const countSuffix = markedCount > 0 ? `（已标 ${markedCount}）` : ''
   return active ? `退出永久标记${countSuffix}` : `永久标记${countSuffix}`
@@ -125,9 +98,7 @@ export function derivePermanentMarkLevels(
   parentByUid: Map<string, string | null>,
   rootUid?: string | null,
 ): Map<string, number> {
-  const marked = new Set(
-    [...markedUids].filter((uid) => uid && uid !== rootUid && parentByUid.has(uid)),
-  )
+  const marked = new Set([...markedUids].filter((uid) => uid && uid !== rootUid && parentByUid.has(uid)))
   const levels = new Map<string, number>()
   for (const uid of marked) {
     let count = 0

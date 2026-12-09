@@ -1,11 +1,7 @@
 import type { MouseEvent, PointerEvent } from 'react'
 import type { MindMapCountBadge } from './adapter'
 
-export function NodeCountBadge({
-  countBadge,
-  onClick,
-  embedded = false,
-}: {
+export function NodeCountBadge({ countBadge, onClick, embedded = false }: {
   countBadge: MindMapCountBadge
   onClick?: () => void
   /** Inside a corner cluster the badge is in normal flow, not absolutely placed. */
@@ -18,11 +14,7 @@ export function NodeCountBadge({
         ? 'bg-warning'
         : countBadge.tone === 'neutral'
           ? 'bg-muted-foreground'
-          : countBadge.tone === 'rose'
-            ? 'bg-rose-600'
-            : countBadge.tone === 'info'
-              ? 'bg-info'
-              : 'bg-success'
+          : countBadge.tone === 'rose' ? 'bg-rose-600' : countBadge.tone === 'info' ? 'bg-info' : 'bg-success'
   const label = countBadge.title || countBadge.text
 
   return (
@@ -49,10 +41,6 @@ export function NodeCountBadge({
   )
 }
 
-/**
- * The bottom-right badge (last in the cluster) shows "本体/整体" instead of its bare count. A card with
- * no badges has no questions, so nothing is added.
- */
 export function withRatioBadge(
   countBadges: MindMapCountBadge[],
   part: number,
@@ -64,23 +52,11 @@ export function withRatioBadge(
 }
 
 /** Bottom-right cluster shared by mind-map nodes and bookshelf palace cards. */
-export function NodeCountBadgeCluster({
-  countBadges,
-  onBadgeClick,
-  className,
-}: {
-  countBadges: MindMapCountBadge[]
-  onBadgeClick?: (kind?: MindMapCountBadge['kind']) => void
-  className?: string
-}) {
+export function NodeCountBadgeCluster({ countBadges, onBadgeClick, className }: { countBadges: MindMapCountBadge[]; onBadgeClick?: (kind?: MindMapCountBadge['kind']) => void; className?: string }) {
   if (countBadges.length === 0) return null
   return (
     <div
-      className={[
-        'nodrag nopan absolute -bottom-2 -right-2 z-30 flex items-center gap-1',
-        className,
-      ]
-        .filter(Boolean)
+      className={['nodrag nopan absolute -bottom-2 -right-2 z-30 flex items-center gap-1', className].filter(Boolean)
         .join(' ')}
     >
       {countBadges.map((countBadge, index) => (

@@ -55,11 +55,7 @@ def _states_by_id(session: Session, unit_ids: set[str]) -> dict[str, ReviewUnitS
 def _palace_titles(session: Session, palace_ids: set[int]) -> dict[int, str]:
     if not palace_ids:
         return {}
-    rows = (
-        session.query(Palace.id, Palace.title)
-        .filter(Palace.id.in_(sorted(palace_ids)))
-        .all()
-    )
+    rows = session.query(Palace.id, Palace.title).filter(Palace.id.in_(sorted(palace_ids))).all()
     return {int(pid): title or "" for pid, title in rows}
 
 
@@ -93,9 +89,7 @@ def _active_schedule_rows(session: Session) -> list[tuple[ReviewUnitState, date,
     ]
 
 
-def _today_block(
-    rows: list[tuple[ReviewUnitState, date, bool, int]], day: date
-) -> dict[str, Any]:
+def _today_block(rows: list[tuple[ReviewUnitState, date, bool, int]], day: date) -> dict[str, Any]:
     due = [(s.id, s.palace_id) for s, d, _, _ in rows if d <= day]
     overdue = [(s.id, s.palace_id) for s, d, _, _ in rows if d < day]
     new_u = [(s.id, s.palace_id) for s, _, passed, _ in rows if not passed]
@@ -216,9 +210,7 @@ def round_summary(card_session: dict[str, Any]) -> dict[str, Any]:
     by_unit: dict[str, list[dict[str, Any]]] = {}
     for item in queue:
         by_unit.setdefault(item["unit_id"], []).append(item)
-    done_units = {
-        uid for uid, items in by_unit.items() if all(i["status"] == "rated" for i in items)
-    }
+    done_units = {uid for uid, items in by_unit.items() if all(i["status"] == "rated" for i in items)}
     waiting = [i for i in queue if i["status"] == "waiting"]
     open_items = [i for i in queue if i["status"] in ("unrated", "due")]
     remaining_units = {i["unit_id"] for i in queue if i["status"] != "rated"}
@@ -232,14 +224,10 @@ def round_summary(card_session: dict[str, Any]) -> dict[str, Any]:
         bucket["done"] += int(uid in done_units)
     palaces = {u["palace_id"] for u in units.values()}
     cleared_palaces = {
-        pid
-        for pid in palaces
-        if all(uid in done_units for uid, u in units.items() if u["palace_id"] == pid)
+        pid for pid in palaces if all(uid in done_units for uid, u in units.items() if u["palace_id"] == pid)
     }
     new_units = [uid for uid, u in units.items() if u.get("is_new")]
-    first_rated = [
-        i for i in queue if i["occurrence"] == 0 and i["status"] == "rated" and i["rating"]
-    ]
+    first_rated = [i for i in queue if i["occurrence"] == 0 and i["status"] == "rated" and i["rating"]]
     return {
         "round_id": card_session["round"]["round_id"],
         "counts": {
@@ -249,9 +237,7 @@ def round_summary(card_session: dict[str, Any]) -> dict[str, Any]:
             "review": len(units) - len(new_units),
             "done": len(done_units),
             "remaining": len(open_items),
-            "remaining_palaces": len(
-                {units[uid]["palace_id"] for uid in remaining_units if uid in units}
-            ),
+            "remaining_palaces": len({units[uid]["palace_id"] for uid in remaining_units if uid in units}),
             "remaining_units": len(remaining_units),
             "waiting": len(waiting),
             "passed": sum(1 for i in first_rated if i["rating"] >= 3),
@@ -259,16 +245,12 @@ def round_summary(card_session: dict[str, Any]) -> dict[str, Any]:
             "cleared_palaces": len(cleared_palaces),
             "sprint": int(card_session.get("sprint_unit_count") or 0),
         },
-        "next_waiting_at": min(
-            (i["available_at"] for i in waiting if i["available_at"]), default=None
-        ),
+        "next_waiting_at": min((i["available_at"] for i in waiting if i["available_at"]), default=None),
         "by_subject": sorted(subjects.values(), key=lambda b: b["name"]),
     }
 
 
-def read_card_overview(
-    session: Session, *, workspace: str, now: datetime, tz_name: str | None
-) -> dict[str, Any]:
+def read_card_overview(session: Session, *, workspace: str, now: datetime, tz_name: str | None) -> dict[str, Any]:
     card_session = read_card_session(session, workspace=workspace, now=now)
     zone = _zone(tz_name)
     day = local_day(tz_name)

@@ -23,12 +23,7 @@ const FILTERS: ReadonlyArray<{ id: string; label: string }> = [
   { id: 'failed', label: '只看失败' },
 ]
 
-const EFFORT_TEXT: Record<string, string> = {
-  off: '思考关',
-  low: '思考低',
-  medium: '思考中',
-  high: '思考高',
-}
+const EFFORT_TEXT: Record<string, string> = { off: '思考关', low: '思考低', medium: '思考中', high: '思考高' }
 
 function timeText(ts: number) {
   const date = new Date(ts * 1000)

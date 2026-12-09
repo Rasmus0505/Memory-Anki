@@ -21,16 +21,7 @@ export interface QuizChargeSeedList {
 const TREMOR_MS = 130
 const BURST_MS = 1520
 
-/**
- * 4–6 题一段的进度条：每道题第一次作答充一格（答错也充，但记成红格），
- * 满格时先抖 130ms 再爆开。电脑端与手机端共用，保证同一节奏。
- */
-export function useQuizFlowCharge({
-  enabled = true,
-  activeId,
-  activeState,
-  seedLists,
-}: {
+export function useQuizFlowCharge({ enabled = true, activeId, activeState, seedLists }: {
   /** 同一窗口只允许一处充能（手机牌堆与电脑布局二选一），否则会双响。 */
   enabled?: boolean
   activeId: number | null

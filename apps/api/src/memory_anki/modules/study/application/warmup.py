@@ -1,8 +1,3 @@
-"""启动预热：把刷题流 / 刷卡第一次打开要付的冷启动成本挪到启动时。
-
-只读：有进行中的轮次才算一遍，最后回滚，不写任何东西。
-"""
-
 from __future__ import annotations
 
 import logging

@@ -138,11 +138,6 @@ export function syncIosHapticsEnabled(enabled: boolean) {
   }
 }
 
-/**
- * Attaches trusted-tap iOS Safari/PWA switch overlays to leaf interactive
- * controls so iOS 18+ and iOS 26+ fire native Taptic Engine feedback on tap.
- * No-op on desktop and Android.
- */
 export function installIosTapHaptics(): () => void {
   if (typeof window === 'undefined' || typeof document === 'undefined' || !isIosTouchDevice()) {
     return () => undefined

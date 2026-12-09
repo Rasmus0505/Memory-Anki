@@ -30,12 +30,6 @@ interface AxisLockedPanOptions {
   onPanEnd: () => void
 }
 
-/**
- * One-finger axis lock for a map embedded in a vertical scroller. Vertical swipes
- * stay native (the parent pages); horizontal or diagonal swipes pan the map.
- * Touch events (not pointer events) so the first map-locked touchmove can
- * preventDefault before the browser commits to scrolling.
- */
 export function useAxisLockedPan(target: RefObject<HTMLElement | null>, options: AxisLockedPanOptions) {
   const optionsRef = useRef(options)
   optionsRef.current = options

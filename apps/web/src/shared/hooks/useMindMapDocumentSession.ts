@@ -50,11 +50,7 @@ export function useMindMapDocumentSession<TResponse, TMeta>({
     throw new Error('Mind-map persistence adapter is incomplete.')
   }
   const { load: fetcher, save: saver, selectMeta, selectEditorState } = resolvedAdapter
-  const [session, dispatch] = useReducer(
-    mindMapSessionReducer<TMeta>,
-    entityId,
-    createMindMapSessionState<TMeta>,
-  )
+  const [session, dispatch] = useReducer(mindMapSessionReducer<TMeta>, entityId, createMindMapSessionState<TMeta>)
   const { meta, editorState, error } = session
   const isLoading = session.status === 'loading'
   const isSaving = session.status === 'saving'
@@ -70,11 +66,7 @@ export function useMindMapDocumentSession<TResponse, TMeta>({
   const baselineSnapshotRef = useRef<MindMapEditorState | undefined>(undefined)
   const dirtyRef = useRef(false)
   const dirtyOwnerIdRef = useRef<number | null>(null)
-  const pendingSnapshotRef = useRef<{
-    ownerId: number
-    snapshot: MindMapEditorState
-    saveVersion: number
-  } | null>(null)
+  const pendingSnapshotRef = useRef<{ ownerId: number; snapshot: MindMapEditorState; saveVersion: number } | null>(null)
   const timerRef = useRef<number | null>(null)
   const changeVersionRef = useRef(0)
   const entityIdRef = useRef<number | null>(entityId)
@@ -154,11 +146,6 @@ export function useMindMapDocumentSession<TResponse, TMeta>({
   const applyConflictResolution = useCallback((snapshot: MindMapEditorState, remote: MindMapEditorState, dirty: boolean) => {
     const ownerId = entityIdRef.current
     if (ownerId == null) return
-    // The 409 also parked a duplicate of this save in the mutation queue. That
-    // entry holds the fingerprint the server already rejected, and ordinary
-    // replay scans deliberately skip parked conflicts, so nothing would ever
-    // release it. The user's choice here supersedes it: whatever gets sent next
-    // comes from the session, signed with the remote fingerprint below.
     onConflictResolvedRef.current?.(ownerId)
     const next = { ...snapshot, editor_fingerprint: getEditorFingerprint(remote) }
     baselineSnapshotRef.current = remote
@@ -178,26 +165,15 @@ export function useMindMapDocumentSession<TResponse, TMeta>({
   }, [clearLocalDraft, persistLocalDraft])
   const { pendingConflict, conflictRef, publishConflict, resolveConflict } = useMindMapDocumentConflict(entityId, draftKeyFor, applyConflictResolution)
   const isCurrentLoadRequest = useCallback((requestId: number, requestEntityId: number) => {
-    return (
-      isMountedRef.current &&
-      loadRequestIdRef.current === requestId &&
-      entityIdRef.current === requestEntityId
-    )
+    return (isMountedRef.current && loadRequestIdRef.current === requestId && entityIdRef.current === requestEntityId)
   }, [])
   const isActiveSaveOperation = useCallback((operation: SaveOperation) => {
     const activeOperation = activeSaveOperationRef.current
-    return (
-      activeOperation?.ownerId === operation.ownerId
-      && activeOperation.operationId === operation.operationId
-    )
+    return (activeOperation?.ownerId === operation.ownerId && activeOperation.operationId === operation.operationId)
   }, [])
   /** UI-facing: only apply reducer updates while mounted on the same owner. */
   const canPublishSaveToSession = useCallback((operation: SaveOperation) => {
-    return (
-      isMountedRef.current
-      && entityIdRef.current === operation.ownerId
-      && isActiveSaveOperation(operation)
-    )
+    return (isMountedRef.current && entityIdRef.current === operation.ownerId && isActiveSaveOperation(operation))
   }, [isActiveSaveOperation])
   const clearTimer = () => {
     if (timerRef.current != null) {
@@ -280,11 +256,7 @@ export function useMindMapDocumentSession<TResponse, TMeta>({
           dirtyRef.current = false
           dirtyOwnerIdRef.current = null
         }
-        dispatch({
-          type: 'save-started',
-          ownerId: operation.ownerId,
-          operationId: operation.operationId,
-        })
+        dispatch({ type: 'save-started', ownerId: operation.ownerId, operationId: operation.operationId })
         if (hasNewerBeforeStart) {
           // save-started clears dirty in the reducer; re-assert dirty for UI.
           dirtyRef.current = true
@@ -370,14 +342,9 @@ export function useMindMapDocumentSession<TResponse, TMeta>({
             } else {
               // Ensure the failed payload (or newer pending) stays recoverable locally.
               const pending = pendingSnapshotRef.current
-              const snapshotForDraft =
-                pending?.ownerId === operation.ownerId
-                  ? pending.snapshot
-                  : operation.snapshot
+              const snapshotForDraft = pending?.ownerId === operation.ownerId ? pending.snapshot : operation.snapshot
               const versionForDraft =
-                pending?.ownerId === operation.ownerId
-                  ? pending.saveVersion
-                  : operation.saveVersion
+                pending?.ownerId === operation.ownerId ? pending.saveVersion : operation.saveVersion
               persistLocalDraft(operation.ownerId, snapshotForDraft, versionForDraft)
             }
             const conflicted = isConflictError(nextError)
@@ -406,11 +373,7 @@ export function useMindMapDocumentSession<TResponse, TMeta>({
       } finally {
         if (isActiveSaveOperation(operation)) {
           if (canPublishSaveToSession(operation)) {
-            dispatch({
-              type: 'save-finished',
-              ownerId: operation.ownerId,
-              operationId: operation.operationId,
-            })
+            dispatch({ type: 'save-finished', ownerId: operation.ownerId, operationId: operation.operationId })
           }
           if (!retryScheduled) {
             activeSaveOperationRef.current = null
@@ -419,9 +382,7 @@ export function useMindMapDocumentSession<TResponse, TMeta>({
           // Hard tab kills rely on the draft store; this covers soft closes / slow responses.
           const pending = pendingSnapshotRef.current
           const needsFollowUp =
-            completedSuccessfully
-            && !retryScheduled
-            && pending?.ownerId === operation.ownerId
+            completedSuccessfully && !retryScheduled && pending?.ownerId === operation.ownerId
             && pending.saveVersion !== operation.saveVersion
           if (needsFollowUp && pending) {
             clearTimer()
@@ -436,9 +397,7 @@ export function useMindMapDocumentSession<TResponse, TMeta>({
               void enqueuePersistRef.current(followUp)
             }, 0)
           } else if (
-            completedSuccessfully
-            && !retryScheduled
-            && dirtyRef.current
+            completedSuccessfully && !retryScheduled && dirtyRef.current
             && dirtyOwnerIdRef.current === operation.ownerId
             && entityIdRef.current === operation.ownerId
           ) {
@@ -459,8 +418,7 @@ export function useMindMapDocumentSession<TResponse, TMeta>({
       shouldIgnoreIncomingState,
     ],
   )
-  enqueuePersistRef.current = (operation) =>
-    saveTrackerRef.current.track(() => persistOperation(operation))
+  enqueuePersistRef.current = (operation) => saveTrackerRef.current.track(() => persistOperation(operation))
   retryPersistRef.current = (operation) => {
     void enqueuePersistRef.current(operation)
   }
@@ -496,8 +454,7 @@ export function useMindMapDocumentSession<TResponse, TMeta>({
       }
       // Never let a reload replace a locally dirty or in-flight canvas with an older server snapshot.
       const hasLocalWorkForOwner =
-        (dirtyRef.current && dirtyOwnerIdRef.current === entityId)
-        || pendingSnapshotRef.current?.ownerId === entityId
+        (dirtyRef.current && dirtyOwnerIdRef.current === entityId) || pendingSnapshotRef.current?.ownerId === entityId
         || activeSaveOperationRef.current?.ownerId === entityId
       if (hasLocalWorkForOwner) {
         const conflict = conflictRef.current
@@ -522,18 +479,12 @@ export function useMindMapDocumentSession<TResponse, TMeta>({
         return
       }
       const shouldRecoverDraft =
-        draft != null
-        && draft.contentFingerprint !== ''
-        && draft.contentFingerprint !== serverContentFingerprint
+        draft != null && draft.contentFingerprint !== '' && draft.contentFingerprint !== serverContentFingerprint
       changeVersionRef.current = shouldRecoverDraft ? Math.max(1, draft.changeVersion || 1) : 0
       dirtyRef.current = shouldRecoverDraft
       dirtyOwnerIdRef.current = shouldRecoverDraft ? entityId : null
       pendingSnapshotRef.current = shouldRecoverDraft
-        ? {
-            ownerId: entityId,
-            snapshot: draft.snapshot,
-            saveVersion: changeVersionRef.current,
-          }
+        ? { ownerId: entityId, snapshot: draft.snapshot, saveVersion: changeVersionRef.current }
         : null
       const draftConflicted = shouldRecoverDraft && (!draft.baseEditorFingerprint
         || draft.baseEditorFingerprint !== getEditorFingerprint(nextEditorState))
@@ -593,9 +544,7 @@ export function useMindMapDocumentSession<TResponse, TMeta>({
     if (!options?.force && (!dirtyRef.current || dirtyOwnerIdRef.current !== saveEntityId)) return
     if (activeSaveOperationRef.current?.ownerId === saveEntityId) return
     const pendingSnapshot = pendingSnapshotRef.current
-    const snapshot = pendingSnapshot?.ownerId === saveEntityId
-      ? pendingSnapshot.snapshot
-      : editorStateRef.current
+    const snapshot = pendingSnapshot?.ownerId === saveEntityId ? pendingSnapshot.snapshot : editorStateRef.current
     if (!snapshot) return
     const saveVersion = pendingSnapshot?.ownerId === saveEntityId
       ? pendingSnapshot.saveVersion
@@ -614,9 +563,7 @@ export function useMindMapDocumentSession<TResponse, TMeta>({
     const pendingSnapshot = pendingSnapshotRef.current
     const snapshot = pendingSnapshot?.ownerId === targetEntityId
       ? pendingSnapshot.snapshot
-      : entityIdRef.current === targetEntityId
-        ? editorStateRef.current
-        : null
+      : entityIdRef.current === targetEntityId ? editorStateRef.current : null
     if (!snapshot) return
     const saveVersion = pendingSnapshot?.ownerId === targetEntityId
       ? pendingSnapshot.saveVersion
@@ -674,8 +621,7 @@ export function useMindMapDocumentSession<TResponse, TMeta>({
         dispatch({ type: 'owner-cleared', ownerId: entityId })
         const pending = pendingSnapshotRef.current
         const keepPendingForInFlight =
-          previousEntityId != null
-          && pending?.ownerId === previousEntityId
+          previousEntityId != null && pending?.ownerId === previousEntityId
           && activeSaveOperationRef.current?.ownerId === previousEntityId
         if (!keepPendingForInFlight && pending?.ownerId === previousEntityId) {
           pendingSnapshotRef.current = null

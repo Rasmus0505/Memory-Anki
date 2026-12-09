@@ -14,21 +14,11 @@ const FREESTYLE_MINDMAP_MAX_ZOOM = 1.4
 export interface FreestyleDisplaySettings {
   rating_mode: boolean
   flip_mode: FreestyleFlipMode
-  /**
-   * Opt-in: advance to the next card after a passing rate. Off by default so the
-   * learner keeps control of pace; a weak rate never auto-advances because the
-   * card is what they still need to look at.
-   */
   auto_advance: boolean
   /** Section vs whole-palace due rating. Defaults to the current unit only. */
   rating_scope: FreestyleRatingScope
   /** Shared manual mind-map zoom for desktop-width freestyle palaces. Exactly 1 stays crisp. */
   mindmap_zoom: number
-  /**
-   * Phone-width manual zoom, kept apart from {@link mindmap_zoom} so a desktop
-   * 1.4 never parks a phone map off-screen. `null` means the learner has not
-   * zoomed on a phone yet, so every card keeps the phone fit.
-   */
   mindmap_zoom_phone: number | null
 }
 
@@ -103,8 +93,5 @@ export function readFreestyleDisplaySettings() {
 export function saveFreestyleDisplaySettings(
   settings: Partial<FreestyleDisplaySettings>,
 ) {
-  return displaySettingsStore.write({
-    ...readFreestyleDisplaySettings(),
-    ...settings,
-  })
+  return displaySettingsStore.write({...readFreestyleDisplaySettings(),...settings })
 }

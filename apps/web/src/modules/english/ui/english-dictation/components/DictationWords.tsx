@@ -16,11 +16,7 @@ export function DictationWords({ session, active, compact = false }: DictationWo
     <div
       data-testid="english-dictation-sentence"
       data-complete={session.completed ? 'true' : 'false'}
-      className={cn(
-        'ed-sentence',
-        compact && 'ed-sentence--compact',
-        session.completed && 'ed-sentence--done',
-      )}
+      className={cn('ed-sentence', compact && 'ed-sentence--compact', session.completed && 'ed-sentence--done')}
     >
       {session.words.map((word, wordIndex) => {
         const status = getWordVisualStatus(word, wordIndex, session)
@@ -49,9 +45,7 @@ export function DictationWords({ session, active, compact = false }: DictationWo
                     ) : state === 'caret' ? (
                       <span className="ed-letter__caret" data-caret="true" />
                     ) : (
-                      <span className="ed-letter__ghost" aria-hidden>
-                        ·
-                      </span>
+                      <span className="ed-letter__ghost" aria-hidden>·</span>
                     )}
                   </span>
                 )

@@ -1,11 +1,6 @@
 import { CircleAlert } from 'lucide-react'
 import type { PalaceQuizQuestion, PalaceQuizQuestionDraft } from '@/shared/api/contracts'
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipProvider,
-  TooltipTrigger,
-} from '@/shared/components/ui/tooltip'
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/shared/components/ui/tooltip'
 import { cn } from '@/shared/lib/utils'
 import { quizDisplayStem } from '@/modules/quiz/domain/quiz-entity/model/quizAnswerMode'
 import { splitQuizStemMeta } from '@/modules/quiz/domain/quiz-entity/model/quizStemMeta'
@@ -30,11 +25,7 @@ function StemMetaIndicator({ metaTags }: { metaTags: string[] }) {
             <CircleAlert className="size-[1em]" aria-hidden="true" />
           </span>
         </TooltipTrigger>
-        <TooltipContent
-          side="top"
-          align="start"
-          className="max-w-xs whitespace-pre-line leading-relaxed"
-        >
+        <TooltipContent side="top" align="start" className="max-w-xs whitespace-pre-line leading-relaxed" >
           {metaTags.join('\n')}
         </TooltipContent>
       </Tooltip>
@@ -42,15 +33,7 @@ function StemMetaIndicator({ metaTags }: { metaTags: string[] }) {
   )
 }
 
-export function QuizStemText({
-  stem,
-  emptyText = '（题干为空）',
-  className,
-}: {
-  stem: string | null | undefined
-  emptyText?: string
-  className?: string
-}) {
+export function QuizStemText({ stem, emptyText = '（题干为空）', className }: { stem: string | null | undefined; emptyText?: string; className?: string }) {
   const { metaTags, body } = splitQuizStemMeta(stem)
   return (
     <span className={cn('whitespace-pre-wrap', className)}>
@@ -60,13 +43,7 @@ export function QuizStemText({
   )
 }
 
-export function QuizQuestionStem({
-  question,
-  className,
-}: {
-  question: PalaceQuizQuestion | PalaceQuizQuestionDraft
-  className?: string
-}) {
+export function QuizQuestionStem({ question, className }: { question: PalaceQuizQuestion | PalaceQuizQuestionDraft; className?: string }) {
   const { mode } = useQuizAnswerMode()
   const { metaTags, body } = splitQuizStemMeta(question.stem)
   const displayBody = quizDisplayStem({ ...question, stem: body }, mode)

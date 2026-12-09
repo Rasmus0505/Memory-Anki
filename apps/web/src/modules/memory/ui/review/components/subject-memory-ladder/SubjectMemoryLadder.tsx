@@ -18,13 +18,7 @@ function reviewStagePath(palaceIds: readonly number[]): string {
   return `/freestyle?palaceIds=${palaceIds.join(',')}`
 }
 
-function Thumb({
-  stages,
-  label,
-}: {
-  stages: SubjectMemoryLadderStage[]
-  label: string
-}) {
+function Thumb({ stages, label }: { stages: SubjectMemoryLadderStage[]; label: string }) {
   const max = Math.max(1, ...stages.map((stage) => stage.palace_count))
   return (
     <div className="sml sml-thumb" role="img" aria-label={label}>
@@ -57,12 +51,7 @@ export interface SubjectMemoryLadderProps {
   onStageSelect?: (stageIndex: number | null) => void
 }
 
-export function SubjectMemoryLadder({
-  subjectKey,
-  variant,
-  selectedStageIndex,
-  onStageSelect,
-}: SubjectMemoryLadderProps) {
+export function SubjectMemoryLadder({ subjectKey, variant, selectedStageIndex, onStageSelect }: SubjectMemoryLadderProps) {
   const navigate = useNavigate()
   const { subject, stages, data, isError, isPending, refetch } = useSubjectMemoryLadder(subjectKey)
   const [picked, setPicked] = useState<number | null>(null)
@@ -125,12 +114,7 @@ export function SubjectMemoryLadder({
             {stage ? stageLabel(stage.interval_days) : '全部宫殿'}
           </span>
           {stage ? (
-            <button
-              type="button"
-              className="sml-clear"
-              aria-label="取消间隔段选中，显示全部"
-              onClick={() => commit(null)}
-            >
+            <button type="button" className="sml-clear" aria-label="取消间隔段选中，显示全部" onClick={() => commit(null)} >
               全部
             </button>
           ) : null}
@@ -146,12 +130,7 @@ export function SubjectMemoryLadder({
         <p className="sml-status" role="status">正在读取记忆间隔…</p>
       ) : (
         <>
-          <div
-            className="sml-scale"
-            role="radiogroup"
-            aria-label="记忆间隔"
-            data-filtering={controlled}
-          >
+          <div className="sml-scale" role="radiogroup" aria-label="记忆间隔" data-filtering={controlled} >
             <span
               className="sml-glow"
               aria-hidden="true"
@@ -218,12 +197,8 @@ export function SubjectMemoryLadder({
           </div>
           <p className="sml-hint">
             {controlled
-              ? stage
-                ? '筛选只影响下方显示；章节题目占比仍按整本书计算。'
-                : '点任意间隔段，下方章节只保留这一段的宫殿。'
-              : stage
-                ? '再点一次同一个间隔段可以取消选中。'
-                : '点间隔段，查看这一段的宫殿数量和最近复习日期。'}
+              ? stage ? '筛选只影响下方显示；章节题目占比仍按整本书计算。' : '点任意间隔段，下方章节只保留这一段的宫殿。'
+              : stage ? '再点一次同一个间隔段可以取消选中。' : '点间隔段，查看这一段的宫殿数量和最近复习日期。'}
           </p>
         </>
       )}

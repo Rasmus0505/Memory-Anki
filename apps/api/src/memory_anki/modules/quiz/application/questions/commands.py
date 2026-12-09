@@ -50,11 +50,7 @@ def _assign_question_segments(
     normalized: dict[str, Any],
 ) -> PalaceQuizQuestion:
     segment_ids = [int(item) for item in normalized.get("segment_ids", [])]
-    row.segments = (
-        session.query(PalaceSegment).filter(PalaceSegment.id.in_(segment_ids)).all()
-        if segment_ids
-        else []
-    )
+    row.segments = session.query(PalaceSegment).filter(PalaceSegment.id.in_(segment_ids)).all() if segment_ids else []
     return row
 
 
@@ -243,16 +239,12 @@ def _build_update_payload(
     return {
         "segment_ids": payload.get("segment_ids", [segment.id for segment in question.segments]),
         "source_chapter_id": payload.get("source_chapter_id", question.source_chapter_id),
-        "classified_chapter_id": payload.get(
-            "classified_chapter_id", question.classified_chapter_id
-        ),
+        "classified_chapter_id": payload.get("classified_chapter_id", question.classified_chapter_id),
         "origin_question_id": payload.get("origin_question_id", question.origin_question_id),
         "question_type": payload.get("question_type", question.question_type),
         "stem": payload.get("stem", question.stem),
         "options": payload.get("options", json_load(question.options_json, [])),
-        "answer_payload": payload.get(
-            "answer_payload", json_load(question.answer_payload_json, {})
-        ),
+        "answer_payload": payload.get("answer_payload", json_load(question.answer_payload_json, {})),
         "analysis": payload.get("analysis", question.analysis),
         "source_meta": payload.get("source_meta", json_load(question.source_meta_json, {})),
     }
@@ -311,11 +303,7 @@ def _normalize_batch_delete_ids(question_ids: list[int]) -> list[int]:
 
 
 def delete_question(session: Session, question_id: int) -> None:
-    question = (
-        session.query(PalaceQuizQuestion)
-        .filter(PalaceQuizQuestion.id == question_id)
-        .first()
-    )
+    question = session.query(PalaceQuizQuestion).filter(PalaceQuizQuestion.id == question_id).first()
     if question is None:
         raise PalaceQuizNotFoundError("题目不存在。")
     if question.deleted_at is not None:
@@ -394,11 +382,7 @@ def permanent_delete_question(session: Session, question_id: int) -> None:
 
 
 def purge_trash_questions(session: Session) -> int:
-    rows = (
-        session.query(PalaceQuizQuestion)
-        .filter(PalaceQuizQuestion.deleted_at.isnot(None))
-        .all()
-    )
+    rows = session.query(PalaceQuizQuestion).filter(PalaceQuizQuestion.deleted_at.isnot(None)).all()
     for row in rows:
         session.delete(row)
     session.commit()

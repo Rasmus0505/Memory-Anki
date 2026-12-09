@@ -86,10 +86,6 @@ export function extractParsedJsonRoot(rawText: string): unknown | null {
   return null
 }
 
-/**
- * AI 常把选项字母也写进选项文字（「A 以评价差异…」「B. …」「(C)…」），界面再加一个字母就成了「A A …」。
- * 只去掉和这一项字母相同、后面跟着分隔符或空格的前缀，「A型血」这类正文不受影响。
- */
 export function stripOptionLetter(text: string, key: string): string {
   if (!/^[A-Z]$/.test(key)) return text.trim()
   const pattern = new RegExp(String.raw`^\s*(?:[(（]${key}[)）]\s*|${key}\s*(?:[.．、:：,，]\s*|\s+))`)
@@ -147,11 +143,7 @@ const QUESTION_TYPE_ALIAS: Record<string, string> = {
   cloze: 'cloze_choice',
 }
 
-const TIER_ALIAS: Record<string, string> = {
-  L1: 'L1_anchor',
-  L2: 'L2_discriminate',
-  L3: 'L3_transfer',
-}
+const TIER_ALIAS: Record<string, string> = { L1: 'L1_anchor', L2: 'L2_discriminate', L3: 'L3_transfer' }
 
 function parseBoolFlag(value: unknown): boolean | null {
   if (typeof value === 'boolean') return value
@@ -186,11 +178,7 @@ function normalizeInlineClozeTemplate(
         return { id: String(rec.id ?? `${bIdx + 1}`).trim(), answer }
       })
       .filter((b): b is NonNullable<typeof b> => Boolean(b))
-    return {
-      template: rawTemplate,
-      blanks,
-      wordBank: [...new Set([...blanks.map((b) => b.answer), ...extraBank])],
-    }
+    return { template: rawTemplate, blanks, wordBank: [...new Set([...blanks.map((b) => b.answer), ...extraBank])] }
   }
 
   const blanks: Array<{ id: string; answer: string }> = []
@@ -203,11 +191,7 @@ function normalizeInlineClozeTemplate(
     blanks.push({ id, answer })
     return `{{${id}}}`
   })
-  return {
-    template,
-    blanks,
-    wordBank: [...new Set([...blanks.map((b) => b.answer), ...extraBank])],
-  }
+  return { template, blanks, wordBank: [...new Set([...blanks.map((b) => b.answer), ...extraBank])] }
 }
 
 export function parseExternalAiRemediationJson(
@@ -490,10 +474,7 @@ export function parseExternalAiRemediationJson(
         }
         // 给了两个以上答案就是多选（AI 标成单选却给了多个答案时，原来会只留第一个，答案就错了）。
         if (normalizedKeys.length >= 2) {
-          answerPayload = {
-            correct_option_id: normalizedKeys[0],
-            correct_option_ids: normalizedKeys,
-          }
+          answerPayload = { correct_option_id: normalizedKeys[0], correct_option_ids: normalizedKeys }
         } else {
           answerPayload = { correct_option_id: normalizedKeys[0] }
         }
@@ -580,13 +561,7 @@ export function parseExternalAiRemediationJson(
     })
   })
 
-  return {
-    items,
-    diagnoses,
-    errors,
-    rawArrayCount: rawQuestionList.length,
-    envelopeDetected,
-  }
+  return { items, diagnoses, errors, rawArrayCount: rawQuestionList.length, envelopeDetected }
 }
 
 export function toCollectableDraft(item: RemediationQuestionItem): PalaceQuizQuestionDraft {

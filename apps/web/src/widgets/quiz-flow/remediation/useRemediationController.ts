@@ -293,8 +293,7 @@ export function useRemediationController(store: QuizFlowStore, snapshot: QuizFlo
     const jobCaps = explicitTotalCap != null && fresh.length > 1
       ? allocateTotalCapAcrossJobs(fresh.map((job) => job.sourceIds.length), explicitTotalCap, perSourceMax)
       : fresh.map(() => explicitTotalCap)
-    const dispatchable = fresh
-      .map((job, index) => ({ job, cap: jobCaps[index] ?? null }))
+    const dispatchable = fresh.map((job, index) => ({ job, cap: jobCaps[index] ?? null }))
       .filter((entry) => entry.cap == null || entry.cap > 0)
     if (!dispatchable.length) return []
     await store.ensureQuestions(dispatchable.flatMap(({ job }) => job.sourceIds.filter((id) => id > 0)))
@@ -489,10 +488,6 @@ export function useRemediationController(store: QuizFlowStore, snapshot: QuizFlo
     }
   }, [allChains, doc.passed_unit_ids, docReady, mutate, roundId, session])
 
-  /**
-   * 改补漏方式。从「外部 AI」切到「AI 自动出题」时，之前手动模式下还没出题的错题也一并交给 AI：
-   * 清掉「切换前就错」的登记和攻坚包记录，自动出题会立刻接上（仍按当前范围、当前这一批）。
-   */
   const changeSettings = useCallback((input: Partial<RemediationDoc>) => {
     const patch = { ...input }
     // 「答错当场等它出」要把新题接在错题后面，只能配「穿插进真题」；改成「集中在补漏页」就回到后台出。
@@ -501,9 +496,7 @@ export function useRemediationController(store: QuizFlowStore, snapshot: QuizFlo
     rememberSettings(patch)
     const switchingToAi = patch.mode === 'ai' && docRef.current.mode !== 'ai'
     // 只数真没有补漏题的错题：已经用外部 AI 补过、正在做或等下一级的不算（它们的进度原样保留）。
-    const backlog = switchingToAi
-      ? batchChains.filter((chain) => chain.status === 'needs_generation').length
-      : 0
+    const backlog = switchingToAi ? batchChains.filter((chain) => chain.status === 'needs_generation').length : 0
     // 「新题放哪」立即作用到已经出好的题：收回补漏页 / 重新穿插进真题，来回切都能还原。
     const placementChanged = patch.placement != null && patch.placement !== docRef.current.placement
     if (placementChanged) {
@@ -593,12 +586,6 @@ export function useRemediationController(store: QuizFlowStore, snapshot: QuizFlo
     })
   }, [mutate])
 
-  /**
-   * 重来：去掉这些错题最新一级的补漏题（含作答），然后
-   * - then = 'ai'：马上让 AI 换个角度重出这一级；
-   * - then = 'import'：登记为「等你导入」，AI 不自动出，等你从外部 AI 导入。
-   * 8 秒内可撤销（已经交给 AI 的任务会一并取消）。
-   */
   const redo = useCallback(async (rootIds: number[], then: 'ai' | 'import') => {
     const removal = removeLatestLevel(docRef.current, allChains, rootIds, then === 'import')
     const touched = Object.keys(removal.levels).map(Number)
@@ -713,8 +700,7 @@ export function useRemediationController(store: QuizFlowStore, snapshot: QuizFlo
     const jobCaps = explicitTotalCap != null && plan.jobs.length > 1
       ? allocateTotalCapAcrossJobs(plan.jobs.map((job) => job.sourceIds.length), explicitTotalCap, perSourceMax)
       : plan.jobs.map(() => explicitTotalCap)
-    const activeJobsToCopy = plan.jobs
-      .map((job, index) => ({ job, cap: jobCaps[index] ?? null }))
+    const activeJobsToCopy = plan.jobs.map((job, index) => ({ job, cap: jobCaps[index] ?? null }))
       .filter((entry) => entry.cap == null || entry.cap > 0)
     const texts = await Promise.all(activeJobsToCopy.map(({ job, cap }) => buildJobPrompt(
       job,

@@ -1,11 +1,3 @@
-"""Palace CRUD services.
-
-Persistence is delegated to ``PalaceRepository`` so this module no longer
-issues raw ``session.query(...)`` against the ORM. The public function
-signatures are unchanged (the repository is constructed internally from the
-session to keep call sites stable).
-"""
-
 from collections.abc import Callable
 
 from sqlalchemy.orm import Session

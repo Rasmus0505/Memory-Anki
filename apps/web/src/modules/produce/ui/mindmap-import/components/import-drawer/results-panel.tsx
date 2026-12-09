@@ -7,16 +7,8 @@ interface MindMapImportResultsPanelProps {
   model: MindMapImportResultsModel
 }
 
-export function MindMapImportResultsPanel({
-  model,
-}: MindMapImportResultsPanelProps) {
-  const {
-    previewFrameVersion,
-    previewMindMapState,
-    previewSectionRef,
-    renderMindMapPreview,
-    sourceTree,
-  } = model
+export function MindMapImportResultsPanel({ model }: MindMapImportResultsPanelProps) {
+  const { previewFrameVersion, previewMindMapState, previewSectionRef, renderMindMapPreview, sourceTree } = model
 
   return (
     <div data-testid="mindmap-import-results" className="px-6 py-5">

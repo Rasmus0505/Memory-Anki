@@ -126,7 +126,7 @@ def _parse_md_pegs(lines: list[str], start_idx: int, depth: int = 0):
         line = lines[index]
         if not line.startswith(prefix):
             break
-        peg_line = line[len(prefix):]
+        peg_line = line[len(prefix) :]
         match = re.match(r"\*\*(.+?)\*\*:\s*(.*)", peg_line)
         if match:
             name, content = match.group(1), match.group(2)
@@ -165,7 +165,7 @@ def import_markdown(
                 in_pegs = True
                 continue
             if in_pegs and line.strip().startswith("- "):
-                pegs_data, _ = _parse_md_pegs(lines[lines.index(line):], 0)
+                pegs_data, _ = _parse_md_pegs(lines[lines.index(line) :], 0)
                 break
             if not line.startswith("#"):
                 description_lines.append(line)

@@ -1,10 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { RevealState } from '@/modules/memory/public'
 import { useRevealSession } from '@/modules/memory/public'
-import {
-  allNodesRevealed,
-  buildInitialRevealState,
-} from '@/modules/memory/public'
+import { allNodesRevealed, buildInitialRevealState } from '@/modules/memory/public'
 import {
   clearPracticeSessionProgressApi,
   getPracticeSessionProgressApi,
@@ -181,11 +178,7 @@ export function usePalacePracticeMode({
   )
   const practiceVisibleEditorSyncKey = useMemo(
     () =>
-      JSON.stringify({
-        docFingerprint,
-        revealMap,
-        redNodeIds: [...redNodeIds].sort(),
-      }),
+      JSON.stringify({ docFingerprint, revealMap, redNodeIds: [...redNodeIds].sort() }),
     [docFingerprint, redNodeIds, revealMap],
   )
 

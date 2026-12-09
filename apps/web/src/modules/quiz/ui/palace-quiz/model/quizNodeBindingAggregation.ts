@@ -1,19 +1,10 @@
 import type { MindMapDocNode, QuizNodeBindingEdge } from '@/shared/api/contracts'
-import {
-  getMindMapNodeUid,
-  normalizeMindMapDocument,
-  type MindMapDocumentInput,
-} from '@/modules/content/public'
+import { getMindMapNodeUid, normalizeMindMapDocument, type MindMapDocumentInput } from '@/modules/content/public'
 import { resolveQuizQuestionAttentionTone } from '@/modules/quiz/domain/quiz-entity/model/quizQuestionVisualState'
 
-export type BoundQuestionFacts = {
-  questionType: string
-  marked: boolean
-}
+export type BoundQuestionFacts = { questionType: string; marked: boolean }
 
-export type CountBadgeOptions = {
-  wrongQuestionIds?: ReadonlySet<number>
-}
+export type CountBadgeOptions = { wrongQuestionIds?: ReadonlySet<number> }
 
 /** Subjective corner badge counts short-answer items only. Other types stay objective. */
 export function isSubjectiveQuestionType(questionType: string | null | undefined): boolean {
@@ -214,9 +205,7 @@ export function getQuestionIdsForNode(
   const all = subtreeQuestions.get(nodeUid)
   if (!all) return []
   const includeCompleted = options?.includeCompleted === true
-  const ids = includeCompleted
-    ? [...all]
-    : [...all].filter((qid) => !completedQuestionIds.has(qid))
+  const ids = includeCompleted ? [...all] : [...all].filter((qid) => !completedQuestionIds.has(qid))
   const kind = options?.kind
   const filtered = kind
     ? ids.filter((questionId) => {
@@ -249,10 +238,7 @@ export type NodeProgress = {
   total: number
 }
 
-export type UnitPassState = {
-  node_uids: readonly string[]
-  passed: boolean
-}
+export type UnitPassState = { node_uids: readonly string[]; passed: boolean }
 
 /**
  * Progress background for every node card. The length is the node's subtree question count over a

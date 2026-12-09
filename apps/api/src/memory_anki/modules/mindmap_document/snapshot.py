@@ -48,9 +48,6 @@ def build_editor_state(
         "lang": lang,
     }
     state[EDITOR_FINGERPRINT_KEY] = build_editor_state_fingerprint(state)
-    # Keep the snapshot lightweight: the full document is already present as
-    # top-level `editor_doc`, and clients fall back to it when `snapshot.document`
-    # is absent, so the duplicate is dropped from responses.
     state["snapshot"] = {
         "schemaVersion": 1,
         "editorPreferences": state["editor_config"],
@@ -64,19 +61,11 @@ def build_editor_state(
 def assert_expected_fingerprint(
     *, current_fingerprint: Any, expected_fingerprint: str, allow_stale_overwrite: bool
 ) -> None:
-    if (
-        expected_fingerprint
-        and not allow_stale_overwrite
-        and current_fingerprint != expected_fingerprint
-    ):
-        raise EditorStateConflictError(
-            "脑图保存冲突：服务端已有更新，本机待处理内容已保留，请确认后再覆盖。"
-        )
+    if expected_fingerprint and not allow_stale_overwrite and current_fingerprint != expected_fingerprint:
+        raise EditorStateConflictError("脑图保存冲突：服务端已有更新，本机待处理内容已保留，请确认后再覆盖。")
 
 
-def resolve_local_config(
-    stored_local_config: Any, local_input: Any, lang_input: Any
-) -> dict[str, Any]:
+def resolve_local_config(stored_local_config: Any, local_input: Any, lang_input: Any) -> dict[str, Any]:
     if local_input is not None or lang_input is not None:
         return coerce_editor_local_config(local_input, lang_input)
     return deserialize_editor_payload(stored_local_config, DEFAULT_EDITOR_LOCAL_CONFIG)
@@ -86,9 +75,7 @@ def sync_editor_root_payload(stored_doc: Any, *, root_text: str, root_kind: str)
     doc = deserialize_editor_payload(stored_doc, None)
     if not isinstance(doc, dict):
         return None
-    return serialize_editor_payload(
-        normalize_editor_doc(doc, root_text=root_text, root_kind=root_kind)
-    )
+    return serialize_editor_payload(normalize_editor_doc(doc, root_text=root_text, root_kind=root_kind))
 
 
 def unpack_editor_save_payload(payload: dict[str, Any]) -> dict[str, Any]:
@@ -100,7 +87,5 @@ def unpack_editor_save_payload(payload: dict[str, Any]) -> dict[str, Any]:
     unpacked["editor_config"] = snapshot.get("editorPreferences")
     unpacked["editor_local_config"] = snapshot.get("localPreferences")
     unpacked["lang"] = snapshot.get("language")
-    unpacked["expected_editor_fingerprint"] = payload.get("baseRevision") or snapshot.get(
-        "revision"
-    )
+    unpacked["expected_editor_fingerprint"] = payload.get("baseRevision") or snapshot.get("revision")
     return unpacked

@@ -30,9 +30,7 @@ export function usePalaceEditPage() {
   const navigate = useNavigate()
   const parsedPalaceId = id ? Number(id) : null
   const palaceId =
-    parsedPalaceId != null && Number.isFinite(parsedPalaceId) && parsedPalaceId > 0
-      ? parsedPalaceId
-      : null
+    parsedPalaceId != null && Number.isFinite(parsedPalaceId) && parsedPalaceId > 0 ? parsedPalaceId : null
   const [replaceSyncVersion, setReplaceSyncVersion] = useState(0)
   const [selectedNodes, setSelectedNodes] = useState<MindMapSelection[]>([])
   const [mindMapFullscreen, setMindMapFullscreen] = useState(false)
@@ -42,10 +40,7 @@ export function usePalaceEditPage() {
   const selectedNodeUidRef = useRef<string | null>(null)
   const documentStateRef = useRef<ReturnType<typeof usePalaceEditorDocument> | null>(null)
 
-  const documentState = usePalaceEditorDocument({
-    palaceId,
-    setReplaceSyncVersion,
-  })
+  const documentState = usePalaceEditorDocument({ palaceId, setReplaceSyncVersion })
   documentStateRef.current = documentState
   const palace = documentState.meta
   const palaceTitle = palace?.title || '未命名宫殿'
@@ -58,9 +53,7 @@ export function usePalaceEditPage() {
       setSelectedNodes([])
       return
     }
-    setSelectedNodes((current) => (
-      current[0]?.uid === uid ? current : [{ uid } as MindMapSelection]
-    ))
+    setSelectedNodes((current) => (current[0]?.uid === uid ? current : [{ uid } as MindMapSelection]))
   }, [])
   const practice = usePalacePracticeMode({
     palaceId,
@@ -136,9 +129,7 @@ export function usePalaceEditPage() {
       setFeedbackFxSignal({
         type,
         nodeUid: options.nodeUid ?? selectedNode?.uid ?? null,
-        relatedNodeUids:
-          options.relatedNodeUids ??
-          (selectedNode?.uid ? [String(selectedNode.uid)] : []),
+        relatedNodeUids: options.relatedNodeUids ?? (selectedNode?.uid ? [String(selectedNode.uid)] : []),
         intensity: options.intensity ?? 'full',
         lineMode: options.lineMode ?? 'confirm',
         source: options.source,
@@ -166,9 +157,7 @@ export function usePalaceEditPage() {
   }, [practice, selectedNode])
 
   const shortcutHandlers = useMemo(
-    () => ({
-      hide_child_cards: handleShortcutHideChildCards,
-    }),
+    () => ({ hide_child_cards: handleShortcutHideChildCards }),
     [handleShortcutHideChildCards],
   )
 
@@ -210,10 +199,7 @@ export function usePalaceEditPage() {
         // A failed flush still leaves the local draft; ask before discarding the view.
       }
       if (documentStateRef.current?.hasUnsavedChanges) {
-        const proceed = await appConfirm('当前宫殿还有未保存的修改，切换后可能丢失。仍要切换吗？', {
-          title: '切换宫殿',
-          tone: 'danger',
-        })
+        const proceed = await appConfirm('当前宫殿还有未保存的修改，切换后可能丢失。仍要切换吗？', { title: '切换宫殿', tone: 'danger' })
         if (!proceed) return
       }
     }
@@ -254,9 +240,7 @@ export function usePalaceEditPage() {
       if (!state || state.readCurrentState().entityId !== closingPalaceId) return
       // Soft route leave (SPA navigation): palace-only reconcile flush.
       // Capture-phase leave arming covers tab hide/pagehide via the shared session flush.
-      trackPalaceEditorLeave(
-        state.flushSaveWithReconcile('editor_leave', { reconcileUnits: true }),
-      )
+      trackPalaceEditorLeave(state.flushSaveWithReconcile('editor_leave', { reconcileUnits: true }))
     }
   }, [palaceId])
 
@@ -277,9 +261,7 @@ export function usePalaceEditPage() {
     if (!palaceId) return
     // Keep-alive hide does not unmount the editor, so palaceId cleanup never runs.
     // Treat residency inactive as leave so marked units still enter the review list.
-    trackPalaceEditorLeave(
-      documentStateRef.current?.flushSaveWithReconcile('editor_leave', { reconcileUnits: true }),
-    )
+    trackPalaceEditorLeave(documentStateRef.current?.flushSaveWithReconcile('editor_leave', { reconcileUnits: true }))
   }, [isActive, palaceId])
 
   useEffect(() => {

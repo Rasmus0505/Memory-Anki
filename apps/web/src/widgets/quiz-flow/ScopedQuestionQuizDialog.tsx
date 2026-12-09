@@ -63,16 +63,7 @@ export interface ScopedQuestionQuizDialogProps {
   questionSet: ScopedQuestionSetProps
 }
 
-/**
- * 统一的「单宫殿 / 单节点」做题弹窗：直接复用首页刷题流的 StagePractice
- * （电脑 QuestionCard + QuizFlowFooter，手机 PwaQuizSwipeStage 上下滑），
- * 取代旧版 3.3 万行的 FreestyleScopeQuizDialog。
- */
-export function ScopedQuestionQuizDialog({
-  open,
-  onOpenChange,
-  questionSet,
-}: ScopedQuestionQuizDialogProps) {
+export function ScopedQuestionQuizDialog({ open, onOpenChange, questionSet }: ScopedQuestionQuizDialogProps) {
   const phone = useIsPhoneLayout()
   const { percent: fontScalePercent } = useQuizDialogFontScale(open)
   const interactionRef = useRef<HTMLDivElement | null>(null)

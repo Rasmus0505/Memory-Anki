@@ -29,19 +29,8 @@ export function selectEditorText(editor: HTMLElement, start: number, end: number
 
 vi.mock('@xyflow/react', () => ({
   Handle: () => <div data-testid="handle" />,
-  NodeToolbar: ({
-    children,
-    isVisible,
-  }: {
-    children: React.ReactNode
-    isVisible?: boolean
-  }) => (isVisible ? <div data-testid="node-toolbar">{children}</div> : null),
-  Position: {
-    Bottom: 'bottom',
-    Left: 'left',
-    Right: 'right',
-    Top: 'top',
-  },
+  NodeToolbar: ({ children, isVisible }: { children: React.ReactNode; isVisible?: boolean }) => (isVisible ? <div data-testid="node-toolbar">{children}</div> : null),
+  Position: { Bottom: 'bottom', Left: 'left', Right: 'right', Top: 'top' },
   useStore: () => 'top:center',
   useUpdateNodeInternals: () => vi.fn(),
 }))
@@ -80,9 +69,7 @@ export function renderNodeCard(
   )
   const view = render(
     wrapperOnClick || wrapperOnContextMenu ? (
-      <div onClick={wrapperOnClick} onContextMenu={wrapperOnContextMenu}>
-        {nodeCard}
-      </div>
+      <div onClick={wrapperOnClick} onContextMenu={wrapperOnContextMenu}>{nodeCard}</div>
     ) : (
       nodeCard
     ),
@@ -104,15 +91,5 @@ export function getNodeShell() {
 }
 
 export function createRect(width: number, height: number): DOMRect {
-  return {
-    x: 0,
-    y: 0,
-    width,
-    height,
-    top: 0,
-    left: 0,
-    right: width,
-    bottom: height,
-    toJSON: () => ({}),
-  } as DOMRect
+  return { x: 0, y: 0, width, height, top: 0, left: 0, right: width, bottom: height, toJSON: () => ({}) } as DOMRect
 }

@@ -1,29 +1,7 @@
-/**
- * 路由元数据单一数据源。
- *
- * 此前同一套“路径 → 导航分区 / 历史分区 / 历史键 / 回退目标”规则分散在
- * 四处手工锁步维护（app/shell/navSections.ts、shared/page-history/
- * navigationSection.ts、shared/page-history/pageHistoryRoute.ts、
- * app/router/appRoutes.tsx 的回退清单）。现在它们全部从本文件派生；
- * 新增路由只需在这里登记一条。
- *
- * JSX 路由表（appRoutes.tsx 的 <Routes>）仍人工维护，由
- * appRoutes.manifest.test 与本文件对账。
- *
- * 两套分区键空间刻意不同：
- * - NavSectionKey：侧栏/底栏 6 个导航分区（'knowledge' 是“创建”分区的
- *   历史遗留键名，与 /knowledge 路由无关；重命名列为后续任务）。
- * - PageHistorySectionKey：页面历史的 10 键空间（见 page-history 模块）。
- */
 import type { PageHistorySectionKey } from '@/shared/page-history/pageHistoryTypes'
 
 export type NavSectionKey =
-  | 'freestyle'
-  | 'freestyle-quiz'
-  | 'palaces'
-  | 'english'
-  | 'english-practice'
-  | 'knowledge'
+  | 'freestyle' | 'freestyle-quiz' | 'palaces' | 'english' | 'english-practice' | 'knowledge'
 
 export interface ExactRouteEntry {
   path: string
@@ -132,10 +110,7 @@ export const DYNAMIC_ROUTES: DynamicRouteEntry[] = [
 ]
 
 /** 已注册动态路由未知后代的“前缀提取”回退（顺序即匹配优先级）。 */
-export const DYNAMIC_PREFIX_FALLBACKS: Array<{
-  match: RegExp
-  build: (id: string) => string
-}> = [
+export const DYNAMIC_PREFIX_FALLBACKS: Array<{ match: RegExp; build: (id: string) => string }> = [
   { match: /^\/palaces\/(\d+)(?:\/.*)?$/, build: (id) => `/palaces/${id}` },
   {
     match: /^\/english\/listening\/courses\/(\d+)(?:\/.*)?$/,

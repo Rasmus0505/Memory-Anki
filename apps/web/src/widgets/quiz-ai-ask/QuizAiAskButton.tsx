@@ -8,17 +8,7 @@ import { openSheet, peekSheet, publishQuizAiTarget, registerQuizAiSlot, unregist
 // The panel pulls in the markdown renderer; load it on first open only.
 const QuizAiAskPanel = lazy(() => import('./QuizAiAskPanel').then((m) => ({ default: m.QuizAiAskPanel })))
 
-/**
- * 「AI 问」 entry for whichever question is on screen. Every button publishes its
- * question to the shared store; the first one mounted hosts the single sheet, so
- * the sheet (and any reply still coming in) survives stage changes.
- */
-export function QuizAiAskButton({
-  target,
-  onQuestionUpdated,
-  variant = 'icon',
-  className,
-}: {
+export function QuizAiAskButton({ target, onQuestionUpdated, variant = 'icon', className }: {
   target: QuizAiAskTarget | null
   onQuestionUpdated?: (question: PalaceQuizQuestion) => void
   /** icon: square icon button; pill: icon + 「AI 问」 label. */
@@ -66,11 +56,7 @@ export function QuizAiAskButton({
           />
         ) : null}
       </button>
-      {isHost && sheet !== 'closed' ? (
-        <Suspense fallback={null}>
-          <QuizAiAskPanel />
-        </Suspense>
-      ) : null}
+      {isHost && sheet !== 'closed' ? (<Suspense fallback={null}> <QuizAiAskPanel /> </Suspense>) : null}
     </>
   )
 }

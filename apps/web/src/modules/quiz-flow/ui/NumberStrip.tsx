@@ -6,17 +6,7 @@ const OVERSCAN = 12
 
 export type StripTone = 'open' | 'ok' | 'bad'
 
-/**
- * 连续题号条：一条可横向滚动的细带，当前题自动滚到中间；只渲染看得见的题号，
- * 3000 题也不卡。滚轮横向滚动。没有分页按钮。
- */
-export const NumberStrip = memo(function NumberStrip({
-  count,
-  current,
-  toneOf,
-  markedOf,
-  onJump,
-}: {
+export const NumberStrip = memo(function NumberStrip({ count, current, toneOf, markedOf, onJump }: {
   count: number
   current: number
   toneOf: (index: number) => StripTone
@@ -88,9 +78,7 @@ export const NumberStrip = memo(function NumberStrip({
       onScroll={(event) => setScroll(event.currentTarget.scrollLeft)}
       onWheel={onWheel}
     >
-      <div className="relative h-full" style={{ width: count * CELL }}>
-        {cells}
-      </div>
+      <div className="relative h-full" style={{ width: count * CELL }}>{cells}</div>
     </div>
   )
 })

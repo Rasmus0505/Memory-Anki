@@ -37,10 +37,6 @@ function pageList(current: number, total: number): (number | '…')[] {
   return out
 }
 
-/**
- * 错题浏览器：顶部切「本批 / 后续 / 已处理 / 全部」，再按状态、宫殿筛选或搜题干；分页显示。
- * 每行一道错题：左侧状态色条，题干一行，下面是宫殿 · 单元 · 批次；右侧 R1→R5 进度和状态；悬停出处理按钮。
- */
 export function ChainBrowser({
   chains,
   batchChains,

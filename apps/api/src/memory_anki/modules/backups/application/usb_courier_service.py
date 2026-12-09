@@ -1,12 +1,3 @@
-"""Runs the U 盘搬运箱 (see ``core/usb_courier.py``) inside the service process.
-
-* startup: before the ORM opens the database, load the USB snapshot when the
-  other computer studied since (or report a conflict);
-* while running: every few seconds notice the stick, and shortly after study
-  records stop arriving, save a verified snapshot onto it;
-* shutdown: one last save so closing the app normally leaves the USB current.
-"""
-
 from __future__ import annotations
 
 import logging
@@ -61,8 +52,7 @@ def prepare_courier_on_startup() -> dict[str, Any] | None:
             # yet: opening now would show an empty library. Fail closed.
             _COURIER = None
             raise RuntimeError(
-                "这台电脑第一次改用本机硬盘存数据，需要先从 U 盘搬一次："
-                "请插入卷标为 MemoryAnki 的 U 盘后再启动。"
+                "这台电脑第一次改用本机硬盘存数据，需要先从 U 盘搬一次：请插入卷标为 MemoryAnki 的 U 盘后再启动。"
             )
         return status.as_dict()
 

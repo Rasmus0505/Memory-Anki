@@ -1,11 +1,5 @@
 import { memo, useEffect, useRef, useState, type PropsWithChildren, type ReactNode } from 'react'
-import {
-  ChevronRight,
-  Ellipsis,
-  PanelLeftClose,
-  PanelLeftOpen,
-  Settings,
-} from 'lucide-react'
+import { ChevronRight, Ellipsis, PanelLeftClose, PanelLeftOpen, Settings } from 'lucide-react'
 import { NavLink, useLocation } from 'react-router-dom'
 import {
   preloadFreestylePage,
@@ -20,13 +14,7 @@ import { ensureStudyTextLibrary } from '@/shared/study-text/studyTextLibrary'
 import { markBoot } from '@/shared/lib/bootTiming'
 import { ShellProvider } from '@/shared/components/layout/ShellContext'
 import { useClientPreferenceBootstrap } from '@/app/providers/useClientPreferenceBootstrap'
-import {
-  Sheet,
-  SheetClose,
-  SheetContent,
-  SheetHeader,
-  SheetTitle,
-} from '@/shared/components/ui/sheet'
+import { Sheet, SheetClose, SheetContent, SheetHeader, SheetTitle } from '@/shared/components/ui/sheet'
 import { OPEN_APP_NAV_EVENT } from '@/shared/lib/appNav'
 import { cn } from '@/shared/lib/utils'
 import {
@@ -41,11 +29,7 @@ import { installUiSounds, playUiSound } from '@/shared/feedback/uiSounds'
 import { installPointerLight } from '@/shared/ambient/pointerLight'
 import { GlobalBackButton } from '@/app/shell/GlobalBackButton'
 import { navSections, type NavSectionDefinition } from '@/app/shell/navSections'
-import {
-  resolveNavSectionTarget,
-  useRememberNavSectionVisit,
-  warmNavSection,
-} from '@/app/shell/navSectionMemory'
+import { resolveNavSectionTarget, useRememberNavSectionVisit, warmNavSection } from '@/app/shell/navSectionMemory'
 
 const sidebarClockFormatter = new Intl.DateTimeFormat('zh-CN', {
   month: 'numeric',
@@ -99,15 +83,7 @@ const SidebarClock = memo(function SidebarClock() {
   return <div className="truncate text-xs tabular-nums text-muted-foreground">{sidebarClockFormatter.format(now)}</div>
 })
 
-function NavSectionLink({
-  section,
-  pathname,
-  collapsed,
-}: {
-  section: NavSectionDefinition
-  pathname: string
-  collapsed: boolean
-}) {
+function NavSectionLink({ section, pathname, collapsed }: { section: NavSectionDefinition; pathname: string; collapsed: boolean }) {
   const { to, label, icon: Icon } = section
   const isActive = section.matches(pathname)
   const target = resolveNavSectionTarget(section, isActive)
@@ -117,12 +93,7 @@ function NavSectionLink({
       end={to === '/'}
       className={cn(
         'group relative flex items-center rounded-md font-medium transition-[background-color,color,box-shadow] duration-200',
-        isActive
-          ? 'ma-nav-current'
-          : cn(
-              'hover:bg-accent hover:text-foreground',
-              'text-muted-foreground',
-            ),
+        isActive ? 'ma-nav-current' : cn('hover:bg-accent hover:text-foreground', 'text-muted-foreground'),
         collapsed
           ? 'justify-center px-2.5 py-3 text-sm'
           : 'flex-col justify-center gap-1 px-1 py-2.5 text-[11px] lg:h-10 lg:flex-row lg:justify-start lg:gap-3 lg:px-3 lg:py-0 lg:text-[14px]',
@@ -138,9 +109,7 @@ function NavSectionLink({
         <ChevronRight
           className={cn(
             'ml-auto hidden size-4 transition-transform lg:block',
-            isActive
-              ? 'translate-x-0'
-              : '-translate-x-1 opacity-0 group-hover:translate-x-0 group-hover:opacity-100',
+            isActive ? 'translate-x-0' : '-translate-x-1 opacity-0 group-hover:translate-x-0 group-hover:opacity-100',
           )}
         />
       ) : null}
@@ -148,15 +117,7 @@ function NavSectionLink({
   )
 }
 
-function SidebarContent({
-  collapsed,
-  onToggleCollapsed,
-  courier,
-}: {
-  collapsed: boolean
-  onToggleCollapsed: () => void
-  courier?: ReactNode
-}) {
+function SidebarContent({ collapsed, onToggleCollapsed, courier }: { collapsed: boolean; onToggleCollapsed: () => void; courier?: ReactNode }) {
   const { pathname } = useLocation()
   // Labels show only on the full lg column; the md rail and the collapsed column are icon stacks.
   const wide = !collapsed
@@ -204,12 +165,7 @@ function SidebarContent({
 
       <nav className={cn('flex flex-1 flex-col gap-1 px-2 py-4', wide && 'lg:px-3')}>
         {navSections.map((section) => (
-          <NavSectionLink
-            key={section.to}
-            section={section}
-            pathname={pathname}
-            collapsed={collapsed}
-          />
+          <NavSectionLink key={section.to} section={section} pathname={pathname} collapsed={collapsed} />
         ))}
       </nav>
 
@@ -229,9 +185,7 @@ function SidebarContent({
               wide
                 ? 'w-full flex-col justify-center gap-1 px-1 py-2 text-[11px] lg:h-9 lg:flex-1 lg:flex-row lg:justify-start lg:gap-2.5 lg:px-3 lg:py-0 lg:text-sm'
                 : 'size-9 justify-center text-sm',
-              isActive
-                ? 'ma-nav-current'
-                : 'text-muted-foreground hover:bg-accent hover:text-foreground',
+              isActive ? 'ma-nav-current' : 'text-muted-foreground hover:bg-accent hover:text-foreground',
             )
           }
           aria-label="设置"
@@ -255,19 +209,7 @@ function SidebarContent({
   )
 }
 
-function MobileNavItem({
-  to,
-  label,
-  icon: Icon,
-  isActive,
-  onWarm,
-}: {
-  to: string
-  label: string
-  icon: NavSectionDefinition['icon']
-  isActive: boolean
-  onWarm: () => void
-}) {
+function MobileNavItem({ to, label, icon: Icon, isActive, onWarm }: { to: string; label: string; icon: NavSectionDefinition['icon']; isActive: boolean; onWarm: () => void }) {
   return (
     <NavLink
       to={to}
@@ -286,11 +228,6 @@ function MobileNavItem({
   )
 }
 
-/**
- * Phone tab bar: five study destinations plus 更多 (~62px per tab on a 375px
- * phone). 刷题流 is the default landing page, so it must sit in the bar.
- * 创建 / 复制导出 / 设置 stay one tap deeper.
- */
 const MOBILE_PRIMARY_SECTION_KEYS = ['freestyle-quiz', 'freestyle', 'palaces', 'english'] as const
 
 const mobileOverflowSections = navSections.filter(
@@ -422,9 +359,6 @@ function ShellFrame({ children }: PropsWithChildren) {
   const immersiveFeed = layoutMode === 'immersive'
   const mindMapHost = layoutMode !== 'standard'
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false)
-  // Pages with their own directory (mind-map hosts, freestyle) keep the nav as an
-  // icon rail so nav + directory read as one sidebar, like an editor's activity
-  // bar beside its explorer. Expanding it there is a per-visit choice.
   const [hostNavExpanded, setHostNavExpanded] = useState(false)
   const contentRef = useRef<HTMLDivElement>(null)
   const rootRef = useRef<HTMLDivElement>(null)
@@ -487,9 +421,7 @@ function ShellFrame({ children }: PropsWithChildren) {
           className={cn(
             'min-w-0 transition-[padding] duration-300 md:pb-0',
             mindMapHost && 'flex min-h-0 flex-1 flex-col',
-            immersiveFeed
-              ? 'pb-0'
-              : 'pb-[calc(var(--spacing-shell-bottom-nav)+env(safe-area-inset-bottom,0px))]',
+            immersiveFeed ? 'pb-0' : 'pb-[calc(var(--spacing-shell-bottom-nav)+env(safe-area-inset-bottom,0px))]',
             contentOffsetClass[mindMapHost ? 'flush' : 'inset'][sidebarState],
           )}
         >
@@ -497,9 +429,7 @@ function ShellFrame({ children }: PropsWithChildren) {
           <div
             ref={contentRef}
             className={cn(
-              mindMapHost
-                ? 'flex min-h-0 w-full max-w-none flex-1 flex-col p-0'
-                : 'mx-auto w-full max-w-[1600px]',
+              mindMapHost ? 'flex min-h-0 w-full max-w-none flex-1 flex-col p-0' : 'mx-auto w-full max-w-[1600px]',
               !mindMapHost && (immersiveFeed
                 ? 'px-0 py-0 sm:px-5 sm:py-5 lg:px-7 lg:py-6 xl:px-9'
                 : 'px-2 py-2 sm:px-5 sm:py-5 lg:px-7 lg:py-6 xl:px-9'),

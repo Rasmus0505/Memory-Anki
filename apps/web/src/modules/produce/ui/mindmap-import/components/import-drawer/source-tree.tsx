@@ -1,12 +1,6 @@
 import type { MindMapImportSourceNode } from '@/shared/api/contracts'
 
-export function SourceTreeNode({
-  node,
-  depth = 0,
-}: {
-  node: MindMapImportSourceNode
-  depth?: number
-}) {
+export function SourceTreeNode({ node, depth = 0 }: { node: MindMapImportSourceNode; depth?: number }) {
   return (
     <div className="space-y-2">
       <div

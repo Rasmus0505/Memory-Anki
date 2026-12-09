@@ -28,9 +28,7 @@ def settings_from_legacy_config(config: dict[str, Any]) -> PoolSettings:
         range_mode=str(config.get("overlay_question_range") or ""),
         include_ai=bool(config.get("overlay_include_ai_questions", False)),
         kinds=frozenset(str(k) for k in (config.get("overlay_question_kinds") or KINDS)),
-        quiz_scope=str(
-            quiz_stream.get("quiz_scope") or config.get("quiz_scope") or "cross_palace_random"
-        ),
+        quiz_scope=str(quiz_stream.get("quiz_scope") or config.get("quiz_scope") or "cross_palace_random"),
         type_order=str(config.get("overlay_type_order") or "interleave"),
         nesting=str(config.get("overlay_type_palace_nesting") or "palace_then_type"),
         seed=int(config.get("seed") or 0),
@@ -75,12 +73,8 @@ def legacy_round_parts(plan_json: str | None, config_json: str | None) -> Legacy
                 seen_waiting.add(uid)
                 waiting_units.append(uid)
 
-    removed_palaces = sorted(
-        pid for pid, cids in by_palace.items() if cids and all(c in excluded for c in cids)
-    )
-    settled_palaces = {
-        pid for pid, cids in by_palace.items() if cids and all(c in compressed for c in cids)
-    }
+    removed_palaces = sorted(pid for pid, cids in by_palace.items() if cids and all(c in excluded for c in cids))
+    settled_palaces = {pid for pid, cids in by_palace.items() if cids and all(c in compressed for c in cids)}
     live_palaces = [pid for pid in all_palaces if pid not in settled_palaces]
 
     scope = {

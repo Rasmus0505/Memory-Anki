@@ -68,11 +68,6 @@ export function configuredTotalCap(
   return cap
 }
 
-/**
- * 解析一次出题任务的精确题量预算：
- * - 平时单题即出（sourceCount = 1）：按每题指定数量走，且不超过总上限；
- * - 攒一批一起出（sourceCount > 1）：每题不超过 perSourceMax，且整批不超过总上限。
- */
 export function resolveRemediationCountBudget(
   config: Pick<AttackPackConfig, 'countMode' | 'perQuestionCount' | 'fixedTotalCount' | 'maxTotalCount'>,
   options?: {
@@ -81,9 +76,7 @@ export function resolveRemediationCountBudget(
     totalCapOverride?: number | null
   },
 ): ResolvedCountBudget {
-  const sourceCount = options?.sourceCount != null && options.sourceCount > 0
-    ? Math.floor(options.sourceCount)
-    : 0
+  const sourceCount = options?.sourceCount != null && options.sourceCount > 0 ? Math.floor(options.sourceCount) : 0
   const isFixedTotal = config.countMode === 'fixed_total'
   const perSourceMax = configuredPerQuestionCount(config)
   const explicitTotalCap = options?.totalCapOverride !== undefined
@@ -97,32 +90,16 @@ export function resolveRemediationCountBudget(
   }
 
   const cappedByTotal = Boolean(
-    explicitTotalCap != null
-    && perSourceMax != null
-    && sourceCount > 0
+    explicitTotalCap != null && perSourceMax != null && sourceCount > 0
     && sourceCount * perSourceMax > explicitTotalCap,
   )
-  const fewerThanSources = Boolean(
-    totalMax != null
-    && sourceCount > 0
-    && totalMax < sourceCount,
-  )
+  const fewerThanSources = Boolean(totalMax != null && sourceCount > 0 && totalMax < sourceCount)
 
-  return {
-    perSourceMax,
-    totalMax,
-    explicitTotalCap,
-    isFixedTotal,
-    cappedByTotal,
-    fewerThanSources,
-  }
+  return { perSourceMax, totalMax, explicitTotalCap, isFixedTotal, cappedByTotal, fewerThanSources }
 }
 
 export function toRemediationCountLimit(budget: ResolvedCountBudget): RemediationCountLimit {
-  return {
-    per_source: budget.perSourceMax,
-    total: budget.totalMax,
-  }
+  return { per_source: budget.perSourceMax, total: budget.totalMax }
 }
 
 export function sanitizeRemediationCountLimit(raw: unknown): RemediationCountLimit | null {
@@ -140,11 +117,6 @@ export function sanitizeRemediationCountLimit(raw: unknown): RemediationCountLim
   return { per_source, total }
 }
 
-/**
- * 一次触发拆成多个宫殿任务时，把单次总上限按各任务的错题数比例精确分摊（最大余数法）：
- * - 所有任务的上限之和严格等于 min(totalCap, 各任务自然需求之和)；
- * - 若总上限少于任务数，优先给错题最多的前 totalCap 个任务各 1 道，其余返回 0（本次不发）。
- */
 export function allocateTotalCapAcrossJobs(
   jobSourceCounts: readonly number[],
   totalCap: number,
@@ -164,8 +136,7 @@ export function allocateTotalCapAcrossJobs(
 
   // 总上限比任务数还少：优先分给错题数最多的任务，每任务 1 道。
   if (target < n) {
-    const order = weights
-      .map((weight, index) => ({ weight, index }))
+    const order = weights.map((weight, index) => ({ weight, index }))
       .sort((a, b) => b.weight - a.weight || a.index - b.index)
     for (let i = 0; i < target; i += 1) {
       quotas[order[i].index] = 1
@@ -184,8 +155,7 @@ export function allocateTotalCapAcrossJobs(
 
   // 若因保底 1 道导致总和超过 target，从盈余最多的任务每次回收 1 道（保留至少 1 道）。
   while (currentSum > target) {
-    const donors = quotas
-      .map((quota, index) => ({ quota, index, over: quota - exacts[index] }))
+    const donors = quotas.map((quota, index) => ({ quota, index, over: quota - exacts[index] }))
       .filter((entry) => entry.quota > 1)
       .sort((a, b) => b.over - a.over || a.index - b.index)
     if (!donors.length) break
@@ -195,12 +165,7 @@ export function allocateTotalCapAcrossJobs(
 
   // 若还有剩余名额，按最大余数（相对理想比例的缺口）逐一补齐。
   while (currentSum < target) {
-    const eligible = quotas
-      .map((quota, index) => ({
-        index,
-        weight: weights[index],
-        deficit: exacts[index] - quota,
-      }))
+    const eligible = quotas.map((quota, index) => ({ index, weight: weights[index], deficit: exacts[index] - quota }))
       .filter(({ index }) => quotas[index] < caps[index])
       .sort((a, b) => b.deficit - a.deficit || b.weight - a.weight || a.index - b.index)
     if (!eligible.length) break
@@ -211,13 +176,6 @@ export function allocateTotalCapAcrossJobs(
   return quotas
 }
 
-/**
- * 导入时按数量限制严格截断：
- * 1. 先按 `per_source` 限制每道来源错题的新题数（保留每题靠前的题）；
- * 2. 再按 `total` 限制总题数——采用跨来源轮询（round-robin），确保先让每道错题至少分到 1 道，
- *    再分第 2 道，避免前面某一道错题吃光所有名额导致后面的错题 0 题；
- * 3. 保留原有相对顺序返回。
- */
 export function enforceRemediationCountLimit<T>(
   items: readonly T[],
   sourceKeyOf: (item: T) => number | string,

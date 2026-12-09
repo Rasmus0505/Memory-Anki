@@ -13,9 +13,5 @@ export type {
   SelectionToolbarActionVariant,
   SelectionToolbarPreferPosition,
 } from './selectionToolbar'
-export {
-  mindMapSceneChromeClassName,
-  mindMapSceneChromeLabel,
-  resolveMindMapSceneChrome,
-} from './mindMapSceneChrome'
+export { mindMapSceneChromeClassName, mindMapSceneChromeLabel, resolveMindMapSceneChrome } from './mindMapSceneChrome'
 export type { MindMapSceneChrome, MindMapSceneMode } from './mindMapSceneChrome'

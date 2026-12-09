@@ -1,11 +1,6 @@
 import { readAiRemediationPrefs, writeAiRemediationPrefs, type AiRemediationPrefs } from '@/shared/preferences/aiRemediationPrefs'
 import type { RemediationDoc } from './remediationModel'
 
-/**
- * 补漏设置只有一份（`ai_remediation_prefs`，跨轮次、跨设备）。每一轮的补漏记录里也存一份当前设置：
- * 新一轮从这份偏好开始，在刷题流里改了任何一项都写回偏好——下一轮、别的设备、别的刷题入口都沿用，
- * 不会再出现「明明选了复制 / 导入，换一轮又变回 AI 自动出题」。
- */
 export type RemediationSettingKey = 'mode' | 'trigger' | 'placement' | 'continuation' | 'batch_mode' | 'batch_value'
 export type RemediationSettings = Pick<RemediationDoc, RemediationSettingKey>
 

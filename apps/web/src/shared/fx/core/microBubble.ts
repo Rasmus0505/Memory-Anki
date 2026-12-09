@@ -19,10 +19,6 @@ export interface MicroBubbleOptions {
   icon?: string
   tone?: MicroBubbleTone
   placement?: MicroBubblePlacement
-  /**
-   * Same-zone exclusivity. A new bubble in the same zone retires the previous
-   * one in 180ms, so rapid taps never stack pills on top of each other.
-   */
   zone?: string
   offset?: number
   duration?: number
@@ -31,23 +27,12 @@ export interface MicroBubbleOptions {
 const DEFAULT_DURATION_MS = 1050
 const EDGE_GAP_PX = 8
 const MAX_LIVE_BUBBLES = 8
-const ANIMATION_NAMES = new Set([
-  'ma-micro-bubble-float',
-  'ma-micro-bubble-retire',
-  'ma-micro-bubble-quiet',
-])
+const ANIMATION_NAMES = new Set(['ma-micro-bubble-float', 'ma-micro-bubble-retire', 'ma-micro-bubble-quiet'])
 
 let layer: HTMLDivElement | null = null
 let autoZone = 0
 const zones = new Map<string, HTMLElement>()
 
-/**
- * One fixed layer for every transient pill, mounted on document.body (or the
- * native-fullscreen host). Cards, dialogs and the rating dock all create their
- * own stacking contexts; a bubble rendered inside any of them is clipped or
- * painted under the question. Keeping them here also means a card can unmount
- * while its bubble finishes its 1s float.
- */
 function ensureLayer(): HTMLDivElement {
   if (!layer || !layer.isConnected) {
     layer = document.createElement('div')
@@ -90,14 +75,8 @@ function positionBubble(
     top = rect.top - offset - height
   }
 
-  centerX = Math.max(
-    width / 2 + EDGE_GAP_PX,
-    Math.min(window.innerWidth - width / 2 - EDGE_GAP_PX, centerX),
-  )
-  top = Math.max(
-    EDGE_GAP_PX,
-    Math.min(window.innerHeight - height - EDGE_GAP_PX, top),
-  )
+  centerX = Math.max(width / 2 + EDGE_GAP_PX, Math.min(window.innerWidth - width / 2 - EDGE_GAP_PX, centerX))
+  top = Math.max(EDGE_GAP_PX, Math.min(window.innerHeight - height - EDGE_GAP_PX, top))
 
   bubble.style.left = `${centerX}px`
   bubble.style.top = `${top}px`
@@ -119,14 +98,7 @@ export function showMicroBubble(
   const rect = anchor.getBoundingClientRect()
   if (rect.width <= 0 && rect.height <= 0) return null
 
-  const {
-    parts,
-    icon,
-    tone = 'good',
-    placement = 'above',
-    offset = 10,
-    duration = DEFAULT_DURATION_MS,
-  } = options
+  const { parts, icon, tone = 'good', placement = 'above', offset = 10, duration = DEFAULT_DURATION_MS } = options
 
   const zone = options.zone ?? `auto-${autoZone++}`
   const host = ensureLayer()

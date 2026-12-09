@@ -57,13 +57,9 @@ class EnglishSentenceCheckResult:
     normalized_expected: list[str]
 
 
-def check_sentence_tokens(
-    expected_tokens: list[str], input_text: str
-) -> EnglishSentenceCheckResult:
+def check_sentence_tokens(expected_tokens: list[str], input_text: str) -> EnglishSentenceCheckResult:
     normalized_expected = [
-        normalize_token(token)
-        for token in normalize_learning_token_list(expected_tokens)
-        if normalize_token(token)
+        normalize_token(token) for token in normalize_learning_token_list(expected_tokens) if normalize_token(token)
     ]
     normalized_input = tokenize_learning_sentence(input_text)
     max_len = max(len(normalized_expected), len(normalized_input))

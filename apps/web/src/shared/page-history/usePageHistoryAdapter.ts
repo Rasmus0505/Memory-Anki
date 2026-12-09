@@ -3,11 +3,7 @@ import type { Location } from 'react-router-dom'
 import { toast } from 'sonner'
 import { useRouteResidency } from '@/shared/routing/RouteResidency'
 import { resolvePageHistoryKey, resolvePageHistorySection } from './pageHistoryRoute'
-import {
-  createPageHistorySnapshot,
-  readPageHistorySnapshot,
-  savePageHistorySnapshot,
-} from './pageHistoryStore'
+import { createPageHistorySnapshot, readPageHistorySnapshot, savePageHistorySnapshot } from './pageHistoryStore'
 import type { PageHistoryCapture, PageHistorySnapshot } from './pageHistoryTypes'
 import { getPageHistoryWorkspaceId } from './pageHistoryWorkspace'
 
@@ -45,13 +41,7 @@ function restoreMarkedScrollPositions(pathname: string, positions: Record<string
   })
 }
 
-export function usePageHistoryAdapter({
-  location,
-  ready = true,
-  capture,
-  restore,
-  validate,
-}: PageHistoryAdapterOptions) {
+export function usePageHistoryAdapter({ location, ready = true, capture, restore, validate }: PageHistoryAdapterOptions) {
   const { isActive } = useRouteResidency()
   const restoredKeyRef = useRef<string | null>(null)
   const activeWindowScrollRef = useRef(0)

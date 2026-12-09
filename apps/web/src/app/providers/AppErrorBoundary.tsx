@@ -13,12 +13,7 @@ interface AppErrorBoundaryState {
 }
 
 export class AppErrorBoundary extends Component<PropsWithChildren, AppErrorBoundaryState> {
-  state: AppErrorBoundaryState = {
-    error: null,
-    repairing: false,
-    componentStack: '',
-    copyStatus: 'idle',
-  }
+  state: AppErrorBoundaryState = { error: null, repairing: false, componentStack: '', copyStatus: 'idle' }
 
   static getDerivedStateFromError(error: Error): AppErrorBoundaryState {
     return { error, repairing: false, componentStack: '', copyStatus: 'idle' }
@@ -51,11 +46,7 @@ export class AppErrorBoundary extends Component<PropsWithChildren, AppErrorBound
     const { error, repairing, componentStack, copyStatus } = this.state
     if (!error) return this.props.children
     const versionError = isChunkLoadError(error) || /module|chunk|stylesheet|release|asset/i.test(error.message)
-    const diagnostics = buildRuntimeDiagnostics({
-      area: 'application error',
-      error,
-      componentStack,
-    })
+    const diagnostics = buildRuntimeDiagnostics({ area: 'application error', error, componentStack })
     return (
       <main className="flex min-h-screen items-center justify-center bg-background p-6 text-foreground">
         <section className="w-full max-w-xl rounded-xl border bg-card p-6 shadow-xl">

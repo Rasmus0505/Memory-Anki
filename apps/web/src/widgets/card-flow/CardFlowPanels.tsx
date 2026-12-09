@@ -33,15 +33,7 @@ function Big({ label, value, tone }: { label: string; value: string; tone?: 'amb
  * 开始概览：每次进来先看到——本轮几宫几张、其中第一次学几张；今天总共到期多少。
  * 每天第一次打开再加「昨天的回顾」（学了多少、哪几张最常忘）。
  */
-export function CardFlowGate({
-  overview,
-  showYesterday,
-  onStart,
-}: {
-  overview: CardOverview | null
-  showYesterday: boolean
-  onStart: () => void
-}) {
+export function CardFlowGate({ overview, showYesterday, onStart }: { overview: CardOverview | null; showYesterday: boolean; onStart: () => void }) {
   const round = overview?.round.counts
   const weak = overview?.yesterday.weak_units.slice(0, 3) ?? []
   const milestones = overview?.milestones?.groups ?? []
@@ -131,15 +123,7 @@ export function CardFlowGate({
  * - 还有重练没到点 → 等待页（不算完成，不催结算）；「今天到此为止」写明重练今天不再安排。
  * - 全部做完 → 成就页：奖杯 + 评了多少 + 几个宫殿今日已清；结算在刷题页统一做（错题补漏会结转）。
  */
-export function CardFlowFinish({
-  summary,
-  onWait,
-  onSettle,
-}: {
-  summary: CardRoundSummary | null
-  onWait: () => void
-  onSettle: () => void
-}) {
+export function CardFlowFinish({ summary, onWait, onSettle }: { summary: CardRoundSummary | null; onWait: () => void; onSettle: () => void }) {
   const [details, setDetails] = useState(false)
   if (!summary) return null
   const c = summary.counts
@@ -149,9 +133,7 @@ export function CardFlowFinish({
         <Clock className="size-8 text-qf-violet" />
         <div>
           <p className="font-serif text-xl font-semibold text-qf-ink-strong">还有 {c.waiting} 张重练在等时间</p>
-          <p className="mt-1 text-sm text-qf-muted">
-            最早 {clock(summary.next_waiting_at)} 回来——到点会自动排回队列，做完才算这一轮完成
-          </p>
+          <p className="mt-1 text-sm text-qf-muted">最早 {clock(summary.next_waiting_at)} 回来——到点会自动排回队列，做完才算这一轮完成</p>
         </div>
         <div className="flex flex-wrap justify-center gap-2">
           <button type="button" onClick={onWait} className="rounded-2xl bg-qf-violet px-5 py-2.5 text-sm font-semibold text-qf-ink-on-accent">

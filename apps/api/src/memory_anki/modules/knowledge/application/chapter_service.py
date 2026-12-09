@@ -1,4 +1,5 @@
 """Application services for knowledge chapters."""
+
 from __future__ import annotations
 
 from collections.abc import Callable
@@ -191,9 +192,7 @@ def get_chapter_delete_impact(session: Session, chapter: Chapter) -> dict[str, i
         or 0
     )
     question_count = (
-        session.query(PalaceQuizQuestion)
-        .filter(PalaceQuizQuestion.source_chapter_id.in_(subtree_ids))
-        .count()
+        session.query(PalaceQuizQuestion).filter(PalaceQuizQuestion.source_chapter_id.in_(subtree_ids)).count()
     )
     return {
         "chapter_count": len(subtree_ids),
@@ -214,9 +213,7 @@ def delete_chapter(
         return {"ok": True}
 
     impact = get_chapter_delete_impact(session, c)
-    if not force and (
-        impact["linked_palace_count"] > 0 or impact["question_count"] > 0
-    ):
+    if not force and (impact["linked_palace_count"] > 0 or impact["question_count"] > 0):
         return {
             "ok": False,
             "requires_force": True,
@@ -225,9 +222,9 @@ def delete_chapter(
 
     subtree_ids = _collect_subtree_ids(c)
     subject_id = c.subject_id
-    session.query(PalaceQuizQuestion).filter(
-        PalaceQuizQuestion.source_chapter_id.in_(subtree_ids)
-    ).delete(synchronize_session=False)
+    session.query(PalaceQuizQuestion).filter(PalaceQuizQuestion.source_chapter_id.in_(subtree_ids)).delete(
+        synchronize_session=False
+    )
     _delete_recursive(c, session)
     session.flush()
     _sync_subject_editor_doc(session, subject_id)

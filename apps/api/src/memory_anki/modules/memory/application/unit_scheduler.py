@@ -40,15 +40,8 @@ RATING_LABELS: dict[int, str] = {1: "忘记", 2: "困难", 3: "记得", 4: "轻�
 VALID_RATINGS = frozenset(RATING_LABELS)
 RETRY_AFTER_CARDS = 3
 
-# A pass must always land at least one day out. Stage 0 is the same-day learning
-# slot, so crediting a pass there would leave the unit due today and re-served by
-# the very next queue build -- the unit looked "done" yet never left the queue.
 MIN_PASSED_STAGE = MIN_PASSED_STAGE_INDEX
 
-# Same-day cohorts otherwise stay in lockstep forever: 50 units learned together
-# come due together at every stage. Offsets are deterministic per
-# (fuzz_key, stage) so a rating preview and the committed due date can never
-# disagree. Callers that need exact intervals (tests, migrations) pass no key.
 FUZZ_MIN_INTERVAL_DAYS = 7
 FUZZ_RATIO = 0.05
 
@@ -64,10 +57,6 @@ class UnitScheduleResult:
     # Retained for API compatibility. ``困难`` is a pass on the current policy,
     # so this is always False.
     hard_penalty_applied: bool = False
-    # False when the rating was recorded but the schedule was deliberately left
-    # alone (see ``schedule_locked``). The UI must say so out loud, because a
-    # silently ignored rating is exactly the kind of invisible rule this
-    # scheduler is meant to avoid.
     schedule_changed: bool = True
     # The FSRS card state after this rating. The service persists it on the unit;
     # a locked pass returns the pre-rating state.
@@ -114,11 +103,6 @@ def _fuzz_offset(interval: int, seed: str) -> int:
 
 
 def latest_schedulable_due(today: date) -> date:
-    """Latest due date a rating on ``today`` can produce.
-
-    The ladder tops out at 365 days, plus the same fuzz span a top-stage pass
-    may add. Anything later is not a schedule.
-    """
     span = max(1, round(INTERVAL_DAYS[-1] * FUZZ_RATIO))
     return today + timedelta(days=INTERVAL_DAYS[-1] + span)
 
@@ -138,11 +122,6 @@ def assert_schedulable_due(due: date, *, today: date) -> date:
 
 
 def scheduled_interval_days(stage_index: int, *, fuzz_key: str | None = None) -> int:
-    """Ladder interval with deterministic per-unit spread applied.
-
-    Short intervals are left exact: spreading a 1- or 3-day step would blur the
-    early learning rhythm without easing any real load peak.
-    """
     stage = clamp_stage(stage_index)
     nominal = INTERVAL_DAYS[stage]
     if fuzz_key is None or nominal < FUZZ_MIN_INTERVAL_DAYS:
@@ -171,19 +150,6 @@ def rate_unit(
     lapse_original_days: int | None = None,
     lapse_started_on: date | None = None,
 ) -> UnitScheduleResult:
-    """Rate one unit through the production FSRS scheduler.
-
-    A new card's first two checkpoints are product-fixed: a 20-minute same-day
-    re-check, then the overnight check on day 2. ``early_step`` is that counter
-    (0 = anchored, 1 = FSRS owns the interval). ``plan_intraday`` decides whether
-    the unit may be served again later the same day: a first-pass re-check, or a
-    failed grade whose wait grows 10m → 1h → 3h and stops after three retries.
-
-    ``booked_due_date`` is the due date the learner currently sees, before this
-    rating. When ``early_step`` is missing (a row written before the counter
-    existed), the legacy position is inferred from that booked gap and mapped
-    onto the current policy.
-    """
     _ = had_failure_in_encounter
     current_day = today or local_day()
     normalized = normalize_rating(rating)
@@ -198,18 +164,8 @@ def rate_unit(
     )
     previous_interval_days: int | None = None
     if booked_due_date is not None:
-        reviewed_on = (
-            study_day_of(current_state.last_review)
-            if current_state.last_review is not None
-            else None
-        )
-        previous_interval_days = (
-            max(0, (booked_due_date - reviewed_on).days) if reviewed_on else 0
-        )
-    # A row written before ``early_step`` existed has no counter. Infer its
-    # legacy four-step position once from the booked gap, then map it onto the
-    # two-checkpoint anchor (any completed day-level review has already passed
-    # the overnight check). A brand-new card starts anchored.
+        reviewed_on = study_day_of(current_state.last_review) if current_state.last_review is not None else None
+        previous_interval_days = max(0, (booked_due_date - reviewed_on).days) if reviewed_on else 0
     effective_early_step = early_step
     if effective_early_step is None:
         if booked_due_date is None:
@@ -221,21 +177,12 @@ def rate_unit(
                 else max(0, (booked_due_date - current_day).days)
             )
             effective_early_step = migrate_legacy_early_step(
-                infer_early_step(
-                    booked_gap_days=max(int(booked_gap or 0), interval_days(stage_index))
-                )
+                infer_early_step(booked_gap_days=max(int(booked_gap or 0), interval_days(stage_index)))
             )
         else:
             effective_early_step = 0
     intraday_state = intraday or IntradayState.empty()
-    # Wall clock for same-day spacing. Callers that pin a historical study
-    # day (tests, replay) must not be measured against the real clock, or every
-    # wait would already be in the past.
-    opened_at = now or (
-        utc_now_naive()
-        if current_day == local_day()
-        else datetime.combine(current_day, time(4))
-    )
+    opened_at = now or (utc_now_naive() if current_day == local_day() else datetime.combine(current_day, time(4)))
     result = rate_unit_with_fsrs(
         current=current_state,
         has_passed=has_passed,
@@ -265,10 +212,7 @@ def rate_unit(
         was_passed=has_passed,
         schedule_locked=schedule_locked,
         fsrs_due_date=result.due_date,
-        day_deadline=(
-            local_calendar_day_start_as_utc_naive(current_day + timedelta(days=1))
-            - DAY_END_MARGIN
-        ),
+        day_deadline=(local_calendar_day_start_as_utc_naive(current_day + timedelta(days=1)) - DAY_END_MARGIN),
     )
     if not result.schedule_changed:
         # A locked pass records the review but must not move the display
@@ -280,13 +224,8 @@ def rate_unit(
             rating=normalized,
             result=result,
         )
-    # The anchor counter follows a real booking. A pass that only schedules the
-    # 20-minute re-check has not booked the day-level interval yet, and a locked
-    # ahead-of-date pass never moves the counter at all.
     persisted_step = (
-        effective_early_step
-        if not result.schedule_changed or intraday_plan.kind == "step"
-        else result.early_step
+        effective_early_step if not result.schedule_changed or intraday_plan.kind == "step" else result.early_step
     )
     return UnitScheduleResult(
         projected_stage,

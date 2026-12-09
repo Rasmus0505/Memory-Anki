@@ -1,8 +1,3 @@
-/*
- * Global tactile layer: hover lift, spring controls, list stagger.
- * Lives in `components` so page utilities can still override any of it.
- * data-lit / data-pressed are set by shared/ambient/pointerLight.
- */
 @layer components {
   /* Surfaces that react to the pointer keep a flat face; only their depth changes. */
   .ma-lit {
@@ -19,15 +14,11 @@
   }
 
   .ma-tilt[data-lit] {
-    translate: 0 -2px;
-    box-shadow: var(--shadow-lift);
+    translate: 0 -2px; box-shadow: var(--shadow-lift);
     border-color: color-mix(in oklab, var(--color-primary) 22%, var(--color-border));
   }
 
-  .ma-tilt[data-pressed] {
-    translate: 0 0;
-    scale: 0.985;
-  }
+  .ma-tilt[data-pressed] { translate: 0 0; scale: 0.985; }
 
   /* Switch: the thumb springs across and squashes while held. */
   .ma-switch {
@@ -39,25 +30,18 @@
   }
 
   .ma-switch-thumb {
-    transition:
-      translate 420ms var(--ease-spring),
-      scale 160ms var(--ease-spring),
-      box-shadow 240ms ease;
+    transition: translate 420ms var(--ease-spring), scale 160ms var(--ease-spring), box-shadow 240ms ease;
     box-shadow: 0 1px 2px hsl(40 22% 15% / 0.3), inset 0 -1px 0 hsl(40 22% 30% / 0.12);
   }
 
-  .ma-switch:active:not(:disabled) .ma-switch-thumb {
-    scale: 1.2 0.9;
-  }
+  .ma-switch:active:not(:disabled) .ma-switch-thumb { scale: 1.2 0.9; }
 
   /* Tabs and checkboxes settle with a small spring when they become active. */
   .ma-tab-trigger[data-state='active'] {
     animation: ma-control-settle 380ms var(--ease-spring) both;
   }
 
-  button[role='checkbox'][data-state='checked'] {
-    animation: ma-control-settle 340ms var(--ease-spring) both;
-  }
+  button[role='checkbox'][data-state='checked'] { animation: ma-control-settle 340ms var(--ease-spring) both; }
 
   /* First-paint stagger for grids and lists; resident routes never replay it. */
   .ma-stagger > * {
@@ -83,39 +67,21 @@
 }
 
 @keyframes ma-stagger-in {
-  from {
-    opacity: 0;
-    translate: 0 14px;
-    scale: 0.985;
-  }
+  from { opacity: 0; translate: 0 14px; scale: 0.985; }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .ma-tilt,
-  .ma-tilt[data-lit],
-  .ma-tilt[data-pressed] {
-    translate: none;
-    scale: none;
-    transition: none;
-  }
-  .ma-stagger > *,
-.ma-tab-trigger[data-state='active'],
-button[role='checkbox'][data-state='checked'] {
-    animation: none;
-  }
-  .ma-switch-thumb {
-    transition-duration: 1ms;
-  }
+  .ma-tilt, .ma-tilt[data-lit], .ma-tilt[data-pressed] { translate: none; scale: none; transition: none; }
+  .ma-stagger > *, .ma-tab-trigger[data-state='active'], button[role='checkbox'][data-state='checked'] { animation: none; }
+  .ma-switch-thumb { transition-duration: 1ms; }
 }
 
 /* Exam star weights, countdown chip and war-room surfaces. Tokens only. */
 
 :root {
-  --exam-star: var(--color-primary);
-  --exam-star-soft: var(--color-primary-soft);
+  --exam-star: var(--color-primary); --exam-star-soft: var(--color-primary-soft);
   --exam-star-muted: color-mix(in oklab, var(--color-muted-foreground) 45%, transparent);
-  --exam-gold-a: hsl(38 92% 58%);
-  --exam-gold-b: hsl(24 82% 52%);
+  --exam-gold-a: hsl(38 92% 58%); --exam-gold-b: hsl(24 82% 52%);
 }
 
 [data-exam-stars='3']::after {
@@ -133,9 +99,7 @@ button[role='checkbox'][data-state='checked'] {
   opacity: 0.85;
 }
 
-[data-exam-stars='3'][data-card-kind='mindmap']::after {
-  content: none;
-}
+[data-exam-stars='3'][data-card-kind='mindmap']::after { content: none; }
 
 /* === COMBO MILESTONE BURST (情感化视觉：连击里程碑庆祝) === */
 
@@ -154,11 +118,7 @@ button[role='checkbox'][data-state='checked'] {
 }
 
 .memory-anki-combo-burst-stage {
-  position: relative;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  min-width: 280px;
+  position: relative; display: flex; align-items: center; justify-content: center; min-width: 280px;
   min-height: 240px;
 }
 
@@ -181,50 +141,27 @@ button[role='checkbox'][data-state='checked'] {
 }
 
 .memory-anki-combo-burst-kicker {
-  font-size: 13px;
-  font-weight: 800;
-  letter-spacing: 0.16em;
-  text-transform: uppercase;
-  color: #3730a3;
-  opacity: 0.82;
+  font-size: 13px; font-weight: 800; letter-spacing: 0.16em; text-transform: uppercase; color: #3730a3; opacity: 0.82;
 }
 
 .memory-anki-combo-burst-value {
-  font-size: 72px;
-  font-weight: 800;
-  line-height: 1;
-  letter-spacing: -0.02em;
-  color: #111827;
+  font-size: 72px; font-weight: 800; line-height: 1; letter-spacing: -0.02em; color: #111827;
 }
 
 .memory-anki-combo-burst-copy {
-  max-width: 280px;
-  font-size: 15px;
-  font-weight: 600;
-  letter-spacing: 0.04em;
-  color: #312e81;
-  opacity: 0.92;
+  max-width: 280px; font-size: 15px; font-weight: 600; letter-spacing: 0.04em; color: #312e81; opacity: 0.92;
 }
 
 /* === COMPLETION CELEBRATION (情感化视觉：复习完成庆祝) === */
 
 .memory-anki-completion-overlay {
-  position: fixed;
-  inset: 0;
-  z-index: 160;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  pointer-events: none;
-  overflow: hidden;
+  position: fixed; inset: 0; z-index: 160; display: flex; align-items: center; justify-content: center;
+  pointer-events: none; overflow: hidden;
 }
 
 .memory-anki-completion-backdrop {
-  position: absolute;
-  inset: 0;
-  background:
-    radial-gradient(circle at 50% 20%, rgba(129, 140, 248, 0.18), transparent 30%),
-    linear-gradient(180deg, rgba(15, 23, 42, 0.08), rgba(15, 23, 42, 0.02));
+  position: absolute; inset: 0;
+  background: radial-gradient(circle at 50% 20%, rgba(129, 140, 248, 0.18), transparent 30%), linear-gradient(180deg, rgba(15, 23, 42, 0.08), rgba(15, 23, 42, 0.02));
 }
 
 .memory-anki-completion-card {
@@ -243,185 +180,70 @@ button[role='checkbox'][data-state='checked'] {
 }
 
 .memory-anki-completion-icon {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 64px;
-  height: 64px;
-  border-radius: 9999px;
-  background: linear-gradient(135deg, #818cf8, #6366f1);
-  box-shadow: 0 8px 24px rgba(99, 102, 241, 0.35);
+  display: flex; align-items: center; justify-content: center; width: 64px; height: 64px; border-radius: 9999px;
+  background: linear-gradient(135deg, #818cf8, #6366f1); box-shadow: 0 8px 24px rgba(99, 102, 241, 0.35);
 }
 
-.memory-anki-completion-title {
-  font-size: 22px;
-  font-weight: 700;
-  color: #0f172a;
-  letter-spacing: 0.02em;
-}
-
-.memory-anki-completion-copy {
-  font-size: 14px;
-  color: #475569;
-  font-weight: 500;
-}
-
-.memory-anki-completion-stats {
-  display: flex;
-  gap: 28px;
-}
-
-.memory-anki-completion-stat {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 4px;
-}
-
-.memory-anki-completion-stat-value {
-  font-size: 28px;
-  font-weight: 800;
-  line-height: 1;
-}
-
-.memory-anki-completion-stat-label {
-  font-size: 12px;
-  color: #64748b;
-  font-weight: 500;
-}
-
-.memory-anki-review-progress-calm {
-  background: linear-gradient(90deg, #94a3b8, #64748b);
-}
-
-.memory-anki-review-progress-warmup {
-  background: linear-gradient(90deg, #818cf8, #6366f1);
-}
-
-.memory-anki-review-progress-surge {
-  background: linear-gradient(90deg, #6366f1, #10b981);
-}
-
-.memory-anki-review-progress-all-clear {
-  background: linear-gradient(90deg, #6366f1, #10b981, #0f766e);
-}
+.memory-anki-completion-title { font-size: 22px; font-weight: 700; color: #0f172a; letter-spacing: 0.02em; }
+.memory-anki-completion-copy { font-size: 14px; color: #475569; font-weight: 500; }
+.memory-anki-completion-stats { display: flex; gap: 28px; }
+.memory-anki-completion-stat { display: flex; flex-direction: column; align-items: center; gap: 4px; }
+.memory-anki-completion-stat-value { font-size: 28px; font-weight: 800; line-height: 1; }
+.memory-anki-completion-stat-label { font-size: 12px; color: #64748b; font-weight: 500; }
+.memory-anki-review-progress-calm { background: linear-gradient(90deg, #94a3b8, #64748b); }
+.memory-anki-review-progress-warmup { background: linear-gradient(90deg, #818cf8, #6366f1); }
+.memory-anki-review-progress-surge { background: linear-gradient(90deg, #6366f1, #10b981); }
+.memory-anki-review-progress-all-clear { background: linear-gradient(90deg, #6366f1, #10b981, #0f766e); }
 
 .memory-anki-review-combo-badge {
   border-color: rgba(99, 102, 241, 0.22);
-  background: linear-gradient(135deg, rgba(238, 242, 255, 0.96), rgba(224, 231, 255, 0.9));
-  color: #3730a3;
+  background: linear-gradient(135deg, rgba(238, 242, 255, 0.96), rgba(224, 231, 255, 0.9)); color: #3730a3;
   box-shadow: 0 10px 24px rgba(99, 102, 241, 0.12);
 }
 
-.memory-anki-review-combo-badge-pop {
-  animation: memory-anki-review-combo-pop 0.42s ease-out;
-}
-
-.memory-anki-review-complete-ready {
-  box-shadow: 0 10px 30px rgba(99, 102, 241, 0.28);
-}
-
-.memory-anki-review-completion-banner {
-  animation: memory-anki-review-banner-enter 0.5s cubic-bezier(0.16, 1, 0.3, 1);
-}
+.memory-anki-review-combo-badge-pop { animation: memory-anki-review-combo-pop 0.42s ease-out; }
+.memory-anki-review-complete-ready { box-shadow: 0 10px 30px rgba(99, 102, 241, 0.28); }
+.memory-anki-review-completion-banner { animation: memory-anki-review-banner-enter 0.5s cubic-bezier(0.16, 1, 0.3, 1); }
 
 .memory-anki-review-card-flash::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-  border-radius: 1rem;
+  content: ""; position: absolute; inset: 0; pointer-events: none; border-radius: 1rem;
   animation: memory-anki-review-card-flash 0.65s ease-out forwards;
-}
-
-.memory-anki-review-card-flash-category_expand::after,
-.memory-anki-review-card-flash-next_level_expand::after {
-  box-shadow: inset 0 0 0 2px rgba(99, 102, 241, 0.22), inset 0 0 48px rgba(129, 140, 248, 0.12);
-}
-
-.memory-anki-review-card-flash-card_reveal::after {
-  box-shadow: inset 0 0 0 2px rgba(16, 185, 129, 0.24), inset 0 0 48px rgba(16, 185, 129, 0.16);
-}
-
-.memory-anki-review-card-flash-branch_clear::after {
-  box-shadow: inset 0 0 0 2px rgba(99, 102, 241, 0.22), inset 0 0 64px rgba(16, 185, 129, 0.18);
-}
-
-.memory-anki-review-card-flash-all_clear_ready::after,
-.memory-anki-review-card-flash-session_complete::after {
-  box-shadow: inset 0 0 0 3px rgba(99, 102, 241, 0.32), inset 0 0 80px rgba(129, 140, 248, 0.24);
-}
-
-.memory-anki-review-card-flash-session_reset::after {
-  box-shadow: inset 0 0 0 2px rgba(148, 163, 184, 0.22), inset 0 0 40px rgba(148, 163, 184, 0.16);
-}
-
-@keyframes memory-anki-review-combo-pop {
-  0% {
-    transform: scale(1);
-  }
-  36% {
-    transform: scale(1.08);
-  }
-  100% {
-    transform: scale(1);
-  }
+}@keyframes memory-anki-review-combo-pop {
+  0% { transform: scale(1); }
+  36% { transform: scale(1.08); }
+  100% { transform: scale(1); }
 }
 
 @keyframes memory-anki-review-banner-enter {
-  0% {
-    opacity: 0;
-    transform: translateY(-8px) scale(0.98);
-  }
-  100% {
-    opacity: 1;
-    transform: translateY(0) scale(1);
-  }
+  0% { opacity: 0; transform: translateY(-8px) scale(0.98); }
+  100% { opacity: 1; transform: translateY(0) scale(1); }
 }
 
 @keyframes memory-anki-review-card-flash {
-  0% {
-    opacity: 0;
-  }
-  20% {
-    opacity: 1;
-  }
-  100% {
-    opacity: 0;
-  }
+  0% { opacity: 0; }
+  20% { opacity: 1; }
+  100% { opacity: 0; }
 }
 
 .memory-anki-feedback-layer {
-  position: fixed;
-  inset: 0;
-  z-index: 150;
-  pointer-events: none;
-  overflow: hidden;
+  position: fixed; inset: 0; z-index: 150; pointer-events: none; overflow: hidden;
 }
 
 .memory-anki-feedback-screen {
-  position: absolute;
-  inset: 0;
-  opacity: 0;
+  position: absolute; inset: 0; opacity: 0;
   animation: memory-anki-feedback-screen 0.42s var(--memory-anki-feedback-ease) forwards;
 }
 
 .memory-anki-feedback-screen-soft {
-  background:
-    radial-gradient(circle at 50% 35%, rgba(56, 189, 248, 0.08), transparent 34%),
-    linear-gradient(180deg, rgba(125, 211, 252, 0.04), transparent 48%);
+  background: radial-gradient(circle at 50% 35%, rgba(56, 189, 248, 0.08), transparent 34%), linear-gradient(180deg, rgba(125, 211, 252, 0.04), transparent 48%);
 }
 
 .memory-anki-feedback-screen-navigation {
-  background:
-    radial-gradient(circle at 50% 15%, rgba(96, 165, 250, 0.12), transparent 30%),
-    linear-gradient(180deg, rgba(191, 219, 254, 0.07), transparent 44%);
+  background: radial-gradient(circle at 50% 15%, rgba(96, 165, 250, 0.12), transparent 30%), linear-gradient(180deg, rgba(191, 219, 254, 0.07), transparent 44%);
 }
 
 .memory-anki-feedback-screen-celebration {
-  background:
-    radial-gradient(circle at 50% 22%, rgba(129, 140, 248, 0.15), transparent 28%),
-    linear-gradient(180deg, rgba(165, 180, 252, 0.08), transparent 44%);
+  background: radial-gradient(circle at 50% 22%, rgba(129, 140, 248, 0.15), transparent 28%), linear-gradient(180deg, rgba(165, 180, 252, 0.08), transparent 44%);
 }
 
 .memory-anki-feedback-burst {
@@ -436,246 +258,120 @@ button[role='checkbox'][data-state='checked'] {
   filter: saturate(1.02);
 }
 
-.memory-anki-feedback-level-micro {
-  animation-duration: 0.42s;
-}
+.memory-anki-feedback-level-micro { animation-duration: 0.42s; }
+.memory-anki-feedback-level-milestone { animation-duration: 0.78s; }
 
-.memory-anki-feedback-level-milestone {
-  animation-duration: 0.78s;
-}
-
-.memory-anki-feedback-ring,
-.memory-anki-feedback-core,
-.memory-anki-feedback-sparks {
-  position: absolute;
-  inset: 0;
-  border-radius: 999px;
+.memory-anki-feedback-ring, .memory-anki-feedback-core, .memory-anki-feedback-sparks {
+  position: absolute; inset: 0; border-radius: 999px;
 }
 
 .memory-anki-feedback-ring {
   border: 1.5px solid hsl(var(--feedback-hue) 88% 56% / 0.78);
-  box-shadow:
-    0 0 0 1px hsl(var(--feedback-hue) 90% 66% / 0.16),
-    0 0 18px hsl(var(--feedback-hue) 90% 64% / 0.16);
+  box-shadow: 0 0 0 1px hsl(var(--feedback-hue) 90% 66% / 0.16), 0 0 18px hsl(var(--feedback-hue) 90% 64% / 0.16);
   animation: memory-anki-feedback-ring 0.58s var(--memory-anki-feedback-ease) forwards;
 }
 
 .memory-anki-feedback-core {
   inset: calc(var(--feedback-size) * 0.36);
-  background:
-    radial-gradient(circle at 35% 35%, rgba(255, 255, 255, 0.82), transparent 36%),
-    radial-gradient(circle at 60% 60%, hsl(var(--feedback-hue) 88% 56% / 0.72), transparent 74%);
-  box-shadow:
-    0 0 12px hsl(var(--feedback-hue) 86% 62% / 0.28),
-    0 0 24px hsl(var(--feedback-hue) 86% 62% / 0.12);
+  background: radial-gradient(circle at 35% 35%, rgba(255, 255, 255, 0.82), transparent 36%), radial-gradient(circle at 60% 60%, hsl(var(--feedback-hue) 88% 56% / 0.72), transparent 74%);
+  box-shadow: 0 0 12px hsl(var(--feedback-hue) 86% 62% / 0.28), 0 0 24px hsl(var(--feedback-hue) 86% 62% / 0.12);
   animation: memory-anki-feedback-core 0.46s ease-out forwards;
 }
 
 .memory-anki-feedback-sparks {
-  background:
-    radial-gradient(circle at 50% 2%, hsl(var(--feedback-hue) 90% 62% / 0.56) 0 5%, transparent 6%),
-    radial-gradient(circle at 98% 50%, hsl(var(--feedback-hue) 90% 66% / 0.46) 0 5%, transparent 6%),
-    radial-gradient(circle at 50% 98%, hsl(var(--feedback-hue) 90% 66% / 0.42) 0 5%, transparent 6%);
+  background: radial-gradient(circle at 50% 2%, hsl(var(--feedback-hue) 90% 62% / 0.56) 0 5%, transparent 6%), radial-gradient(circle at 98% 50%, hsl(var(--feedback-hue) 90% 66% / 0.46) 0 5%, transparent 6%), radial-gradient(circle at 50% 98%, hsl(var(--feedback-hue) 90% 66% / 0.42) 0 5%, transparent 6%);
   animation: memory-anki-feedback-sparks 0.58s var(--memory-anki-feedback-ease) forwards;
 }
 
-.memory-anki-feedback-level-micro .memory-anki-feedback-sparks {
-  display: none;
+.memory-anki-feedback-level-micro .memory-anki-feedback-sparks { display: none; }
+.memory-anki-feedback-level-micro .memory-anki-feedback-core { inset: calc(var(--feedback-size) * 0.42); }
+
+.memory-anki-feedback-burst-navigation .memory-anki-feedback-ring, .memory-anki-feedback-burst-navigation .memory-anki-feedback-core {
+  box-shadow: 0 0 0 1px rgba(96, 165, 250, 0.18), 0 0 28px rgba(59, 130, 246, 0.14);
 }
 
-.memory-anki-feedback-level-micro .memory-anki-feedback-core {
-  inset: calc(var(--feedback-size) * 0.42);
+.memory-anki-feedback-burst-toggle .memory-anki-feedback-ring, .memory-anki-feedback-burst-toggle .memory-anki-feedback-core {
+  box-shadow: 0 0 0 1px rgba(74, 222, 128, 0.16), 0 0 26px rgba(34, 197, 94, 0.14);
 }
 
-.memory-anki-feedback-burst-navigation .memory-anki-feedback-ring,
-.memory-anki-feedback-burst-navigation .memory-anki-feedback-core {
-  box-shadow:
-    0 0 0 1px rgba(96, 165, 250, 0.18),
-    0 0 28px rgba(59, 130, 246, 0.14);
+.memory-anki-feedback-burst-shortcut .memory-anki-feedback-ring, .memory-anki-feedback-burst-shortcut .memory-anki-feedback-core {
+  box-shadow: 0 0 0 1px rgba(192, 132, 252, 0.16), 0 0 30px rgba(168, 85, 247, 0.14);
 }
 
-.memory-anki-feedback-burst-toggle .memory-anki-feedback-ring,
-.memory-anki-feedback-burst-toggle .memory-anki-feedback-core {
-  box-shadow:
-    0 0 0 1px rgba(74, 222, 128, 0.16),
-    0 0 26px rgba(34, 197, 94, 0.14);
+.memory-anki-feedback-burst-create .memory-anki-feedback-ring, .memory-anki-feedback-burst-create .memory-anki-feedback-core, .memory-anki-feedback-burst-reward .memory-anki-feedback-ring, .memory-anki-feedback-burst-reward .memory-anki-feedback-core {
+  box-shadow: 0 0 0 1px rgba(250, 204, 21, 0.18), 0 0 30px rgba(99, 102, 241, 0.16);
 }
 
-.memory-anki-feedback-burst-shortcut .memory-anki-feedback-ring,
-.memory-anki-feedback-burst-shortcut .memory-anki-feedback-core {
-  box-shadow:
-    0 0 0 1px rgba(192, 132, 252, 0.16),
-    0 0 30px rgba(168, 85, 247, 0.14);
+.memory-anki-feedback-burst-danger .memory-anki-feedback-ring, .memory-anki-feedback-burst-danger .memory-anki-feedback-core {
+  box-shadow: 0 0 0 1px rgba(248, 113, 113, 0.18), 0 0 28px rgba(239, 68, 68, 0.14);
 }
 
-.memory-anki-feedback-burst-create .memory-anki-feedback-ring,
-.memory-anki-feedback-burst-create .memory-anki-feedback-core,
-.memory-anki-feedback-burst-reward .memory-anki-feedback-ring,
-.memory-anki-feedback-burst-reward .memory-anki-feedback-core {
-  box-shadow:
-    0 0 0 1px rgba(250, 204, 21, 0.18),
-    0 0 30px rgba(99, 102, 241, 0.16);
-}
-
-.memory-anki-feedback-burst-danger .memory-anki-feedback-ring,
-.memory-anki-feedback-burst-danger .memory-anki-feedback-core {
-  box-shadow:
-    0 0 0 1px rgba(248, 113, 113, 0.18),
-    0 0 28px rgba(239, 68, 68, 0.14);
-}
-
-.memory-anki-feedback-burst-hover {
-  animation-duration: 0.54s;
-}
-
-.memory-anki-feedback-burst-hover .memory-anki-feedback-core {
-  display: none;
-}
+.memory-anki-feedback-burst-hover { animation-duration: 0.54s; }
+.memory-anki-feedback-burst-hover .memory-anki-feedback-core { display: none; }
 
 @keyframes memory-anki-feedback-screen {
-  0% {
-    opacity: 0;
-  }
-  20% {
-    opacity: 0.86;
-  }
-  100% {
-    opacity: 0;
-  }
+  0% { opacity: 0; }
+  20% { opacity: 0.86; }
+  100% { opacity: 0; }
 }
 
 @keyframes memory-anki-feedback-burst {
-  0% {
-    opacity: 0;
-    transform: translate(-50%, -50%) scale(0.78);
-  }
-  18% {
-    opacity: 1;
-  }
-  100% {
-    opacity: 0;
-    transform: translate(-50%, -50%) scale(1.04);
-  }
+  0% { opacity: 0; transform: translate(-50%, -50%) scale(0.78); }
+  18% { opacity: 1; }
+  100% { opacity: 0; transform: translate(-50%, -50%) scale(1.04); }
 }
 
 @keyframes memory-anki-feedback-ring {
-  0% {
-    opacity: 0;
-    transform: scale(0.46);
-  }
-  24% {
-    opacity: 1;
-  }
-  100% {
-    opacity: 0;
-    transform: scale(1.06);
-  }
+  0% { opacity: 0; transform: scale(0.46); }
+  24% { opacity: 1; }
+  100% { opacity: 0; transform: scale(1.06); }
 }
 
 @keyframes memory-anki-feedback-core {
-  0% {
-    opacity: 0;
-    transform: scale(0.42);
-  }
-  32% {
-    opacity: 0.88;
-    transform: scale(1);
-  }
-  100% {
-    opacity: 0;
-    transform: scale(1.08);
-  }
+  0% { opacity: 0; transform: scale(0.42); }
+  32% { opacity: 0.88; transform: scale(1); }
+  100% { opacity: 0; transform: scale(1.08); }
 }
 
 @keyframes memory-anki-feedback-sparks {
-  0% {
-    opacity: 0;
-    transform: scale(0.58) rotate(0deg);
-  }
-  26% {
-    opacity: 0.78;
-  }
-  100% {
-    opacity: 0;
-    transform: scale(1.1) rotate(14deg);
-  }
+  0% { opacity: 0; transform: scale(0.58) rotate(0deg); }
+  26% { opacity: 0.78; }
+  100% { opacity: 0; transform: scale(1.1) rotate(14deg); }
 }
 
-.memory-anki-reactflow-edge-selected path,
-.memory-anki-reactflow-edge-selected .react-flow__edge-path {
-  stroke: #5458d6 !important;
-  filter: drop-shadow(0 0 8px rgba(99, 102, 241, 0.18));
+.memory-anki-reactflow-edge-selected path, .memory-anki-reactflow-edge-selected .react-flow__edge-path {
+  stroke: #5458d6 !important; filter: drop-shadow(0 0 8px rgba(99, 102, 241, 0.18));
   animation: memory-anki-reactflow-edge-pulse 360ms ease-out;
 }
 
 @keyframes memory-anki-reactflow-edge-pulse {
-  0% {
-    opacity: 0.72;
-    stroke-dasharray: 8 12;
-    stroke-dashoffset: 20;
-  }
-  100% {
-    opacity: 1;
-    stroke-dasharray: none;
-    stroke-dashoffset: 0;
-  }
+  0% { opacity: 0.72; stroke-dasharray: 8 12; stroke-dashoffset: 20; }
+  100% { opacity: 1; stroke-dasharray: none; stroke-dashoffset: 0; }
 }
 
-/* === FREESTYLE FLOW CONFIRMATION ===
-   One breath at the edge of the card the learner is already looking at. Peripheral by
-   construction: an inset ring, no scale, no motion across the surface, nothing at
-   screen center. Answers "recorded" without asking to be read. */
-
-/* Its own keyed element rather than a ::after on the card: two rates inside one
-   breath window must restart the animation, and re-adding an identical class to a
-   surviving element does not. */
 .memory-anki-freestyle-breath {
-  position: absolute;
-  inset: 0;
-  z-index: 20;
-  pointer-events: none;
-  border-radius: inherit;
+  position: absolute; inset: 0; z-index: 20; pointer-events: none; border-radius: inherit;
   animation: memory-anki-freestyle-breath 520ms ease-out forwards;
 }
 
-.memory-anki-freestyle-breath-affirm {
-  box-shadow:
-    inset 0 0 0 2px color-mix(in oklab, var(--color-rate-good) 38%, transparent);
-}
+.memory-anki-freestyle-breath-affirm { box-shadow: inset 0 0 0 2px color-mix(in oklab, var(--color-rate-good) 38%, transparent); }
 
 /* 忘记/困难 is information, not a loss: a neutral note, never a red alarm. */
-.memory-anki-freestyle-breath-note {
-  box-shadow:
-    inset 0 0 0 2px color-mix(in oklab, var(--color-stage-muted) 30%, transparent);
-}
+.memory-anki-freestyle-breath-note { box-shadow: inset 0 0 0 2px color-mix(in oklab, var(--color-stage-muted) 30%, transparent); }
 
 @keyframes memory-anki-freestyle-breath {
-  0% {
-    opacity: 0;
-  }
-  22% {
-    opacity: 1;
-  }
-  100% {
-    opacity: 0;
-  }
+  0% { opacity: 0; }
+  22% { opacity: 1; }
+  100% { opacity: 0; }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .memory-anki-freestyle-breath {
-    animation-duration: 1ms;
-  }
+  .memory-anki-freestyle-breath { animation-duration: 1ms; }
 }
 
-.memory-anki-warm-panel {
-  border: 1px solid var(--color-border);
-  background: var(--color-card);
-  box-shadow: var(--shadow-card);
-}
+.memory-anki-warm-panel { border: 1px solid var(--color-border); background: var(--color-card); box-shadow: var(--shadow-card); }
 
 .dark .memory-anki-warm-panel {
   background: color-mix(in oklab, var(--color-card) 92%, var(--color-background));
-  box-shadow:
-    inset 0 1px 0 hsl(40 40% 96% / 0.04),
-    var(--shadow-card);
+  box-shadow: inset 0 1px 0 hsl(40 40% 96% / 0.04), var(--shadow-card);
 }

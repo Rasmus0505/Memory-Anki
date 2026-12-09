@@ -1,13 +1,5 @@
 import type { PalaceQuizQuestion } from '@/shared/api/contracts'
 
-/**
- * 复制题目 writes one answering window's questions as plain text: numbered stem,
- * options, the answer for that question type, and 解析. It is meant for pasting
- * into notes or an AI chat, so nothing is escaped and no markdown is emitted.
- *
- * The scope is the whole loaded window, not the single question on screen and
- * not the visible question-number page.
- */
 export type QuizCopyQuestion = Pick<
   PalaceQuizQuestion,
   'question_type' | 'stem' | 'options' | 'answer_payload' | 'analysis'
@@ -20,11 +12,7 @@ function text(value: unknown) {
 function formatChoiceAnswer(question: QuizCopyQuestion) {
   const payload = question.answer_payload ?? {}
   const ids = Array.from(
-    new Set(
-      [...(payload.correct_option_ids ?? []), payload.correct_option_id]
-        .map((id) => text(id))
-        .filter(Boolean),
-    ),
+    new Set([...(payload.correct_option_ids ?? []), payload.correct_option_id].map((id) => text(id)).filter(Boolean)),
   )
   if (ids.length === 0) return ''
   return ids
@@ -76,9 +64,7 @@ export function formatQuizQuestionCopyAnswer(question: QuizCopyQuestion) {
     case 'categorization': {
       const items = payload.items ?? []
       if (items.length === 0) return ''
-      const categoryName = new Map(
-        (payload.categories ?? []).map((category) => [category.id, text(category.name)]),
-      )
+      const categoryName = new Map((payload.categories ?? []).map((category) => [category.id, text(category.name)]))
       return `答案：${items
         .map((item) => {
           const categoryId = text(item.category_id)
@@ -151,7 +137,5 @@ export function buildQuizQuestionCopyBlock(question: QuizCopyQuestion, index: nu
 
 /** The clipboard payload for 复制题目. Empty when the window has no questions. */
 export function buildQuizQuestionsCopyText(questions: readonly QuizCopyQuestion[]) {
-  return questions
-    .map((question, index) => buildQuizQuestionCopyBlock(question, index))
-    .join('\n\n')
+  return questions.map((question, index) => buildQuizQuestionCopyBlock(question, index)).join('\n\n')
 }

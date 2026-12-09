@@ -28,9 +28,7 @@ function displayModeSummary() {
 }
 
 export function runtimeReleaseId() {
-  return typeof __MEMORY_ANKI_RELEASE_ID__ === 'string'
-    ? __MEMORY_ANKI_RELEASE_ID__
-    : 'unknown'
+  return typeof __MEMORY_ANKI_RELEASE_ID__ === 'string' ? __MEMORY_ANKI_RELEASE_ID__ : 'unknown'
 }
 
 export function buildRuntimeDiagnostics({ area, error, componentStack }: RuntimeDiagnosticsInput) {

@@ -16,19 +16,7 @@ interface UseCardEditGestureInput {
   onSecondPress: (point: { x: number; y: number }) => void
 }
 
-/**
- * Capture-phase owner for "double-click this card to edit".
- * Children, highlight markup, and React Flow drag cannot swallow the press
- * before it is counted. A second press that Chrome retargets off the card is
- * completed by the window listener in `cardEditGesture`.
- */
-export function useCardEditGesture({
-  nodeId,
-  shellRef,
-  enabled,
-  blockNativeTextSelection,
-  onSecondPress,
-}: UseCardEditGestureInput) {
+export function useCardEditGesture({ nodeId, shellRef, enabled, blockNativeTextSelection, onSecondPress }: UseCardEditGestureInput) {
   const onSecondPressRef = useRef(onSecondPress)
   onSecondPressRef.current = onSecondPress
 
@@ -59,12 +47,7 @@ export function useCardEditGesture({
       const followUp = event.detail > 1 || consumeCardDoubleClick(nodeId)
       if (!followUp) {
         const rect = shell.getBoundingClientRect()
-        armCardEditPress(nodeId, {
-          left: rect.left,
-          top: rect.top,
-          right: rect.right,
-          bottom: rect.bottom,
-        })
+        armCardEditPress(nodeId, { left: rect.left, top: rect.top, right: rect.right, bottom: rect.bottom })
         return
       }
       event.preventDefault()
@@ -75,9 +58,7 @@ export function useCardEditGesture({
     const onMouseDown = (event: MouseEvent) => {
       if (event.button !== 0 || isCardEditControlTarget(event.target)) return
       const target = event.target instanceof Element ? event.target : null
-      const onText = Boolean(
-        target?.closest('.mindmap-node-text, [data-emphasis="highlight"], .mindmap-rich-text'),
-      )
+      const onText = Boolean(target?.closest('.mindmap-node-text, [data-emphasis="highlight"], .mindmap-rich-text'))
       // Stop the native word-selection that makes Chrome drop dblclick on yellow text.
       if (blockNativeTextSelection && onText) event.preventDefault()
       if (event.detail > 1) {

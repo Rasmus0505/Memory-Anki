@@ -14,10 +14,6 @@ export type AiRemediationPlacement = 'random_interleave' | 'remediation_block'
 export type AiRemediationEscalation = 'confirm' | 'until_all_correct'
 export type AiRemediationBatchMode = 'all' | 'count' | 'percent'
 
-/**
- * 补漏方式（全应用只有这一份，跨轮次、跨设备沿用）：刷题流每一轮的补漏设置从这里来，
- * 在任何地方改了都写回这里。`aiRoute` / `aiEffort` 是上次确认过的出题模型：记住后自动出题不再弹窗。
- */
 export interface AiRemediationPrefs {
   mode: AiRemediationMode
   triggerTiming: AiRemediationTriggerTiming
@@ -55,9 +51,7 @@ export function sanitizeAiRemediationPrefs(
   const input = raw ?? {}
   const mode: AiRemediationMode = input.mode === 'automatic' ? 'automatic' : 'manual'
   const triggerTiming: AiRemediationTriggerTiming =
-    input.triggerTiming === 'blocking' || input.triggerTiming === 'after_round'
-      ? input.triggerTiming
-      : 'background'
+    input.triggerTiming === 'blocking' || input.triggerTiming === 'after_round' ? input.triggerTiming : 'background'
   const placement: AiRemediationPlacement =
     input.placement === 'random_interleave' ? 'random_interleave' : 'remediation_block'
   const escalation: AiRemediationEscalation =
@@ -69,8 +63,7 @@ export function sanitizeAiRemediationPrefs(
     ? Math.min(Math.round(rawValue), batchMode === 'percent' ? 100 : 200)
     : batchMode === 'count' ? 5 : 30
   const route = input.aiRoute
-  const aiRoute: AiRouteRef | null = route && typeof route === 'object'
-    && typeof route.provider_id === 'string' && typeof route.key_id === 'string' && typeof route.model === 'string'
+  const aiRoute: AiRouteRef | null = route && typeof route === 'object' && typeof route.provider_id === 'string' && typeof route.key_id === 'string' && typeof route.model === 'string'
     ? { provider_id: route.provider_id, key_id: route.key_id, model: route.model }
     : null
   const aiEffort: AiEffort | null = input.aiEffort === 'off' || input.aiEffort === 'low' || input.aiEffort === 'medium' || input.aiEffort === 'high'
@@ -178,10 +171,6 @@ export function useAiRemediationPrefs(): [
   AiRemediationPrefs,
   (patch: Partial<AiRemediationPrefs>) => AiRemediationPrefs,
 ] {
-  const prefs = useSyncExternalStore(
-    subscribe,
-    readAiRemediationPrefs,
-    () => DEFAULT_AI_REMEDIATION_PREFS,
-  )
+  const prefs = useSyncExternalStore(subscribe, readAiRemediationPrefs, () => DEFAULT_AI_REMEDIATION_PREFS)
   return [prefs, writeAiRemediationPrefs]
 }

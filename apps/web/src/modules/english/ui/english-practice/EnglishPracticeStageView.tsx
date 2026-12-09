@@ -1,11 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react'
 import { Link, useParams } from 'react-router-dom'
-import {
-  ArrowLeft,
-  GripHorizontal,
-  GripVertical,
-  RotateCcw,
-} from 'lucide-react'
+import { ArrowLeft, GripHorizontal, GripVertical, RotateCcw } from 'lucide-react'
 import { Button } from '@/shared/components/ui/button'
 import { cue } from '@/shared/fx'
 import { cn } from '@/shared/lib/utils'
@@ -160,16 +155,10 @@ export default function EnglishPracticeStageView() {
         elapsedMs,
         graded: attempt.graded || shouldAutoGrade,
       }
-      void persistAttempt(nextAttempt, {
-        answers: nextAnswers,
-        elapsedMs,
-        graded: nextAttempt.graded,
-      })
+      void persistAttempt(nextAttempt, { answers: nextAnswers, elapsedMs, graded: nextAttempt.graded })
 
       if (
-        attempt.gradingMode === 'submit_all' &&
-        passage?.kind === 'cloze' &&
-        activeIndex < questions.length - 1
+        attempt.gradingMode === 'submit_all' && passage?.kind === 'cloze' && activeIndex < questions.length - 1
       ) {
         setActiveIndex((idx) => Math.min(questions.length - 1, idx + 1))
       }
@@ -253,9 +242,7 @@ export default function EnglishPracticeStageView() {
 
   if (loading) {
     return (
-      <div className="flex min-h-[60vh] items-center justify-center text-sm text-muted-foreground">
-        正在打开篇目…
-      </div>
+      <div className="flex min-h-[60vh] items-center justify-center text-sm text-muted-foreground">正在打开篇目…</div>
     )
   }
 
@@ -263,18 +250,13 @@ export default function EnglishPracticeStageView() {
     return (
       <div className="mx-auto flex max-w-xl flex-col items-center gap-3 py-16 text-center">
         <p className="text-sm text-destructive">{error || '篇目不存在'}</p>
-        <Button asChild variant="outline">
-          <Link to="/english/practice">返回英语刷题流</Link>
-        </Button>
+        <Button asChild variant="outline"><Link to="/english/practice">返回英语刷题流</Link></Button>
       </div>
     )
   }
 
   return (
-    <div
-      className="flex h-dvh flex-col overflow-hidden bg-background"
-      data-testid="english-practice-stage"
-    >
+    <div className="flex h-dvh flex-col overflow-hidden bg-background" data-testid="english-practice-stage" >
       <header className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-border/70 bg-card px-3 pb-2 pt-[calc(var(--safe-top)+0.5rem)] sm:px-4">
         <div className="flex min-w-0 items-center gap-2">
           <Link
@@ -386,14 +368,8 @@ export default function EnglishPracticeStageView() {
                 note: '',
                 uncertain: false,
               }
-              const nextQMarks = {
-                ...attempt.questionMarks,
-                [currentQuestion.id]: updater(existing),
-              }
-              void persistAttempt(
-                { ...attempt, questionMarks: nextQMarks },
-                { questionMarks: nextQMarks },
-              )
+              const nextQMarks = {...attempt.questionMarks, [currentQuestion.id]: updater(existing) }
+              void persistAttempt({ ...attempt, questionMarks: nextQMarks }, { questionMarks: nextQMarks })
             }}
             onSubmitAll={handleSubmitAll}
           />

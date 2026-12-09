@@ -1,9 +1,5 @@
 import type { QuizFlowEvent } from './types'
 
-/**
- * 离线发件箱：只存"还没送达服务器的事件"，不存第二份进度。
- * 刷新、断网、切后台都不会丢；送达后立刻删除。事件编号唯一，重发无害。
- */
 const PREFIX = 'quiz-flow:outbox:'
 
 export function readOutbox(roundId: string): QuizFlowEvent[] {

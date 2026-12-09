@@ -58,9 +58,7 @@ def create_template_from_palace(
     return _template_json(template)
 
 
-def delete_template(
-    session: Session, template_id: int, *, uow: UnitOfWork
-) -> bool:
+def delete_template(session: Session, template_id: int, *, uow: UnitOfWork) -> bool:
     template = session.get(PalaceTemplate, template_id)
     if not template:
         return False

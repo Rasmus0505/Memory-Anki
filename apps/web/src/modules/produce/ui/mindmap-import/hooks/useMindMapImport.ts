@@ -27,13 +27,7 @@ export async function readClipboardTextForMindMapImport(): Promise<string> {
   }
 }
 
-export function useMindMapImport({
-  entityKey,
-  editorState,
-  setEditorState,
-  applyEditorState,
-  selectedNodeUid = null,
-}: UseMindMapImportOptions) {
+export function useMindMapImport({ entityKey, editorState, setEditorState, applyEditorState, selectedNodeUid = null }: UseMindMapImportOptions) {
   const [importOpen, setImportOpen] = useState(false)
   const [error, setError] = useState('')
   const [sourceTree, setSourceTree] = useState<MindMapImportSourceTree | null>(null)

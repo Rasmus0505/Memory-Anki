@@ -1,11 +1,4 @@
-import {
-  useCallback,
-  useLayoutEffect,
-  useRef,
-  useState,
-  type RefObject,
-  type WheelEvent,
-} from 'react'
+import { useCallback, useLayoutEffect, useRef, useState, type RefObject, type WheelEvent } from 'react'
 
 export const PWA_SWIPE_CARD_GAP_PX = 12
 const AXIS_LOCK_THRESHOLD_PX = 6
@@ -203,8 +196,7 @@ export function useDouyinSwipePhysics({
     if (!stage) return
 
     const resolveScroller = (target: EventTarget | null): HTMLElement | null =>
-      (target instanceof Element ? target.closest<HTMLElement>('[data-qf-scroll]') : null)
-      ?? scrollBodyRef.current
+      (target instanceof Element ? target.closest<HTMLElement>('[data-qf-scroll]') : null) ?? scrollBodyRef.current
 
     const animateTrackTo = (
       targetY: number,
@@ -298,8 +290,7 @@ export function useDouyinSwipePhysics({
 
       trackState.samples.push({ y: touch.clientY, t: now })
       while (
-        trackState.samples.length > 2
-        && now - trackState.samples[0].t > VELOCITY_WINDOW_MS
+        trackState.samples.length > 2 && now - trackState.samples[0].t > VELOCITY_WINDOW_MS
       ) {
         trackState.samples.shift()
       }
@@ -333,8 +324,7 @@ export function useDouyinSwipePhysics({
         if (pullingPastBottom || pullingPastTop) {
           // Reset accumulation if direction flipped
           if (
-            (pullingPastBottom && trackState.edgePullPx > 0)
-            || (pullingPastTop && trackState.edgePullPx < 0)
+            (pullingPastBottom && trackState.edgePullPx > 0) || (pullingPastTop && trackState.edgePullPx < 0)
           ) {
             trackState.edgePullPx = 0
           }
@@ -362,8 +352,7 @@ export function useDouyinSwipePhysics({
 
       // If handed off from inner scroll and the user reverses back into the card, yield back to scroll.
       if (
-        (trackState.handoffDir === 1 && rawOffset > 0)
-        || (trackState.handoffDir === -1 && rawOffset < 0)
+        (trackState.handoffDir === 1 && rawOffset > 0) || (trackState.handoffDir === -1 && rawOffset < 0)
       ) {
         trackState.lockedAxis = 'scroll'
         trackState.handoffDir = 0
@@ -387,9 +376,7 @@ export function useDouyinSwipePhysics({
       }
 
       const atEdge = (rawOffset < 0 && !canNext) || (rawOffset > 0 && !canPrev)
-      const visualOffset = atEdge
-        ? computeRubberBandOffset(rawOffset, stageHeight)
-        : rawOffset
+      const visualOffset = atEdge ? computeRubberBandOffset(rawOffset, stageHeight) : rawOffset
       trackState.lastOffset = visualOffset
 
       const distThreshold = stageHeight > 0
@@ -457,9 +444,7 @@ export function useDouyinSwipePhysics({
       const isHandoff = trackState.handoffDir !== 0
       const effectiveDy = isHandoff
         ? trackState.lastOffset
-        : trackState.lockedAxis === 'vertical-swipe' && trackState.lastOffset !== 0
-          ? trackState.lastOffset
-          : totalDy
+        : trackState.lockedAxis === 'vertical-swipe' && trackState.lastOffset !== 0 ? trackState.lastOffset : totalDy
 
       const horizontalDominated = isHandoff
         ? Math.abs(effectiveDy) < MIN_FLICK_DISTANCE_PX
@@ -472,15 +457,11 @@ export function useDouyinSwipePhysics({
       const canSwipeDown = (isHandoff || !trackState.canScrollUp) && canPrev
 
       const commitNext =
-        !horizontalDominated
-        && canSwipeUp
-        && effectiveDy < 0
+        !horizontalDominated && canSwipeUp && effectiveDy < 0
         && (Math.abs(effectiveDy) >= distThreshold || vy <= -FLICK_VELOCITY_PX_MS)
 
       const commitPrev =
-        !horizontalDominated
-        && canSwipeDown
-        && effectiveDy > 0
+        !horizontalDominated && canSwipeDown && effectiveDy > 0
         && (Math.abs(effectiveDy) >= distThreshold || vy >= FLICK_VELOCITY_PX_MS)
 
       if (!commitNext && !commitPrev) {
@@ -501,9 +482,7 @@ export function useDouyinSwipePhysics({
         return
       }
 
-      const targetY = commitNext
-        ? -(stageHeight + PWA_SWIPE_CARD_GAP_PX)
-        : stageHeight + PWA_SWIPE_CARD_GAP_PX
+      const targetY = commitNext ? -(stageHeight + PWA_SWIPE_CARD_GAP_PX) : stageHeight + PWA_SWIPE_CARD_GAP_PX
       const remaining = Math.abs(targetY - trackState.lastOffset)
       const durationMs = computeSettleDurationMs(remaining, vy)
 
@@ -537,9 +516,7 @@ export function useDouyinSwipePhysics({
   const handleWheel = useCallback((event: WheelEvent<HTMLDivElement>) => {
     const { disabled: isDisabled, hasNext: canNext, hasPrev: canPrev, onCommitNext: goNext, onCommitPrev: goPrev } = latestRef.current
     if (isDisabled || Math.abs(event.deltaY) < Math.abs(event.deltaX)) return
-    const scroller = (event.target instanceof Element
-      ? event.target.closest<HTMLElement>('[data-qf-scroll]')
-      : null) ?? scrollBodyRef.current
+    const scroller = (event.target instanceof Element ? event.target.closest<HTMLElement>('[data-qf-scroll]') : null) ?? scrollBodyRef.current
     const edges = readScrollEdges(scroller)
     if ((event.deltaY > 0 && edges.canScrollDown) || (event.deltaY < 0 && edges.canScrollUp)) {
       wheelAccRef.current = 0
@@ -557,10 +534,5 @@ export function useDouyinSwipePhysics({
     }
   }, [scrollBodyRef])
 
-  return {
-    neighborDir,
-    touchPrimed,
-    suppressEnterAnim,
-    handleWheel,
-  }
+  return { neighborDir, touchPrimed, suppressEnterAnim, handleWheel }
 }

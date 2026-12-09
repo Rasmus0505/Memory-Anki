@@ -1,18 +1,6 @@
-import {
-  useCallback,
-  useEffect,
-  useRef,
-  useState,
-  type MouseEvent,
-  type PointerEvent,
-  type RefObject,
-} from 'react'
+import { useCallback, useEffect, useRef, useState, type MouseEvent, type PointerEvent, type RefObject } from 'react'
 import { plainOffsetsFromContentEditable, stripMindMapHtml } from '@/shared/lib/mindmapRichText'
-import {
-  EXTRACT_DRAG_THRESHOLD_PX,
-  resolveExtractDropTarget,
-  type ExtractDropTarget,
-} from './mindMapExtractDrag'
+import { EXTRACT_DRAG_THRESHOLD_PX, resolveExtractDropTarget, type ExtractDropTarget } from './mindMapExtractDrag'
 
 export type MindMapExtractSelectionPayload = {
   sourceId: string
@@ -64,13 +52,7 @@ function restoreEditorSelection(input: EditorElement | null, range: { start: num
   }
 }
 
-export function useMindMapExtractDrag({
-  nodeId,
-  editValue,
-  inputRef,
-  onExtractSelection,
-  onExtractDropPreview,
-}: UseMindMapExtractDragInput) {
+export function useMindMapExtractDrag({ nodeId, editValue, inputRef, onExtractSelection, onExtractDropPreview }: UseMindMapExtractDragInput) {
   const extractDraggingRef = useRef(false)
   const extractRangeRef = useRef<{ start: number; end: number } | null>(null)
   const extractLiveTextRef = useRef('')
@@ -85,22 +67,12 @@ export function useMindMapExtractDrag({
     liveText: string
     previousUserSelect: string
   } | null>(null)
-  const extractCallbacksRef = useRef({
-    onExtractSelection,
-    onExtractDropPreview,
-  })
-  extractCallbacksRef.current = {
-    onExtractSelection,
-    onExtractDropPreview,
-  }
+  const extractCallbacksRef = useRef({ onExtractSelection, onExtractDropPreview })
+  extractCallbacksRef.current = { onExtractSelection, onExtractDropPreview }
 
   const [textSelection, setTextSelection] = useState<{ start: number; end: number } | null>(null)
   const [isExtractDragging, setIsExtractDragging] = useState(false)
-  const [extractGhost, setExtractGhost] = useState<{
-    x: number
-    y: number
-    text: string
-  } | null>(null)
+  const [extractGhost, setExtractGhost] = useState<{ x: number; y: number; text: string } | null>(null)
   const [extractHover, setExtractHover] = useState<ExtractDropTarget | null>(null)
 
   const isExtractDraggingNow = () => extractDraggingRef.current
@@ -167,11 +139,7 @@ export function useMindMapExtractDrag({
       moveEvent.preventDefault()
       const clientX = Number.isFinite(moveEvent.clientX) ? moveEvent.clientX : session.startX
       const clientY = Number.isFinite(moveEvent.clientY) ? moveEvent.clientY : session.startY
-      setExtractGhost({
-        x: clientX,
-        y: clientY,
-        text: session.selectedText,
-      })
+      setExtractGhost({ x: clientX, y: clientY, text: session.selectedText })
       const dx = clientX - session.startX
       const dy = clientY - session.startY
       if (!session.active && Math.hypot(dx, dy) < EXTRACT_DRAG_THRESHOLD_PX) {
@@ -242,8 +210,7 @@ export function useMindMapExtractDrag({
 
       const range = snapshotExtractSelection()
       if (!range) return
-      const liveText =
-        extractLiveTextRef.current || readEditorPlainText(inputRef.current, editValue)
+      const liveText = extractLiveTextRef.current || readEditorPlainText(inputRef.current, editValue)
       const selectedText = liveText.slice(range.start, range.end).replace(/\s+/g, ' ').trim()
       if (!selectedText) return
 

@@ -205,9 +205,7 @@ export function EnglishDictationPage() {
         courseRef.current = data
         setCourse(data)
         const serverDone = new Set(
-          data.progress.completedSentenceIndexes.filter(
-            (index) => index >= 0 && index < data.sentences.length,
-          ),
+          data.progress.completedSentenceIndexes.filter((index) => index >= 0 && index < data.sentences.length),
         )
         serverCompletedRef.current = serverDone
         const allDone = data.sentences.length > 0 && serverDone.size >= data.sentences.length
@@ -249,10 +247,7 @@ export function EnglishDictationPage() {
 
   const bumpStats = useCallback((index: number, patch: Partial<SentenceStats>) => {
     const previous = statsRef.current[index] || { errors: 0, hints: 0 }
-    const next = {
-      errors: previous.errors + (patch.errors || 0),
-      hints: previous.hints + (patch.hints || 0),
-    }
+    const next = { errors: previous.errors + (patch.errors || 0), hints: previous.hints + (patch.hints || 0) }
     statsRef.current = { ...statsRef.current, [index]: next }
     setStatsByIndex(statsRef.current)
   }, [])
@@ -263,9 +258,7 @@ export function EnglishDictationPage() {
       const sorted = Array.from(union).sort((a, b) => a - b)
       const nextUnfinished = courseSnapshot.sentences.find((item) => !union.has(item.index))
       const preferred =
-        preferredCurrent != null
-        && preferredCurrent >= 0
-        && preferredCurrent < courseSnapshot.sentences.length
+        preferredCurrent != null && preferredCurrent >= 0 && preferredCurrent < courseSnapshot.sentences.length
         && !union.has(preferredCurrent)
           ? preferredCurrent
           : null
@@ -636,23 +629,11 @@ export function EnglishDictationPage() {
   }
 
   if (loadError || !course) {
-    return (
-      <DictationPageMessage
-        title="课程没有加载出来"
-        description={loadError || '课程不存在或已被删除。'}
-        onBack={handleBack}
-      />
-    )
+    return (<DictationPageMessage title="课程没有加载出来" description={loadError || '课程不存在或已被删除。'} onBack={handleBack} />)
   }
 
   if (course.sentences.length === 0) {
-    return (
-      <DictationPageMessage
-        title="课程里没有句子"
-        description="这份课程没有可练习的字幕句子，请重新导入视频与英文字幕。"
-        onBack={handleBack}
-      />
-    )
+    return (<DictationPageMessage title="课程里没有句子" description="这份课程没有可练习的字幕句子，请重新导入视频与英文字幕。" onBack={handleBack} />)
   }
 
   const layout = settings.stage.layout

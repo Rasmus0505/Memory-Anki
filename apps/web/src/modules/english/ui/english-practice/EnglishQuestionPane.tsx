@@ -37,8 +37,7 @@ export function EnglishQuestionPane({
   const answeredCount = questions.filter((q) => Boolean(attempt.answers[q.id])).length
   const correctCount = questions.filter(
     (q) =>
-      attempt.answers[q.id] &&
-      attempt.answers[q.id].toUpperCase() === q.answer.toUpperCase(),
+      attempt.answers[q.id] && attempt.answers[q.id].toUpperCase() === q.answer.toUpperCase(),
   ).length
   const wrongCount = attempt.graded ? answeredCount - correctCount : 0
   const currentRevealed = currentQuestion ? revealedQuestionIds.has(currentQuestion.id) : false
@@ -122,9 +121,7 @@ export function EnglishQuestionPane({
           >
             <div className="flex flex-wrap items-center gap-2 font-medium tabular-nums">
               {attempt.mastered ? <CheckCircle2 className="size-4" /> : null}
-              <span>
-                对 {correctCount}/{questions.length}
-              </span>
+              <span>对 {correctCount}/{questions.length}</span>
               <span>·</span>
               <span className="inline-flex items-center gap-1">
                 <Clock className="size-3.5" />
@@ -140,16 +137,12 @@ export function EnglishQuestionPane({
           <div className="flex flex-col gap-3">
             <div className="flex items-start justify-between gap-2">
               <h2 className="text-sm font-semibold leading-6 text-foreground">
-                <span className="mr-1.5 font-mono text-muted-foreground">
-                  {currentQuestion.number}.
-                </span>
+                <span className="mr-1.5 font-mono text-muted-foreground">{currentQuestion.number}.</span>
                 {currentQuestion.prompt}
               </h2>
               <button
                 type="button"
-                onClick={() =>
-                  onUpdateQuestionMark((cur) => ({ ...cur, uncertain: !cur.uncertain }))
-                }
+                onClick={() => onUpdateQuestionMark((cur) => ({ ...cur, uncertain: !cur.uncertain })) }
                 className={cn(
                   'inline-flex min-h-8 shrink-0 items-center gap-1 rounded-lg border px-2 text-xs font-medium',
                   currentQMark.uncertain
@@ -195,13 +188,9 @@ export function EnglishQuestionPane({
             {currentRevealed ? (
               <div className="flex flex-col gap-2.5 rounded-xl border border-border/80 bg-card p-3.5">
                 {currentQuestion.explanation ? (
-                  <p className="text-xs leading-relaxed text-foreground/90">
-                    {currentQuestion.explanation}
-                  </p>
+                  <p className="text-xs leading-relaxed text-foreground/90">{currentQuestion.explanation}</p>
                 ) : (
-                  <p className="text-xs text-muted-foreground">
-                    正确答案 {currentQuestion.answer}
-                  </p>
+                  <p className="text-xs text-muted-foreground">正确答案 {currentQuestion.answer}</p>
                 )}
 
                 <div className="flex flex-wrap gap-1.5 pt-1">
@@ -235,9 +224,7 @@ export function EnglishQuestionPane({
                 <input
                   type="text"
                   value={currentQMark.note ?? ''}
-                  onChange={(e) =>
-                    onUpdateQuestionMark((cur) => ({ ...cur, note: e.target.value }))
-                  }
+                  onChange={(e) => onUpdateQuestionMark((cur) => ({ ...cur, note: e.target.value })) }
                   placeholder="错因一句备注（可选）"
                   className="h-9 w-full rounded-lg border border-border bg-background px-2.5 text-sm text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 />

@@ -61,10 +61,7 @@ export function createArticleNodeRenderers(context: ArticleNodeRenderContext) {
   const renderNodeMeta = (node: MindMapArticleNode) => {
     const dot = masteryDotTone(node.mastery)
     const hasMeta =
-      Boolean(dot) ||
-      Boolean(node.markColor) ||
-      node.statusChips.length > 0 ||
-      node.countBadges.length > 0 ||
+      Boolean(dot) || Boolean(node.markColor) || node.statusChips.length > 0 || node.countBadges.length > 0 ||
       Boolean(node.progress && node.progress.total > 0)
     if (!hasMeta) return null
 
@@ -78,12 +75,7 @@ export function createArticleNodeRenderers(context: ArticleNodeRenderContext) {
             aria-hidden
           />
         ) : null}
-        {dot ? (
-          <span
-            className={cn('inline-block size-2 rounded-[2px]', dot.className)}
-            title={dot.title}
-          />
-        ) : null}
+        {dot ? (<span className={cn('inline-block size-2 rounded-[2px]', dot.className)} title={dot.title} />) : null}
         {node.statusChips.map((chip, index) =>
           onStatusChipClick ? (
             <button
@@ -192,18 +184,11 @@ export function createArticleNodeRenderers(context: ArticleNodeRenderContext) {
   const renderNoteBlock = (node: MindMapArticleNode) => {
     if (node.noteLines.length === 0 || node.revealState === 'placeholder') return null
     return (
-      <div
-        className={cn(
-          'mt-1.5 border-l-2 border-border pl-3 text-muted-foreground',
-          scale.note,
-        )}
-      >
+      <div className={cn('mt-1.5 border-l-2 border-border pl-3 text-muted-foreground', scale.note)} >
         {node.noteLines.map((line, index) => (
           <p key={index} className={index > 0 ? 'mt-1' : undefined}>
             {index === 0 ? (
-              <span className="mr-1.5 text-[11px] font-medium tracking-wide text-muted-foreground/80">
-                旁注
-              </span>
+              <span className="mr-1.5 text-[11px] font-medium tracking-wide text-muted-foreground/80">旁注</span>
             ) : null}
             {line}
           </p>
@@ -254,10 +239,7 @@ export function createArticleNodeRenderers(context: ArticleNodeRenderContext) {
           <div
             onClick={(event) => handleNodeSelectClick(node, event)}
             onDoubleClick={(event) => handleNodeDoubleClick(node, event)}
-            className={cn(
-              'group/node -mx-2 flex items-start gap-2 px-2 py-1.5',
-              nodeHighlightClasses(node),
-            )}
+            className={cn('group/node -mx-2 flex items-start gap-2 px-2 py-1.5', nodeHighlightClasses(node))}
           >
             {node.children.length > 0 ? (
               <button
@@ -358,10 +340,7 @@ export function createArticleNodeRenderers(context: ArticleNodeRenderContext) {
           <div
             onClick={(event) => handleNodeSelectClick(node, event)}
             onDoubleClick={(event) => handleNodeDoubleClick(node, event)}
-            className={cn(
-              'group/node -mx-2 flex items-start gap-1.5 px-2 py-1',
-              nodeHighlightClasses(node),
-            )}
+            className={cn('group/node -mx-2 flex items-start gap-1.5 px-2 py-1', nodeHighlightClasses(node))}
           >
             <button
               type="button"
@@ -380,12 +359,7 @@ export function createArticleNodeRenderers(context: ArticleNodeRenderContext) {
               )}
             </button>
             <div className="min-w-0 flex-1">
-              <h3
-                className={cn(
-                  'font-[var(--font-display)] font-semibold text-foreground',
-                  scale.subsection,
-                )}
-              >
+              <h3 className={cn('font-[var(--font-display)] font-semibold text-foreground', scale.subsection)} >
                 {isConcealed ? (
                   renderConcealedBlock(node)
                 ) : (
@@ -433,23 +407,13 @@ export function createArticleNodeRenderers(context: ArticleNodeRenderContext) {
     if (node.presentation === 'lead') {
       const capIndent = node.depth >= 5
       return (
-        <div
-          key={node.uid}
-          data-article-node-uid={node.uid}
-          className="pt-1"
-        >
+        <div key={node.uid} data-article-node-uid={node.uid} className="pt-1" >
           <div
             onClick={(event) => handleNodeSelectClick(node, event)}
             onDoubleClick={(event) => handleNodeDoubleClick(node, event)}
-            className={cn(
-              'group/node -mx-2 flex items-start gap-2 px-2 py-1',
-              nodeHighlightClasses(node),
-            )}
+            className={cn('group/node -mx-2 flex items-start gap-2 px-2 py-1', nodeHighlightClasses(node))}
           >
-            <span
-              className="mt-[0.58em] inline-block size-1.5 shrink-0 rounded-[2px] bg-primary/70"
-              aria-hidden
-            />
+            <span className="mt-[0.58em] inline-block size-1.5 shrink-0 rounded-[2px] bg-primary/70" aria-hidden />
             <div className="min-w-0 flex-1">
               <div className={cn('font-semibold text-foreground', scale.lead)}>
                 {isConcealed ? (
@@ -478,12 +442,7 @@ export function createArticleNodeRenderers(context: ArticleNodeRenderContext) {
             {renderHoverActions(node)}
           </div>
           {node.children.length > 0 ? (
-            <div
-              className={cn(
-                'mt-1 space-y-1 border-l border-border/65',
-                capIndent ? 'ml-1.5 pl-3' : 'ml-2 pl-4',
-              )}
-            >
+            <div className={cn('mt-1 space-y-1 border-l border-border/65', capIndent ? 'ml-1.5 pl-3' : 'ml-2 pl-4')} >
               {node.children.map((child, idx) => renderNode(child, idx))}
             </div>
           ) : null}
@@ -498,10 +457,7 @@ export function createArticleNodeRenderers(context: ArticleNodeRenderContext) {
           data-article-node-uid={node.uid}
           onClick={(event) => handleNodeSelectClick(node, event)}
           onDoubleClick={(event) => handleNodeDoubleClick(node, event)}
-          className={cn(
-            'group/node -mx-2 flex items-start gap-2 px-2 py-1',
-            nodeHighlightClasses(node),
-          )}
+          className={cn('group/node -mx-2 flex items-start gap-2 px-2 py-1', nodeHighlightClasses(node))}
         >
           <div className="min-w-0 flex-1">
             <p className={cn('text-foreground/92', scale.body)}>
@@ -540,10 +496,7 @@ export function createArticleNodeRenderers(context: ArticleNodeRenderContext) {
         data-article-node-uid={node.uid}
         onClick={(event) => handleNodeSelectClick(node, event)}
         onDoubleClick={(event) => handleNodeDoubleClick(node, event)}
-        className={cn(
-          'group/node -mx-2 flex items-start gap-2.5 px-2 py-1',
-          nodeHighlightClasses(node),
-        )}
+        className={cn('group/node -mx-2 flex items-start gap-2.5 px-2 py-1', nodeHighlightClasses(node))}
       >
         <span
           className="mt-[0.68em] inline-block size-1.5 shrink-0 rounded-[2px] bg-muted-foreground/55"

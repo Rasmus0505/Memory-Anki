@@ -1,12 +1,4 @@
-import {
-  createContext,
-  useCallback,
-  useContext,
-  useEffect,
-  useMemo,
-  useState,
-  type PropsWithChildren,
-} from 'react'
+import { createContext, useCallback, useContext, useEffect, useMemo, useState, type PropsWithChildren } from 'react'
 import { LoaderCircle, Play } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
 import type { MindMapEditorState } from '@/shared/api/contracts'
@@ -81,17 +73,11 @@ export function QuizLauncherProvider({ children }: PropsWithChildren) {
     setRequest(nextRequest)
   }, [])
 
-  const contextValue = useMemo<QuizLauncherContextValue>(
-    () => ({ openQuizLauncher }),
-    [openQuizLauncher],
-  )
+  const contextValue = useMemo<QuizLauncherContextValue>(() => ({ openQuizLauncher }), [openQuizLauncher])
 
   const handleDirectEnter = () => {
     if (!request) return
-    dispatchGlobalFeedback('quiz_nav_open_practice', {
-      label: '直接进入做题',
-      audioScope: 'global',
-    })
+    dispatchGlobalFeedback('quiz_nav_open_practice', { label: '直接进入做题', audioScope: 'global' })
     navigate(`/palaces/${request.palaceId}/quiz?tab=practice`)
     closeLauncher()
   }
@@ -102,10 +88,7 @@ export function QuizLauncherProvider({ children }: PropsWithChildren) {
       <Dialog open={Boolean(request)} onOpenChange={(open) => !open && closeLauncher()}>
         <DialogContent className="max-w-3xl">
           <DialogHeader>
-            <div>
-              <DialogTitle>做题</DialogTitle>
-              <DialogDescription>直接进入当前宫殿做题。</DialogDescription>
-            </div>
+            <div><DialogTitle>做题</DialogTitle><DialogDescription>直接进入当前宫殿做题。</DialogDescription></div>
             <DialogClose onClick={closeLauncher} />
           </DialogHeader>
 
@@ -121,14 +104,9 @@ export function QuizLauncherProvider({ children }: PropsWithChildren) {
                   <div className="text-sm font-medium">
                     {palace?.title ? `${palace.title} · 做题入口` : '做题入口'}
                   </div>
-                  <div className="mt-1 text-sm text-muted-foreground">
-                    直接进入当前宫殿做题页。
-                  </div>
+                  <div className="mt-1 text-sm text-muted-foreground">直接进入当前宫殿做题页。</div>
                   <div className="mt-3">
-                    <Button type="button" onClick={handleDirectEnter}>
-                      <Play className="size-4" />
-                      直接进入做题
-                    </Button>
+                    <Button type="button" onClick={handleDirectEnter}><Play className="size-4" />直接进入做题</Button>
                   </div>
                 </div>
                 {error ? (
@@ -140,11 +118,7 @@ export function QuizLauncherProvider({ children }: PropsWithChildren) {
             )}
           </div>
 
-          <DialogFooter>
-            <Button type="button" variant="outline" onClick={closeLauncher}>
-              取消
-            </Button>
-          </DialogFooter>
+          <DialogFooter><Button type="button" variant="outline" onClick={closeLauncher}>取消</Button></DialogFooter>
         </DialogContent>
       </Dialog>
     </QuizLauncherContext.Provider>

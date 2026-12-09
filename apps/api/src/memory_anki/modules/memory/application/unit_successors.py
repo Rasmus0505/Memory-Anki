@@ -1,15 +1,3 @@
-"""Follow a retired review unit to the live unit that now owns its content.
-
-A permanent-mark edit can retire a unit row and merge its nodes into a
-neighbouring unit under a new identity (unmarking B1 folds B1 into the palace's
-residual unit). Callers holding the old unit id — a freestyle round card, an
-open glance — must follow the content instead of reporting "review unit not
-found" or dropping the learner onto unrelated work.
-
-Only storage-shaped facts are used: the retired row's anchor and stored node
-members, and the active rows' stored node members. No ``editor_doc`` parsing.
-"""
-
 from __future__ import annotations
 
 import json
@@ -35,28 +23,12 @@ def pick_successor(
     retired: ReviewUnitState,
     live_rows: Sequence[ReviewUnitState],
 ) -> ReviewUnitState | None:
-    """The live row that continues ``retired``, or ``None`` when it split away.
-
-    Order matters:
-
-    1. Same anchor. Marking/unmarking the palace root flips between a
-       root-mark palace unit and a root-anchored residual unit; the mark that
-       stayed put is the continuation.
-    2. Exactly one live unit owns the retired anchor node. An unmarked child
-       flowed into its parent's residual unit, and node ownership is unambiguous
-       because split units partition every non-root node.
-    3. Mostly the same content (at least half the nodes), used when the anchor
-       node itself was deleted or moved. A split is not a continuation, so an
-       ambiguous or weak overlap returns ``None``.
-    """
     anchor = str(retired.anchor_uid or "")
     live = list(live_rows)
     same_anchor = [row for row in live if str(row.anchor_uid or "") == anchor]
     if len(same_anchor) == 1:
         return same_anchor[0]
-    same_kind = [
-        row for row in same_anchor if str(row.unit_kind or "") == str(retired.unit_kind or "")
-    ]
+    same_kind = [row for row in same_anchor if str(row.unit_kind or "") == str(retired.unit_kind or "")]
     if len(same_kind) == 1:
         return same_kind[0]
 
@@ -87,10 +59,6 @@ def resolve_unit_successors(
     session: Session,
     unit_ids: Sequence[str],
 ) -> dict[str, str]:
-    """Retired unit id -> live successor unit id, for the ids in ``unit_ids``.
-
-    Live units and units of deleted/archived palaces have no entry. Read-only.
-    """
     wanted = [str(item).strip() for item in unit_ids if str(item).strip()]
     if not wanted:
         return {}

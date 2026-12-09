@@ -1,10 +1,3 @@
-"""一轮刷题的进度 = 事件按顺序归约出来的结果。
-
-前端只发事件（答了某题、撤销、翻到第几题、删题、跳过宫殿……），服务器按顺序
-应用、存一份。每个事件带客户端生成的唯一编号：同一事件重发多少次都只算一次，
-所以断网重试、两台设备同时发都不会重复计数，也不需要"版本号冲突重试"。
-"""
-
 from __future__ import annotations
 
 from collections.abc import Iterable, Mapping
@@ -54,12 +47,8 @@ def _answered(progress: QuizProgress, event: RoundEvent) -> QuizProgress:
     qid = event.question_id
     if qid not in progress.question_ids:
         return progress
-    completed = (
-        progress.completed_ids if qid in progress.completed_ids else (*progress.completed_ids, qid)
-    )
-    return replace(
-        progress, completed_ids=completed, states={**progress.states, qid: dict(event.state)}
-    )
+    completed = progress.completed_ids if qid in progress.completed_ids else (*progress.completed_ids, qid)
+    return replace(progress, completed_ids=completed, states={**progress.states, qid: dict(event.state)})
 
 
 def _answer_undone(progress: QuizProgress, event: RoundEvent) -> QuizProgress:
@@ -80,15 +69,9 @@ def _excluded(state: QuizRound, event: RoundEvent) -> QuizRound:
     progress, qid = state.progress, event.question_id
     if qid <= 0 or qid in progress.excluded_ids:
         return state
-    position = (
-        progress.question_ids.index(qid)
-        if qid in progress.question_ids
-        else len(progress.question_ids)
-    )
+    position = progress.question_ids.index(qid) if qid in progress.question_ids else len(progress.question_ids)
     ids = tuple(q for q in progress.question_ids if q != qid)
-    index = (
-        progress.current_index - 1 if position < progress.current_index else progress.current_index
-    )
+    index = progress.current_index - 1 if position < progress.current_index else progress.current_index
     next_progress = QuizProgress.normalized(
         **{
             **_fields(progress),
@@ -108,9 +91,7 @@ def _restored(state: QuizRound, event: RoundEvent) -> QuizRound:
     progress, qid = state.progress, event.question_id
     if qid not in progress.excluded_ids:
         return state
-    position = min(
-        state.excluded_positions.get(qid, len(progress.question_ids)), len(progress.question_ids)
-    )
+    position = min(state.excluded_positions.get(qid, len(progress.question_ids)), len(progress.question_ids))
     ids = (*progress.question_ids[:position], qid, *progress.question_ids[position:])
     index = (
         progress.current_index + 1
@@ -169,9 +150,7 @@ def apply(state: QuizRound, event: RoundEvent) -> QuizRound:
     elif event.kind == "seeded" and event.progress is not None:
         next_state = replace(state, progress=event.progress, excluded_positions={})
     elif event.kind == "cleared":
-        next_state = replace(
-            state, progress=replace(progress, completed_ids=(), states={}, current_index=0)
-        )
+        next_state = replace(state, progress=replace(progress, completed_ids=(), states={}, current_index=0))
     else:
         raise ValueError(f"unknown round event: {event.kind}")
     return replace(next_state, applied_event_ids=state.applied_event_ids | {event.event_id})

@@ -7,19 +7,11 @@ const ROOT_Y = 280
 const ROOT_NODE_MIN_HEIGHT = 47
 const BRANCH_NODE_MIN_HEIGHT = 40
 const LEAF_NODE_MIN_HEIGHT = 35
-/**
- * Preferred wrap budget. Cards grow with text until this many full-width characters,
- * then wrap. Overflow past the comfort line count may widen further, up to the hard cap.
- */
 export const NODE_MAX_VISUAL_CHARACTERS = 18
 /** Visual lines at the preferred measure before a non-root card is allowed to widen. */
 export const NODE_COMFORT_LINE_COUNT = 4
 /** Hard line-length cap. Past this, extra width turns CJK into one unreadably long line. */
 export const NODE_HARD_VISUAL_CHARACTERS = 28
-/**
- * Extra shell width so real CJK/font metrics never wrap earlier than the character
- * budget (formula uses average char width; YaHei/subpixel/zoom can run slightly wider).
- */
 const NODE_WIDTH_SAFETY_PX = 8
 const ROOT_GAP_X = 48
 const CHILD_GAP_X = 30
@@ -87,11 +79,7 @@ type NodeSizeSource =
   | LayoutRole
   | MindMapNode
   | Node
-  | {
-      label?: unknown
-      data?: unknown
-      metadata?: Record<string, unknown>
-    }
+  | { label?: unknown; data?: unknown; metadata?: Record<string, unknown> }
   | undefined
 
 function isLayoutRole(value: unknown): value is LayoutRole {
@@ -118,10 +106,6 @@ function getNodeId(source: NodeSizeSource): string | null {
   return typeof directId === 'string' ? directId : null
 }
 
-/**
- * Typography follows depth, not child count: adding a first child must not change
- * a card's font size (and therefore its wrap) mid-edit.
- */
 export function getTypographicRole(depth: number): LayoutRole {
   if (depth <= 0) return 'root'
   return depth === 1 ? 'branch' : 'leaf'
@@ -133,9 +117,7 @@ export function getNodeRole(node?: NodeSizeSource): LayoutRole {
   const metadata =
     node && typeof node === 'object' && 'data' in node
       ? ((node.data as { metadata?: Record<string, unknown> } | undefined)?.metadata)
-      : node && typeof node === 'object' && 'metadata' in node
-        ? node.metadata
-        : undefined
+      : node && typeof node === 'object' && 'metadata' in node ? node.metadata : undefined
   if (typeof metadata?.depth === 'number') return getTypographicRole(metadata.depth)
   const role = metadata?.layoutRole
   return isLayoutRole(role) ? role : 'branch'
@@ -209,9 +191,7 @@ function widthForVisualCharacters(
   base: ReturnType<typeof getBaseNodeSize>,
   characters: number,
 ): number {
-  return Math.ceil(
-    characters * base.averageCharWidth + base.horizontalChrome + NODE_WIDTH_SAFETY_PX,
-  )
+  return Math.ceil(characters * base.averageCharWidth + base.horizontalChrome + NODE_WIDTH_SAFETY_PX)
 }
 
 export function getNodeMaxWidth(source?: NodeSizeSource): number {
@@ -238,13 +218,6 @@ function predictLineCount(
   }, 0)
 }
 
-/**
- * Preferred measure first. Widen only when soft wrap would exceed the comfort
- * line count, and only to the smallest full-width step that gets back under it.
- * Hard breaks cannot be removed by width, so they raise the line target instead
- * of stretching the card. Root stays on the preferred measure: widening it shifts
- * the whole tree. Unbreakable English tokens may still exceed the hard cap.
- */
 function selectWrapWidth(
   role: LayoutRole,
   label: string,
@@ -259,10 +232,7 @@ function selectWrapWidth(
   const linesAtPreferred = predictLineCount(label, preferredWidth, base)
   if (linesAtPreferred <= targetLines) return preferredWidth
 
-  const hardWidth = Math.max(
-    widthForVisualCharacters(base, NODE_HARD_VISUAL_CHARACTERS),
-    tokenMinWidth,
-  )
+  const hardWidth = Math.max(widthForVisualCharacters(base, NODE_HARD_VISUAL_CHARACTERS), tokenMinWidth)
   const linesAtHard = predictLineCount(label, hardWidth, base)
   // Token floor already at or past the hard cap, or hard breaks already dominate.
   if (linesAtHard >= linesAtPreferred) return preferredWidth
@@ -280,19 +250,6 @@ function selectWrapWidth(
   return width
 }
 
-/**
- * Memo for `getNodeSize`. It is a pure function of `(role, label, minWidth, maxWidth)`,
- * and layout asks for the same card's size many times per pass: once in `measureTree`,
- * again on every pairwise comparison in `resolveOverlaps`, then in
- * `hasNodeOverlaps` / `stackNodesWithoutOverlap`. The metric work is regex + per-character
- * scanning over the label, so it is not cheap (measured ~2µs per call for a CJK label,
- * ~6µs for a long mixed one). At 900 nodes the repeated calls dominated a full layout —
- * ~15ms median, i.e. a whole frame budget gone before React Flow even touched the DOM.
- *
- * Keyed by the exact inputs, so a changed label/role can never return a stale size.
- * Bounded: labels repeat heavily inside one palace (short CJK phrases), and the map is
- * cleared once it outgrows the current graph so palace switches cannot leak.
- */
 const nodeSizeMemo = new Map<string, NodeSize>()
 const NODE_SIZE_MEMO_LIMIT = 20_000
 
@@ -325,9 +282,7 @@ function computeNodeSize(
     0,
   )
   const tokenMinWidth = Math.ceil(
-    getLongestEnglishTokenWeightedLength(label) * base.averageCharWidth +
-      base.horizontalChrome +
-      NODE_WIDTH_SAFETY_PX,
+    getLongestEnglishTokenWeightedLength(label) * base.averageCharWidth + base.horizontalChrome + NODE_WIDTH_SAFETY_PX,
   )
   const preferredCap = Math.max(getNodeMaxWidth(role), tokenMinWidth)
   // Safety on natural width so short CJK labels keep a single line under real fonts.
@@ -418,18 +373,11 @@ function buildLayoutForest(graphData: GraphData): LayoutTreeNode[] {
     // Duplicate ids can put one node on two parent lists. Walking that again
     // is a stack overflow, and a phone reload of the same graph dies the same way.
     if (seen.has(node.id)) {
-      return {
-        node,
-        depth,
-        layoutRole: 'leaf',
-        branchColor: inheritedColor,
-        children: [],
-      }
+      return { node, depth, layoutRole: 'leaf', branchColor: inheritedColor, children: [] }
     }
     seen.add(node.id)
     const rawChildren = byParent.get(node.id) ?? []
-    const layoutRole: LayoutRole =
-      depth === 0 ? 'root' : rawChildren.length > 0 ? 'branch' : 'leaf'
+    const layoutRole: LayoutRole = depth === 0 ? 'root' : rawChildren.length > 0 ? 'branch' : 'leaf'
 
     return {
       node,
@@ -437,19 +385,14 @@ function buildLayoutForest(graphData: GraphData): LayoutTreeNode[] {
       layoutRole,
       branchColor: inheritedColor,
       children: rawChildren.map((child, index) => {
-        const nextColor =
-          depth === 0
-            ? BRANCH_COLORS[index % BRANCH_COLORS.length]
-            : inheritedColor
+        const nextColor = depth === 0 ? BRANCH_COLORS[index % BRANCH_COLORS.length] : inheritedColor
         return buildNode(child, depth + 1, nextColor)
       }),
     }
   }
 
   const roots = byParent.get(null) ?? []
-  return roots.map((root, index) =>
-    buildNode(root, 0, BRANCH_COLORS[index % BRANCH_COLORS.length]),
-  )
+  return roots.map((root, index) => buildNode(root, 0, BRANCH_COLORS[index % BRANCH_COLORS.length]))
 }
 
 function measureTree(
@@ -480,11 +423,7 @@ function measureTree(
   const subtreeHeight = Math.max(size.height, childrenHeight)
   const gapX = node.depth === 0 ? ROOT_GAP_X : CHILD_GAP_X
 
-  const bounds = {
-    width: size.width + gapX + tallestChildWidth,
-    height: size.height,
-    subtreeHeight,
-  }
+  const bounds = { width: size.width + gapX + tallestChildWidth, height: size.height, subtreeHeight }
   boundsByNodeId.set(node.node.id, bounds)
   return bounds
 }
@@ -587,10 +526,7 @@ function layoutTreeNodes(
     position: { x, y },
     // Selection-only drag is applied in buildDisplayNodes (selected && !editing).
     draggable: false,
-    data: {
-      ...node.node,
-      metadata: reuseUnchangedMetadata(nextMetadata, node.node.id),
-    },
+    data: {...node.node, metadata: reuseUnchangedMetadata(nextMetadata, node.node.id) },
   })
 
   if (childCount === 0 || isCollapsed) return ownBounds
@@ -603,8 +539,7 @@ function layoutTreeNodes(
   const childrenHeight =
     childBounds.reduce((sum, bound) => sum + bound.subtreeHeight, 0) +
     CHILD_GAP_Y * Math.max(0, node.children.length - 1)
-  const childrenTop =
-    top + (ownBounds.subtreeHeight - childrenHeight) / 2
+  const childrenTop = top + (ownBounds.subtreeHeight - childrenHeight) / 2
   const gapX = node.depth === 0 ? ROOT_GAP_X : CHILD_GAP_X
   let currentTop = childrenTop
 
@@ -660,8 +595,7 @@ function hasNodeOverlaps(
     const nodeTop = node.position.y
     for (let index = activeNodes.length - 1; index >= 0; index--) {
       const active = activeNodes[index]
-      const activeBottom =
-        active.position.y + getResolvedNodeSize(active, undefined, measuredSizes).height + minGap
+      const activeBottom = active.position.y + getResolvedNodeSize(active, undefined, measuredSizes).height + minGap
       if (activeBottom <= nodeTop) {
         activeNodes.splice(index, 1)
       }
@@ -685,13 +619,9 @@ function stackNodesWithoutOverlap(
   // for a stack that can hold every node of a wide palace.
   const originalIndexById = new Map(nodes.map((node, index) => [node.id, index]))
   const originalIndexOf = (node: Node) => originalIndexById.get(node.id) ?? 0
-  return [...nodes]
-    .sort((a, b) => a.position.y - b.position.y || a.position.x - b.position.x)
+  return [...nodes].sort((a, b) => a.position.y - b.position.y || a.position.x - b.position.x)
     .map((node) => {
-      const nextNode = {
-        ...node,
-        position: { x: node.position.x, y: currentTop },
-      }
+      const nextNode = {...node, position: { x: node.position.x, y: currentTop } }
       currentTop += getResolvedNodeSize(node, undefined, measuredSizes).height + minGap
       return nextNode
     })
@@ -722,13 +652,7 @@ function resolveOverlaps(
       const current = nodeMap.get(currentId)
       if (!current) continue
 
-      nodeMap.set(currentId, {
-        ...current,
-        position: {
-          x: current.position.x,
-          y: current.position.y + shift,
-        },
-      })
+      nodeMap.set(currentId, {...current, position: { x: current.position.x, y: current.position.y + shift } })
 
       stack.push(...(childrenByParent.get(currentId) ?? []))
     }
@@ -755,8 +679,7 @@ function resolveOverlaps(
 
         const lowerRight = lower.position.x + lowerSize.width
         const horizontallySeparated =
-          lower.position.x >= upperRight + minGap ||
-          upper.position.x >= lowerRight + minGap
+          lower.position.x >= upperRight + minGap || upper.position.x >= lowerRight + minGap
         if (horizontallySeparated) continue
 
         anyOverlap = true
@@ -815,26 +738,14 @@ export function applyMindMapLayout(
   const positions = new Map<string, Node>()
   const edgeColors = new Map<string, string>()
   const boundsByNodeId = new Map<string, LayoutBounds>()
-  const rootBounds = forest.map((root) =>
-    measureTree(root, measuredSizes, boundsByNodeId, collapsed),
-  )
+  const rootBounds = forest.map((root) => measureTree(root, measuredSizes, boundsByNodeId, collapsed))
 
   const totalHeight =
-    rootBounds.reduce((sum, bound) => sum + bound.subtreeHeight, 0) +
-    ROOT_STACK_GAP * Math.max(0, forest.length - 1)
+    rootBounds.reduce((sum, bound) => sum + bound.subtreeHeight, 0) + ROOT_STACK_GAP * Math.max(0, forest.length - 1)
   let currentTop = ROOT_Y - totalHeight / 2
 
   forest.forEach((root, index) => {
-    layoutTreeNodes(
-      root,
-      ROOT_X,
-      currentTop,
-      positions,
-      edgeColors,
-      boundsByNodeId,
-      measuredSizes,
-      collapsed,
-    )
+    layoutTreeNodes(root, ROOT_X, currentTop, positions, edgeColors, boundsByNodeId, measuredSizes, collapsed)
     currentTop += rootBounds[index].subtreeHeight + ROOT_STACK_GAP
   })
 
@@ -847,13 +758,11 @@ export function applyMindMapLayout(
     }
   }
 
-  const rawNodes = graphData.nodes
-    .map((graphNode) => positions.get(graphNode.id))
+  const rawNodes = graphData.nodes.map((graphNode) => positions.get(graphNode.id))
     .filter((node): node is Node => Boolean(node))
   const nodes = snapNodePositions(resolveOverlaps(rawNodes, measuredSizes))
 
-  const edges = graphData.edges
-    .filter((edge) => positions.has(edge.source) && positions.has(edge.target))
+  const edges = graphData.edges.filter((edge) => positions.has(edge.source) && positions.has(edge.target))
     .map((edge) => {
       const edgeColor = edgeColors.get(edge.id) ?? '#b39a82'
       const runtimeStyle = edge.renderStyle
@@ -906,13 +815,8 @@ function movePreviewNode(
     return cloned
   }
 
-  sourceNode.parentId =
-    cloned.find((node) => node.id === targetId)?.parentId ?? null
-  cloned.splice(
-    mode === 'before' ? adjustedTargetIndex : adjustedTargetIndex + 1,
-    0,
-    sourceNode,
-  )
+  sourceNode.parentId = cloned.find((node) => node.id === targetId)?.parentId ?? null
+  cloned.splice(mode === 'before' ? adjustedTargetIndex : adjustedTargetIndex + 1, 0, sourceNode)
   return cloned
 }
 
@@ -921,9 +825,7 @@ export function buildPreviewGraph(
   preview: PreviewState,
   measuredSizes?: NodeSizeMap,
 ): PositionedGraph {
-  const sourceIds = preview.sourceIds?.length
-    ? [...preview.sourceIds]
-    : [preview.sourceId]
+  const sourceIds = preview.sourceIds?.length ? [...preview.sourceIds] : [preview.sourceId]
   const target = graphData.nodes.find((node) => node.id === preview.targetId)
   if (!target) return applyMindMapLayout(graphData, measuredSizes)
 
@@ -965,11 +867,7 @@ export function resolveStructureDropMode(
 
   const isRoot = Boolean(options?.isRoot)
   const nearThreshold = options?.nearThresholdPx ?? DROP_NEAR_THRESHOLD_PX
-  const inside =
-    probeX >= x &&
-    probeX <= x + width &&
-    probeY >= y &&
-    probeY <= y + height
+  const inside = probeX >= x && probeX <= x + width && probeY >= y && probeY <= y + height
 
   if (inside) return 'inside'
 

@@ -137,16 +137,9 @@ export default function ProfileFeedbackPage() {
           <span className="text-sm text-muted-foreground" role="status" aria-live="polite">
             {autosaveStatus === 'saving' || autosaveStatus === 'pending'
               ? '正在保存…'
-              : autosaveStatus === 'error'
-                ? '保存失败，请检查本机服务后重试'
-                : autosaveStatus === 'saved'
-                  ? '已保存'
-                  : null}
+              : autosaveStatus === 'error' ? '保存失败，请检查本机服务后重试' : autosaveStatus === 'saved' ? '已保存' : null}
           </span>
-          <Button type="button" variant="outline" onClick={reset}>
-            <RotateCcw className="mr-2 size-4" />
-            恢复默认
-          </Button>
+          <Button type="button" variant="outline" onClick={reset}><RotateCcw className="mr-2 size-4" />恢复默认</Button>
         </div>
       </div>
     </ProfileLayout>

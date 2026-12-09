@@ -23,10 +23,7 @@ export async function copyMindMapToClipboard(
   palaceTitle: string,
 ) {
   if (!editorState?.editor_doc) throw new Error('当前脑图还没加载完成。')
-  const content = serializeMindMapTransferFile({
-    document: editorState.editor_doc,
-    sourceTitle: palaceTitle,
-  })
+  const content = serializeMindMapTransferFile({ document: editorState.editor_doc, sourceTitle: palaceTitle })
   if (!navigator.clipboard?.writeText) {
     throw new Error('当前环境不支持写入剪切板，请使用导出脑图。')
   }
@@ -38,10 +35,7 @@ export function exportMindMapToFile(
   palaceTitle: string,
 ) {
   if (!editorState?.editor_doc) throw new Error('当前脑图还没加载完成。')
-  const content = serializeMindMapTransferFile({
-    document: editorState.editor_doc,
-    sourceTitle: palaceTitle,
-  })
+  const content = serializeMindMapTransferFile({ document: editorState.editor_doc, sourceTitle: palaceTitle })
   const url = URL.createObjectURL(new Blob([content], { type: 'application/json;charset=utf-8' }))
   const anchor = document.createElement('a')
   anchor.href = url
@@ -52,11 +46,7 @@ export function exportMindMapToFile(
   URL.revokeObjectURL(url)
 }
 
-export function usePalaceMindMapFileTransfer({
-  editorState,
-  palaceTitle,
-  applyEditorState,
-}: UsePalaceMindMapFileTransferOptions) {
+export function usePalaceMindMapFileTransfer({ editorState, palaceTitle, applyEditorState }: UsePalaceMindMapFileTransferOptions) {
   const [importing, setImporting] = useState(false)
   const fileInputRef = useRef<HTMLInputElement | null>(null)
 
@@ -90,22 +80,13 @@ export function usePalaceMindMapFileTransfer({
       const sourceTitle = transferFile.source.title || '未命名脑图'
       const confirmed = await appConfirm(
         `文件：${file.name}\n来源：${sourceTitle}\n知识点数：${nodeCount}\n\n导入后将整体替换当前脑图，是否继续？`,
-        {
-          title: '导入思维导图',
-          confirmText: '替换当前脑图',
-          tone: 'danger',
-        },
+        { title: '导入思维导图', confirmText: '替换当前脑图', tone: 'danger' },
       )
       if (!confirmed) return
 
       await applyEditorState(
         { ...editorState, editor_doc: transferFile.document },
-        {
-          source: 'import',
-          jobId: null,
-          applyMode: 'replace',
-          sourceTitle,
-        },
+        { source: 'import', jobId: null, applyMode: 'replace', sourceTitle },
       )
       toast.success('已导入并替换当前脑图')
     } catch (error) {
@@ -133,11 +114,7 @@ export function usePalaceMindMapFileTransfer({
         disabled: !editorState?.editor_doc,
         separatorBefore: true,
       },
-      {
-        label: '导出脑图',
-        onClick: exportMindMap,
-        disabled: !editorState?.editor_doc,
-      },
+      { label: '导出脑图', onClick: exportMindMap, disabled: !editorState?.editor_doc },
       {
         label: importing ? '正在导入…' : '导入脑图',
         onClick: () => fileInputRef.current?.click(),

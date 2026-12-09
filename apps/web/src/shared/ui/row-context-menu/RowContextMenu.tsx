@@ -13,11 +13,6 @@ import {
   ContextMenuTrigger,
 } from '@/shared/components/ui/context-menu'
 
-/**
- * One entry of a right-click menu. A list builds these per row and the shared
- * `RowContextMenu` renders them, so every list in the app speaks the same menu
- * language (same order, same icons, same destructive styling).
- */
 export type RowMenuEntry =
   | {
     kind: 'item'
@@ -32,13 +27,7 @@ export type RowMenuEntry =
   }
   | { kind: 'separator' }
   | { kind: 'label'; label: string }
-  | {
-    kind: 'sub'
-    label: string
-    icon?: LucideIcon
-    disabled?: boolean
-    items: RowMenuEntry[]
-  }
+  | { kind: 'sub'; label: string; icon?: LucideIcon; disabled?: boolean; items: RowMenuEntry[] }
 
 function renderEntries(entries: RowMenuEntry[]): ReactNode {
   return entries.map((entry, index) => {

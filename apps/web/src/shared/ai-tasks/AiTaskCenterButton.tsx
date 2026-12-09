@@ -87,9 +87,7 @@ export function AiTaskCenterButton({ className, compact = false, hideWhenIdle = 
   if (hideWhenIdle && !running && !failed && !open) return null
   const tone = running
     ? 'border-qf-amber/50 bg-qf-amber/10 text-qf-amber'
-    : failed
-      ? 'border-qf-bad/50 text-qf-bad'
-      : 'border-qf-border text-qf-muted hover:text-qf-ink'
+    : failed ? 'border-qf-bad/50 text-qf-bad' : 'border-qf-border text-qf-muted hover:text-qf-ink'
   return (
     <div ref={ref} className={cn('relative', className)}>
       <button

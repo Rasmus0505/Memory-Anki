@@ -12,11 +12,7 @@ import {
 import { formatQuizCorrectAnswer, formatQuizSelectedAnswer } from '@/widgets/quiz-wrong-export/quizAnswerCopyText'
 import { examinerIdentity, learnerLocationBlock } from '@/widgets/quiz-wrong-export/remediationPrompts'
 import type { QuizUnitBindingData } from '../quizUnitBindingData'
-import {
-  computeUnitPreviewCoverage,
-  extractUnitKnowledgePoints,
-  type StoredPreviewSession,
-} from './previewModel'
+import { computeUnitPreviewCoverage, extractUnitKnowledgePoints, type StoredPreviewSession } from './previewModel'
 import type { RemediationQuestionItem } from './remediationJsonParser'
 import type { UnitLiveSnapshot } from './unitStatusModel'
 
@@ -131,9 +127,7 @@ ${wrongBlock}`
   }
 
   const unitBlocks = units.map((unit) => {
-    const targets = focusUncoveredOnly && unit.uncoveredPoints.length > 0
-      ? unit.uncoveredPoints
-      : unit.allPoints
+    const targets = focusUncoveredOnly && unit.uncoveredPoints.length > 0 ? unit.uncoveredPoints : unit.allPoints
     const coveredLine = unit.coveredPoints.length > 0
       ? `已覆盖（请勿重复）：${unit.coveredPoints.join('、')}\n`
       : ''
@@ -183,11 +177,7 @@ export async function buildPreviewPackJobs({
   retryWrongItems?: readonly RemediationQuestionItem[]
   /** 宫殿在哪门课哪一章（刷题流传进来；不传就只写宫殿名） */
   locationOf?: (palaceId: number) => LearnerLocation | undefined
-}): Promise<{
-  jobs: AutomaticRemediationJob[]
-  unitNodesPatch: Record<string, string[]>
-  combinedPrompt: string
-}> {
+}): Promise<{ jobs: AutomaticRemediationJob[]; unitNodesPatch: Record<string, string[]>; combinedPrompt: string }> {
   if (selectedUnits.length === 0) {
     return { jobs: [], unitNodesPatch: {}, combinedPrompt: '' }
   }
@@ -204,10 +194,7 @@ export async function buildPreviewPackJobs({
   await Promise.all(
     palaceIds.map(async (palaceId) => {
       const editor = await getPalaceEditorApi(palaceId)
-      editorByPalace.set(palaceId, {
-        title: editor.palace?.title ?? '',
-        editorDoc: editor.editor_doc,
-      })
+      editorByPalace.set(palaceId, { title: editor.palace?.title ?? '', editorDoc: editor.editor_doc })
     }),
   )
 
@@ -284,13 +271,7 @@ export async function buildPreviewPackJobs({
         jobs.push({
           palaceId,
           unitIds: chunk.map((m) => m.unitId),
-          prompt: buildChapterPreviewPrompt({
-            palaceTitle,
-            units: chunk,
-            focusUncoveredOnly,
-            learnerLocation,
-            config,
-          }),
+          prompt: buildChapterPreviewPrompt({ palaceTitle, units: chunk, focusUncoveredOnly, learnerLocation, config }),
         })
         chunk = [mat]
         chunkPoints = weight
@@ -303,20 +284,10 @@ export async function buildPreviewPackJobs({
       jobs.push({
         palaceId,
         unitIds: chunk.map((m) => m.unitId),
-        prompt: buildChapterPreviewPrompt({
-          palaceTitle,
-          units: chunk,
-          focusUncoveredOnly,
-          learnerLocation,
-          config,
-        }),
+        prompt: buildChapterPreviewPrompt({ palaceTitle, units: chunk, focusUncoveredOnly, learnerLocation, config }),
       })
     }
   }
 
-  return {
-    jobs,
-    unitNodesPatch,
-    combinedPrompt: jobs.map((j) => j.prompt).join('\n\n========\n\n'),
-  }
+  return { jobs, unitNodesPatch, combinedPrompt: jobs.map((j) => j.prompt).join('\n\n========\n\n') }
 }

@@ -1,12 +1,3 @@
-/**
- * Session-only fold/scroll memory for the palace directory panel.
- *
- * The editor route is keyed by pathname, so opening another palace mounts a
- * fresh editor page — and a fresh directory panel. Rebuilding the folds from
- * scratch made the panel look like it had reloaded on every chapter switch.
- * Keeping the state here (module memory, not storage) preserves it across those
- * remounts while letting a real page reload start folded again.
- */
 const expandedKeysByViewState = new Map<string, ReadonlySet<string>>()
 const scrollTopByViewState = new Map<string, number>()
 

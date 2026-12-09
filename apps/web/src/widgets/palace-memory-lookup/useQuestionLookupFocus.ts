@@ -18,11 +18,6 @@ export interface QuestionLookupFocus {
   focusNodeUids: string[]
   /** Palace override from the binding, else the question's palace. */
   palaceIdOverride: number | null
-  /**
-   * The bindings for this question are still being read. Opening the lookup now
-   * would mount the map before its target is known — the map would fit the whole
-   * palace and then fly across it, which is the jank this prefetch removes.
-   */
   pending: boolean
 }
 
@@ -55,11 +50,6 @@ function readBindings(questionId: number) {
   }
 }
 
-/**
- * Resolves which palace / bound nodes 查看宫殿 should center for the current
- * question. Reads run ahead of the click (debounced) so the lookup mounts
- * already knowing its target: no whole-palace fit first, then no camera flight.
- */
 export function useQuestionLookupFocus(
   current: QuestionLookupQuestion | null,
   enabled: boolean,

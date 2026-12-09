@@ -49,9 +49,7 @@ def search(query: str) -> dict[str, Any]:
 
     word = _first_word((payload.get("ec") or {}).get("word") if isinstance(payload, dict) else None)
     if not isinstance(word, dict):
-        word = _first_word(
-            (payload.get("simple") or {}).get("word") if isinstance(payload, dict) else None
-        )
+        word = _first_word((payload.get("simple") or {}).get("word") if isinstance(payload, dict) else None)
     if not isinstance(word, dict):
         return {
             "status": "empty",

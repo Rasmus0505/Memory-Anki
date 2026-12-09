@@ -7,11 +7,7 @@
   /* Display voice: the book face of the study desk. Headings, figures, and the date rail. */
   --font-display: "Noto Serif SC Variable", "Source Han Serif SC", "Songti SC", "STSong", "SimSun", ui-serif, Georgia, serif;
 
-  /*
-   * Paper and ink. The page is a warm sheet on a desk, the card is the same
-   * sheet lifted, the popover is paper over paper. Pine-ink primary, cinnabar
-   * reserved for marks and urgency, jade and ochre for status.
-   */
+  
   --color-background: hsl(42 26% 95%);
   --color-foreground: hsl(40 10% 10%);
   --color-card: hsl(40 42% 98.5%);
@@ -361,69 +357,34 @@
   --shadow-glow: 0 0 0 1px hsl(165 38% 62% / 0.35), 0 8px 28px -6px hsl(165 38% 50% / 0.45);
 }
 
-.dark body {
-  background:
-    var(--ma-page-wash),
-    var(--ma-grain),
-    var(--color-background);
-  background-attachment: fixed;
-}
+.dark body { background: var(--ma-page-wash), var(--ma-grain), var(--color-background); background-attachment: fixed; }
 
 .dark .memory-anki-mindmap-frame.is-inset {
-  border-color: var(--color-paper-line);
-  background: var(--memory-anki-mindmap-canvas);
-  box-shadow:
-    inset 0 1px 0 hsl(0 0% 100% / 0.8),
-    0 18px 44px -10px rgb(0 0 0 / 0.5);
+  border-color: var(--color-paper-line); background: var(--memory-anki-mindmap-canvas);
+  box-shadow: inset 0 1px 0 hsl(0 0% 100% / 0.8), 0 18px 44px -10px rgb(0 0 0 / 0.5);
 }
 
 * { border-color: var(--color-border); }
 
 /* 夜间讲义的琥珀荧光笔：一笔从左到右的深浅，和压在上面的字色。 */
 .dark {
-  --color-article-mark-start: hsl(42 86% 52% / 0);
-  --color-article-mark-head: hsl(42 86% 52% / 0.34);
-  --color-article-mark-body: hsl(40 88% 54% / 0.26);
-  --color-article-mark-tail: hsl(38 84% 50% / 0.34);
-  --color-article-mark-end: hsl(38 84% 50% / 0);
-  --color-article-mark-ink: hsl(44 92% 94%);
+  --color-article-mark-start: hsl(42 86% 52% / 0); --color-article-mark-head: hsl(42 86% 52% / 0.34);
+  --color-article-mark-body: hsl(40 88% 54% / 0.26); --color-article-mark-tail: hsl(38 84% 50% / 0.34);
+  --color-article-mark-end: hsl(38 84% 50% / 0); --color-article-mark-ink: hsl(44 92% 94%);
 }
 
 /* 手机安全区：状态栏 / 灵动岛与底部手势条。iOS 主屏应用是 black-translucent，页面顶到屏幕最上面。 */
-:root {
-  --safe-top: env(safe-area-inset-top, 0px);
-  --safe-bottom: env(safe-area-inset-bottom, 0px);
-}
+:root { --safe-top: env(safe-area-inset-top, 0px); --safe-bottom: env(safe-area-inset-bottom, 0px); }
 
 /* 手机弹层打开时停掉下层题卡的滑动层，见 shared/lib/phoneOverlay.ts。 */
-html[data-phone-overlay] .qf-swipe-track {
-  will-change: auto;
-  transform: none !important;
-  pointer-events: none;
-}
-
-html[data-phone-overlay] .qf-scroll-panel {
-  overflow: hidden !important;
-}
+html[data-phone-overlay] .qf-swipe-track { will-change: auto; transform: none !important; pointer-events: none; }
+html[data-phone-overlay] .qf-scroll-panel { overflow: hidden !important; }
 
 /* 悬浮录制按钮会正好盖住弹层右上角的关闭键。 */
-html[data-phone-overlay] [data-session-recorder-float] {
-  display: none;
-}
-
-.qf-phone-layer {
-  transform: translateZ(0);
-}
-
-.qf-phone-layer .overflow-y-auto {
-  overscroll-behavior: contain;
-  touch-action: pan-y;
-  -webkit-overflow-scrolling: touch;
-}
-
-html {
-  -webkit-tap-highlight-color: transparent;
-}
+html[data-phone-overlay] [data-session-recorder-float] { display: none; }
+.qf-phone-layer { transform: translateZ(0); }
+.qf-phone-layer .overflow-y-auto { overscroll-behavior: contain; touch-action: pan-y; -webkit-overflow-scrolling: touch; }
+html { -webkit-tap-highlight-color: transparent; }
 
 body {
   margin: 0;
@@ -439,92 +400,42 @@ body {
 }
 
 /* Titles speak in the book face; UI labels stay in the workhorse sans. */
-h1, h2, h3, h4 {
-  letter-spacing: -0.012em;
-  text-wrap: balance;
-}
-
-h1 {
-  font-family: var(--font-display);
-  font-weight: 600;
-  letter-spacing: 0.01em;
-}
+h1, h2, h3, h4 { letter-spacing: -0.012em; text-wrap: balance; }
+h1 { font-family: var(--font-display); font-weight: 600; letter-spacing: 0.01em; }
 
 /* Opt-in book face for figures, dates, and other display numerals. */
-.ma-figure {
-  font-family: var(--font-display);
-  font-variant-numeric: tabular-nums lining-nums;
-  letter-spacing: -0.01em;
-}
-
-.ma-display {
-  font-family: var(--font-display);
-  letter-spacing: 0.01em;
-}
+.ma-figure { font-family: var(--font-display); font-variant-numeric: tabular-nums lining-nums; letter-spacing: -0.01em; }
+.ma-display { font-family: var(--font-display); letter-spacing: 0.01em; }
 
 /* Figures that sit in columns or tick over must not jitter in width. */
-table,
-time,
-progress,
-[role='progressbar'],
-[role='timer'],
-.tabular-nums {
-  font-variant-numeric: tabular-nums;
-}
-
-::selection {
-  background: color-mix(in oklab, var(--color-primary) 22%, transparent);
-  color: inherit;
-}
-
-:focus-visible {
-  outline-color: var(--color-ring);
-}
+table, time, progress, [role='progressbar'], [role='timer'], .tabular-nums { font-variant-numeric: tabular-nums; }
+::selection { background: color-mix(in oklab, var(--color-primary) 22%, transparent); color: inherit; }
+:focus-visible { outline-color: var(--color-ring); }
 
 /* The current section wears the ink tab in daylight and the pale wash at night. */
 .ma-nav-current {
-  background: var(--color-primary);
-  color: var(--color-primary-foreground);
-  box-shadow:
-    inset 0 1px 0 rgb(255 255 255 / 0.12),
-    0 1px 2px rgb(0 0 0 / 0.12);
+  background: var(--color-primary); color: var(--color-primary-foreground);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.12), 0 1px 2px rgb(0 0 0 / 0.12);
 }
 
 .dark .ma-nav-current {
-  background: var(--color-primary-soft);
-  color: var(--color-primary-strong);
+  background: var(--color-primary-soft); color: var(--color-primary-strong);
   box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--color-primary) 26%, transparent);
 }
 
-/* The scrollbar, the caret, and the selection are part of the drawing.
- * In the base layer so a component's own `[scrollbar-width:none]` utility still wins
- * (unlayered `*` used to beat every utility and left thin bars under hidden-scroll strips). */
 @layer base {
-  * {
-    scrollbar-width: thin;
-    scrollbar-color: color-mix(in oklab, var(--color-foreground) 22%, transparent) transparent;
-  }
+  * { scrollbar-width: thin; scrollbar-color: color-mix(in oklab, var(--color-foreground) 22%, transparent) transparent; }
 }
 
-::-webkit-scrollbar {
-  width: 10px;
-  height: 10px;
-}
-
-::-webkit-scrollbar-track {
-  background: transparent;
-}
+::-webkit-scrollbar { width: 10px; height: 10px; }
+::-webkit-scrollbar-track { background: transparent; }
 
 ::-webkit-scrollbar-thumb {
-  border: 3px solid transparent;
-  border-radius: 999px;
-  background-clip: content-box;
+  border: 3px solid transparent; border-radius: 999px; background-clip: content-box;
   background-color: color-mix(in oklab, var(--color-foreground) 20%, transparent);
 }
 
-::-webkit-scrollbar-thumb:hover {
-  background-color: color-mix(in oklab, var(--color-foreground) 32%, transparent);
-}
+::-webkit-scrollbar-thumb:hover { background-color: color-mix(in oklab, var(--color-foreground) 32%, transparent); }
 
 #root {
   /* dvh follows the visible area as mobile browser chrome shows and hides; iOS overshoots 100vh. */
@@ -532,8 +443,6 @@ progress,
   min-height: 100dvh;
 }
 
-/* iOS Safari zooms the whole page when a text field is focused at a font-size under 16px.
-   Phones get 16px for text entry, including raw inputs that bypass the ui primitives; wider screens keep compact sizes. */
 @media (max-width: 767px) {
   input:not([type='checkbox']):not([type='radio']):not([type='range']):not([type='file']):not([type='color']):not([type='hidden']):not([type='button']):not([type='submit']):not([type='reset']),
   textarea,
@@ -542,52 +451,32 @@ progress,
   }
 }
 
-/* The map is the page. Radius, border, and shadow paint a card on whatever
-   parent is left uncovered — the cream sheet under the canvas. Only a dialog
-   preview opts back into that card with .is-inset. */
 .memory-anki-mindmap-frame:not(.is-inset) {
-  border: 0 !important;
-  border-radius: 0 !important;
-  background: var(--memory-anki-mindmap-canvas) !important;
+  border: 0 !important; border-radius: 0 !important; background: var(--memory-anki-mindmap-canvas) !important;
   box-shadow: none !important;
 }
 
 .memory-anki-mindmap-frame.is-inset {
-  border: 1px solid var(--color-paper-line);
-  border-radius: 1rem;
-  background: var(--memory-anki-mindmap-canvas);
-  box-shadow:
-    inset 0 1px 0 hsl(0 0% 100% / 0.9),
-    var(--shadow-card);
+  border: 1px solid var(--color-paper-line); border-radius: 1rem; background: var(--memory-anki-mindmap-canvas);
+  box-shadow: inset 0 1px 0 hsl(0 0% 100% / 0.9), var(--shadow-card);
 }
 
-/* ---- Base controls: global click feedback, form controls, focus ---- */
 /* === GLOBAL CLICK FEEDBACK === */
 
 /* Card hover lift */
-.hover\:shadow-md:hover {
-  transition: box-shadow 0.2s ease, transform 0.2s ease;
-}
+.hover\:shadow-md:hover { transition: box-shadow 0.2s ease, transform 0.2s ease; }
 
 /* Select / dropdown */
 select {
-  cursor: pointer;
-  appearance: none;
+  cursor: pointer; appearance: none;
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%23737a8c' stroke-width='2'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
-  background-repeat: no-repeat;
-  background-position: right 10px center;
-  padding-right: 32px;
+  background-repeat: no-repeat; background-position: right 10px center; padding-right: 32px;
 }
 
 /* Range slider */
 input[type="range"] {
-  -webkit-appearance: none;
-  appearance: none;
-  height: 6px;
-  border-radius: 3px;
-  background: var(--color-secondary);
-  outline: none;
-  cursor: pointer;
+  -webkit-appearance: none; appearance: none; height: 6px; border-radius: 3px; background: var(--color-secondary);
+  outline: none; cursor: pointer;
 }
 input[type="range"]::-webkit-slider-thumb {
   -webkit-appearance: none;
@@ -599,122 +488,62 @@ input[type="range"]::-webkit-slider-thumb {
   cursor: pointer;
   transition: transform 0.1s ease;
 }
-input[type="range"]::-webkit-slider-thumb:active {
-  transform: scale(1.2);
-}
+input[type="range"]::-webkit-slider-thumb:active { transform: scale(1.2); }
 
 /* Checkbox */
-input[type="checkbox"] {
-  accent-color: var(--color-primary);
-  cursor: pointer;
-}
-input[type="radio"] {
-  accent-color: var(--color-primary);
-  cursor: pointer;
-}
+input[type="checkbox"] { accent-color: var(--color-primary); cursor: pointer; }
+input[type="radio"] { accent-color: var(--color-primary); cursor: pointer; }
 
 /* Toast entrance */
-[data-sonner-toaster] {
-  --toast-transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
-}
+[data-sonner-toaster] { --toast-transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1); }
 
 /* Sidebar nav item */
-nav a {
-  transition: background-color 0.15s ease, color 0.15s ease;
-}
+nav a { transition: background-color 0.15s ease, color 0.15s ease; }
 
 /* === GLOBAL DOPAMINE FEEDBACK LAYER === */
 
-:root {
-  --memory-anki-feedback-ease: cubic-bezier(0.16, 1, 0.3, 1);
-}
+:root { --memory-anki-feedback-ease: cubic-bezier(0.16, 1, 0.3, 1); }
 
-button,
-a[href],
-input,
-textarea,
-select,
-summary,
-[role="button"],
-[role="link"],
-[role="switch"],
-[role="tab"] {
-  transition:
-    transform 0.2s var(--memory-anki-feedback-ease),
-    translate 0.2s var(--memory-anki-feedback-ease),
-    scale 0.2s var(--memory-anki-feedback-ease),
-    box-shadow 0.2s var(--memory-anki-feedback-ease),
-    border-color 0.2s var(--memory-anki-feedback-ease),
-    background-color 0.2s var(--memory-anki-feedback-ease),
-    color 0.2s var(--memory-anki-feedback-ease);
+button, a[href], input, textarea, select, summary, [role="button"], [role="link"], [role="switch"], [role="tab"] {
+  transition: transform 0.2s var(--memory-anki-feedback-ease), translate 0.2s var(--memory-anki-feedback-ease), scale 0.2s var(--memory-anki-feedback-ease), box-shadow 0.2s var(--memory-anki-feedback-ease), border-color 0.2s var(--memory-anki-feedback-ease), background-color 0.2s var(--memory-anki-feedback-ease), color 0.2s var(--memory-anki-feedback-ease);
   transform-origin: center;
 }
 
-button:active:not([disabled]),
-[role="button"]:active {
-  transform: scale(0.97);
-  transition-duration: 80ms;
-}
+button:active:not([disabled]), [role="button"]:active { transform: scale(0.97); transition-duration: 80ms; }
 
-/* One focus ring for keyboard users everywhere: 2px ring hugging the control.
-   In the base layer so a component's own focus-visible utilities still win. */
 @layer base {
   :where(button, a[href], summary, [role="button"], [role="link"], [role="tab"], [role="switch"], [role="menuitem"], [role="option"]):focus-visible {
-    outline: 2px solid color-mix(in oklab, var(--color-ring) 70%, transparent);
-    outline-offset: 2px;
+    outline: 2px solid color-mix(in oklab, var(--color-ring) 70%, transparent); outline-offset: 2px;
   }
 }
 
-input:focus-visible,
-textarea:focus-visible,
-select:focus-visible,
-[contenteditable="true"]:focus-visible {
+input:focus-visible, textarea:focus-visible, select:focus-visible, [contenteditable="true"]:focus-visible {
   border-color: color-mix(in oklab, var(--color-ring) 60%, var(--color-input));
   box-shadow: 0 0 0 3px color-mix(in oklab, var(--color-ring) 18%, transparent);
 }
 
 @media (prefers-reduced-motion: reduce) {
-  button:active:not([disabled]),
-  [role="button"]:active {
-    transform: none;
-  }
+  button:active:not([disabled]), [role="button"]:active { transform: none; }
 }
 
 /* iOS Safari/PWA trusted-tap switch overlay (ios-haptics). */
-[data-haptic-trigger] {
-  z-index: 1;
-  border-radius: inherit;
-  cursor: inherit;
-}
+[data-haptic-trigger] { z-index: 1; border-radius: inherit; cursor: inherit; }
 
-:root[data-haptics="off"] [data-haptic-trigger],
-:disabled > [data-haptic-trigger],
-[aria-disabled="true"] > [data-haptic-trigger] {
+:root[data-haptics="off"] [data-haptic-trigger], :disabled > [data-haptic-trigger], [aria-disabled="true"] > [data-haptic-trigger] {
   pointer-events: none;
 }
 
 /* === QUIZ REMEDIATION & CAUSAL TELEMETRY === */
 .ma-ai-quiz-card {
-  position: relative;
-  border-color: color-mix(in oklab, var(--color-ai-border) 55%, var(--color-border));
+  position: relative; border-color: color-mix(in oklab, var(--color-ai-border) 55%, var(--color-border));
   background: linear-gradient(180deg, var(--color-ai-surface) 0%, var(--color-card) 38%);
 }
 
 .ma-ai-quiz-card::before {
-  content: '';
-  position: absolute;
-  inset: 0 0 auto 0;
-  height: 3px;
+  content: ''; position: absolute; inset: 0 0 auto 0; height: 3px;
   border-radius: var(--radius-xl) var(--radius-xl) 0 0;
-  background: repeating-linear-gradient(
-    90deg,
-    var(--color-ai-accent) 0 10px,
-    transparent 10px 15px,
-    var(--color-warning) 15px 25px,
-    transparent 25px 30px
-  );
-  opacity: 0.78;
-  pointer-events: none;
+  background: repeating-linear-gradient( 90deg, var(--color-ai-accent) 0 10px, transparent 10px 15px, var(--color-warning) 15px 25px, transparent 25px 30px );
+  opacity: 0.78; pointer-events: none;
 }
 
 @keyframes ma-jelly-pop {
@@ -733,38 +562,39 @@ select:focus-visible,
 }
 
 .ma-jelly-chip {
-  transition:
-    transform 160ms var(--ease-spring-soft),
-    border-color 160ms ease,
-    background-color 160ms ease,
-    color 160ms ease;
+  transition: transform 160ms var(--ease-spring-soft), border-color 160ms ease, background-color 160ms ease, color 160ms ease;
 }
 
-.ma-jelly-chip:active:not(:disabled) {
-  transform: scaleX(1.025) scaleY(0.96);
-}
+.ma-jelly-chip:active:not(:disabled) { transform: scaleX(1.025) scaleY(0.96); }
+.ma-jelly-pop { animation: ma-jelly-pop 240ms var(--ease-spring-soft) both; }
+.ma-jelly-shake { animation: ma-jelly-shake 280ms ease-out both; }
 
-.ma-jelly-pop {
-  animation: ma-jelly-pop 240ms var(--ease-spring-soft) both;
+.ma-pair-tone-0 {
+  border-color: color-mix(in oklab, var(--color-subject-1) 55%, transparent);
+  background-color: color-mix(in oklab, var(--color-subject-1) 12%, transparent); color: var(--color-subject-1);
 }
-
-.ma-jelly-shake {
-  animation: ma-jelly-shake 280ms ease-out both;
+.ma-pair-tone-1 {
+  border-color: color-mix(in oklab, var(--color-subject-2) 55%, transparent);
+  background-color: color-mix(in oklab, var(--color-subject-2) 12%, transparent); color: var(--color-subject-2);
 }
-
-.ma-pair-tone-0 { border-color: color-mix(in oklab, var(--color-subject-1) 55%, transparent); background-color: color-mix(in oklab, var(--color-subject-1) 12%, transparent); color: var(--color-subject-1); }
-.ma-pair-tone-1 { border-color: color-mix(in oklab, var(--color-subject-2) 55%, transparent); background-color: color-mix(in oklab, var(--color-subject-2) 12%, transparent); color: var(--color-subject-2); }
-.ma-pair-tone-2 { border-color: color-mix(in oklab, var(--color-subject-3) 55%, transparent); background-color: color-mix(in oklab, var(--color-subject-3) 12%, transparent); color: var(--color-subject-3); }
-.ma-pair-tone-3 { border-color: color-mix(in oklab, var(--color-subject-4) 55%, transparent); background-color: color-mix(in oklab, var(--color-subject-4) 12%, transparent); color: var(--color-subject-4); }
-.ma-pair-tone-4 { border-color: color-mix(in oklab, var(--color-subject-5) 55%, transparent); background-color: color-mix(in oklab, var(--color-subject-5) 12%, transparent); color: var(--color-subject-5); }
-.ma-pair-tone-5 { border-color: color-mix(in oklab, var(--color-subject-6) 55%, transparent); background-color: color-mix(in oklab, var(--color-subject-6) 12%, transparent); color: var(--color-subject-6); }
+.ma-pair-tone-2 {
+  border-color: color-mix(in oklab, var(--color-subject-3) 55%, transparent);
+  background-color: color-mix(in oklab, var(--color-subject-3) 12%, transparent); color: var(--color-subject-3);
+}
+.ma-pair-tone-3 {
+  border-color: color-mix(in oklab, var(--color-subject-4) 55%, transparent);
+  background-color: color-mix(in oklab, var(--color-subject-4) 12%, transparent); color: var(--color-subject-4);
+}
+.ma-pair-tone-4 {
+  border-color: color-mix(in oklab, var(--color-subject-5) 55%, transparent);
+  background-color: color-mix(in oklab, var(--color-subject-5) 12%, transparent); color: var(--color-subject-5);
+}
+.ma-pair-tone-5 {
+  border-color: color-mix(in oklab, var(--color-subject-6) 55%, transparent);
+  background-color: color-mix(in oklab, var(--color-subject-6) 12%, transparent); color: var(--color-subject-6);
+}
 
 @media (prefers-reduced-motion: reduce) {
-  .ma-jelly-pop,
-.ma-jelly-shake {
-    animation: none;
-  }
-  .ma-jelly-chip:active:not(:disabled) {
-    transform: none;
-  }
+  .ma-jelly-pop, .ma-jelly-shake { animation: none; }
+  .ma-jelly-chip:active:not(:disabled) { transform: none; }
 }

@@ -1,11 +1,3 @@
-"""The AI runtime the app uses (刷题流：补漏/预习出题 + AI 问).
-
-Settings hold an ordered list of relays (中转站); each relay is one endpoint +
-key + model. The first healthy relay answers; when it fails the next one takes
-over automatically. There is still no per-feature model choice and no prompt
-catalog — every AI call resolves to the same ordered chain.
-"""
-
 from __future__ import annotations
 
 import logging
@@ -34,13 +26,6 @@ class ResolvedAiRuntime:
 
 
 class AiRuntimeProvider(Protocol):
-    """Resolve the configured AI runtime without exposing settings internals.
-
-    Providers may also implement ``resolve_all()`` (ordered fallback chain) and
-    ``record_call(entry)`` (call log); callers go through :func:`runtime_chain`
-    and :func:`record_call` so simple test fakes with only ``resolve`` still work.
-    """
-
     def resolve(self) -> ResolvedAiRuntime: ...
 
 

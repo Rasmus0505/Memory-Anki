@@ -19,8 +19,7 @@ def _normalize_key_value(value: Any) -> Any:
         return [_normalize_key_value(item) for item in value]
     if isinstance(value, dict):
         return {
-            str(key): _normalize_key_value(item)
-            for key, item in sorted(value.items(), key=lambda item: str(item[0]))
+            str(key): _normalize_key_value(item) for key, item in sorted(value.items(), key=lambda item: str(item[0]))
         }
     return value
 

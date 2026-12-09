@@ -98,22 +98,15 @@ vi.mock('@/modules/quiz/domain/quiz-entity/api', async (importOriginal) => {
     getPalaceQuizQuestionsApi: (...args: unknown[]) => getPalaceQuizQuestionsApiMock(...args),
     getPalaceQuizQuestionsByIdsApi: (...args: unknown[]) => getPalaceQuizQuestionsByIdsApiMock(...args),
     createPalaceQuizQuestionApi: vi.fn(),
-    batchCreateChapterQuizQuestionsApi: (...args: unknown[]) =>
-      batchCreateChapterQuizQuestionsApiMock(...args),
-    batchCreatePalaceQuizQuestionsApi: (...args: unknown[]) =>
-      batchCreatePalaceQuizQuestionsApiMock(...args),
-    batchDeletePalaceQuizQuestionsApi: (...args: unknown[]) =>
-      batchDeletePalaceQuizQuestionsApiMock(...args),
+    batchCreateChapterQuizQuestionsApi: (...args: unknown[]) => batchCreateChapterQuizQuestionsApiMock(...args),
+    batchCreatePalaceQuizQuestionsApi: (...args: unknown[]) => batchCreatePalaceQuizQuestionsApiMock(...args),
+    batchDeletePalaceQuizQuestionsApi: (...args: unknown[]) => batchDeletePalaceQuizQuestionsApiMock(...args),
     updatePalaceQuizQuestionApi: vi.fn(),
     deletePalaceQuizQuestionApi: (...args: unknown[]) => deletePalaceQuizQuestionApiMock(...args),
-    recordPalaceQuizChoiceAttemptApi: (...args: unknown[]) =>
-      recordPalaceQuizChoiceAttemptApiMock(...args),
-    setPalaceQuizQuestionMarkedApi: (...args: unknown[]) =>
-      setPalaceQuizQuestionMarkedApiMock(...args),
-    resetPalaceQuizQuestionAttemptsApi: (...args: unknown[]) =>
-      resetPalaceQuizQuestionAttemptsApiMock(...args),
-    listQuestionNodeBindingsApi: (...args: unknown[]) =>
-      listQuestionNodeBindingsApiMock(...args),
+    recordPalaceQuizChoiceAttemptApi: (...args: unknown[]) => recordPalaceQuizChoiceAttemptApiMock(...args),
+    setPalaceQuizQuestionMarkedApi: (...args: unknown[]) => setPalaceQuizQuestionMarkedApiMock(...args),
+    resetPalaceQuizQuestionAttemptsApi: (...args: unknown[]) => resetPalaceQuizQuestionAttemptsApiMock(...args),
+    listQuestionNodeBindingsApi: (...args: unknown[]) => listQuestionNodeBindingsApiMock(...args),
     listPalaceQuizNodeBindingsApi: vi.fn(async () => ({ items: [] })),
     listPalaceUnitPassStatesApi: vi.fn(async () => ({ items: [] })),
   }
@@ -132,10 +125,7 @@ vi.mock('@/shared/components/celebration', async () => {
   const actual = await vi.importActual<typeof import('@/shared/components/celebration')>(
     '@/shared/components/celebration',
   )
-  return {
-    ...actual,
-    emitReviewCelebration: (...args: unknown[]) => emitReviewCelebrationMock(...args),
-  }
+  return {...actual, emitReviewCelebration: (...args: unknown[]) => emitReviewCelebrationMock(...args) }
 })
 
 export const palaceResponse = {
@@ -147,14 +137,7 @@ export const palaceResponse = {
     { id: 21, palace_id: 1, name: '细胞核学习组', display_name: '细胞核学习组', color: '#14b8a6', node_count: 1, sort_order: 0, is_virtual_default: false },
   ],
   chapters: [
-    {
-      id: 1,
-      name: '第三章',
-      subject_id: 2,
-      parent_id: null,
-      is_explicit: true,
-      subject: { id: 2, name: '生物' },
-    },
+    { id: 1, name: '第三章', subject_id: 2, parent_id: null, is_explicit: true, subject: { id: 2, name: '生物' } },
   ],
 }
 
@@ -237,10 +220,7 @@ export const palaceLookupGroupedResponse = {
 
 export function buildPalaceEditorResponse(palaceId = 1) {
   return {
-    palace: {
-      id: palaceId,
-      title: palaceId === 1 ? '细胞生物学宫殿' : '遗传学宫殿',
-    },
+    palace: { id: palaceId, title: palaceId === 1 ? '细胞生物学宫殿' : '遗传学宫殿' },
     editor_doc: {
       root: {
         data: {
@@ -279,10 +259,7 @@ export const baseQuestions = [
     palace_id: 1,
     question_type: 'multiple_choice' as const,
     stem: '细胞的控制中心是？',
-    options: [
-      { id: 'A', text: '细胞膜' },
-      { id: 'B', text: '细胞核' },
-    ],
+    options: [{ id: 'A', text: '细胞膜' }, { id: 'B', text: '细胞核' }],
     answer_payload: { correct_option_id: 'B' },
     analysis: '细胞核控制细胞活动。',
     mini_palace_id: null,
@@ -337,10 +314,7 @@ export const baseQuestions = [
     palace_id: 1,
     question_type: 'multiple_choice' as const,
     stem: '细胞核的主要作用是什么？',
-    options: [
-      { id: 'A', text: '控制细胞活动' },
-      { id: 'B', text: '提供能量' },
-    ],
+    options: [{ id: 'A', text: '控制细胞活动' }, { id: 'B', text: '提供能量' }],
     answer_payload: { correct_option_id: 'A' },
     analysis: '细胞核储存遗传物质并控制细胞活动。',
     mini_palace_id: null,
@@ -388,9 +362,7 @@ export function renderPage(
   return render(
     <QueryClientProvider client={queryClient}>
       <MemoryRouter initialEntries={[initialEntry]}>
-        <Routes>
-          <Route path={routePath} element={<PalaceQuizPage AnswerWindow={TestAnswerWindow} />} />
-        </Routes>
+        <Routes><Route path={routePath} element={<PalaceQuizPage AnswerWindow={TestAnswerWindow} />} /></Routes>
       </MemoryRouter>
     </QueryClientProvider>,
   )
@@ -405,9 +377,7 @@ export function setupPalaceQuizPageTest() {
   reloadQuizPracticeProgressFromStorage()
   getPalaceApiMock.mockResolvedValue(palaceResponse)
   getPalacesGroupedApiMock.mockResolvedValue(palaceLookupGroupedResponse)
-  getPalaceEditorApiMock.mockImplementation(async (palaceId: number) =>
-    buildPalaceEditorResponse(palaceId),
-  )
+  getPalaceEditorApiMock.mockImplementation(async (palaceId: number) => buildPalaceEditorResponse(palaceId))
   getPalaceQuizQuestionsApiMock.mockResolvedValue({ items: baseQuestions })
   getPalaceQuizQuestionsByIdsApiMock.mockImplementation(async (ids: number[]) => ({
     items: baseQuestions.filter((question) => ids.includes(question.id)),
@@ -426,41 +396,20 @@ export function setupPalaceQuizPageTest() {
         name: '第三章',
         subject_id: 2,
         parent_id: null,
-        children: [
-          {
-            id: 101,
-            name: '第二节',
-            subject_id: 2,
-            parent_id: 1,
-            children: [],
-          },
-        ],
+        children: [{ id: 101, name: '第二节', subject_id: 2, parent_id: 1, children: [] }],
       },
       // Palace 2's primary chapter: the directory tree places a palace under its
       // chapter, so the chapter tree and `/palaces/grouped` must agree.
-      {
-        id: 2,
-        name: '第四章',
-        subject_id: 2,
-        parent_id: null,
-        children: [],
-      },
+      { id: 2, name: '第四章', subject_id: 2, parent_id: null, children: [] },
     ],
   })
   promptForScenarioAiOptionsMock.mockImplementation(
     (request: { entries?: Array<{ scenarioKey: string }> }) =>
       Object.fromEntries((request.entries || []).map((entry) => [entry.scenarioKey, {}])),
   )
-  setPalaceQuizQuestionMarkedApiMock.mockResolvedValue({
-    item: baseQuestions[0],
-  })
+  setPalaceQuizQuestionMarkedApiMock.mockResolvedValue({ item: baseQuestions[0] })
   recordPalaceQuizChoiceAttemptApiMock.mockResolvedValue({
-    question: {
-      ...baseQuestions[0],
-      correct_count: 3,
-      incorrect_count: 1,
-      attempt_count: 4,
-    },
+    question: {...baseQuestions[0], correct_count: 3, incorrect_count: 1, attempt_count: 4 },
     selected_option_id: 'B',
     is_correct: true,
   })

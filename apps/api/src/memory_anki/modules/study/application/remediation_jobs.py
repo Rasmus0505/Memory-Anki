@@ -1,11 +1,3 @@
-"""AI 补漏出题任务：在服务器后台排队执行。
-
-- 建任务后立即返回；后台线程逐个调用 AI，结果原文存进任务行。
-- 页面关闭、手机锁屏都不影响；两台设备轮询同一张表，看到同一个进度。
-- 服务重启时还没跑完的任务自动重新排队，不会卡在「生成中」。
-- 题目解析与导入仍在前端做（复用已验证的解析器），导入后回写「插入了几题」。
-"""
-
 from __future__ import annotations
 
 import json
@@ -235,9 +227,7 @@ def create_jobs(
             title=str(raw.get("title") or "")[:200],
             palace_id=int(raw["palace_id"]) if raw.get("palace_id") else None,
             unit_ids_json=json.dumps([str(u) for u in raw.get("unit_ids") or []]),
-            source_question_ids_json=json.dumps(
-                [int(q) for q in raw.get("source_question_ids") or []]
-            ),
+            source_question_ids_json=json.dumps([int(q) for q in raw.get("source_question_ids") or []]),
             prompt=prompt,
             ai_options_json=json.dumps(job_options),
             effort=effort if effort in ("off", "low", "medium", "high") else None,

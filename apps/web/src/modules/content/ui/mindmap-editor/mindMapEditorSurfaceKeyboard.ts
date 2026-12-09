@@ -1,9 +1,6 @@
 import type { KeyboardEvent as ReactKeyboardEvent } from 'react'
 import type { MindMapEditorState } from '@/shared/api/contracts'
-import {
-  isEditableKeyboardTarget,
-  isNonNodeInteractiveTarget,
-} from './mindMapEditorSurfaceDom'
+import { isEditableKeyboardTarget, isNonNodeInteractiveTarget } from './mindMapEditorSurfaceDom'
 
 export type MindMapInteractionState =
   | { mode: 'idle' }
@@ -86,11 +83,7 @@ export function createMindMapCanvasKeyDownHandler(deps: {
     const multiSelected = deps.selectedNodeIds.length > 1
 
     if (
-      event.key.startsWith('Arrow') &&
-      !event.shiftKey &&
-      !event.ctrlKey &&
-      !event.metaKey &&
-      !event.altKey
+      event.key.startsWith('Arrow') && !event.shiftKey && !event.ctrlKey && !event.metaKey && !event.altKey
     ) {
       const nextId = resolveArrowNavigationTarget(deps.graphNodes, deps.selectedNodeId, event.key)
       if (nextId == null) return
@@ -106,11 +99,7 @@ export function createMindMapCanvasKeyDownHandler(deps: {
       return
     }
     if (
-      event.key === 'Enter' &&
-      event.shiftKey &&
-      !event.ctrlKey &&
-      !event.metaKey &&
-      !event.altKey &&
+      event.key === 'Enter' && event.shiftKey && !event.ctrlKey && !event.metaKey && !event.altKey &&
       selectedNode.parentId != null
     ) {
       if (multiSelected) return
@@ -119,10 +108,7 @@ export function createMindMapCanvasKeyDownHandler(deps: {
       return
     }
     if (
-      (event.key === 'Enter' || event.key === 'F2') &&
-      !event.shiftKey &&
-      !event.ctrlKey &&
-      !event.metaKey &&
+      (event.key === 'Enter' || event.key === 'F2') && !event.shiftKey && !event.ctrlKey && !event.metaKey &&
       !event.altKey
     ) {
       if (multiSelected) return

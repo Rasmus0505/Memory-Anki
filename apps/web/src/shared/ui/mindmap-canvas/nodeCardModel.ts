@@ -2,10 +2,7 @@ import type { MouseEvent } from 'react'
 import type { MindMapNode, MindMapNodeProgress } from './adapter'
 import type { NodeSize } from './layout'
 import { shareFillBackground } from '@/shared/ui/share-fill/shareFill'
-import type {
-  SelectionToolbarAction,
-  SelectionToolbarPreferPosition,
-} from './selectionToolbar'
+import type { SelectionToolbarAction, SelectionToolbarPreferPosition } from './selectionToolbar'
 
 export type NodeCardData = MindMapNode & {
   depth?: number
@@ -46,10 +43,6 @@ export type NodeCardData = MindMapNode & {
   ) => void
   selectionToolbarActions?: SelectionToolbarAction[]
   selectionToolbarPreferPosition?: SelectionToolbarPreferPosition
-  /**
-   * Host-owned English interaction mode: clickable words + long-press selection.
-   * Canvas stays free of dictionary/API details; host supplies the word handler.
-   */
   englishInteractionActive?: boolean
   onEnglishWordClick?: (word: string, event: MouseEvent<HTMLElement>) => void
   /** Host text-selection / copy mode: native select, no card click. */
@@ -57,19 +50,10 @@ export type NodeCardData = MindMapNode & {
 }
 
 export const MEASURE_DELTA_PX = 1
-/**
- * Fallback window when the browser never fires `dblclick` (select-none text,
- * especially yellow emphasis). Matches the common Windows default.
- */
 export const CARD_DOUBLE_CLICK_MS = 500
 
 const lastCardClickAt = new Map<string, number>()
 
-/**
- * True when this click is the second press of a double-click on the same card.
- * Module-scoped so a select re-render that remounts yellow-emphasis markup
- * cannot drop the gesture.
- */
 export function consumeCardDoubleClick(nodeId: string, now = Date.now()): boolean {
   const previous = lastCardClickAt.get(nodeId)
   lastCardClickAt.set(nodeId, now)
@@ -108,9 +92,7 @@ export function placeContentEditableCaret(
   if (!selection) return
   try {
     if (
-      !options.selectAll
-      && options.plainOffset != null
-      && options.plainOffset >= 0
+      !options.selectAll && options.plainOffset != null && options.plainOffset >= 0
       && placePlainTextOffset(input, options.plainOffset, selection)
     ) {
       return
@@ -157,11 +139,6 @@ function textPointAtPlainOffset(root: HTMLElement, offset: number): { node: Text
   return { node: last, offset: last.textContent?.length ?? 0 }
 }
 
-/**
- * Plain-text offset under a screen point, measured the same way the editor
- * caret is placed (text nodes only). Returns null when the point is not in
- * this card's text, so enter-edit can fall back to the end.
- */
 export function plainTextOffsetFromPoint(root: HTMLElement, x: number, y: number): number | null {
   const doc = root.ownerDocument as Document & {
     caretRangeFromPoint?: (clientX: number, clientY: number) => Range | null
@@ -218,10 +195,7 @@ export function richDocumentPlainText(node: unknown): string {
 
 export function getMouseFeedbackPoint(event?: { clientX?: number; clientY?: number }) {
   return event && typeof event.clientX === 'number' && typeof event.clientY === 'number'
-    ? {
-        x: event.clientX,
-        y: event.clientY,
-      }
+    ? { x: event.clientX, y: event.clientY }
     : undefined
 }
 
@@ -296,8 +270,5 @@ export function buildNodeCardContainerClassNames(options: {
 export function getElementFeedbackPoint(element: HTMLElement | null) {
   if (!element) return undefined
   const rect = element.getBoundingClientRect()
-  return {
-    x: rect.left + rect.width / 2,
-    y: rect.top + rect.height / 2,
-  }
+  return { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 }
 }

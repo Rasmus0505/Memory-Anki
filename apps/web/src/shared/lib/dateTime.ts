@@ -2,12 +2,6 @@ function hasExplicitTimezone(value: string) {
   return /(?:Z|[+-]\d{2}:\d{2})$/i.test(value)
 }
 
-/**
- * Parse API/server datetimes into a real Date.
- *
- * Contract: absolute timestamps are UTC. Naive values (no offset) are treated as
- * UTC to match backend `utc_now_naive` storage. Prefer responses with `+00:00`.
- */
 export function parseApiDateTime(value: string | null | undefined): Date {
   if (!value) return new Date(Number.NaN)
   const raw = String(value).trim()
@@ -16,40 +10,21 @@ export function parseApiDateTime(value: string | null | undefined): Date {
 
   // API datetimes without an offset are UTC (backend stores utc_now_naive).
   // Treating them as local wall time inflated "距今" by ~+8h in China.
-  const match = raw.match(
-    /^(\d{4})-(\d{2})-(\d{2})[T ](\d{2}):(\d{2})(?::(\d{2})(?:\.(\d+))?)?$/,
-  )
+  const match = raw.match(/^(\d{4})-(\d{2})-(\d{2})[T ](\d{2}):(\d{2})(?::(\d{2})(?:\.(\d+))?)?$/)
   if (!match) return new Date(raw)
 
   const [, year, month, day, hour, minute, second = '0', fraction = '0'] = match
   const milliseconds = Number(fraction.slice(0, 3).padEnd(3, '0'))
   return new Date(
-    Date.UTC(
-      Number(year),
-      Number(month) - 1,
-      Number(day),
-      Number(hour),
-      Number(minute),
-      Number(second),
-      milliseconds,
-    ),
+    Date.UTC(Number(year), Number(month) - 1, Number(day), Number(hour), Number(minute), Number(second), milliseconds),
   )
 }
 
-/**
- * Format an absolute instant for API write paths (UTC with Z).
- * Use this for started_at / ended_at / nowIso payloads.
- */
 export function formatUtcApiDateTime(value: Date): string {
   if (Number.isNaN(value.getTime())) return new Date().toISOString()
   return value.toISOString()
 }
 
-/**
- * Local wall-clock string without timezone — only for UI / sessionStorage that
- * never leaves the client as an absolute API timestamp.
- * Prefer formatUtcApiDateTime when sending times to the backend.
- */
 export function formatLocalApiDateTime(value: Date) {
   const year = value.getFullYear()
   const month = `${value.getMonth() + 1}`.padStart(2, '0')
@@ -152,9 +127,7 @@ export function formatLocalDateTimeInputValue(value: string) {
 export function parseLocalDateTimeInputValue(value: string): Date {
   const raw = String(value || '').trim()
   if (!raw) return new Date(Number.NaN)
-  const match = raw.match(
-    /^(\d{4})-(\d{2})-(\d{2})[T ](\d{2}):(\d{2})(?::(\d{2})(?:\.(\d+))?)?$/,
-  )
+  const match = raw.match(/^(\d{4})-(\d{2})-(\d{2})[T ](\d{2}):(\d{2})(?::(\d{2})(?:\.(\d+))?)?$/)
   if (!match) return new Date(raw)
   const [, year, month, day, hour, minute, second = '0', fraction = '0'] = match
   const milliseconds = Number(fraction.slice(0, 3).padEnd(3, '0'))

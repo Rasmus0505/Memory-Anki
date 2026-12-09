@@ -206,9 +206,7 @@ def sanitize_palace_editor_doc(
     return clone
 
 
-def _default_editor_doc(
-    root_text: str, root_kind: str, children: list[dict[str, Any]]
-) -> dict[str, Any]:
+def _default_editor_doc(root_text: str, root_kind: str, children: list[dict[str, Any]]) -> dict[str, Any]:
     return {
         "root": {
             "data": {
@@ -334,9 +332,7 @@ def _looks_like_review_overlay_doc(doc: dict[str, Any]) -> bool:
         nonlocal found_root_overlay, found_node_overlay, found_placeholder_overlay
         data = ensure_editor_dict(node.get("data"))
         if is_root:
-            found_root_overlay = any(
-                _matches_style_subset(data, style) for style in REVIEW_ROOT_STYLE_VARIANTS
-            )
+            found_root_overlay = any(_matches_style_subset(data, style) for style in REVIEW_ROOT_STYLE_VARIANTS)
         else:
             if any(_matches_style_subset(data, style) for style in REVIEW_NODE_STYLE_VARIANTS):
                 found_node_overlay = True

@@ -15,15 +15,7 @@ export function isCurrentQuizQuestionMarkRequest(questionId: number, token: numb
   return markRequestTokens.get(questionId) === token
 }
 
-export async function submitQuizQuestionMark({
-  questionId,
-  marked,
-  token,
-}: {
-  questionId: number
-  marked: boolean
-  token?: number
-}) {
+export async function submitQuizQuestionMark({ questionId, marked, token }: { questionId: number; marked: boolean; token?: number }) {
   const response = await setPalaceQuizQuestionMarkedApi(questionId, marked)
   const saved = response.item as PalaceQuizQuestion
   const savedMarked = Boolean(saved?.marked ?? marked)
@@ -33,14 +25,6 @@ export async function submitQuizQuestionMark({
   return { question: saved, marked: savedMarked }
 }
 
-/**
- * Paint the mark immediately, then persist it.
- *
- * The mark endpoint waits out the storage lock and answers 503 when that lock
- * is still held. Waiting for that response before changing the button made the
- * click look dead. A busy failure stays on screen because the request is queued
- * for auto-replay; any other failure restores the previous value.
- */
 export async function commitQuizQuestionMark({
   questionId,
   marked,
@@ -59,11 +43,7 @@ export async function commitQuizQuestionMark({
   apply(marked)
   publishQuizQuestionMarked(questionId, marked)
   try {
-    const { question, marked: savedMarked } = await submitQuizQuestionMark({
-      questionId,
-      marked,
-      token,
-    })
+    const { question, marked: savedMarked } = await submitQuizQuestionMark({ questionId, marked, token })
     if (!stillCurrent()) return
     apply(savedMarked, question)
   } catch (error) {

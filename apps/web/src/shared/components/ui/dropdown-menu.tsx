@@ -34,14 +34,7 @@ function useDropdownMenuActionCoordinator() {
 
 type DropdownMenuContentProps = React.ComponentPropsWithoutRef<
   typeof DropdownMenuPrimitive.Content
-> & {
-  /**
-   * Optional portal host. Defaults to the active native fullscreen element
-   * (so menus remain visible while the mind-map frame is system-fullscreen)
-   * and otherwise document.body.
-   */
-  container?: Element | null
-}
+> & { container?: Element | null }
 
 const DropdownMenuContent = React.forwardRef<
   React.ElementRef<typeof DropdownMenuPrimitive.Content>,
@@ -101,11 +94,7 @@ const DropdownMenuSeparator = React.forwardRef<
   React.ComponentPropsWithoutRef<typeof DropdownMenuPrimitive.Separator>
 >(function DropdownMenuSeparator({ className, ...props }, ref) {
   return (
-    <DropdownMenuPrimitive.Separator
-      ref={ref}
-      className={cn('-mx-1 my-1 h-px bg-border', className)}
-      {...props}
-    />
+    <DropdownMenuPrimitive.Separator ref={ref} className={cn('-mx-1 my-1 h-px bg-border', className)} {...props} />
   )
 })
 

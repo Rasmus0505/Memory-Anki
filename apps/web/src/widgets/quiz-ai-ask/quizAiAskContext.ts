@@ -11,11 +11,6 @@ export interface QuizAiAskTarget {
   state?: QuizRuntimeState
   palaceId: number | null
   palaceTitle?: string
-  /**
-   * The question's id in the question bank. AI 补漏 / 预习 questions only live
-   * in this round (negative or temporary ids): history still keeps them, but
-   * 「追加到解析」 is not offered because there is no bank row to write to.
-   */
   bankQuestionId: number | null
 }
 
@@ -23,10 +18,6 @@ export function bankQuestionIdOf(question: PalaceQuizQuestion | null | undefined
   return question && Number.isInteger(question.id) && question.id > 0 ? question.id : null
 }
 
-/**
- * 题目+选项 block sent to the AI: stem, options, correct answer, 解析 and the
- * learner's own answer, in the same plain-text shape as 「复制题目」.
- */
 export function buildQuestionAttachment(target: QuizAiAskTarget): QuizAiAttachmentPayload {
   const lines: string[] = []
   if (target.palaceTitle) lines.push(`所属宫殿：${target.palaceTitle}`)

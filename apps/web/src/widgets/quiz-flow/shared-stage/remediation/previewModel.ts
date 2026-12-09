@@ -71,21 +71,7 @@ function parseEditorDocRoot(editorDoc: unknown): RawMindMapNode | null {
   return null
 }
 
-/**
- * Extracts a scoped outline and flat list of substantive knowledge points
- * belonging to a specific review unit inside a palace mind map.
- */
-export function extractUnitKnowledgePoints({
-  editorDoc,
-  unitTitle,
-  memberNodeUids,
-  anchorUid,
-}: {
-  editorDoc: unknown
-  unitTitle: string
-  memberNodeUids: readonly string[]
-  anchorUid?: string | null
-}): { outline: string; points: string[] } {
+export function extractUnitKnowledgePoints({ editorDoc, unitTitle, memberNodeUids, anchorUid }: { editorDoc: unknown; unitTitle: string; memberNodeUids: readonly string[]; anchorUid?: string | null }): { outline: string; points: string[] } {
   const root = parseEditorDocRoot(editorDoc)
   if (!root) {
     return { outline: unitTitle ? `- ${unitTitle}` : '', points: unitTitle ? [unitTitle] : [] }
@@ -215,10 +201,7 @@ export function matchCoveredNodes(
 
   const matched: string[] = []
   const seen = new Set<string>()
-  const normalizedRaw = rawCovered.map((item) => ({
-    original: item.trim(),
-    key: normalizeNodeMatchKey(item),
-  })).filter((entry) => Boolean(entry.key))
+  const normalizedRaw = rawCovered.map((item) => ({ original: item.trim(), key: normalizeNodeMatchKey(item) })).filter((entry) => Boolean(entry.key))
 
   for (const point of knownPoints) {
     const pKey = normalizeNodeMatchKey(point)
@@ -304,9 +287,7 @@ export function normalizeStoredPreviewSession(raw: unknown): StoredPreviewSessio
     ? (rec.states as Record<number, QuizRuntimeState>)
     : {}
   const activeIndex = Math.max(0, Math.min(Math.max(0, items.length - 1), Number(rec.activeIndex) || 0))
-  const selectedUnitIds = Array.isArray(rec.selectedUnitIds)
-    ? rec.selectedUnitIds.map(String).filter(Boolean)
-    : []
+  const selectedUnitIds = Array.isArray(rec.selectedUnitIds) ? rec.selectedUnitIds.map(String).filter(Boolean) : []
   const unitNodes: Record<string, string[]> = {}
   if (rec.unitNodes && typeof rec.unitNodes === 'object' && !Array.isArray(rec.unitNodes)) {
     for (const [k, v] of Object.entries(rec.unitNodes as Record<string, unknown>)) {
@@ -321,23 +302,13 @@ export function normalizeStoredPreviewSession(raw: unknown): StoredPreviewSessio
   }
   const anchorRaw = Number(rec.returnAnchorQuestionId)
   const returnAnchorQuestionId = Number.isInteger(anchorRaw) && anchorRaw > 0 ? anchorRaw : null
-  return {
-    items,
-    states,
-    activeIndex,
-    selectedUnitIds,
-    unitNodes,
-    coveredByUnit,
-    returnAnchorQuestionId,
-  }
+  return { items, states, activeIndex, selectedUnitIds, unitNodes, coveredByUnit, returnAnchorQuestionId }
 }
 
 export function hasPreviewSessionData(preview: StoredPreviewSession | undefined): boolean {
   if (!preview) return false
   return (
-    preview.items.length > 0
-    || Object.keys(preview.coveredByUnit).length > 0
-    || preview.selectedUnitIds.length > 0
+    preview.items.length > 0 || Object.keys(preview.coveredByUnit).length > 0 || preview.selectedUnitIds.length > 0
     || preview.returnAnchorQuestionId != null
   )
 }

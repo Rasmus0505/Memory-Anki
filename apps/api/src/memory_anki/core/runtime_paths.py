@@ -49,9 +49,6 @@ def resolve_app_home() -> AppHomeResolution:
     from_local_config = _local_config_app_home()
     if from_local_config is not None:
         if _points_at_usb(from_local_config):
-            # The live database must never sit on the USB: pulling the stick or a
-            # power cut mid-write corrupted it repeatedly. Run on the local disk;
-            # the USB becomes the courier (core/usb_courier.py) and seeds it.
             from memory_anki.core.usb_courier import local_home_for_removable_config
 
             return AppHomeResolution(local_home_for_removable_config(), RELOCATED_FROM_USB)
@@ -75,13 +72,6 @@ def _points_at_usb(path: Path) -> bool:
 
 
 def _local_config_app_home() -> Path | None:
-    """Prefer the operator-configured data directory over ``%LOCALAPPDATA%``.
-
-    When ``local-config/memory-anki.local.json`` exists, its target (such as a
-    ``vol:MemoryAnki/...`` USB volume) is the single source of truth: if that
-    volume is unplugged or the config JSON is invalid, fail closed instead of
-    silently falling back to a stale C:-drive database.
-    """
     from memory_anki.core.local_config import load_local_runtime_config
     from memory_anki.core.usb_courier import relocate_usb_local_config
 
@@ -109,9 +99,6 @@ def database_file_path(app_home: Path) -> Path:
 
 
 def resolve_database_file(app_home: Path) -> Path:
-    # Always the database under the requested home. The experimental local
-    # placement/handoff layer never rewrites this: a maintenance tool or test
-    # that passes another ``app_home`` must not land on the active local DB.
     return database_file_path(app_home)
 
 

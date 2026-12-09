@@ -4,9 +4,7 @@ import { cn } from '@/shared/lib/utils'
 
 const Alert = React.forwardRef<
   HTMLDivElement,
-  React.HTMLAttributes<HTMLDivElement> & {
-    variant?: 'default' | 'destructive' | 'success' | 'warning' | 'info'
-  }
+  React.HTMLAttributes<HTMLDivElement> & { variant?: 'default' | 'destructive' | 'success' | 'warning' | 'info' }
 >(({ className, variant = 'default', ...props }, ref) => {
   const variants = {
     default: 'border-border bg-card text-card-foreground',

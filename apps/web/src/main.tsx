@@ -16,11 +16,7 @@ initApiTokenFromUrl()
 initializeTheme()
 
 createRoot(document.getElementById('root')!).render(
-  <StrictMode>
-    <AppErrorBoundary>
-      <App />
-    </AppErrorBoundary>
-  </StrictMode>,
+  <StrictMode><AppErrorBoundary><App /></AppErrorBoundary></StrictMode>,
 )
 
 markBoot('render')

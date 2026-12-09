@@ -13,22 +13,8 @@ import {
 import { toast } from '@/shared/feedback/toast'
 import { cn } from '@/shared/lib/utils'
 
-/**
- * U 盘搬运箱 (backend: core/usb_courier.py). The live database stays on this
- * computer's disk; the USB only carries the latest snapshot between computers.
- * This shows one quiet icon in the sidebar and only interrupts when a decision
- * is needed (both computers studied, or newer data arrived on the stick).
- */
 type CourierState =
-  | 'disabled'
-  | 'usb_missing'
-  | 'synced'
-  | 'pending'
-  | 'saving'
-  | 'usb_newer'
-  | 'conflict'
-  | 'needs_update'
-  | 'error'
+  | 'disabled' | 'usb_missing' | 'synced' | 'pending' | 'saving' | 'usb_newer' | 'conflict' | 'needs_update' | 'error'
 
 interface DbSummary {
   palaces?: number
@@ -147,12 +133,7 @@ const toneDot: Record<string, string> = {
 }
 
 /** Sidebar icon: dot colour = state; click = save now (or open the decision). */
-export function UsbCourierButton({
-  status,
-  onOpenDecision,
-  onSaved,
-  wide,
-}: {
+export function UsbCourierButton({ status, onOpenDecision, onSaved, wide }: {
   status: CourierStatus | null
   onOpenDecision: () => void
   onSaved: (status: CourierStatus) => void
@@ -213,12 +194,7 @@ function SummaryLine({ title, summary, when }: { title: string; summary?: DbSumm
 }
 
 /** Only opens when a decision is needed; also on the phone. */
-export function UsbCourierDecision({
-  status,
-  open,
-  onOpenChange,
-  onResolved,
-}: {
+export function UsbCourierDecision({ status, open, onOpenChange, onResolved }: {
   status: CourierStatus | null
   open: boolean
   onOpenChange: (open: boolean) => void

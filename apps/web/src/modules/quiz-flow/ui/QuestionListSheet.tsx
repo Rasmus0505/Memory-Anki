@@ -22,11 +22,6 @@ interface Group {
   cells: Cell[]
 }
 
-/**
- * 题单：顶部是「做题配置」（改了立即生效，题单跟着变），下面是按宫殿分组的题号格子，
- * 题号和题卡上的「第几题」一致。打开时停在当前题；点哪格就跳到哪题。
- * 手机铺满屏幕；电脑（drawer）从右侧划出。
- */
 export function QuestionListSheet({
   session, progress, visible, current, questions, resumeAt, firstOpenAt, onJump, onClose,
   config, configSummary = [], configOpen = false, variant = 'phone',
@@ -83,8 +78,7 @@ export function QuestionListSheet({
 
   const shown = useMemo(() => (filter === 'all'
     ? groups
-    : groups
-      .map((group) => ({ ...group, cells: group.cells.filter((cell) => cell.tone === filter) }))
+    : groups.map((group) => ({ ...group, cells: group.cells.filter((cell) => cell.tone === filter) }))
       .filter((group) => group.cells.length)), [filter, groups])
 
   useEffect(() => {

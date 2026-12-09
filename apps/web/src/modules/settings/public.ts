@@ -1,7 +1,3 @@
-/**
- * Public surface for module `settings`.
- * Other modules may import only from this file.
- */
 export * from './domain/preferences-entity/api'
 export * from './domain/preferences-entity/model/quizAiConfig'
 export { requestAiGenerateConfirm } from './domain/preferences-entity/model/aiGenerateConfirm'

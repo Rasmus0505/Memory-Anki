@@ -1,12 +1,3 @@
-"""Palace-wide question corner badges for bookshelf cards.
-
-Same split as a mind-map node badge: objective is every type except
-``short_answer``, subjective is ``short_answer``, and a side turns rose when
-it contains a marked question. Counts are distinct non-deleted questions
-whose binding target is the palace (the root-node total when every edge
-still points at a live node). A side with zero questions is omitted.
-"""
-
 from __future__ import annotations
 
 from sqlalchemy.orm import Session
@@ -35,11 +26,6 @@ def project_palace_question_sets(
     session: Session,
     palace_ids: list[int],
 ) -> dict[int, set[int]]:
-    """Distinct live question ids bound to each palace (any question type).
-
-    Used for progress-bar denominators: a chapter's total is the size of the union
-    of its palaces' sets, so a question shared by two palaces is counted once.
-    """
     if not palace_ids:
         return {}
     rows = (

@@ -1,17 +1,6 @@
-/**
- * Shared helpers for parsing Server-Sent Events (SSE) streams.
- */
 
-/**
- * Parse a single SSE event block (the text between two blank lines) into its
- * `event` name and concatenated `data` payload. Returns `null` for empty or
- * data-less blocks, matching the EventSource semantics.
- */
 export function parseSseEventBlock(block: string): { event: string; data: string } | null {
-  const lines = block
-    .split(/\r?\n/)
-    .map((line) => line.trimEnd())
-    .filter(Boolean)
+  const lines = block.split(/\r?\n/).map((line) => line.trimEnd()).filter(Boolean)
   if (lines.length === 0) return null
   let event = 'message'
   const dataLines: string[] = []

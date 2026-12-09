@@ -1,9 +1,3 @@
-"""Read-only safety preflight for the existing destructive quiz binding revision.
-
-Call with application writers stopped. This preflight and Alembic's subsequent
-transaction are separate: it cannot protect against an external concurrent writer.
-"""
-
 from __future__ import annotations
 
 import sqlite3
@@ -26,20 +20,13 @@ _CROSS_PALACE = """
 
 
 def ensure_binding_migration_safe(config: Config, database_path: Path) -> None:
-    """Refuse pending binding cleanup if it would delete any existing binding.
-
-    Never create a database, execute migrations, repair bindings, or stamp revisions.
-    An absent binding table is safe here: there are no existing bindings to delete.
-    """
     if not database_path.exists():
         return
     try:
         with closing(sqlite3.connect(database_path.resolve().as_uri() + "?mode=ro", uri=True)) as conn:
             conn.execute("PRAGMA query_only=ON")
             conn.execute("BEGIN")
-            tables = {
-                row[0] for row in conn.execute("SELECT name FROM sqlite_master WHERE type='table'")
-            }
+            tables = {row[0] for row in conn.execute("SELECT name FROM sqlite_master WHERE type='table'")}
             current = (
                 tuple(row[0] for row in conn.execute("SELECT version_num FROM alembic_version"))
                 if "alembic_version" in tables
@@ -47,17 +34,13 @@ def ensure_binding_migration_safe(config: Config, database_path: Path) -> None:
             )
             graph = ScriptDirectory.from_config(config)
             # Include unapplied sibling branches, not just descendants of current heads.
-            pending = {
-                revision.revision
-                for revision in graph.iterate_revisions("head", current, implicit_base=True)
-            }
+            pending = {revision.revision for revision in graph.iterate_revisions("head", current, implicit_base=True)}
             if BINDING_REVISION not in pending:
                 return
             if "palace_quiz_question_node_bindings" not in tables:
                 return
             cross_palace = conn.execute(
-                "SELECT COUNT(*) FROM palace_quiz_question_node_bindings AS b WHERE "
-                + _CROSS_PALACE
+                "SELECT COUNT(*) FROM palace_quiz_question_node_bindings AS b WHERE " + _CROSS_PALACE
             ).fetchone()[0]
             # The second DELETE operates on rows surviving the first DELETE.
             duplicates = conn.execute(

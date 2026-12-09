@@ -1,10 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type MouseEvent } from 'react'
 import { Check, Expand, Link2, Search, Trash2, Volume2, VolumeX } from 'lucide-react'
 import { cn } from '@/shared/lib/utils'
-import {
-  extractSpanText,
-  parseParagraphSentences,
-} from '../../domain/english-practice/textTokenizer'
+import { extractSpanText, parseParagraphSentences } from '../../domain/english-practice/textTokenizer'
 import { isSpeechSupported, speakEnglishText, stopEnglishSpeech } from './englishSpeech'
 import {
   SENTENCE_MARK_REASONS,
@@ -37,11 +34,7 @@ export function InteractivePassageArticle({
   onLookupWord,
 }: InteractivePassageArticleProps) {
   const [activeMarkId, setActiveMarkId] = useState<string | null>(null)
-  const [phraseStart, setPhraseStart] = useState<{
-    markId: string
-    paragraphIndex: number
-    tokenIndex: number
-  } | null>(null)
+  const [phraseStart, setPhraseStart] = useState<{ markId: string; paragraphIndex: number; tokenIndex: number } | null>(null)
   const [speakingKey, setSpeakingKey] = useState<string | null>(null)
   const paragraphRefs = useRef<Array<HTMLDivElement | null>>([])
   const markIdSeqRef = useRef(0)
@@ -89,10 +82,7 @@ export function InteractivePassageArticle({
     return () => stopEnglishSpeech()
   }, [])
 
-  const activeMark = useMemo(
-    () => textMarks.find((m) => m.id === activeMarkId) ?? null,
-    [textMarks, activeMarkId],
-  )
+  const activeMark = useMemo(() => textMarks.find((m) => m.id === activeMarkId) ?? null, [textMarks, activeMarkId])
 
   const canRevealAssistance = graded || (activeQuestion ? revealedQuestionIds.has(activeQuestion.id) : false)
 
@@ -104,9 +94,7 @@ export function InteractivePassageArticle({
   function findMarkForToken(paragraphIndex: number, tokenIndex: number): EnglishTextMark | undefined {
     return visibleMarks.find(
       (m) =>
-        m.paragraphIndex === paragraphIndex &&
-        tokenIndex >= m.startTokenIndex &&
-        tokenIndex <= m.endTokenIndex,
+        m.paragraphIndex === paragraphIndex && tokenIndex >= m.startTokenIndex && tokenIndex <= m.endTokenIndex,
     )
   }
 
@@ -196,12 +184,8 @@ export function InteractivePassageArticle({
   function toggleReason(reason: string) {
     if (!activeMark) return
     const exists = activeMark.reasons.includes(reason)
-    const nextReasons = exists
-      ? activeMark.reasons.filter((r) => r !== reason)
-      : [...activeMark.reasons, reason]
-    onChangeTextMarks(
-      textMarks.map((m) => (m.id === activeMark.id ? { ...m, reasons: nextReasons } : m)),
-    )
+    const nextReasons = exists ? activeMark.reasons.filter((r) => r !== reason) : [...activeMark.reasons, reason]
+    onChangeTextMarks(textMarks.map((m) => (m.id === activeMark.id ? { ...m, reasons: nextReasons } : m)))
   }
 
   function updateNote(note: string) {
@@ -227,8 +211,7 @@ export function InteractivePassageArticle({
   }
 
   const speechReady = isSpeechSupported()
-  const reasonChoices =
-    activeMark?.scope === 'sentence' ? SENTENCE_MARK_REASONS : WORD_MARK_REASONS
+  const reasonChoices = activeMark?.scope === 'sentence' ? SENTENCE_MARK_REASONS : WORD_MARK_REASONS
 
   return (
     <div className="relative flex h-full flex-col">
@@ -242,9 +225,7 @@ export function InteractivePassageArticle({
             </span>
           ) : null}
           {phraseStart ? (
-            <span className="rounded-full bg-info-soft px-2 py-0.5 font-medium text-info-strong">
-              请点短语末尾词
-            </span>
+            <span className="rounded-full bg-info-soft px-2 py-0.5 font-medium text-info-strong">请点短语末尾词</span>
           ) : null}
         </div>
 
@@ -291,17 +272,13 @@ export function InteractivePassageArticle({
                 {sentences.map((sentence) => {
                   const sentenceKey = `s-${pIndex}-${sentence.sentenceIndex}`
                   const isEvidence =
-                    canRevealAssistance &&
-                    Boolean(activeQuestion?.evidenceSentence) &&
+                    canRevealAssistance && Boolean(activeQuestion?.evidenceSentence) &&
                     sentence.text.includes((activeQuestion?.evidenceSentence || '').slice(0, 28))
 
                   return (
                     <span
                       key={sentence.sentenceIndex}
-                      className={cn(
-                        'inline',
-                        isEvidence && 'rounded bg-success-soft/75 px-0.5',
-                      )}
+                      className={cn('inline', isEvidence && 'rounded bg-success-soft/75 px-0.5')}
                     >
                       {sentence.tokens.map((token, tIdx) => {
                         if (token.kind === 'gap') {
@@ -315,9 +292,7 @@ export function InteractivePassageArticle({
                           const isCurrentBlank = activeQuestion?.number === token.blankNumber
                           const qRevealed = q ? graded || revealedQuestionIds.has(q.id) : false
                           const isCorrect =
-                            q && selectedId
-                              ? selectedId.toUpperCase() === q.answer.toUpperCase()
-                              : false
+                            q && selectedId ? selectedId.toUpperCase() === q.answer.toUpperCase() : false
 
                           return (
                             <button
@@ -356,13 +331,7 @@ export function InteractivePassageArticle({
                             data-testid="practice-word-token"
                             data-marked={mark ? 'true' : 'false'}
                             onClick={(event) =>
-                              handleWordTap(
-                                pIndex,
-                                sentence.sentenceIndex,
-                                token.tokenIndex,
-                                token.text,
-                                event,
-                              )
+                              handleWordTap(pIndex, sentence.sentenceIndex, token.tokenIndex, token.text, event)
                             }
                             className={cn(
                               'inline rounded px-0.5 py-0 text-left align-baseline transition-colors',
@@ -412,9 +381,7 @@ export function InteractivePassageArticle({
         >
           <div className="flex items-center justify-between gap-2 lg:flex-wrap">
             <div className="flex min-w-0 items-center gap-2 overflow-x-auto [scrollbar-width:none] [&>button]:shrink-0 [&>button]:whitespace-nowrap">
-              <span className="truncate text-sm font-semibold text-warning-strong">
-                {activeMark.text}
-              </span>
+              <span className="truncate text-sm font-semibold text-warning-strong">{activeMark.text}</span>
               {activeMark.scope !== 'sentence' ? (
                 <>
                   <button

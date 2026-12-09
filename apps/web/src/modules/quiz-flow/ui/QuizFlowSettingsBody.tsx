@@ -9,12 +9,7 @@ import {
 import { cn } from '@/shared/lib/utils'
 import type { QuizFlowSession, QuizFlowSettings, QuizPoolSettings } from '../model/types'
 
-function Segmented<T extends string>({
-  value,
-  options,
-  onChange,
-  label,
-}: {
+function Segmented<T extends string>({ value, options, onChange, label }: {
   value: T
   options: readonly { value: T; label: string; hint?: string }[]
   onChange: (value: T) => void
@@ -89,15 +84,7 @@ export function quizFlowSettingsSummary(session: QuizFlowSession) {
  * 做题配置的全部选项。每一项改了立即生效，已经做过的题跟着新配置重排/重算，作答记录不丢；
  * 切回去就还原。`remediation` 由外层传入补漏的配置（补漏不归这个模块管）。
  */
-export function QuizFlowSettingsBody({
-  session,
-  onChange,
-  remediation,
-}: {
-  session: QuizFlowSession
-  onChange: (patch: QuizFlowSettingsPatch) => void
-  remediation?: ReactNode
-}) {
+export function QuizFlowSettingsBody({ session, onChange, remediation }: { session: QuizFlowSession; onChange: (patch: QuizFlowSettingsPatch) => void; remediation?: ReactNode }) {
   const { quiz, flow } = session.settings
   const answerMode = useQuizAnswerMode()
   const feel = useQuizFeelSettings()
@@ -177,10 +164,7 @@ export function QuizFlowSettingsBody({
           label="选择题作答方式"
           value={answerMode.mode}
           onChange={answerMode.updateMode}
-          options={[
-            { value: 'choice', label: '选选项' },
-            { value: 'subjective', label: '先回忆再看选项' },
-          ]}
+          options={[{ value: 'choice', label: '选选项' }, { value: 'subjective', label: '先回忆再看选项' }]}
         />
       </Section>
       <Section title="排期">

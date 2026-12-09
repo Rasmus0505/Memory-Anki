@@ -51,9 +51,7 @@ export class WidgetErrorBoundary extends Component<
       >
         <AlertTriangle className="size-5 text-destructive" />
         <span>{this.props.label}渲染失败，页面其他部分不受影响。</span>
-        <Button type="button" size="sm" variant="outline" onClick={this.handleRetry}>
-          重试渲染
-        </Button>
+        <Button type="button" size="sm" variant="outline" onClick={this.handleRetry}>重试渲染</Button>
       </div>
     )
   }

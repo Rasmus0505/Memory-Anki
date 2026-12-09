@@ -1,10 +1,5 @@
 import { useEffect, useRef, type RefObject } from 'react'
 
-/**
- * 连线 / 排序 / 归类题的窗口级键盘：只在题目未作答时挂载。
- * 处理函数返回 true 表示按键已被消费（阻止冒泡，避免被其他快捷键再处理）。
- * 修饰键组合、输入框里打字、以及焦点在按钮上的 Enter（浏览器会自己点击）都不处理。
- */
 export function useJellyKeyboard(
   enabled: boolean,
   rootRef: RefObject<HTMLElement | null>,

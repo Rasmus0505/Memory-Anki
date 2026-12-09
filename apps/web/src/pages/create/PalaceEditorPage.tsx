@@ -14,11 +14,7 @@ import { Badge } from '@/shared/components/ui/badge'
 import { Card, CardContent } from '@/shared/components/ui/card'
 import { cn } from '@/shared/lib/utils'
 import { PalaceDirectoryTree } from '@/modules/content/public'
-import {
-  getPalaceApi,
-  invalidatePalaceCatalogCache,
-  updatePalaceKnowledgeBindingApi,
-} from '@/modules/content/public'
+import { getPalaceApi, invalidatePalaceCatalogCache, updatePalaceKnowledgeBindingApi } from '@/modules/content/public'
 import { PalaceTemplateDialog } from '@/modules/content/public'
 import { FreestyleReturnButton } from './components/FreestyleReturnButton'
 import { PALACE_EDITOR_DIRECTORY_COLLAPSED_STORAGE_KEY, isNarrowViewport } from './model/palaceEditorPage'
@@ -77,9 +73,6 @@ export default function PalaceEdit() {
   const [templateSaving, setTemplateSaving] = useState(false)
   const [permanentMarkMode, setPermanentMarkMode] = useState(false)
   const [reviewUnitsPanelOpen, setReviewUnitsPanelOpen] = useState(false)
-  // The directory has its own collapse rail. It must not ride the app nav's
-  // state: hiding the nav is a navigation choice, not a choice to lose the
-  // catalog. The first visit on a phone starts folded; the choice sticks.
   const [sidePanelCollapsed, setSidePanelCollapsed] = useLocalStorageState(
     PALACE_EDITOR_DIRECTORY_COLLAPSED_STORAGE_KEY,
     isNarrowViewport(),
@@ -98,8 +91,7 @@ export default function PalaceEdit() {
   const reviewUnits = usePalaceReviewUnits(page.palaceId)
 
   const selectedNodeUid =
-    page.selectedNodes?.[0]?.uid ||
-    (page.selectedNodes?.[0]?.rawData?.uid as string | undefined) ||
+    page.selectedNodes?.[0]?.uid || (page.selectedNodes?.[0]?.rawData?.uid as string | undefined) ||
     (page.selectedNodes?.[0]?.rawData?.data as Record<string, unknown> | undefined)?.uid as string | undefined
   const importEntityKey = useMemo(
     () => (page.palaceId ? `palace_${page.palaceId}` : null),
@@ -145,17 +137,12 @@ export default function PalaceEdit() {
     const marked = collectPermanentMarkUids(doc)
     const parentMap = buildEditorParentMap(doc)
     const rootData =
-      doc?.root?.data && typeof doc.root.data === 'object'
-        ? (doc.root.data as Record<string, unknown>)
-        : {}
+      doc?.root?.data && typeof doc.root.data === 'object' ? (doc.root.data as Record<string, unknown>) : {}
     const rootUid = String(rootData.uid || rootData.memoryAnkiId || 'root')
     return buildSplitMarkStatusChips(marked, parentMap, rootUid)
   }, [page.editorState])
 
-  const permanentMarkHighlights = useMemo(
-    () => Object.keys(permanentMarkChips),
-    [permanentMarkChips],
-  )
+  const permanentMarkHighlights = useMemo(() => Object.keys(permanentMarkChips), [permanentMarkChips])
 
   const unitSummary = usePalaceUnitSummary(reviewUnits, permanentMarkHighlights)
 
@@ -168,10 +155,7 @@ export default function PalaceEdit() {
       if (result.doc === doc) return
       // Keep marks local + plain autosave while still in mark mode; reconcile only
       // when exiting permanent-mark mode or leaving the editor.
-      page.handleMindMapEditorStateChange({
-        ...page.editorState,
-        editor_doc: result.doc,
-      })
+      page.handleMindMapEditorStateChange({...page.editorState, editor_doc: result.doc })
       toast.success(result.marked ? '已添加永久标记（层级自动）' : '已取消永久标记')
     },
     [page],
@@ -230,10 +214,7 @@ export default function PalaceEdit() {
             // The prompt below asks before discarding anything.
           }
           if (page.readCurrentDocumentState()?.dirty) {
-            const proceed = await appConfirm(
-              '当前宫殿还有未保存的修改，移动后可能丢失。仍要移动吗？',
-              { title: '移动宫殿', tone: 'danger' },
-            )
+            const proceed = await appConfirm('当前宫殿还有未保存的修改，移动后可能丢失。仍要移动吗？', { title: '移动宫殿', tone: 'danger' })
             if (!proceed) return
           }
         }
@@ -289,10 +270,7 @@ export default function PalaceEdit() {
           // 下面会再次检查脏标记并让用户确认。
         }
         if (page.readCurrentDocumentState()?.dirty) {
-          return appConfirm(
-            '当前宫殿还有未保存的修改，移动后可能丢失。仍要移动吗？',
-            { title: '移动宫殿', tone: 'danger' },
-          )
+          return appConfirm('当前宫殿还有未保存的修改，移动后可能丢失。仍要移动吗？', { title: '移动宫殿', tone: 'danger' })
         }
       }
       return true
@@ -313,11 +291,7 @@ export default function PalaceEdit() {
   const handleSaveTemplate = async () => {
     if (!page.palaceId) return
     const defaultName = page.palace?.title || page.title || ''
-    const name = await appPrompt('模板名称：', {
-      title: '存为宫殿模板',
-      defaultValue: defaultName,
-      confirmText: '保存',
-    })
+    const name = await appPrompt('模板名称：', { title: '存为宫殿模板', defaultValue: defaultName, confirmText: '保存' })
     if (name === null) return
     setTemplateSaving(true)
     try {
@@ -350,10 +324,7 @@ export default function PalaceEdit() {
     onClick: () => navigate(`/export${page.palaceId ? `?palace_ids=${page.palaceId}` : ''}`) }])
   const handleOpenQuizPage = () => {
     if (!page.palaceId) return
-    openQuizLauncher({
-      palaceId: page.palaceId,
-      scene: recallModeActive ? 'practice' : 'edit',
-    })
+    openQuizLauncher({ palaceId: page.palaceId, scene: recallModeActive ? 'practice' : 'edit' })
   }
 
   const mindMapToolbarExtensions: Pick<
@@ -385,10 +356,7 @@ export default function PalaceEdit() {
       placeholder: '搜索全局记忆宫殿…',
     },
     focusAction: selectedNodeUid
-      ? {
-          label: '聚焦节点',
-          onClick: () => mindMapFrameRef.current?.focusNode(selectedNodeUid),
-        }
+      ? { label: '聚焦节点', onClick: () => mindMapFrameRef.current?.focusNode(selectedNodeUid) }
       : null,
     // Edit-mode mode switch: a dedicated toolbar button, not an ⋯ item.
     permanentMarkAction: {
@@ -445,10 +413,7 @@ export default function PalaceEdit() {
             </Button>
           }
         />
-        <PalaceCreateSetup
-          busy={page.isCreatingDraft}
-          onCreate={page.handleCreateBlankPalace}
-        />
+        <PalaceCreateSetup busy={page.isCreatingDraft} onCreate={page.handleCreateBlankPalace} />
         <PalaceTemplateDialog
           open={templateDialogOpen}
           onOpenChange={setTemplateDialogOpen}
@@ -479,11 +444,7 @@ export default function PalaceEdit() {
               {page.palace ? (
                 <>
                   {showTemplateCreateAction ? (
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      onClick={() => setTemplateDialogOpen(true)}
-                    >
+                    <Button variant="outline" size="sm" onClick={() => setTemplateDialogOpen(true)} >
                       <LayoutTemplate className="mr-2 size-4" />
                       从模板创建
                     </Button>
@@ -503,9 +464,7 @@ export default function PalaceEdit() {
                   </Button>
                 </>
               ) : null}
-              <Badge variant={page.statusBadge.variant}>
-                {page.statusBadge.label}
-              </Badge>
+              <Badge variant={page.statusBadge.variant}>{page.statusBadge.label}</Badge>
               {!page.isLoadError ? <SaveStatusBadge status={page.saveStatus} error={page.saveError} /> : null}
             </>
           }
@@ -576,16 +535,10 @@ export default function PalaceEdit() {
               className={cn(
                 // The canvas is the page: no card frame beside the directory.
                 'flex min-h-0 flex-1 flex-col rounded-none border-0 bg-transparent shadow-none',
-                page.mindMapFullscreen &&
-                  'fixed inset-0 z-[90] min-h-0 bg-card shadow-2xl',
+                page.mindMapFullscreen && 'fixed inset-0 z-[90] min-h-0 bg-card shadow-2xl',
               )}
             >
-              <CardContent
-                className={cn(
-                  'flex min-h-0 flex-1 flex-col p-0',
-                  page.mindMapFullscreen && 'h-full',
-                )}
-              >
+              <CardContent className={cn('flex min-h-0 flex-1 flex-col p-0', page.mindMapFullscreen && 'h-full')} >
                 {activeFrameEditorState ? (
                   <div className="flex h-full min-h-0 flex-col gap-2">
                     {mindMapExperience.task === 'learn' ? (
@@ -622,9 +575,7 @@ export default function PalaceEdit() {
                       reviewFxSignal={page.reviewFxSignal}
                       feedbackFxSignal={page.feedbackFxSignal}
                       statusChipsByNodeUid={
-                        permanentMarkMode || permanentMarkHighlights.length
-                          ? permanentMarkChips
-                          : undefined
+                        permanentMarkMode || permanentMarkHighlights.length ? permanentMarkChips : undefined
                       }
                       highlightedNodeUids={
                         permanentMarkHighlights.length
@@ -643,9 +594,7 @@ export default function PalaceEdit() {
                       onNodeClick={page.handleInlinePracticeNodeClick}
                       onNodeContextMenu={page.handleInlinePracticeNodeContextMenu}
                       onEditNodeClick={
-                        permanentMarkMode && !recallModeActive
-                          ? handlePermanentMarkClick
-                          : undefined
+                        permanentMarkMode && !recallModeActive ? handlePermanentMarkClick : undefined
                       }
                       onNativeFullscreenChange={setMindMapNativeFullscreen}
                       onToggleFullscreen={page.toggleMindMapFullscreen}

@@ -21,7 +21,4 @@ export interface PalaceMeta {
   segments?: PalaceSegmentSummary[]
 }
 
-export type StatusBadgeState = {
-  variant: 'secondary' | 'destructive'
-  label: string
-}
+export type StatusBadgeState = { variant: 'secondary' | 'destructive'; label: string }

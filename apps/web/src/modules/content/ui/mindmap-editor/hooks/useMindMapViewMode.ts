@@ -35,10 +35,7 @@ export function useMindMapViewMode({
   viewModeRef.current = viewMode
   const onViewModeChangeRef = useRef(onViewModeChange)
   onViewModeChangeRef.current = onViewModeChange
-  const [articleLocateTarget, setArticleLocateTarget] = useState<{
-    uid: string | null
-    nonce: number
-  }>({ uid: null, nonce: 0 })
+  const [articleLocateTarget, setArticleLocateTarget] = useState<{ uid: string | null; nonce: number }>({ uid: null, nonce: 0 })
   const [mapReturnFocusNodeId, setMapReturnFocusNodeId] = useState<string | null>(null)
   const activeArticleReadingNodeRef = useRef<string | null>(null)
 
@@ -56,10 +53,7 @@ export function useMindMapViewMode({
       }
       if (nextMode === 'article') {
         const targetUid =
-          explicitFocusNodeUid ??
-          selectedNodeId ??
-          focusRequestNodeUid ??
-          initialFocusNodeUid ??
+          explicitFocusNodeUid ?? selectedNodeId ?? focusRequestNodeUid ?? initialFocusNodeUid ??
           highlightedNodeUids?.[0] ??
           null
         setArticleLocateTarget((prev) => ({ uid: targetUid, nonce: prev.nonce + 1 }))
@@ -68,11 +62,7 @@ export function useMindMapViewMode({
         dispatchGlobalFeedback('mode_switch', { origin: 'toolbar', label: 'ARTICLE' })
         return
       }
-      const returnUid =
-        explicitFocusNodeUid ??
-        selectedNodeId ??
-        activeArticleReadingNodeRef.current ??
-        null
+      const returnUid = explicitFocusNodeUid ?? selectedNodeId ?? activeArticleReadingNodeRef.current ?? null
       if (returnUid) {
         setMapReturnFocusNodeId(returnUid)
         selectNode(returnUid)
@@ -123,9 +113,7 @@ export function useMindMapViewMode({
         switchViewMode(viewModeRef.current === 'article' ? 'map' : 'article')
         return
       }
-      const allVisibleHosts = Array.from(
-        document.querySelectorAll<HTMLElement>('[data-mindmap-view-host="true"]'),
-      ).filter(isVisibleElement)
+      const allVisibleHosts = Array.from(document.querySelectorAll<HTMLElement>('[data-mindmap-view-host="true"]')).filter(isVisibleElement)
       if (allVisibleHosts[allVisibleHosts.length - 1] !== frame) return
       event.preventDefault()
       switchViewMode(viewModeRef.current === 'article' ? 'map' : 'article')

@@ -163,9 +163,7 @@ export function normalizeShortcutBindingValue(value: unknown): ShortcutBinding |
   if (!value || typeof value !== 'object') return null
   const raw = value as Partial<ShortcutBinding>
   const key = normalizeShortcutKeyValue(raw.key)
-  const code = canonicalizeNumpadCode(
-    normalizeShortcutCodeValue(raw.code) || inferShortcutCodeFromKey(key),
-  )
+  const code = canonicalizeNumpadCode(normalizeShortcutCodeValue(raw.code) || inferShortcutCodeFromKey(key))
   if (!key && !code) return null
   return {
     code,
@@ -213,11 +211,7 @@ export function isShortcutBindingAllowed(
   if (!key || MODIFIER_ONLY_KEYS.has(key)) return false
   if (RESERVED_SHORTCUT_KEYS.has(key)) {
     if (key === 'escape') return Boolean(options.allowEscape && !hasModifier)
-    return Boolean(
-      options.allowBareDeleteKeys
-      && !hasModifier
-      && (key === 'backspace' || key === 'delete'),
-    )
+    return Boolean(options.allowBareDeleteKeys && !hasModifier && (key === 'backspace' || key === 'delete'))
   }
   // Bare single letters (A–Z) are allowed for flip-card and similar non-typing scenes.
   if (!hasModifier && isBareLetterShortcutKey(key)) return options.allowBareLetters !== false
@@ -281,8 +275,7 @@ export function isShortcutPressed(event: KeyboardEvent, shortcutValue: unknown) 
     : binding.key === eventKey
   if (!matchesKey) return false
   return (
-    binding.shift === Boolean(event.shiftKey) &&
-    binding.ctrl === Boolean(event.ctrlKey) &&
+    binding.shift === Boolean(event.shiftKey) && binding.ctrl === Boolean(event.ctrlKey) &&
     binding.alt === Boolean(event.altKey) &&
     binding.meta === Boolean(event.metaKey)
   )
@@ -295,9 +288,7 @@ export function captureShortcutFromKeyboardEvent(
 ) {
   const resolvedMessages = { ...DEFAULT_CAPTURE_MESSAGES, ...messages }
   const key = normalizeShortcutKeyValue(event.key)
-  const code = canonicalizeNumpadCode(
-    normalizeShortcutCodeValue(event.code) || inferShortcutCodeFromKey(key),
-  )
+  const code = canonicalizeNumpadCode(normalizeShortcutCodeValue(event.code) || inferShortcutCodeFromKey(key))
   const hasModifier = Boolean(event.shiftKey || event.ctrlKey || event.altKey || event.metaKey)
 
   if (MODIFIER_ONLY_KEYS.has(key)) {
@@ -312,9 +303,7 @@ export function captureShortcutFromKeyboardEvent(
       return { value: null, error: resolvedMessages.tabReserved }
     } else {
       const bareDeleteAllowed = Boolean(
-        options.allowBareDeleteKeys
-        && !hasModifier
-        && (key === 'backspace' || key === 'delete'),
+        options.allowBareDeleteKeys && !hasModifier && (key === 'backspace' || key === 'delete'),
       )
       if (!bareDeleteAllowed) {
         return {
@@ -330,9 +319,7 @@ export function captureShortcutFromKeyboardEvent(
   const bareDigitAllowed = options.allowBareDigits === true
   const barePrintableAllowed = (options.allowedBarePrintableKeys || []).includes(key)
   if (
-    !hasModifier &&
-    isPrintableShortcutKey(key) &&
-    !(isBareLetterShortcutKey(key) && bareLetterAllowed) &&
+    !hasModifier && isPrintableShortcutKey(key) && !(isBareLetterShortcutKey(key) && bareLetterAllowed) &&
     !(isBareDigitShortcutKey(key) && bareDigitAllowed) &&
     !barePrintableAllowed
   ) {

@@ -1,12 +1,6 @@
 import type { QuizRuntimeState } from '@/modules/quiz/public'
 import type { PalaceQuizQuestion } from '@/shared/api/contracts'
 
-/**
- * 补漏航线（纯计算，可测试）。
- *
- * 主线每道错题是一条链：R1 由原题生成；在 R_k 里做错的题，再生成 R_{k+1}；最多 R5。
- * 每条链任何时刻只处在一个状态，界面据此告诉你「现在在干什么、下一步是什么」。
- */
 export const MAX_LEVEL = 5
 
 export type RemediationMode = 'ai' | 'manual'
@@ -96,10 +90,6 @@ export function emptyRemediationDoc(): RemediationDoc {
   }
 }
 
-/**
- * 改补漏方式。从「外部 AI」切到「AI 自动出题」：之前手动模式下没出题的错题也交给 AI
- * （清掉「切换前就错」的登记与攻坚包记录，自动出题会接上）。
- */
 export function withSettings(doc: RemediationDoc, patch: Partial<RemediationDoc>): RemediationDoc {
   const switchingToAi = patch.mode === 'ai' && doc.mode !== 'ai'
   return { ...doc, ...patch, ...(switchingToAi ? { preexisting_roots: [], manual_pack: null } : {}) }
@@ -114,14 +104,7 @@ export interface JobLike {
 }
 
 export type ChainStatus =
-  | 'needs_generation'
-  | 'generating'
-  | 'answering'
-  | 'needs_next'
-  | 'cleared'
-  | 'maxed'
-  | 'failed'
-  | ChainDisposition
+  | 'needs_generation' | 'generating' | 'answering' | 'needs_next' | 'cleared' | 'maxed' | 'failed' | ChainDisposition
 
 export interface ChainLevel {
   level: number

@@ -1,17 +1,5 @@
 import { CARD_DOUBLE_CLICK_MS } from './nodeCardModel'
 
-/**
- * Enter-edit is one gesture, owned here — not by whichever child happens to
- * receive `dblclick`.
- *
- * Yellow emphasis, article text, and `user-select: none` make Chrome drop the
- * second click of a double-click (or retarget it to the pane behind the card).
- * Only the empty padding, usually the bottom-right corner, used to produce a
- * real `dblclick`. Callers arm the card box on the first press and complete
- * the gesture from a window capture listener when the second press misses the
- * card but still lands inside that box.
- */
-
 export const CARD_EDIT_CONTROL_SELECTOR = [
   '[data-mindmap-collapse-toggle]',
   '[data-quiz-count-badge]',
@@ -38,11 +26,7 @@ let editGestureEpoch = 0
 let suppressPaneDblClickUntil = 0
 
 export function isCardEditControlTarget(target: EventTarget | null): boolean {
-  const element = target instanceof Element
-    ? target
-    : target instanceof Node
-      ? target.parentElement
-      : null
+  const element = target instanceof Element ? target : target instanceof Node ? target.parentElement : null
   return Boolean(element?.closest(CARD_EDIT_CONTROL_SELECTOR))
 }
 
@@ -52,20 +36,13 @@ export function pointInsideCardRect(
   rect: CardEditPressRect,
   slop = FELL_THROUGH_SLOP_PX,
 ): boolean {
-  return x >= rect.left - slop
-    && x <= rect.right + slop
-    && y >= rect.top - slop
-    && y <= rect.bottom + slop
+  return x >= rect.left - slop && x <= rect.right + slop && y >= rect.top - slop && y <= rect.bottom + slop
 }
 
 export function noteCardEditStarted() {
   editGestureEpoch += 1
 }
 
-/**
- * Editable English cards defer word lookup so a double-click can enter edit
- * instead of also opening the dictionary. Readonly review stays immediate.
- */
 export function scheduleEditableWordClick(run: () => void) {
   const epoch = editGestureEpoch
   window.setTimeout(() => {

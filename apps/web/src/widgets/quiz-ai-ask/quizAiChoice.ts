@@ -2,10 +2,6 @@ import { useCallback, useEffect, useSyncExternalStore } from 'react'
 import { getAiSettingsApi } from '@/modules/settings/public'
 import type { AiEffort, AiRouteOption, AiRouteRef, AiSettings } from '@/shared/api/contracts'
 
-/**
- * 「AI 问」里临时选的模型、思考程度和回答风格。只存在这台设备上；没选过就跟设置里的默认。
- * 选的线路被删掉/停用了，自动回到默认，不会报错。
- */
 export type QuizAiStyle = 'concise' | 'balanced' | 'detailed'
 
 interface Choice {

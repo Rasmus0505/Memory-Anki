@@ -1,14 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type RefObject } from 'react'
 import type { EnglishCourseDetail, EnglishCourseSentence } from '@/shared/api/contracts'
-import type {
-  EnglishDictationLayout,
-  EnglishPracticeSettings,
-} from '@/modules/settings/public'
-import {
-  clearTimer,
-  resolvePlaybackBoundary,
-  sentenceForIndex,
-} from './dictationControllerUtils'
+import type { EnglishDictationLayout, EnglishPracticeSettings } from '@/modules/settings/public'
+import { clearTimer, resolvePlaybackBoundary, sentenceForIndex } from './dictationControllerUtils'
 
 interface Params {
   videoRef: RefObject<HTMLVideoElement | null>
@@ -168,8 +161,7 @@ export function useDictationPlayback({
   const handleEnded = useCallback(() => {
     setIsPlaying(false)
     if (
-      settingsRef.current.playback.mode === 'single'
-      && settingsRef.current.replay.singleSentenceLoopEnabled
+      settingsRef.current.playback.mode === 'single' && settingsRef.current.replay.singleSentenceLoopEnabled
     ) {
       clearTimer(loopTimerRef)
       loopTimerRef.current = window.setTimeout(() => {
@@ -183,10 +175,6 @@ export function useDictationPlayback({
     if (!isPlaying) return
     let disposed = false
 
-    // A 30ms boundary poll keeps video rendering off the main-thread hot path.
-    // requestVideoFrameCallback/rAF are throttled when the app window is
-    // occluded (and rVFC does not fire at all for audio-only media), so a light
-    // timer is both cheaper and more reliable than a per-frame callback.
     const tick = () => {
       if (disposed) return
       const video = videoRef.current
@@ -195,12 +183,7 @@ export function useDictationPlayback({
       if (!video || !active || !snapshot) return
 
       const mode = settingsRef.current.playback.mode
-      const boundary = resolvePlaybackBoundary(
-        snapshot.sentences,
-        active.index,
-        video.currentTime * 1000,
-        mode,
-      )
+      const boundary = resolvePlaybackBoundary(snapshot.sentences, active.index, video.currentTime * 1000, mode)
 
       if (boundary.kind === 'advance') {
         const next = snapshot.sentences.find((sentence) => sentence.index === boundary.index)

@@ -1,9 +1,3 @@
-"""随心刷卡（新核心）：与刷题共用同一轮的范围；卡片队列由引擎按本轮评分算出。
-
-- 打开：一次返回队列、该从哪张开始、每个单元的导图位置和四个评分按钮的预览；只读。
-- 评分：写 review_log（同卡改评分＝后写覆盖），返回新的队列与下一张。
-"""
-
 from __future__ import annotations
 
 import json
@@ -54,15 +48,7 @@ def _reappear_of(schedule) -> list[Any] | None:
     return ["step" if schedule.intraday.step_pending else "retry", _iso(due_at)]
 
 
-def legacy_reappear_snapshot(
-    session: Session, row: StudyRound, unit_ids: list[str]
-) -> dict[str, Any]:
-    """旧版本轮评过的卡，当时还挂着的当天复查/重练（冻结一次）。
-
-    不能每次都从单元的当前排期推：新版一评这张重练，当前排期就变了，
-    旧评分「产生过重练」这件事会跟着消失，卡也就从队列里掉了。
-    已经在新版评过的单元，取它第一次新评分之前的那份排期。
-    """
+def legacy_reappear_snapshot(session: Session, row: StudyRound, unit_ids: list[str]) -> dict[str, Any]:
     from sqlalchemy import text
 
     settings = round_settings(row)
@@ -164,11 +150,7 @@ def _rated_bases(session: Session, round_id: str, items) -> dict[str, Any]:
         )
         undone = {r.target_event_id for r in rows if r.kind == "undo"}
         prefix = card_event_prefix(round_id, unit_id, item.occurrence)
-        live = [
-            r
-            for r in rows
-            if r.kind == "rating" and r.event_id not in undone and r.event_id.startswith(prefix)
-        ]
+        live = [r for r in rows if r.kind == "rating" and r.event_id not in undone and r.event_id.startswith(prefix)]
         if live:
             base = previous_effective(session, unit_id, live[-1].seq)
             if base is not None:
@@ -220,9 +202,7 @@ def _ladder(session: Session, unit_ids: list[str], now: datetime) -> dict[str, d
     today = DEFAULT_CALENDAR.study_day_of(now).isoformat()
     placeholders = ",".join(f":u{i}" for i in range(len(unit_ids)))
     rows = session.execute(
-        text(
-            f"SELECT id, stage_index, due_date, has_passed FROM review_unit_states WHERE id IN ({placeholders})"
-        ),
+        text(f"SELECT id, stage_index, due_date, has_passed FROM review_unit_states WHERE id IN ({placeholders})"),
         {f"u{i}": uid for i, uid in enumerate(unit_ids)},
     ).all()
     result = {}
@@ -268,12 +248,8 @@ def read_card_session(
             u.unit_id: {
                 "unit_id": u.unit_id,
                 "palace_id": u.region.palace_id,
-                "palace_title": palaces[u.region.palace_id].title
-                if u.region.palace_id in palaces
-                else "",
-                "subject_name": palaces[u.region.palace_id].subject_name
-                if u.region.palace_id in palaces
-                else "",
+                "palace_title": palaces[u.region.palace_id].title if u.region.palace_id in palaces else "",
+                "subject_name": palaces[u.region.palace_id].subject_name if u.region.palace_id in palaces else "",
                 "anchor_uid": u.region.anchor_uid,
                 "node_uids": list(u.region.node_uids),
                 **ladder.get(u.unit_id, {}),
@@ -326,18 +302,12 @@ def rate_card(
     if (
         occurrence == 0
         and unit_id in legacy
-        and not any(
-            r["unit_id"] == unit_id and r["occurrence"] == 0
-            for r in card_ratings(session, round_id)
-        )
+        and not any(r["unit_id"] == unit_id and r["occurrence"] == 0 for r in card_ratings(session, round_id))
     ):
         raise ValueError("这张卡在旧版里已经评过分，新版不能再改（会叠加两次）；它的重练卡照常可做")
     units = load_units(session, round_card_unit_ids(session, row, now)[0])
     ladder = _ladder(session, [u.unit_id for u in units], now)
-    unit_ids = [
-        u.unit_id
-        for u in sorted(units, key=lambda u: not ladder.get(u.unit_id, {}).get("is_new", False))
-    ]
+    unit_ids = [u.unit_id for u in sorted(units, key=lambda u: not ladder.get(u.unit_id, {}).get("is_new", False))]
     legacy_reappear_snapshot(session, row, unit_ids)  # 评分改排期之前先冻结
     outcome = apply_card_rating(
         session, unit_id=unit_id, occurrence=occurrence, rating=rating, round_id=round_id, now=now

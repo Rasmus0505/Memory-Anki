@@ -125,10 +125,7 @@ export function useFreestyleTextToMindMap({
 
   const drawer = (
     <>
-      <FreestyleMindMapImportDrawer
-        mindMapImport={mindMapImport}
-        targetNodeLabel={selectedAppendNode?.text ?? ''}
-      />
+      <FreestyleMindMapImportDrawer mindMapImport={mindMapImport} targetNodeLabel={selectedAppendNode?.text ?? ''} />
       <Dialog open={copyOpen} onOpenChange={setCopyOpen}>
         <DialogContent floating={false} className="max-w-sm" showCloseButton>
           <DialogHeader><DialogTitle>复制导图</DialogTitle></DialogHeader>

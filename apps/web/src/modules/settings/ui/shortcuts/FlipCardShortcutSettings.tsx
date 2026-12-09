@@ -24,10 +24,7 @@ const FLIP_ACTION_IDS: MemoryAnkiShortcutActionId[] = [
   'retract_current_card',
   'hide_child_cards',
 ]
-const PAGE_ACTION_IDS: MemoryAnkiShortcutActionId[] = [
-  'page_previous_card',
-  'page_next_card',
-]
+const PAGE_ACTION_IDS: MemoryAnkiShortcutActionId[] = ['page_previous_card', 'page_next_card']
 
 // The feed owns these keys: Space / PageUp / PageDown and ←/→ always page.
 const RESERVED_KEY_CODES = new Set<string>(RESERVED_FLIP_SHORTCUT_CODES)
@@ -47,12 +44,8 @@ export interface FlipCardShortcutSettingsProps {
  * the learner can close the dialog and keep studying without a save step.
  */
 export function FlipCardShortcutSettings({ className }: FlipCardShortcutSettingsProps) {
-  const [shortcuts, setShortcuts] = useState<MemoryAnkiShortcutMap>(() =>
-    readMemoryAnkiShortcuts(),
-  )
-  const [recordingActionId, setRecordingActionId] = useState<MemoryAnkiShortcutActionId | null>(
-    null,
-  )
+  const [shortcuts, setShortcuts] = useState<MemoryAnkiShortcutMap>(() => readMemoryAnkiShortcuts())
+  const [recordingActionId, setRecordingActionId] = useState<MemoryAnkiShortcutActionId | null>(null)
   const [captureError, setCaptureError] = useState('')
 
   useEffect(() => {
@@ -94,8 +87,7 @@ export function FlipCardShortcutSettings({ className }: FlipCardShortcutSettings
       const signature = getShortcutSignature(captured.value)
       const conflictingAction = MEMORY_ANKI_SHORTCUT_ACTIONS.find(
         (action) =>
-          action.id !== recordingActionId
-          && getShortcutSignature(shortcuts[action.id]) === signature,
+          action.id !== recordingActionId && getShortcutSignature(shortcuts[action.id]) === signature,
       )
       if (conflictingAction) {
         setCaptureError(`与「${conflictingAction.label}」冲突，请换一个快捷键。`)
@@ -110,10 +102,7 @@ export function FlipCardShortcutSettings({ className }: FlipCardShortcutSettings
   }, [recordingActionId, shortcuts])
 
   const sections = useMemo(
-    () => [
-      { title: '翻卡', ids: FLIP_ACTION_IDS },
-      { title: '翻页（思维导图页）', ids: PAGE_ACTION_IDS },
-    ],
+    () => [{ title: '翻卡', ids: FLIP_ACTION_IDS }, { title: '翻页（思维导图页）', ids: PAGE_ACTION_IDS }],
     [],
   )
 
@@ -132,9 +121,7 @@ export function FlipCardShortcutSettings({ className }: FlipCardShortcutSettings
           <div className="text-sm font-medium">{action.label}</div>
           <div className="text-xs text-muted-foreground">{action.description}</div>
           {recording && captureError ? (
-            <Alert variant="destructive" className="mt-2 px-3 py-2">
-              {captureError}
-            </Alert>
+            <Alert variant="destructive" className="mt-2 px-3 py-2">{captureError}</Alert>
           ) : null}
         </div>
         <Badge variant="outline" className="justify-center px-3 py-1 font-mono text-xs">
@@ -173,9 +160,7 @@ export function FlipCardShortcutSettings({ className }: FlipCardShortcutSettings
   return (
     <div className={cn('flex flex-col gap-4', className)}>
       <Alert variant="info">
-        <AlertDescription>
-          录制时直接按下目标按键即可，支持单独字母键和 Backspace；输入框、弹窗和录制中不会触发业务快捷键。改动即时生效。
-        </AlertDescription>
+        <AlertDescription>录制时直接按下目标按键即可，支持单独字母键和 Backspace；输入框、弹窗和录制中不会触发业务快捷键。改动即时生效。</AlertDescription>
       </Alert>
 
       {sections.map(({ title, ids }) => (

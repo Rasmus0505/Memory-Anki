@@ -1,10 +1,3 @@
-"""Read-only unit preview for rendering a feed card before it becomes active.
-
-Same shape as a unit review session payload so the client can draw the real map,
-but with no study session, no encounter and no reconcile: a GET that never writes.
-Opening the encounter stays the job of the session start command on activation.
-"""
-
 from __future__ import annotations
 
 from typing import Any

@@ -1,7 +1,3 @@
-/**
- * Public surface for module `content`.
- * Other modules may import only from this file.
- */
 import { lazy } from 'react'
 
 export * from './domain/knowledge-entity/api'

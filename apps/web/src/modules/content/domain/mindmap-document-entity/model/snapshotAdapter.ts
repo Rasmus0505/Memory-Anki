@@ -43,9 +43,5 @@ export function readMindMapEditorState(response: LegacyEditorResponse): MindMapE
 
 export function buildMindMapSaveCommand(editorState: MindMapEditorState, source?: string) {
   const snapshot = readMindMapEditorSnapshot(editorState)
-  return {
-    snapshot,
-    baseRevision: snapshot.revision || null,
-    ...(source ? { source } : {}),
-  }
+  return { snapshot, baseRevision: snapshot.revision || null,...(source ? { source } : {}) }
 }

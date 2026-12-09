@@ -1,13 +1,3 @@
-"""当天的再次出现：FSRS 只按天排，同一天里什么时候再出由这里决定。
-
-- 第一次通过（且不是「轻松」）：20 分钟后复查一次；
-- 「忘记」：10 分钟、1 小时、3 小时后各重练一次，最多三次，之后排到明天；
-- 重练终于通过：直接排明天（隔夜就是确认），不再叠加当天复查；
-- 提前复习的通过：当天安排原样不动。
-
-用真实时间而不是"隔几张卡"，所以快刷慢刷间隔都一样。
-"""
-
 from __future__ import annotations
 
 from dataclasses import dataclass
@@ -61,9 +51,7 @@ def plan_intraday(
     tomorrow = today + timedelta(days=1)
     if rating >= 2:
         if schedule_locked:
-            return IntradayPlan(
-                day_due_date, current.due_at, current.retries, current.step_pending, None, False
-            )
+            return IntradayPlan(day_due_date, current.due_at, current.retries, current.step_pending, None, False)
         if current.step_pending:
             return IntradayPlan(max(day_due_date, tomorrow), None, 0, False, None, False)
         first_pass = not was_passed and current.retries == 0

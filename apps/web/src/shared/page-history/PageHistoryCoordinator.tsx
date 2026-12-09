@@ -1,17 +1,13 @@
 import { useEffect, type PropsWithChildren } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { readLastPageHistoryWorkspacePath } from './pageHistoryStore'
-import {
-  getPageHistoryWorkspaceId,
-  startPageHistoryWorkspaceHeartbeat,
-} from './pageHistoryWorkspace'
+import { getPageHistoryWorkspaceId, startPageHistoryWorkspaceHeartbeat } from './pageHistoryWorkspace'
 
 const LAUNCH_RESTORED_KEY = 'memory-anki.page-history.launch-restored'
 
 function isStandalonePwa() {
   const standaloneNavigator = navigator as Navigator & { standalone?: boolean }
-  return standaloneNavigator.standalone === true ||
-    window.matchMedia?.('(display-mode: standalone)').matches === true
+  return standaloneNavigator.standalone === true || window.matchMedia?.('(display-mode: standalone)').matches === true
 }
 
 export function PageHistoryCoordinator({ children }: PropsWithChildren) {

@@ -55,9 +55,7 @@ def set_palace_chapter_links(
     explicit_chapter_ids: list[int],
 ) -> tuple[list[Chapter], set[int]]:
     explicit_ids = {int(chapter_id) for chapter_id in explicit_chapter_ids if chapter_id is not None}
-    explicit_chapters = (
-        session.query(Chapter).filter(Chapter.id.in_(explicit_ids)).all() if explicit_ids else []
-    )
+    explicit_chapters = session.query(Chapter).filter(Chapter.id.in_(explicit_ids)).all() if explicit_ids else []
 
     expanded_ids: set[int] = set()
     for chapter in explicit_chapters:
@@ -66,9 +64,7 @@ def set_palace_chapter_links(
             expanded_ids.add(current.id)
             current = current.parent
 
-    palace.chapters = (
-        session.query(Chapter).filter(Chapter.id.in_(expanded_ids)).all() if expanded_ids else []
-    )
+    palace.chapters = session.query(Chapter).filter(Chapter.id.in_(expanded_ids)).all() if expanded_ids else []
     session.flush()
     session.execute(
         text("DELETE FROM chapter_palaces WHERE palace_id = :palace_id"),

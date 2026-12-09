@@ -1,7 +1,3 @@
-/**
- * 做题手感的画面特效：只用 Web Animations API + 一个全局 fixed 层，不依赖任何动画库。
- * 所有函数在「减少动态效果」下直接跳过（声音与震动照常）。
- */
 import { prefersReducedMotion } from '@/shared/lib/prefersReducedMotion'
 
 const LAYER_ID = 'qfeel-layer'

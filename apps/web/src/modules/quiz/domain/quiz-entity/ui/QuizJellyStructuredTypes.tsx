@@ -147,10 +147,7 @@ export function MatchingJellyBlock({
                     })
                     return
                   }
-                  onStateChange((current) => ({
-                    ...current,
-                    selectedLeftId: isSelected ? null : pair.left_id,
-                  }))
+                  onStateChange((current) => ({...current, selectedLeftId: isSelected ? null : pair.left_id }))
                 }}
                 className={cn(
                   'ma-jelly-chip flex w-full items-start gap-2 rounded-2xl border px-3 py-2.5 text-left text-sm font-medium',
@@ -203,11 +200,7 @@ export function MatchingJellyBlock({
                       if (v === pair.right_id) delete nextPairs[k]
                     }
                     nextPairs[selectedLeftId] = pair.right_id
-                    return {
-                      ...current,
-                      matchingPairs: nextPairs,
-                      selectedLeftId: null,
-                    }
+                    return {...current, matchingPairs: nextPairs, selectedLeftId: null }
                   })
                 }}
                 className={cn(
@@ -343,10 +336,7 @@ export function OrderingJellyBlock({
                 data-feel-move={index - 1}
                 aria-label="上移"
                 onClick={() => {
-                  onStateChange((current) => ({
-                    ...current,
-                    orderingIds: moveItem(orderIds, index, -1),
-                  }))
+                  onStateChange((current) => ({...current, orderingIds: moveItem(orderIds, index, -1) }))
                 }}
               >
                 上移
@@ -359,10 +349,7 @@ export function OrderingJellyBlock({
                 data-feel-move={index + 1}
                 aria-label="下移"
                 onClick={() => {
-                  onStateChange((current) => ({
-                    ...current,
-                    orderingIds: moveItem(orderIds, index, 1),
-                  }))
+                  onStateChange((current) => ({...current, orderingIds: moveItem(orderIds, index, 1) }))
                 }}
               >
                 下移

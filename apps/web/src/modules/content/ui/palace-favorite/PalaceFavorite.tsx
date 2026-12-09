@@ -5,13 +5,7 @@ import { toast } from '@/shared/feedback/toast'
 import { setPalaceFavorite, useIsPalaceFavorite } from './palaceFavoriteStore'
 
 /** Yellow filled star used wherever a favorited palace is listed. */
-export function PalaceFavoriteStar({
-  className,
-  title = '已收藏',
-}: {
-  className?: string
-  title?: string
-}) {
+export function PalaceFavoriteStar({ className, title = '已收藏' }: { className?: string; title?: string }) {
   return (
     <Star
       aria-label={title}
@@ -21,19 +15,7 @@ export function PalaceFavoriteStar({
   )
 }
 
-/**
- * Toggle on a palace card. The star is always drawn (outline when off) so the
- * card says the palace can be favorited before the first click.
- */
-export function PalaceFavoriteButton({
-  palaceId,
-  className,
-  iconClassName,
-}: {
-  palaceId: number
-  className?: string
-  iconClassName?: string
-}) {
+export function PalaceFavoriteButton({ palaceId, className, iconClassName }: { palaceId: number; className?: string; iconClassName?: string }) {
   const favorite = useIsPalaceFavorite(palaceId)
   const [pending, setPending] = useState(false)
 

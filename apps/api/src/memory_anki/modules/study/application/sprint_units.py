@@ -1,15 +1,3 @@
-"""考研冲刺：新宫殿 → 按主干分支的复习单元 → FSRS。
-
-刷题流里学新宫殿，对错要能进 FSRS，学完才会按遗忘安排复习。这里负责：
-
-- 新宫殿还没有复习单元时，按一级分支打永久标记，每个分支一个单元、单独评分；
-- 老的「整宫一个单元」一次性拆成按分支（进度按重叠继承）；
-- 补评：前几天已经做过题、却从没进过 FSRS 的分支，用每道题最近一次的对错评一次分；
-- 复习收尾：排到收尾日之后的单元拉回收尾前一周内。
-
-所有写入都走现成入口（编辑器保存 + 单元调和、``apply_quiz_unit_rating``），不另造排期。
-"""
-
 from __future__ import annotations
 
 import hashlib
@@ -75,10 +63,7 @@ def _has_removed_branch(session: Session, palace_id: int) -> bool:
     removed = {
         str(r[0])
         for r in session.execute(
-            text(
-                "SELECT anchor_uid FROM review_unit_states"
-                " WHERE palace_id = :pid AND permanently_removed = 1"
-            ),
+            text("SELECT anchor_uid FROM review_unit_states WHERE palace_id = :pid AND permanently_removed = 1"),
             {"pid": palace_id},
         ).all()
     }
@@ -99,10 +84,6 @@ def _mark_root(session: Session, palace_id: int) -> None:
 
 
 def ensure_units(session: Session, palace_id: int) -> list[str]:
-    """新宫殿没有复习单元（导图没打标记）：按一级分支打标记，每个分支一个单元。
-
-    分支被你永久移除过、或按分支切不出单元时，退回整座宫殿一个单元——总之一定能进 FSRS。
-    """
     units = active_unit_ids(session, palace_id)
     if units:
         return units
@@ -208,9 +189,7 @@ def _unit_questions(session: Session, palace_id: int) -> dict[str, list[int]]:
             members = {str(u) for u in json.loads(members_json or "[]")}
         except (TypeError, ValueError):
             members = set()
-        result[str(unit_id)] = [
-            qid for qid, nodes in own.items() if (root and nodes == {root}) or nodes & members
-        ]
+        result[str(unit_id)] = [qid for qid, nodes in own.items() if (root and nodes == {root}) or nodes & members]
     return result
 
 
@@ -228,14 +207,7 @@ def _never_rated_units(session: Session, palace_id: int) -> set[str]:
     return {str(r[0]) for r in rows}
 
 
-def backfill_answered(
-    session: Session, *, round_id: str, palace_ids: list[int], strict: bool, now: datetime
-) -> int:
-    """前几天在新宫殿上做过的题补进 FSRS：每个从没评过分的分支，按最近一次对错评一次。
-
-    规则与刷题流自动评分相同（全部做过或出现错题即可评分）；还没做到可评分的分支保持新学状态，
-    它们照样按到期出现在每天的轮里。返回这次评分的单元数。
-    """
+def backfill_answered(session: Session, *, round_id: str, palace_ids: list[int], strict: bool, now: datetime) -> int:
     rated = 0
     for pid in palace_ids:
         ensure_units(session, pid)
@@ -253,7 +225,9 @@ def backfill_answered(
             outcome = rate_unit(unit_id, qids, results, strict=strict)
             if outcome is None or not outcome.ready or not outcome.rating:
                 continue
-            if apply_quiz_unit_rating(session, unit_id=unit_id, rating=int(outcome.rating), round_id=round_id, now=now):
+            if apply_quiz_unit_rating(
+                session, unit_id=unit_id, rating=int(outcome.rating), round_id=round_id, now=now
+            ):
                 rated += 1
     session.commit()
     return rated
@@ -261,9 +235,7 @@ def backfill_answered(
 
 def answered_sprint_palaces(session: Session) -> list[int]:
     """冲刺计划里已经做过至少一道题的新宫殿。"""
-    raw = session.execute(
-        text("SELECT value FROM config WHERE key = 'freestyle_new_palace_sprint_plan'")
-    ).scalar()
+    raw = session.execute(text("SELECT value FROM config WHERE key = 'freestyle_new_palace_sprint_plan'")).scalar()
     try:
         days = json.loads(raw or "{}").get("days") or []
     except (TypeError, ValueError, AttributeError):
@@ -302,10 +274,7 @@ def pull_in_after_review_end(session: Session, now: datetime) -> int:
     if last_due <= today:
         return 0
     rows = session.execute(
-        text(
-            "SELECT id FROM review_unit_states WHERE active = 1 AND permanently_removed = 0"
-            " AND due_date > :last"
-        ),
+        text("SELECT id FROM review_unit_states WHERE active = 1 AND permanently_removed = 0 AND due_date > :last"),
         {"last": last_due.isoformat()},
     ).all()
     for (unit_id,) in rows:

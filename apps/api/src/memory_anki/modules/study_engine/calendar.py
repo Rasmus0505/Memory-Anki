@@ -1,9 +1,3 @@
-"""学习日历：哪一刻属于哪个学习日。
-
-学习日从本地时间凌晨 3 点开始，凌晨 0–3 点仍算前一天。引擎从不读系统
-时钟或环境变量——时区和换日小时由调用方传入，所以同一输入永远同一输出。
-"""
-
 from __future__ import annotations
 
 from dataclasses import dataclass

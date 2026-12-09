@@ -27,30 +27,15 @@ export function isMindMapHostPath(pathname: string) {
   return resolveAppLayoutMode(pathname) !== 'standard'
 }
 
-export function GlobalBackButton({
-  placement = 'sidebar',
-  compact = false,
-  trailing,
-}: GlobalBackButtonProps) {
+export function GlobalBackButton({ placement = 'sidebar', compact = false, trailing }: GlobalBackButtonProps) {
   const { pathname } = useLocation()
-  const {
-    canGoBack,
-    canGoForward,
-    goBack,
-    goForward,
-    sectionLabel,
-    backTargetLabel,
-    forwardTargetLabel,
-  } = useNavigationHistory()
+  const { canGoBack, canGoForward, goBack, goForward, sectionLabel, backTargetLabel, forwardTargetLabel } = useNavigationHistory()
   // Bound to shell sidebar / mobile chrome — never surface in system fullscreen
   // where the sidebar is gone (mind-map / flip-card fullscreen).
-  const [isSystemFullscreen, setIsSystemFullscreen] = useState(
-    () => Boolean(document.fullscreenElement),
-  )
+  const [isSystemFullscreen, setIsSystemFullscreen] = useState(() => Boolean(document.fullscreenElement))
 
   useEffect(() => {
-    const handleFullscreenChange = () =>
-      setIsSystemFullscreen(Boolean(document.fullscreenElement))
+    const handleFullscreenChange = () => setIsSystemFullscreen(Boolean(document.fullscreenElement))
     document.addEventListener('fullscreenchange', handleFullscreenChange)
     return () => document.removeEventListener('fullscreenchange', handleFullscreenChange)
   }, [])

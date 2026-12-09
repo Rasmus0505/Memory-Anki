@@ -18,18 +18,8 @@ import {
   useMindMapFeedbackAudio,
   useMindMapFeedbackSettings,
 } from '@/shared/feedback/mindmap-audio/useMindMapFeedback'
-import {
-  getSceneEffectiveVolume,
-  resolveFeedbackChannels,
-} from '@/shared/feedback/reviewFeedbackSettings'
+import { getSceneEffectiveVolume, resolveFeedbackChannels } from '@/shared/feedback/reviewFeedbackSettings'
 
-/**
- * Reveals are counted, not sounded, here.
- *
- * The flip cascade already emits one layered pop per card through
- * `useMindMapRevealMotion`, so a tone from this hook would double it. What
- * remains is the haptic, which still fires per deliberate flip.
- */
 const PAGE_TURN_AUDIO_MIN_GAP_MS = 110
 const PAGE_TURN_HAPTIC_MIN_GAP_MS = 140
 const PAGE_TURN_FULL_VOLUME_GAP_MS = 420
@@ -61,24 +51,14 @@ export function useFreestyleFlowFeedback() {
     }
   }, [])
 
-  /**
-   * Kept as a named action so call sites stay expressive, but it no longer plays a
-   * tone: the reveal cascade owns that sound now (one pop per flipped card).
-   */
   const signalReveal = useCallback(() => {
     triggerHaptic('tap')
   }, [])
 
-  /**
-   * A rate is a deliberate, low-frequency act, so it is never rate-limited and it is
-   * the one place a visual breath is worth its attention cost.
-   */
   const playSignal = useCallback(
     (signal: FlowFeedbackSignal) => {
       if (
-        settings.soundEnabled &&
-        settings.scenes.review.enabled &&
-        settings.scenes.review.soundEnabled &&
+        settings.soundEnabled && settings.scenes.review.enabled && settings.scenes.review.soundEnabled &&
         resolveFeedbackChannels(settings).learningSounds
       ) {
         playEvent(signal.audioEvent, {
@@ -111,9 +91,7 @@ export function useFreestyleFlowFeedback() {
       if (combo.milestoneIndex != null && milestoneScene.enabled) {
         triggerHaptic('milestone')
         if (settings.soundEnabled && milestoneScene.soundEnabled) {
-          playComboMilestone(combo.milestoneIndex, {
-            volume: getSceneEffectiveVolume(settings, 'milestone'),
-          })
+          playComboMilestone(combo.milestoneIndex, { volume: getSceneEffectiveVolume(settings, 'milestone') })
         }
       }
       if (settings.animationEnabled && !reducedMotion) {

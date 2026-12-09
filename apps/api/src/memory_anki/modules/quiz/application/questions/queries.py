@@ -23,11 +23,7 @@ from ..question_schema import (
 
 
 def get_palace_or_raise(session: Session, palace_id: int) -> Palace:
-    palace = (
-        session.query(Palace)
-        .filter(Palace.id == palace_id, Palace.deleted_at.is_(None))
-        .first()
-    )
+    palace = session.query(Palace).filter(Palace.id == palace_id, Palace.deleted_at.is_(None)).first()
     if not palace:
         raise PalaceQuizNotFoundError("宫殿不存在。")
     return palace
@@ -186,9 +182,7 @@ def list_palace_question_rows(
     *,
     palace_id: int,
 ) -> list[PalaceQuizQuestion]:
-    return apply_question_display_order(
-        query_palace_question_rows(session, palace_id=palace_id)
-    ).all()
+    return apply_question_display_order(query_palace_question_rows(session, palace_id=palace_id)).all()
 
 
 def list_palace_dedup_rows(
@@ -196,9 +190,7 @@ def list_palace_dedup_rows(
     *,
     palace_id: int,
 ) -> list[PalaceQuizQuestion]:
-    return apply_palace_dedup_order(
-        query_palace_question_rows(session, palace_id=palace_id)
-    ).all()
+    return apply_palace_dedup_order(query_palace_question_rows(session, palace_id=palace_id)).all()
 
 
 def list_root_question_rows(
@@ -206,9 +198,7 @@ def list_root_question_rows(
     *,
     palace_id: int,
 ) -> list[PalaceQuizQuestion]:
-    return apply_question_display_order(
-        query_root_question_rows(session, palace_id=palace_id)
-    ).all()
+    return apply_question_display_order(query_root_question_rows(session, palace_id=palace_id)).all()
 
 
 def list_question_rows_by_ids(
@@ -236,9 +226,7 @@ def list_chapter_question_rows(
     *,
     chapter_id: int,
 ) -> list[PalaceQuizQuestion]:
-    return apply_question_display_order(
-        query_chapter_question_rows(session, chapter_id=chapter_id)
-    ).all()
+    return apply_question_display_order(query_chapter_question_rows(session, chapter_id=chapter_id)).all()
 
 
 def list_chapter_dedup_rows(
@@ -246,9 +234,7 @@ def list_chapter_dedup_rows(
     *,
     chapter_id: int,
 ) -> list[PalaceQuizQuestion]:
-    return apply_chapter_dedup_order(
-        query_chapter_question_rows(session, chapter_id=chapter_id)
-    ).all()
+    return apply_chapter_dedup_order(query_chapter_question_rows(session, chapter_id=chapter_id)).all()
 
 
 def list_aggregated_chapter_question_rows(

@@ -6,10 +6,7 @@ import type {
   MindMapImportSourceTree,
 } from '@/shared/api/contracts'
 import { formatKnowledgeImportError } from '@/modules/produce/domain/knowledge-import-entity/model/importError'
-import {
-  applyEmphasisMarksToHtml,
-  sanitizeMindMapRichHtml,
-} from '@/shared/lib/mindmapRichText'
+import { applyEmphasisMarksToHtml, sanitizeMindMapRichHtml } from '@/shared/lib/mindmapRichText'
 
 export interface ImportHistoryItem {
   id: string
@@ -73,11 +70,7 @@ export function saveImportHistory(
   item: Omit<ImportHistoryItem, 'id' | 'createdAt'>,
 ): SaveImportHistoryResult {
   const history = loadImportHistory(entityKey)
-  const newItem: ImportHistoryItem = {
-    ...item,
-    id: Date.now().toString(36),
-    createdAt: new Date().toISOString(),
-  }
+  const newItem: ImportHistoryItem = {...item, id: Date.now().toString(36), createdAt: new Date().toISOString() }
   const updated = [newItem, ...history].slice(0, 20)
   let persisted = true
   try {
@@ -122,34 +115,21 @@ function buildDocNodeFromSourceNode(node: MindMapImportSourceNode): MindMapDocNo
   const plain = node.text || ''
   const fromMarks = applyEmphasisMarksToHtml(plain, node.emphasis_marks)
   const richHtml = sanitizeMindMapRichHtml(node.rich_text_html) || fromMarks
-  const data: MindMapDocNode['data'] = {
-    uid: createNodeUid(),
-    text: richHtml || plain,
-  }
+  const data: MindMapDocNode['data'] = { uid: createNodeUid(), text: richHtml || plain }
   if (richHtml) {
     data.richText = true
     data.text = richHtml
   }
-  return {
-    data,
-    children: (node.children || []).map(buildDocNodeFromSourceNode),
-  }
+  return { data, children: (node.children || []).map(buildDocNodeFromSourceNode) }
 }
 
 export function buildEditorDocFromSourceTree(sourceTree: MindMapImportSourceTree): MindMapDoc {
   return {
     root: {
-      data: {
-        text: sourceTree.title || '未命名宫殿',
-        uid: 'palace-root',
-        memoryAnkiRootKind: 'palace',
-      },
+      data: { text: sourceTree.title || '未命名宫殿', uid: 'palace-root', memoryAnkiRootKind: 'palace' },
       children: (sourceTree.children || []).map(buildDocNodeFromSourceNode),
     },
-    theme: {
-      template: 'avocado',
-      config: {},
-    },
+    theme: { template: 'avocado', config: {} },
     layout: 'logicalStructure',
     config: {},
     view: null,
@@ -179,48 +159,24 @@ export function applyImportedDoc(
   targetUid?: string | null,
 ): ApplyImportedDocResult {
   if (!importedDoc) {
-    return {
-      applied: false,
-      nextDoc: currentDoc,
-      error: '还没有可用的导入草稿。',
-    }
+    return { applied: false, nextDoc: currentDoc, error: '还没有可用的导入草稿。' }
   }
   if (mode === 'replace') {
-    return {
-      applied: true,
-      nextDoc: cloneDoc(importedDoc),
-      error: '',
-    }
+    return { applied: true, nextDoc: cloneDoc(importedDoc), error: '' }
   }
   if (!targetUid) {
-    return {
-      applied: false,
-      nextDoc: currentDoc,
-      error: '请先在脑图中选中一个追加目标知识点。',
-    }
+    return { applied: false, nextDoc: currentDoc, error: '请先在脑图中选中一个追加目标知识点。' }
   }
   const baseDoc = cloneDoc(currentDoc)
   const incomingDoc = cloneDoc(importedDoc)
   if (!baseDoc?.root || !incomingDoc?.root) {
-    return {
-      applied: false,
-      nextDoc: baseDoc ?? incomingDoc,
-      error: '当前脑图结构不可用，无法追加导入结果。',
-    }
+    return { applied: false, nextDoc: baseDoc ?? incomingDoc, error: '当前脑图结构不可用，无法追加导入结果。' }
   }
   const appendNodes = [buildAppendNodeFromImportedRoot(incomingDoc.root)]
   const didAppend = appendToTarget(baseDoc.root, targetUid, appendNodes)
   return didAppend
-    ? {
-        applied: true,
-        nextDoc: baseDoc,
-        error: '',
-      }
-    : {
-        applied: false,
-        nextDoc: currentDoc,
-        error: '未找到追加目标知识点，请重新选中知识点后再试。',
-      }
+    ? { applied: true, nextDoc: baseDoc, error: '' }
+    : { applied: false, nextDoc: currentDoc, error: '未找到追加目标知识点，请重新选中知识点后再试。' }
 }
 
 function appendToTarget(
@@ -229,9 +185,7 @@ function appendToTarget(
   appendNodes: MindMapDocNode[],
 ): boolean {
   const nodeUid =
-    node.data && typeof node.data === 'object' && typeof node.data.uid === 'string'
-      ? node.data.uid
-      : null
+    node.data && typeof node.data === 'object' && typeof node.data.uid === 'string' ? node.data.uid : null
   if (nodeUid === targetUid) {
     const currentChildren = Array.isArray(node.children) ? node.children : []
     node.children = [...currentChildren, ...appendNodes]
@@ -259,32 +213,19 @@ export function applyImportedEditorState(options: {
 }): ApplyImportedEditorStateResult {
   const { editorState, importedDoc, mode, targetUid, sourceTitle = '' } = options
   if (!editorState) {
-    return {
-      applied: false,
-      nextEditorState: null,
-      undoSnapshot: null,
-      error: '当前脑图还没加载完成。',
-    }
+    return { applied: false, nextEditorState: null, undoSnapshot: null, error: '当前脑图还没加载完成。' }
   }
 
   const currentDoc = parseMindMapDoc(editorState.editor_doc)
   const nextImportedDoc = parseMindMapDoc(importedDoc)
   const applied = applyImportedDoc(currentDoc, nextImportedDoc, mode, targetUid)
   if (!applied.applied || !applied.nextDoc) {
-    return {
-      applied: false,
-      nextEditorState: null,
-      undoSnapshot: null,
-      error: applied.error,
-    }
+    return { applied: false, nextEditorState: null, undoSnapshot: null, error: applied.error }
   }
 
   return {
     applied: true,
-    nextEditorState: {
-      ...editorState,
-      editor_doc: cloneDoc(applied.nextDoc),
-    },
+    nextEditorState: {...editorState, editor_doc: cloneDoc(applied.nextDoc) },
     undoSnapshot: {
       editorDoc: cloneDoc(editorState.editor_doc),
       sourceTitle,
@@ -300,10 +241,7 @@ export function restoreImportedEditorState(
   undoSnapshot: ImportUndoSnapshot | null,
 ): MindMapEditorState | null {
   if (!editorState || !undoSnapshot) return null
-  return {
-    ...editorState,
-    editor_doc: cloneDoc(undoSnapshot.editorDoc),
-  }
+  return {...editorState, editor_doc: cloneDoc(undoSnapshot.editorDoc) }
 }
 
 export function formatMindMapImportError(message: string | null | undefined): string {

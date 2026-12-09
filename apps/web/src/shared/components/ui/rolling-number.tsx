@@ -67,8 +67,6 @@ export function RollingNumber({ value, className }: { value: string | number; cl
   }, [text])
 
   return (
-    <span className={className} aria-label={text}>
-      <span aria-hidden className="tabular-nums">{display}</span>
-    </span>
+    <span className={className} aria-label={text}><span aria-hidden className="tabular-nums">{display}</span></span>
   )
 }

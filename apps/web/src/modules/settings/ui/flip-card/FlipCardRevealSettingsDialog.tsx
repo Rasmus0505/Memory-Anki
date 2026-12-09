@@ -16,21 +16,10 @@ export interface FlipCardRevealSettingsDialogProps {
   onOpenChange: (open: boolean) => void
   value: FlipCardRevealConfig
   onChange: (value: FlipCardRevealConfig) => void
-  freestyleFlipMode?: {
-    value: FreestyleFlipMode
-    onChange: (value: FreestyleFlipMode) => void
-  }
+  freestyleFlipMode?: { value: FreestyleFlipMode; onChange: (value: FreestyleFlipMode) => void }
 }
 
-function SettingRow({
-  label,
-  hint,
-  children,
-}: {
-  label: string
-  hint?: string
-  children: ReactNode
-}) {
+function SettingRow({ label, hint, children }: { label: string; hint?: string; children: ReactNode }) {
   return (
     <div className="flex items-start justify-between gap-3">
       <div className="min-w-0 pt-0.5">
@@ -42,13 +31,7 @@ function SettingRow({
   )
 }
 
-function BinaryToggle<T extends string>({
-  value,
-  onChange,
-  ariaLabel,
-  options,
-  className,
-}: {
+function BinaryToggle<T extends string>({ value, onChange, ariaLabel, options, className }: {
   value: T
   onChange: (value: T) => void
   ariaLabel: string
@@ -75,13 +58,7 @@ function BinaryToggle<T extends string>({
   )
 }
 
-export function FlipCardRevealSettingsDialog({
-  open,
-  onOpenChange,
-  value,
-  onChange,
-  freestyleFlipMode,
-}: FlipCardRevealSettingsDialogProps) {
+export function FlipCardRevealSettingsDialog({ open, onOpenChange, value, onChange, freestyleFlipMode }: FlipCardRevealSettingsDialogProps) {
   const [page, setPage] = useState<FlipCardSettingsPage>('reveal')
 
   useEffect(() => {
@@ -100,9 +77,7 @@ export function FlipCardRevealSettingsDialog({
         floatingId="flip-card-reveal-settings"
         data-testid="flip-card-reveal-settings-dialog"
       >
-        <DialogHeader>
-          <DialogTitle>翻卡设置</DialogTitle>
-        </DialogHeader>
+        <DialogHeader><DialogTitle>翻卡设置</DialogTitle></DialogHeader>
 
         <div className="flex gap-1 border-b px-5" role="tablist" aria-label="翻卡设置页面">
           {pages.map(({ key, label, icon: Icon }) => (
@@ -126,9 +101,7 @@ export function FlipCardRevealSettingsDialog({
         </div>
 
         {page === 'shortcuts' ? (
-          <DialogBody className="space-y-4">
-            <FlipCardShortcutSettings />
-          </DialogBody>
+          <DialogBody className="space-y-4"><FlipCardShortcutSettings /></DialogBody>
         ) : (
         <DialogBody className="space-y-4">
           <section className="space-y-3">
@@ -137,10 +110,7 @@ export function FlipCardRevealSettingsDialog({
                 value={value.granularity}
                 onChange={(granularity) => onChange({ ...value, granularity })}
                 ariaLabel="翻卡颗粒度"
-                options={[
-                  { value: 'single', label: '逐张' },
-                  { value: 'level', label: '同层批量' },
-                ]}
+                options={[{ value: 'single', label: '逐张' }, { value: 'level', label: '同层批量' }]}
               />
             </SettingRow>
             <SettingRow label="揭示方式" hint="两阶段先出待回忆占位符；直接显示一次出内容">
@@ -148,10 +118,7 @@ export function FlipCardRevealSettingsDialog({
                 value={value.stage}
                 onChange={(stage) => onChange({ ...value, stage })}
                 ariaLabel="揭示方式"
-                options={[
-                  { value: 'two-step', label: '两阶段' },
-                  { value: 'direct', label: '直接显示' },
-                ]}
+                options={[{ value: 'two-step', label: '两阶段' }, { value: 'direct', label: '直接显示' }]}
               />
             </SettingRow>
           </section>
@@ -163,18 +130,12 @@ export function FlipCardRevealSettingsDialog({
                   value={freestyleFlipMode.value}
                   onChange={freestyleFlipMode.onChange}
                   ariaLabel="随心翻卡模式"
-                  options={[
-                    { value: 'free', label: '随心模式' },
-                    { value: 'focused', label: '专线模式' },
-                  ]}
+                  options={[{ value: 'free', label: '随心模式' }, { value: 'focused', label: '专线模式' }]}
                 />
               </SettingRow>
             ) : null}
             {freestyleFlipMode ? (
-              <SettingRow
-                label="Enter 翻卡镜头追踪"
-                hint="翻出的卡片自动移入视野"
-              >
+              <SettingRow label="Enter 翻卡镜头追踪" hint="翻出的卡片自动移入视野" >
                 <Switch
                   checked={value.enterRevealFollow !== false}
                   onCheckedChange={(checked) => onChange({ ...value, enterRevealFollow: checked })}
@@ -183,10 +144,7 @@ export function FlipCardRevealSettingsDialog({
               </SettingRow>
             ) : null}
             {freestyleFlipMode ? (
-              <SettingRow
-                label="评分后自动翻页"
-                hint="自动翻到最早未评分的单元"
-              >
+              <SettingRow label="评分后自动翻页" hint="自动翻到最早未评分的单元" >
                 <Switch
                   checked={value.autoAdvanceOnRate === true}
                   onCheckedChange={(checked) => onChange({ ...value, autoAdvanceOnRate: checked })}
@@ -199,10 +157,7 @@ export function FlipCardRevealSettingsDialog({
                 value={value.editScope === 'palace' ? 'palace' : 'unit'}
                 onChange={(editScope) => onChange({ ...value, editScope })}
                 ariaLabel="进入编辑范围"
-                options={[
-                  { value: 'unit', label: '当前专线' },
-                  { value: 'palace', label: '整座宫殿' },
-                ]}
+                options={[{ value: 'unit', label: '当前专线' }, { value: 'palace', label: '整座宫殿' }]}
               />
             </SettingRow>
           </section>
@@ -210,9 +165,7 @@ export function FlipCardRevealSettingsDialog({
         )}
 
         <DialogFooter>
-          <Button type="button" size="sm" variant="outline" onClick={() => onOpenChange(false)}>
-            完成
-          </Button>
+          <Button type="button" size="sm" variant="outline" onClick={() => onOpenChange(false)}>完成</Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>

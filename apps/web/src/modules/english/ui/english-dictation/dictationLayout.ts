@@ -1,8 +1,5 @@
 import type { EnglishDictationLayout } from '@/modules/settings/public'
-import {
-  getClientPreferenceCacheStatus,
-  saveClientPreference,
-} from '@/shared/preferences/clientPreferences'
+import { getClientPreferenceCacheStatus, saveClientPreference } from '@/shared/preferences/clientPreferences'
 
 export interface MaskRect {
   x: number
@@ -35,12 +32,7 @@ export function clampMaskRect(value: Partial<MaskRect> | null | undefined): Mask
   const y = clampNumber(value?.y, 0, 100, DEFAULT_MASK_RECT.y)
   const w = clampNumber(value?.w, MIN_MASK_SIZE, 100, DEFAULT_MASK_RECT.w)
   const h = clampNumber(value?.h, MIN_MASK_SIZE, 100, DEFAULT_MASK_RECT.h)
-  return {
-    x: Math.min(x, 100 - w),
-    y: Math.min(y, 100 - h),
-    w,
-    h,
-  }
+  return { x: Math.min(x, 100 - w), y: Math.min(y, 100 - h), w, h }
 }
 
 function clampNumber(value: unknown, min: number, max: number, fallback: number) {
@@ -195,10 +187,7 @@ export function formatStudyDuration(ms: number) {
 export function isTouchPrimaryInput() {
   if (typeof window === 'undefined') return false
   try {
-    return (
-      window.matchMedia?.('(pointer: coarse)').matches === true ||
-      (navigator.maxTouchPoints || 0) > 1
-    )
+    return (window.matchMedia?.('(pointer: coarse)').matches === true || (navigator.maxTouchPoints || 0) > 1)
   } catch {
     return false
   }

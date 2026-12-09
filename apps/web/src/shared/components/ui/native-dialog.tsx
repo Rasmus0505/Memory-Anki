@@ -14,13 +14,7 @@ import {
 import { Input } from '@/shared/components/ui/input'
 
 type NativeDialogRequest =
-  | {
-      id: number
-      type: 'alert'
-      title: string
-      message: string
-      resolve: () => void
-    }
+  | { id: number; type: 'alert'; title: string; message: string; resolve: () => void }
   | {
       id: number
       type: 'confirm'
@@ -86,12 +80,7 @@ export function appAlert(message: string, options?: { title?: string }) {
 
 export function appConfirm(
   message: string,
-  options?: {
-    title?: string
-    confirmText?: string
-    cancelText?: string
-    tone?: 'default' | 'danger'
-  },
+  options?: { title?: string; confirmText?: string; cancelText?: string; tone?: 'default' | 'danger' },
 ) {
   if (listeners.size === 0 && typeof window !== 'undefined') {
     return Promise.resolve(window.confirm(normalizeMessage(message)))
@@ -112,12 +101,7 @@ export function appConfirm(
 
 export function appPrompt(
   message: string,
-  options?: {
-    title?: string
-    defaultValue?: string
-    confirmText?: string
-    cancelText?: string
-  },
+  options?: { title?: string; defaultValue?: string; confirmText?: string; cancelText?: string },
 ) {
   if (listeners.size === 0 && typeof window !== 'undefined') {
     return Promise.resolve(window.prompt(normalizeMessage(message), options?.defaultValue ?? ''))
@@ -136,13 +120,7 @@ export function appPrompt(
   })
 }
 
-function NativeDialogFrame({
-  request,
-  promptValue,
-  onPromptValueChange,
-  onConfirm,
-  onClose,
-}: {
+function NativeDialogFrame({ request, promptValue, onPromptValueChange, onConfirm, onClose }: {
   request: NativeDialogRequest
   promptValue: string
   onPromptValueChange: (value: string) => void
@@ -168,9 +146,7 @@ function NativeDialogFrame({
             ) : null}
             <div>
               <DialogTitle>{request.title}</DialogTitle>
-              <DialogDescription className="mt-1 whitespace-pre-wrap">
-                {request.message}
-              </DialogDescription>
+              <DialogDescription className="mt-1 whitespace-pre-wrap">{request.message}</DialogDescription>
             </div>
           </div>
         </DialogHeader>
@@ -191,9 +167,7 @@ function NativeDialogFrame({
         ) : null}
         <DialogFooter>
           {request.type === 'alert' ? null : (
-            <Button type="button" variant="outline" onClick={onClose}>
-              {request.cancelText}
-            </Button>
+            <Button type="button" variant="outline" onClick={onClose}>{request.cancelText}</Button>
           )}
           <Button
             type="button"

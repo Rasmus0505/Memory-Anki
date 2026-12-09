@@ -42,11 +42,7 @@ export async function consumeLiveStudyStream(
   const apiToken = getApiToken()
   const response = await fetch(
     `${API_BASE}/session/live/stream?client_id=${encodeURIComponent(clientId)}`,
-    {
-      method: 'GET',
-      headers: apiToken ? { 'X-Memory-Anki-Token': apiToken } : undefined,
-      signal,
-    },
+    { method: 'GET', headers: apiToken ? { 'X-Memory-Anki-Token': apiToken } : undefined, signal },
   )
   if (!response.ok || !response.body) {
     throw new Error(`live study stream failed: ${response.status}`)
@@ -61,9 +57,7 @@ export async function consumeLiveStudyStream(
           : {}
         const preferencesRevision = typeof parsed.preferences_revision === 'number'
           ? parsed.preferences_revision
-          : typeof parsed.preferencesRevision === 'number'
-            ? parsed.preferencesRevision
-            : 0
+          : typeof parsed.preferencesRevision === 'number' ? parsed.preferencesRevision : 0
         const projection = parsed.projection && typeof parsed.projection === 'object'
           ? decodeLiveStudyProjection(parsed.projection)
           : undefined

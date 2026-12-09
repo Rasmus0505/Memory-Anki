@@ -32,10 +32,6 @@ interface PreviewTarget {
   whole: boolean
 }
 
-/**
- * 预习：做真题前，先让 AI 按这几个单元的知识点出一组基础题过一遍。
- * 出题走同一个后台任务（第 0 级），出好自动出现；做完给一张小结，一键进入真题。
- */
 export function PreviewStage({
   controller,
   session,
@@ -133,8 +129,7 @@ export function PreviewStage({
     if (mergedOrder.appended.length > 0) setSessionOrder(mergedOrder.order)
   }, [mergedOrder.appended.length, mergedOrder.order])
   const items = useMemo(
-    () => mergedOrder.order
-      .map((id) => doc.preview.questions[id])
+    () => mergedOrder.order.map((id) => doc.preview.questions[id])
       .filter((item): item is NonNullable<typeof item> => item != null && inScope(item.unitId, item.palaceId)),
     [doc.preview.questions, inScope, mergedOrder.order],
   )
@@ -352,8 +347,7 @@ export function PreviewStage({
           </div>
           <p className="mt-0.5 text-[12.5px] text-qf-muted">
             {running.length ? '不用等，可以先去做真题；出好会出现在这里。关掉页面也不会中断。'
-              : failed.length ? (failed[0].error ?? '可能是网络或模型配置问题。')
-                : '让 AI 按选中单元的知识点出一组基础题，做完再进真题会更顺。不影响复习排期。'}
+              : failed.length ? (failed[0].error ?? '可能是网络或模型配置问题。') : '让 AI 按选中单元的知识点出一组基础题，做完再进真题会更顺。不影响复习排期。'}
             {hiddenPreview ? ` 范围外还有 ${hiddenPreview} 道预习题没显示。` : ''}
           </p>
           <div className="mt-3 flex flex-wrap gap-2">

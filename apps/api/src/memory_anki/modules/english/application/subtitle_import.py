@@ -1,9 +1,3 @@
-"""Import an English course from a video plus local subtitle files.
-
-No ASR or translation is involved: the uploaded English subtitle is the source
-of truth, and an optional Chinese subtitle is aligned onto it by timeline.
-"""
-
 from __future__ import annotations
 
 import json
@@ -141,11 +135,6 @@ def contains_latin(text: str) -> bool:
 
 
 def clean_subtitle_text(text: str, *, allow_chinese_only: bool = False) -> tuple[str, str]:
-    """Return (english, chinese) for one cue body.
-
-    A cue may contain one language or two parallel lines. Mixed lines keep their
-    Chinese copy in the translation track and their Latin fragment in English.
-    """
     cleaned = _ASS_OVERRIDE_RE.sub("", text or "")
     cleaned = _HTML_TAG_RE.sub("", cleaned)
     cleaned = cleaned.replace("\\N", "\n").replace("\\n", "\n").replace("\\h", " ")
@@ -258,8 +247,10 @@ def parse_subtitle_text(
     allow_chinese_only: bool = False,
 ) -> tuple[list[SubtitleCue], str]:
     fmt = detect_subtitle_format(text)
-    cues = _parse_ass(text, allow_chinese_only=allow_chinese_only) if fmt == "ass" else _parse_cue_blocks(
-        text, allow_chinese_only=allow_chinese_only
+    cues = (
+        _parse_ass(text, allow_chinese_only=allow_chinese_only)
+        if fmt == "ass"
+        else _parse_cue_blocks(text, allow_chinese_only=allow_chinese_only)
     )
     cues = [cue for cue in cues if cue.end_ms > cue.start_ms]
     cues.sort(key=lambda cue: (cue.start_ms, cue.end_ms))
@@ -315,11 +306,7 @@ def _split_english_fragments(text: str) -> list[str]:
             flags=re.IGNORECASE,
         )
     fragments = re.split(r"(?<=[.!?…])\s+", protected)
-    return [
-        fragment.replace("․", ".").strip()
-        for fragment in fragments
-        if fragment.strip()
-    ]
+    return [fragment.replace("․", ".").strip() for fragment in fragments if fragment.strip()]
 
 
 def _split_chinese_fragments(text: str) -> list[str]:
@@ -385,9 +372,7 @@ def build_imported_sentences(
         )
         if should_merge:
             previous.text_en = f"{previous.text_en.rstrip()} {unit.text_en.lstrip()}".strip()
-            previous.text_zh = " ".join(
-                part for part in (previous.text_zh.strip(), unit.text_zh.strip()) if part
-            )
+            previous.text_zh = " ".join(part for part in (previous.text_zh.strip(), unit.text_zh.strip()) if part)
             previous.end_ms = max(previous.end_ms, unit.end_ms)
             previous.tokens = tokenize_learning_sentence(previous.text_en)
         else:

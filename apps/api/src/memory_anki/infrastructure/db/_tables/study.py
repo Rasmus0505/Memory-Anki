@@ -1,13 +1,3 @@
-"""新核心的数据表（第 3 阶段）：一条只追加的记录流 + 由它算出的缓存。
-
-- ``review_log``：每次评分一行，只追加、不修改。迁移时每个单元写一条
-  ``baseline``（旧库当时存的排期），之后的评分接在后面；撤销也是追加一行。
-- ``unit_schedule``：由 ``review_log`` 折叠出的当前排期，随时可整表重算。
-- ``study_round`` + ``study_round_event``：一轮的范围/设置 + 按顺序的事件流。
-  一轮的进度只存在这里一份；事件编号全局唯一，重发只算一次。
-- ``question_attempt``：每次作答一行，统一旧的三张做题记录表。
-"""
-
 from __future__ import annotations
 
 from datetime import date, datetime

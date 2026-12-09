@@ -6,11 +6,7 @@ import {
   savePalaceEditorWithOptionsApi,
 } from '@/modules/content/domain/palace-entity/api'
 import { useMindMapDocumentSession } from '@/shared/hooks/useMindMapDocumentSession'
-import type {
-  MindMapEditorState,
-  PalaceEditorResponse,
-  PalaceEditorSavePayload,
-} from '@/shared/api/contracts'
+import type { MindMapEditorState, PalaceEditorResponse, PalaceEditorSavePayload } from '@/shared/api/contracts'
 import type { ImportApplyContext } from '@/shared/api/contracts/imports'
 import {
   applyProgrammaticEditorState,
@@ -32,16 +28,10 @@ import { discardQueuedConflictsByCoalesceKey } from '@/shared/persistence/mutati
 type ImportApplyGuardPhase = 'saving' | 'reloading' | 'awaiting_sync'
 
 /** One-shot flags injected into the next palace save only (not knowledge subjects). */
-export type PalaceEditorSaveOverride = {
-  sync_reason?: string | null
-  reconcile_units?: boolean
-}
+export type PalaceEditorSaveOverride = { sync_reason?: string | null; reconcile_units?: boolean }
 
 export type PalaceEditorReconcileSyncReason =
-  | 'editor_leave'
-  | 'editor_idle'
-  | 'mark_change'
-  | 'return_to_review'
+  | 'editor_leave' | 'editor_idle' | 'mark_change' | 'return_to_review'
 
 interface ImportApplyGuardState {
   expectedFingerprint: string
@@ -59,10 +49,7 @@ interface PalaceEditorDocumentOptions {
   setReplaceSyncVersion: Dispatch<SetStateAction<number>>
 }
 
-export function usePalaceEditorDocument({
-  palaceId,
-  setReplaceSyncVersion,
-}: PalaceEditorDocumentOptions) {
+export function usePalaceEditorDocument({ palaceId, setReplaceSyncVersion }: PalaceEditorDocumentOptions) {
   const [isCreatingDraft, setIsCreatingDraft] = useState(false)
   const importApplyGuardRef = useRef<ImportApplyGuardState | null>(null)
   const importApplyGuardTimerRef = useRef<number | null>(null)
@@ -119,9 +106,6 @@ export function usePalaceEditorDocument({
     },
     onLocalSnapshot: rememberPalaceEditorDraft,
     onConflictResolved: (ownerId) => {
-      // The 409 left a parked copy of this save in the mutation queue. Nothing
-      // can replay it (parked conflicts are skipped on purpose), so resolving the
-      // conflict here must clear it or the entry outlives the conflict forever.
       void discardQueuedConflictsByCoalesceKey(`palace:${ownerId}:editor`)
     },
     onSaveError: async (nextError, pendingState) => {
@@ -152,10 +136,7 @@ export function usePalaceEditorDocument({
     async (reason: PalaceEditorReconcileSyncReason, options?: { reconcileUnits?: boolean }) => {
       const reconcileUnits = options?.reconcileUnits ?? reason === 'editor_leave'
       await flushSave()
-      nextSaveOverrideRef.current = {
-        sync_reason: reason,
-        ...(reconcileUnits ? { reconcile_units: true } : {}),
-      }
+      nextSaveOverrideRef.current = { sync_reason: reason,...(reconcileUnits ? { reconcile_units: true } : {}) }
       await flushSave({ force: true })
     },
     [flushSave],
@@ -167,10 +148,7 @@ export function usePalaceEditorDocument({
     nextSaveOverrideRef.current = null
     if (!palaceId) return
     const armEditorLeave = () => {
-      nextSaveOverrideRef.current = {
-        sync_reason: 'editor_leave',
-        reconcile_units: true,
-      }
+      nextSaveOverrideRef.current = { sync_reason: 'editor_leave', reconcile_units: true }
     }
     const onVisibilityChange = () => {
       if (document.visibilityState === 'hidden') {
@@ -318,10 +296,7 @@ export function usePalaceEditorDocument({
         context?.source === 'import'
           ? {
               ...context,
-              expectedFingerprint: buildMindMapImportValidationFingerprint(
-                nextState.editor_doc,
-                effectivePalaceTitle,
-              ),
+              expectedFingerprint: buildMindMapImportValidationFingerprint(nextState.editor_doc, effectivePalaceTitle),
               expectedNodeCount: countEditorDocNodes(nextState.editor_doc),
             }
           : context
@@ -354,8 +329,7 @@ export function usePalaceEditorDocument({
             syncImportApplyGuardWithSavedState(buildPalaceEditorStateFromResponse(response))
             return response
           } catch (nextError) {
-            const message =
-              nextError instanceof Error ? nextError.message : '导入结果应用失败，请稍后重试。'
+            const message = nextError instanceof Error ? nextError.message : '导入结果应用失败，请稍后重试。'
             if (message.includes('危险结构变更')) {
               const forcedResponse = await savePalaceEditorAfterDangerousConfirm(nextState)
               if (!forcedResponse) {

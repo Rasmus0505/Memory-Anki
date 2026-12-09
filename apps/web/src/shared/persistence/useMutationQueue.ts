@@ -1,7 +1,5 @@
 import { useEffect } from 'react'
-import {
-  replayQueuedMutations,
-} from '@/shared/persistence/mutationQueue'
+import { replayQueuedMutations } from '@/shared/persistence/mutationQueue'
 
 export function useMutationQueueAutoSync() {
   useEffect(() => {

@@ -1,13 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { LoaderCircle, Search } from 'lucide-react'
 import { toast } from '@/shared/feedback/toast'
-import {
-  Dialog,
-  DialogBody,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-} from '@/shared/components/ui/dialog'
+import { Dialog, DialogBody, DialogContent, DialogHeader, DialogTitle } from '@/shared/components/ui/dialog'
 import { Input } from '@/shared/components/ui/input'
 import {
   getSubjectsApi,
@@ -50,8 +44,7 @@ function flattenChapters(
 async function loadTargets(): Promise<ChapterTarget[]> {
   const subjects = await getSubjectsApi()
   const trees = await Promise.all(subjects.map((subject) => (
-    getSubjectTreeApi(subject.id)
-      .then((tree) => flattenChapters(subject, tree.chapters ?? []))
+    getSubjectTreeApi(subject.id).then((tree) => flattenChapters(subject, tree.chapters ?? []))
       .catch(() => [] as ChapterTarget[])
   )))
   const ungrouped = subjects.flatMap((subject): ChapterTarget[] => [{
@@ -80,13 +73,7 @@ export interface MovePalaceDialogProps {
  * filed three subjects away is unreachable that way, which is why the menu
  * verb opens this picker instead of a nested submenu of the current tree.
  */
-export function MovePalaceDialog({
-  open,
-  palaceTitle,
-  currentChapterId = null,
-  onOpenChange,
-  onPick,
-}: MovePalaceDialogProps) {
+export function MovePalaceDialog({ open, palaceTitle, currentChapterId = null, onOpenChange, onPick }: MovePalaceDialogProps) {
   const [targets, setTargets] = useState<ChapterTarget[]>([])
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -136,9 +123,7 @@ export function MovePalaceDialog({
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-lg" floatingId="move-palace-dialog">
-        <DialogHeader>
-          <DialogTitle>移动「{palaceTitle}」</DialogTitle>
-        </DialogHeader>
+        <DialogHeader><DialogTitle>移动「{palaceTitle}」</DialogTitle></DialogHeader>
         <DialogBody className="flex min-h-0 flex-col gap-3">
           <div className="relative">
             <Search className="absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
@@ -180,9 +165,7 @@ export function MovePalaceDialog({
                       onClick={() => void pick(target)}
                       className={cn(
                         'flex w-full items-center gap-2 px-3 py-2 text-left text-sm transition-colors',
-                        isCurrent
-                          ? 'cursor-default bg-primary/5 text-muted-foreground'
-                          : 'hover:bg-accent',
+                        isCurrent ? 'cursor-default bg-primary/5 text-muted-foreground' : 'hover:bg-accent',
                         pendingPath === target.path && 'opacity-60',
                       )}
                     >
@@ -190,9 +173,7 @@ export function MovePalaceDialog({
                       {target.chapterId == null ? (
                         <span className="ml-auto shrink-0 text-xs text-muted-foreground">不归章节</span>
                       ) : null}
-                      {isCurrent ? (
-                        <span className="ml-auto shrink-0 text-xs text-muted-foreground">当前</span>
-                      ) : null}
+                      {isCurrent ? (<span className="ml-auto shrink-0 text-xs text-muted-foreground">当前</span>) : null}
                       {pendingPath === target.path ? (
                         <LoaderCircle className="ml-auto size-3.5 shrink-0 animate-spin" aria-hidden />
                       ) : null}

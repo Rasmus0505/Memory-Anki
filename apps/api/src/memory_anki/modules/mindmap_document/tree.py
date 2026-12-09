@@ -17,14 +17,7 @@ def _fingerprint(data: dict[str, Any]) -> str:
     return hashlib.sha256(raw.encode("utf-8")).hexdigest()
 
 
-def build_document_tree(
-    editor_doc: Any, *, compact: bool = False
-) -> tuple[str | None, dict[str, dict[str, Any]]]:
-    """Project nodes in postorder, preserving document order within each child list.
-
-    The compact palace projection omits ancestry and editor metadata, and only
-    includes the permanent split mark when it is true.
-    """
+def build_document_tree(editor_doc: Any, *, compact: bool = False) -> tuple[str | None, dict[str, dict[str, Any]]]:
     document = editor_doc
     if isinstance(editor_doc, str):
         try:

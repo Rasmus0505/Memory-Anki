@@ -64,10 +64,6 @@ def api_get_editor(palace_id: int, s: Session = Depends(session_dep)):
 
 @router.post("/palaces/{palace_id}/mark-root")
 def api_mark_palace_root(palace_id: int, s: Session = Depends(session_dep)):
-    """One-click 「标记根节点」 for a palace joined from the freestyle directory.
-
-    Idempotent: re-marking an already marked root only re-runs the reconcile.
-    """
     palace = get_palace(s, palace_id)
     # Archived palaces are not in the directory; a stale click must not try to
     # reconcile them (reconcile itself raises "palace not found" as a 400).
@@ -110,7 +106,10 @@ def api_update_editor(
             uow=SqlAlchemyUnitOfWork(s),
         )
     except EditorStateConflictError as exc:
-        raise HTTPException(status_code=409, detail={"code": "mindmap_conflict", "message": str(exc), "remoteSnapshot": exc.current_snapshot}) from exc
+        raise HTTPException(
+            status_code=409,
+            detail={"code": "mindmap_conflict", "message": str(exc), "remoteSnapshot": exc.current_snapshot},
+        ) from exc
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
     saved = {

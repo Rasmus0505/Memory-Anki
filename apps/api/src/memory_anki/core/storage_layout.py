@@ -63,11 +63,7 @@ def load_storage_layout(path: Path | None = None) -> StorageLayout:
         if isinstance(item, dict)
     )
     raw_roots = payload.get("roots") if isinstance(payload.get("roots"), dict) else {}
-    roots = {
-        str(key): str(value)
-        for key, value in raw_roots.items()
-        if str(key).strip() and str(value).strip()
-    }
+    roots = {str(key): str(value) for key, value in raw_roots.items() if str(key).strip() and str(value).strip()}
     return StorageLayout(
         storage_mode=str(payload.get("storage_mode") or "user_app_home"),
         roots=roots,

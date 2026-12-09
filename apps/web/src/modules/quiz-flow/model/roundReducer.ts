@@ -1,9 +1,5 @@
 import type { QuizFlowEvent, QuizFlowProgress } from './types'
 
-/**
- * 与后端 study_engine/quiz_round.py 相同的事件规则，用于"先在本地生效、后台再送达"。
- * 服务器的进度是唯一真相；这里只把还没送达的事件叠加上去，送达后以服务器为准。
- */
 export function applyQuizFlowEvent(progress: QuizFlowProgress, event: QuizFlowEvent): QuizFlowProgress {
   const qid = event.question_id ?? 0
   switch (event.kind) {

@@ -7,11 +7,6 @@ export interface ParsedQuizStem {
   body: string
 }
 
-/**
- * Splits leading full-width bracketed metadata prefixes (e.g. `【丹丹老师｜自命题】`)
- * from a question stem so UI surfaces can fold them behind a hover indicator
- * without mutating the underlying question text.
- */
 export function splitQuizStemMeta(stem: string | null | undefined): ParsedQuizStem {
   const raw = String(stem ?? '')
   const match = raw.match(LEADING_STEM_META_RE)

@@ -1,9 +1,3 @@
-"""从数据库读出刷题流需要的一切输入，交给 ``study_engine`` 计算。
-
-只读。一次会话打开只做这几次批量查询：单元、宫殿导图树、题目轻量信息、绑定、
-宫殿层级。不再像旧版那样每座宫殿各拉一次完整导图、绑定和单元状态。
-"""
-
 from __future__ import annotations
 
 import json
@@ -111,14 +105,10 @@ def load_palace_infos(session: Session, palace_ids: list[int]) -> dict[int, Pala
     }
 
 
-def load_trees(
-    session: Session, palace_ids: list[int]
-) -> tuple[dict[int, PalaceTree], dict[int, dict[str, str]]]:
+def load_trees(session: Session, palace_ids: list[int]) -> tuple[dict[int, PalaceTree], dict[int, dict[str, str]]]:
     if not palace_ids:
         return {}, {}
-    rows = session.execute(
-        text(f"SELECT id, editor_doc FROM palaces WHERE id IN ({_in_clause(palace_ids)})")
-    ).all()
+    rows = session.execute(text(f"SELECT id, editor_doc FROM palaces WHERE id IN ({_in_clause(palace_ids)})")).all()
     trees: dict[int, PalaceTree] = {}
     texts: dict[int, dict[str, str]] = {}
     for pid, doc in rows:
@@ -138,11 +128,7 @@ def _parsed_tree(pid: int, doc: Any) -> tuple[PalaceTree, dict[str, str]]:
         _TREE_CACHE.move_to_end(pid)
         return cached[1], cached[2]
     root, nodes = build_tree_from_editor_doc(doc)
-    parents = {
-        str(uid): str(node.get("parent_uid") or "")
-        for uid, node in nodes.items()
-        if node.get("parent_uid")
-    }
+    parents = {str(uid): str(node.get("parent_uid") or "") for uid, node in nodes.items() if node.get("parent_uid")}
     tree = PalaceTree(root_uid=str(root or ""), parents=MappingProxyType(parents))
     text_map = {str(uid): str(node.get("text") or "") for uid, node in nodes.items()}
     _TREE_CACHE[pid] = (doc, tree, text_map)
@@ -220,10 +206,6 @@ def load_question_refs(session: Session, palace_ids: list[int]) -> list[Question
 def load_question_history(
     session: Session, palace_ids: list[int], *, round_id: str, today: date
 ) -> dict[int, SeenRecord]:
-    """每道题在其他轮次里的最近一次作答：距今第几个学习日、是否答对。
-
-    本轮自己的作答不算（那是这一轮的进度，不能让刚答对的题从题池里消失）。
-    """
     if not palace_ids:
         return {}
     rows = session.execute(

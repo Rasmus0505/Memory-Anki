@@ -35,11 +35,6 @@ def first_matching_bubble_text(
     *,
     skip_equal_to: str = "",
 ) -> str | None:
-    """First bubble whose visible words contain the query.
-
-    The palace title is skipped when it is the same sentence, so the hint under
-    a row is a different line rather than a repeat of the name.
-    """
     needle = query.casefold()
     if not needle:
         return None

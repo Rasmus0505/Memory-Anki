@@ -1,4 +1,4 @@
-﻿"""Application service for the 12.10 new-palace sprint schedule."""
+"""Application service for the 12.10 new-palace sprint schedule."""
 
 from __future__ import annotations
 
@@ -119,9 +119,7 @@ def _count_palace_items(session: Session) -> dict[int, SprintPalaceItem]:
         select(
             PalaceQuizQuestion.palace_id,
             func.count(PalaceQuizQuestion.id).label("question_count"),
-            func.sum(case((answered, 1), else_=0)).label(
-                "attempted_count"
-            ),
+            func.sum(case((answered, 1), else_=0)).label("attempted_count"),
         )
         .where(
             PalaceQuizQuestion.deleted_at.is_(None),
@@ -186,9 +184,7 @@ def _read_saved_plan(session: Session) -> dict[str, Any] | None:
         return None
 
 
-def _write_saved_plan(
-    session: Session, plan: dict[str, Any], *, initialize: bool = False
-) -> dict[str, Any]:
+def _write_saved_plan(session: Session, plan: dict[str, Any], *, initialize: bool = False) -> dict[str, Any]:
     encoded = json.dumps(plan, ensure_ascii=False)
     now = utc_now_naive()
     if initialize:

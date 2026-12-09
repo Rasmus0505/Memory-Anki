@@ -68,18 +68,12 @@ export function buildFlipCardToolbar(options: {
       modeToggle={
         onToggleMode
           ? {
-              label: isEditMode
-                ? (modeToggleLabels?.leaveEdit ?? '复习')
-                : (modeToggleLabels?.enterEdit ?? '编辑'),
+              label: isEditMode ? (modeToggleLabels?.leaveEdit ?? '复习') : (modeToggleLabels?.enterEdit ?? '编辑'),
               onClick: onToggleMode,
             }
           : null
       }
-      englishAction={{
-        label: '英语',
-        active: englishModeActive,
-        onClick: onToggleEnglishMode,
-      }}
+      englishAction={{ label: '英语', active: englishModeActive, onClick: onToggleEnglishMode }}
       textAction={{
         label: textActionLabel ?? '文字模式',
         active: !isEditMode && textModeActive,
@@ -105,12 +99,8 @@ export function buildFlipCardToolbar(options: {
               // native state must not decide the host button label.
               label:
                 resolvedPresentationStrategy === 'viewport-only'
-                  ? (hostFullscreenControl ? fullscreen : nativeFullscreenActive)
-                    ? '退出全屏'
-                    : '全屏'
-                  : (hostFullscreenControl ? fullscreen : nativeFullscreenActive)
-                    ? '退出系统全屏'
-                    : '系统全屏',
+                  ? (hostFullscreenControl ? fullscreen : nativeFullscreenActive) ? '退出全屏' : '全屏'
+                  : (hostFullscreenControl ? fullscreen : nativeFullscreenActive) ? '退出系统全屏' : '系统全屏',
               active: hostFullscreenControl ? fullscreen : nativeFullscreenActive,
               onClick: () => {
                 if (hostFullscreenControl) {
@@ -126,11 +116,7 @@ export function buildFlipCardToolbar(options: {
       clearUiAction={
         hidePresentationOverflowActions
           ? null
-          : {
-              label: '清屏',
-              active: uiCleared,
-              onClick: () => frameRef.current?.toggleUiCleared(),
-            }
+          : { label: '清屏', active: uiCleared, onClick: () => frameRef.current?.toggleUiCleared() }
       }
     />
   )

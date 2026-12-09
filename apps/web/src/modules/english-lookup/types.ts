@@ -41,11 +41,7 @@ export interface EnglishLookupSearchResponse {
   bing: HtmlDictResult
   collins: HtmlDictResult
   audio: { us: string | null; uk: string | null }
-  sourceUrls: {
-    oxford: string | null
-    bing: string | null
-    collins: string | null
-  }
+  sourceUrls: { oxford: string | null; bing: string | null; collins: string | null }
 }
 
 export interface LookupHistoryItem {

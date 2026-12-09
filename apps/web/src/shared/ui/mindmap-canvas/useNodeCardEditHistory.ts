@@ -1,9 +1,5 @@
 import { useCallback, useRef, type KeyboardEvent, type RefObject } from 'react'
-import {
-  hasHighlightMarkup,
-  sanitizeMindMapRichHtml,
-  serializeContentEditable,
-} from '@/shared/lib/mindmapRichText'
+import { hasHighlightMarkup, sanitizeMindMapRichHtml, serializeContentEditable } from '@/shared/lib/mindmapRichText'
 import { placeContentEditableCaret, type EditSnapshot } from './nodeCardModel'
 
 function snapshotOf(value: string): EditSnapshot {

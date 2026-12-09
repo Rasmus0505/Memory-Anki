@@ -56,10 +56,7 @@ export function useDictationSettings({ courseId, videoRef, showFlash }: Params) 
   const cycleLayout = useCallback(() => {
     videoRef.current?.pause()
     const next = nextDictationLayout(settingsRef.current.stage.layout)
-    const saved = applySettings({
-      ...settingsRef.current,
-      stage: { ...settingsRef.current.stage, layout: next },
-    })
+    const saved = applySettings({...settingsRef.current, stage: { ...settingsRef.current.stage, layout: next } })
     showFlash(`布局：${LAYOUT_LABELS[saved.stage.layout]}`)
   }, [applySettings, showFlash, videoRef])
 
@@ -73,17 +70,9 @@ export function useDictationSettings({ courseId, videoRef, showFlash }: Params) 
   }, [courseId, showFlash])
 
   const togglePlaybackMode = useCallback(() => {
-    const mode =
-      settingsRef.current.playback.mode === 'continuous' ? 'single' : 'continuous'
-    applySettings({
-      ...settingsRef.current,
-      playback: { mode },
-    })
-    showFlash(
-      mode === 'single'
-        ? '播放模式：单句（每句结束暂停）'
-        : '播放模式：连播（跨句连续播放）',
-    )
+    const mode = settingsRef.current.playback.mode === 'continuous' ? 'single' : 'continuous'
+    applySettings({...settingsRef.current, playback: { mode } })
+    showFlash(mode === 'single' ? '播放模式：单句（每句结束暂停）' : '播放模式：连播（跨句连续播放）')
   }, [applySettings, showFlash])
 
   const toggleSound = useCallback(() => {
@@ -101,10 +90,7 @@ export function useDictationSettings({ courseId, videoRef, showFlash }: Params) 
       const safeIndex = currentIndex >= 0 ? currentIndex : PLAYBACK_SPEEDS.indexOf(1)
       const nextIndex = Math.max(0, Math.min(PLAYBACK_SPEEDS.length - 1, safeIndex + direction))
       const speed = PLAYBACK_SPEEDS[nextIndex]
-      applySettings({
-        ...settingsRef.current,
-        stage: { ...settingsRef.current.stage, playbackSpeed: speed },
-      })
+      applySettings({...settingsRef.current, stage: { ...settingsRef.current.stage, playbackSpeed: speed } })
       showFlash(`播放速度 ${speed}×`)
     },
     [applySettings, showFlash],

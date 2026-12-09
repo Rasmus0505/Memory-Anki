@@ -22,9 +22,7 @@ class SettingsAiRuntimeProvider:
     def resolve(self) -> ResolvedAiRuntime:
         return resolve_ai_runtime(self._session)
 
-    def resolve_all(
-        self, route: dict[str, Any] | None = None, effort: str | None = None
-    ) -> list[ResolvedAiRuntime]:
+    def resolve_all(self, route: dict[str, Any] | None = None, effort: str | None = None) -> list[ResolvedAiRuntime]:
         return resolve_ai_runtime_chain(self._session, route, effort)
 
     def record_call(self, entry: dict[str, Any]) -> None:

@@ -74,11 +74,6 @@ function visibleIndexes(session: CardSession | null, focusOn: boolean) {
   return all.filter((i) => wanted.has(session.units[session.queue[i].unit_id]?.palace_id ?? -1))
 }
 
-/**
- * 刷卡状态：服务器给队列；评分先在界面生效并立刻翻到下一张，后台送达，
- * 失败的评分存本机、联网后自动补发。
- * 从宫殿 / 章节进来时只看那几个宫殿的卡（随时可以取消，回到整轮）。
- */
 export function useCardFlow(focus: CardFocusRequest = {}) {
   const [session, setSession] = useState<CardSession | null>(null)
   const [error, setError] = useState<string | null>(null)

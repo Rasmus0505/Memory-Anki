@@ -7,11 +7,6 @@ import type {
 
 export const PALACE_DRAG_TYPE = 'application/x-memory-anki-palace'
 
-/**
- * How far one palace has got inside the running round (随心):
- * 还没评分 → 有待重练 → 已评分完. Calendar due-ness is a different question and
- * lives on the badges, not on these dots.
- */
 export type RoundPalaceStatus = 'unrated' | 'retry' | 'done'
 
 /** Lowest first: a folded row answers with the least-advanced status below it. */
@@ -47,11 +42,6 @@ function raise(map: Map<number, RoundPalaceStatus>, id: number, status: RoundPal
   map.set(id, current ? lowerRoundStatus(current, status) : status)
 }
 
-/**
- * Which rows carry this round's cards, and how far each has got. A chapter,
- * subject or 未分类 bucket never says more than the least-advanced palace under
- * it, so one unrated palace keeps the whole folded branch blue.
- */
 export function collectQueueMarks(
   tree: PalaceDirectoryTreeModel,
   queuedPalaces: ReadonlyMap<number, RoundPalaceStatus> | undefined,
@@ -104,15 +94,7 @@ export function collectQueueMarks(
  * got. Ancestors keep a fainter copy so a folded branch still shows its status
  * without competing with the palace rows underneath.
  */
-export function QueueDot({
-  status,
-  label,
-  faint = false,
-}: {
-  status: RoundPalaceStatus
-  label: string
-  faint?: boolean
-}) {
+export function QueueDot({ status, label, faint = false }: { status: RoundPalaceStatus; label: string; faint?: boolean }) {
   return (
     <span
       data-round-dot={faint ? 'ancestor' : 'palace'}
@@ -150,8 +132,7 @@ export function Highlighted({ text, query }: { text: string; query?: string }) {
 }
 
 export function readDraggedPalaceId(event: DragEvent) {
-  const raw = event.dataTransfer.getData(PALACE_DRAG_TYPE)
-    || event.dataTransfer.getData('text/plain')
+  const raw = event.dataTransfer.getData(PALACE_DRAG_TYPE) || event.dataTransfer.getData('text/plain')
   const palaceId = Number(raw)
   return Number.isFinite(palaceId) && palaceId > 0 ? palaceId : null
 }

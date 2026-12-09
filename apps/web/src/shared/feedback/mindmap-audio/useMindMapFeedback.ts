@@ -7,20 +7,12 @@ import {
   readReviewFeedbackSettings,
   type ReviewFeedbackSettings,
 } from '@/shared/feedback/reviewFeedbackSettings'
-import {
-  playWebAudioComboMilestone,
-  playWebAudioFeedbackEvent,
-} from './webAudioFeedback'
+import { playWebAudioComboMilestone, playWebAudioFeedbackEvent } from './webAudioFeedback'
 
 interface MindMapFeedbackAudioController {
   playEvent: (
     event: MindMapFeedbackEvent,
-    options?: {
-      surprise?: boolean
-      origin?: MindMapFeedbackOrigin
-      audioScope?: 'local' | 'global'
-      volume?: number
-    },
+    options?: { surprise?: boolean; origin?: MindMapFeedbackOrigin; audioScope?: 'local' | 'global'; volume?: number },
   ) => void
   playComboMilestone: (milestoneStep: number, options?: { volume?: number }) => void
 }
@@ -63,24 +55,16 @@ export function useMindMapFeedbackAudio(
     (milestoneStep: number, options?: { volume?: number }) => {
       const eventVolume = clampFeedbackVolume(options?.volume ?? feedbackVolume)
       if (!enabled || eventVolume <= 0) return
-      playWebAudioComboMilestone({
-        milestoneStep,
-        volume: eventVolume,
-      })
+      playWebAudioComboMilestone({ milestoneStep, volume: eventVolume })
     },
     [enabled, feedbackVolume],
   )
 
-  return React.useMemo(
-    () => ({ playEvent, playComboMilestone }),
-    [playEvent, playComboMilestone],
-  )
+  return React.useMemo(() => ({ playEvent, playComboMilestone }), [playEvent, playComboMilestone])
 }
 
 export function useMindMapFeedbackSettings() {
-  const [settings, setSettings] = React.useState<ReviewFeedbackSettings>(() =>
-    readReviewFeedbackSettings(),
-  )
+  const [settings, setSettings] = React.useState<ReviewFeedbackSettings>(() => readReviewFeedbackSettings())
 
   React.useEffect(() => {
     const sync = () => setSettings(readReviewFeedbackSettings())
@@ -93,8 +77,5 @@ export function useMindMapFeedbackSettings() {
 
 export function useMindMapFeedbackAudioFromSettings() {
   const settings = useMindMapFeedbackSettings()
-  return useMindMapFeedbackAudio(
-    settings.soundEnabled,
-    getReviewFeedbackEffectiveVolume(settings),
-  )
+  return useMindMapFeedbackAudio(settings.soundEnabled, getReviewFeedbackEffectiveVolume(settings))
 }

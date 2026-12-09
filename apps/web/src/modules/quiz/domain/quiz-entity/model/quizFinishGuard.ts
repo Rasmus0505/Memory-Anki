@@ -22,12 +22,6 @@ export function inspectUnfinishedQuiz(
   return { firstOpenIndex, unfinishedCount }
 }
 
-/**
- * 刷题底部「完成」按钮的统一文案与动作：
- * - 只要还有未完成题目：按钮提示剩余题数，点击跳到第一道未完成的题，不进入结算页。
- * - 若第一道未完成的题正是当前题（例如最后一题还没作答），给出明确提示而不是静默无反应。
- * - 全部题目完成后，才执行真正的结算 / 完成回调。
- */
 export function resolveQuizFinishAction(options: {
   count: number
   currentIndex: number
@@ -38,13 +32,7 @@ export function resolveQuizFinishAction(options: {
   onNotify?: (message: string) => void
   /** 历史回看等只读模式允许直接完成，不拦截未做题。 */
   bypass?: boolean
-}): {
-  label: string
-  hasUnfinished: boolean
-  unfinishedCount: number
-  firstOpenIndex: number
-  onClick: () => void
-} {
+}): { label: string; hasUnfinished: boolean; unfinishedCount: number; firstOpenIndex: number; onClick: () => void } {
   if (options.bypass) {
     return {
       label: options.completeLabel,

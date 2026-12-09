@@ -20,10 +20,7 @@ import {
 } from '@/shared/lib/mindmapRichText'
 import type { MindMapNodeVisual } from './adapter'
 import { getNodeSize, type LayoutRole } from './layout'
-import {
-  AdaptiveNodeToolbar,
-  selectionToolbarButtonClass,
-} from './NodeCardToolbar'
+import { AdaptiveNodeToolbar, selectionToolbarButtonClass } from './NodeCardToolbar'
 import { NodeCardStatusChrome, NodeCardTextFace } from './NodeCardChrome'
 import { NodeCardCollapseToggle } from './NodeCardCollapseToggle'
 import { ExtractDropPlaceholders, ExtractGhostPortal } from './MindMapExtractUi'
@@ -51,15 +48,11 @@ function MindMapNodeCard({ data, id }: NodeProps) {
   const nodeData = data as unknown as NodeCardData
   const metadata = nodeData.metadata ?? {}
   const depth = Number(metadata.depth ?? 0)
-  const layoutRole = String(
-    metadata.layoutRole ?? (depth === 0 ? 'root' : 'branch'),
-  ) as LayoutRole
+  const layoutRole = String(metadata.layoutRole ?? (depth === 0 ? 'root' : 'branch')) as LayoutRole
   const isRoot = layoutRole === 'root'
   const rawNodeText = resolveNodeRawText(nodeData)
   const isRichNode =
-    Boolean(metadata.richText)
-    || hasHighlightMarkup(rawNodeText)
-    || hasMindMapRichMarkup(rawNodeText)
+    Boolean(metadata.richText) || hasHighlightMarkup(rawNodeText) || hasMindMapRichMarkup(rawNodeText)
   const displayHtml = isRichNode ? sanitizeMindMapRichHtml(rawNodeText) : ''
   const plainLabel = stripMindMapHtml(nodeData.label) || nodeData.label || ''
   const [localEdit, setLocalEdit] = useState(false)
@@ -70,9 +63,7 @@ function MindMapNodeCard({ data, id }: NodeProps) {
   const editingIsControlled = typeof nodeData.editing === 'boolean'
   // Parent `editing` is authoritative when true; localEdit covers optimistic enter
   // and uncontrolled cards so a lagging host cannot drop the first double-click.
-  const isEditing = editingIsControlled
-    ? Boolean(nodeData.editing) || localEdit
-    : localEdit
+  const isEditing = editingIsControlled ? Boolean(nodeData.editing) || localEdit : localEdit
   const editValue = editText
   const readonly = Boolean(nodeData.readonly)
   const wasEditingRef = useRef(false)
@@ -183,10 +174,7 @@ function MindMapNodeCard({ data, id }: NodeProps) {
           input.textContent = options.value
         }
       }
-      placeContentEditableCaret(input, {
-        selectAll,
-        plainOffset: selectAll ? null : options?.plainOffset,
-      })
+      placeContentEditableCaret(input, { selectAll, plainOffset: selectAll ? null : options?.plainOffset })
       return document.activeElement === input
     },
     [isRichNode, nodeData.selectEditText],
@@ -194,12 +182,6 @@ function MindMapNodeCard({ data, id }: NodeProps) {
   const focusEditorCaretRef = useRef(focusEditorCaret)
   focusEditorCaretRef.current = focusEditorCaret
 
-  // Enter-edit only: put caret at end (or select-all for new nodes). Retry because
-  // toolbar teardown / React Flow layout can steal focus right after the first attempt.
-  // Must NOT re-run placement when draft text / node height changes mid-session —
-  // that used to force the caret to the end and cause accidental end deletes.
-  // Depends only on isEditing so focusEditorCaret identity churn never
-  // cancels enter-edit focus retries or re-places the caret while typing.
   useLayoutEffect(() => {
     if (!isEditing) {
       wasEditingRef.current = false
@@ -214,8 +196,7 @@ function MindMapNodeCard({ data, id }: NodeProps) {
       return undefined
     }
 
-    const initialValue =
-      typeof nodeData.editText === 'string' ? nodeData.editText : resolveNodeRawText(nodeData)
+    const initialValue = typeof nodeData.editText === 'string' ? nodeData.editText : resolveNodeRawText(nodeData)
     const selectAll = Boolean(nodeData.selectEditText)
 
     wasEditingRef.current = true
@@ -226,12 +207,7 @@ function MindMapNodeCard({ data, id }: NodeProps) {
 
     // Seed content once on enter-edit.
     const plainOffset = selectAll ? null : pendingCaretOffsetRef.current
-    focusEditorCaretRef.current({
-      selectAll,
-      value: initialValue,
-      seedContent: true,
-      plainOffset,
-    })
+    focusEditorCaretRef.current({ selectAll, value: initialValue, seedContent: true, plainOffset })
 
     const restoreIfBlurred = () => {
       if (!wasEditingRef.current || editSessionClosedRef.current) return
@@ -243,9 +219,7 @@ function MindMapNodeCard({ data, id }: NodeProps) {
       // keep it — never force the caret to the end after the user moved it.
       const selection = window.getSelection()
       const selectionInside =
-        Boolean(selection?.anchorNode) &&
-        input.contains(selection!.anchorNode) &&
-        Boolean(selection?.focusNode) &&
+        Boolean(selection?.anchorNode) && input.contains(selection!.anchorNode) && Boolean(selection?.focusNode) &&
         input.contains(selection!.focusNode)
       if (selectionInside) {
         input.focus({ preventScroll: true })
@@ -263,9 +237,6 @@ function MindMapNodeCard({ data, id }: NodeProps) {
     // eslint-disable-next-line react-hooks/exhaustive-deps -- enter-edit snapshot
   }, [isEditing])
 
-  // Drop optimistic local edit once the host confirms or ends the session.
-  // Do not clear while optimisticEditPendingRef is set — that would wipe the
-  // same frame's double-click before beginEditing propagates editing=true.
   useLayoutEffect(() => {
     if (!editingIsControlled) return
     if (nodeData.editing) {
@@ -287,17 +258,11 @@ function MindMapNodeCard({ data, id }: NodeProps) {
       if (selection && !selection.isCollapsed) selection.removeAllRanges()
       const face = shellRef.current?.querySelector('.mindmap-node-text')
       pendingCaretOffsetRef.current =
-        !nodeData.selectEditText
-        && event
-        && typeof event.clientX === 'number'
-        && typeof event.clientY === 'number'
+        !nodeData.selectEditText && event && typeof event.clientX === 'number' && typeof event.clientY === 'number'
         && face instanceof HTMLElement
           ? plainTextOffsetFromPoint(face, event.clientX, event.clientY)
           : null
-      dispatchGlobalFeedback('node_edit_start', {
-        point: getMouseFeedbackPoint(event),
-        origin: 'node',
-      })
+      dispatchGlobalFeedback('node_edit_start', { point: getMouseFeedbackPoint(event), origin: 'node' })
       editStartedAtRef.current = Date.now()
       // Always optimistic: controlled path also flips local until parent editing=true.
       optimisticEditPendingRef.current = true
@@ -334,13 +299,7 @@ function MindMapNodeCard({ data, id }: NodeProps) {
   const handleShellPointerDown = useCallback(
     (event: PointerEvent<HTMLDivElement>) => {
       longPress.handlePointerDown(event)
-      // Readonly review flips on every press, including the second press inside
-      // the OS double-click window. Swallowing that press is what made rapid
-      // flips wait until the paper animation (and the 500ms window) ended.
       if (readonly || textSelectionModeActive || event.ctrlKey || event.metaKey) return
-      // Real mouse/pen presses are counted in the capture-phase owner. This
-      // bubble path is only for events that omit pointerType (jsdom), which
-      // that owner ignores so it cannot steal a touch long-press.
       if (event.pointerType) return
       if (event.detail > 1 || consumeCardDoubleClick(id)) {
         event.preventDefault()
@@ -393,9 +352,7 @@ function MindMapNodeCard({ data, id }: NodeProps) {
         if (document.activeElement === input) return
         const selection = window.getSelection()
         const selectionInside =
-          Boolean(selection?.anchorNode) &&
-          input.contains(selection!.anchorNode) &&
-          Boolean(selection?.focusNode) &&
+          Boolean(selection?.anchorNode) && input.contains(selection!.anchorNode) && Boolean(selection?.focusNode) &&
           input.contains(selection!.focusNode)
         if (selectionInside) {
           input.focus({ preventScroll: true })
@@ -416,10 +373,7 @@ function MindMapNodeCard({ data, id }: NodeProps) {
     // Emptiness is about what the learner can see: a leftover highlight wrapper
     // (`<div><span data-emphasis></span></div>`) is an empty card too.
     if (stripMindMapHtml(committed).trim()) {
-      dispatchGlobalFeedback('text_commit', {
-        point: getElementFeedbackPoint(inputRef.current),
-        origin: 'keyboard',
-      })
+      dispatchGlobalFeedback('text_commit', { point: getElementFeedbackPoint(inputRef.current), origin: 'keyboard' })
       nodeData.onFinishEdit?.(id, committed.trim())
     } else if (stripMindMapHtml(editValue).trim()) {
       // Empty editor after a failed seed must not cancel when we still have draft text.
@@ -430,9 +384,6 @@ function MindMapNodeCard({ data, id }: NodeProps) {
       nodeData.onCancelEdit?.(id)
       setEditText(resolveNodeRawText(nodeData))
     } else {
-      // Emptied on purpose (Ctrl+A → Ctrl+X, or deleting everything): report the
-      // empty text so the host can remove this card instead of silently restoring
-      // the original — which is what made a cut look like it never happened.
       nodeData.onFinishEdit?.(id, '')
     }
     setLocalEdit(false)
@@ -465,10 +416,7 @@ function MindMapNodeCard({ data, id }: NodeProps) {
         return
       }
       if (
-        event.key === 'Tab' &&
-        !event.ctrlKey &&
-        !event.metaKey &&
-        !event.altKey
+        event.key === 'Tab' && !event.ctrlKey && !event.metaKey && !event.altKey
       ) {
         // Keep Tab inside the card editor (do not steal for structure shortcuts).
         event.preventDefault()
@@ -488,11 +436,7 @@ function MindMapNodeCard({ data, id }: NodeProps) {
         return
       }
       if (
-        event.key === 'Enter' &&
-        !event.shiftKey &&
-        !event.ctrlKey &&
-        !event.metaKey &&
-        !event.altKey &&
+        event.key === 'Enter' && !event.shiftKey && !event.ctrlKey && !event.metaKey && !event.altKey &&
         !event.nativeEvent.isComposing
       ) {
         event.preventDefault()
@@ -512,14 +456,9 @@ function MindMapNodeCard({ data, id }: NodeProps) {
       : 'ring-2 ring-primary/70 bg-primary-soft/40'
     : ''
 
-  const selectedCls =
-    nodeData.selected && !isEditing
-      ? 'mindmap-node-card--selected border-primary/70'
-      : ''
+  const selectedCls = nodeData.selected && !isEditing ? 'mindmap-node-card--selected border-primary/70' : ''
 
-  const markFill = typeof visual.fillColor === 'string' && visual.fillColor.trim()
-    ? visual.fillColor.trim()
-    : null
+  const markFill = typeof visual.fillColor === 'string' && visual.fillColor.trim() ? visual.fillColor.trim() : null
   const progressImage = nodeProgressBackgroundImage(visual.progress)
   const containerCls = buildNodeCardContainerClassNames({
     isRoot,
@@ -551,11 +490,7 @@ function MindMapNodeCard({ data, id }: NodeProps) {
     <div
       ref={shellRef}
       onClick={
-        textSelectionModeActive
-          ? stopTextModeCardClick
-          : textInteractionActive
-            ? undefined
-            : handleShellClick
+        textSelectionModeActive ? stopTextModeCardClick : textInteractionActive ? undefined : handleShellClick
       }
       onDoubleClick={textSelectionModeActive ? undefined : handleDoubleClick}
       onPointerDown={textSelectionModeActive ? longPress.handlePointerDown : handleShellPointerDown}
@@ -613,11 +548,7 @@ function MindMapNodeCard({ data, id }: NodeProps) {
         </AdaptiveNodeToolbar>
       ) : null}
 
-      <Handle
-        type="target"
-        position={Position.Left}
-        className="!h-2 !w-2 !border-0 !bg-transparent !opacity-0"
-      />
+      <Handle type="target" position={Position.Left} className="!h-2 !w-2 !border-0 !bg-transparent !opacity-0" />
 
       {isEditing ? (
         <div
@@ -670,10 +601,7 @@ function MindMapNodeCard({ data, id }: NodeProps) {
             // this: while the editor is open, the caret may have lost DOM focus but
             // the key still belongs to the card being edited.
             data-mindmap-editor-active="true"
-            className={[
-              'nodrag nopan nowheel mindmap-node-editor block w-full min-w-0 outline-none',
-              editorTextCls,
-            ].join(' ')}
+            className={['nodrag nopan nowheel mindmap-node-editor block w-full min-w-0 outline-none', editorTextCls].join(' ')}
           />
           <NodeCardStatusChrome
             visual={visual}
@@ -737,11 +665,7 @@ function MindMapNodeCard({ data, id }: NodeProps) {
         </div>
       )}
 
-      <Handle
-        type="source"
-        position={Position.Right}
-        className="!h-2 !w-2 !border-0 !bg-transparent !opacity-0"
-      />
+      <Handle type="source" position={Position.Right} className="!h-2 !w-2 !border-0 !bg-transparent !opacity-0" />
     </div>
   )
 }

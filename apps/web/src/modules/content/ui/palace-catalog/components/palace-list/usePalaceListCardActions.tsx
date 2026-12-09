@@ -1,9 +1,6 @@
 import { toast } from '@/shared/feedback/toast'
 import { appConfirm } from '@/shared/components/ui/native-dialog'
-import type {
-  PalaceGroupedItem,
-  PalaceGroupedListResponse,
-} from '@/shared/api/contracts'
+import type { PalaceGroupedItem, PalaceGroupedListResponse } from '@/shared/api/contracts'
 import { deletePalaceApi } from '@/modules/content/domain/palace-entity/api'
 
 interface UsePalaceListCardActionsOptions {
@@ -19,19 +16,11 @@ export function palaceReviewPath(palaceId: number, subjectId?: string | null) {
   return `/palaces/${palaceId}/review`
 }
 
-export function usePalaceListCardActions({
-  fetchData,
-  navigate,
-  subjectId = null,
-}: UsePalaceListCardActionsOptions) {
+export function usePalaceListCardActions({ fetchData, navigate, subjectId = null }: UsePalaceListCardActionsOptions) {
   const handleDelete = async (id: number, title: string) => {
     const confirmed = await appConfirm(
       `确定删除宫殿“${title}”吗？此操作不可撤销，宫殿内容、分组和练习记录都会被删除。`,
-      {
-        title: '删除宫殿',
-        confirmText: '删除宫殿',
-        tone: 'danger',
-      },
+      { title: '删除宫殿', confirmText: '删除宫殿', tone: 'danger' },
     )
     if (!confirmed) return
     try {
