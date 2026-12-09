@@ -6,7 +6,7 @@ import { Button } from '@/shared/components/ui/button'
 import { Switch } from '@/shared/components/ui/switch'
 import { cn } from '@/shared/lib/utils'
 import type { FlipCardEditScope, FlipCardRevealConfig, RevealGranularity, RevealStage } from '@/shared/preferences/flipCardRevealConfig'
-import type { FreestyleFlipMode } from '@/modules/practice/public'
+import type { FreestyleFlipMode } from '@/modules/memory/public'
 import { FlipCardShortcutSettings } from '@/modules/settings/ui/shortcuts/FlipCardShortcutSettings'
 
 type FlipCardSettingsPage = 'reveal' | 'shortcuts'

@@ -28,8 +28,8 @@ const reviewUnitApiMocks = vi.hoisted(() => ({
   })),
 }))
 
-vi.mock('@/modules/practice/ui/review/api', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('@/modules/practice/ui/review/api')>()),
+vi.mock('@/modules/memory/ui/review/api', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/modules/memory/ui/review/api')>()),
   // The editor reads this for its 单元评分 entry and the mark-chip summary.
   // Tests that care queue their own projection with `queueReviewUnits`.
   getPalaceReviewUnitsApi: (...args: [number]) =>

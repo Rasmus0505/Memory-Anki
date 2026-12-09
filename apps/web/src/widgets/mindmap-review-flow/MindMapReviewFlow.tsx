@@ -1,7 +1,7 @@
 import { RotateCcw, Sparkles, SquareCheckBig } from "lucide-react";
 import { FlipCardMindMapPanel } from "./FlipCardMindMapPanel";
 import { useMindMapReviewFlowController } from "./useMindMapReviewFlowController";
-import type { MindMapReviewFlowProps } from "@/modules/practice/public";
+import type { MindMapReviewFlowProps } from "@/modules/memory/public";
 import { usePalaceQuizNodeBindings } from "@/modules/quiz/public";
 import { ScopedQuestionQuizDialog } from "@/widgets/quiz-flow";
 import { ComboMilestoneBurst, CompletionCelebration } from "@/shared/components/celebration";
@@ -23,7 +23,7 @@ export type { ReviewFlowSnapshot } from "@/modules/memory/public";
 export type {
   CompleteFlowPayload,
   MindMapReviewFlowProps,
-} from "@/modules/practice/public";
+} from "@/modules/memory/public";
 
 export function MindMapReviewFlow({
   modeSyncVersion = 0,

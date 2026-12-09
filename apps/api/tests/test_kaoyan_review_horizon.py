@@ -39,7 +39,7 @@ def test_intensive_phase_halves_intervals_and_never_passes_review_end():
 
 
 def test_exam_settings_keep_review_fields(db_session):
-    from memory_anki.modules.exam.application.settings_service import (
+    from memory_anki.modules.settings.application.exam_settings import (
         get_exam_settings,
         save_exam_settings,
     )

@@ -1,7 +1,7 @@
 import { useMemo, useState, type ReactNode } from 'react'
 import { CalendarClock, ListTree, MoreHorizontal, Trash2 } from 'lucide-react'
 import { Link, useNavigate } from 'react-router-dom'
-import { PalaceReviewUnitsPanel } from '@/modules/practice/public'
+import { PalaceReviewUnitsPanel } from '@/modules/memory/public'
 import type { PalaceGroupedItem, PalaceGroupedListResponse, PalaceSubjectShelfItem } from '@/shared/api/contracts'
 import { Button } from '@/shared/components/ui/button'
 import {

@@ -48,7 +48,7 @@ import {
   UnitSummaryDialog,
   usePalaceReviewUnits,
   usePalaceUnitSummary,
-} from '@/modules/practice/public'
+} from '@/modules/memory/public'
 import { usePalaceEditorQuizBindings } from './usePalaceEditorQuizBindings'
 import type { MindMapSelection } from '@/modules/content/public'
 import {

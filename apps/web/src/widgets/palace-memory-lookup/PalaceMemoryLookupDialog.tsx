@@ -86,7 +86,7 @@ import {
   listPalaceUnitRatingsApi,
   rerateReviewUnitsApi,
   type PalaceUnitRatingDto,
-} from '@/modules/practice/ui/review/api/unitReviewApi'
+} from '@/modules/memory/ui/review/api/unitReviewApi'
 import { cue } from '@/shared/fx'
 
 export function PalaceMemoryLookupDialog({

@@ -25,7 +25,6 @@ from memory_anki.modules.mindmap_document.api import (
 )
 
 from .unit_projection_cache import cached_document_projection, clear_unit_projection_cache
-from .unit_reconcile_scheduler import schedule_reconcile
 from .unit_schedule_projection import (
     _parse_due_date,
     _schedule_snapshot_from_row,
@@ -527,9 +526,8 @@ def get_palace_unit_projection(
     states = _active_states(session, palace_id)
     if _unit_hashes_lag(states, definitions):
         if not allow_reconcile:
-            # GET callers must remain read-only. Queue the repair and serve the
-            # last persisted projection until the background worker catches up.
-            schedule_reconcile([palace_id])
+            # GET callers stay strictly read-only; serve last persisted projection.
+            pass
         else:
             from .unit_reconcile import reconcile_palace_units
 
@@ -654,11 +652,6 @@ def list_due_units(
     from .unit_reconcile import reconcile_palace_units
 
     if stale_palace_ids and not allow_reconcile:
-        # Read-only path: hand the stale palaces to the background reconciler and
-        # serve what the projection already knows. The units belonging to a stale
-        # palace are dropped below by the hash check, so nothing inconsistent is
-        # projected -- the queue is briefly short rather than the whole API stalled.
-        schedule_reconcile(stale_palace_ids)
         stale_palace_ids = []
 
     for pid in stale_palace_ids:

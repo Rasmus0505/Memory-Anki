@@ -160,7 +160,7 @@ def quiz_settings(row: StudyRound) -> PoolSettings:
 def _sprint_ids(session: Session, row: StudyRound, now: datetime) -> list[int]:
     if row.workspace != "primary":
         return []
-    from memory_anki.modules.practice.api import read_active_sprint_launch_palace_ids
+    from .sprint_plan_service import read_active_sprint_launch_palace_ids
 
     today = DEFAULT_CALENDAR.study_day_of(now).isoformat()
     return [int(p) for p in read_active_sprint_launch_palace_ids(session, on_date=today)]
@@ -283,7 +283,7 @@ def _payload(
 def _sprint_pace(session: Session, row: StudyRound) -> dict[str, Any] | None:
     if row.workspace != "primary":
         return None
-    from memory_anki.modules.practice.api import read_sprint_pace
+    from .sprint_plan_service import read_sprint_pace
 
     return read_sprint_pace(session, on_date=DEFAULT_CALENDAR.study_day_of(as_utc(utc_now_naive())).isoformat())
 
@@ -356,7 +356,7 @@ def _prepare_sprint(session: Session, row: StudyRound, now: datetime) -> None:
     """
     if row.workspace != "primary":
         return
-    from memory_anki.modules.practice.api import ensure_daily_sprint_rebalance
+    from .sprint_plan_service import ensure_daily_sprint_rebalance
 
     from . import sprint_units
 
@@ -393,7 +393,7 @@ def _prepare_sprint(session: Session, row: StudyRound, now: datetime) -> None:
 
 
 def read_session(session: Session, *, workspace: str, now: datetime) -> dict[str, Any]:
-    from memory_anki.modules.practice.api import sprint_items_memo
+    from .sprint_plan_service import sprint_items_memo
 
     row = active_round(session, workspace)
     if row is None:

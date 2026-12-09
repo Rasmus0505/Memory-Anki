@@ -19,7 +19,7 @@ import {
   stageLabel,
   useSubjectMemoryLadder,
   type SubjectMemoryLadderKey,
-} from '@/modules/practice/public'
+} from '@/modules/memory/public'
 import { ErrorState } from '@/shared/components/state-placeholders'
 import { onAppEvent } from '@/shared/events/appEvents'
 import { PalaceListSkeleton } from './components/PalaceListSkeleton'

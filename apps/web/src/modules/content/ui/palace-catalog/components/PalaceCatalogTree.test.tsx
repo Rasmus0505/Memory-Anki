@@ -6,7 +6,7 @@ import { resetPalaceDirectoryViewState } from '@/modules/content/ui/palace-edit/
 import { PalaceCatalogTree } from './PalaceCatalogTree'
 import { buildPalaceCatalogTree } from '../model/palaceCatalogTree'
 
-vi.mock('@/modules/practice/public', () => ({
+vi.mock('@/modules/memory/public', () => ({
   PalaceReviewUnitsPanel: () => <div>复习进度面板</div>,
 }))
 

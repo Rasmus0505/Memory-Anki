@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from datetime import date
 
-from memory_anki.modules.practice.domain.new_palace_sprint import (
+from memory_anki.modules.study.application.sprint_plan_domain import (
     SprintPalaceItem,
     build_sprint_plan_payload,
     schedule_new_palaces_balanced,

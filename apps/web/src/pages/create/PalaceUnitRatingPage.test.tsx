@@ -18,8 +18,8 @@ const apiMocks = vi.hoisted(() => ({
   adjustUnitScheduleApi: vi.fn(),
 }))
 
-vi.mock('@/modules/practice/ui/review/api/unitReviewApi', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('@/modules/practice/ui/review/api/unitReviewApi')>()),
+vi.mock('@/modules/memory/ui/review/api/unitReviewApi', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/modules/memory/ui/review/api/unitReviewApi')>()),
   ...apiMocks,
 }))
 

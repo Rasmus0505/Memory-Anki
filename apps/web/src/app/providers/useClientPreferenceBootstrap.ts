@@ -9,12 +9,6 @@ import {
   PALACE_SHELF_VIEW_SETTINGS_KEY,
 } from '@/modules/settings/public'
 import {
-  DEFAULT_FREESTYLE_FEED_CONFIG,
-  FREESTYLE_FEED_CONFIG_STORAGE_KEY,
-  FREESTYLE_FEED_CONFIG_UPDATED_EVENT,
-  sanitizeFreestyleFeedConfig,
-} from '@/modules/practice/public'
-import {
   DEFAULT_ENGLISH_PRACTICE_SETTINGS,
   ENGLISH_PRACTICE_SETTINGS_STORAGE_KEY,
   ENGLISH_PRACTICE_SETTINGS_UPDATED_EVENT,
@@ -103,13 +97,6 @@ export async function bootstrapClientPreferences() {
       DEFAULT_PALACE_SHELF_VIEW_SETTINGS,
       isPalaceShelfViewSettings,
     ),
-    migrateAndNotify(
-      'freestyle_feed_config',
-      FREESTYLE_FEED_CONFIG_STORAGE_KEY,
-      DEFAULT_FREESTYLE_FEED_CONFIG,
-      sanitizeFreestyleFeedConfig,
-      FREESTYLE_FEED_CONFIG_UPDATED_EVENT,
-    ),
     migrateLocalPreferenceToBackend(
       'mark_color_labels',
       MARK_COLOR_LABELS_STORAGE_KEY,
@@ -134,8 +121,7 @@ export async function bootstrapClientPreferences() {
     Boolean(window.localStorage.getItem(REVIEW_FEEDBACK_SETTINGS_STORAGE_KEY)) ||
     Boolean(window.localStorage.getItem(ENGLISH_PRACTICE_SETTINGS_STORAGE_KEY)) ||
     Boolean(window.localStorage.getItem(PALACE_LIST_VIEW_SETTINGS_KEY)) ||
-    Boolean(window.localStorage.getItem(PALACE_SHELF_VIEW_SETTINGS_KEY)) ||
-    Boolean(window.localStorage.getItem(FREESTYLE_FEED_CONFIG_STORAGE_KEY))
+    Boolean(window.localStorage.getItem(PALACE_SHELF_VIEW_SETTINGS_KEY))
 
   await Promise.all(migrations)
 
@@ -144,8 +130,7 @@ export async function bootstrapClientPreferences() {
     Boolean(window.localStorage.getItem(REVIEW_FEEDBACK_SETTINGS_STORAGE_KEY)) ||
     Boolean(window.localStorage.getItem(ENGLISH_PRACTICE_SETTINGS_STORAGE_KEY)) ||
     Boolean(window.localStorage.getItem(PALACE_LIST_VIEW_SETTINGS_KEY)) ||
-    Boolean(window.localStorage.getItem(PALACE_SHELF_VIEW_SETTINGS_KEY)) ||
-    Boolean(window.localStorage.getItem(FREESTYLE_FEED_CONFIG_STORAGE_KEY))
+    Boolean(window.localStorage.getItem(PALACE_SHELF_VIEW_SETTINGS_KEY))
 
   if (hadLegacyLocalState && !hasRemainingLegacyLocalState) {
     toast.success('关键个人设置已迁移到后端保存，改代码和切版本时会更稳。')

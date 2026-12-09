@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { useFreestyleRoundWrongQuestions } from '@/modules/practice/public'
+import { useQuizFlowWrongQuestions } from '@/modules/quiz-flow/public'
 import { listPalaceQuizNodeBindingsApi, listPalaceUnitPassStatesApi, palaceQuizNodeBindingsCacheKey, palaceUnitPassStatesCacheKey } from '@/modules/quiz/domain/quiz-entity/api'
 import { shareInFlightRequest } from '@/shared/api/inFlightRequest'
 import { subscribeQuizQuestionMarked } from '@/modules/quiz/domain/quiz-entity/model/quizQuestionMarkSync'
@@ -49,7 +49,7 @@ export function usePalaceQuizNodeBindings({
     () => readQuizSessionStates(),
   )
   const refreshGenerationRef = useRef(0)
-  const roundWrongQuestionIds = useFreestyleRoundWrongQuestions()
+  const roundWrongQuestionIds = useQuizFlowWrongQuestions()
   /**
    * The round response is authoritative across windows, while the shared quiz
    * session gives this map immediate local evidence after any quiz entry point

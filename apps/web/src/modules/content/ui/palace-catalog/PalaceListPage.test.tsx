@@ -93,7 +93,7 @@ const subjectLadder = vi.hoisted(() => {
   }
 })
 
-vi.mock('@/modules/practice/ui/review/components/subject-memory-ladder/api', () => ({
+vi.mock('@/modules/memory/ui/review/components/subject-memory-ladder/api', () => ({
   SUBJECT_MEMORY_LADDER_QUERY_KEY: ['review', 'subject-ladder'],
   getSubjectMemoryLadderApi: vi.fn(async () => subjectLadder),
 }))

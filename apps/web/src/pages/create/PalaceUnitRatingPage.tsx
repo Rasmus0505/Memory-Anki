@@ -20,8 +20,8 @@ import {
   type UnitRating,
   type UnitReviewEncounterDto,
   type UnitReviewSessionDto,
-} from '@/modules/practice/public'
-import { studyDayStart, toIsoDate } from '@/modules/practice/ui/review/model/scheduleLimits'
+} from '@/modules/memory/public'
+import { studyDayStart, toIsoDate } from '@/modules/memory/ui/review/model/scheduleLimits'
 import { Button } from '@/shared/components/ui/button'
 import { Card, CardContent } from '@/shared/components/ui/card'
 import { MindMapSplitLayout, SplitPanelToggle } from '@/shared/components/layout/MindMapSplitLayout'

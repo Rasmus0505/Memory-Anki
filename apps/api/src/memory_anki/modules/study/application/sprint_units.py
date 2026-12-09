@@ -315,6 +315,10 @@ def pull_in_after_review_end(session: Session, now: datetime) -> int:
             text("UPDATE review_unit_states SET due_date = :due WHERE id = :id"),
             {"due": due.isoformat(), "id": unit_id},
         )
+        session.execute(
+            text("UPDATE unit_schedule SET due_date = :due WHERE unit_id = :id"),
+            {"due": due.isoformat(), "id": unit_id},
+        )
     if rows:
         session.commit()
     return len(rows)

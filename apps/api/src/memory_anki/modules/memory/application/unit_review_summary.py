@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Iterable, Mapping
-from datetime import date, datetime, timedelta
+from datetime import date, datetime
 from typing import Any
 
 from sqlalchemy.orm import Session
@@ -12,13 +12,9 @@ from memory_anki.core.time import (
     local_calendar_day_start_as_utc_naive,
     local_day,
     to_api_datetime,
-    utc_now_naive,
 )
 from memory_anki.infrastructure.db._tables.palaces import Palace
-from memory_anki.infrastructure.db._tables.unit_reviews import (
-    ReviewUnitRatingOperation,
-    ReviewUnitState,
-)
+from memory_anki.infrastructure.db._tables.unit_reviews import ReviewUnitState
 
 from .unit_review_projection import (
     UnitDefinition,
@@ -28,7 +24,6 @@ from .unit_review_projection import (
     resolve_unit_definitions,
     unit_payload,
 )
-from .unit_review_service import list_due_units
 
 
 def _due_datetime(raw: str | None) -> str | None:
@@ -267,99 +262,8 @@ def _build_projection(
     }
 
 
-def get_review_queue_summary(session: Session, **_: Any) -> dict[str, Any]:
-    # Read-only summary (dashboard, review queue). Defer a lagging palace to the
-    # background reconciler instead of rebuilding inside this request: the rebuild
-    # is a write that would take the global storage lock and stall every other
-    # caller behind a 15s timeout.
-    items = list_due_units(session, allow_reconcile=False)
-    return {
-        "items": items,
-        "count": len(items),
-        "due_count": len(items),
-        "reviews": items,
-    }
-
-
-def get_unit_review_weekly_stats(session: Session) -> dict[str, Any]:
-    # Rating rows store UTC-naive timestamps; using local wall time here shifted
-    # the seven-day window by the timezone offset (8h in Beijing).
-    since = utc_now_naive() - timedelta(days=7)
-    operations = (
-        session.query(ReviewUnitRatingOperation)
-        .filter(
-            ReviewUnitRatingOperation.created_at >= since,
-            ReviewUnitRatingOperation.undone_at.is_(None),
-            ReviewUnitRatingOperation.replaced_at.is_(None),
-        )
-        .all()
-    )
-    return {
-        "review_count": sum(1 for item in operations if item.passed),
-        "rating_count": len(operations),
-    }
-
-
-def count_unit_review_ratings(session: Session, *, start: datetime, end: datetime) -> int:
-    """Live (not undone, not replaced) passed ratings made in [start, end), UTC-naive."""
-    return (
-        session.query(ReviewUnitRatingOperation)
-        .filter(
-            ReviewUnitRatingOperation.created_at >= start,
-            ReviewUnitRatingOperation.created_at < end,
-            ReviewUnitRatingOperation.undone_at.is_(None),
-            ReviewUnitRatingOperation.replaced_at.is_(None),
-            ReviewUnitRatingOperation.passed.is_(True),
-        )
-        .count()
-    )
-
-
-def count_rating_days(session: Session, *, start: datetime, end: datetime) -> list[tuple[datetime, int]]:
-    """(created_at, 1) rows for live passed ratings in [start, end); caller buckets by local day."""
-    rows = (
-        session.query(ReviewUnitRatingOperation.created_at)
-        .filter(
-            ReviewUnitRatingOperation.created_at >= start,
-            ReviewUnitRatingOperation.created_at < end,
-            ReviewUnitRatingOperation.undone_at.is_(None),
-            ReviewUnitRatingOperation.replaced_at.is_(None),
-            ReviewUnitRatingOperation.passed.is_(True),
-        )
-        .all()
-    )
-    return [(row[0], 1) for row in rows]
-
-
-def list_live_unit_ratings(
-    session: Session, *, start: datetime, end: datetime
-) -> list[tuple[int, str, int, datetime]]:
-    """(palace_id, unit_id, rating, created_at) for live ratings in [start, end), oldest first."""
-    rows = (
-        session.query(
-            ReviewUnitRatingOperation.palace_id,
-            ReviewUnitRatingOperation.unit_id,
-            ReviewUnitRatingOperation.rating,
-            ReviewUnitRatingOperation.created_at,
-        )
-        .filter(
-            ReviewUnitRatingOperation.created_at >= start,
-            ReviewUnitRatingOperation.created_at < end,
-            ReviewUnitRatingOperation.undone_at.is_(None),
-            ReviewUnitRatingOperation.replaced_at.is_(None),
-        )
-        .order_by(ReviewUnitRatingOperation.created_at.asc())
-        .all()
-    )
-    return [(int(p), str(u), int(r), c) for p, u, r, c in rows]
-
-
 __all__ = [
-    "count_rating_days",
-    "list_live_unit_ratings",
-    "count_unit_review_ratings",    "get_palace_review_summary",
-    "get_review_queue_summary",
-    "get_unit_review_weekly_stats",
+    "get_palace_review_summary",
     "project_palace_review_summaries",
     "read_palace_due_signals",
 ]

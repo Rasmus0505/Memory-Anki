@@ -53,11 +53,7 @@ from memory_anki.modules.content.presentation import router as palace_router
 from memory_anki.modules.english.presentation import router as english_router
 from memory_anki.modules.english_lookup.presentation import router as english_lookup_router
 from memory_anki.modules.knowledge.presentation import router as knowledge_router
-from memory_anki.modules.memory.application.unit_reconcile_scheduler import (
-    start_reconcile_worker,
-)
 from memory_anki.modules.memory.presentation import router as review_router
-from memory_anki.modules.practice.presentation import router as freestyle_router
 from memory_anki.modules.produce.presentation import import_router
 from memory_anki.modules.quiz.presentation import ai_chat_router as quiz_ai_chat_router
 from memory_anki.modules.quiz.presentation import router as palace_quiz_router
@@ -195,10 +191,6 @@ async def lifespan(app: FastAPI):
         )
         start_startup_warmup()
         start_study_text_prepare()
-    # Desktop/PWA launches may use healthcheck mode while still serving the real
-    # API. Read requests defer stale projections, so the reconciler must run in
-    # every serving mode or queued repairs never converge.
-    start_reconcile_worker()
     try:
         yield
     finally:
@@ -240,7 +232,6 @@ app.include_router(import_router.router, prefix="/api/v1")
 app.include_router(knowledge_router.router, prefix="/api/v1")
 app.include_router(english_router.router, prefix="/api/v1")
 app.include_router(english_lookup_router, prefix="/api/v1")
-app.include_router(freestyle_router.router, prefix="/api/v1")
 app.include_router(search_router.router, prefix="/api/v1")
 app.include_router(study_router.router, prefix="/api/v1")
 

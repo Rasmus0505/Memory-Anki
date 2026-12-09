@@ -15,7 +15,7 @@ import { NativeDialogProvider } from '@/shared/components/ui/native-dialog'
 import { PageHistoryCoordinator } from '@/shared/page-history/PageHistoryCoordinator'
 import { PalaceCatalogQueryInvalidationBridge } from '@/modules/content/public'
 import { startQuizPracticeProgressSync } from '@/modules/quiz/public'
-import { startFreestyleOverlayWrongStateSync } from '@/modules/practice/public'
+import { startQuizFlowWrongStateSync } from '@/modules/quiz-flow/public'
 
 const queryClient = createAppQueryClient()
 
@@ -23,7 +23,7 @@ export function AppProviders({ children }: PropsWithChildren) {
   useMutationQueueAutoSync()
 
   useEffect(() => startQuizPracticeProgressSync(), [])
-  useEffect(() => startFreestyleOverlayWrongStateSync(), [])
+  useEffect(() => startQuizFlowWrongStateSync(), [])
 
   useEffect(() => {
     cleanupExpiredAppLogs()

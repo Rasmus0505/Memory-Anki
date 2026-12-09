@@ -5,6 +5,7 @@ from sqlalchemy.orm import Session
 
 from memory_anki.core.time import local_day
 from memory_anki.infrastructure.db._tables.palaces import Palace
+from memory_anki.infrastructure.db._tables.study import ReviewLog
 from memory_anki.infrastructure.db._tables.unit_reviews import (
     ReviewUnitRatingOperation,
     ReviewUnitState,
@@ -26,6 +27,19 @@ def read_learning_progress_evidence(session: Session) -> dict[int, dict[str, set
                 ReviewUnitRatingOperation.replaced_at.is_(None),
             ).distinct().all()
         }
+        undone_log_ids = {
+            str(target)
+            for (target,) in session.query(ReviewLog.target_event_id)
+            .filter(ReviewLog.kind == "undo", ReviewLog.target_event_id.isnot(None))
+            .all()
+        }
+        rated_in_log = {
+            str(uid)
+            for uid, eid in session.query(ReviewLog.unit_id, ReviewLog.event_id)
+            .filter(ReviewLog.kind == "rating")
+            .all()
+            if eid not in undone_log_ids
+        }
     definitions: dict[tuple[int, str, str], Any] = {}
     for palace in palaces:
         _, units = _definitions_for_palace(palace)
@@ -41,7 +55,7 @@ def read_learning_progress_evidence(session: Session) -> dict[int, dict[str, set
         ):
             continue
         evidence = result.setdefault(state.palace_id, {"reviewed": set(), "due": set()})
-        if (state.id, state.revision) in rated or state.has_passed:
+        if (state.id, state.revision) in rated or state.id in rated_in_log or state.has_passed:
             evidence["reviewed"].update(definition.node_uids)
         if state.due_date <= today:
             evidence["due"].update(definition.node_uids)

@@ -24,7 +24,6 @@ from memory_anki.modules.study_engine.rating import UnitSchedule
 from memory_anki.modules.study_engine.schedule_codec import decode, encode
 
 from .legacy_import import legacy_unit_schedule
-from .legacy_op_mirror import mirror_rating, mirror_retraction
 from .schedule_rows import write_schedule_row
 
 
@@ -147,9 +146,7 @@ def apply_quiz_unit_rating(
         )
     }
     base = current
-    replaced: str | None = None
     if previous is not None and previous.event_id not in undone_ids:
-        replaced = previous.event_id
         if previous.rating == rating:
             return {"unit_id": unit_id, "rating": rating, "changed": False}
         if decode(json.loads(previous.schedule_json)) == current:
@@ -190,20 +187,6 @@ def apply_quiz_unit_rating(
     )
     write_schedule_row(session, outcome.schedule, log_seq=log.seq)
     _mirror_to_legacy(session, outcome.schedule, now)
-    mirror_rating(
-        session,
-        source="quiz",
-        round_id=round_id,
-        unit_id=unit_id,
-        sequence=0,
-        event_id=log.event_id,
-        rating=rating,
-        passed=outcome.passed,
-        before=base,
-        after=outcome.schedule,
-        replaces_event_id=replaced,
-        now=_naive(now) or now,
-    )
     return {
         "unit_id": unit_id,
         "rating": rating,
@@ -267,7 +250,6 @@ def retract_quiz_unit_rating(
     )
     write_schedule_row(session, base, log_seq=log.seq)
     _mirror_to_legacy(session, base, now)
-    mirror_retraction(session, round_id=round_id, unit_id=unit_id, event_id=previous.event_id, now=now)
     return {"unit_id": unit_id, "rating": None, "changed": True, "due_date": base.due_date.isoformat()}
 
 
@@ -346,20 +328,6 @@ def apply_card_rating(
     )
     write_schedule_row(session, outcome.schedule, log_seq=log.seq)
     _mirror_to_legacy(session, outcome.schedule, now)
-    mirror_rating(
-        session,
-        source="card",
-        round_id=round_id,
-        unit_id=unit_id,
-        sequence=occurrence,
-        event_id=log.event_id,
-        rating=rating,
-        passed=outcome.passed,
-        before=base,
-        after=outcome.schedule,
-        replaces_event_id=previous.event_id if previous is not None else None,
-        now=_naive(now) or now,
-    )
     return _card_outcome_payload(unit_id, rating, outcome.schedule, now, changed=True)
 
 

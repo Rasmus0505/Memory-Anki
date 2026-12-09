@@ -1,14 +1,14 @@
 import * as React from "react";
 import { useQuizLauncher } from "@/widgets/quiz-launcher";
 import { getReviewSurpriseCopy } from "@/modules/memory/public";
-import { useReviewFlowSession } from "@/modules/practice/public";
+import { useReviewFlowSession } from "@/modules/memory/public";
 import { useMemoryAnkiShortcuts } from "@/modules/settings/public";
 import type { MindMapSelection } from "@/modules/content/public";
 import type { MindMapEditorState } from "@/shared/api/contracts";
 import { normalizeMindMapDocument as normalizeEditorDocTree } from '@/modules/content/public'
 import { useRouteResidency } from "@/shared/routing/RouteResidency";
 import { cn } from "@/shared/lib/utils";
-import type { MindMapReviewFlowProps } from "@/modules/practice/public";
+import type { MindMapReviewFlowProps } from "@/modules/memory/public";
 
 const EMPTY_CHECKPOINT_NODE_UIDS: string[] = [];
 

@@ -775,9 +775,8 @@ def test_quality_gate_exposes_real_launcher_smoke_option():
 
 def test_runtime_change_docs_require_launcher_smoke():
     """AGENTS.md is the user's collaboration note, not the quality-gate contract."""
-    architecture = (ROOT / "docs" / "architecture" / "README.md").read_text(encoding="utf-8")
     context = (ROOT / "AI_PROJECT_CONTEXT.md").read_text(encoding="utf-8")
 
-    assert "python tools/quality_gate.py --launchers" in architecture
-    assert "start-all.bat" in architecture
+    assert "python tools/quality_gate.py --launchers" in context
+    assert "start-all.bat" in context
     assert "--launchers" in context
