@@ -20,7 +20,6 @@ import { Input } from '@/shared/components/ui/input'
 import { resolveOverlayPortalContainer } from '@/shared/lib/overlayPortal'
 import { cn } from '@/shared/lib/utils'
 import type { MindMapTask } from '@/shared/api/contracts'
-import { recordSessionRecorderUiAction } from '@/shared/debug/session-recorder'
 
 interface MindMapToolbarSegmentOption { id: number; name: string }
 interface MindMapToolbarSegmentControl {
@@ -159,7 +158,6 @@ function MindMapOverflowMenu({ actions }: { actions: OverflowAction[] }) {
                 )}
                 onClick={() => {
                   menu.runAction(() => {
-                    recordSessionRecorderUiAction('menu', '菜单操作')
                     action.onClick()
                   }, action.opensOverlay)
                 }}

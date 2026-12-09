@@ -1,17 +1,13 @@
 import { memo, useEffect, useRef, useState, type PropsWithChildren, type ReactNode } from 'react'
 import {
   ChevronRight,
-  ClipboardList,
   Ellipsis,
   PanelLeftClose,
   PanelLeftOpen,
   Settings,
 } from 'lucide-react'
 import { NavLink, useLocation } from 'react-router-dom'
-import type { RuntimeInfo } from '@/shared/api/contracts'
-import { getRuntimeInfoApi } from '@/modules/settings/public'
 import {
-  preloadDashboardPage,
   preloadFreestylePage,
   preloadPalaceEditPage,
   preloadPalaceListPage,
@@ -20,12 +16,10 @@ import {
   preloadProfilePage,
 } from '@/app/router/appRoutes'
 import { resolveAppLayoutMode, type AppLayoutMode } from '@/app/router/routeLayoutMeta'
-import { prefetchDashboardApi } from '@/modules/dashboard/public'
 import { ensureStudyTextLibrary } from '@/shared/study-text/studyTextLibrary'
 import { markBoot } from '@/shared/lib/bootTiming'
 import { ShellProvider } from '@/shared/components/layout/ShellContext'
 import { useClientPreferenceBootstrap } from '@/app/providers/useClientPreferenceBootstrap'
-import { DropdownMenuItem, DropdownMenuLabel } from '@/shared/components/ui/dropdown-menu'
 import {
   Sheet,
   SheetClose,
@@ -33,8 +27,6 @@ import {
   SheetHeader,
   SheetTitle,
 } from '@/shared/components/ui/sheet'
-import { AppLogDrawer } from '@/shared/logs/components/AppLogDrawer'
-import { SessionRecorderHost, SessionRecorderMenu } from '@/shared/debug/session-recorder'
 import { OPEN_APP_NAV_EVENT } from '@/shared/lib/appNav'
 import { useRunningTaskCountBySection, type BackgroundTaskSection } from '@/shared/background-tasks/backgroundTaskRegistry'
 import { BackgroundTaskBar } from '@/shared/background-tasks/BackgroundTaskBar'
@@ -98,13 +90,6 @@ function scheduleIdleWarmup(callback: () => void) {
   return () => window.clearTimeout(timeout)
 }
 
-function runtimeVersionLabel(runtimeInfo: RuntimeInfo | null) {
-  if (!runtimeInfo) return null
-  const label = runtimeInfo.channel === 'stable' ? 'Stable' : 'Dev'
-  const commitText = runtimeInfo.short_commit ?? runtimeInfo.commit?.slice(0, 8) ?? null
-  return commitText ? `${label} ${commitText}` : label
-}
-
 const SidebarClock = memo(function SidebarClock() {
   const [now, setNow] = useState(() => new Date())
 
@@ -115,39 +100,6 @@ const SidebarClock = memo(function SidebarClock() {
 
   return <div className="truncate text-xs tabular-nums text-muted-foreground">{sidebarClockFormatter.format(now)}</div>
 })
-
-/** Diagnostics live behind one button: recorder copies, the log drawer, and the running version. */
-function ShellToolsMenu({
-  runtimeInfo,
-  onOpenLogs,
-  side = 'top',
-  align = 'start',
-  triggerClassName,
-}: {
-  runtimeInfo: RuntimeInfo | null
-  onOpenLogs: () => void
-  side?: 'top' | 'bottom' | 'right'
-  align?: 'start' | 'end'
-  triggerClassName?: string
-}) {
-  const version = runtimeVersionLabel(runtimeInfo)
-  return (
-    <SessionRecorderMenu side={side} align={align} triggerClassName={triggerClassName}>
-      <DropdownMenuItem aria-label="打开日志侧边栏" onSelect={onOpenLogs}>
-        <ClipboardList />
-        调用与错误日志
-      </DropdownMenuItem>
-      {version ? (
-        <DropdownMenuLabel
-          className="font-mono text-[11px] font-normal tracking-wide text-muted-foreground"
-          aria-label={`当前版本 ${version}`}
-        >
-          {version}
-        </DropdownMenuLabel>
-      ) : null}
-    </SessionRecorderMenu>
-  )
-}
 
 function NavSectionLink({
   section,
@@ -216,14 +168,10 @@ function NavSectionLink({
 }
 
 function SidebarContent({
-  runtimeInfo,
-  onOpenLogs,
   collapsed,
   onToggleCollapsed,
   courier,
 }: {
-  runtimeInfo: RuntimeInfo | null
-  onOpenLogs: () => void
   collapsed: boolean
   onToggleCollapsed: () => void
   courier?: ReactNode
@@ -235,33 +183,19 @@ function SidebarContent({
   useRememberNavSectionVisit()
 
   useEffect(() => {
-    // Page code is not the study library. Load those chunks immediately so a
-    // later click does not sit on an empty shell. Do not fetch catalog data
-    // here: that races the one text prepare and the first card.
     preloadPracticeRoutes()
     void preloadFreestylePage()
-    void preloadDashboardPage()
     void preloadPalaceShelfPage()
     void preloadPalaceListPage()
   }, [])
 
   useEffect(() => {
     if (resolveAppLayoutMode(pathname) === 'immersive') return
-    // The overview page is the earlier sibling of the page content, so this
-    // warm starts before that page asks. Other pages wait until text is ready.
-    if (pathname === '/' || pathname === '/dashboard') {
-      prefetchDashboardApi()
-      return
-    }
-    // Both warmups hit independent endpoints — the dashboard summary never reads
-    // the study-text library — so start them together instead of waiting on one
-    // before the other leaves.
     void ensureStudyTextLibrary().catch(() => undefined)
-    prefetchDashboardApi()
   }, [pathname])
 
   useEffect(() => {
-    if (pathname !== '/' && pathname !== '/dashboard') return
+    if (pathname !== '/') return
     return scheduleIdleWarmup(() => {
       void preloadPalaceEditPage()
     })
@@ -326,13 +260,6 @@ function SidebarContent({
           {wide ? <span className="truncate">设置</span> : null}
         </NavLink>
         {courier}
-        <ShellToolsMenu
-          runtimeInfo={runtimeInfo}
-          onOpenLogs={onOpenLogs}
-          side="right"
-          align="end"
-          triggerClassName="text-muted-foreground hover:text-foreground"
-        />
         <button
           type="button"
           onClick={onToggleCollapsed}
@@ -383,7 +310,7 @@ function MobileNavItem({
  * phone). 刷题流 is the default landing page, so it must sit in the bar.
  * 创建 / 复制导出 / 设置 stay one tap deeper.
  */
-const MOBILE_PRIMARY_SECTION_KEYS = ['freestyle-quiz', 'freestyle', 'palaces', 'english', 'progress'] as const
+const MOBILE_PRIMARY_SECTION_KEYS = ['freestyle-quiz', 'freestyle', 'palaces', 'english'] as const
 
 const mobileOverflowSections = navSections.filter(
   (section) => !(MOBILE_PRIMARY_SECTION_KEYS as readonly string[]).includes(section.key),
@@ -518,8 +445,6 @@ function ShellFrame({ children }: PropsWithChildren) {
   // icon rail so nav + directory read as one sidebar, like an editor's activity
   // bar beside its explorer. Expanding it there is a per-visit choice.
   const [hostNavExpanded, setHostNavExpanded] = useState(false)
-  const [runtimeInfo, setRuntimeInfo] = useState<RuntimeInfo | null>(null)
-  const [logDrawerOpen, setLogDrawerOpen] = useState(false)
   const contentRef = useRef<HTMLDivElement>(null)
   const rootRef = useRef<HTMLDivElement>(null)
 
@@ -543,23 +468,6 @@ function ShellFrame({ children }: PropsWithChildren) {
       if (!immersiveRef.current) playUiSound('paper')
     },
   })
-  useEffect(() => {
-    let cancelled = false
-    void getRuntimeInfoApi()
-      .then((info) => {
-        if (!cancelled) {
-          setRuntimeInfo(info)
-        }
-      })
-      .catch(() => {
-        if (!cancelled) {
-          setRuntimeInfo(null)
-        }
-      })
-    return () => {
-      cancelled = true
-    }
-  }, [])
 
   const navCollapsed = mindMapHost ? !hostNavExpanded : sidebarCollapsed
   const sidebarState = navCollapsed ? 'collapsed' : 'expanded'
@@ -581,8 +489,6 @@ function ShellFrame({ children }: PropsWithChildren) {
           )}
         >
           <SidebarContent
-            runtimeInfo={runtimeInfo}
-            onOpenLogs={() => setLogDrawerOpen(true)}
             collapsed={navCollapsed}
             onToggleCollapsed={toggleNav}
             courier={(
@@ -606,18 +512,7 @@ function ShellFrame({ children }: PropsWithChildren) {
             contentOffsetClass[mindMapHost ? 'flush' : 'inset'][sidebarState],
           )}
         >
-          <GlobalBackButton
-            placement="mobile"
-            trailing={(
-              <ShellToolsMenu
-                runtimeInfo={runtimeInfo}
-                onOpenLogs={() => setLogDrawerOpen(true)}
-                side="bottom"
-                align="end"
-                triggerClassName="text-muted-foreground"
-              />
-            )}
-          />
+          <GlobalBackButton placement="mobile" />
           <div
             ref={contentRef}
             className={cn(
@@ -634,8 +529,6 @@ function ShellFrame({ children }: PropsWithChildren) {
           </div>
         </main>
         <MobileBottomNav layoutMode={layoutMode} />
-        <AppLogDrawer open={logDrawerOpen} onOpenChange={setLogDrawerOpen} />
-        <SessionRecorderHost floating={immersiveFeed} />
         <GlobalCommandPalette />
         <UsbCourierDecision
           status={courierStatus}

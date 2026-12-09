@@ -12,7 +12,6 @@ from memory_anki.modules.content.public.queries import (
     list_active_palace_ids_by_subject_ids,
     list_active_palace_ids_by_subject_scope,
 )
-from memory_anki.modules.exam.api import palace_priority_scores, resolve_stars_for_palaces
 from memory_anki.modules.memory.public.commands import (
     clamp_due_dates_for_sprint,
     reconcile_palace_units,
@@ -286,9 +285,7 @@ def build_freestyle_queue(
         name for name in active_streams
         if name in {"memory_palace", "english"} and raw_palace_order(name) == PALACE_ORDER_EXAM_PRIORITY
     }
-    priority_scores = (
-        palace_priority_scores(session, list(palace_meta) or None) if exam_ordered_streams else {}
-    )
+    priority_scores: dict[int, float] = {}
 
     def stream_palace_meta(stream_name: str, ids: list[int]) -> dict[int, Any]:
         meta = subset(palace_meta, ids)
@@ -370,7 +367,7 @@ def build_freestyle_queue(
         limited = take_study_window(remaining)
         tail_pending = len(limited) < len(remaining)
     card_palace_ids = sorted({int(card.get("palace_id") or 0) for card in limited} - {0})
-    stars_by_palace = resolve_stars_for_palaces(session, card_palace_ids) if card_palace_ids else {}
+    stars_by_palace: dict[int, Any] = {}
     new_unit_ids = {str(row["id"]) for row in due_rows if not row.get("has_passed")}
     limited = [
         {

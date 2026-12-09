@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { MindMapEditorState } from '@/shared/api/contracts'
-import { recordMindMapDocumentChange } from '@/shared/debug/session-recorder'
 
 type EditorDoc = MindMapEditorState['editor_doc']
 
@@ -134,7 +133,6 @@ export function useMindMapEditHistory(
       if (cachedFingerprint(current) === cachedFingerprint(editorDoc)) return false
       replaceHistory(pushMindMapHistory(historyRef.current, current))
       publish(editorDoc)
-      recordMindMapDocumentChange('commit', current, editorDoc)
       return true
     },
     [publish, replaceHistory],
@@ -144,7 +142,6 @@ export function useMindMapEditHistory(
     const current = currentEditorDocRef.current
     if (cachedFingerprint(current) === cachedFingerprint(editorDoc)) return false
     publish(editorDoc)
-    recordMindMapDocumentChange('stage', current, editorDoc)
     return true
   }, [publish])
 
@@ -156,7 +153,6 @@ export function useMindMapEditHistory(
       }
       replaceHistory(pushMindMapHistory(historyRef.current, baseEditorDoc))
       publish(editorDoc)
-      recordMindMapDocumentChange('commitFrom', baseEditorDoc, editorDoc)
       return true
     },
     [publish, replaceHistory],
@@ -168,7 +164,6 @@ export function useMindMapEditHistory(
     if (!result) return false
     replaceHistory(result.history)
     publish(result.editorDoc)
-    recordMindMapDocumentChange('undo', current, result.editorDoc)
     return true
   }, [publish, replaceHistory])
 
@@ -178,7 +173,6 @@ export function useMindMapEditHistory(
     if (!result) return false
     replaceHistory(result.history)
     publish(result.editorDoc)
-    recordMindMapDocumentChange('redo', current, result.editorDoc)
     return true
   }, [publish, replaceHistory])
 

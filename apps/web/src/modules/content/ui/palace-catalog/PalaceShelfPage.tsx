@@ -1,4 +1,3 @@
-import { useExamOverview } from '@/modules/exam/public'
 import { ChevronsDownUp, FolderTree, Plus, Search, X } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
@@ -100,11 +99,6 @@ export default function PalaceShelfPage() {
     fetchData: async () => (await fetchData()) ?? createEmptyPalaceGroupedListResponse(),
     navigate,
   })
-  const { data: examOverview, reload: reloadExam } = useExamOverview()
-  const examStarsById = useMemo(
-    () => new Map((examOverview?.palaces ?? []).map((row) => [row.id, row])),
-    [examOverview],
-  )
 
   const setSearch = (value: string) =>
     setSearchParams((params) => {
@@ -189,9 +183,6 @@ export default function PalaceShelfPage() {
           <PalaceCatalogTree
             grouped={groupedData}
             subjectSummaries={subjectSummaries}
-            examStarsById={examStarsById}
-            examStarRule={examOverview?.star_rule.description}
-            onExamStarsSaved={() => void reloadExam()}
             onPalaceReview={cardActions.onPalaceReview}
             onDelete={cardActions.onDelete}
             expandAll={Boolean(search)}

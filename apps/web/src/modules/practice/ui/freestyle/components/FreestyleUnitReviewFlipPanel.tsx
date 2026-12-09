@@ -28,10 +28,6 @@ import { countUnitFlipProgress, unitFlipTargetUids } from '@/modules/practice/ui
 import { useFreestyleFlowFeedback } from '@/modules/practice/ui/freestyle/hooks/useFreestyleFlowFeedback'
 import { useFreestyleFlipCardShortcuts } from './useFreestyleFlipCardShortcuts'
 import {
-  recordSessionRecorderUiAction,
-  summarizeRevealMapChange,
-} from '@/shared/debug/session-recorder'
-import {
   buildEditorParentMap,
   buildSplitMarkStatusChips,
   collectPermanentMarkUids,
@@ -217,19 +213,6 @@ export function FreestyleUnitReviewFlipPanel({
     onEditingChange?.(isEditMode)
   }, [isEditMode, onEditingChange])
 
-  useEffect(() => {
-    if (isEditMode) return
-    const key = JSON.stringify(reveal.revealMap)
-    if (key === lastRevealRecordKeyRef.current) return
-    const previous = lastRevealRecordKeyRef.current
-      ? JSON.parse(lastRevealRecordKeyRef.current) as Record<string, string>
-      : null
-    lastRevealRecordKeyRef.current = key
-    if (!previous) return
-    const detail = summarizeRevealMapChange(previous, reveal.revealMap)
-    if (detail) recordSessionRecorderUiAction('mindmap', '翻卡', detail)
-  }, [isEditMode, reveal.revealMap])
-
   const showQuietStatus = useCallback((message: string) => {
     if (quietStatusTimerRef.current != null) {
       window.clearTimeout(quietStatusTimerRef.current)
@@ -334,11 +317,8 @@ export function FreestyleUnitReviewFlipPanel({
       return
     }
     const currentReveal = revealApiRef.current.revealMap
-    const flipProgress = countUnitFlipProgress(currentReveal, flipTargetUids)
-    const flipDetail = `翻卡 ${flipProgress.revealed}/${flipProgress.total}`
     if (!isEditMode) {
       editRevealSnapshotRef.current = { ...currentReveal }
-      recordSessionRecorderUiAction('mindmap', '进入编辑', flipDetail)
       setEditEditorState(editBaselineRef.current)
       setPermanentMarkMode(false)
       setDisplayMode('edit')
@@ -346,7 +326,6 @@ export function FreestyleUnitReviewFlipPanel({
       return
     }
     restoreRevealSnapshot(editRevealSnapshotRef.current)
-    recordSessionRecorderUiAction('mindmap', '返回学习', flipDetail)
     setPermanentMarkMode(false)
 
     // Local-first return: adopt the latest committed document before any HTTP work.

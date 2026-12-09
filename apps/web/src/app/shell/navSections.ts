@@ -2,25 +2,21 @@ import {
   BookCheck,
   BookOpen,
   ListChecks,
-  ChartNoAxesCombined,
   FolderTree,
   Languages,
-  LayoutDashboard,
   Shuffle,
+  type LucideIcon,
 } from 'lucide-react'
 import {
   preloadEnglishPracticeHubPage,
   preloadEnglishWorkspacePage,
-  preloadExamPage,
   preloadFreestylePage,
   preloadFreestyleQuizPage,
   preloadKnowledgePage,
-  preloadDashboardPage,
   preloadPalaceListPage,
   preloadPalaceShelfPage,
   preloadPalaceEditPage,
   preloadPracticeRoutes,
-  preloadProgressPage,
 } from '@/app/router/appRoutes'
 // 路径归属规则统一由 routeManifest 派生（新增路由请在 manifest 登记）。
 import { createNavSectionMatcher, type NavSectionKey } from '@/shared/routing/routeManifest'
@@ -31,7 +27,7 @@ export interface NavSectionDefinition {
   key: NavSectionKey
   to: string
   label: string
-  icon: typeof LayoutDashboard
+  icon: LucideIcon
   rememberLastVisited: boolean
   matches: (pathname: string) => boolean
   /**
@@ -115,19 +111,6 @@ export const navSections: NavSectionDefinition[] = [
     matches: createNavSectionMatcher('knowledge'),
     warmup: () => {
       void preloadPalaceEditPage()
-    },
-  },
-  {
-    key: 'progress',
-    to: '/dashboard',
-    label: '进度',
-    icon: ChartNoAxesCombined,
-    rememberLastVisited: true,
-    matches: createNavSectionMatcher('progress'),
-    warmup: () => {
-      void preloadDashboardPage()
-      void preloadProgressPage()
-      void preloadExamPage()
     },
   },
 ]

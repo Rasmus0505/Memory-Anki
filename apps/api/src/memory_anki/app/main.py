@@ -50,11 +50,8 @@ from memory_anki.modules.content.application.study_text_library_cache import (
     start_study_text_prepare,
 )
 from memory_anki.modules.content.presentation import router as palace_router
-from memory_anki.modules.dashboard.presentation import router as dashboard_router
-from memory_anki.modules.dashboard.presentation.router import request_dashboard_refresh
 from memory_anki.modules.english.presentation import router as english_router
 from memory_anki.modules.english_lookup.presentation import router as english_lookup_router
-from memory_anki.modules.exam.presentation import router as exam_router
 from memory_anki.modules.knowledge.presentation import router as knowledge_router
 from memory_anki.modules.memory.application.unit_reconcile_scheduler import (
     start_reconcile_worker,
@@ -133,14 +130,8 @@ def install_web_cache_headers(app: FastAPI) -> None:
     app.add_middleware(WebCacheHeadersMiddleware)
 
 
-class DashboardInvalidationMiddleware:
-    """Refresh the dashboard snapshot after a successful API mutation.
-
-    Without this the snapshot cache only expires on its five-second TTL, so a
-    review session followed by a dashboard visit could show pre-session counts.
-    The refresh stays in the dashboard context; this middleware only reports that
-    some write succeeded.
-    """
+class UsbCourierWriteProbeMiddleware:
+    """Mark the USB courier dirty after a successful API mutation that wrote rows."""
 
     def __init__(self, app: ASGIApp):
         self.app = app
@@ -157,19 +148,17 @@ class DashboardInvalidationMiddleware:
 
         probe = begin_write_probe()
 
-        async def send_and_invalidate(message: Message) -> None:
+        async def send_and_notify(message: Message) -> None:
             if message["type"] == "http.response.start" and int(message.get("status") or 500) < 400:
-                request_dashboard_refresh()
                 if probe[0] and not path.startswith("/api/v1/courier"):
-                    # Rows really changed: the USB courier saves them shortly.
                     mark_courier_dirty()
             await send(message)
 
-        await self.app(scope, receive, send_and_invalidate)
+        await self.app(scope, receive, send_and_notify)
 
 
-def install_dashboard_invalidation(app: FastAPI) -> None:
-    app.add_middleware(DashboardInvalidationMiddleware)
+def install_usb_courier_write_probe(app: FastAPI) -> None:
+    app.add_middleware(UsbCourierWriteProbeMiddleware)
 
 
 def _resolve_cors_origins() -> list[str]:
@@ -233,7 +222,7 @@ app.add_middleware(
 app.add_middleware(ApiTokenAuthMiddleware, token=MEMORY_ANKI_API_TOKEN)
 app.add_middleware(RequestLoggingMiddleware)
 install_web_cache_headers(app)
-install_dashboard_invalidation(app)
+install_usb_courier_write_probe(app)
 # 最外层：压缩前端文件与 JSON（实时推送 text/event-stream 不压，见 compression.py）
 app.add_middleware(CompressionMiddleware)
 
@@ -252,8 +241,6 @@ app.include_router(knowledge_router.router, prefix="/api/v1")
 app.include_router(english_router.router, prefix="/api/v1")
 app.include_router(english_lookup_router, prefix="/api/v1")
 app.include_router(freestyle_router.router, prefix="/api/v1")
-app.include_router(dashboard_router.router, prefix="/api/v1")
-app.include_router(exam_router.router, prefix="/api/v1")
 app.include_router(search_router.router, prefix="/api/v1")
 app.include_router(study_router.router, prefix="/api/v1")
 

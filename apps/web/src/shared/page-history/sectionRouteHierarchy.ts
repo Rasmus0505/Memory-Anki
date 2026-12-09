@@ -47,7 +47,6 @@ const SECTION_LABELS: Record<NavigationSectionKey, string> = {
   english: '英语',
   'english-practice': '英语刷题流',
   knowledge: '创建',
-  progress: '进度',
 }
 
 export function getNavigationSectionLabel(section: NavigationSectionKey): string {
@@ -144,12 +143,6 @@ export function resolveSectionHierarchicalParent(fullPath: string): string | nul
     }
     if (/^\/palaces\/\d+\/edit$/.test(pathname)) return root
     if (pathname === '/palaces/new') return null
-    return root
-  }
-
-  // ── 进度 ──────────────────────────────────────────────
-  if (section === 'progress') {
-    if (pathname === '/' || pathname === '/dashboard') return null
     return root
   }
 

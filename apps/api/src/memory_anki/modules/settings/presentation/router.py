@@ -20,6 +20,10 @@ from memory_anki.modules.settings.application.ai_settings import (
     test_ai_connection,
     update_ai_settings,
 )
+from memory_anki.modules.settings.application.exam_settings import (
+    get_exam_settings,
+    save_exam_settings,
+)
 from memory_anki.modules.settings.application.metrics_service import build_metrics
 from memory_anki.modules.settings.presentation.response_models import (
     RuntimeHealthResponse,
@@ -301,3 +305,16 @@ def api_ai_call_logs_clear():
     from memory_anki.modules.settings.infrastructure import ai_call_log
 
     return {"deleted": ai_call_log.clear()}
+
+
+@router.get("/exam/settings")
+def api_get_exam_settings(s: Session = Depends(session_dep)) -> dict[str, Any]:
+    return get_exam_settings(s)
+
+
+@router.put("/exam/settings")
+def api_save_exam_settings(data: dict[str, Any], s: Session = Depends(session_dep)) -> dict[str, Any]:
+    try:
+        return save_exam_settings(s, data if isinstance(data, dict) else {})
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc

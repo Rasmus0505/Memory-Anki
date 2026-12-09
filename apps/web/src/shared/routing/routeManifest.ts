@@ -24,7 +24,6 @@ export type NavSectionKey =
   | 'english'
   | 'english-practice'
   | 'knowledge'
-  | 'progress'
 
 export interface ExactRouteEntry {
   path: string
@@ -54,10 +53,7 @@ export interface PrefixRule {
 }
 
 export const EXACT_ROUTES: ExactRouteEntry[] = [
-  { path: '/', nav: 'progress', history: 'dashboard' },
-  { path: '/dashboard', nav: 'progress', history: 'dashboard', historyKey: 'dashboard', commandLabel: '今日学案' },
-  { path: '/progress', nav: 'progress', history: 'progress', historyKey: 'progress', commandLabel: '学习进度' },
-  { path: '/exam', nav: 'progress', history: 'dashboard', historyKey: 'exam:war-room', commandLabel: '考试作战室' },
+  { path: '/', nav: 'freestyle-quiz', history: 'freestyle' },
   { path: '/freestyle', nav: 'freestyle', history: 'freestyle', historyKey: 'freestyle' },
   // 试用期对照：旧版随心，切换完成后删除
   { path: '/freestyle/quiz', nav: 'freestyle-quiz', history: 'freestyle', historyKey: 'freestyle:quiz', commandLabel: '刷题流' },
@@ -149,7 +145,6 @@ export const DYNAMIC_PREFIX_FALLBACKS: Array<{
 
 /** 顶层前缀规则（顺序即匹配优先级）。 */
 export const PREFIX_RULES: PrefixRule[] = [
-  { prefix: '/progress/', nav: 'progress', history: 'progress', fallbackTarget: '/progress' },
   { prefix: '/knowledge/', nav: 'palaces', history: 'knowledge', fallbackTarget: '/knowledge' },
   { prefix: '/freestyle/', nav: null, history: 'other', fallbackTarget: '/freestyle' },
   { prefix: '/profile/', nav: null, history: 'profile', fallbackTarget: '/profile' },
@@ -166,7 +161,6 @@ export const NAV_SECTION_ROOTS: Record<NavSectionKey, string> = {
   english: '/english/listening',
   'english-practice': '/english/practice',
   knowledge: '/palaces/new',
-  progress: '/dashboard',
 }
 
 /** 命令面板"页面"组的可发现页面清单（manifest 驱动）。 */

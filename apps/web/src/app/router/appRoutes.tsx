@@ -1,23 +1,18 @@
 import { Suspense } from 'react'
 import { Navigate, Route, Routes, useLocation, type Location } from 'react-router-dom'
 import { RouteErrorBoundary } from '@/app/providers/RouteErrorBoundary'
-import { InsightsPageLoading } from '@/pages/insights/InsightsPageLoading'
-import { ProgressWorkspaceLayout } from '@/pages/progress/ProgressWorkspaceLayout'
 import { LoadingState } from '@/shared/components/state-placeholders'
 import { lazyWithRetry } from '@/shared/lib/lazyWithRetry'
 import { readLastPageHistoryWorkspacePath } from '@/shared/page-history/pageHistoryStore'
 import { resolveRouteFallbackTarget } from '@/shared/routing/routeManifest'
 
 export const preloadPalaceViewPage = () => import('@/app/router/PalaceViewPage')
-export const preloadDashboardPage = () => import('@/pages/insights/InsightsPage')
 export const preloadPalaceListPage = () => import('@/pages/library/PalaceListPage')
 export const preloadPalaceShelfPage = () => import('@/pages/library/PalaceLibraryPage')
 /** Immersive freestyle card feed — default /freestyle entry. */
 export const preloadFreestylePage = () => import('@/pages/today/CardFlowPage')
 export const preloadFreestyleQuizPage = () => import('@/pages/today/FreestyleQuizPage')
 export const preloadKnowledgePage = () => import('@/pages/library/KnowledgeLibraryPage')
-export const preloadExamPage = () => import('@/pages/exam/ExamWarRoomPage')
-export const preloadProgressPage = () => import('@/pages/progress/ProgressPage')
 export const preloadEnglishWorkspacePage = () => import('@/pages/library/EnglishLibraryPage')
 export const preloadEnglishCoursePage = () => import('@/pages/library/EnglishCoursePage')
 export const preloadEnglishClozePage = () => import('@/pages/library/EnglishClozePage')
@@ -37,13 +32,10 @@ export function preloadPracticeRoutes() {
 }
 
 const KnowledgePage = lazyWithRetry(preloadKnowledgePage)
-const DashboardPage = lazyWithRetry(preloadDashboardPage)
 const PalaceListPage = lazyWithRetry(preloadPalaceListPage)
 const PalaceShelfPage = lazyWithRetry(preloadPalaceShelfPage)
 const FreestylePage = lazyWithRetry(preloadFreestylePage)
 const FreestyleQuizPage = lazyWithRetry(preloadFreestyleQuizPage)
-const ExamPage = lazyWithRetry(preloadExamPage)
-const ProgressPage = lazyWithRetry(preloadProgressPage)
 const EnglishWorkspacePage = lazyWithRetry(preloadEnglishWorkspacePage)
 const EnglishCoursePage = lazyWithRetry(preloadEnglishCoursePage)
 const EnglishClozePage = lazyWithRetry(preloadEnglishClozePage)
@@ -62,10 +54,8 @@ const ProfileAiPage = lazyWithRetry(() => import('@/pages/settings/AiSettingsPag
 const ProfileBackupsPage = lazyWithRetry(
   () => import('@/pages/settings/BackupSettingsPage'),
 )
-const DevTokensPage = lazyWithRetry(() => import('@/app/dev/DevTokensPage'))
 
-function RouteFallback({ pathname }: { pathname: string }) {
-  if (pathname === '/dashboard') return <InsightsPageLoading />
+function RouteFallback() {
   return <LoadingState text="正在加载页面…" />
 }
 
@@ -105,17 +95,15 @@ function LiveLocationRouteTable() {
 function AppRouteTable({ location }: { location: Location }) {
   const fallbackPathname = location.pathname || '/'
   return (
-    <Suspense fallback={<RouteFallback pathname={fallbackPathname} />}>
+    <Suspense fallback={<RouteFallback />}>
       <RouteErrorBoundary resetKey={fallbackPathname}>
         <Routes location={location}>
           <Route path="/" element={<StartupRedirect />} />
-          <Route element={<ProgressWorkspaceLayout />}>
-            <Route path="/dashboard" element={<DashboardPage />} />
-            <Route path="/progress" element={<ProgressPage />} />
-            <Route path="/exam" element={<ExamPage />} />
-          </Route>
-          {/* Retired growth page: old bookmarks and remembered insight URLs land on the insight hub. */}
-          <Route path="/growth" element={<Navigate to="/dashboard" replace />} />
+          {/* Retired progress/dashboard/exam routes land on the default quiz flow. */}
+          <Route path="/dashboard" element={<Navigate to="/freestyle/quiz" replace />} />
+          <Route path="/progress" element={<Navigate to="/freestyle/quiz" replace />} />
+          <Route path="/exam" element={<Navigate to="/profile" replace />} />
+          <Route path="/growth" element={<Navigate to="/freestyle/quiz" replace />} />
           <Route path="/freestyle" element={<FreestylePage />} />
           <Route path="/freestyle/quiz" element={<FreestyleQuizPage />} />
           {/* 旧随心 / 旧刷题已下线（2026-11-30 新核心正式采用）：旧书签落到新页 */}
@@ -123,8 +111,7 @@ function AppRouteTable({ location }: { location: Location }) {
           <Route path="/freestyle/quiz-legacy" element={<Navigate to="/freestyle/quiz" replace />} />
           {/* Retired 随心 2: merged into 随心; old bookmarks land on the single feed. */}
           <Route path="/freestyle-2" element={<Navigate to="/freestyle" replace />} />
-          {/* Retired 今日工作台: keep bookmarks on the insight hub, not /freestyle. */}
-          <Route path="/today" element={<Navigate to="/dashboard" replace />} />
+          <Route path="/today" element={<Navigate to="/freestyle/quiz" replace />} />
           <Route path="/palaces" element={<PalaceShelfPage />} />
           <Route path="/english" element={<Navigate to="/english/listening" replace />} />
           <Route path="/english/listening" element={<EnglishWorkspacePage />} />
@@ -147,7 +134,6 @@ function AppRouteTable({ location }: { location: Location }) {
           <Route path="/profile/feedback" element={<ProfileFeedbackPage />} />
           <Route path="/profile/ai" element={<ProfileAiPage />} />
           <Route path="/profile/backups" element={<ProfileBackupsPage />} />
-          {import.meta.env.DEV ? <Route path="/dev/tokens" element={<DevTokensPage />} /> : null}
           <Route path="*" element={<RouteNotFound pathname={fallbackPathname} />} />
         </Routes>
       </RouteErrorBoundary>

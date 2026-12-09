@@ -10,7 +10,6 @@ import {
 } from './layout'
 import { dispatchGlobalFeedback } from '@/shared/feedback/globalFeedbackModel'
 import { playEditLayeredPops } from '@/shared/feedback/mindmap-audio/webAudioFeedback'
-import { recordSessionRecorderUiAction } from '@/shared/debug/session-recorder'
 
 interface UseMindMapDragInteractionsInput {
   readonly: boolean
@@ -341,7 +340,6 @@ export function useMindMapDragInteractions({
   const handleNodeDragStop = useCallback(
     (_event: unknown, node: Node) => {
       if (readonly) return
-      recordSessionRecorderUiAction('mindmap', '拖拽结束')
       writeLiveDragPositions(node)
 
       // Flush the last pointer sample so a quick drop still sees the hovered target.

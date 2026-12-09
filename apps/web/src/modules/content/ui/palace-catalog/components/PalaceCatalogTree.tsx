@@ -1,9 +1,8 @@
 import { useMemo, useState, type ReactNode } from 'react'
 import { CalendarClock, ListTree, MoreHorizontal, Trash2 } from 'lucide-react'
 import { Link, useNavigate } from 'react-router-dom'
-import { ExamStarPicker } from '@/modules/exam/public'
 import { PalaceReviewUnitsPanel } from '@/modules/practice/public'
-import type { ExamPalaceRow, PalaceGroupedItem, PalaceGroupedListResponse, PalaceSubjectShelfItem } from '@/shared/api/contracts'
+import type { PalaceGroupedItem, PalaceGroupedListResponse, PalaceSubjectShelfItem } from '@/shared/api/contracts'
 import { Button } from '@/shared/components/ui/button'
 import {
   DropdownMenu,
@@ -62,9 +61,6 @@ export interface PalaceCatalogTreeProps {
   grouped: PalaceGroupedListResponse | null | undefined
   /** Subject-level due counts from the shelf endpoint, keyed by subject id. */
   subjectSummaries?: ReadonlyMap<number, PalaceSubjectShelfItem>
-  examStarsById?: ReadonlyMap<number, ExamPalaceRow>
-  examStarRule?: string
-  onExamStarsSaved?: () => void
   onPalaceReview: (palace: PalaceGroupedItem) => void
   onDelete: (id: number, title: string) => void
   /** A search or filter is on: open every fold so the results are visible. */
@@ -87,9 +83,6 @@ export interface PalaceCatalogTreeProps {
 export function PalaceCatalogTree({
   grouped,
   subjectSummaries,
-  examStarsById,
-  examStarRule,
-  onExamStarsSaved,
   onPalaceReview,
   onDelete,
   expandAll = false,
@@ -189,7 +182,6 @@ export function PalaceCatalogTree({
         renderPalaceMeta={(node) => {
           const palace = palacesById.get(node.id)
           if (!palace) return null
-          const exam = examStarsById?.get(palace.id)
           const status = palace.review_status
           const hasReviewStatus = status === 'marking_required' || status === 'due' || status === 'scheduled'
           const title = palace.resolved_title || palace.title
@@ -202,18 +194,6 @@ export function PalaceCatalogTree({
                 className={cn('size-7', !palace.is_favorite && HOVER_REVEAL)}
                 iconClassName="size-3.5"
               />
-              {exam ? (
-                <div className="hidden sm:block" title={examStarRule}>
-                  <ExamStarPicker
-                    kind="palace"
-                    entityId={palace.id}
-                    stars={exam.stars}
-                    source={exam.stars_source}
-                    ownStars={exam.own_stars}
-                    onSaved={() => onExamStarsSaved?.()}
-                  />
-                </div>
-              ) : null}
               {palace.review_unit_count > 0 ? (
                 <span className="hidden w-16 text-right text-xs tabular-nums text-ink-faint md:inline">
                   {palace.due_review_unit_count > 0 ? `${palace.due_review_unit_count}/` : ''}{palace.review_unit_count} 单元

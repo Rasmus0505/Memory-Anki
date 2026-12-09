@@ -11,6 +11,7 @@ import { Button } from '@/shared/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/shared/components/ui/card'
 import { resetPwaRuntime } from '@/pwa/resetPwa'
 import { ThemeSettingsCard } from '@/modules/settings/ui/profile/ThemeSettingsCard'
+import { ExamSettingsCard } from '@/modules/settings/ui/profile/ExamSettingsCard'
 import { getRuntimeInfoApi, updateRuntimeConfigApi } from '@/modules/settings/domain/runtime-entity/api'
 import { Input } from '@/shared/components/ui/input'
 
@@ -107,6 +108,7 @@ export default function ProfileSettingsPage({
         shortcutsSettings
       ) : tab === 'config' ? (
         <div className="space-y-6">
+          <ExamSettingsCard />
           <ThemeSettingsCard />
           <Card>
             <CardHeader>

@@ -3,7 +3,6 @@ import { type EdgeMouseHandler, type Node } from '@xyflow/react'
 import { dispatchGlobalFeedback } from '@/shared/feedback/globalFeedbackModel'
 import { playEditLayeredPops } from '@/shared/feedback/mindmap-audio/webAudioFeedback'
 import type { MindMapNodeClickViewportPolicy } from './MindMapCanvas'
-import { recordSessionRecorderUiAction } from '@/shared/debug/session-recorder'
 
 export interface MindMapNodeMenuState {
   x: number
@@ -107,7 +106,6 @@ export function useMindMapMenusAndEdges({
     (event: MouseEvent, node: Node) => {
       event.preventDefault()
       openNodeContext(node.id, { x: event.clientX, y: event.clientY })
-      recordSessionRecorderUiAction('mindmap', '右键节点')
     },
     [openNodeContext],
   )
@@ -117,7 +115,6 @@ export function useMindMapMenusAndEdges({
     onNodeHover?.(null)
     setSelectedEdgeId(null)
     setEdgeMenu(null)
-    recordSessionRecorderUiAction('mindmap', '点击画布空白', '')
   }, [onNodeHover, onNodeSelect])
 
   const handleNodeClick = useCallback(
@@ -141,7 +138,6 @@ export function useMindMapMenusAndEdges({
         point: { x: event.clientX, y: event.clientY },
         origin: 'node',
       })
-      recordSessionRecorderUiAction('mindmap', '单击节点')
     },
     [
       centerNodeInCanvas,
