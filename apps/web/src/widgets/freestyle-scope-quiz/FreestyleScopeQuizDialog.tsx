@@ -51,6 +51,7 @@ import {
   useQuizDwellMs,
   readQuizSessionState,
   removeQuizSessionQuestions,
+  resolveQuizFinishAction,
   subscribeQuizSessionProgress,
   writeQuizSessionState,
   type QuizRuntimeState,
@@ -110,6 +111,18 @@ import { useInlineAiRemediation } from './remediation/useInlineAiRemediation'
 import { useAutomaticRemediation } from './remediation/useAutomaticRemediation'
 import { readAttackPackConfig, saveAttackPackConfig } from '@/widgets/quiz-wrong-export/attackPackConfig'
 import type { AttackPackConfig } from '@/widgets/quiz-wrong-export/attackPackConfig'
+import {
+  allocateTotalCapAcrossJobs,
+  configuredPerQuestionCount,
+  configuredTotalCap,
+  enforceRemediationCountLimit,
+  resolveRemediationCountBudget,
+  toRemediationCountLimit,
+} from '@/widgets/quiz-wrong-export/remediationCountLimit'
+import { BlueprintBoard } from '@/widgets/quiz-wrong-export/BlueprintBoard'
+import { buildBlueprintRequest } from '@/widgets/quiz-wrong-export/blueprintRequest'
+import { renderBlueprintDirective } from '@/widgets/quiz-wrong-export/blueprintModel'
+import { useBlueprint } from '@/widgets/quiz-wrong-export/useBlueprint'
 import { ClearAiQuestionsDialog } from './remediation/ClearAiQuestionsDialog'
 import { ChapterPreviewWorkbench } from './remediation/ChapterPreviewWorkbench'
 import { buildPreviewPackJobs } from './remediation/previewPrompts'
@@ -830,6 +843,10 @@ function FreestyleScopeQuizLiveView(props: FreestyleScopeQuizDialogProps & {
   const [aiPrefs, updateAiPrefs] = useAiRemediationPrefs()
   const automaticRemediation = useAutomaticRemediation(remediationRoundId)
   const automaticPreview = useAutomaticRemediation(`${remediationRoundId}:preview`)
+  // 命题蓝图：出题前先让 AI 给方案，学习者确认后才正式出题。
+  const blueprint = useBlueprint()
+  const [blueprintConfirm, setBlueprintConfirm] = useState<((directive: string) => Promise<void>) | null>(null)
+  const [blueprintTarget, setBlueprintTarget] = useState<{ stem: string; note: string } | null>(null)
   const [copyingPreview, setCopyingPreview] = useState(false)
   const [remediationExcludedUnitIds, setRemediationExcludedUnitIds] = useState<Set<string>>(() => new Set())
   const remediationSelectedUnitIds = useMemo(
@@ -1041,12 +1058,23 @@ function FreestyleScopeQuizLiveView(props: FreestyleScopeQuizDialogProps & {
             .filter((id): id is number => id != null),
         ),
       ]
+      const palaceGroups = palaceIds
+        .map((palaceId) => ({
+          palaceId,
+          selected: sourceQuestions.filter((q) => (q.palace_id ?? lookupPalaceId) === palaceId),
+        }))
+        .filter((group) => group.selected.length > 0)
+      const explicitTotalCap = configuredTotalCap(config)
+      const perSourceMax = configuredPerQuestionCount(config)
+      const groupCaps = explicitTotalCap != null && palaceGroups.length > 1
+        ? allocateTotalCapAcrossJobs(palaceGroups.map((g) => g.selected.length), explicitTotalCap, perSourceMax)
+        : palaceGroups.map(() => explicitTotalCap)
       const allItems: import('./remediation/remediationJsonParser').RemediationQuestionItem[] = []
       const allDiagnoses: import('@/widgets/quiz-wrong-export/diagnosisMemory').RemediationDiagnosisEntry[] = []
-      for (const palaceId of palaceIds) {
+      for (const [groupIndex, { palaceId, selected }] of palaceGroups.entries()) {
         signal?.throwIfAborted()
-        const selected = sourceQuestions.filter((q) => (q.palace_id ?? lookupPalaceId) === palaceId)
-        if (selected.length === 0) continue
+        const cap = groupCaps[groupIndex] ?? null
+        if (cap != null && cap <= 0) continue
         const units = quizTelemetry.telemetry.units.filter((u) => u.palaceId === palaceId)
         const prompt = await buildAttackPackText(
           selected,
@@ -1056,6 +1084,7 @@ function FreestyleScopeQuizLiveView(props: FreestyleScopeQuizDialogProps & {
             strategy: config.strategy,
             roundNumber: roundNum,
             packConfig: config,
+            totalCapOverride: cap,
             unitDiagnoses: units.map((u) => ({
               unitId: u.unitId,
               unitTitle: u.title,
@@ -1096,7 +1125,17 @@ function FreestyleScopeQuizLiveView(props: FreestyleScopeQuizDialogProps & {
           fallbackPalaceId: palaceId,
           fallbackUnitId: units[0]?.unitId ?? null,
         })
-        if (parsed.items.length > 0) allItems.push(...parsed.items)
+        const budget = resolveRemediationCountBudget(config, {
+          sourceCount: selected.length,
+          totalCapOverride: cap,
+        })
+        const { kept } = enforceRemediationCountLimit(
+          parsed.items,
+          (item) => item.remediationMeta.derivedFromQuestionId ?? item.id,
+          toRemediationCountLimit(budget),
+          selected.map((q) => q.id),
+        )
+        if (kept.length > 0) allItems.push(...kept)
         if (parsed.diagnoses?.length) allDiagnoses.push(...parsed.diagnoses)
       }
       return { items: allItems, diagnoses: allDiagnoses }
@@ -2135,7 +2174,50 @@ function FreestyleScopeQuizLiveView(props: FreestyleScopeQuizDialogProps & {
     />
   )
 
-  const remediationWorkbenchElement = (
+  // 蓝图阶段：出题前先让学习者确认「这次考哪几个点」，确认后才走原来的出题链路。
+  const blueprintBoardElement = blueprint.state.phase === 'idle' || !blueprintConfirm ? null : (
+    <div className="mx-auto w-full max-w-2xl rounded-2xl border border-border bg-background p-4" data-testid="blueprint-stage">
+      {blueprint.state.phase === 'loading' ? (
+        <div className="flex items-center justify-center gap-2 py-12 text-sm text-muted-foreground" role="status">
+          <LoaderCircle className="size-4 animate-spin" aria-hidden="true" />
+          正在想这次考哪几个点…
+        </div>
+      ) : blueprint.state.phase === 'error' ? (
+        <div className="py-8 text-center">
+          <p role="alert" className="text-sm text-destructive">{blueprint.state.error}</p>
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            className="mt-3"
+            onClick={() => { blueprint.reset(); setBlueprintConfirm(null); setBlueprintTarget(null) }}
+          >
+            返回
+          </Button>
+        </div>
+      ) : (
+        <BlueprintBoard
+          blueprint={blueprint.state.blueprint}
+          wrongStem={blueprintTarget?.stem ?? ''}
+          wrongNote={blueprintTarget?.note}
+          busy={automaticRemediation.status.phase === 'generating'}
+          onChange={blueprint.update}
+          onConfirm={() => {
+            const run = blueprintConfirm
+            const directive = renderBlueprintDirective(blueprint.state.blueprint)
+            blueprint.reset()
+            setBlueprintConfirm(null)
+            setBlueprintTarget(null)
+            void run?.(directive)
+          }}
+          onRegenerate={() => { blueprint.reset(); setBlueprintConfirm(null); setBlueprintTarget(null) }}
+          onCancel={() => { blueprint.reset(); setBlueprintConfirm(null); setBlueprintTarget(null) }}
+        />
+      )}
+    </div>
+  )
+
+  const remediationWorkbenchElement = blueprintBoardElement ?? (
     <RemediationWorkbench
       automatic={automaticRemediation.status}
       automaticModelLabel={savedQuizAi.config?.label ?? null}
@@ -2155,11 +2237,35 @@ function FreestyleScopeQuizLiveView(props: FreestyleScopeQuizDialogProps & {
         const batch = remediation.prepareAttackBatch(selectedQuestions, config)
         if (!batch) return
         const batchQuestions = batch.questions
-        await automaticRemediation.generate(async () => {
-          const palaceIds = [...new Set(batchQuestions.map((question) => question.palace_id ?? lookupPalaceId).filter((id): id is number => id != null))]
-          return Promise.all(palaceIds.map(async (palaceId) => {
+        // 出题前先给一份命题蓝图：学习者删改确认后，AI 才照着这个方案出题。
+        // 没有蓝图就直接出题的话，AI 跑偏到相邻考点要等题出完才发现。
+        const blueprintTarget = batchQuestions[0]
+        const blueprintPalaceId = blueprintTarget?.palace_id ?? lookupPalaceId
+        if (!blueprintTarget || blueprintPalaceId == null) {
+          toast.info('没有可出题的错题。')
+          return
+        }
+        const explicitTotalCap = configuredTotalCap(config)
+        const perSourceMax = configuredPerQuestionCount(config)
+        const palaceGroups = [...new Set(batchQuestions.map((question) => question.palace_id ?? lookupPalaceId).filter((id): id is number => id != null))]
+          .map((palaceId) => ({
+            palaceId,
+            selected: batchQuestions.filter((q) => (q.palace_id ?? lookupPalaceId) === palaceId),
+          }))
+          .filter((group) => group.selected.length > 0)
+        const groupCaps = explicitTotalCap != null && palaceGroups.length > 1
+          ? allocateTotalCapAcrossJobs(palaceGroups.map((g) => g.selected.length), explicitTotalCap, perSourceMax)
+          : palaceGroups.map(() => explicitTotalCap)
+        const capByPalace = new Map<number, number | null>(
+          palaceGroups.map((group, idx) => [group.palaceId, groupCaps[idx] ?? null]),
+        )
+        const runGeneration = (blueprintDirective: string) => automaticRemediation.generate(async () => {
+          const activeGroups = palaceGroups.filter((group) => {
+            const cap = capByPalace.get(group.palaceId) ?? null
+            return cap == null || cap > 0
+          })
+          return Promise.all(activeGroups.map(async ({ palaceId, selected }) => {
             const units = effectiveUnits.filter((unit) => unit.palaceId === palaceId)
-            const selected = batchQuestions.filter((q) => (q.palace_id ?? lookupPalaceId) === palaceId)
             const ids = new Set(selected.map((q) => q.id))
             const rootIds = new Set<number>(
               selected.flatMap((q) => {
@@ -2173,6 +2279,7 @@ function FreestyleScopeQuizLiveView(props: FreestyleScopeQuizDialogProps & {
             )
             return { palaceId, unitIds: units.map((unit) => unit.unitId), sourceQuestionIds: [...ids], prompt: await buildAttackPackText(selected, { ...questionStates, ...remediation.allStates }, palaceId, {
               strategy: config.strategy, roundNumber: roundNum, packConfig: config,
+              totalCapOverride: capByPalace.get(palaceId) ?? null,
               unitDiagnoses: units.map((unit) => ({ unitId: unit.unitId, unitTitle: unit.title, palaceId, rating: unit.effectiveRating === 2 ? 2 : 1, wrongCount: unit.mainWrong, questionIds: unit.wrongQuestionIds })),
               diagnosisEntries: palaceDiagnosisEntries,
               priorRoundWrongs: remediation.priorRoundWrongs.filter((entry) => (
@@ -2180,13 +2287,53 @@ function FreestyleScopeQuizLiveView(props: FreestyleScopeQuizDialogProps & {
                 || (entry.rootSourceId != null && rootIds.has(entry.rootSourceId))
                 || unitTitles.has(entry.unitTitle)
               )).slice(-20),
+              blueprintDirective,
             }) }
           }))
-        }, resolvedAi.options, (text, job) => remediation.parseDraftText(text, roundNum, bindingData, {
-          fallbackPalaceId: job.palaceId,
-          allowedUnitIds: job.unitIds,
-          knownUnits: knownRemediationUnits,
-        }), resolvedAi.effort === 'default' ? undefined : resolvedAi.effort, batch.commit)
+        }, resolvedAi.options, (text, job) => {
+          const parsed = remediation.parseDraftText(text, roundNum, bindingData, {
+            fallbackPalaceId: job.palaceId,
+            allowedUnitIds: job.unitIds,
+            knownUnits: knownRemediationUnits,
+          })
+          const sourceIds = job.sourceQuestionIds ?? []
+          const budget = resolveRemediationCountBudget(config, {
+            sourceCount: sourceIds.length || undefined,
+            totalCapOverride: capByPalace.get(job.palaceId) ?? null,
+          })
+          const { kept } = enforceRemediationCountLimit(
+            parsed.items,
+            (item) => item.remediationMeta.derivedFromQuestionId ?? item.id,
+            toRemediationCountLimit(budget),
+            sourceIds,
+          )
+          return { ...parsed, items: kept }
+        }, resolvedAi.effort === 'default' ? undefined : resolvedAi.effort, batch.commit)
+        setBlueprintConfirm(() => runGeneration)
+        const firstUnit = effectiveUnits.find((unit) => unit.palaceId === blueprintPalaceId)
+        const blueprintPalace = quizTelemetry.telemetry.palaces.find((palace) => palace.palaceId === blueprintPalaceId)
+        const blueprintBudget = resolveRemediationCountBudget(config, { sourceCount: 1 })
+        const blueprintRequest = await buildBlueprintRequest({
+          question: blueprintTarget,
+          palaceId: blueprintPalaceId,
+          palaceTitle: firstUnit?.palaceTitle ?? '',
+          subject: blueprintPalace?.subjectName ?? '',
+          chapter: blueprintPalace?.chapterName ?? '',
+          selectedOptionId: (questionStates[blueprintTarget.id] ?? remediation.allStates[blueprintTarget.id])?.selectedOptionId ?? null,
+          exactPoints: blueprintBudget.perSourceMax != null ? blueprintBudget.totalMax : null,
+          maxPoints: blueprintBudget.totalMax,
+        })
+        setBlueprintTarget({
+          stem: blueprintTarget.stem,
+          note: blueprintRequest.selectedText
+            ? `你选了「${blueprintRequest.selectedText}」，正确答案是「${blueprintRequest.correctText}」`
+            : '',
+        })
+        await blueprint.load(
+          blueprintRequest,
+          resolvedAi.options,
+          resolvedAi.effort === 'default' ? undefined : resolvedAi.effort,
+        )
       })() }}
       telemetry={quizTelemetry.telemetry}
       rounds={remediation.rounds}
@@ -2937,23 +3084,34 @@ function FreestyleScopeQuizLiveView(props: FreestyleScopeQuizDialogProps & {
           {!isDirect && !showConfig ? renderLedgerRail(false) : null}
           </div>
 
-          {!showConfig && remediation.activeTrack === 'main' && displayQuestions.length > 0 && current ? (
-            <FreestyleScopeQuizFooter
-              questionCount={displayQuestions.length}
-              answeredCount={displayAnsweredCount}
-              index={Math.max(0, displayIndex)}
-              currentState={currentState}
-              scopeLabel={isBatchActive && batchScopeLabel ? batchScopeLabel : currentScopeLabel}
-              navigationLocked={editingQuestion}
-              onPreviewCurrentUnit={!isDirect && !isHistory && quizTelemetry.telemetry.units.length > 0 ? handlePreviewCurrentUnit : undefined}
-              goToIndex={goToDisplayIndex}
-              onFinish={
-                !isDirect && !isHistory && props.onSettleAndStartNextRound
-                  ? () => setEndRoundOpen(true)
-                  : () => onOpenChange(false)
-              }
-            />
-          ) : null}
+          {!showConfig && remediation.activeTrack === 'main' && displayQuestions.length > 0 && current ? (() => {
+            const desktopFinish = resolveQuizFinishAction({
+              count: displayQuestions.length,
+              currentIndex: Math.max(0, displayIndex),
+              bypass: isHistory,
+              completeLabel: '完成',
+              stateAt: (idx) => (displayQuestions[idx] ? questionStates[displayQuestions[idx].id] : undefined),
+              onComplete: !isDirect && !isHistory && props.onSettleAndStartNextRound
+                ? () => setEndRoundOpen(true)
+                : () => onOpenChange(false),
+              onJump: goToDisplayIndex,
+              onNotify: (msg) => toast.info(msg),
+            })
+            return (
+              <FreestyleScopeQuizFooter
+                questionCount={displayQuestions.length}
+                answeredCount={displayAnsweredCount}
+                index={Math.max(0, displayIndex)}
+                currentState={currentState}
+                scopeLabel={isBatchActive && batchScopeLabel ? batchScopeLabel : currentScopeLabel}
+                navigationLocked={editingQuestion}
+                onPreviewCurrentUnit={!isDirect && !isHistory && quizTelemetry.telemetry.units.length > 0 ? handlePreviewCurrentUnit : undefined}
+                goToIndex={goToDisplayIndex}
+                onFinish={desktopFinish.onClick}
+                finishLabel={desktopFinish.label}
+              />
+            )
+          })() : null}
           </>
         )}
       </QuizWindowFrame>

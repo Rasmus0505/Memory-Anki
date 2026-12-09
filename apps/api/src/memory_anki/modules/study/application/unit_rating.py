@@ -24,7 +24,7 @@ from memory_anki.modules.study_engine.rating import UnitSchedule
 from memory_anki.modules.study_engine.schedule_codec import decode, encode
 
 from .legacy_import import legacy_unit_schedule
-from .legacy_op_mirror import mirror_rating
+from .legacy_op_mirror import mirror_rating, mirror_retraction
 from .schedule_rows import write_schedule_row
 
 
@@ -210,6 +210,65 @@ def apply_quiz_unit_rating(
         "changed": True,
         "due_date": outcome.due_date.isoformat(),
     }
+
+
+def retract_quiz_unit_rating(
+    session: Session,
+    *,
+    unit_id: str,
+    round_id: str,
+    now: datetime,
+) -> dict[str, Any] | None:
+    """撤销本轮对这个单元的自动评分，回到写入之前的排期。
+
+    撤销作答后如果这个单元已经没有任何作答，它就不再该有自动评分：留着旧评分等于
+    「我明明把这题做对了，排期却还按我做错算」。这里追加一条 undo 行把本轮最后一条
+    自动评分作废，并把它之前的排期写回当前值。
+    """
+    current = _legacy_schedule(session, unit_id)
+    if current is None:
+        return None
+    previous = (
+        session.query(ReviewLog)
+        .filter(
+            ReviewLog.unit_id == unit_id,
+            ReviewLog.round_id == round_id,
+            ReviewLog.source == "quiz_auto",
+            ReviewLog.kind == "rating",
+        )
+        .order_by(ReviewLog.seq.desc())
+        .first()
+    )
+    if previous is None:
+        return None
+    undone_ids = {
+        r[0]
+        for r in session.query(ReviewLog.target_event_id).filter(
+            ReviewLog.unit_id == unit_id, ReviewLog.kind == "undo"
+        )
+    }
+    if previous.event_id in undone_ids:
+        return None
+    base = (
+        previous_effective(session, unit_id, previous.seq) or current
+        if decode(json.loads(previous.schedule_json)) == current
+        else current
+    )
+    log = _append(
+        session,
+        event_id=f"undo:{uuid.uuid4().hex}",
+        unit_id=unit_id,
+        kind="undo",
+        source="quiz_auto",
+        round_id=round_id,
+        target_event_id=previous.event_id,
+        occurred_at=_naive(now),
+        schedule_json=json.dumps(encode(base), ensure_ascii=False, sort_keys=True),
+    )
+    write_schedule_row(session, base, log_seq=log.seq)
+    _mirror_to_legacy(session, base, now)
+    mirror_retraction(session, round_id=round_id, unit_id=unit_id, event_id=previous.event_id, now=now)
+    return {"unit_id": unit_id, "rating": None, "changed": True, "due_date": base.due_date.isoformat()}
 
 
 def card_event_prefix(round_id: str, unit_id: str, occurrence: int) -> str:

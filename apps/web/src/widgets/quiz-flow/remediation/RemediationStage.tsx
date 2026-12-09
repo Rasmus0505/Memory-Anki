@@ -22,24 +22,13 @@ import { EndPracticeDialog, ImportSheet, RedoDialog, type EndSummary } from './R
 import { NextStepCard } from './NextStepCard'
 import { RemediationActions, type RemediationRun } from './RemediationActions'
 import { isChainOpen, planJobs, type ChainView, type RemediationQuestion } from './remediationModel'
+import { appendNewQuestionIds, resolvePinnedCursor, sortBatchQuestionIds } from './practiceQueueOrder'
 import { PracticeFilterChips, StagePractice, type PracticeFilter } from '../StagePractice'
 import { remediationConsequence, useStoneHarden } from './RemediationQuestionView'
 import { QuizAiTrapNote } from '@/widgets/freestyle-scope-quiz/remediation/QuizAiCardChrome'
 import type { ImportMode, RemediationController } from './useRemediationController'
 
 const NEEDS_STATUSES: ChainView['status'][] = ['needs_generation', 'needs_next', 'failed']
-
-function sortBatchQuestionIds(
-  questions: Readonly<Record<string, RemediationQuestion>>,
-  rootOrder: ReadonlyMap<number, number>,
-): number[] {
-  return Object.values(questions)
-    .filter((item) => rootOrder.has(item.rootId))
-    .sort((a, b) => (a.level - b.level)
-      || ((rootOrder.get(a.rootId) ?? 0) - (rootOrder.get(b.rootId) ?? 0))
-      || (Math.abs(a.question.id) - Math.abs(b.question.id)))
-    .map((item) => item.question.id)
-}
 
 /** 补漏题的级别徽章：和真题的题型标签放在同一个位置。 */
 function LevelBadge({ level }: { level: number }) {
@@ -87,6 +76,8 @@ export function RemediationStage({
   const session = snapshot.session
   const [practicing, setPracticing] = useState(false)
   const [sessionRoots, setSessionRoots] = useState<number[]>([])
+  const [sessionOrder, setSessionOrder] = useState<number[]>([])
+  const [activeQuestionId, setActiveQuestionId] = useState<number | null>(null)
   const [cursor, setCursor] = useState(0)
   const [direction, setDirection] = useState<1 | -1 | 0>(0)
   const [editingId, setEditingId] = useState<number | null>(null)
@@ -114,16 +105,29 @@ export function RemediationStage({
     return order
   }, [batchChains, sessionRoots])
 
+  // 正在做题时冻结已有题目的顺序，AI 在后台新生成的题只追加到队尾，绝不插到前面打乱顺序。
+  const mergedOrder = useMemo(() => {
+    if (!practicing) return { order: [] as number[], appended: [] as number[] }
+    const incoming = sortBatchQuestionIds(doc.questions, activeRootOrder)
+    return appendNewQuestionIds(sessionOrder, incoming)
+  }, [activeRootOrder, doc.questions, practicing, sessionOrder])
+
+  useEffect(() => {
+    if (practicing && mergedOrder.appended.length > 0) {
+      setSessionOrder(mergedOrder.order)
+    }
+  }, [mergedOrder.appended.length, mergedOrder.order, practicing])
+
   const fullList = useMemo(() => (
-    practicing ? sortBatchQuestionIds(doc.questions, activeRootOrder) : []
-  ), [activeRootOrder, doc.questions, practicing])
+    practicing ? mergedOrder.order.filter((id) => Boolean(doc.questions[id])) : []
+  ), [doc.questions, mergedOrder.order, practicing])
   const wrongIds = useMemo(() => fullList.filter((id) => doc.states[id]?.resolved && doc.states[id]?.correct === false), [doc.states, fullList])
   const markedIds = useMemo(() => fullList.filter((id) => doc.questions[id]?.question.marked), [doc.questions, fullList])
   // 只看做错的 / 标记的：筛完没题了就回到全部。
   const list = filter === 'wrong' && wrongIds.length ? wrongIds : filter === 'marked' && markedIds.length ? markedIds : fullList
   const activeFilter: PracticeFilter = list === fullList ? 'all' : filter
 
-  const safeCursor = list.length ? Math.max(0, Math.min(cursor, list.length - 1)) : 0
+  const safeCursor = resolvePinnedCursor(list, activeQuestionId, cursor)
   const currentId = list[safeCursor]
   const current = currentId != null ? doc.questions[currentId] : undefined
   const currentState = current ? doc.states[current.question.id] : undefined
@@ -136,7 +140,8 @@ export function RemediationStage({
     setDirection(target > safeCursor ? 1 : target < safeCursor ? -1 : 0)
     setEditingId(null)
     setCursor(target)
-  }, [list.length, safeCursor])
+    setActiveQuestionId(list[target] ?? null)
+  }, [list, safeCursor])
 
   const goPrev = useCallback(() => {
     goTo(safeCursor - 1)
@@ -166,13 +171,16 @@ export function RemediationStage({
     controller.updateState(current.question.id, () => ({}))
   }, [controller, current])
 
-  // Backspace 删除本题：与真题一致先移走、带「撤销」；补漏题只存在本地文档里，撤销就是原样放回。
+  // Backspace 删除本题：与真题一致先移走、带「撤销」；补漏题只存在本地文档里，撤销就是原样放回原位。
   const deleteCurrent = useCallback(() => {
     if (!current) return
     const id = current.question.id
     const removed = doc.questions[id]
     const removedState = doc.states[id]
     if (!removed) return
+    const nextFallbackId = list[safeCursor + 1] ?? list[safeCursor - 1] ?? null
+    setActiveQuestionId(nextFallbackId)
+    setCursor(Math.min(safeCursor, Math.max(0, list.length - 2)))
     void controller.mutate((d) => {
       const questions = { ...d.questions }
       delete questions[id]
@@ -185,6 +193,7 @@ export function RemediationStage({
       action: {
         label: '撤销',
         onClick: () => {
+          setActiveQuestionId(id)
           void controller.mutate((d) => ({
             ...d,
             questions: { ...d.questions, [id]: removed },
@@ -193,19 +202,20 @@ export function RemediationStage({
         },
       },
     })
-  }, [controller, current, doc.questions, doc.states])
+  }, [controller, current, doc.questions, doc.states, list, safeCursor])
 
   const exitPractice = useCallback(() => {
     setPracticing(false)
     setSessionRoots([])
+    setSessionOrder([])
+    setActiveQuestionId(null)
     setFilter('all')
     setEndSummary(null)
   }, [])
 
   /** 结束：还有没做的题就先问剩下的怎么处理；都做完了直接回补漏页。 */
   const requestEnd = useCallback(() => {
-    const roots = new Set(sessionRoots)
-    const pendingChains = controller.allChains.filter((chain) => roots.has(chain.rootId) && chain.status === 'answering')
+    const pendingChains = controller.allChains.filter((chain) => activeRootOrder.has(chain.rootId) && chain.status === 'answering')
     const pendingQuestions = pendingChains.reduce((sum, chain) => sum + chain.pendingIds.length, 0)
     if (!pendingQuestions) {
       exitPractice()
@@ -219,7 +229,7 @@ export function RemediationStage({
       pendingChains,
       pendingQuestions,
     })
-  }, [controller.allChains, doc.states, exitPractice, fullList, sessionRoots])
+  }, [activeRootOrder, controller.allChains, doc.states, exitPractice, fullList])
 
   const startPracticing = useCallback((added: readonly RemediationQuestion[] = []) => {
     // 刚导入的题可能属于别的批次 / 先放着的错题：一起排进来，并从第一道新题开始。
@@ -229,11 +239,14 @@ export function RemediationStage({
     const ordered = sortBatchQuestionIds(nextQuestions, rootOrder)
     const firstAdded = added.length ? ordered.findIndex((id) => added.some((item) => item.question.id === id)) : -1
     const firstOpen = firstAdded >= 0 ? firstAdded : ordered.findIndex((id) => !doc.states[id]?.resolved)
+    const startIndex = firstOpen >= 0 ? firstOpen : 0
     setSessionRoots(roots)
+    setSessionOrder(ordered)
     setPracticing(true)
     setFilter('all')
     setKeyboardOption(0)
-    setCursor(firstOpen >= 0 ? firstOpen : 0)
+    setCursor(startIndex)
+    setActiveQuestionId(ordered[startIndex] ?? null)
   }, [batchChains, doc.questions, doc.states])
 
   useQuizAnsweringShortcuts({
@@ -380,6 +393,21 @@ export function RemediationStage({
       return { ...d, questions: { ...d.questions, [question.id]: { ...item, question: { ...item.question, analysis: question.analysis } } } }
     })
   }, [mutateDoc])
+  const fullFirstOpen = fullList.findIndex((id) => !doc.states[id]?.resolved)
+  const fullUnfinishedCount = fullFirstOpen >= 0 ? fullList.filter((id) => !doc.states[id]?.resolved).length : 0
+  const finishPractice = activeFilter !== 'all' && fullFirstOpen >= 0
+    ? {
+      label: `去未完成（剩 ${fullUnfinishedCount} 题）`,
+      onClick: () => {
+        setFilter('all')
+        setDirection(0)
+        setEditingId(null)
+        setKeyboardOption(0)
+        setCursor(fullFirstOpen)
+        toast.info(`还有 ${fullUnfinishedCount} 题未做，已切回全部并跳到第 ${fullFirstOpen + 1} 题`)
+      },
+    }
+    : { label: '做完了，看下一步', onClick: requestEnd }
   const practiceOverlay = practicing && current ? (
     <StagePractice
       variant={variant}
@@ -415,11 +443,12 @@ export function RemediationStage({
           onFilter={(value) => {
             setFilter(value)
             setCursor(0)
+            setActiveQuestionId(null)
             setKeyboardOption(0)
           }}
         />
       )}
-      finish={{ label: '做完了，看下一步', onClick: requestEnd }}
+      finish={finishPractice}
       fontScalePercent={fontScalePercent}
       interactionRef={interactionRef}
       editing={editingId === current.question.id}

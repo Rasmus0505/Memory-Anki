@@ -18,6 +18,7 @@ from memory_anki.infrastructure.llm import (
     OpenAICompatibleNetworkError,
     OpenAICompatibleProtocolError,
 )
+from memory_anki.modules.quiz.application import ai_chat_context as chat_context
 from memory_anki.modules.quiz.application import ai_chat_jobs as jobs
 from memory_anki.modules.quiz.application import ai_question_chat as chat
 from memory_anki.modules.quiz.application.question_contracts import (
@@ -224,6 +225,26 @@ def api_quiz_ai_chat_withdraw(message_id: int, s: Session = Depends(session_dep)
         return chat.rewind_from_message(s, message_id)
     except PalaceQuizNotFoundError as exc:
         raise _http_error(exc) from exc
+
+
+@router.get("/quiz-ai-chat/context-picker")
+def api_quiz_ai_chat_context_picker(
+    palace_id: int | None = Query(default=None),
+    question_id: int | None = Query(default=None),
+    q: str = Query(default="", max_length=120),
+    kind: str = Query(default="all", max_length=20),
+    limit: int = Query(default=12, ge=1, le=25),
+    s: Session = Depends(session_dep),
+):
+    """为「+ 加参考」提供推荐（同章宫殿、同宫殿相关题）或全库关键词搜索。"""
+    return chat_context.search_context_picker(
+        s,
+        palace_id=palace_id,
+        question_id=question_id,
+        query=q,
+        kind=kind if kind in ("all", "palace", "question") else "all",
+        limit=limit,
+    )
 
 
 @router.post("/quiz-ai-chat/append-analysis")

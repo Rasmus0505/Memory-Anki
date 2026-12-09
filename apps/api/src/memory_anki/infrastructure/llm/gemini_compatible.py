@@ -27,6 +27,7 @@ class GeminiUpstreamError(OpenAICompatibleError):
 def build_gemini_request(*, base_url: str, api_key: str, model: str,
                          instruction: str, prompt: str, thinking: bool,
                          effort: str | None = None,
+                         include_thoughts: bool = False,
                          response_mime_type: str | None = 'application/json') -> urllib.request.Request:
     base = base_url.rstrip('/')
     if not base.endswith(('/v1beta', '/v1')):
@@ -35,21 +36,27 @@ def build_gemini_request(*, base_url: str, api_key: str, model: str,
     generation: dict = {}
     if response_mime_type:
         generation['responseMimeType'] = response_mime_type
-    if model.startswith('gemini-3'):
-        if effort == 'medium' and 'pro' in model:
+    if model.startswith(('gemini-3', 'gemini-4')):
+        if effort == 'medium' and 'pro' in model and model.startswith('gemini-3'):
             raise ValueError('Gemini 3 Pro 只支持低或高思考强度。')
         if thinking:
-            generation['thinkingConfig'] = {'thinkingLevel': effort or 'high'}
+            thinking_cfg: dict = {'thinkingLevel': effort or 'high'}
+            if include_thoughts:
+                thinking_cfg['includeThoughts'] = True
+            generation['thinkingConfig'] = thinking_cfg
         elif 'flash' in model:
             generation['thinkingConfig'] = {'thinkingLevel': 'minimal'}
         else:
             # Gemini 3 Pro cannot disable thinking.
             generation['thinkingConfig'] = {'thinkingLevel': 'low'}
     elif model.startswith('gemini-2.5'):
-        generation['thinkingConfig'] = {'thinkingBudget': (
+        thinking_cfg = {'thinkingBudget': (
             {'low': 1024, 'medium': 8192, 'high': 24576}.get(effort or '', -1)
             if thinking else (128 if 'pro' in model else 0)
         )}
+        if thinking and include_thoughts:
+            thinking_cfg['includeThoughts'] = True
+        generation['thinkingConfig'] = thinking_cfg
     elif effort:
         raise ValueError('这个 Gemini 模型不支持设置思考强度。')
     body = {'systemInstruction': {'parts': [{'text': instruction}]},
@@ -121,7 +128,7 @@ def stream_gemini_text(*, timeout: int = 180, on_thought: Callable[[str], None] 
     parts when the model streams them; ``on_status('waiting_full')`` tells the
     caller the answer will arrive in one piece.
     """
-    base_request = build_gemini_request(**kwargs)
+    base_request = build_gemini_request(include_thoughts=on_thought is not None, **kwargs)
     request = urllib.request.Request(
         base_request.full_url.replace(':generateContent', ':streamGenerateContent') + '?alt=sse',
         data=base_request.data,

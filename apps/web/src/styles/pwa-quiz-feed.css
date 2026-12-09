@@ -107,6 +107,22 @@
   box-shadow: var(--shadow-qf-clay-raised);
 }
 
+/* Tactile depth on the outgoing active card during live touch swipe (--qf-drag-p: 0..1) */
+.qf-card-active {
+  transform: scale(calc(1 - var(--qf-drag-p, 0) * 0.032));
+  opacity: calc(1 - var(--qf-drag-p, 0) * 0.14);
+  transition:
+    transform var(--qf-drag-ms, 0ms) cubic-bezier(0.22, 1, 0.36, 1),
+    opacity var(--qf-drag-ms, 0ms) cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .qf-card-active {
+    transform: none;
+    opacity: 1;
+  }
+}
+
 /* Dedicated inner scroller inside rounded cards and bottom sheets (never overridden by card overflow:hidden). */
 .qf-scroll-panel {
   overflow-y: auto;

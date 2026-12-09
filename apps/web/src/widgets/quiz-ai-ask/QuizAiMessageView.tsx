@@ -6,7 +6,7 @@ import { renderAiMarkdown } from './aiMarkdown'
 import { renderStructuredBody } from './AiBlockViews'
 import { aiBlocksToPlainText, hasAiBlocks, parseAiBlocks, type AiBlockKind } from './aiBlocks'
 import type { QuizAiMessage } from './quizAiAskApi'
-import type { RunState } from './quizAiAskStore'
+import type { ReplyMeta, RunState } from './quizAiAskStore'
 
 function openLinksOutside(event: MouseEvent<HTMLDivElement>) {
   const anchor = (event.target as HTMLElement).closest('a')
@@ -118,13 +118,13 @@ export function UserBubble({
     <div className="group flex flex-col items-end gap-1">
       {message.attachments.length ? (
         <div className="flex flex-wrap justify-end gap-1">
-          {message.attachments.map((item) => (
+          {message.attachments.map((item, idx) => (
             <span
-              key={item.kind}
+              key={`${item.kind}-${item.label}-${idx}`}
               title={item.repeated ? '这段背景之前已经发给 AI，这次没有重复发送' : `${item.chars} 字`}
               className="flex items-center gap-1 rounded-full border border-qf-border bg-qf-glass px-2 py-0.5 text-[11px] text-qf-muted"
             >
-              <Paperclip className="size-3" />
+              {item.kind === 'auto_recall' ? <Sparkles className="size-3 text-qf-amber" /> : <Paperclip className="size-3" />}
               {item.label}
               {item.repeated ? <span className="text-qf-faint">· 已在对话中</span> : null}
             </span>
@@ -194,8 +194,16 @@ export function UserBubble({
   )
 }
 
+const EFFORT_SHORT: Record<string, string> = {
+  off: '思考关',
+  low: '思考低',
+  medium: '思考中',
+  high: '思考高',
+}
+
 export function AssistantBubble({
   message,
+  meta,
   isLast,
   canAppend,
   appended,
@@ -204,6 +212,7 @@ export function AssistantBubble({
   onRetry,
 }: {
   message: QuizAiMessage
+  meta?: ReplyMeta
   isLast: boolean
   canAppend: boolean
   appended: boolean
@@ -212,6 +221,7 @@ export function AssistantBubble({
   onRetry: () => void
 }) {
   const [appending, setAppending] = useState(false)
+  const [showThinking, setShowThinking] = useState(false)
   const hasText = message.content.trim().length > 0
   const copy = async () => {
     try {
@@ -221,8 +231,28 @@ export function AssistantBubble({
       toast.error('当前环境不支持写入剪贴板')
     }
   }
+  const metaParts: string[] = []
+  if (message.model) metaParts.push(message.model)
+  if (meta?.effort && EFFORT_SHORT[meta.effort]) metaParts.push(EFFORT_SHORT[meta.effort])
+  if (meta?.reasoningTokens && meta.reasoningTokens > 0) metaParts.push(`${meta.reasoningTokens} tok`)
   return (
     <div className="flex flex-col gap-1.5">
+      {meta?.thinking ? (
+        <div className="flex flex-col gap-1">
+          <button
+            type="button"
+            onClick={() => setShowThinking((v) => !v)}
+            className="self-start rounded-full border border-qf-border bg-qf-glass px-2.5 py-0.5 text-[11.5px] text-qf-muted transition hover:text-qf-ink"
+          >
+            {showThinking ? '收起思考过程' : `思考过程（${meta.thinking.length} 字）`}
+          </button>
+          {showThinking ? (
+            <div className="max-h-48 overflow-y-auto whitespace-pre-wrap rounded-xl bg-qf-glass px-3 py-2 text-[12px] leading-relaxed text-qf-faint">
+              {meta.thinking}
+            </div>
+          ) : null}
+        </div>
+      ) : null}
       {hasText ? <AiAnswer text={message.content} /> : null}
       {message.status === 'stopped' ? <p className="text-[12px] text-qf-amber">已停止{hasText ? '（以上是停止前生成的部分）' : ''}</p> : null}
       {message.status === 'streaming' ? <p className="text-[12px] text-qf-faint">这条回答没有完整收到（服务重启或生成中断了），可以点重试</p> : null}
@@ -257,7 +287,7 @@ export function AssistantBubble({
             <RotateCcw className="size-3.5" /> {message.status === 'done' ? '重新回答' : '重试'}
           </button>
         ) : null}
-        {message.model ? <span className="ml-auto text-[11px] text-qf-faint">{message.model}</span> : null}
+        {metaParts.length ? <span className="ml-auto text-[11px] tabular-nums text-qf-faint">{metaParts.join(' · ')}</span> : null}
       </div>
     </div>
   )

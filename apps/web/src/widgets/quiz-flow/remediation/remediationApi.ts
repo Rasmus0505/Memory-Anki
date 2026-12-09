@@ -1,5 +1,6 @@
 import type { AiRuntimeOptions } from '@/shared/api/contracts'
 import { request } from '@/shared/api/http'
+import type { RemediationCountLimit } from '@/widgets/quiz-wrong-export/remediationCountLimit'
 import type { JobLike, RemediationDoc } from './remediationModel'
 
 export interface RemediationJob extends JobLike {
@@ -7,6 +8,7 @@ export interface RemediationJob extends JobLike {
   title: string
   palace_id: number | null
   unit_ids: string[]
+  count_limit?: RemediationCountLimit | null
   raw_text: string | null
   error: string | null
   attempts: number
@@ -29,7 +31,15 @@ export function listRemediationJobsApi(roundId: string) {
 
 export function createRemediationJobsApi(
   roundId: string,
-  jobs: { level: number; title: string; palace_id: number; unit_ids: string[]; source_question_ids: number[]; prompt: string }[],
+  jobs: {
+    level: number
+    title: string
+    palace_id: number
+    unit_ids: string[]
+    source_question_ids: number[]
+    prompt: string
+    count_limit?: RemediationCountLimit | null
+  }[],
   aiOptions: AiRuntimeOptions,
   effort?: string,
 ) {

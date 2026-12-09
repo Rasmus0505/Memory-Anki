@@ -3,13 +3,13 @@ import {
   DEFAULT_ATTACK_PACK_TEMPLATE,
   sanitizeAttackPackConfig,
   type AttackPackConfig,
-  type AttackPackCountMode,
   type AttackPackDifficulty,
   type AttackPackExplanationDepth,
   type LearnerLocation,
   type AttackPackQuestionType,
   type AttackPackTypeMode,
 } from './attackPackConfig'
+import { resolveRemediationCountBudget } from './remediationCountLimit'
 import {
   formatDiagnosisMemoryPromptBlock,
   type RemediationDiagnosisEntry,
@@ -94,29 +94,96 @@ const EXAMPLE_BY_TYPE: Record<AttackPackQuestionType, string> = {
     '{"src":1042,"tier":"L1","type":"cloze_choice","stem":"点选词卡完成填空：","template":"核心原则包括{{关键词一}}与{{关键词二}}。","distractors":["干扰词一","干扰词二"],"trap":"一句话点破混淆点","exp":"考点：核心原则关键词辨析..."}',
 }
 
-/** 情境要贴合学科本身，不能一律写成「某校某教师」。 */
-const SITUATION_HINT = '情境取材要贴合本学科的考法（政治用社会生活、时政与历史事件，教育学用教育教学实例，心理学用实验与行为现象，史学类用史料原文），不要把所有学科都套成学校课堂'
+/** 情境要贴合学科本身，不能一律写成「某校某教师」，更禁止编造假学术元评论壳。 */
+const SITUATION_HINT = '情境取材贴合本学科真题考法（教育史用时期排除、双人/双学制对比或史料条文；教原/教心用不点破术语的真实教学或行为微场景；政治用帽子辨析、经典著作时期配对或生活时政材料；研究方法用具体实验设计缺陷），严禁写「某研究者整理/对其处理最恰当的评价」类元评论套壳'
 
 /**
- * 命题质量硬约束：不管用哪套模板都会带上（自定义模板没有 {{命题质量}} 位时自动补在 JSON 协议前）。
- * 来自对真实补漏题的复盘：题目跑偏到相邻考点、题干泄露答案、归类项混搭维度、单选给多个答案、
- * 选项自带字母、和原题或上一级补漏题重复、解析缺失。
+ * 命题质量硬约束（2026-12 经真实错题 + 真题对照实测迭代 V2）：
+ * 重点根除 AI 出题六大病灶（元评论套壳、辩证万能送分句、异类选项泄密、机械 2×2 凑项、
+ * 题干/否定项泄题、选项长度失衡），并给出真题级干扰项与多点交互题底线。
  */
-export const QUALITY_RULES = `【命题质量硬约束（逐条遵守）】
-1. 对准漏洞：先读懂「我的误选」与「正确答案」，判断错在哪个具体知识点或哪组概念的边界上；每道新题都要直接检验这一点（换一个角度、换一种材料），不要跑到同章别的考点上。导图里的相邻节点只用来做干扰项。
-2. 不照抄、不重复：不要照搬或只改几个字重出原题，不要与【已有题目】里的任何一题考同一个点、用同一种问法；同一次输出里的新题，考点或设问角度两两不同。
-3. 不泄题：题干不能透露答案；排序题题干不能写出排序结果（如「按中央→省→县排序」）；连线题左右两侧不能靠相同字词就能配上；归类题每一类的条目要同一维度（都写主张、或都写人物、或都写特征），不要把名称和特征混在一起让人凭类型猜。
-4. 单选与多选：单选恰好 1 个正确答案；多选题干末尾标注「（多选）」，答案 2~4 个，用数组；不要出「以上都对 / 以上都不对」。
-5. 选项文字本身不要写 A / B / C / D 字母，系统会自动编号；各选项长短、句式相近，正确答案的位置要分散。
-6. 判断与连判：错误陈述必须错在一个明确、可指出的地方，并在纠偏里写出正确说法；不要靠「一定 / 绝对 / 只」这类词送分。
-7. 事实准确：人物、年代、著作、观点必须与导图和原题一致；导图没有的、拿不准的宁可不出。
-8. 交卷前自检：逐题确认「答案唯一且正确、对准了误选的那个点、没有泄题、没和已有题重复、解析写了」，不合格的题直接删掉，宁少勿滥。`
+export const QUALITY_RULES = `【命题质量硬约束（混进历年真题卷也分辨不出是 AI 出的）】
+1. 对准漏洞、不重复：先读懂「我的误选」与「正确答案」的分歧点，每道新题直接检验这个具体概念边界（换角度、换材料），不跑到同章别的考点，不照抄或微调原题及【已有题目】，同批新题问法两两不同。
+2. 禁元评论套壳与辩证废话：严禁编造「某研究者梳理…对其处理/评价最恰当的是」「专题索引归档有误的是」类假学术壳；严禁出现「应区分 X 与 Y」「应分别考察」「不能混为一谈」「兼顾…与…」类不背书也能靠语感秒选的送分句。
+3. 选项 100% 同构且禁 2×2 凑项：四个选项的语法结构、主语类别、抽象层级必须完全一致（绝不出现 3 项「人物→皇帝」、1 项「举措→人物」这种结构异类）；严禁拿两个词玩「甲甲/乙乙/甲乙/乙甲」机械排列凑四个选项，四项须各有独立知识含量。
+4. 干扰项必须是「真话错位」：优先从导图同级兄弟节点、相近人物、对立流派取材，善用「主语移花接木 / 多维对称对调（前者…后者…）/ 地位帽子错配（根本/基础/最早颁布/首次实施）/ 时期或维度滑移」。禁「全部/绝对/完全取代/从来不」一眼假极端词，禁「以上都对/都不对/均可」。
+5. 不泄题：情境题/引文题不在题干直接喂核心术语原词；否定题（「不属于甲的是」）的选项里绝不直接写出乙的名字自爆身份；排序题干不剧透先后；连线左右列不靠字面重合送分；归类所有条目保持同一维度；词卡填空的干扰词卡与正解词性、字数、层级完全一致；判断/连判的错句须是真实高频混淆。
+6. 长度均衡与规范：四个选项字数自然齐平（最长与最短差 ≤ 20%），绝不让正确答案因堆砌修饰词成为最长项；单选恰好 1 个答案，多选题干末尾标「（多选）」且 \`answer\` 用数组（如 \`["A","C"]\`）；选项正文不写 A/B/C/D 字母；正确答案位置在 A/B/C/D 间随机分散。
+7. 事实严谨与逐项排错：人物、年代、著作、观点严格依据导图与原题，拿不准宁可不出；\`trap\`（≤30字）一句捅破误选项与正解的分界线；\`exp\` 按「【考点】…【正解】…【排错】…」逐一指明每个干扰项错在把谁的什么安错了位置。`
 
 /** 已有的题：原题和之前出过的补漏题。告诉 AI 别再出一样的。 */
 export function existingQuestionsBlock(stems: readonly string[]): string {
   const list = [...new Set(stems.map((stem) => stem.replace(/\s+/g, ' ').trim()).filter(Boolean))].slice(0, 40)
   if (!list.length) return ''
   return `【已有题目（新题不要与这些重复，也不要只换几个字）】\n${list.map((stem, index) => `${index + 1}. ${stem.slice(0, 120)}`).join('\n')}`
+}
+
+/** 一道真题范本：题干、选项、答案、解析。 */
+export interface ExamExemplar {
+  stem: string
+  options: readonly { id?: string; text?: string }[]
+  answer: string
+  analysis: string
+}
+
+/** 一道题最近一次做错：当时误选了什么、正确答案是什么。 */
+export interface WrongAttemptRecord {
+  selected_text?: string | null
+  correct_text?: string | null
+}
+
+/**
+ * 错题历史：这些知识点上以前还错在哪。
+ *
+ * 第一次错和反复错需要的补救深度完全不同。只带当前这一题的误选，AI 不知道学生是不是在同一组
+ * 概念上反复摔跤；把近几次做错的记录一起给它，它才能往真正的顽固盲区上挖。
+ */
+export function wrongHistoryBlock(
+  history: Readonly<Record<string, readonly WrongAttemptRecord[]>>,
+  questionIds: readonly number[],
+): string {
+  const lines: string[] = []
+  for (const qid of questionIds) {
+    const attempts = history[String(qid)] ?? []
+    const wrong = attempts.filter((item) => item.selected_text?.trim())
+    if (!wrong.length) continue
+    const picks = wrong.map((item) => `「${item.selected_text!.trim()}」`).join('、')
+    lines.push(`- 原题 ${qid}：近期还错选过 ${picks}${wrong.length >= 2 ? '（反复错）' : ''}`)
+  }
+  if (!lines.length) return ''
+  return [
+    '【这些知识点上你以前还错在哪（反复错的地方才是真正的盲区）】',
+    ...lines,
+    '出题时优先往这些反复错的混淆点上挖，不要只盯着最后一次的误选。',
+  ].join('\n')
+}
+
+/**
+ * 真题范本：让 AI 照着这门课真题的混淆密度和设问方式命题。
+ *
+ * 2026-12 用库里 13 个真实错题做过新旧提示词对比：光靠文字规则描述「干扰项要像真题」
+ * 效果有限，把真实真题直接摆出来，干扰项的混淆度立刻上一个台阶。库里手动录入的真题
+ * （肖秀荣 1000 题、843 等）就是最好的范本来源，按宫殿就近取。
+ */
+export function examExemplarsBlock(exemplars: readonly ExamExemplar[], limit = 4): string {
+  const picked = exemplars.filter((item) => item.stem.trim()).slice(0, limit)
+  if (!picked.length) return ''
+  const blocks = picked.map((item, index) => {
+    const options = item.options
+      .map((option) => `  ${option.id ?? ''}. ${String(option.text ?? '').trim()}`)
+      .join('\n')
+    const analysis = item.analysis.trim()
+    return [
+      `【真题范本 ${index + 1}】`,
+      `题干：${item.stem.trim()}`,
+      options,
+      `答案：${item.answer}`,
+      analysis ? `解析：${analysis.slice(0, 600)}` : '',
+    ]
+      .filter(Boolean)
+      .join('\n')
+  })
+  return `【这门课的真题长什么样（请照着这个混淆密度和设问方式命题）】\n${blocks.join('\n\n')}`
 }
 
 function strategyDirective(strategy: RemediationPromptStrategy, roundNumber: number): string {
@@ -189,17 +256,79 @@ export function learnerLocationBlock(location: LearnerLocation | undefined): str
   return `【学习位置】${parts.join(' ｜ ')}\n命题要贴合这门课这一章在考研中的考查方式与重点，不要扯到无关章节。`
 }
 
-function buildCountDirective(countMode: AttackPackCountMode, fixedTotalCount: number): string {
-  if (countMode === 'per_question_1') {
-    return '【题量要求】请严格针对下方每一道错题，各生成 1 道针对性新题。'
+function buildCountDirective(
+  config: AttackPackConfig,
+  sourceCount?: number,
+  totalCapOverride?: number | null,
+): { directive: string; coverageRule: string } {
+  const count = sourceCount && sourceCount > 0 ? Math.floor(sourceCount) : 0
+  const budget = resolveRemediationCountBudget(config, {
+    sourceCount: count || undefined,
+    totalCapOverride,
+  })
+  const coverageRule = budget.fewerThanSources && budget.totalMax != null
+    ? `新题总数严格不超过 ${budget.totalMax} 道（错题多于上限时，优先为最薄弱的错题出题，不必每道错题都覆盖）`
+    : '每道错题至少有 1 道新题'
+
+  if (budget.isFixedTotal) {
+    const target = budget.totalMax ?? config.fixedTotalCount
+    return {
+      directive: `【题量要求】请总共生成恰好 ${target} 道新题（严格不超过 ${target} 道），按错题薄弱程度均匀分配考点。`,
+      coverageRule,
+    }
   }
-  if (countMode === 'per_question_2') {
-    return '【题量要求】请针对下方每一道错题，各生成 2 道递进式新题。'
+
+  if (budget.perSourceMax != null) {
+    const per = budget.perSourceMax
+    if (budget.cappedByTotal && budget.totalMax != null && count > 0) {
+      if (budget.fewerThanSources) {
+        return {
+          directive: `【题量要求】本次新题总数严格不超过 ${budget.totalMax} 道（共 ${count} 道错题，优先挑选最薄弱的 ${budget.totalMax} 道错题各生成 1 道针对性新题，严禁超出上限）。`,
+          coverageRule,
+        }
+      }
+      const extra = budget.totalMax - count
+      return {
+        directive: `【题量要求】每道错题最多生成 ${per} 道新题，且本次新题总数严格不超过 ${budget.totalMax} 道（共 ${count} 道错题，先保证每道错题有 1 道新题，其余 ${extra} 道名额分配给最薄弱的错题，总共恰好 ${budget.totalMax} 道）。`,
+        coverageRule,
+      }
+    }
+    if (per === 1) {
+      const capText = count > 0
+        ? `（共 ${count} 道，每道错题严格不超过 1 道）`
+        : budget.explicitTotalCap != null
+          ? `（每道错题严格不超过 1 道，且本次总数严格不超过 ${budget.explicitTotalCap} 道）`
+          : '（每道错题严格不超过 1 道）'
+      return {
+        directive: `【题量要求】请严格针对下方每一道错题，各生成 1 道针对性新题${capText}。`,
+        coverageRule,
+      }
+    }
+    const capText = count > 0
+      ? `（共 ${count * per} 道，每道错题严格不超过 ${per} 道）`
+      : budget.explicitTotalCap != null
+        ? `（每道错题严格不超过 ${per} 道，且本次总数严格不超过 ${budget.explicitTotalCap} 道）`
+        : `（每道错题严格不超过 ${per} 道）`
+    return {
+      directive: `【题量要求】请严格针对下方每一道错题，各生成 ${per} 道递进式新题${capText}。`,
+      coverageRule,
+    }
   }
-  if (countMode === 'fixed_total') {
-    return `【题量要求】请总共生成恰好 ${fixedTotalCount} 道新题，按错题薄弱程度均匀分配考点。`
+
+  if (budget.totalMax != null) {
+    const overflowHint = budget.fewerThanSources
+      ? '（错题多于上限时，优先挑选最薄弱的错题出题）'
+      : ''
+    return {
+      directive: `【题量要求】由你根据错题复杂度与薄弱档位自行决定题量（通常每道错题 1~2 道），但本次生成的新题总数严格不超过 ${budget.totalMax} 道${overflowHint}。`,
+      coverageRule,
+    }
   }
-  return '【题量要求】由你根据错题复杂度与薄弱档位自行决定题量（通常每道错题 1~2 道，多点交互题可一题覆盖整块基础）。'
+
+  return {
+    directive: '【题量要求】由你根据错题复杂度与薄弱档位自行决定题量（通常每道错题 1~2 道，多点交互题可一题覆盖整块基础）。',
+    coverageRule,
+  }
 }
 
 function buildTypeDirective(
@@ -259,6 +388,12 @@ export function buildRemediationPromptHeader({
   packConfig,
   learnerLocation,
   existingStems = [],
+  examExemplars = [],
+  wrongHistory = {},
+  wrongQuestionIds = [],
+  blueprintDirective = '',
+  sourceCount,
+  totalCapOverride,
 }: {
   strategy: RemediationPromptStrategy
   roundNumber: number
@@ -269,6 +404,18 @@ export function buildRemediationPromptHeader({
   learnerLocation?: LearnerLocation
   /** 原题与这些错题已经出过的补漏题的题干 */
   existingStems?: readonly string[]
+  /** 同宫殿手动录入的真题，当范本让 AI 照着命题 */
+  examExemplars?: readonly ExamExemplar[]
+  /** 每道题最近几次做错的记录 */
+  wrongHistory?: Readonly<Record<string, readonly WrongAttemptRecord[]>>
+  /** 这些错题历史对应哪些题 */
+  wrongQuestionIds?: readonly number[]
+  /** 学习者确认过的命题蓝图；出题时照着它来 */
+  blueprintDirective?: string
+  /** 本次涉及的错题数（用于精确计算单次题量与上限约束） */
+  sourceCount?: number
+  /** 多宫殿分摊后的当前任务总上限覆盖值 */
+  totalCapOverride?: number | null
 }): string {
   const resolved = sanitizeAttackPackConfig({
     ...DEFAULT_ATTACK_PACK_CONFIG,
@@ -337,14 +484,40 @@ export function buildRemediationPromptHeader({
       ? withLocation.replace('{{JSON协议}}', '{{命题质量}}\n\n{{JSON协议}}')
       : `${withLocation}\n\n{{命题质量}}`
   }
+  // 真题范本同样不能丢：自定义模板没有这个位时补在命题质量之前。
+  if (examExemplars.length > 0 && !withLocation.includes('{{真题范本}}')) {
+    withLocation = withLocation.includes('{{命题质量}}')
+      ? withLocation.replace('{{命题质量}}', '{{真题范本}}\n\n{{命题质量}}')
+      : `${withLocation}\n\n{{真题范本}}`
+  }
+  const historyBlock = wrongHistoryBlock(wrongHistory, wrongQuestionIds)
+  // 学习者确认过的蓝图优先级最高：放在最前面，让 AI 先看到「要考什么」再看素材。
+  if (blueprintDirective && !withLocation.includes('{{命题蓝图}}')) {
+    withLocation = `${blueprintDirective}\n\n${withLocation}`
+  }
+  // 错题历史同样不能丢：自定义模板没有这个位时补在真题范本之前。
+  if (historyBlock && !withLocation.includes('{{错题历史}}')) {
+    withLocation = withLocation.includes('{{真题范本}}')
+      ? withLocation.replace('{{真题范本}}', '{{错题历史}}\n\n{{真题范本}}')
+      : withLocation.includes('{{命题质量}}')
+        ? withLocation.replace('{{命题质量}}', '{{错题历史}}\n\n{{命题质量}}')
+        : `${withLocation}\n\n{{错题历史}}`
+  }
   const qualityBlock = [existingQuestionsBlock(existingStems), QUALITY_RULES].filter(Boolean).join('\n\n')
+  const exemplarBlock = examExemplarsBlock(examExemplars)
+  const { directive: countDirective, coverageRule } = buildCountDirective(
+    resolved,
+    sourceCount ?? (wrongQuestionIds.length || undefined),
+    totalCapOverride,
+  )
   const rendered = withLocation
     .replaceAll('{{学科身份}}', examinerIdentity(learnerLocation, resolved.examTarget))
     .replaceAll('{{学习位置}}', locationBlock)
     .replaceAll('{{难度要求}}', difficultyBlock)
     .replaceAll('{{解析要求}}', explanation)
     .replaceAll('{{策略指令}}', strategyDirective(resolved.strategy, roundNumber))
-    .replaceAll('{{题量要求}}', buildCountDirective(resolved.countMode, resolved.fixedTotalCount))
+    .replaceAll('{{题量要求}}', countDirective)
+    .replaceAll('{{题量覆盖约束}}', coverageRule)
     .replaceAll('{{题型要求}}', typeDirective)
     .replaceAll('{{轮次}}', String(roundNumber))
     .replaceAll('{{诊断处方}}', diagnosisBlock)
@@ -352,6 +525,9 @@ export function buildRemediationPromptHeader({
     .replaceAll('{{历史错因链}}', combinedPrior)
     .replaceAll('{{附加要求}}', extraBlock)
     .replaceAll('{{命题质量}}', qualityBlock)
+    .replaceAll('{{真题范本}}', exemplarBlock)
+    .replaceAll('{{错题历史}}', historyBlock)
+    .replaceAll('{{命题蓝图}}', blueprintDirective)
     .replaceAll('{{JSON协议}}', buildJsonProtocol(allowedTypes))
     .replace(/\n{3,}/g, '\n\n')
     .trim()

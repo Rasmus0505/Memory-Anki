@@ -57,6 +57,8 @@ export function PwaQuizSwipeStage({
   questionCount,
   direction,
   palaceTitle,
+  prevPalaceTitle,
+  nextPalaceTitle,
   fontScalePercent,
   interactionRef,
   editingQuestion,
@@ -74,6 +76,7 @@ export function PwaQuizSwipeStage({
   onSwipeNext,
   onSwipePrev,
   onFinish,
+  finishLabel = '完成',
   latestReceipt = null,
   onGoToRemediation,
   onStartNextRound,
@@ -95,6 +98,8 @@ export function PwaQuizSwipeStage({
   questionCount: number
   direction: 1 | -1 | 0
   palaceTitle: string
+  prevPalaceTitle?: string
+  nextPalaceTitle?: string
   fontScalePercent: number
   interactionRef: RefObject<HTMLDivElement | null>
   editingQuestion: boolean
@@ -114,6 +119,7 @@ export function PwaQuizSwipeStage({
   onSwipeNext: () => void
   onSwipePrev: () => void
   onFinish: () => void
+  finishLabel?: string
   latestReceipt?: CausalEvent | null
   onGoToRemediation?: () => void
   onStartNextRound?: () => void
@@ -136,7 +142,7 @@ export function PwaQuizSwipeStage({
   const accent = isAiCard && !answered ? 'var(--color-qf-variant)' : resolvePwaQuestionAccent(question, state)
   const typeLabel = getQuestionTypeLabel(question.question_type)
 
-  const { neighborDir, suppressEnterAnim, handleWheel } = useDouyinSwipePhysics({
+  const { neighborDir, touchPrimed, suppressEnterAnim, handleWheel } = useDouyinSwipePhysics({
     stageRef,
     trackRef,
     scrollBodyRef,
@@ -157,30 +163,37 @@ export function PwaQuizSwipeStage({
         : 'qf-anim-fade'
 
   const ctaTone = answered ? (state.correct === false ? 'bad' : 'ok') : undefined
+  const mountPrevNeighbor = Boolean(prevQuestion) && (touchPrimed || neighborDir === -1)
+  const mountNextNeighbor = Boolean(nextQuestion) && (touchPrimed || neighborDir === 1)
 
   return (
     <div
       ref={stageRef}
       data-testid="pwa-quiz-swipe-stage"
-      className="relative flex min-h-0 flex-1 flex-col overflow-hidden"
+      className="relative flex min-h-0 flex-1 flex-col overflow-hidden overscroll-none"
       onWheel={handleWheel}
     >
       <div ref={trackRef} className="qf-swipe-track">
-        {neighborDir === -1 && prevQuestion ? (
+        {mountPrevNeighbor && prevQuestion ? (
           <PwaSwipeNeighborCard
             position="prev"
             question={prevQuestion}
             state={prevState ?? {}}
             index={index - 1}
             questionCount={questionCount}
+            palaceTitle={prevPalaceTitle ?? palaceTitle}
+            showPalaceSubtitle={showPalaceSubtitle}
             isTempAi={isTempAi}
+            showResetAction={Boolean(onResetAnswer)}
+            showDeleteAction={Boolean(onDeleteQuestion)}
+            finishLabel={finishLabel}
             fontScalePercent={fontScalePercent}
           />
         ) : null}
         <div
           key={question.id}
           style={{ '--qf-accent': accent } as CSSProperties}
-          className={`qf-card-surface ${isAiCard ? 'qf-card-ai' : ''} ${animClass}`}
+          className={`qf-card-surface qf-card-active ${isAiCard ? 'qf-card-ai' : ''} ${animClass}`}
         >
         <div className="qf-card-glow" aria-hidden="true" />
         <div className="qf-card-hairline" aria-hidden="true" />
@@ -382,7 +395,7 @@ export function PwaQuizSwipeStage({
               }}
               className="qf-cta flex h-11 w-full items-center justify-between px-4 text-[14px]"
             >
-              <span>{hasNext ? '下一题' : '完成'}</span>
+              <span>{hasNext ? '下一题' : finishLabel}</span>
               {hasNext ? (
                 <ArrowDown className="qf-nudge size-4" />
               ) : (
@@ -392,14 +405,19 @@ export function PwaQuizSwipeStage({
           </div>
         ) : null}
         </div>
-        {neighborDir === 1 && nextQuestion ? (
+        {mountNextNeighbor && nextQuestion ? (
           <PwaSwipeNeighborCard
             position="next"
             question={nextQuestion}
             state={nextState ?? {}}
             index={index + 1}
             questionCount={questionCount}
+            palaceTitle={nextPalaceTitle ?? palaceTitle}
+            showPalaceSubtitle={showPalaceSubtitle}
             isTempAi={isTempAi}
+            showResetAction={Boolean(onResetAnswer)}
+            showDeleteAction={Boolean(onDeleteQuestion)}
+            finishLabel={finishLabel}
             fontScalePercent={fontScalePercent}
           />
         ) : null}

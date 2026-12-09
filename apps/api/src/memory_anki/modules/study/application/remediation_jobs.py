@@ -39,6 +39,30 @@ def _iso(value: datetime | None) -> str | None:
     return value.replace(tzinfo=UTC).isoformat() if value else None
 
 
+def _clean_count_limit(raw: object) -> dict[str, int | None] | None:
+    if not isinstance(raw, dict):
+        return None
+    per_source_raw = raw.get("per_source")
+    total_raw = raw.get("total")
+    per_source: int | None = None
+    total: int | None = None
+    if isinstance(per_source_raw, (int, float)) and not isinstance(per_source_raw, bool) and per_source_raw >= 1:
+        per_source = max(1, min(5, int(round(per_source_raw))))
+    if isinstance(total_raw, (int, float)) and not isinstance(total_raw, bool) and total_raw >= 1:
+        total = max(1, min(30, int(round(total_raw))))
+    if per_source is None and total is None:
+        return None
+    return {"per_source": per_source, "total": total}
+
+
+def _job_count_limit(job: RemediationJob) -> dict[str, int | None] | None:
+    try:
+        options = json.loads(job.ai_options_json or "{}")
+    except (ValueError, TypeError):
+        return None
+    return _clean_count_limit(options.get("count_limit")) if isinstance(options, dict) else None
+
+
 def job_payload(job: RemediationJob) -> dict[str, Any]:
     return {
         "job_id": job.job_id,
@@ -49,6 +73,7 @@ def job_payload(job: RemediationJob) -> dict[str, Any]:
         "palace_id": job.palace_id,
         "unit_ids": json.loads(job.unit_ids_json or "[]"),
         "source_question_ids": json.loads(job.source_question_ids_json or "[]"),
+        "count_limit": _job_count_limit(job),
         "raw_text": job.raw_text if job.status == "succeeded" else None,
         "error": job.error,
         "attempts": job.attempts,
@@ -172,7 +197,7 @@ def create_jobs(
 ) -> list[dict[str, Any]]:
     from memory_anki.modules.quiz.api import clean_route
 
-    ai_options_json = json.dumps({"route": clean_route(route)} if clean_route(route) else {})
+    base_options: dict[str, Any] = {"route": clean_route(route)} if clean_route(route) else {}
     if not jobs or len(jobs) > MAX_JOBS_PER_REQUEST:
         raise ValueError(f"一次最多 {MAX_JOBS_PER_REQUEST} 个出题任务")
     # 同一道错题的同一级已经有任务在排队 / 在出 / 出好了还没导入：不再重复出题，直接把那个任务还回去。
@@ -198,6 +223,10 @@ def create_jobs(
             if twin not in reused:
                 reused.append(twin)
             continue
+        job_options = dict(base_options)
+        count_limit = _clean_count_limit(raw.get("count_limit"))
+        if count_limit is not None:
+            job_options["count_limit"] = count_limit
         job = RemediationJob(
             job_id=f"rj-{uuid.uuid4().hex}",
             round_id=round_id,
@@ -210,7 +239,7 @@ def create_jobs(
                 [int(q) for q in raw.get("source_question_ids") or []]
             ),
             prompt=prompt,
-            ai_options_json=ai_options_json,
+            ai_options_json=json.dumps(job_options),
             effort=effort if effort in ("off", "low", "medium", "high") else None,
             created_at=_now(),
         )

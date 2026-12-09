@@ -1,5 +1,9 @@
+import { useSyncExternalStore } from 'react'
+import { onAppEvent } from '@/shared/events/appEvents'
 import {
+  CLIENT_PREFERENCES_UPDATED_EVENT,
   getClientPreferenceCacheStatus,
+  hasLoadedClientPreferences,
   saveClientPreference,
 } from '@/shared/preferences/clientPreferences'
 import type { RemediationPromptStrategy } from './remediationPrompts'
@@ -13,6 +17,7 @@ export type AttackPackSourceCountMode = 'all' | 'count' | 'percent'
 
 export type AttackPackCountMode =
   | 'auto'
+  | 'per_question'
   | 'per_question_1'
   | 'per_question_2'
   | 'fixed_total'
@@ -62,7 +67,11 @@ export interface AttackPackConfig {
   sourceCount: number
   sourcePercent: number
   countMode: AttackPackCountMode
+  /** 「每题指定」时每道错题生成的新题数（1~5）。 */
+  perQuestionCount: number
   fixedTotalCount: number
+  /** 可选的单次生成新题总上限（1~30）；null 表示不额外限制总题数。 */
+  maxTotalCount: number | null
   typeMode: AttackPackTypeMode
   selectedTypes: AttackPackQuestionType[]
   strategy: RemediationPromptStrategy
@@ -124,6 +133,10 @@ export const DEFAULT_ATTACK_PACK_TEMPLATE = `你是{{学科身份}}。下面是�
 
 {{历史错因链}}
 
+{{错题历史}}
+
+{{真题范本}}
+
 {{附加要求}}
 
 {{命题质量}}
@@ -131,7 +144,7 @@ export const DEFAULT_ATTACK_PACK_TEMPLATE = `你是{{学科身份}}。下面是�
 【输出格式硬约束】
 1. 只输出单个合法 JSON 对象 \`{"d":[...],"q":[...]}\`（\`d\` 为本轮更新后的压缩错因病历，\`q\` 为新题数组），不要任何寒暄、解释、Markdown 围栏；紧凑排版防截断。
 2. 滚动压缩病历 \`d\`：把不再出错的旧坑移入 \`fixed\`，仍顽固的盲区精炼写入 \`stuck\`（每单元最多 2 条、每条 ≤25 字），\`root\` 取 \`blank|confuse|causal|transfer\`，\`next\` 写下轮破局切口（≤25 字）；不要照抄旧流水账。
-3. 溯源与解析：\`src\` 填这道新题补的那道原题的 \`original_question_id\`，每道错题至少有 1 道新题；\`trap\` 一句话点破易混边界；\`exp\` 每题必填，{{解析要求}}；不要捏造页码或真题年份。
+3. 溯源与解析：\`src\` 填这道新题补的那道原题的 \`original_question_id\`，{{题量覆盖约束}}；\`trap\` 一句话点破易混边界；\`exp\` 每题必填，{{解析要求}}；不要捏造页码或真题年份。
 
 {{JSON协议}}`
 
@@ -142,7 +155,9 @@ export const DEFAULT_ATTACK_PACK_CONFIG: AttackPackConfig = {
   sourceCount: 10,
   sourcePercent: 20,
   countMode: 'auto',
+  perQuestionCount: 1,
   fixedTotalCount: 6,
+  maxTotalCount: null,
   typeMode: 'smart_mix',
   selectedTypes: ['matching', 'statement_set', 'single_choice'],
   strategy: 'adaptive_tiered',
@@ -162,7 +177,9 @@ export const ATTACK_PACK_PRESET_KEYS = [
   'strategy',
   'difficulty',
   'countMode',
+  'perQuestionCount',
   'fixedTotalCount',
+  'maxTotalCount',
   'typeMode',
   'selectedTypes',
   'explanationDepth',
@@ -217,7 +234,7 @@ export function matchAttackPackPreset(config: AttackPackConfig): AttackPackPrese
 }
 
 export function applyAttackPackPreset(config: AttackPackConfig, preset: AttackPackPreset): AttackPackConfig {
-  return sanitizeAttackPackConfig({ ...config, ...preset.config, presets: config.presets })
+  return sanitizeAttackPackConfig({ ...config, maxTotalCount: null, ...preset.config, presets: config.presets })
 }
 
 export function pickPresetModules(config: AttackPackConfig): Partial<AttackPackConfig> {
@@ -225,7 +242,9 @@ export function pickPresetModules(config: AttackPackConfig): Partial<AttackPackC
   for (const key of ATTACK_PACK_PRESET_KEYS) {
     ;(picked as Record<string, unknown>)[key] = Array.isArray(config[key]) ? [...(config[key] as unknown[])] : config[key]
   }
+  if (config.countMode !== 'per_question') delete picked.perQuestionCount
   if (config.countMode !== 'fixed_total') delete picked.fixedTotalCount
+  if (config.countMode === 'fixed_total') delete picked.maxTotalCount
   if (config.typeMode !== 'custom') delete picked.selectedTypes
   return picked
 }
@@ -264,16 +283,40 @@ export function sanitizeAttackPackConfig(
   const sourcePercent = normalizeSourceNumber(
     input.sourcePercent, DEFAULT_ATTACK_PACK_CONFIG.sourcePercent, 100,
   )
-  const countMode: AttackPackCountMode =
-    input.countMode === 'per_question_1'
+  const rawCountMode: AttackPackCountMode =
+    input.countMode === 'per_question'
+    || input.countMode === 'per_question_1'
     || input.countMode === 'per_question_2'
     || input.countMode === 'fixed_total'
       ? input.countMode
       : 'auto'
+  const parsedPerQuestion =
+    typeof input.perQuestionCount === 'number' || typeof input.perQuestionCount === 'string'
+      ? Number(input.perQuestionCount)
+      : NaN
+  const defaultPerQuestion = rawCountMode === 'per_question_2' ? 2 : rawCountMode === 'per_question' ? 2 : 1
+  const perQuestionCount = rawCountMode === 'per_question_1'
+    ? 1
+    : rawCountMode === 'per_question_2'
+      ? 2
+      : Number.isFinite(parsedPerQuestion)
+        ? Math.max(1, Math.min(5, Math.round(parsedPerQuestion)))
+        : defaultPerQuestion
+  const countMode: AttackPackCountMode = rawCountMode === 'per_question'
+    ? (perQuestionCount === 1 ? 'per_question_1' : perQuestionCount === 2 ? 'per_question_2' : 'per_question')
+    : rawCountMode
   const fixedTotalCount = Math.max(
     1,
     Math.min(30, Math.round(Number(input.fixedTotalCount) || DEFAULT_ATTACK_PACK_CONFIG.fixedTotalCount)),
   )
+  const rawMaxTotal: unknown = input.maxTotalCount
+  const parsedMaxTotal =
+    rawMaxTotal == null || rawMaxTotal === ''
+      ? NaN
+      : Number(rawMaxTotal)
+  const maxTotalCount = Number.isFinite(parsedMaxTotal) && parsedMaxTotal >= 1
+    ? Math.max(1, Math.min(30, Math.round(parsedMaxTotal)))
+    : null
   const typeMode: AttackPackTypeMode =
     input.typeMode === 'interactive_focus' || input.typeMode === 'custom'
       ? input.typeMode
@@ -302,7 +345,9 @@ export function sanitizeAttackPackConfig(
     sourceCount,
     sourcePercent,
     countMode,
+    perQuestionCount,
     fixedTotalCount,
+    maxTotalCount,
     typeMode,
     selectedTypes,
     strategy,
@@ -323,30 +368,112 @@ export function sanitizeAttackPackConfig(
   }
 }
 
-export function readAttackPackConfig(): AttackPackConfig {
-  const cached = getClientPreferenceCacheStatus('attack_pack_config', isRecord)
-  if (cached.value) {
-    return sanitizeAttackPackConfig(cached.value as Partial<AttackPackConfig>)
-  }
-  if (typeof window === 'undefined') return { ...DEFAULT_ATTACK_PACK_CONFIG }
+const listeners = new Set<() => void>()
+let cachedRaw: string | null | undefined
+let cachedSnapshot: AttackPackConfig = DEFAULT_ATTACK_PACK_CONFIG
+
+function readRawFromStorage(): string | null {
+  if (typeof window === 'undefined') return null
   try {
-    const raw = window.localStorage.getItem(STORAGE_KEY)
-    if (!raw) return { ...DEFAULT_ATTACK_PACK_CONFIG }
-    return sanitizeAttackPackConfig(JSON.parse(raw) as Partial<AttackPackConfig>)
+    return window.localStorage.getItem(STORAGE_KEY)
   } catch {
-    return { ...DEFAULT_ATTACK_PACK_CONFIG }
+    return null
   }
+}
+
+export function readAttackPackConfig(): AttackPackConfig {
+  if (hasLoadedClientPreferences()) {
+    const cached = getClientPreferenceCacheStatus('attack_pack_config', isRecord)
+    if (cached.value) {
+      const next = sanitizeAttackPackConfig(cached.value as Partial<AttackPackConfig>)
+      const serialized = JSON.stringify(next)
+      if (serialized !== cachedRaw) {
+        cachedRaw = serialized
+        cachedSnapshot = next
+      }
+      return cachedSnapshot
+    }
+  }
+  const raw = readRawFromStorage()
+  if (raw === cachedRaw) return cachedSnapshot
+  cachedRaw = raw
+  if (!raw) {
+    cachedSnapshot = DEFAULT_ATTACK_PACK_CONFIG
+    return cachedSnapshot
+  }
+  try {
+    cachedSnapshot = sanitizeAttackPackConfig(JSON.parse(raw) as Partial<AttackPackConfig>)
+  } catch {
+    cachedSnapshot = DEFAULT_ATTACK_PACK_CONFIG
+  }
+  return cachedSnapshot
 }
 
 export function saveAttackPackConfig(config: AttackPackConfig): AttackPackConfig {
   const sanitized = sanitizeAttackPackConfig(config)
+  const serialized = JSON.stringify(sanitized)
+  cachedRaw = serialized
+  cachedSnapshot = sanitized
   if (typeof window !== 'undefined') {
     try {
-      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(sanitized))
+      window.localStorage.setItem(STORAGE_KEY, serialized)
     } catch {
       // Ignore storage quota errors
+      cachedRaw = readRawFromStorage()
     }
   }
   void saveClientPreference('attack_pack_config', sanitized as unknown as Record<string, unknown>)
+  for (const listener of listeners) listener()
   return sanitized
+}
+
+export function patchAttackPackConfig(patch: Partial<AttackPackConfig>): AttackPackConfig {
+  return saveAttackPackConfig({ ...readAttackPackConfig(), ...patch })
+}
+
+function subscribeAttackPackConfig(listener: () => void): () => void {
+  listeners.add(listener)
+  if (typeof window === 'undefined') {
+    return () => {
+      listeners.delete(listener)
+    }
+  }
+  const onStorage = (event: StorageEvent) => {
+    if (event.key === STORAGE_KEY || event.key === null) {
+      cachedRaw = undefined
+      listener()
+    }
+  }
+  const offPrefs = onAppEvent(CLIENT_PREFERENCES_UPDATED_EVENT, (detail) => {
+    if (detail && typeof detail === 'object' && !Object.prototype.hasOwnProperty.call(detail, 'attack_pack_config')) {
+      return
+    }
+    const next = readAttackPackConfig()
+    try {
+      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(next))
+    } catch {
+      // Ignore storage quota errors
+    }
+    listener()
+  })
+  window.addEventListener('storage', onStorage)
+  return () => {
+    listeners.delete(listener)
+    offPrefs()
+    window.removeEventListener('storage', onStorage)
+  }
+}
+
+/** 响应式读取并修改出题方案（补漏页与设置页双向实时同步，跨设备沿用）。 */
+export function useAttackPackConfig(): [
+  AttackPackConfig,
+  (patch: Partial<AttackPackConfig>) => AttackPackConfig,
+  (next: AttackPackConfig) => AttackPackConfig,
+] {
+  const config = useSyncExternalStore(
+    subscribeAttackPackConfig,
+    readAttackPackConfig,
+    () => DEFAULT_ATTACK_PACK_CONFIG,
+  )
+  return [config, patchAttackPackConfig, saveAttackPackConfig]
 }

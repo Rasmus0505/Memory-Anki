@@ -23,6 +23,13 @@ const FILTERS: ReadonlyArray<{ id: string; label: string }> = [
   { id: 'failed', label: '只看失败' },
 ]
 
+const EFFORT_TEXT: Record<string, string> = {
+  off: '思考关',
+  low: '思考低',
+  medium: '思考中',
+  high: '思考高',
+}
+
 function timeText(ts: number) {
   const date = new Date(ts * 1000)
   const sameDay = date.toDateString() === new Date().toDateString()
@@ -119,14 +126,18 @@ export function AiLogsPanel() {
               {row.ok ? <CheckCircle2 className="size-4 shrink-0 text-success" /> : <XCircle className="size-4 shrink-0 text-destructive" />}
               <span className="font-medium text-foreground">{SCENE_LABEL[row.scene] ?? row.scene}</span>
               <span className="min-w-0 truncate text-muted-foreground">{row.model} · {row.relay}</span>
+              {row.effort && EFFORT_TEXT[row.effort] ? <span className="shrink-0 rounded-full bg-muted px-2 py-0.5 text-[11px] text-muted-foreground">{EFFORT_TEXT[row.effort]}</span> : null}
               {row.attempt > 1 ? <span className="shrink-0 rounded-full bg-muted px-2 py-0.5 text-[11px] text-muted-foreground">备用 #{row.attempt}</span> : null}
               {row.stopped ? <span className="shrink-0 text-[11px] text-muted-foreground">已停止</span> : null}
               <span className="ml-auto shrink-0 tabular-nums text-xs text-muted-foreground">{seconds(row.latency_ms)} · {timeText(row.ts)}</span>
             </div>
             {row.label ? <p className="mt-0.5 truncate pl-6 text-xs text-muted-foreground">{row.label}</p> : null}
             {row.error ? <p className="mt-1 break-words pl-6 text-xs text-destructive">{row.error}</p> : null}
-            {row.ok && (row.prompt_chars || row.reply_chars) ? (
-              <p className="mt-0.5 pl-6 text-[11px] text-muted-foreground">发出 {row.prompt_chars} 字 · 收到 {row.reply_chars} 字</p>
+            {row.ok && (row.prompt_chars || row.reply_chars || row.reasoning_tokens) ? (
+              <p className="mt-0.5 pl-6 text-[11px] text-muted-foreground">
+                发出 {row.prompt_chars} 字 · 收到 {row.reply_chars} 字
+                {row.reasoning_tokens ? ` · 思考 ${row.reasoning_tokens} tok` : ''}
+              </p>
             ) : null}
           </li>
         ))}

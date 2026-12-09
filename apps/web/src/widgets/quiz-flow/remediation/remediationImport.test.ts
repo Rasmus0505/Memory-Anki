@@ -63,4 +63,27 @@ describe('导入外部 AI 的回复', () => {
     expect(again.added).toEqual([])
     expect(again.duplicates).toBe(1)
   })
+
+  it('AI 多出题时严格按每题上限和单次总上限截断，并按错题轮询保底覆盖', () => {
+    const doc = emptyRemediationDoc()
+    const raw = JSON.stringify([
+      { src: 100, tier: 'L1', type: 'sc', stem: '100-题1', options: ['甲', '乙', '丙', '丁'], answer: 'A', trap: '坑', exp: '析' },
+      { src: 100, tier: 'L1', type: 'sc', stem: '100-题2', options: ['甲', '乙', '丙', '丁'], answer: 'B', trap: '坑', exp: '析' },
+      { src: 100, tier: 'L1', type: 'sc', stem: '100-题3', options: ['甲', '乙', '丙', '丁'], answer: 'C', trap: '坑', exp: '析' },
+      { src: 200, tier: 'L1', type: 'sc', stem: '200-题1', options: ['甲', '乙', '丙', '丁'], answer: 'A', trap: '坑', exp: '析' },
+      { src: 200, tier: 'L1', type: 'sc', stem: '200-题2', options: ['甲', '乙', '丙', '丁'], answer: 'B', trap: '坑', exp: '析' },
+    ])
+    const result = importGenerated(raw, {
+      session,
+      doc,
+      level: 1,
+      jobId: 'rj-cap',
+      sourceIds: [100, 200],
+      palaceId: 7,
+      mainQuestions: [],
+      countLimit: { per_source: 2, total: 3 },
+    })
+    expect(result.added.map((item) => item.question.stem)).toEqual(['100-题1', '100-题2', '200-题1'])
+    expect(result.trimmed).toBe(2)
+  })
 })

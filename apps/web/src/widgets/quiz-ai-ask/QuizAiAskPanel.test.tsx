@@ -15,6 +15,7 @@ const api = vi.hoisted(() => ({
   streamQuizAiAsk: vi.fn(),
   attachQuizAiReply: vi.fn(),
   stopQuizAiReply: vi.fn(),
+  searchQuizAiContextPicker: vi.fn(),
   QuizAiHttpError: class QuizAiHttpError extends Error {
     status: number
     constructor(message: string, status: number) {
@@ -63,6 +64,7 @@ beforeEach(() => {
   Object.values(api).forEach((fn) => { if ('mockReset' in fn) fn.mockReset() })
   content.getPalaceEditorApi.mockReset()
   api.listQuizAiThreads.mockResolvedValue({ items: [], total: 0 })
+  api.searchQuizAiContextPicker.mockResolvedValue({ palaces: [], questions: [], mode: 'recommended' })
   window.matchMedia = vi.fn().mockReturnValue({ matches: false, addEventListener: vi.fn(), removeEventListener: vi.fn() }) as never
   window.localStorage.clear()
 })
@@ -269,5 +271,33 @@ describe('QuizAiAskPanel', () => {
     expect(await screen.findByText('解释')).toBeTruthy()
     expect(screen.queryByRole('button', { name: /追加到解析/ })).toBeNull()
     expect(api.streamQuizAiAsk.mock.calls[0][0].question_id).toBeNull()
+  })
+
+  it('sends auto_recall by default and supports picking extra palaces and questions via 加参考', async () => {
+    api.searchQuizAiContextPicker.mockImplementation(async ({ kind }: { kind?: string }) => ({
+      palaces: kind === 'question' ? [] : [{ id: 99, title: '洋务运动', subject: '中教', chapter: '近代', match_snippet: '同章宫殿' }],
+      questions: kind === 'palace' ? [] : [{ id: 77, palace_id: 7, palace_title: '生物·细胞', subject: '生物', stem: '线粒体的功能是什么？', wrong_before: true }],
+      mode: 'recommended',
+    }))
+    api.streamQuizAiAsk.mockResolvedValue({ kind: 'done', message: null })
+    await openPanel()
+
+    fireEvent.click(screen.getByRole('button', { name: /加参考/ }))
+    fireEvent.click(await screen.findByText('洋务运动'))
+    fireEvent.click(screen.getByRole('tab', { name: /其他题目/ }))
+    fireEvent.click(await screen.findByText('线粒体的功能是什么？'))
+    fireEvent.click(screen.getByRole('button', { name: '关闭参考选择器' }))
+
+    fireEvent.change(screen.getByPlaceholderText('想问这道题什么？'), { target: { value: '对比一下' } })
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: '发送' }))
+    })
+    await waitFor(() => expect(api.streamQuizAiAsk).toHaveBeenCalled())
+    const body = api.streamQuizAiAsk.mock.calls[0][0]
+    expect(body.extra_context).toEqual({
+      auto_recall: true,
+      palace_ids: [99],
+      question_ids: [77],
+    })
   })
 })

@@ -2,7 +2,13 @@ import { getApiToken } from '@/shared/api/apiToken'
 import { API_BASE, request } from '@/shared/api/http'
 import { iterateSseBlocks } from '@/shared/api/sse'
 
-export type QuizAiAttachmentKind = 'question' | 'mindmap'
+export type QuizAiAttachmentKind =
+  | 'question'
+  | 'mindmap'
+  | 'extra_mindmap'
+  | 'extra_question'
+  | 'note'
+  | 'auto_recall'
 
 export interface QuizAiAttachmentInfo {
   kind: QuizAiAttachmentKind
@@ -10,6 +16,43 @@ export interface QuizAiAttachmentInfo {
   /** Same text was already sent earlier in this conversation, so it was not resent. */
   repeated: boolean
   chars: number
+}
+
+export interface QuizAiExtraContextPayload {
+  auto_recall?: boolean
+  palace_ids?: number[]
+  question_ids?: number[]
+  custom_note?: string
+}
+
+export interface QuizAiContextPickerPalace {
+  id: number
+  title: string
+  subject: string
+  chapter: string
+  match_snippet: string
+}
+
+export interface QuizAiContextPickerQuestion {
+  id: number
+  palace_id: number | null
+  palace_title: string
+  subject: string
+  stem: string
+  wrong_before: boolean
+}
+
+export interface QuizAiContextPickerResponse {
+  palaces: QuizAiContextPickerPalace[]
+  questions: QuizAiContextPickerQuestion[]
+  mode: 'recommended' | 'search'
+}
+
+export interface QuizAiReplyUsage {
+  effort?: string
+  reasoning_tokens?: number
+  prompt_tokens?: number
+  completion_tokens?: number
 }
 
 export type QuizAiMessageStatus = 'done' | 'stopped' | 'error' | 'streaming'
@@ -60,10 +103,12 @@ export interface QuizAiAskBody {
   palace_title?: string
   question_stem?: string
   attachments?: QuizAiAttachmentPayload[]
+  /** 跨宫殿/跨题目/自定义笔记与智能关联 */
+  extra_context?: QuizAiExtraContextPayload
   /** 这次临时选的线路 / 思考程度 / 回答风格（没选就让服务器用默认） */
   route?: { provider_id: string; key_id: string; model: string }
   effort?: 'off' | 'low' | 'medium' | 'high'
-  style?: 'concise' | 'detailed'
+  style?: 'concise' | 'balanced' | 'detailed'
   /** 编辑重发：这条自己发的消息和它之后的消息都撤掉，用 message 重新问 */
   edit_message_id?: number
 }
@@ -88,12 +133,28 @@ export interface QuizAiStreamHandlers {
 }
 
 export type QuizAiAskResult =
-  | { kind: 'done'; message: QuizAiMessage | null }
+  | { kind: 'done'; message: QuizAiMessage | null; usage?: QuizAiReplyUsage }
   | { kind: 'error'; detail: string; message: QuizAiMessage | null }
   /** Stopped listening locally; the reply may still be generating on the server. */
   | { kind: 'aborted' }
   /** The connection dropped mid-way; the server keeps generating, so reattach. */
   | { kind: 'disconnected'; detail: string }
+
+export function searchQuizAiContextPicker(params: {
+  palaceId?: number | null
+  questionId?: number | null
+  q?: string
+  kind?: 'all' | 'palace' | 'question'
+  limit?: number
+} = {}) {
+  const search = new URLSearchParams()
+  if (params.palaceId != null) search.set('palace_id', String(params.palaceId))
+  if (params.questionId != null) search.set('question_id', String(params.questionId))
+  if (params.q?.trim()) search.set('q', params.q.trim())
+  if (params.kind) search.set('kind', params.kind)
+  if (params.limit) search.set('limit', String(params.limit))
+  return request<QuizAiContextPickerResponse>(`/quiz-ai-chat/context-picker?${search.toString()}`)
+}
 
 export function listQuizAiThreads(params: { questionId?: number | null; q?: string; limit?: number; offset?: number } = {}) {
   const search = new URLSearchParams()
@@ -199,7 +260,11 @@ async function openStream(path: string, init: { method: string; body?: string },
       else if (block.event === 'delta') handlers.onDelta(String(data.text ?? ''))
       else if (block.event === 'thinking') handlers.onThinking?.(String(data.text ?? ''))
       else if (block.event === 'status') handlers.onStage?.(String(data.stage ?? '') as QuizAiStage)
-      else if (block.event === 'done') return { kind: 'done', message: (data.message as QuizAiMessage | null) ?? null }
+      else if (block.event === 'done') return {
+        kind: 'done',
+        message: (data.message as QuizAiMessage | null) ?? null,
+        usage: (data.usage as QuizAiReplyUsage | undefined) ?? undefined,
+      }
       else if (block.event === 'error') {
         return { kind: 'error', detail: String(data.detail ?? 'AI 回答失败'), message: (data.message as QuizAiMessage | null) ?? null }
       }

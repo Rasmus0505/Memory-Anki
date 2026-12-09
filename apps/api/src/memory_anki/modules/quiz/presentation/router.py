@@ -9,7 +9,10 @@ from memory_anki.modules.quiz.application.ai_remediation_cleanup import (
     clear_ai_remediation_questions,
     summarize_ai_remediation_questions,
 )
-from memory_anki.modules.quiz.application.ai_remediation_generation import generate_remediation
+from memory_anki.modules.quiz.application.ai_remediation_generation import (
+    generate_blueprint,
+    generate_remediation,
+)
 from memory_anki.modules.quiz.application.learning_loop import (
     attach_probe_signals_to_serialized_questions,
     build_mastery_profile,
@@ -55,6 +58,7 @@ from memory_anki.modules.quiz.application.service import (
     set_question_marked,
     update_question,
 )
+from memory_anki.modules.quiz.application.wrong_attempt_history import recent_wrong_attempts
 from memory_anki.modules.quiz.application.wrong_questions_service import (
     get_wrong_questions,
 )
@@ -628,3 +632,38 @@ def api_generate_remediation(data: dict = Body(...), s: Session = Depends(sessio
     except OpenAICompatibleError as exc:
         # Never surface provider response bodies or credentials to the browser.
         raise HTTPException(status_code=502, detail="AI 生成失败，请检查模型配置后重试。") from exc
+
+
+@router.post("/quiz-remediation/blueprint")
+def api_remediation_blueprint(data: dict = Body(...), s: Session = Depends(session_dep)):
+    """出题前的命题蓝图：考哪几个点、怎么问、干扰项从哪来。"""
+    def _release_db() -> None:
+        s.rollback()
+        s.close()
+
+    try:
+        text = generate_blueprint(
+            SettingsAiRuntimeProvider(s), prompt=str(data.get("prompt") or ""),
+            reasoning_effort=data.get("reasoning_effort"),
+            route=(data.get("ai_options") or {}).get("route") if isinstance(data.get("ai_options"), dict) else None,
+            release_db=_release_db,
+        )
+        return {"text": text}
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    except GeminiUpstreamError as exc:
+        raise HTTPException(status_code=502, detail=str(exc)) from exc
+    except OpenAICompatibleError as exc:
+        # Never surface provider response bodies or credentials to the browser.
+        raise HTTPException(status_code=502, detail="AI 生成失败，请检查模型配置后重试。") from exc
+
+
+@router.post("/quiz-remediation/wrong-history")
+def api_remediation_wrong_history(data: dict = Body(...), s: Session = Depends(session_dep)):
+    """这些题最近几次做错的记录（新的在前），出题时给 AI 当上下文。"""
+    raw = data.get("question_ids")
+    ids = [int(q) for q in raw if isinstance(q, int | str) and str(q).lstrip("-").isdigit()] if isinstance(raw, list) else []
+    limit = data.get("limit_per_question")
+    per_question = int(limit) if isinstance(limit, int) else 3
+    history = recent_wrong_attempts(s, question_ids=ids, limit_per_question=max(1, min(per_question, 10)))
+    return {"history": {str(k): v for k, v in history.items()}}

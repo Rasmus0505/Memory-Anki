@@ -53,7 +53,7 @@ export function QuizAiAskButton({
           'relative flex shrink-0 items-center justify-center gap-1.5 text-qf-amber transition active:scale-95 disabled:opacity-40',
           variant === 'pill'
             ? 'h-9 rounded-xl border border-qf-amber/40 bg-qf-amber/10 px-3 text-xs font-semibold hover:-translate-y-px hover:bg-qf-amber/15'
-            : 'size-9 rounded-xl',
+            : 'size-9 rounded-xl border border-qf-amber/35 bg-qf-amber/10',
           className,
         )}
       >

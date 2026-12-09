@@ -9,7 +9,7 @@ import {
   sanitizeAttackPackConfig,
 } from './attackPackConfig'
 import { AttackPackConfigDialog } from './AttackPackConfigDialog'
-import { buildTieredRemediationPackText } from './exportWrongQuestionsText'
+import { buildTieredRemediationPackText, pickExamExemplars } from './exportWrongQuestionsText'
 import { buildRemediationPromptHeader } from './remediationPrompts'
 
 function mkQuestion(id: number, stem: string): PalaceQuizQuestion {
@@ -42,8 +42,23 @@ function mkQuestion(id: number, stem: string): PalaceQuizQuestion {
   }
 }
 
-describe('attackPackConfig & parameterized remediation prompt', () => {
-  beforeEach(() => {
+/** 真题形态：4 个选项 + 逐项排错的解析。 */
+function mkExamQuestion(id: number, stem: string): PalaceQuizQuestion {
+  const question = mkQuestion(id, stem)
+  return {
+    ...question,
+    options: [
+      { id: 'A', text: '选项A' },
+      { id: 'B', text: '选项B' },
+      { id: 'C', text: '选项C' },
+      { id: 'D', text: '选项D' },
+    ],
+    answer_payload: { correct_option_id: 'C' },
+    analysis: '【核心考点】考点说明。【逐项排错】A 错在张冠李戴；B 错在程度错位；C 正确；D 错在因果倒置。',
+  }
+}
+
+describe('attackPackConfig & parameterized remediation prompt', () => {  beforeEach(() => {
     window.localStorage.clear()
   })
 
@@ -209,6 +224,117 @@ describe('attackPackConfig & parameterized remediation prompt', () => {
     expect(fullBankText).toContain('【完整知识思维导图】')
     expect(fullBankText).toContain('【涉及宫殿已有题库（请勿重复原题）】')
     expect(fullBankText).toContain('题库已有12')
+  })
+
+  it('feeds real exam questions to the model as exemplars, and never AI-generated ones', () => {
+    const exam = mkExamQuestion(21, '【肖秀荣·1000题】认清中国国情，是解决中国革命问题的基本前提')
+    const ai = mkExamQuestion(22, 'AI 生成的题不应作为范本')
+    ai.source_meta.source_kind = 'ai_chapter_generated'
+
+    const exemplars = pickExamExemplars([
+      { palaceId: 7, title: '宫殿', editorDoc: null, questions: [exam, ai] },
+    ])
+
+    expect(exemplars).toHaveLength(1)
+    expect(exemplars[0]!.stem).toContain('肖秀荣')
+    expect(exemplars[0]!.answer).toBe('C')
+
+    const prompt = buildRemediationPromptHeader({
+      strategy: 'adaptive_tiered',
+      roundNumber: 1,
+      examExemplars: exemplars,
+    })
+    expect(prompt).toContain('真题范本 1')
+    expect(prompt).toContain('肖秀荣')
+  })
+
+  it('keeps exam exemplars in custom templates that have no slot for them', () => {
+    const exam = mkExamQuestion(31, '【843 真题】某学制的性质')
+    const exemplars = pickExamExemplars([
+      { palaceId: 7, title: '宫殿', editorDoc: null, questions: [exam] },
+    ])
+
+    const custom = buildRemediationPromptHeader({
+      strategy: 'adaptive_tiered',
+      roundNumber: 1,
+      packConfig: { customTemplate: '轮次={{轮次}}\n{{命题质量}}\n{{JSON协议}}' },
+      examExemplars: exemplars,
+    })
+
+    expect(custom).toContain('真题范本 1')
+    expect(custom).toContain('843 真题')
+  })
+
+  it('adds no exemplar block when the palace has no manual questions', () => {
+    expect(pickExamExemplars([{ palaceId: 7, title: '宫殿', editorDoc: null, questions: [] }])).toEqual([])
+    const prompt = buildRemediationPromptHeader({ strategy: 'adaptive_tiered', roundNumber: 1 })
+    expect(prompt).not.toContain('真题范本')
+  })
+
+  it('tells the model where the learner keeps going wrong', () => {
+    const prompt = buildRemediationPromptHeader({
+      strategy: 'adaptive_tiered',
+      roundNumber: 1,
+      wrongHistory: {
+        '11': [
+          { selected_text: '壬子癸丑学制', correct_text: '癸卯学制' },
+          { selected_text: '壬戌学制', correct_text: '癸卯学制' },
+        ],
+        '12': [{ selected_text: '赫尔巴特', correct_text: '杜威' }],
+      },
+      wrongQuestionIds: [11, 12, 13],
+    })
+
+    expect(prompt).toContain('反复错')
+    expect(prompt).toContain('壬子癸丑学制')
+    expect(prompt).toContain('壬戌学制')
+    // 只错一次的题不标「反复错」，没做错过的题不出现在历史里。
+    expect(prompt).toContain('赫尔巴特')
+    expect(prompt).not.toContain('原题 13')
+  })
+
+  it('keeps wrong history in custom templates that have no slot for it', () => {
+    const custom = buildRemediationPromptHeader({
+      strategy: 'adaptive_tiered',
+      roundNumber: 1,
+      packConfig: { customTemplate: '轮次={{轮次}}\n{{命题质量}}\n{{JSON协议}}' },
+      wrongHistory: { '21': [{ selected_text: '壬寅学制', correct_text: '癸卯学制' }] },
+      wrongQuestionIds: [21],
+    })
+
+    expect(custom).toContain('反复错')
+    expect(custom).toContain('壬寅学制')
+  })
+
+  it('adds no history block when nothing was ever answered wrong', () => {
+    const prompt = buildRemediationPromptHeader({
+      strategy: 'adaptive_tiered',
+      roundNumber: 1,
+      wrongHistory: {},
+      wrongQuestionIds: [11],
+    })
+    expect(prompt).not.toContain('反复错')
+  })
+
+  it('puts the confirmed blueprint first so the model reads the plan before the material', () => {
+    const prompt = buildRemediationPromptHeader({
+      strategy: 'adaptive_tiered',
+      roundNumber: 1,
+      blueprintDirective: '【本次命题蓝图（学习者已确认，请严格照此出题）】\n1. 考点：通儒院归属癸卯',
+    })
+
+    expect(prompt.startsWith('【本次命题蓝图')).toBe(true)
+    expect(prompt).toContain('通儒院归属癸卯')
+  })
+
+  it('leaves the prompt alone when no blueprint was confirmed', () => {
+    const withEmpty = buildRemediationPromptHeader({
+      strategy: 'adaptive_tiered',
+      roundNumber: 1,
+      blueprintDirective: '',
+    })
+    const without = buildRemediationPromptHeader({ strategy: 'adaptive_tiered', roundNumber: 1 })
+    expect(withEmpty).toBe(without)
   })
 })
 

@@ -140,6 +140,8 @@ export function QuizFlowPhone({ vm }: { vm: QuizFlowWorkspaceModel }) {
                 questionCount={visible.length}
                 direction={vm.direction}
                 palaceTitle={vm.palaceTitle.get(current.palace_id ?? 0) ?? ''}
+                prevPalaceTitle={prevId != null ? vm.palaceTitle.get(snapshot.questions.get(prevId)?.palace_id ?? 0) ?? '' : undefined}
+                nextPalaceTitle={nextId != null ? vm.palaceTitle.get(snapshot.questions.get(nextId)?.palace_id ?? 0) ?? '' : undefined}
                 fontScalePercent={vm.fontScale.percent}
                 interactionRef={vm.interactionRef}
                 editingQuestion={answering.editingId === current.id}
@@ -156,7 +158,8 @@ export function QuizFlowPhone({ vm }: { vm: QuizFlowWorkspaceModel }) {
                 onResetAnswer={vm.resetCurrentAnswer}
                 onSwipeNext={vm.advance}
                 onSwipePrev={vm.back}
-                onFinish={() => vm.setPanel('settle')}
+                onFinish={vm.finishMain}
+                finishLabel={vm.unfinishedCount > 0 ? `去未完成（剩 ${vm.unfinishedCount} 题）` : '完成'}
                 onGoToRemediation={() => vm.setStage('remediation')}
                 showPalaceSubtitle
               />

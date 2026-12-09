@@ -5,6 +5,13 @@ import type { QuizUnitBindingData } from '@/widgets/freestyle-scope-quiz/quizUni
 import { buildAttackPackText } from '@/widgets/freestyle-scope-quiz/remediation/buildAutomaticAttackPack'
 import { parseExternalAiRemediationJson, stripOptionLetter } from '@/widgets/freestyle-scope-quiz/remediation/remediationJsonParser'
 import { readAttackPackConfig, type LearnerLocation } from '@/widgets/quiz-wrong-export/attackPackConfig'
+import {
+  enforceRemediationCountLimit,
+  resolveRemediationCountBudget,
+  sanitizeRemediationCountLimit,
+  toRemediationCountLimit,
+  type RemediationCountLimit,
+} from '@/widgets/quiz-wrong-export/remediationCountLimit'
 import { REMEDIATION_PROMPT_STRATEGIES, type RemediationPromptStrategy } from '@/widgets/quiz-wrong-export/remediationPrompts'
 import type { LegacyRemediationPayload } from './remediationApi'
 import { lineageOf, type MainWrong, type PlannedJob, type RemediationDoc, type RemediationQuestion } from './remediationModel'
@@ -79,6 +86,8 @@ export async function buildJobPrompt(
   /** 「重来」时上一组被退回的题干：让 AI 换个角度，别再出一样的 */
   avoidStems: readonly string[] = [],
   session?: QuizFlowSession | null,
+  /** 多宫殿分摊后的本任务总上限覆盖值 */
+  totalCapOverride?: number | null,
 ) {
   const config = readAttackPackConfig()
   const unitTitles = new Map((session?.map.units ?? []).map((unit) => [unit.unit_id, unit.title]))
@@ -95,6 +104,7 @@ export async function buildJobPrompt(
     strategy: (PROMPT_STRATEGIES.has(doc.strategy) ? doc.strategy : config.strategy) as RemediationPromptStrategy,
     roundNumber: job.level,
     packConfig: config,
+    totalCapOverride,
     learnerLocation: learnerLocationOf(session, job.palaceId),
     unitDiagnoses: job.unitIds.map((unitId) => ({
       unitId,
@@ -115,6 +125,8 @@ export interface ImportResult {
   rejected: number
   /** 和已有的题（原题、已经出过的补漏题、这次里的前一道）一模一样，没放进来 */
   duplicates: number
+  /** AI 超出数量限制多出的题，已按限制自动截断 */
+  trimmed: number
   errors: string[]
 }
 
@@ -143,7 +155,7 @@ export function questionSignature(question: Pick<PalaceQuizQuestion, 'stem' | 'o
   return `${normalizeText(question.stem ?? '')}|${texts.filter(Boolean).sort().join('|')}`
 }
 
-/** 解析 AI 返回的题目，挂到对应的链上；来源不属于本任务的题拒收。 */
+/** 解析 AI 返回的题目，挂到对应的链上；来源不属于本任务的题拒收；超出数量限制的题自动截断。 */
 export function importGenerated(
   raw: string,
   context: {
@@ -156,6 +168,8 @@ export function importGenerated(
     mainQuestions: readonly PalaceQuizQuestion[]
     /** 这些编号已被占用（例如「替换」时刚去掉、撤销要放回的题），新题不能用 */
     reservedIds?: readonly number[]
+    /** 严格执行的数量限制；不传时默认按当前「出题方案」配置兜底 */
+    countLimit?: RemediationCountLimit | null
   },
 ): ImportResult {
   const { session, doc } = context
@@ -172,7 +186,7 @@ export function importGenerated(
   })
   const allowed = new Set(context.sourceIds)
   const fallbackRoot = context.sourceIds[0] ?? 0
-  const added: RemediationQuestion[] = []
+  const candidates: RemediationQuestion[] = []
   let rejected = 0
   let duplicates = 0
   // 已经有的题：原题、这一轮所有补漏题。AI 照抄原题、同一个任务被导入两次、一次回复里重复出题，都在这里挡掉。
@@ -190,7 +204,7 @@ export function importGenerated(
     }
     seen.add(signature)
     const lineage = lineageOf(doc, parent ?? (allowed.size === 1 ? fallbackRoot : null), fallbackRoot)
-    added.push({
+    candidates.push({
       question: item,
       // 能认出来源就按来源算第几级（一次导入可能同时补 R1 和 R2 的题），认不出才用这次的级别。
       level: parent != null ? lineage.level : context.level,
@@ -207,7 +221,20 @@ export function importGenerated(
       createdAt: new Date().toISOString(),
     })
   }
-  return { added, rejected, duplicates, errors: parsed.errors.map((error) => error.message) }
+  const effectiveLimit = context.countLimit !== undefined
+    ? sanitizeRemediationCountLimit(context.countLimit)
+    : sanitizeRemediationCountLimit(
+      toRemediationCountLimit(
+        resolveRemediationCountBudget(readAttackPackConfig(), { sourceCount: context.sourceIds.length }),
+      ),
+    )
+  const { kept: added, trimmed } = enforceRemediationCountLimit(
+    candidates,
+    (item) => item.parentId || item.rootId,
+    effectiveLimit,
+    context.sourceIds,
+  )
+  return { added, rejected, duplicates, trimmed, errors: parsed.errors.map((error) => error.message) }
 }
 
 

@@ -1,8 +1,9 @@
 import type { ReactNode, RefObject } from 'react'
 import { ArrowLeft } from 'lucide-react'
-import { QuizFeelProvider, type QuizQuestionFormState, type QuizRuntimeState } from '@/modules/quiz/public'
+import { QuizFeelProvider, resolveQuizFinishAction, type QuizQuestionFormState, type QuizRuntimeState } from '@/modules/quiz/public'
 import { NumberStrip, QuestionCard } from '@/modules/quiz-flow/public'
 import type { PalaceQuizQuestion } from '@/shared/api/contracts'
+import { toast } from '@/shared/feedback/toast'
 import { cn } from '@/shared/lib/utils'
 import { PwaQuizSwipeStage } from '@/widgets/freestyle-scope-quiz/pwa-feed/PwaQuizSwipeStage'
 import { QuizAiAskButton } from '@/widgets/quiz-ai-ask'
@@ -104,6 +105,16 @@ export function StagePractice(props: StagePracticeProps) {
   const markedOf = (index: number) => Boolean(props.questionAt(index)?.marked)
   const aiTarget = { question, state, palaceId: props.aiPalace.id, palaceTitle: props.aiPalace.title, bankQuestionId: null }
   const hasNext = cursor < count - 1
+  const finishAction = resolveQuizFinishAction({
+    count,
+    currentIndex: cursor,
+    stateAt: props.stateAt,
+    completeLabel: props.finish.label,
+    onComplete: props.finish.onClick,
+    onJump: props.onJump,
+    onNotify: (message) => toast.info(message),
+  })
+  const effectiveFinish = { label: finishAction.label, onClick: finishAction.onClick }
   const back = (
     <button
       type="button"
@@ -123,7 +134,7 @@ export function StagePractice(props: StagePracticeProps) {
           {back}
           <span className="shrink-0 px-1 text-[11px] tabular-nums text-qf-muted">{props.progressText}</span>
           <div className="min-w-0 flex-1">{strip}</div>
-          <QuizAiAskButton target={aiTarget} onQuestionUpdated={props.onAiQuestionUpdated} />
+          <QuizAiAskButton variant="pill" className="h-9 px-2.5" target={aiTarget} onQuestionUpdated={props.onAiQuestionUpdated} />
         </div>
         {props.filterSlot}
         <QuizFeelProvider flavor={props.flavor} result={props.flavor === 'preview' ? 'all' : 'correct'}>
@@ -154,7 +165,8 @@ export function StagePractice(props: StagePracticeProps) {
             onResetAnswer={props.onReset}
             onSwipeNext={props.onNext}
             onSwipePrev={props.onPrev}
-            onFinish={props.finish.onClick}
+            onFinish={effectiveFinish.onClick}
+            finishLabel={finishAction.hasUnfinished || props.finish.label.startsWith('去未完成') ? effectiveFinish.label : '完成'}
             showPalaceSubtitle
             topNoticeSlot={props.topSlot}
             afterAnswerSlot={props.afterSlot}
@@ -221,7 +233,7 @@ export function StagePractice(props: StagePracticeProps) {
         onNext={props.onNext}
         answered={answered}
         readyKey={question.id}
-        finish={props.finish}
+        finish={effectiveFinish}
       />
     </div>
   )

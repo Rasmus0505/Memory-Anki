@@ -41,7 +41,7 @@ from .quiz_round_store import (
     round_scope,
     round_settings,
 )
-from .unit_rating import apply_quiz_unit_rating
+from .unit_rating import apply_quiz_unit_rating, retract_quiz_unit_rating
 
 CLIENT_EVENT_KINDS = {
     "answered",
@@ -53,6 +53,11 @@ CLIENT_EVENT_KINDS = {
     "palaces_unskipped",
     "cleared",
 }
+# Events that change what the learner has answered, and therefore what the unit's
+# auto rating should be. A rating must follow the *current* answers, so any of
+# these forces every unit in this round to be re-rated — otherwise undoing a wrong
+# answer and getting it right leaves the old bad rating in place.
+RESCORE_EVENT_KINDS = frozenset({"answer_undone", "cleared", "excluded", "restored"})
 FLOW_DEFAULTS: dict[str, Any] = {
     "auto_schedule": False,
     "strict": False,
@@ -204,6 +209,23 @@ def _logged_ratings(session: Session, round_id: str) -> dict[str, int]:
         if r.kind == "rating" and r.event_id not in undone and r.rating:
             result[r.unit_id] = int(r.rating)
     return result
+
+
+def _withdrawn_units(session: Session, round_id: str) -> set[str]:
+    """本轮曾经自动评分、后来因为撤销作答被撤回的单元。
+
+    撤回之后 ``_logged_ratings`` 里就没有它了，但「本轮评过」这个事实还在：再次作答时
+    评分必须重新跟上，不能因为单元还没答完（``ready=False``）就一直空着。
+    """
+    rows = (
+        session.query(ReviewLog.unit_id, ReviewLog.kind, ReviewLog.event_id, ReviewLog.target_event_id)
+        .filter(ReviewLog.round_id == round_id, ReviewLog.source == "quiz_auto")
+        .all()
+    )
+    undone = {r.target_event_id for r in rows if r.kind == "undo" and r.target_event_id}
+    rated = {r.unit_id for r in rows if r.kind == "rating" and r.event_id not in undone}
+    ever = {r.unit_id for r in rows if r.kind == "rating"}
+    return {uid for uid in ever if uid not in rated}
 
 
 def _remediated_units(row: StudyRound) -> set[str]:
@@ -462,22 +484,40 @@ def _auto_schedule(
         synced_ratings=_synced_ratings(session, row.round_id),
     )
     manual = flow.get("manual_ratings") or {}
+    withdrawn = _withdrawn_units(session, row.round_id)
     changes = []
     for unit in tree["units"]:
         if unit["unit_id"] in manual:
             continue  # 你手动定过的评分优先，刷题结果不再覆盖
         if not touched.intersection(unit["question_ids"]):
             continue
-        if unit["ready"] and unit["rating"] and unit["rating"] != unit["synced_rating"]:
-            change = apply_quiz_unit_rating(
-                session,
-                unit_id=unit["unit_id"],
-                rating=int(unit["rating"]),
-                round_id=row.round_id,
-                now=now,
-            )
-            if change:
-                changes.append({**change, "title": unit["title"]})
+        if unit["rating"] is None:
+            # 撤销作答后这个单元已经没有作答了：本轮写过的自动评分必须撤掉，
+            # 否则「我把这题撤销重做对了」之后排期还按做错算。
+            if unit["synced_rating"] is not None:
+                change = retract_quiz_unit_rating(
+                    session, unit_id=unit["unit_id"], round_id=row.round_id, now=now
+                )
+                if change:
+                    changes.append({**change, "title": unit["title"]})
+            continue
+        if unit["rating"] == unit["synced_rating"]:
+            continue
+        # `ready` gates the *first* write (don't rate a unit the learner hasn't really
+        # touched). Once this round has already written an auto rating, it must keep
+        # following the answers: undoing the only wrong answer leaves the unit not
+        # "ready" by the plain rule, yet the stale bad rating still has to be replaced.
+        if not unit["ready"] and unit["synced_rating"] is None and unit["unit_id"] not in withdrawn:
+            continue
+        change = apply_quiz_unit_rating(
+            session,
+            unit_id=unit["unit_id"],
+            rating=int(unit["rating"]),
+            round_id=row.round_id,
+            now=now,
+        )
+        if change:
+            changes.append({**change, "title": unit["title"]})
     return changes
 
 
@@ -505,6 +545,10 @@ def post_events(
     c.state, c.progress = state, state.progress
     _record_attempts(session, row, applied, c, now)
     touched = {e.question_id for e in applied if e.kind == "answered" and e.question_id}
+    if any(e.kind in RESCORE_EVENT_KINDS for e in applied):
+        # Undoing an answer (or clearing the round) changes the rating inputs, so the
+        # whole round is re-rated — not just the questions touched by this batch.
+        touched = set(c.progress.question_ids)
     ratings = _auto_schedule(session, row, c, now, touched)
     session.commit()
     _, last_seq = load_quiz_round(session, round_id)

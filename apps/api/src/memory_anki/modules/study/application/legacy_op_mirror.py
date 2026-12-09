@@ -177,3 +177,26 @@ def mirror_rating(
     encounter.passed = passed
     encounter.updated_at = now
     session.flush()
+
+
+def mirror_retraction(
+    session: Session,
+    *,
+    round_id: str,
+    unit_id: str,
+    event_id: str,
+    now: datetime,
+) -> None:
+    """撤销一条镜像评分：旧操作行标记 undone_at，encounter 退回没有评分。"""
+    op_id = mirror_op_id(event_id)
+    operation = session.get(ReviewUnitRatingOperation, op_id)
+    if operation is None or operation.undone_at is not None:
+        return
+    operation.undone_at = now
+    encounter = session.get(ReviewUnitEncounter, operation.encounter_id)
+    if encounter is not None:
+        encounter.effective_operation_id = None
+        encounter.selected_rating = None
+        encounter.passed = None
+        encounter.updated_at = now
+    session.flush()

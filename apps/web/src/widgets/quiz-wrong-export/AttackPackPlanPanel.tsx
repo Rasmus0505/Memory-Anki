@@ -1,5 +1,5 @@
 import { useMemo, useState, type ReactNode } from 'react'
-import { Check, Plus, RotateCcw, Trash2 } from 'lucide-react'
+import { Check, Plus, RotateCcw, Trash2, X } from 'lucide-react'
 import { Button } from '@/shared/components/ui/button'
 import { Card, CardContent } from '@/shared/components/ui/card'
 import { Input } from '@/shared/components/ui/input'
@@ -14,10 +14,8 @@ import {
   applyAttackPackPreset,
   matchAttackPackPreset,
   pickPresetModules,
-  readAttackPackConfig,
-  saveAttackPackConfig,
+  useAttackPackConfig,
   type AttackPackConfig,
-  type AttackPackCountMode,
   type AttackPackDifficulty,
   type AttackPackExplanationDepth,
   type AttackPackMaterialScope,
@@ -26,6 +24,13 @@ import {
   type PreviewCountMode,
   type PreviewTypeMode,
 } from './attackPackConfig'
+import {
+  DEFAULT_MAX_TOTAL_COUNT,
+  MAX_PER_QUESTION_COUNT,
+  MAX_TOTAL_REMEDIATION_COUNT,
+  configuredPerQuestionCount,
+  patchPerQuestionCount,
+} from './remediationCountLimit'
 import { REMEDIATION_PROMPT_STRATEGIES, type RemediationPromptStrategy } from './remediationPrompts'
 
 function Segmented<T extends string>({ value, options, onChange, label }: {
@@ -78,10 +83,9 @@ const DEPTH: ReadonlyArray<{ id: AttackPackExplanationDepth; label: string; hint
   { id: 'standard', label: '标准', hint: '考点 + 干扰项为何错' },
   { id: 'deep', label: '详细', hint: '再加记忆抓手' },
 ]
-const COUNT: ReadonlyArray<{ id: AttackPackCountMode; label: string }> = [
-  { id: 'auto', label: 'AI 决定' },
-  { id: 'per_question_1', label: '每题 1 道' },
-  { id: 'per_question_2', label: '每题 2 道' },
+const COUNT: ReadonlyArray<{ id: 'auto' | 'per_question' | 'fixed_total'; label: string }> = [
+  { id: 'auto', label: 'AI 自定' },
+  { id: 'per_question', label: '每题指定' },
   { id: 'fixed_total', label: '固定总数' },
 ]
 const TYPE_MODE: ReadonlyArray<{ id: AttackPackTypeMode; label: string }> = [
@@ -110,12 +114,17 @@ const PREVIEW_TYPE: ReadonlyArray<{ id: PreviewTypeMode; label: string; hint: st
  * 也可以一键套用常用组合、把当前组合存成自己的。保存后下次出题（自动或复制）立即生效。
  */
 export function AttackPackPlanPanel() {
-  const [config, setConfig] = useState<AttackPackConfig>(() => readAttackPackConfig())
+  const [config, update, saveConfig] = useAttackPackConfig()
   const [naming, setNaming] = useState(false)
   const [name, setName] = useState('')
 
-  const update = (patch: Partial<AttackPackConfig>) => setConfig((current) => saveAttackPackConfig({ ...current, ...patch }))
   const matched = useMemo(() => matchAttackPackPreset(config), [config])
+  const perQuestion = configuredPerQuestionCount(config)
+  const countUiMode: 'auto' | 'per_question' | 'fixed_total' = config.countMode === 'fixed_total'
+    ? 'fixed_total'
+    : perQuestion != null
+      ? 'per_question'
+      : 'auto'
 
   const toggleType = (type: AttackPackQuestionType) => {
     const has = config.selectedTypes.includes(type)
@@ -152,7 +161,7 @@ export function AttackPackPlanPanel() {
               const active = matched?.id === preset.id
               return (
                 <span key={preset.id} className={cn('inline-flex items-center rounded-full border text-sm', active ? 'border-primary bg-primary/10' : 'border-border')}>
-                  <button type="button" onClick={() => setConfig(saveAttackPackConfig(applyAttackPackPreset(config, preset)))} className="inline-flex items-center gap-1 px-3 py-1 text-foreground">
+                  <button type="button" onClick={() => saveConfig(applyAttackPackPreset(config, preset))} className="inline-flex items-center gap-1 px-3 py-1 text-foreground">
                     {active ? <Check className="size-3.5 text-primary" /> : null}
                     {preset.name}
                   </button>
@@ -190,12 +199,79 @@ export function AttackPackPlanPanel() {
             />
           </Module>
           <Module title="难度"><Segmented label="难度" value={config.difficulty} options={DIFFICULTY} onChange={(difficulty) => update({ difficulty })} /></Module>
-          <Module title="题量">
+          <Module title="题量" hint="单题即出按每题数，批量出题不超过上限，超出自动截断">
             <div className="flex flex-wrap items-center gap-2">
-              <Segmented label="题量" value={config.countMode} options={COUNT} onChange={(countMode) => update({ countMode })} />
-              {config.countMode === 'fixed_total' ? (
-                <Input type="number" min={1} max={30} value={config.fixedTotalCount} onChange={(e) => update({ fixedTotalCount: Number(e.target.value) })} className="h-8 w-20" aria-label="固定总数" />
+              <Segmented
+                label="题量"
+                value={countUiMode}
+                options={COUNT}
+                onChange={(mode) => {
+                  if (mode === 'auto') update({ countMode: 'auto' })
+                  else if (mode === 'per_question') update(patchPerQuestionCount(config.perQuestionCount))
+                  else update({ countMode: 'fixed_total' })
+                }}
+              />
+              {countUiMode === 'per_question' ? (
+                <label className="inline-flex items-center gap-1.5 text-sm text-muted-foreground">
+                  <Input
+                    type="number"
+                    inputMode="numeric"
+                    min={1}
+                    max={MAX_PER_QUESTION_COUNT}
+                    value={perQuestion ?? config.perQuestionCount}
+                    onChange={(e) => update(patchPerQuestionCount(Number(e.target.value)))}
+                    className="h-8 w-16 text-center"
+                    aria-label="每题新题数"
+                  />
+                  <span>道 / 错题</span>
+                </label>
               ) : null}
+              {countUiMode === 'fixed_total' ? (
+                <label className="inline-flex items-center gap-1.5 text-sm text-muted-foreground">
+                  <Input
+                    type="number"
+                    inputMode="numeric"
+                    min={1}
+                    max={MAX_TOTAL_REMEDIATION_COUNT}
+                    value={config.fixedTotalCount}
+                    onChange={(e) => update({ fixedTotalCount: Number(e.target.value) })}
+                    className="h-8 w-20 text-center"
+                    aria-label="固定总数"
+                  />
+                  <span>道</span>
+                </label>
+              ) : config.maxTotalCount != null ? (
+                <span className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-muted/30 px-2.5 py-1 text-sm text-muted-foreground">
+                  <span>单次最多</span>
+                  <Input
+                    type="number"
+                    inputMode="numeric"
+                    min={1}
+                    max={MAX_TOTAL_REMEDIATION_COUNT}
+                    value={config.maxTotalCount}
+                    onChange={(e) => update({ maxTotalCount: Number(e.target.value) || 1 })}
+                    className="h-7 w-16 text-center"
+                    aria-label="单次新题上限"
+                  />
+                  <span>道</span>
+                  <button
+                    type="button"
+                    aria-label="取消单次上限"
+                    onClick={() => update({ maxTotalCount: null })}
+                    className="rounded p-0.5 text-muted-foreground hover:text-foreground"
+                  >
+                    <X className="size-3.5" />
+                  </button>
+                </span>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => update({ maxTotalCount: DEFAULT_MAX_TOTAL_COUNT })}
+                  className="inline-flex items-center gap-1 rounded-lg border border-dashed border-border px-3 py-1.5 text-sm text-muted-foreground hover:text-foreground"
+                >
+                  <Plus className="size-3.5" /> 设单次上限
+                </button>
+              )}
             </div>
           </Module>
           <Module title="题型">
@@ -237,7 +313,7 @@ export function AttackPackPlanPanel() {
           <Module title="考试目标" hint="写进命题人身份；学科和章节会按宫殿自动带上，不用填">
             <Input value={config.examTarget} maxLength={40} placeholder="例如：333 教育综合" onChange={(e) => update({ examTarget: e.target.value })} className="max-w-xs" />
           </Module>
-          <Button type="button" variant="ghost" size="sm" onClick={() => { setConfig(saveAttackPackConfig({ ...DEFAULT_ATTACK_PACK_CONFIG, presets: config.presets })); toast.success('已恢复默认出题方案') }}>
+          <Button type="button" variant="ghost" size="sm" onClick={() => { saveConfig({ ...DEFAULT_ATTACK_PACK_CONFIG, presets: config.presets }); toast.success('已恢复默认出题方案') }}>
             <RotateCcw className="size-4" /> 恢复默认
           </Button>
         </CardContent>

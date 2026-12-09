@@ -151,10 +151,11 @@
 }
 
 .qf-ai-md blockquote {
-  padding: 0.45em 0.8em;
-  border-radius: 0.7em;
-  background-color: var(--color-qf-glass);
-  color: var(--color-qf-ink-soft);
+  padding: 0.55em 0.85em;
+  border-radius: 0.75em;
+  border: 1px solid color-mix(in srgb, var(--color-qf-amber) 32%, transparent);
+  background-color: color-mix(in srgb, var(--color-qf-amber) 10%, transparent);
+  color: var(--color-qf-ink-strong);
 }
 
 .qf-ai-md a {
@@ -173,14 +174,38 @@
   display: block;
   max-width: 100%;
   overflow-x: auto;
-  border-collapse: collapse;
-  font-size: 0.92em;
+  border-collapse: separate;
+  border-spacing: 0;
+  margin: 0.7em 0;
+  border: 1px solid var(--color-qf-border-strong);
+  border-radius: 0.75em;
+  font-size: 0.9em;
+  line-height: 1.5;
+}
+
+.qf-ai-md thead th {
+  background-color: var(--color-qf-elevated);
+  font-weight: 600;
+  color: var(--color-qf-ink-strong);
+  white-space: nowrap;
 }
 
 .qf-ai-md th,
 .qf-ai-md td {
-  padding: 0.3em 0.6em;
-  border: 1px solid var(--color-qf-border-strong);
+  padding: 0.45em 0.7em;
+  border-bottom: 1px solid var(--color-qf-border);
+  border-right: 1px solid var(--color-qf-border);
+  text-align: left;
+  vertical-align: top;
+}
+
+.qf-ai-md th:last-child,
+.qf-ai-md td:last-child {
+  border-right: 0;
+}
+
+.qf-ai-md tbody tr:last-child td {
+  border-bottom: 0;
 }
 
 /* 流式输出时末尾一个呼吸的光标 */

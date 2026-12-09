@@ -98,11 +98,17 @@ async function importWebAudioFeedback(
     writable: true,
     value: undefined,
   })
-  vi.spyOn(document, 'addEventListener').mockImplementation((eventName, listener, options) => {
+  const record = (eventName: string, listener: EventListenerOrEventListenerObject, options?: AddEventListenerOptions | boolean) => {
     const entries = listeners.get(eventName) ?? []
     entries.push({ listener, options })
     listeners.set(eventName, entries)
-  })
+  }
+  vi.spyOn(document, 'addEventListener').mockImplementation(
+    (eventName, listener, options) => record(String(eventName), listener, options),
+  )
+  vi.spyOn(window, 'addEventListener').mockImplementation(
+    (eventName, listener, options) => record(String(eventName), listener, options),
+  )
 
   return import('./webAudioFeedback')
 }
@@ -218,5 +224,50 @@ describe('webAudioFeedback iOS Safari unlock', () => {
     expect(MockAudioContext.instances).toHaveLength(1)
     expect(MockAudioContext.instances[0].resume).toHaveBeenCalledTimes(1)
     expect(MockAudioContext.instances[0].state).toBe('running')
+  })
+
+  it('rebuilds a context the browser closed while the app was in the background', async () => {
+    // 切后台/锁屏后 iOS 有时直接关掉 AudioContext；closed 是终态，resume() 永远不 resolve，
+    // 不重建的话之后的每一次点击都无声，必须刷新页面。
+    MockAudioContext.initialState = 'closed'
+    MockAudioContext.deferResume = true
+    const listeners = new Map<string, ListenerEntry[]>()
+    const { playWebAudioFeedbackEvent } = await importWebAudioFeedback(listeners)
+
+    playWebAudioFeedbackEvent({ event: 'quiz_result_correct', volume: 1 })
+
+    expect(MockAudioContext.instances).toHaveLength(2)
+    // 绝不能把声音挂在那个永远不会 resolve 的旧 resume 上。
+    expect(MockAudioContext.instances[0].resume).not.toHaveBeenCalled()
+  })
+
+  it('revives audio when the page comes back from the lock screen', async () => {
+    const listeners = new Map<string, ListenerEntry[]>()
+    await importWebAudioFeedback(listeners)
+    callListener(listeners.get('click')![0].listener, new Event('click'))
+    const context = MockAudioContext.instances[0]
+    context.resume.mockClear()
+    context.state = 'interrupted'
+    vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('visible')
+
+    callListener(listeners.get('visibilitychange')![0].listener, new Event('visibilitychange'))
+
+    expect(context.resume).toHaveBeenCalledTimes(1)
+  })
+
+  it('revives audio on pageshow, which iOS fires without a visibilitychange', async () => {
+    const listeners = new Map<string, ListenerEntry[]>()
+    await importWebAudioFeedback(listeners)
+    callListener(listeners.get('click')![0].listener, new Event('click'))
+    const context = MockAudioContext.instances[0]
+    context.resume.mockClear()
+    context.state = 'interrupted'
+    vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('visible')
+
+    const pageshow = listeners.get('pageshow')?.[0]
+    expect(pageshow).toBeDefined()
+    callListener(pageshow!.listener, new Event('pageshow'))
+
+    expect(context.resume).toHaveBeenCalledTimes(1)
   })
 })

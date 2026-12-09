@@ -12,6 +12,7 @@ export function FreestyleScopeQuizFooter({
   onPreviewCurrentUnit,
   goToIndex,
   onFinish,
+  finishLabel = '完成',
 }: {
   questionCount: number
   answeredCount: number
@@ -23,6 +24,7 @@ export function FreestyleScopeQuizFooter({
   onPreviewCurrentUnit?: () => void
   goToIndex: (nextIndex: number) => void
   onFinish: () => void
+  finishLabel?: string
 }) {
   // A question being rewritten owns the window: ← / → and 上一题 / 下一题 would
   // throw the draft away with no way back, so they wait for 保存 or 取消编辑.
@@ -85,7 +87,7 @@ export function FreestyleScopeQuizFooter({
         {index >= questionCount - 1 && currentState.resolved && !navigationLocked ? (
           <Button type="button" size="sm" onClick={onFinish}>
             <Check className="size-4" />
-            完成
+            {finishLabel}
           </Button>
         ) : null}
       </div>

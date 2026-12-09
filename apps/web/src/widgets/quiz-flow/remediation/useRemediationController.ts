@@ -6,6 +6,14 @@ import { upsertAiTask } from '@/shared/ai-tasks/aiTaskCenter'
 import type { PalaceQuizQuestion } from '@/shared/api/contracts'
 import { toast } from '@/shared/feedback/toast'
 import { playAllStonesCleared, playStoneShatter } from '@/widgets/freestyle-scope-quiz/pwa-feed/pwaQuizJellyAudio'
+import { readAttackPackConfig } from '@/widgets/quiz-wrong-export/attackPackConfig'
+import {
+  allocateTotalCapAcrossJobs,
+  configuredPerQuestionCount,
+  configuredTotalCap,
+  resolveRemediationCountBudget,
+  toRemediationCountLimit,
+} from '@/widgets/quiz-wrong-export/remediationCountLimit'
 import {
   createRemediationJobsApi,
   getRemediationDocApi,
@@ -82,6 +90,10 @@ export function useRemediationController(store: QuizFlowStore, snapshot: QuizFlo
   const versionRef = useRef(0)
   const docRef = useRef(doc)
   docRef.current = doc
+  const roundIdRef = useRef(roundId)
+  roundIdRef.current = roundId
+  const writeQueueRef = useRef<Promise<void>>(Promise.resolve())
+  const pendingChangesRef = useRef<Array<(current: RemediationDoc) => RemediationDoc>>([])
   const requested = useRef(new Set<string>())
   const importing = useRef(new Set<string>())
   const cleared = useRef<Set<number> | null>(null)
@@ -91,29 +103,54 @@ export function useRemediationController(store: QuizFlowStore, snapshot: QuizFlo
   const ai = useSavedQuizAiConfig(Boolean(roundId))
   const states = useMemo(() => snapshot.progress?.states ?? {}, [snapshot.progress])
 
-  const mutate = useCallback(async (change: (current: RemediationDoc) => RemediationDoc) => {
+  // 串行写回 + 合并同一时刻的多次本地改动：防止边做题边后台导入 AI 题时并发 409 互踩或丢作答。
+  const mutate = useCallback((change: (current: RemediationDoc) => RemediationDoc) => {
+    const targetRoundId = roundId
     const next = change(docRef.current)
     docRef.current = next
     setDoc(next)
-    for (let attempt = 0; attempt < 3; attempt += 1) {
-      try {
-        const saved = await putRemediationDocApi(roundId, versionRef.current, docRef.current)
-        versionRef.current = saved.version
-        return
-      } catch (error) {
-        if ((error as { status?: number }).status !== 409) throw error
-        const latest = await getRemediationDocApi(roundId)
-        versionRef.current = latest.version
-        const merged = change({ ...emptyRemediationDoc(), ...(latest.doc ?? {}) })
-        docRef.current = merged
-        setDoc(merged)
+    pendingChangesRef.current.push(change)
+    const run = writeQueueRef.current.then(async () => {
+      if (!targetRoundId || roundIdRef.current !== targetRoundId) return
+      const queuedAtStart = pendingChangesRef.current.length
+      if (!queuedAtStart) return
+      for (let attempt = 0; attempt < 3; attempt += 1) {
+        if (roundIdRef.current !== targetRoundId) return
+        const payload = docRef.current
+        const coveringCount = pendingChangesRef.current.length
+        try {
+          const saved = await putRemediationDocApi(targetRoundId, versionRef.current, payload)
+          if (roundIdRef.current !== targetRoundId) return
+          versionRef.current = saved.version
+          pendingChangesRef.current.splice(0, coveringCount)
+          return
+        } catch (error) {
+          if (roundIdRef.current !== targetRoundId) return
+          if ((error as { status?: number }).status !== 409) {
+            pendingChangesRef.current.splice(0, coveringCount)
+            throw error
+          }
+          const latest = await getRemediationDocApi(targetRoundId)
+          if (roundIdRef.current !== targetRoundId) return
+          versionRef.current = latest.version
+          let merged: RemediationDoc = { ...emptyRemediationDoc(), ...(latest.doc ?? {}) }
+          for (const pending of pendingChangesRef.current) {
+            merged = pending(merged)
+          }
+          docRef.current = merged
+          setDoc(merged)
+        }
       }
-    }
+      pendingChangesRef.current.splice(0, queuedAtStart)
+    })
+    writeQueueRef.current = run.catch(() => undefined)
+    return run
   }, [roundId])
 
   // 读补漏记录。新一轮（还没有记录）的补漏设置来自全局补漏偏好；
   // 旧记录第一次打开时，如果偏好是「复制 / 导入」就按偏好改过来（以前新一轮总会变回 AI 自动出题）。
   useEffect(() => {
+    pendingChangesRef.current = []
     if (!roundId) return
     let alive = true
     void getRemediationDocApi(roundId).then((response) => {
@@ -250,18 +287,34 @@ export function useRemediationController(store: QuizFlowStore, snapshot: QuizFlo
       void mutate((d) => releaseHeld(d, release))
     }
     for (const job of fresh) job.sourceIds.forEach((id) => requested.current.add(`${job.level}:${id}`))
-    await store.ensureQuestions(fresh.flatMap((job) => job.sourceIds.filter((id) => id > 0)))
+    const packConfig = readAttackPackConfig()
+    const explicitTotalCap = configuredTotalCap(packConfig)
+    const perSourceMax = configuredPerQuestionCount(packConfig)
+    const jobCaps = explicitTotalCap != null && fresh.length > 1
+      ? allocateTotalCapAcrossJobs(fresh.map((job) => job.sourceIds.length), explicitTotalCap, perSourceMax)
+      : fresh.map(() => explicitTotalCap)
+    const dispatchable = fresh
+      .map((job, index) => ({ job, cap: jobCaps[index] ?? null }))
+      .filter((entry) => entry.cap == null || entry.cap > 0)
+    if (!dispatchable.length) return []
+    await store.ensureQuestions(dispatchable.flatMap(({ job }) => job.sourceIds.filter((id) => id > 0)))
     const batchNo = docRef.current.batch_mode === 'all' ? null : docRef.current.batch_number
     const allStates: Record<number, QuizRuntimeState> = { ...(states as Record<number, QuizRuntimeState>), ...(docRef.current.states as Record<number, QuizRuntimeState>) }
-    const payload = await Promise.all(fresh.map(async (job) => {
+    const payload = await Promise.all(dispatchable.map(async ({ job, cap }) => {
       const sources = job.sourceIds.map(sourceQuestion).filter((q): q is PalaceQuizQuestion => q != null)
+      const budget = resolveRemediationCountBudget(packConfig, {
+        sourceCount: job.sourceIds.length,
+        totalCapOverride: cap,
+      })
+      const countLimit = toRemediationCountLimit(budget)
       return {
         level: job.level,
         title: `${LEVEL_NAME(job.level)} · ${palaceTitle(job.palaceId)}${batchNo != null ? ` · 第 ${batchNo} 批` : ''} · ${job.sourceIds.length} 道错题`,
         palace_id: job.palaceId,
         unit_ids: job.unitIds,
         source_question_ids: job.sourceIds,
-        prompt: await buildJobPrompt(job, sources, allStates, docRef.current, options?.avoidStems, session),
+        count_limit: countLimit.per_source != null || countLimit.total != null ? countLimit : null,
+        prompt: await buildJobPrompt(job, sources, allStates, docRef.current, options?.avoidStems, session, cap),
       }
     }))
     try {
@@ -272,10 +325,10 @@ export function useRemediationController(store: QuizFlowStore, snapshot: QuizFlo
         const ids = created.items.map((item) => item.job_id)
         void mutate((d) => ({ ...d, block_jobs: [...(d.block_jobs ?? []), ...ids] }))
       }
-      const count = fresh.reduce((sum, job) => sum + job.sourceIds.length, 0)
-      const where = [...new Set(fresh.map((job) => palaceTitle(job.palaceId)))]
+      const count = dispatchable.reduce((sum, { job }) => sum + job.sourceIds.length, 0)
+      const where = [...new Set(dispatchable.map(({ job }) => palaceTitle(job.palaceId)))]
       const whereText = where.length <= 2 ? `「${where.join('」「')}」` : `「${where[0]}」等 ${where.length} 座宫殿`
-      if ((reason === 'manual' || count > 1) && !options?.avoidStems) toast.info(`已交给 AI：为${whereText}${batchNo != null ? `第 ${batchNo} 批` : ''}的 ${count} 道错题出 ${[...new Set(fresh.map((job) => LEVEL_NAME(job.level)))].join(' / ')} 补漏题，生成好会自动出现`)
+      if ((reason === 'manual' || count > 1) && !options?.avoidStems) toast.info(`已交给 AI：为${whereText}${batchNo != null ? `第 ${batchNo} 批` : ''}的 ${count} 道错题出 ${[...new Set(dispatchable.map(({ job }) => LEVEL_NAME(job.level)))].join(' / ')} 补漏题，生成好会自动出现`)
       return created.items.map((item) => item.job_id)
     } catch (error) {
       for (const job of fresh) job.sourceIds.forEach((id) => requested.current.delete(`${job.level}:${id}`))
@@ -301,6 +354,7 @@ export function useRemediationController(store: QuizFlowStore, snapshot: QuizFlo
         const result = importGenerated(job.raw_text!, {
           session, doc: base, level: job.level, jobId: job.job_id,
           sourceIds: job.source_question_ids, palaceId: job.palace_id, mainQuestions: main,
+          countLimit: job.count_limit ?? undefined,
         })
         // 记下这些题属于第几批（分批补漏时），补漏页和做题时都能看出它补的是哪一批、哪座宫殿。
         result.added.forEach((item) => {
@@ -318,7 +372,11 @@ export function useRemediationController(store: QuizFlowStore, snapshot: QuizFlo
       const anchors = [...new Set(Object.values(placed))]
       const order = new Map(session.progress.question_ids.map((id, index) => [id, index + 1]))
       const where = `「${palaceTitle(job.palace_id ?? 0)}」${batchNumber != null ? `第 ${batchNumber} 批 ` : ''}`
-      const dropped = [result.rejected ? `${result.rejected} 题来源不符` : '', result.duplicates ? `${result.duplicates} 题与已有题重复` : ''].filter(Boolean).join('、')
+      const dropped = [
+        result.rejected ? `${result.rejected} 题来源不符` : '',
+        result.duplicates ? `${result.duplicates} 题与已有题重复` : '',
+        result.trimmed ? `${result.trimmed} 题超出数量限制` : '',
+      ].filter(Boolean).join('、')
       const note = !result.added.length
         ? `${where}${LEVEL_NAME(job.level)}：AI 没给出可用的题${result.errors[0] ? `：${result.errors[0]}` : dropped ? `（${dropped}）` : ''}`
         : insert && anchors.length
@@ -335,12 +393,13 @@ export function useRemediationController(store: QuizFlowStore, snapshot: QuizFlo
           questions: { ...current.questions, ...Object.fromEntries(fresh.result.added.map((item) => [item.question.id, item])) },
           insertions: { ...current.insertions, ...fresh.placed },
         }
-      }).then(() => remediationJobActionApi(job.job_id, 'imported', { count: result.added.length, note: dropped ? `${note}（另有 ${dropped}，已拒收）` : note }))
+      }).then(() => remediationJobActionApi(job.job_id, 'imported', { count: result.added.length, note: dropped ? `${note}（另有 ${dropped}，已过滤）` : note }))
         .then((updated) => setJobs((current) => current.map((item) => (item.job_id === updated.job_id ? updated : item))))
         .catch(() => importing.current.delete(job.job_id))
       if (wasIn) continue
       if (result.added.length) {
-        toast.success(note, { action: insert ? undefined : { label: '去做', onClick: options.onOpen } })
+        const toastText = result.trimmed ? `${note}（AI 多出 ${result.trimmed} 题，已按限制截断）` : note
+        toast.success(toastText, { action: insert ? undefined : { label: '去做', onClick: options.onOpen } })
       } else {
         toast.error(note)
       }
@@ -648,7 +707,24 @@ export function useRemediationController(store: QuizFlowStore, snapshot: QuizFlo
     }
     await store.ensureQuestions(plan.sourceIds.filter((id) => id > 0))
     const allStates = { ...(states as Record<number, QuizRuntimeState>), ...(docRef.current.states as Record<number, QuizRuntimeState>) }
-    const texts = await Promise.all(plan.jobs.map((job) => buildJobPrompt(job, job.sourceIds.map(sourceQuestion).filter((q): q is PalaceQuizQuestion => q != null), allStates, docRef.current, avoidStems, session)))
+    const packConfig = readAttackPackConfig()
+    const explicitTotalCap = configuredTotalCap(packConfig)
+    const perSourceMax = configuredPerQuestionCount(packConfig)
+    const jobCaps = explicitTotalCap != null && plan.jobs.length > 1
+      ? allocateTotalCapAcrossJobs(plan.jobs.map((job) => job.sourceIds.length), explicitTotalCap, perSourceMax)
+      : plan.jobs.map(() => explicitTotalCap)
+    const activeJobsToCopy = plan.jobs
+      .map((job, index) => ({ job, cap: jobCaps[index] ?? null }))
+      .filter((entry) => entry.cap == null || entry.cap > 0)
+    const texts = await Promise.all(activeJobsToCopy.map(({ job, cap }) => buildJobPrompt(
+      job,
+      job.sourceIds.map(sourceQuestion).filter((q): q is PalaceQuizQuestion => q != null),
+      allStates,
+      docRef.current,
+      avoidStems,
+      session,
+      cap,
+    )))
     try {
       if (!navigator.clipboard?.writeText) throw new Error('当前环境不支持写入剪贴板')
       await navigator.clipboard.writeText(texts.join('\n\n---\n\n'))

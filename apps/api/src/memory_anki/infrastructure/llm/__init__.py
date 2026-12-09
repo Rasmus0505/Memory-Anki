@@ -20,6 +20,13 @@ from .openai_compatible import (
     parse_chat_completion_stream,
     stream_chat_completion_text,
 )
+from .reasoning_params import (
+    build_openai_reasoning_payload,
+    extract_usage_tokens,
+    is_unsupported_param_error,
+    strip_reasoning_params,
+    supports_temperature_for_model,
+)
 
 __all__ = [
     "GeminiUpstreamError",
@@ -40,4 +47,9 @@ __all__ = [
     "extract_message_content_text",
     "parse_chat_completion_stream",
     "stream_chat_completion_text",
+    "build_openai_reasoning_payload",
+    "extract_usage_tokens",
+    "is_unsupported_param_error",
+    "strip_reasoning_params",
+    "supports_temperature_for_model",
 ]

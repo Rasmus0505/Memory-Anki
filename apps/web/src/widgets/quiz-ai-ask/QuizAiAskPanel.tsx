@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent } from 'react'
 import { createPortal } from 'react-dom'
 import { Link } from 'react-router-dom'
-import { ArrowUp, Check, ChevronDown, ChevronUp, ChevronsRight, CornerUpLeft, History, LoaderCircle, Map as MapIcon, MessageCircleQuestion, MessageSquarePlus, Square, X } from 'lucide-react'
+import { ArrowUp, ChevronDown, ChevronUp, ChevronsRight, CornerUpLeft, History, LoaderCircle, MessageCircleQuestion, MessageSquarePlus, Square, X } from 'lucide-react'
 import { cn } from '@/shared/lib/utils'
 import { quickPromptsFor } from './quizAiAskContext'
 import { QuizAiDockSidebar, readHistoryCollapsed, writeHistoryCollapsed } from './QuizAiDockSidebar'
@@ -21,6 +21,8 @@ import {
 import { useQuizAiAsk } from './useQuizAiAsk'
 import { aiBlocksToPlainText } from './aiBlocks'
 import { QuizAiChoiceMenu } from './QuizAiChoiceMenu'
+import { QuizAiContextBar } from './QuizAiContextBar'
+import { QuizAiContextPicker } from './QuizAiContextPicker'
 
 const PHONE_QUERY = '(max-width: 1023px)'
 /** Released below this share of the screen → fold into the small bar. */
@@ -122,29 +124,6 @@ function useBackToFold(raised: boolean) {
     else if (mode === 'closed') closeSheet()
     else peekSheet()
   }, [])
-}
-
-function Toggle({ on, disabled, onClick, icon, children, title }: { on: boolean; disabled?: boolean; onClick: () => void; icon: React.ReactNode; children: React.ReactNode; title?: string }) {
-  return (
-    <button
-      type="button"
-      role="switch"
-      aria-checked={on}
-      disabled={disabled}
-      title={title}
-      onClick={onClick}
-      className={cn(
-        'flex h-8 shrink-0 items-center gap-1.5 rounded-full border px-2.5 text-[12.5px] transition disabled:opacity-40',
-        on ? 'border-qf-sky/50 bg-qf-sky/15 text-qf-ink' : 'border-qf-border text-qf-muted hover:text-qf-ink',
-      )}
-    >
-      <span className={cn('flex size-4 items-center justify-center rounded-[5px] border', on ? 'border-qf-sky bg-qf-sky text-qf-ink-on-accent' : 'border-qf-border-strong')}>
-        {on ? <Check className="size-3" strokeWidth={3} /> : null}
-      </span>
-      {icon}
-      {children}
-    </button>
-  )
 }
 
 /**
@@ -353,7 +332,7 @@ export function QuizAiAskPanel() {
         {visibleMessages.length === 0 && !ai.loadingThread && !run ? (
           <div className="flex flex-col gap-3 pt-1">
             <p className="text-[13px] leading-relaxed text-qf-muted">
-              针对这道题问 AI，会带上题目、选项、答案解析和你的作答。
+              针对这道题问 AI，会自动关联同学科其他宫殿导图与相关题，也可点「+ 加参考」手动指定。
               {phone ? '等回答时可以把面板拖下去继续做题，答好了会提醒你。' : '可以继续在左边做题，答好了会提醒你。'}
             </p>
             <div className="grid grid-cols-2 gap-2">
@@ -385,6 +364,7 @@ export function QuizAiAskPanel() {
             <AssistantBubble
               key={message.id}
               message={message}
+              meta={ai.replyMeta[message.id]}
               isLast={index === lastIndex}
               canAppend={ai.canAppend}
               appended={ai.appendedIds[message.id] != null}
@@ -404,31 +384,44 @@ export function QuizAiAskPanel() {
       </div>
 
       <footer className="shrink-0 border-t border-qf-border px-3 pt-2">
-        <div className="flex pb-2">
+        <div className="flex items-center gap-1.5 pb-2">
           <QuizAiChoiceMenu disabled={ai.busy} />
+          {ai.foreignThread ? null : (
+            <QuizAiContextPicker
+              palaceId={target?.palaceId ?? null}
+              questionId={target?.bankQuestionId ?? null}
+              selectedPalaces={ai.extraPalaces}
+              selectedQuestions={ai.extraQuestions}
+              customNote={ai.customNote}
+              phone={phone}
+              disabled={ai.busy}
+              onTogglePalace={ai.toggleExtraPalace}
+              onToggleQuestion={ai.toggleExtraQuestion}
+              onCustomNoteChange={ai.setCustomNote}
+            />
+          )}
         </div>
         {ai.foreignThread ? null : (
-          <div className="qf-no-scrollbar flex gap-1.5 overflow-x-auto pb-2">
-            <Toggle on={ai.includeQuestion} disabled={!target} onClick={() => ai.setIncludeQuestion((v) => !v)} icon={null} title="题干、选项、答案、解析和你的作答">
-              题目+选项
-            </Toggle>
-            <Toggle
-              on={ai.includeMindmap && hasPalace}
-              disabled={!hasPalace}
-              onClick={() => ai.setIncludeMindmap((v) => !v)}
-              icon={<MapIcon className="size-3.5" />}
-              title={hasPalace ? '把这道题所属宫殿的整张导图一起发给 AI（会记住你的选择）' : '这道题没有所属宫殿'}
-            >
-              附带本宫殿导图
-            </Toggle>
-            {visibleMessages.length > 0
-              ? prompts.slice(0, 4).map((prompt) => (
-                <button key={prompt.label} type="button" disabled={ai.busy} onClick={() => void submit(prompt.text)} className="h-8 shrink-0 rounded-full bg-qf-glass px-3 text-[12.5px] text-qf-muted transition hover:text-qf-ink disabled:opacity-40">
-                  {prompt.label}
-                </button>
-              ))
-              : null}
-          </div>
+          <QuizAiContextBar
+            hasTarget={target != null}
+            hasPalace={hasPalace}
+            includeQuestion={ai.includeQuestion}
+            includeMindmap={ai.includeMindmap}
+            autoRecall={ai.autoRecall}
+            extraPalaces={ai.extraPalaces}
+            extraQuestions={ai.extraQuestions}
+            customNote={ai.customNote}
+            prompts={prompts}
+            showPrompts={visibleMessages.length > 0}
+            busy={ai.busy}
+            onToggleQuestion={() => ai.setIncludeQuestion((v) => !v)}
+            onToggleMindmap={() => ai.setIncludeMindmap((v) => !v)}
+            onToggleAutoRecall={() => ai.setAutoRecall((v) => !v)}
+            onRemovePalace={ai.toggleExtraPalace}
+            onRemoveQuestion={ai.toggleExtraQuestion}
+            onClearNote={() => ai.setCustomNote('')}
+            onPrompt={(text) => void submit(text)}
+          />
         )}
         <div className="flex items-end gap-2 pb-1">
           <textarea

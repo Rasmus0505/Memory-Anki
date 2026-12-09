@@ -97,6 +97,24 @@ function isAudible(context: AudioContext) {
   return context.state === 'running'
 }
 
+/**
+ * True when the browser can never make this context audible again, so it must be
+ * replaced. Only `closed` is terminal. Mobile Safari's `interrupted` state looks
+ * dead but resumes fine once the app is back in the foreground with a user gesture,
+ * so replacing it on every wake-up would churn contexts for nothing.
+ */
+function isDeadContext(context: AudioContext) {
+  return (context.state as string) === 'closed'
+}
+
+/** Drop a context the browser will never resume, so the next sound builds a fresh one. */
+function discardDeadContext() {
+  if (!sharedAudioContext || !isDeadContext(sharedAudioContext)) return
+  sharedAudioContext = null
+  stateListenerContext = null
+  pendingSound = null
+}
+
 function flushPendingSound(context: AudioContext) {
   const pending = pendingSound
   if (!pending || !isAudible(context)) return
@@ -179,21 +197,24 @@ if (typeof document !== 'undefined') {
       capture: true,
     })
   }
-  document.addEventListener('visibilitychange', () => {
-    if (document.visibilityState === 'visible' && sharedAudioContext && !isAudible(sharedAudioContext)) {
-      armResume(sharedAudioContext)
-    }
-  })
+  // Coming back from the background or the lock screen: the context may be
+  // interrupted (or closed) and resume() alone will not bring it back.
+  const revive = () => {
+    if (document.visibilityState !== 'visible') return
+    discardDeadContext()
+    const context = getSharedAudioContext()
+    if (context && !isAudible(context)) armResume(context)
+  }
+  document.addEventListener('visibilitychange', revive)
+  // iOS often restores the page without a visibilitychange; pageshow covers bfcache restores.
+  window.addEventListener('pageshow', revive)
+  window.addEventListener('focus', revive)
 }
 
 export function getSharedAudioContext() {
   const AudioContextCtor = resolveAudioContextConstructor()
   if (!AudioContextCtor) return null
-  if (sharedAudioContext && sharedAudioContext.state === 'closed') {
-    sharedAudioContext = null
-    stateListenerContext = null
-    pendingSound = null
-  }
+  discardDeadContext()
   if (!sharedAudioContext) {
     sharedAudioContext = new AudioContextCtor()
   }
@@ -216,6 +237,17 @@ export function runWithSharedAudioContext(play: (context: AudioContext) => void)
     } catch {
       // Audio must never break the interaction that triggered it.
     }
+    return
+  }
+  // A closed context will never start, and resume() on it stays pending forever —
+  // build a fresh one instead of parking this sound behind a promise that never settles.
+  if (isDeadContext(context)) {
+    discardDeadContext()
+    const fresh = getSharedAudioContext()
+    if (!fresh) return
+    pendingSound = { at: Date.now(), play }
+    armResume(fresh)
+    if (isAudible(fresh)) flushPendingSound(fresh)
     return
   }
   pendingSound = { at: Date.now(), play }

@@ -4,13 +4,92 @@ import type { AttackPackConfig, LearnerLocation } from './attackPackConfig'
 import type { RemediationDiagnosisEntry } from './diagnosisMemory'
 import {
   buildRemediationPromptHeader,
+  type ExamExemplar,
   type PriorRoundWrongRecord,
   type RemediationPromptStrategy,
   type UnitDiagnosisContext,
+  type WrongAttemptRecord,
 } from './remediationPrompts'
 import type { PalaceQuizQuestion, QuizNodeBindingEdge } from '@/shared/api/contracts'
 import { buildMindMapOutlineText } from '@/shared/lib/mindMapOutlineText'
 import { stripMindMapHtml } from '@/shared/lib/mindmapRichText'
+
+/** AI 生成的题不作为真题范本；手动录入、视觉/PDF导入与人工校对真题均可作为范本。 */
+function isNonAiExemplarSource(sourceKind: string): boolean {
+  if (!sourceKind) return true
+  if (sourceKind.startsWith('ai_') || sourceKind.includes('remediation')) return false
+  return true
+}
+
+function answerLabel(question: PalaceQuizQuestion): string {
+  const payload = question.answer_payload as Record<string, unknown> | null | undefined
+  const multi = payload?.correct_option_ids ?? payload?.correctOptionIds
+  if (Array.isArray(multi) && multi.length > 0) return multi.join('、')
+  const single = payload?.correct_option_id ?? payload?.correctOptionId
+  if (Array.isArray(single)) return single.join('、')
+  if (typeof single === 'string') return single
+  const reference = payload?.reference_answer
+  return typeof reference === 'string' ? reference.slice(0, 120) : ''
+}
+
+function extractCjkBigrams(text: string): Set<string> {
+  const clean = text.replace(/[^\u4e00-\u9fffA-Za-z0-9]/g, '')
+  const set = new Set<string>()
+  for (let i = 0; i < clean.length - 1; i += 1) {
+    set.add(clean.slice(i, i + 2))
+  }
+  return set
+}
+
+/**
+ * 从这些宫殿里挑几道真题当范本：优先挑与本次错题知识点相近、有逐项排错解析、
+ * 带真题/权威题库标记的标准 4 选项真题，排除当前错题本身与 AI 生成题。
+ */
+export function pickExamExemplars(
+  palaces: readonly AttackPalaceSection[],
+  limit = 4,
+  options?: { excludeIds?: ReadonlySet<number>; referenceText?: string },
+): ExamExemplar[] {
+  const seen = new Set<string>()
+  const excludeIds = options?.excludeIds
+  const refBigrams = options?.referenceText ? extractCjkBigrams(options.referenceText) : null
+  const scored: Array<{ score: number; exemplar: ExamExemplar }> = []
+  for (const palace of palaces) {
+    for (const question of palace.questions ?? []) {
+      if (excludeIds?.has(question.id)) continue
+      const kind = String(question.source_meta?.source_kind || '').trim()
+      if (!isNonAiExemplarSource(kind)) continue
+      if (question.question_type !== 'multiple_choice') continue
+      const stem = question.stem.trim()
+      if (!stem || seen.has(stem)) continue
+      seen.add(stem)
+      const analysis = (question.analysis || '').trim()
+      const opts = question.options ?? []
+      if (opts.length < 3) continue
+      let relevance = 0
+      if (refBigrams && refBigrams.size > 0) {
+        const qBigrams = extractCjkBigrams(`${stem} ${opts.map((o) => o.text).join(' ')}`)
+        let overlap = 0
+        qBigrams.forEach((bg) => { if (refBigrams.has(bg)) overlap += 1 })
+        relevance = Math.min(4, Math.floor(overlap / 3))
+      }
+      const realExamTag = /(真题|311|333|1000题|拆真题|肖秀荣|腿姐)/.test(stem) ? 2 : 0
+      scored.push({
+        score: relevance + realExamTag + (analysis.length > 80 ? 2 : analysis.length > 20 ? 1 : 0) + (opts.length === 4 ? 1 : 0),
+        exemplar: {
+          stem,
+          options: opts.map((option) => ({ id: option.id, text: option.text })),
+          answer: answerLabel(question),
+          analysis,
+        },
+      })
+    }
+  }
+  return scored
+    .sort((a, b) => b.score - a.score)
+    .slice(0, limit)
+    .map((item) => item.exemplar)
+}
 
 /**
  * 导出错题 puts this round's wrong questions on the clipboard, optionally with
@@ -92,6 +171,9 @@ export function buildTieredRemediationPackText({
   packConfig,
   learnerLocation,
   existingStems = [],
+  wrongHistory = {},
+  blueprintDirective = '',
+  totalCapOverride,
 }: {
   strategy: RemediationPromptStrategy
   roundNumber: number
@@ -106,6 +188,12 @@ export function buildTieredRemediationPackText({
   packConfig?: Partial<AttackPackConfig>
   learnerLocation?: LearnerLocation
   existingStems?: readonly string[]
+  /** 每道题最近几次做错的记录（来自 /quiz-remediation/wrong-history） */
+  wrongHistory?: Readonly<Record<string, readonly WrongAttemptRecord[]>>
+  /** 学习者确认过的命题蓝图（renderBlueprintDirective 的结果） */
+  blueprintDirective?: string
+  /** 多宫殿分摊后的当前任务总上限覆盖值 */
+  totalCapOverride?: number | null
 }) {
   const materialScope = packConfig?.materialScope ?? 'wrong_with_mindmap'
   const includeAnswerInfo = packConfig?.includeAnswerInfo ?? true
@@ -187,6 +275,15 @@ export function buildTieredRemediationPackText({
     packConfig,
     learnerLocation,
     existingStems,
+    examExemplars: pickExamExemplars(palaces, 4, {
+      excludeIds: new Set(questions.map((question) => question.id)),
+      referenceText: questions.map((question) => question.stem).join(' '),
+    }),
+    wrongHistory,
+    wrongQuestionIds: questions.map((question) => question.id).filter((id) => id > 0),
+    blueprintDirective,
+    sourceCount: questions.length,
+    totalCapOverride,
   })
   return [
     ...(promptHeader ? [promptHeader] : []),

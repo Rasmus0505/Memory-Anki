@@ -172,6 +172,23 @@ export function useQuizFlowWorkspace() {
   }, [goTo])
   const resumeAt = useMemo(() => (progress ? resumeIndex(progress, visible) : null), [progress, visible])
   const firstOpenAt = useMemo(() => (progress ? firstOpenIndex(progress, visible) : null), [progress, visible])
+  const unfinishedCount = useMemo(
+    () => (progress ? visible.filter((id) => !progress.states[id]?.resolved).length : 0),
+    [progress, visible],
+  )
+  /** 点底部「完成」时：还有未做的题先跳到第一道未完成的题，全部完成才弹出结算页。 */
+  const finishMain = useCallback(() => {
+    if (firstOpenAt != null) {
+      if (firstOpenAt === position) {
+        toast.info(`当前第 ${firstOpenAt + 1} 题还没作答，完成后再结算`)
+        return
+      }
+      jumpTo(firstOpenAt)
+      toast.info(`还有 ${unfinishedCount} 题未做，已跳到第 ${firstOpenAt + 1} 题`)
+      return
+    }
+    setPanel('settle')
+  }, [firstOpenAt, jumpTo, position, unfinishedCount])
 
   /** 章节地图点宫殿/单元：跳到那里第一道没做的题；不在勾选范围里就先切回全部题目。 */
   const focusQuestions = useCallback((questionIds: readonly number[]) => {
@@ -461,7 +478,7 @@ export function useQuizFlowWorkspace() {
   return {
     store, snapshot, session, progress, flow, answering, remediation,
     stage, setStage, panel, setPanel, direction,
-    visible, position, currentId, current, currentState, goTo, advance, back, jumpTo, resumeAt, firstOpenAt,
+    visible, position, currentId, current, currentState, goTo, advance, back, jumpTo, resumeAt, firstOpenAt, unfinishedCount, finishMain,
     resetCurrentAnswer,
     interlude, interludeItem, pendingInterludes,
     interactionRef, fontScale, lookupFocus, lookupTarget, palaceTitle,

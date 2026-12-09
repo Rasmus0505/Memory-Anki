@@ -9,12 +9,23 @@ import {
 
 export const PWA_SWIPE_CARD_GAP_PX = 12
 const AXIS_LOCK_THRESHOLD_PX = 6
+const HANDOFF_ENGAGE_PX = 8
 const MIN_FLICK_DISTANCE_PX = 24
 const FLICK_VELOCITY_PX_MS = 0.32
 const VELOCITY_WINDOW_MS = 95
 const FALLBACK_COMMIT_DISTANCE_PX = 52
 const MAX_COMMIT_DISTANCE_PX = 110
 const COMMIT_RATIO = 0.2
+
+function triggerSwipeHaptic() {
+  try {
+    if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
+      navigator.vibrate(8)
+    }
+  } catch {
+    // Ignore on browsers that block vibrate without gesture permission
+  }
+}
 
 interface VelocitySample {
   y: number
@@ -25,8 +36,12 @@ interface TouchTrack {
   startX: number
   startY: number
   startTime: number
+  lastTouchY: number
   dragOriginY: number
   lastOffset: number
+  edgePullPx: number
+  handoffDir: -1 | 0 | 1
+  crossedCommitThreshold: boolean
   scroller: HTMLElement | null
   canScrollDown: boolean
   canScrollUp: boolean
@@ -109,11 +124,13 @@ export function useDouyinSwipePhysics({
   onCommitPrev: () => void
 }) {
   const [neighborDir, setNeighborDir] = useState<-1 | 0 | 1>(0)
+  const [touchPrimed, setTouchPrimed] = useState(false)
   const [suppressEnterAnim, setSuppressEnterAnim] = useState(false)
 
   const touchRef = useRef<TouchTrack | null>(null)
   const pendingAnimRef = useRef<PendingAnimation | null>(null)
   const neighborDirRef = useRef<-1 | 0 | 1>(0)
+  const touchPrimedRef = useRef(false)
   const suppressNextEnterRef = useRef(false)
   const wheelAccRef = useRef(0)
   const wheelLockUntilRef = useRef(0)
@@ -127,12 +144,31 @@ export function useDouyinSwipePhysics({
     setNeighborDir(next)
   }, [])
 
+  const updateTouchPrimed = useCallback((next: boolean) => {
+    if (touchPrimedRef.current === next) return
+    touchPrimedRef.current = next
+    setTouchPrimed(next)
+  }, [])
+
+  const setDragProgress = useCallback((progress: number, transitionMs?: number) => {
+    const stage = stageRef.current
+    if (!stage) return
+    stage.style.setProperty('--qf-drag-p', Math.max(0, Math.min(1, progress)).toFixed(4))
+    if (transitionMs != null) {
+      stage.style.setProperty('--qf-drag-ms', `${transitionMs}ms`)
+    } else {
+      stage.style.setProperty('--qf-drag-ms', '0ms')
+    }
+  }, [stageRef])
+
   const clearTrackTransform = useCallback(() => {
     const track = trackRef.current
-    if (!track) return
-    track.style.transition = 'none'
-    track.style.transform = 'translate3d(0, 0, 0)'
-  }, [trackRef])
+    if (track) {
+      track.style.transition = 'none'
+      track.style.transform = 'translate3d(0, 0, 0)'
+    }
+    setDragProgress(0)
+  }, [setDragProgress, trackRef])
 
   const cancelPendingAnimation = useCallback(
     (flushCommit: boolean) => {
@@ -153,13 +189,14 @@ export function useDouyinSwipePhysics({
     if (body) body.scrollTop = 0
     clearTrackTransform()
     updateNeighborDir(0)
+    updateTouchPrimed(false)
     if (suppressNextEnterRef.current) {
       suppressNextEnterRef.current = false
       setSuppressEnterAnim(true)
     } else {
       setSuppressEnterAnim(false)
     }
-  }, [cardKey, cancelPendingAnimation, clearTrackTransform, scrollBodyRef, updateNeighborDir])
+  }, [cardKey, cancelPendingAnimation, clearTrackTransform, scrollBodyRef, updateNeighborDir, updateTouchPrimed])
 
   useLayoutEffect(() => {
     const stage = stageRef.current
@@ -205,6 +242,7 @@ export function useDouyinSwipePhysics({
       // Force transition start from the exact current GPU transform position.
       track.style.transition = `transform ${durationMs}ms cubic-bezier(0.22, 1, 0.36, 1)`
       track.style.transform = `translate3d(0, ${targetY}px, 0)`
+      setDragProgress(kind === 'cancel' ? 0 : 1, durationMs)
     }
 
     const handleTouchStart = (event: globalThis.TouchEvent) => {
@@ -222,6 +260,9 @@ export function useDouyinSwipePhysics({
         clearTrackTransform()
       }
 
+      // Prime adjacent mirror cards on touchstart so frame 0 of dragging has zero React mount jank.
+      updateTouchPrimed(true)
+
       const scroller = resolveScroller(event.target)
       const edges = readScrollEdges(scroller)
       const now = Date.now()
@@ -229,8 +270,12 @@ export function useDouyinSwipePhysics({
         startX: touch.clientX,
         startY: touch.clientY,
         startTime: now,
+        lastTouchY: touch.clientY,
         dragOriginY: touch.clientY,
         lastOffset: 0,
+        edgePullPx: 0,
+        handoffDir: 0,
+        crossedCommitThreshold: false,
         scroller,
         canScrollDown: edges.canScrollDown,
         canScrollUp: edges.canScrollUp,
@@ -248,6 +293,8 @@ export function useDouyinSwipePhysics({
       const now = Date.now()
       const dx = touch.clientX - trackState.startX
       const dy = touch.clientY - trackState.startY
+      const stepDy = touch.clientY - trackState.lastTouchY
+      trackState.lastTouchY = touch.clientY
 
       trackState.samples.push({ y: touch.clientY, t: now })
       while (
@@ -276,11 +323,61 @@ export function useDouyinSwipePhysics({
         setSuppressEnterAnim(true)
       }
 
+      // Seamless scroll-to-swipe handoff: once inner scroll hits bottom/top and the user
+      // keeps pulling without lifting their finger, smoothly hand off into vertical card swipe.
+      if (trackState.lockedAxis === 'scroll') {
+        if (Math.abs(dx) > Math.abs(dy) * 1.15) return
+        const liveEdges = readScrollEdges(trackState.scroller)
+        const pullingPastBottom = stepDy < 0 && !liveEdges.canScrollDown
+        const pullingPastTop = stepDy > 0 && !liveEdges.canScrollUp
+        if (pullingPastBottom || pullingPastTop) {
+          // Reset accumulation if direction flipped
+          if (
+            (pullingPastBottom && trackState.edgePullPx > 0)
+            || (pullingPastTop && trackState.edgePullPx < 0)
+          ) {
+            trackState.edgePullPx = 0
+          }
+          trackState.edgePullPx += stepDy
+          if (Math.abs(trackState.edgePullPx) >= HANDOFF_ENGAGE_PX) {
+            trackState.lockedAxis = 'vertical-swipe'
+            trackState.handoffDir = trackState.edgePullPx < 0 ? 1 : -1
+            trackState.dragOriginY = touch.clientY
+            trackState.lastOffset = 0
+            trackState.crossedCommitThreshold = false
+            trackState.samples = [{ y: touch.clientY, t: now }]
+            setSuppressEnterAnim(true)
+          } else {
+            return
+          }
+        } else {
+          trackState.edgePullPx = 0
+          return
+        }
+      }
+
       if (trackState.lockedAxis !== 'vertical-swipe') return
+
+      const rawOffset = touch.clientY - trackState.dragOriginY
+
+      // If handed off from inner scroll and the user reverses back into the card, yield back to scroll.
+      if (
+        (trackState.handoffDir === 1 && rawOffset > 0)
+        || (trackState.handoffDir === -1 && rawOffset < 0)
+      ) {
+        trackState.lockedAxis = 'scroll'
+        trackState.handoffDir = 0
+        trackState.edgePullPx = 0
+        trackState.lastOffset = 0
+        trackState.crossedCommitThreshold = false
+        clearTrackTransform()
+        updateNeighborDir(0)
+        return
+      }
+
       if (event.cancelable) event.preventDefault()
 
       const { hasNext: canNext, hasPrev: canPrev } = latestRef.current
-      const rawOffset = touch.clientY - trackState.dragOriginY
       const stageHeight = stage.clientHeight
 
       if (rawOffset < 0) {
@@ -295,29 +392,45 @@ export function useDouyinSwipePhysics({
         : rawOffset
       trackState.lastOffset = visualOffset
 
+      const distThreshold = stageHeight > 0
+        ? Math.min(stageHeight * COMMIT_RATIO, MAX_COMMIT_DISTANCE_PX)
+        : FALLBACK_COMMIT_DISTANCE_PX
+      const pastThreshold = !atEdge && Math.abs(visualOffset) >= distThreshold
+      if (pastThreshold !== trackState.crossedCommitThreshold) {
+        trackState.crossedCommitThreshold = pastThreshold
+        if (pastThreshold) triggerSwipeHaptic()
+      }
+
       const trackEl = trackRef.current
       if (trackEl) {
         trackEl.style.transition = 'none'
         trackEl.style.transform = `translate3d(0, ${visualOffset}px, 0)`
       }
+      const progress = stageHeight > 0 ? Math.min(1, Math.abs(visualOffset) / stageHeight) : 0
+      setDragProgress(progress)
     }
 
     const resetOrSpringBack = (currentOffset: number, stageHeight: number) => {
       if (stageHeight <= 0 || Math.abs(currentOffset) < 1) {
         clearTrackTransform()
         updateNeighborDir(0)
+        updateTouchPrimed(false)
         return
       }
       animateTrackTo(0, 230, 'cancel', () => {
         clearTrackTransform()
         updateNeighborDir(0)
+        updateTouchPrimed(false)
       })
     }
 
     const handleTouchEnd = (event: globalThis.TouchEvent) => {
       const trackState = touchRef.current
       touchRef.current = null
-      if (!trackState || latestRef.current.disabled || trackState.lockedAxis === 'scroll') return
+      if (!trackState || latestRef.current.disabled || trackState.lockedAxis === 'scroll') {
+        updateTouchPrimed(false)
+        return
+      }
 
       const touch = event.changedTouches[0]
       if (!touch) {
@@ -335,23 +448,28 @@ export function useDouyinSwipePhysics({
         trackState.samples,
         touch.clientY,
         now,
-        trackState.startY,
-        trackState.startTime,
+        trackState.handoffDir !== 0 ? trackState.dragOriginY : trackState.startY,
+        trackState.handoffDir !== 0 ? (trackState.samples[0]?.t ?? trackState.startTime) : trackState.startTime,
       )
 
       // Determine intended displacement: prefer live drag offset when locked,
       // fallback to totalDy for ultra-fast flicks where touchmove was coalesced.
-      const effectiveDy = trackState.lockedAxis === 'vertical-swipe' && trackState.lastOffset !== 0
+      const isHandoff = trackState.handoffDir !== 0
+      const effectiveDy = isHandoff
         ? trackState.lastOffset
-        : totalDy
+        : trackState.lockedAxis === 'vertical-swipe' && trackState.lastOffset !== 0
+          ? trackState.lastOffset
+          : totalDy
 
-      const horizontalDominated = Math.abs(totalDy) < Math.max(MIN_FLICK_DISTANCE_PX, totalDx * 1.15)
+      const horizontalDominated = isHandoff
+        ? Math.abs(effectiveDy) < MIN_FLICK_DISTANCE_PX
+        : Math.abs(totalDy) < Math.max(MIN_FLICK_DISTANCE_PX, totalDx * 1.15)
       const distThreshold = stageHeight > 0
         ? Math.min(stageHeight * COMMIT_RATIO, MAX_COMMIT_DISTANCE_PX)
         : FALLBACK_COMMIT_DISTANCE_PX
 
-      const canSwipeUp = !trackState.canScrollDown && canNext
-      const canSwipeDown = !trackState.canScrollUp && canPrev
+      const canSwipeUp = (isHandoff || !trackState.canScrollDown) && canNext
+      const canSwipeDown = (isHandoff || !trackState.canScrollUp) && canPrev
 
       const commitNext =
         !horizontalDominated
@@ -376,6 +494,7 @@ export function useDouyinSwipePhysics({
       if (stageHeight <= 0) {
         clearTrackTransform()
         updateNeighborDir(0)
+        updateTouchPrimed(false)
         suppressNextEnterRef.current = true
         if (commitNext) goNext()
         else goPrev()
@@ -413,7 +532,7 @@ export function useDouyinSwipePhysics({
       stage.removeEventListener('touchcancel', handleTouchCancel)
       cancelPendingAnimation(false)
     }
-  }, [cancelPendingAnimation, clearTrackTransform, scrollBodyRef, stageRef, trackRef, updateNeighborDir])
+  }, [cancelPendingAnimation, clearTrackTransform, scrollBodyRef, setDragProgress, stageRef, trackRef, updateNeighborDir, updateTouchPrimed])
 
   const handleWheel = useCallback((event: WheelEvent<HTMLDivElement>) => {
     const { disabled: isDisabled, hasNext: canNext, hasPrev: canPrev, onCommitNext: goNext, onCommitPrev: goPrev } = latestRef.current
@@ -440,6 +559,7 @@ export function useDouyinSwipePhysics({
 
   return {
     neighborDir,
+    touchPrimed,
     suppressEnterAnim,
     handleWheel,
   }

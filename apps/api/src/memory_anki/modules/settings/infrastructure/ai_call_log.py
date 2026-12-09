@@ -42,11 +42,13 @@ def append(entry: dict[str, Any]) -> None:
         "label": _clip(entry.get("label"), 80),
         "relay": _clip(entry.get("relay"), 60),
         "model": _clip(entry.get("model"), 120),
+        "effort": _clip(entry.get("effort"), 16),
         "ok": bool(entry.get("ok")),
         "latency_ms": max(0, int(entry.get("latency_ms") or 0)),
         "error": _clip(entry.get("error"), 300),
         "prompt_chars": max(0, int(entry.get("prompt_chars") or 0)),
         "reply_chars": max(0, int(entry.get("reply_chars") or 0)),
+        "reasoning_tokens": max(0, int(entry.get("reasoning_tokens") or 0)),
         "attempt": max(1, int(entry.get("attempt") or 1)),
         "stopped": bool(entry.get("stopped")),
     }

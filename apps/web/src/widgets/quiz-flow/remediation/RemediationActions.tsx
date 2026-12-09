@@ -8,8 +8,8 @@ export type RemediationMethod = 'manual' | 'ai'
 export type RemediationRun = 'copy' | 'paste' | 'ai'
 
 const FIELDS: Record<RemediationMethod, readonly RemediationOptionKey[]> = {
-  manual: ['batch', 'placement'],
-  ai: ['batch', 'trigger', 'placement', 'continuation'],
+  manual: ['batch', 'count', 'placement'],
+  ai: ['batch', 'count', 'trigger', 'placement', 'continuation'],
 }
 
 function MethodTab({ active, busy, icon, title, hint, onClick }: {

@@ -1,6 +1,7 @@
 import { useEffect, useState, type ReactNode, type RefObject } from 'react'
 import type { PalaceQuizQuestion } from '@/shared/api/contracts'
-import type { QuizRuntimeState } from '@/modules/quiz/public'
+import { resolveQuizFinishAction, type QuizRuntimeState } from '@/modules/quiz/public'
+import { toast } from '@/shared/feedback/toast'
 import type { RemediationDiagnosisEntry } from '@/widgets/quiz-wrong-export/diagnosisMemory'
 import type { UnitPreviewCoverage } from '../remediation/previewModel'
 import { QuizDiagnosisMemoryStrip } from '../remediation/QuizDiagnosisMemoryStrip'
@@ -224,6 +225,15 @@ export function PwaPreviewSwipePanel({
 
   const prevPreviewItem = previewDeck.items[previewDeck.activeIndex - 1] ?? null
   const nextPreviewItem = previewDeck.items[previewDeck.activeIndex + 1] ?? null
+  const previewFinish = resolveQuizFinishAction({
+    count: previewDeck.items.length,
+    currentIndex: previewDeck.activeIndex,
+    stateAt: (idx) => (previewDeck.items[idx] ? previewDeck.states[previewDeck.items[idx].id] : undefined),
+    completeLabel: '完成',
+    onComplete: () => setWrapUpOpen(true),
+    onJump: previewDeck.onSelectIndex,
+    onNotify: (message) => toast.info(message),
+  })
 
   return (
     <div className="relative flex min-h-0 flex-1 flex-col">
@@ -269,7 +279,8 @@ export function PwaPreviewSwipePanel({
       onToggleMark={() => undefined}
       onSwipeNext={() => onMoveBy(1)}
       onSwipePrev={() => onMoveBy(-1)}
-      onFinish={() => setWrapUpOpen(true)}
+      onFinish={previewFinish.onClick}
+      finishLabel={previewFinish.label}
       isTempAi
       isCollectedAi={currentItem.remediationMeta.savedQuestionId != null}
       collectingAi={previewDeck.collectingId === currentItem.id}
@@ -360,6 +371,22 @@ export function PwaRemediationSwipePanel({
 }) {
   const prevItem = items[remediationDeck.activeIndex - 1] ?? null
   const nextItem = items[remediationDeck.activeIndex + 1] ?? null
+  const remediationFinish = resolveQuizFinishAction({
+    count: items.length,
+    currentIndex: remediationDeck.activeIndex,
+    stateAt: (idx) => (items[idx] ? states[items[idx].id] : undefined),
+    completeLabel: '完成',
+    onComplete: () => {
+      if (wrongCount > 0) {
+        remediationDeck.onStartNextRound()
+        remediationDeck.onImportOpenChange(true)
+      } else {
+        onSelectMain()
+      }
+    },
+    onJump: remediationDeck.onSelectIndex,
+    onNotify: (message) => toast.info(message),
+  })
 
   return (
     <PwaQuizSwipeStage
@@ -404,14 +431,8 @@ export function PwaRemediationSwipePanel({
       onToggleMark={() => undefined}
       onSwipeNext={() => onMoveBy(1)}
       onSwipePrev={() => onMoveBy(-1)}
-      onFinish={() => {
-        if (wrongCount > 0) {
-          remediationDeck.onStartNextRound()
-          remediationDeck.onImportOpenChange(true)
-        } else {
-          onSelectMain()
-        }
-      }}
+      onFinish={remediationFinish.onClick}
+      finishLabel={remediationFinish.label}
       latestReceipt={activeReceipt}
       onStartNextRound={() => {
         remediationDeck.onStartNextRound()

@@ -26,8 +26,13 @@ from memory_anki.infrastructure.db._tables.palaces import PalaceQuizQuestion
 from memory_anki.infrastructure.db._tables.quiz_ai_chat import QuizAiChatMessage, QuizAiChatThread
 from memory_anki.infrastructure.llm import (
     OpenAICompatibleChatConfig,
+    build_openai_reasoning_payload,
+    extract_usage_tokens,
+    is_unsupported_param_error,
     stream_chat_completion_text,
     stream_gemini_text,
+    strip_reasoning_params,
+    supports_temperature_for_model,
 )
 from memory_anki.platform.application import (
     AiAllRelaysFailed,
@@ -38,81 +43,81 @@ from memory_anki.platform.application import (
     runtime_chain,
 )
 
+from .ai_chat_context import resolve_extra_attachments
 from .question_contracts import PalaceQuizNotFoundError, PalaceQuizValidationError
 
 MAX_QUESTION_CHARS = 4_000
-MAX_ATTACHMENT_CHARS = {"question": 20_000, "mindmap": 80_000}
-ATTACHMENT_LABELS = {"question": "题目+选项", "mindmap": "宫殿导图"}
+MAX_ATTACHMENT_CHARS = {
+    "question": 20_000,
+    "mindmap": 80_000,
+    "extra_mindmap": 16_000,
+    "extra_question": 8_000,
+    "note": 8_000,
+    "auto_recall": 8_000,
+}
+ATTACHMENT_LABELS = {
+    "question": "题目+选项",
+    "mindmap": "本宫殿导图",
+    "extra_mindmap": "其他宫殿导图",
+    "extra_question": "参考题",
+    "note": "补充笔记",
+    "auto_recall": "智能关联",
+}
 MAX_HISTORY_MESSAGES = 40
 MAX_APPEND_CHARS = 20_000
 # Socket read timeout: how long the model may stay completely silent before we give up.
 REPLY_TIMEOUT_SECONDS = 180
 
-STYLES = ("concise", "detailed")
-DEFAULT_STYLE = "concise"
+STYLES = ("concise", "balanced", "detailed")
+DEFAULT_STYLE = "balanced"
 
 _BASE_RULES = (
-    "通用要求：\n"
-    "1. 用中文；先给结论再讲理由；不说客套话，不复述题目，不重复用户的话；\n"
-    "2. 块里可以用 Markdown 的加粗、列表、短代码块；不要用表格（手机上会挤成一团）；\n"
-    "3. 附了导图时，用「」引用导图里的节点原名，把讲解挂回用户自己的知识结构；"
-    "导图里没有、但考试需要的点，标注「导图外补充」；\n"
-    "4. 用户答错时：指出错在哪一步、他为什么会这样想、以后怎样一眼区分正确选项；\n"
-    "5. 如果题目、答案或解析本身有错误，直接指出并说明依据；\n"
-    "6. 不确定的内容明说不确定，不编造人物、年份、出处或页码；\n"
-    "7. 追问时紧接上文回答，不要从头重讲。"
-)
-
-_BLOCK_PROTOCOL = (
-    "输出格式（很重要，界面会按它渲染成卡片）：把回答分成若干「块」，每块格式如下，块之间空一行，块外不要写别的文字：\n"
-    "::: 块名\n"
-    "块内容（可用 Markdown 加粗、列表）\n"
-    ":::\n"
-    "可用的块名只有这些：\n"
-    "- 结论：一两句话的直接答案，必须有，放第一个；\n"
-    "- 选项：选择题逐项解析，每个选项一行，写成「- A｜✓｜理由」或「- B｜✗｜错在哪」（✓ 表示这一项正确/应选，✗ 表示错误/不选）；\n"
-    "- 要点：分点讲理由或依据，每条一行，以「- 」开头，每条不要超过 50 字；\n"
-    "- 错因：用户答错时，指出错在哪一步、为什么会这样想；\n"
-    "- 对比：几个易混概念并排比较，每条一行，用「｜」隔开 2~3 个概念，写成「- **甲**：特点 ｜ **乙**：特点」；\n"
-    "- 表格：多个对象在多个维度上的对照（如各学制的时间、地位、特征），用标准 Markdown 表格，"
-    "首列是对象名，最多 5 列、8 行，单元格里只放短语；\n"
-    "- 时间线：按时间或阶段先后的脉络，每条一行，写成「- 1902｜壬寅学制｜一句话说明」；\n"
-    "- 导图：把这题挂回导图，写出相关节点原名，用「」括起来；\n"
-    "- 口诀：一个记忆抓手（口诀、联想或画面），一两句；\n"
-    "- 考法：这个考点常见的设问角度和陷阱；\n"
-    "- 提醒：题目/答案/解析本身可能有误，或你不确定的地方。\n"
-    "怎么选块：问「各个 X 的特征/区别」→ 先结论，再用表格（多维度）或对比（两三个）；"
-    "问先后演变 → 时间线；选择题问「为什么选 B/其他选项错在哪」→ 选项。"
-    "只写对这道题有用的块，没内容就不要写；换行必须用真正的换行，不要把多条内容挤在同一行。"
+    "回答原则：\n"
+    "1. 用通俗、精准、有洞察力的中文回答，像一位经验丰富的考研一对一名师在书桌旁给你讲题；先直给结论或点破核心困惑，不说客套话，不机械复述题干；\n"
+    "2. 打破单一宫殿视野：除了当前题和本宫殿导图，你还可能收到学习者勾选或系统智能关联的【其他宫殿导图】【库内相关题】【学科知识目录】。"
+    "当学习者提到「之前有道题」「另一个时期/概念怎么区分」时，优先对照这些真实素材点名对比，把跨章节的知识脉络打通；\n"
+    "3. 附有导图时，用「」引用导图节点原名，把新理解挂回他自己的知识体系；导图里没有但考试高频的点，自然顺手补上并标注（导图外补充）；\n"
+    "4. 学习者答错时，直接说清他为什么容易被误选项吸引、误选项和正解的精准分界线在哪里、下次看到什么关键词一眼锁定；\n"
+    "5. 自然流畅地使用标准 Markdown 排版——该用一段话直说就用一段话，需要多维度对照时用简洁 Markdown 表格（最多 4~5 列、短语精炼），"
+    "讲历史演变用时间脉络列表，需要强调记忆口诀或一句话抓手时用 `>` 引用块；绝不机械套固定模板，也不硬塞与当前问题无关的栏目；\n"
+    "6. 如果题目、参考答案或解析本身有误或表述有争议，直接指出并给出依据；拿不准的史实、年份或出处坦诚说明，绝不编造；\n"
+    "7. 追问时紧接上文推进，简短问题简短答，不要从头再背一遍。"
 )
 
 _STYLE_RULES = {
     "concise": (
-        "回答风格：简洁（像老师在错题旁写的批注）。\n"
-        "- 用到的块：结论 + 要点（最多 4 条，每条不超过 40 字），有用时再加口诀；答错时用错因代替要点；\n"
-        "- 全文尽量不超过 250 字。用户说「详细点」时再展开。"
+        "当前风格：简洁。\n"
+        "- 直击要害、少废话：先一句给结论，再用 2~4 条短句讲清最核心的区分点或错因；"
+        "简单追问 2~3 句话即可答完，不展开铺陈。"
+    ),
+    "balanced": (
+        "当前风格：自然（推荐）。\n"
+        "- 篇幅随问题复杂度自适应：问一个词或一个年份就 3~5 句话讲透；问错因、多概念对比或跨时期脉络就自然展开，"
+        "用表格/列表把易混边界讲清楚，顺手给一句好记的记忆抓手；不凑字数，也不强行截断。"
     ),
     "detailed": (
-        "回答风格：讲透（像一对一答疑）。按这个顺序用块：结论 → 选项（选择题时）→ 要点（原理、依据、关键原文）→ 错因（答错时）"
-        " → 表格/对比/时间线（按内容选最合适的）→ 导图（有导图时）→ 口诀 → 考法 → 提醒（如需要）。\n"
-        "全文一般 500~900 字；某一块对这道题没有意义就跳过，不灌水。"
+        "当前风格：讲透。\n"
+        "- 像专题答疑一样彻底打通：先结论，再逐项拆解选项或错因，主动把相关概念/跨章节脉络用对比表或时间线串起来，"
+        "挂回导图节点，点破考研常见设问陷阱，并给一个能长期记住的记忆抓手。"
     ),
 }
+
 
 def build_system_prompt(*, style: str = DEFAULT_STYLE, location: dict[str, str] | None = None) -> str:
     location = location or {}
     subject = location.get("subject", "").strip()
     persona = f"{subject}考研辅导老师" if subject else "考研辅导老师"
     lines = [
-        f"你是用户刷题备考时身边的{persona}。用户会给你一道题（题干、选项、正确答案、解析、他自己的作答），"
-        "有时还会附上这道题所属记忆宫殿的思维导图（那是用户自己的知识笔记）。",
+        f"你是用户刷题备考时身边的{persona}。你会收到当前题目（题干、选项、答案解析与作答记录）、"
+        "本宫殿思维导图，以及学习者额外勾选或系统自动关联的其他宫殿导图与相关题库真题。",
     ]
     where = " › ".join(
         part for part in (subject, location.get("chapter", "").strip(), location.get("palace", "").strip()) if part
     )
     if where:
-        lines.append(f"用户当前学习位置：{where}。讲解时贴合这门课这一章的考查重点，不要扯到无关章节。")
-    lines.append(_BLOCK_PROTOCOL)
+        lines.append(
+            f"当前所在位置：{where}。以此为锚点回答，但需要跨宫殿、跨章节串联或对比其他真题时，主动打通说明，不必画地为牢。"
+        )
     lines.append(_STYLE_RULES.get(style, _STYLE_RULES[DEFAULT_STYLE]))
     lines.append(_BASE_RULES)
     return "\n\n".join(lines)
@@ -364,20 +369,24 @@ def _normalize_attachments(raw: Any) -> list[dict[str, str]]:
     if not isinstance(raw, list):
         raise PalaceQuizValidationError("attachments 必须是列表。")
     result: list[dict[str, str]] = []
-    seen: set[str] = set()
+    seen_keys: set[tuple[str, str]] = set()
+    multi_allowed = {"extra_mindmap", "extra_question"}
     for item in raw:
         if not isinstance(item, dict):
             continue
         kind = str(item.get("kind") or "")
-        if kind not in MAX_ATTACHMENT_CHARS or kind in seen:
+        if kind not in MAX_ATTACHMENT_CHARS:
             continue
         text = str(item.get("text") or "").strip()
         if not text:
             continue
         if len(text) > MAX_ATTACHMENT_CHARS[kind]:
             text = text[: MAX_ATTACHMENT_CHARS[kind]] + "\n…（内容过长，后面已截断）"
-        seen.add(kind)
         label = _clip(str(item.get("label") or ATTACHMENT_LABELS[kind]), 120)
+        dedup_key = (kind, label if kind in multi_allowed else "")
+        if dedup_key in seen_keys:
+            continue
+        seen_keys.add(dedup_key)
         result.append({"kind": kind, "label": label, "text": text})
     return result
 
@@ -480,7 +489,7 @@ def prepare_ask(session: Session, provider: AiRuntimeProvider, data: dict[str, A
         raw_attachments = data.get("attachments")
         kept_repeated: list[dict[str, Any]] = []
         edit_id = data.get("edit_message_id")
-        if edit_id not in (None, ""):
+        if edit_id is not None and edit_id != "":
             # 编辑重发：这条消息和它之后的所有消息都撤掉，用新内容重新问；没传新背景就沿用原来的。
             target = next((row for row in rows if row.id == int(edit_id)), None)
             if target is None or target.role != "user":
@@ -500,7 +509,22 @@ def prepare_ask(session: Session, provider: AiRuntimeProvider, data: dict[str, A
             if item.get("text")
         }
         attachments: list[dict[str, Any]] = list(kept_repeated)
-        for item in _normalize_attachments(raw_attachments):
+        incoming_attachments: list[Any] = list(raw_attachments) if isinstance(raw_attachments, list) else []
+        extra_ctx = data.get("extra_context")
+        if isinstance(extra_ctx, dict):
+            extra_resolved = resolve_extra_attachments(
+                session,
+                current_palace_id=thread.palace_id,
+                current_question_id=thread.question_id,
+                user_message=content,
+                question_stem=thread.question_stem or str(data.get("question_stem") or ""),
+                palace_ids=extra_ctx.get("palace_ids") if isinstance(extra_ctx.get("palace_ids"), list) else None,
+                question_ids=extra_ctx.get("question_ids") if isinstance(extra_ctx.get("question_ids"), list) else None,
+                custom_note=str(extra_ctx.get("custom_note") or ""),
+                auto_recall=bool(extra_ctx.get("auto_recall")),
+            )
+            incoming_attachments.extend(extra_resolved)
+        for item in _normalize_attachments(incoming_attachments):
             if (item["kind"], item["text"]) in sent_before:
                 attachments.append(
                     {"kind": item["kind"], "label": item["label"], "repeated": True, "chars": len(item["text"])}
@@ -544,6 +568,13 @@ def prepare_ask(session: Session, provider: AiRuntimeProvider, data: dict[str, A
     )
 
 
+def _effective_effort(runtime: ResolvedAiRuntime) -> str:
+    raw = str(getattr(runtime, "effort", "") or "").strip()
+    if raw in ("off", "low", "medium", "high"):
+        return raw
+    return "medium" if runtime.thinking_enabled else "off"
+
+
 def _stream_one(
     plan: AskPlan,
     runtime: ResolvedAiRuntime,
@@ -551,47 +582,71 @@ def _stream_one(
     instructions: str,
     on_thinking: Callable[[str], None] | None,
     on_status: Callable[[str], None] | None,
+    stream_meta: dict[str, Any] | None = None,
 ) -> Iterator[str]:
-    level = getattr(runtime, "effort", None)
-    level = level if level in ("low", "medium", "high") else "medium"
+    level = _effective_effort(runtime)
     if runtime.protocol == "gemini":
         transcript = "\n\n".join(
             f"{'用户' if m['role'] == 'user' else '老师'}：\n{m['content']}" for m in plan.messages
         )
         yield from stream_gemini_text(
             base_url=runtime.base_url, api_key=runtime.api_key, model=runtime.model,
-            instruction=instructions, prompt=transcript, thinking=runtime.thinking_enabled,
-            effort=level if runtime.thinking_enabled else None, response_mime_type=None,
+            instruction=instructions, prompt=transcript, thinking=level != "off",
+            effort=level if level != "off" else None, response_mime_type=None,
             on_thought=on_thinking, on_status=on_status,
         )
         return
-    payload = dict(runtime.extra_payload or {})
-    if runtime.thinking_enabled:
-        payload["reasoning_effort"] = level
-    metadata: dict[str, Any] = {}
+    payload = build_openai_reasoning_payload(
+        model=runtime.model,
+        effort=level,
+        base_extra=runtime.extra_payload,
+    )
+    payload["stream_options"] = {"include_usage": True}
+    metadata: dict[str, Any] = stream_meta if stream_meta is not None else {}
     if on_thinking is not None:
         metadata["on_reasoning"] = on_thinking
-    yield from stream_chat_completion_text(
-        config=OpenAICompatibleChatConfig(
-            api_key=runtime.api_key, base_url=runtime.base_url, model=runtime.model,
-            temperature=0.4 if runtime.supports_temperature else None,
-            timeout_seconds=REPLY_TIMEOUT_SECONDS, max_retries=0,
-        ),
-        messages=[{"role": "system", "content": instructions}, *plan.messages],
-        extra_payload=payload or None,
-        stream_metadata=metadata,
+    use_temp = supports_temperature_for_model(runtime.model, default=runtime.supports_temperature)
+    config = OpenAICompatibleChatConfig(
+        api_key=runtime.api_key, base_url=runtime.base_url, model=runtime.model,
+        temperature=0.4 if use_temp else None,
+        timeout_seconds=REPLY_TIMEOUT_SECONDS, max_retries=0,
     )
+    messages = [{"role": "system", "content": instructions}, *plan.messages]
+    produced_any = False
+    try:
+        for chunk in stream_chat_completion_text(
+            config=config,
+            messages=messages,
+            extra_payload=payload or None,
+            stream_metadata=metadata,
+        ):
+            produced_any = True
+            yield chunk
+    except Exception as exc:
+        if not produced_any and payload and is_unsupported_param_error(exc):
+            fallback_payload = strip_reasoning_params(payload)
+            yield from stream_chat_completion_text(
+                config=config,
+                messages=messages,
+                extra_payload=fallback_payload,
+                stream_metadata=metadata,
+            )
+            return
+        raise
 
 
 def _log_attempt(
     plan: AskPlan, info: dict[str, Any], produced: int, *, ok: bool, error: str = "", stopped: bool = False
 ) -> None:
     runtime = info["runtime"]
+    tokens = extract_usage_tokens(info.get("stream_meta", {}).get("usage"))
     record_call(
         plan.recorder, scene="ask", label=str(plan.thread.get("title") or ""),
-        relay=relay_label(runtime), model=runtime.model, ok=ok,
+        relay=relay_label(runtime), model=runtime.model, effort=_effective_effort(runtime), ok=ok,
         latency_ms=int((time.monotonic() - info["started"]) * 1000), error=error,
-        prompt_chars=info["prompt_chars"], reply_chars=produced, attempt=info["attempt"], stopped=stopped,
+        prompt_chars=info["prompt_chars"], reply_chars=produced,
+        reasoning_tokens=tokens.get("reasoning_tokens", 0),
+        attempt=info["attempt"], stopped=stopped,
     )
 
 
@@ -601,6 +656,7 @@ def iter_reply(
     on_thinking: Callable[[str], None] | None = None,
     on_status: Callable[[str], None] | None = None,
     on_switch: Callable[[str], None] | None = None,
+    on_usage: Callable[[dict[str, Any]], None] | None = None,
 ) -> Iterator[str]:
     """Yield answer text. ``on_thinking`` receives the model's reasoning text when the
     provider streams it, so a long think shows progress instead of a silent wait.
@@ -618,11 +674,16 @@ def iter_reply(
             instructions += "\n" + runtime.prompt_override
         started = time.monotonic()
         produced = 0
-        attempt_info = {"runtime": runtime, "attempt": attempt, "started": started, "prompt_chars": prompt_chars}
+        stream_meta: dict[str, Any] = {}
+        attempt_info = {
+            "runtime": runtime, "attempt": attempt, "started": started,
+            "prompt_chars": prompt_chars, "stream_meta": stream_meta,
+        }
 
         try:
             for delta in _stream_one(
-                plan, runtime, instructions=instructions, on_thinking=on_thinking, on_status=on_status
+                plan, runtime, instructions=instructions, on_thinking=on_thinking,
+                on_status=on_status, stream_meta=stream_meta,
             ):
                 if delta:
                     produced += len(delta)
@@ -644,6 +705,9 @@ def iter_reply(
             if on_switch is not None:
                 on_switch(relay_label(chain[attempt]))
             continue
+        if on_usage is not None:
+            tokens = extract_usage_tokens(stream_meta.get("usage"))
+            on_usage({"effort": _effective_effort(runtime), **tokens})
         _log_attempt(plan, attempt_info, produced, ok=bool(produced), error="" if produced else "模型没有返回任何内容")
         return
     if len(errors) == 1:

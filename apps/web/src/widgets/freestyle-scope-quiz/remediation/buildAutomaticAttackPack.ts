@@ -3,6 +3,7 @@ import { getPalaceQuizQuestionsApi, listQuestionNodeBindingsApi, type QuizRuntim
 import type { PalaceQuizQuestion } from '@/shared/api/contracts'
 import { buildMindMapOutlineText } from '@/shared/lib/mindMapOutlineText'
 import { buildTieredRemediationPackText, resolveAttackBindings, resolveAttackBindingSourceId } from '@/widgets/quiz-wrong-export/exportWrongQuestionsText'
+import { fetchWrongHistory } from '@/widgets/quiz-wrong-export/wrongHistoryApi'
 import type { TieredRemediationExportOptions } from '@/widgets/quiz-wrong-export/useExportWrongQuestions'
 
 export async function buildAttackPackText(
@@ -28,12 +29,16 @@ export async function buildAttackPackText(
   const palaces = await Promise.all(palaceIds.map(async (palaceId) => {
     const [editor, bank] = await Promise.all([
       getPalaceEditorApi(palaceId),
-      scope === 'wrong_with_full_palace' ? getPalaceQuizQuestionsApi(palaceId) : Promise.resolve({ items: [] }),
+      // 真题范本要从题库里挑，所以默认范围也要拉题库（这个接口有缓存，补漏流程通常已经加载过）。
+      getPalaceQuizQuestionsApi(palaceId),
     ])
     const title = editor.palace?.title ?? ''
     return { palaceId, title, editorDoc: editor.editor_doc,
       outline: scope === 'wrong_with_full_palace' ? buildMindMapOutlineText(editor.editor_doc, { title }) : '',
       questions: bank.items ?? [] }
   }))
-  return buildTieredRemediationPackText({ ...options, questions, questionStates, fallbackPalaceId, bindings, palaces })
+  const wrongHistory = await fetchWrongHistory(
+    questions.map((q) => resolveAttackBindingSourceId(q)).filter((id): id is number => id != null && id > 0),
+  )
+  return buildTieredRemediationPackText({ ...options, questions, questionStates, fallbackPalaceId, bindings, palaces, wrongHistory })
 }

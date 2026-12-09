@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { ChevronDown, ChevronRight, Copy, LoaderCircle, RotateCcw } from 'lucide-react'
+import { ChevronDown, ChevronRight, Copy, LoaderCircle, Plus, RotateCcw, X } from 'lucide-react'
 import { Badge } from '@/shared/components/ui/badge'
 import { Button } from '@/shared/components/ui/button'
 import {
@@ -20,12 +20,18 @@ import {
   readAttackPackConfig,
   saveAttackPackConfig,
   type AttackPackConfig,
-  type AttackPackCountMode,
   type AttackPackMaterialScope,
   type AttackPackQuestionType,
   type AttackPackSourceCountMode,
   type AttackPackTypeMode,
 } from './attackPackConfig'
+import {
+  DEFAULT_MAX_TOTAL_COUNT,
+  MAX_PER_QUESTION_COUNT,
+  MAX_TOTAL_REMEDIATION_COUNT,
+  configuredPerQuestionCount,
+  patchPerQuestionCount,
+} from './remediationCountLimit'
 import type { RemediationDiagnosisEntry } from './diagnosisMemory'
 import {
   REMEDIATION_PROMPT_STRATEGIES,
@@ -47,10 +53,9 @@ const SOURCE_COUNT_OPTIONS: ReadonlyArray<{ id: AttackPackSourceCountMode; label
   { id: 'percent', label: '按百分比' },
 ]
 
-const COUNT_OPTIONS: ReadonlyArray<{ id: AttackPackCountMode; label: string }> = [
+const COUNT_OPTIONS: ReadonlyArray<{ id: 'auto' | 'per_question' | 'fixed_total'; label: string }> = [
   { id: 'auto', label: 'AI 自定' },
-  { id: 'per_question_1', label: '每题 1 道' },
-  { id: 'per_question_2', label: '每题 2 道' },
+  { id: 'per_question', label: '每题指定' },
   { id: 'fixed_total', label: '固定总量' },
 ]
 
@@ -119,8 +124,15 @@ export function AttackPackConfigDialog({
       priorRoundWrongs,
       diagnosisEntries,
       packConfig: config,
+      sourceCount: questionCount,
     })
-  }, [config, diagnosisEntries, priorRoundWrongs, roundNumber, unitDiagnoses])
+  }, [config, diagnosisEntries, priorRoundWrongs, questionCount, roundNumber, unitDiagnoses])
+  const perQuestion = configuredPerQuestionCount(config)
+  const countUiMode: 'auto' | 'per_question' | 'fixed_total' = config.countMode === 'fixed_total'
+    ? 'fixed_total'
+    : perQuestion != null
+      ? 'per_question'
+      : 'auto'
 
   const toggleType = (typeId: AttackPackQuestionType) => {
     setConfig((prev) => {
@@ -270,31 +282,93 @@ export function AttackPackConfigDialog({
                   key={opt.id}
                   type="button"
                   size="sm"
-                  variant={config.countMode === opt.id ? 'default' : 'outline'}
-                  onClick={() => setConfig((prev) => ({ ...prev, countMode: opt.id }))}
+                  variant={countUiMode === opt.id ? 'default' : 'outline'}
+                  onClick={() =>
+                    setConfig((prev) => (
+                      opt.id === 'per_question'
+                        ? { ...prev, ...patchPerQuestionCount(prev.perQuestionCount) }
+                        : { ...prev, countMode: opt.id }
+                    ))
+                  }
                 >
                   {opt.label}
                 </Button>
               ))}
-              {config.countMode === 'fixed_total' ? (
+              {countUiMode === 'per_question' ? (
                 <div className="flex items-center gap-1.5">
                   <Input
                     type="number"
                     min={1}
-                    max={30}
+                    max={MAX_PER_QUESTION_COUNT}
+                    aria-label="每题新题数"
+                    value={perQuestion ?? config.perQuestionCount}
+                    onChange={(e) =>
+                      setConfig((prev) => ({
+                        ...prev,
+                        ...patchPerQuestionCount(Number(e.target.value) || 1),
+                      }))
+                    }
+                    className="h-8 w-16 text-center font-mono"
+                  />
+                  <span className="text-muted-foreground">道/错题</span>
+                </div>
+              ) : null}
+              {countUiMode === 'fixed_total' ? (
+                <div className="flex items-center gap-1.5">
+                  <Input
+                    type="number"
+                    min={1}
+                    max={MAX_TOTAL_REMEDIATION_COUNT}
                     aria-label="固定题量"
                     value={config.fixedTotalCount}
                     onChange={(e) =>
                       setConfig((prev) => ({
                         ...prev,
-                        fixedTotalCount: Math.max(1, Math.min(30, Number(e.target.value) || 1)),
+                        fixedTotalCount: Math.max(1, Math.min(MAX_TOTAL_REMEDIATION_COUNT, Number(e.target.value) || 1)),
                       }))
                     }
                     className="h-8 w-16 text-center font-mono"
                   />
                   <span className="text-muted-foreground">道</span>
                 </div>
-              ) : null}
+              ) : config.maxTotalCount != null ? (
+                <div className="inline-flex items-center gap-1.5 rounded-lg border border-border/70 bg-muted/25 px-2 py-0.5">
+                  <span className="text-muted-foreground">单次最多</span>
+                  <Input
+                    type="number"
+                    min={1}
+                    max={MAX_TOTAL_REMEDIATION_COUNT}
+                    aria-label="单次新题上限"
+                    value={config.maxTotalCount}
+                    onChange={(e) =>
+                      setConfig((prev) => ({
+                        ...prev,
+                        maxTotalCount: Math.max(1, Math.min(MAX_TOTAL_REMEDIATION_COUNT, Number(e.target.value) || 1)),
+                      }))
+                    }
+                    className="h-7 w-14 text-center font-mono"
+                  />
+                  <span className="text-muted-foreground">道</span>
+                  <button
+                    type="button"
+                    aria-label="取消单次上限"
+                    onClick={() => setConfig((prev) => ({ ...prev, maxTotalCount: null }))}
+                    className="rounded p-0.5 text-muted-foreground hover:text-foreground"
+                  >
+                    <X className="size-3.5" />
+                  </button>
+                </div>
+              ) : (
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="ghost"
+                  onClick={() => setConfig((prev) => ({ ...prev, maxTotalCount: DEFAULT_MAX_TOTAL_COUNT }))}
+                >
+                  <Plus className="size-3.5" />
+                  设单次上限
+                </Button>
+              )}
             </div>
           </section>
 

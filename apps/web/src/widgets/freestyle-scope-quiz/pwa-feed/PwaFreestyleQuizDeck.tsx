@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useRef, useState, type CSSProperties } from 'react'
 import { Link } from 'react-router-dom'
 import { ArrowLeft, BookOpen, LoaderCircle, MoreHorizontal, PanelRightOpen, X } from 'lucide-react'
+import { resolveQuizFinishAction } from '@/modules/quiz/public'
 import { Button } from '@/shared/components/ui/button'
+import { toast } from '@/shared/feedback/toast'
 import { PwaQuizChargeBar } from './PwaQuizChargeBar'
 import { QuizEmptyStateActions } from '../QuizEmptyStateActions'
 import { playPwaSwipeTick } from './pwaQuizJellyAudio'
@@ -606,7 +608,13 @@ export function PwaFreestyleQuizDeck({
               />
             ) : null}
           </div>
-        ) : (
+        ) : (() => {
+          const mainFinish = resolveQuizFinishAction({
+            count: questions.length, currentIndex: index, bypass: historyMode, completeLabel: '完成',
+            stateAt: (idx) => (questions[idx] ? questionStates[questions[idx].id] : undefined),
+            onComplete: onFinish ?? onClose, onJump: jumpTo, onNotify: (msg) => toast.info(msg),
+          })
+          return (
           <PwaQuizSwipeStage
             question={current}
             state={currentState}
@@ -634,12 +642,14 @@ export function PwaFreestyleQuizDeck({
             onDeleteQuestion={historyMode ? undefined : onOpenDeleteConfirm}
             onSwipeNext={() => moveBy(1)}
             onSwipePrev={() => moveBy(-1)}
-            onFinish={onFinish ?? onClose}
+            onFinish={mainFinish.onClick}
+            finishLabel={mainFinish.label}
             latestReceipt={activeReceipt}
             afterAnswerSlot={afterAnswerSlot}
             onGoToRemediation={handleOpenNewRemediation}
           />
-        )}
+          )
+        })()}
       </div>
 
       {palaceSkipDialogSlot}

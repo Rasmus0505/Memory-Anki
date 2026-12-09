@@ -120,11 +120,13 @@ export interface AiCallLogEntry {
   label: string
   relay: string
   model: string
+  effort?: string
   ok: boolean
   latency_ms: number
   error: string
   prompt_chars: number
   reply_chars: number
+  reasoning_tokens?: number
   attempt: number
   stopped: boolean
 }

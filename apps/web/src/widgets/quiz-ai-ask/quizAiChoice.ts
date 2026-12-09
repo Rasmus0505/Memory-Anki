@@ -6,7 +6,7 @@ import type { AiEffort, AiRouteOption, AiRouteRef, AiSettings } from '@/shared/a
  * 「AI 问」里临时选的模型、思考程度和回答风格。只存在这台设备上；没选过就跟设置里的默认。
  * 选的线路被删掉/停用了，自动回到默认，不会报错。
  */
-export type QuizAiStyle = 'concise' | 'detailed'
+export type QuizAiStyle = 'concise' | 'balanced' | 'detailed'
 
 interface Choice {
   route: AiRouteRef | null
@@ -16,6 +16,7 @@ interface Choice {
 
 const STORAGE_KEY = 'memory_anki.quiz_ai_choice.v1'
 const EFFORTS: readonly string[] = ['off', 'low', 'medium', 'high']
+const STYLES: readonly string[] = ['concise', 'balanced', 'detailed']
 
 function readChoice(): Choice {
   try {
@@ -24,14 +25,14 @@ function readChoice(): Choice {
     return {
       route,
       effort: raw.effort && EFFORTS.includes(raw.effort) ? raw.effort : null,
-      style: raw.style === 'detailed' ? 'detailed' : 'concise',
+      style: raw.style && STYLES.includes(raw.style) ? raw.style : 'balanced',
     }
   } catch {
-    return { route: null, effort: null, style: 'concise' }
+    return { route: null, effort: null, style: 'balanced' }
   }
 }
 
-let choice: Choice = typeof window === 'undefined' ? { route: null, effort: null, style: 'concise' } : readChoice()
+let choice: Choice = typeof window === 'undefined' ? { route: null, effort: null, style: 'balanced' } : readChoice()
 let settings: AiSettings | null = null
 let loading: Promise<void> | null = null
 const listeners = new Set<() => void>()

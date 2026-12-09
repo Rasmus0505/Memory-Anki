@@ -157,6 +157,10 @@ export function QuizFlowDesktop({ vm }: { vm: QuizFlowWorkspaceModel }) {
                 onNext={vm.advance}
                 answered={answeredHere}
                 readyKey={current?.id}
+                finish={answeredHere ? {
+                  label: vm.unfinishedCount > 0 ? `去未完成（剩 ${vm.unfinishedCount} 题）` : '完成并结算',
+                  onClick: vm.finishMain,
+                } : null}
               />
             </>
           )}

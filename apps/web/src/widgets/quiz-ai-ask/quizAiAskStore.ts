@@ -15,14 +15,23 @@ import {
   type QuizAiAskResult,
   type QuizAiAttachmentPayload,
   type QuizAiMessage,
-  type QuizAiStage,
   type QuizAiStreamHandlers,
   type QuizAiThreadDetail,
-  type QuizAiThreadSummary,
 } from './quizAiAskApi'
 import type { QuizAiAskTarget } from './quizAiAskContext'
 import { aiBlocksToPlainText } from './aiBlocks'
 import { quizAiChoiceBody } from './quizAiChoice'
+import type {
+  ExtraPalaceRef,
+  ExtraQuestionRef,
+  QuizAiState,
+  ReplyMeta,
+  RunStage,
+  RunState,
+  SheetMode,
+} from './quizAiAskTypes'
+
+export type { ExtraPalaceRef, ExtraQuestionRef, QuizAiState, ReplyMeta, RunStage, RunState, SheetMode }
 
 /*
  * 「AI 问」 lives outside any component: the sheet can be dragged down, closed,
@@ -32,46 +41,10 @@ import { quizAiChoiceBody } from './quizAiChoice'
  * stops a reply is the 停止 button.
  */
 
-export type SheetMode = 'closed' | 'peek' | 'open'
-export type RunStage = QuizAiStage | 'preparing'
-
-export interface RunState {
-  messageId: number | null
-  text: string
-  thinking: string
-  stage: RunStage
-  /** Local clock (ms) the wait started — the timer the learner sees. */
-  startedAt: number
-  firstTokenAt: number | null
-  stopping: boolean
-  reconnecting: boolean
-}
-
 interface TargetSlot {
   target: QuizAiAskTarget | null
   onQuestionUpdated?: (question: PalaceQuizQuestion) => void
   order: number
-}
-
-export interface QuizAiState {
-  sheet: SheetMode
-  view: 'chat' | 'history'
-  /** Sheet height as a share of the viewport; remembered across sessions. */
-  height: number
-  target: QuizAiAskTarget | null
-  /** Thread on screen: a server id, a `draft:` key while a new thread waits for its id, or null for a blank new chat. */
-  displayKey: string | null
-  /** Question the panel last loaded conversations for. */
-  contextKey: string | null
-  threads: Record<string, QuizAiThreadDetail>
-  runs: Record<string, RunState>
-  errors: Record<string, string>
-  unread: Record<string, true>
-  questionThreads: QuizAiThreadSummary[]
-  loadingThread: boolean
-  includeQuestion: boolean
-  appendedIds: Record<number, true>
-  hostSlot: number | null
 }
 
 const INCLUDE_MINDMAP_KEY = 'memory_anki.quiz_ai_ask.include_mindmap.v1'
@@ -80,6 +53,14 @@ export const includeMindmapPref = definePersonalPref<boolean>({
   localKey: INCLUDE_MINDMAP_KEY,
   fallback: false,
   sanitize: (value) => value === true,
+})
+
+const AUTO_RECALL_KEY = 'memory_anki.quiz_ai_ask.auto_recall.v1'
+export const autoRecallPref = definePersonalPref<boolean>({
+  subKey: 'quiz_ai_auto_recall',
+  localKey: AUTO_RECALL_KEY,
+  fallback: true,
+  sanitize: (value) => value !== false,
 })
 
 const HEIGHT_KEY = 'memory_anki.quiz_ai_ask.sheet_height.v1'
@@ -114,11 +95,15 @@ function initialState(): QuizAiState {
     contextKey: null,
     threads: {},
     runs: {},
+    replyMeta: {},
     errors: {},
     unread: {},
     questionThreads: [],
     loadingThread: false,
     includeQuestion: true,
+    extraPalaces: [],
+    extraQuestions: [],
+    customNote: '',
     appendedIds: {},
     hostSlot: null,
   }
@@ -226,7 +211,15 @@ async function openThread(threadId: string) {
 async function loadForTarget() {
   const target = state.target
   const key = targetKeyOf(target)
-  setState({ contextKey: key, displayKey: null, includeQuestion: true, view: 'chat' })
+  setState({
+    contextKey: key,
+    displayKey: null,
+    includeQuestion: true,
+    extraPalaces: [],
+    extraQuestions: [],
+    customNote: '',
+    view: 'chat',
+  })
   const items = await refreshQuestionThreads(target?.bankQuestionId ?? null)
   // Still on the same question and the learner did not start something else meanwhile.
   if (state.contextKey === key && state.displayKey == null && items[0]) await openThread(items[0].id)
@@ -279,10 +272,20 @@ function settle(ref: { key: string }, result: Exclude<QuizAiAskResult, { kind: '
     error: result.kind === 'error' ? result.detail : '', created_at: new Date().toISOString(),
   }
   patchThread(key, (thread) => ({ ...thread, messages: upsertMessage(thread.messages, message) }))
+  const thinkingText = run?.thinking?.trim() || ''
+  const usage = result.kind === 'done' ? result.usage : undefined
+  const metaPatch: ReplyMeta | null = (thinkingText || usage?.effort || usage?.reasoning_tokens)
+    ? {
+      ...(thinkingText ? { thinking: thinkingText } : {}),
+      ...(usage?.effort ? { effort: usage.effort } : {}),
+      ...(usage?.reasoning_tokens ? { reasoningTokens: usage.reasoning_tokens } : {}),
+    }
+    : null
   setState((s) => {
     const seen = isSeen(s, key)
     return {
       runs: without(s.runs, key),
+      replyMeta: metaPatch ? { ...s.replyMeta, [message.id]: metaPatch } : s.replyMeta,
       errors: result.kind === 'error' ? { ...s.errors, [key]: result.detail } : without(s.errors, key),
       unread: seen || message.status === 'stopped' ? s.unread : { ...s.unread, [key]: true },
       // Finished while the sheet was closed: bring back the small bar so it is one swipe away.
@@ -451,6 +454,11 @@ export async function sendQuizAi(text: string): Promise<boolean> {
     attachments: attachments.map((item) => ({ kind: item.kind, label: item.label, repeated: false, chars: item.text.length })),
     status: 'done', model: '', error: '', created_at: new Date().toISOString(),
   }
+  const autoRecall = useContext && autoRecallPref.read()
+  const extraPalaceIds = useContext ? state.extraPalaces.map((p) => p.id) : []
+  const extraQuestionIds = useContext ? state.extraQuestions.map((q) => q.id) : []
+  const customNote = useContext ? state.customNote.trim() : ''
+  const hasExtraContext = autoRecall || extraPalaceIds.length > 0 || extraQuestionIds.length > 0 || customNote.length > 0
   return run({
     thread_id: thread?.id || null,
     message: content,
@@ -459,6 +467,16 @@ export async function sendQuizAi(text: string): Promise<boolean> {
     palace_title: target?.palaceTitle ?? '',
     question_stem: target?.question.stem ?? '',
     attachments,
+    ...(hasExtraContext
+      ? {
+        extra_context: {
+          auto_recall: autoRecall,
+          ...(extraPalaceIds.length ? { palace_ids: extraPalaceIds } : {}),
+          ...(extraQuestionIds.length ? { question_ids: extraQuestionIds } : {}),
+          ...(customNote ? { custom_note: customNote } : {}),
+        },
+      }
+      : {}),
     ...quizAiChoiceBody(),
   }, key, optimistic)
 }
@@ -574,6 +592,34 @@ export async function appendQuizAiToAnalysis(message: QuizAiMessage) {
 
 export function setQuizAiIncludeQuestion(next: boolean) {
   setState({ includeQuestion: next })
+}
+
+export function toggleQuizAiExtraPalace(item: ExtraPalaceRef) {
+  setState((s) => {
+    const exists = s.extraPalaces.some((p) => p.id === item.id)
+    if (exists) return { extraPalaces: s.extraPalaces.filter((p) => p.id !== item.id) }
+    if (s.extraPalaces.length >= 5) {
+      toast.info('一次最多附加 5 座其他宫殿导图')
+      return {}
+    }
+    return { extraPalaces: [...s.extraPalaces, item] }
+  })
+}
+
+export function toggleQuizAiExtraQuestion(item: ExtraQuestionRef) {
+  setState((s) => {
+    const exists = s.extraQuestions.some((q) => q.id === item.id)
+    if (exists) return { extraQuestions: s.extraQuestions.filter((q) => q.id !== item.id) }
+    if (s.extraQuestions.length >= 6) {
+      toast.info('一次最多附加 6 道参考题')
+      return {}
+    }
+    return { extraQuestions: [...s.extraQuestions, item] }
+  })
+}
+
+export function setQuizAiCustomNote(value: string) {
+  setState({ customNote: value.slice(0, 8000) })
 }
 
 export function setQuizAiView(view: 'chat' | 'history') {

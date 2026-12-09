@@ -33,6 +33,9 @@ export interface TieredRemediationExportOptions {
   learnerLocation?: LearnerLocation
   /** 原题与已经出过的补漏题的题干：告诉 AI 别再出一样的 */
   existingStems?: readonly string[]
+  blueprintDirective?: string
+  /** 多宫殿分摊后的当前任务总上限覆盖值 */
+  totalCapOverride?: number | null
 }
 
 /**

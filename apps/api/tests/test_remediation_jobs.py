@@ -107,3 +107,34 @@ def test_same_wrong_question_same_level_is_not_generated_twice(db_session, round
     db_session.commit()
     third = remediation_jobs.create_jobs(db_session, round_id=round_id, jobs=[job], effort=None)
     assert third[0]["job_id"] != first[0]["job_id"]
+
+
+def test_job_persists_sanitized_count_limit(db_session, round_id, monkeypatch):
+    monkeypatch.setattr(remediation_jobs, "_enqueue", lambda ids: None)
+    created = remediation_jobs.create_jobs(
+        db_session,
+        round_id=round_id,
+        jobs=[
+            {
+                "prompt": "p1",
+                "level": 1,
+                "title": "R1 · 限额",
+                "palace_id": 3,
+                "source_question_ids": [11, 12],
+                "count_limit": {"per_source": 9, "total": 50},
+            },
+            {
+                "prompt": "p2",
+                "level": 1,
+                "title": "R1 · 不限",
+                "palace_id": 4,
+                "source_question_ids": [13],
+            },
+        ],
+        effort=None,
+    )
+    by_title = {item["title"]: item for item in created}
+    assert by_title["R1 · 限额"]["count_limit"] == {"per_source": 5, "total": 30}
+    assert by_title["R1 · 不限"]["count_limit"] is None
+    listed = {item["title"]: item for item in remediation_jobs.list_jobs(db_session, round_id=round_id)}
+    assert listed["R1 · 限额"]["count_limit"] == {"per_source": 5, "total": 30}

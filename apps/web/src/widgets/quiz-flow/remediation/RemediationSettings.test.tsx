@@ -1,8 +1,14 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { AttackPackPlanPanel } from '@/widgets/quiz-wrong-export/AttackPackPlanPanel'
+import { readAttackPackConfig } from '@/widgets/quiz-wrong-export/attackPackConfig'
 import { RemediationActions } from './RemediationActions'
 import { RemediationOptionFields, RemediationQuickSettings } from './RemediationSettings'
 import { emptyRemediationDoc } from './remediationModel'
+
+beforeEach(() => {
+  window.localStorage.clear()
+})
 
 afterEach(cleanup)
 
@@ -67,5 +73,37 @@ describe('出题方式', () => {
     render(<RemediationQuickSettings doc={{ ...emptyRemediationDoc(), mode: 'ai' }} modelText={null} onSwitchMode={onSwitchMode} onChange={vi.fn()} />)
     fireEvent.click(screen.getByText('复制 / 导入'))
     expect(onSwitchMode).toHaveBeenCalledWith('manual')
+  })
+
+  it('补漏页的新题数量限制可自定每题数和单次上限，并与出题方案实时同步', () => {
+    render(
+      <>
+        <RemediationActions {...baseProps} doc={{ ...emptyRemediationDoc(), mode: 'ai' }} onSwitchMode={vi.fn()} />
+        <AttackPackPlanPanel />
+      </>,
+    )
+    const countRow = screen.getByTestId('remediation-count-field')
+    fireEvent.click(countRow.querySelector('button[role="radio"]:nth-of-type(2)')!)
+    const perInput = screen.getByLabelText('每道错题生成新题数') as HTMLInputElement
+    fireEvent.change(perInput, { target: { value: '3' } })
+    fireEvent.blur(perInput)
+
+    fireEvent.click(screen.getByText('+ 单次上限'))
+    const capInput = screen.getAllByLabelText('单次新题上限')[0] as HTMLInputElement
+    fireEvent.change(capInput, { target: { value: '7' } })
+    fireEvent.blur(capInput)
+
+    expect(readAttackPackConfig()).toMatchObject({
+      countMode: 'per_question',
+      perQuestionCount: 3,
+      maxTotalCount: 7,
+    })
+    // 设置页的「出题方案」同步更新为相同数值
+    expect((screen.getByLabelText('每题新题数') as HTMLInputElement).value).toBe('3')
+    expect((screen.getAllByLabelText('单次新题上限')[1] as HTMLInputElement).value).toBe('7')
+
+    // 取消上限后立即同步清空
+    fireEvent.click(screen.getAllByLabelText('取消单次上限')[0]!)
+    expect(readAttackPackConfig().maxTotalCount).toBeNull()
   })
 })

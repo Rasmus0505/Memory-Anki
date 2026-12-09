@@ -221,9 +221,9 @@ class TestAskFallbackAndStyle:
         assert ("status", "switching") in [(name, data.get("stage")) for name, data in events]
         assert events[-1][0] == "done" and events[-1][1]["message"]["content"] == "备用答案"
         assert "教育学考研辅导老师" in systems[0]
-        assert "::: 块名" in systems[0]
         assert "教育学 › 教育与社会 › 教育的社会制约" in systems[0]
         assert "讲透" in systems[0]
+        assert "::: 块名" not in systems[0]
         assert [(r["relay"], r["ok"]) for r in provider.records] == [("first", False), ("second", True)]
 
     def test_all_relays_failing_lists_reasons_without_keys(self, chat_client, monkeypatch):
@@ -241,10 +241,11 @@ class TestAskFallbackAndStyle:
         assert "试了 2 个中转站" in data["detail"] and "first" in data["detail"] and "second" in data["detail"]
         assert "key-first" not in data["detail"] and "key-second" not in data["detail"]
 
-    def test_concise_is_default_style(self):
+    def test_balanced_is_default_style(self):
         prompt = chat.build_system_prompt()
-        assert "简洁" in prompt and "考研辅导老师" in prompt
-        assert "学习位置" not in prompt
+        assert "自然" in prompt and "考研辅导老师" in prompt
+        assert "当前所在位置" not in prompt
+        assert "简洁" in chat.build_system_prompt(style="concise")
 
     def test_single_relay_fake_provider_still_works(self, chat_client, monkeypatch):
         runtime = SimpleNamespace(

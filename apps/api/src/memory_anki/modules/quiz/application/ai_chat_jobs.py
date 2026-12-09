@@ -39,6 +39,7 @@ class ReplyJob:
     finished: bool = False
     finished_at: float = 0.0
     content: str = ""
+    usage: dict[str, Any] = field(default_factory=dict)
     stop_requested: threading.Event = field(default_factory=threading.Event)
     cond: threading.Condition = field(default_factory=threading.Condition)
     finalize_lock: threading.Lock = field(default_factory=threading.Lock)
@@ -53,6 +54,8 @@ class ReplyJob:
             content = self.content if status == "error" else self.content.strip()
             message = chat.finish_reply(new_session, self.plan, content=content, status=status, error=error)
             payload: dict[str, Any] = {"message": message}
+            if self.usage:
+                payload["usage"] = dict(self.usage)
             if event == "error":
                 payload["detail"] = error
             self.publish(event, payload, final=True)
@@ -186,8 +189,11 @@ def _run(job: ReplyJob, new_session: Callable[[], Session], friendly_error: Erro
             if not job.stop_requested.is_set():
                 set_stage("switching", relay=relay)
 
+        def on_usage(info: dict[str, Any]) -> None:
+            job.usage = dict(info)
+
         for delta in chat.iter_reply(
-            job.plan, on_thinking=on_thinking, on_status=set_stage, on_switch=on_switch
+            job.plan, on_thinking=on_thinking, on_status=set_stage, on_switch=on_switch, on_usage=on_usage
         ):
             if job.stop_requested.is_set():
                 return

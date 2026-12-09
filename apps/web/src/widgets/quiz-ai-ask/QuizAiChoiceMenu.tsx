@@ -4,9 +4,10 @@ import { AI_EFFORT_OPTIONS, effortLabel } from '@/modules/settings/ui/profile/ai
 import { cn } from '@/shared/lib/utils'
 import { refreshQuizAiSettings, useQuizAiChoice, type QuizAiStyle } from './quizAiChoice'
 
-const STYLES: ReadonlyArray<{ id: QuizAiStyle; label: string }> = [
-  { id: 'concise', label: '简洁' },
-  { id: 'detailed', label: '详细' },
+const STYLES: ReadonlyArray<{ id: QuizAiStyle; label: string; hint: string }> = [
+  { id: 'concise', label: '简洁', hint: '直给结论，短平快' },
+  { id: 'balanced', label: '自然', hint: '随问题深度自适应展开（推荐）' },
+  { id: 'detailed', label: '讲透', hint: '逐项拆解、跨章对照、附抓手' },
 ]
 
 /** 输入框旁的小按钮：点开就能换模型、思考程度、回答风格（和设置里的默认无关，只影响这台设备）。 */
@@ -99,13 +100,14 @@ export function QuizAiChoiceMenu({ disabled = false }: { disabled?: boolean }) {
             ))}
           </div>
           <p className="px-2 pb-1 pt-2 text-[11px] font-medium text-qf-faint">回答风格</p>
-          <div role="radiogroup" aria-label="回答风格" className="grid grid-cols-2 gap-1 px-1 pb-1">
+          <div role="radiogroup" aria-label="回答风格" className="grid grid-cols-3 gap-1 px-1 pb-1">
             {STYLES.map((option) => (
               <button
                 key={option.id}
                 type="button"
                 role="radio"
                 aria-checked={ai.style === option.id}
+                title={option.hint}
                 onClick={() => ai.pickStyle(option.id)}
                 className={cn('rounded-lg py-1.5 text-[13px] transition', ai.style === option.id ? 'bg-qf-amber text-qf-ink-on-accent' : 'bg-qf-glass text-qf-muted hover:text-qf-ink')}
               >

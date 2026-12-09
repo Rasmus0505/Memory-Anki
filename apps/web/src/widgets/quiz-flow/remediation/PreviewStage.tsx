@@ -19,6 +19,7 @@ import { parseExternalAiRemediationJson } from '@/widgets/freestyle-scope-quiz/r
 import type { UnitLiveSnapshot } from '@/widgets/freestyle-scope-quiz/remediation/unitStatusModel'
 import { bindingData, learnerLocationOf, unitCards } from './remediationAdapters'
 import { createRemediationJobsApi, remediationJobActionApi } from './remediationApi'
+import { appendNewQuestionIds, resolvePinnedCursor } from './practiceQueueOrder'
 import type { RemediationController } from './useRemediationController'
 
 interface PreviewTarget {
@@ -53,6 +54,9 @@ export function PreviewStage({
   const { doc, jobs } = controller
   const ai = useSavedQuizAiConfig(true)
   const [cursor, setCursor] = useState(0)
+  const [sessionOrder, setSessionOrder] = useState<number[]>([])
+  const [activeQuestionId, setActiveQuestionId] = useState<number | null>(null)
+  const [showingSummary, setShowingSummary] = useState(false)
   // 做题时铺满窗口；点「预习列表」退回总览（再点「继续做预习题」回到原来的题）。
   const [overview, setOverview] = useState(false)
   const [keyboardOption, setKeyboardOption] = useState(0)
@@ -87,10 +91,15 @@ export function PreviewStage({
   const [selected, setSelected] = useState<Set<string>>(defaultSelection)
   const scopeLabel = scope?.label ?? '全部题目'
   const lastScope = useRef(scopeLabel)
+  const resumed = useRef(false)
   useEffect(() => {
     if (lastScope.current === scopeLabel) return
     lastScope.current = scopeLabel
+    resumed.current = false
     setSelected(defaultSelection())
+    setSessionOrder([])
+    setActiveQuestionId(null)
+    setShowingSummary(false)
     setCursor(0)
   }, [defaultSelection, scopeLabel])
   const palaceGroups = useMemo(() => {
@@ -114,7 +123,22 @@ export function PreviewStage({
     return next
   })
   const allPreview = useMemo(() => Object.values(doc.preview.questions), [doc.preview.questions])
-  const items = useMemo(() => allPreview.filter((item) => inScope(item.unitId, item.palaceId)), [allPreview, inScope])
+  const scopedIds = useMemo(
+    () => allPreview.filter((item) => inScope(item.unitId, item.palaceId)).map((item) => item.question.id),
+    [allPreview, inScope],
+  )
+  // 冻结预习队列顺序：后台新出的预习题只追加到队尾，删题撤销也能回到原位。
+  const mergedOrder = useMemo(() => appendNewQuestionIds(sessionOrder, scopedIds), [scopedIds, sessionOrder])
+  useEffect(() => {
+    if (mergedOrder.appended.length > 0) setSessionOrder(mergedOrder.order)
+  }, [mergedOrder.appended.length, mergedOrder.order])
+  const items = useMemo(
+    () => mergedOrder.order
+      .map((id) => doc.preview.questions[id])
+      .filter((item): item is NonNullable<typeof item> => item != null && inScope(item.unitId, item.palaceId)),
+    [doc.preview.questions, inScope, mergedOrder.order],
+  )
+  const itemIds = useMemo(() => items.map((item) => item.question.id), [items])
   const hiddenPreview = allPreview.length - items.length
   const previewJobs = jobs.filter((job) => job.level === 0)
   const running = previewJobs.filter((job) => job.status === 'queued' || job.status === 'running' || (job.status === 'succeeded' && !job.imported_at))
@@ -122,32 +146,47 @@ export function PreviewStage({
   const answered = items.filter((item) => doc.preview.states[item.question.id]?.resolved)
   const wrong = answered.filter((item) => doc.preview.states[item.question.id]?.correct === false)
   const done = items.length > 0 && answered.length === items.length
-  const safeCursor = items.length ? Math.max(0, Math.min(cursor, items.length - 1)) : 0
+  const safeCursor = resolvePinnedCursor(itemIds, activeQuestionId, cursor)
   const current = items[safeCursor]
-  const showingSummary = done && cursor >= items.length
+  const summaryVisible = done && showingSummary
 
   // 重新进预习时直接停在第一道没做的题上。
-  const resumed = useRef(false)
   useEffect(() => {
     if (resumed.current || !items.length) return
     resumed.current = true
     const open = items.findIndex((item) => !doc.preview.states[item.question.id]?.resolved)
-    if (open > 0) setCursor(open)
+    const startIndex = open >= 0 ? open : 0
+    setCursor(startIndex)
+    setActiveQuestionId(items[startIndex]?.question.id ?? null)
   }, [doc.preview.states, items])
+
+  // 看小结期间后台又来了新预习题：自然跳到第一道新题继续做。
+  useEffect(() => {
+    if (!showingSummary || done) return
+    const open = items.findIndex((item) => !doc.preview.states[item.question.id]?.resolved)
+    setShowingSummary(false)
+    if (open >= 0) {
+      setCursor(open)
+      setActiveQuestionId(items[open]?.question.id ?? null)
+    }
+  }, [doc.preview.states, done, items, showingSummary])
   const currentState = current ? doc.preview.states[current.question.id] : undefined
 
   const [direction, setDirection] = useState<1 | -1 | 0>(0)
   const goTo = useCallback((index: number) => {
+    if (!items.length) return
     setKeyboardOption(0)
+    setShowingSummary(false)
     const target = Math.max(0, Math.min(index, items.length - 1))
-    if (target !== cursor) soundTurn('preview', target > cursor ? 'next' : 'prev')
-    setDirection(target > cursor ? 1 : target < cursor ? -1 : 0)
+    if (target !== safeCursor) soundTurn('preview', target > safeCursor ? 'next' : 'prev')
+    setDirection(target > safeCursor ? 1 : target < safeCursor ? -1 : 0)
     setCursor(target)
-  }, [cursor, items.length])
+    setActiveQuestionId(items[target]?.question.id ?? null)
+  }, [items, safeCursor])
   /** 最后一题再往后：都做完就看小结；还有没做的就跳过去。 */
   const finishPreview = useCallback(() => {
     if (done) {
-      setCursor(items.length)
+      setShowingSummary(true)
       return
     }
     const open = items.findIndex((item) => !doc.preview.states[item.question.id]?.resolved)
@@ -177,13 +216,16 @@ export function PreviewStage({
     void controller.mutate((d) => ({ ...d, preview: { ...d.preview, states: { ...d.preview.states, [current.question.id]: {} } } }))
   }, [controller, current])
 
-  // Backspace 删除本题：先移走并带「撤销」，与补漏、真题一致。
+  // Backspace 删除本题：先移走并带「撤销」，与补漏、真题一致；撤销放回原位。
   const deleteCurrent = useCallback(() => {
     if (!current) return
     const id = current.question.id
     const removed = doc.preview.questions[id]
     const removedState = doc.preview.states[id]
     if (!removed) return
+    const nextFallbackId = itemIds[safeCursor + 1] ?? itemIds[safeCursor - 1] ?? null
+    setActiveQuestionId(nextFallbackId)
+    setCursor(Math.min(safeCursor, Math.max(0, itemIds.length - 2)))
     void controller.mutate((d) => {
       const questions = { ...d.preview.questions }
       delete questions[id]
@@ -196,6 +238,7 @@ export function PreviewStage({
       action: {
         label: '撤销',
         onClick: () => {
+          setActiveQuestionId(id)
           void controller.mutate((d) => ({
             ...d,
             preview: {
@@ -207,10 +250,10 @@ export function PreviewStage({
         },
       },
     })
-  }, [controller, current, doc.preview.questions, doc.preview.states])
+  }, [controller, current, doc.preview.questions, doc.preview.states, itemIds, safeCursor])
 
   useQuizAnsweringShortcuts({
-    enabled: !shortcutsDisabled && !showingSummary && current != null,
+    enabled: !shortcutsDisabled && !summaryVisible && current != null,
     questionCount: items.length,
     optionCount: getQuizChoiceShortcutOptionCount(current?.question ?? null),
     choiceShortcutsActive: current != null && isQuizChoiceShortcutActive(current.question.question_type, answerMode.mode),
@@ -374,14 +417,14 @@ export function PreviewStage({
     )
   }
 
-  if (done && cursor >= items.length) {
+  if (summaryVisible) {
     return (
       <section className="rounded-2xl border border-qf-ok/40 bg-qf-ok/[0.07] px-5 py-4">
         <p className="text-base font-semibold">预习小结</p>
         <p className="mt-1 text-sm text-qf-muted">{items.length} 题 · 错 {wrong.length} 题 · 覆盖 {new Set(items.map((i) => i.unitId)).size} 个单元</p>
         <div className="mt-3 flex gap-2">
           <button type="button" onClick={onEnterMain} className="rounded-xl bg-qf-amber px-4 py-2 text-sm font-semibold text-qf-ink-on-accent">进入真题</button>
-          <button type="button" onClick={() => setCursor(0)} className="rounded-xl px-3 py-2 text-sm text-qf-muted hover:bg-qf-glass-hover">回看</button>
+          <button type="button" onClick={() => goTo(0)} className="rounded-xl px-3 py-2 text-sm text-qf-muted hover:bg-qf-glass-hover">回看</button>
         </div>
       </section>
     )

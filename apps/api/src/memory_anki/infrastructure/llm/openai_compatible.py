@@ -308,7 +308,12 @@ def parse_chat_completion_stream(
         if callable(on_reasoning):
             delta = choice.get("delta")
             if isinstance(delta, dict):
-                reasoning = delta.get("reasoning_content") or delta.get("reasoning")
+                reasoning = (
+                    delta.get("reasoning_content")
+                    or delta.get("reasoning")
+                    or delta.get("thinking")
+                    or delta.get("reasoning_text")
+                )
                 if isinstance(reasoning, str) and reasoning:
                     on_reasoning(reasoning)
         delta_text = extract_chat_completion_stream_delta(

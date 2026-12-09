@@ -1,6 +1,7 @@
 import { useCallback, useSyncExternalStore } from 'react'
 import {
   appendQuizAiToAnalysis,
+  autoRecallPref,
   deleteQuizAiThread,
   editAndResendQuizAi,
   includeMindmapPref,
@@ -10,9 +11,12 @@ import {
   refreshQuizAiQuestionThreads,
   retryQuizAi,
   sendQuizAi,
+  setQuizAiCustomNote,
   setQuizAiIncludeQuestion,
   showCurrentQuestionAi,
   stopQuizAi,
+  toggleQuizAiExtraPalace,
+  toggleQuizAiExtraQuestion,
   useQuizAiStore,
   withdrawQuizAiMessageAt,
 } from './quizAiAskStore'
@@ -30,6 +34,10 @@ export function useQuizAiAsk() {
   const setIncludeMindmap = useCallback((next: boolean | ((value: boolean) => boolean)) => {
     includeMindmapPref.write(typeof next === 'function' ? next(includeMindmapPref.read()) : next)
   }, [])
+  const autoRecall = useSyncExternalStore(autoRecallPref.subscribe, autoRecallPref.read, () => true)
+  const setAutoRecall = useCallback((next: boolean | ((value: boolean) => boolean)) => {
+    autoRecallPref.write(typeof next === 'function' ? next(autoRecallPref.read()) : next)
+  }, [])
   const setIncludeQuestion = useCallback((next: boolean | ((value: boolean) => boolean)) => {
     setQuizAiIncludeQuestion(typeof next === 'function' ? next(s.includeQuestion) : next)
   }, [s.includeQuestion])
@@ -39,6 +47,7 @@ export function useQuizAiAsk() {
     target: s.target,
     thread,
     run,
+    replyMeta: s.replyMeta,
     questionThreads: s.questionThreads,
     loadingThread: s.loadingThread,
     busy: run != null,
@@ -49,6 +58,14 @@ export function useQuizAiAsk() {
     setIncludeQuestion,
     includeMindmap,
     setIncludeMindmap,
+    autoRecall,
+    setAutoRecall,
+    extraPalaces: s.extraPalaces,
+    extraQuestions: s.extraQuestions,
+    customNote: s.customNote,
+    toggleExtraPalace: toggleQuizAiExtraPalace,
+    toggleExtraQuestion: toggleQuizAiExtraQuestion,
+    setCustomNote: setQuizAiCustomNote,
     foreignThread,
     appendedIds: s.appendedIds,
     canAppend: !foreignThread && s.target?.bankQuestionId != null,

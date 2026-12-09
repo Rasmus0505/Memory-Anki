@@ -291,4 +291,185 @@ describe('RemediationStage AI 问', () => {
     fireEvent.click(screen.getByRole('button', { name: '开始补漏' }))
     expect(screen.getAllByTestId('quiz-ai-ask-button').length).toBeGreaterThan(0)
   })
+
+  it('手机端做补漏题时「AI 问」按钮带文字标签，不再只是一个易被忽略的问号图标', () => {
+    const { store, snapshot, buildController } = makeHarness()
+    render(<RemediationStage variant="phone" controller={buildController(() => undefined)} store={store} snapshot={snapshot} onBackToMain={vi.fn()} />)
+    fireEvent.click(screen.getByRole('button', { name: '开始补漏' }))
+    const askButton = screen.getByTestId('quiz-ai-ask-button')
+    expect(askButton.textContent).toContain('AI 问')
+  })
+})
+
+describe('RemediationStage 后台 AI 生成不打乱当前做题顺序', () => {
+  it('做补漏题期间，后台为更靠前错题根或更低级别生成新题时，当前题不跳走且新题只追加到队尾', async () => {
+    // 3 道错题根：101（还在后台出题）、102（已有 R1）、103（已有 R2）
+    let doc: RemediationDoc = {
+      ...emptyRemediationDoc(),
+      questions: {
+        '-1': {
+          question: makeMcq(-1, '已有补漏题-102-R1'),
+          level: 1,
+          rootId: 102,
+          parentId: 102,
+          unitId: 'u1',
+          palaceId: 1,
+          jobId: null,
+          createdAt: '2026-12-07T00:00:00Z',
+        },
+        '-2': {
+          question: makeMcq(-2, '已有补漏题-103-R2'),
+          level: 2,
+          rootId: 103,
+          parentId: -99,
+          unitId: 'u1',
+          palaceId: 1,
+          jobId: null,
+          createdAt: '2026-12-07T00:01:00Z',
+        },
+      },
+    }
+    const mainWrong = [
+      { id: 101, unitId: 'u1', palaceId: 1 },
+      { id: 102, unitId: 'u1', palaceId: 1 },
+      { id: 103, unitId: 'u1', palaceId: 1 },
+    ]
+    const snapshot = {
+      status: 'ready',
+      sync: 'idle',
+      pendingCount: 0,
+      error: null,
+      session: {
+        round: { round_id: 'r1' },
+        map: { units: [{ unit_id: 'u1', title: '国民政府时期的教育', palace_id: 1, question_ids: [101, 102, 103], answered: 3 }], subjects: [] },
+        settings: { flow: { auto_schedule: false, batch_unit_ids: [], deferred_unit_ids: [], manual_ratings: {}, wrong_first: false } },
+        progress: { question_ids: [101, 102, 103], completed_ids: [101, 102, 103], current_index: 0, states: {} },
+      },
+      progress: { question_ids: [101, 102, 103], completed_ids: [101, 102, 103], current_index: 0, states: {} },
+      questions: new Map<number, PalaceQuizQuestion>([
+        [101, makeMcq(101, '原错题101')],
+        [102, makeMcq(102, '原错题102')],
+        [103, makeMcq(103, '原错题103')],
+      ]),
+    } as unknown as QuizFlowSnapshot
+    const store = { ensureQuestions: vi.fn().mockResolvedValue(undefined) } as unknown as QuizFlowStore
+
+    const buildController = (onChange: () => void): RemediationController => {
+      const chains = buildChains(doc, mainWrong, [])
+      const batch = currentBatch(doc, chains)
+      return {
+        doc,
+        mutate: vi.fn(async (change) => {
+          doc = change(doc)
+          onChange()
+        }),
+        changeSettings: vi.fn(),
+        jobs: [],
+        chains,
+        allChains: chains,
+        roots: mainWrong,
+        docReady: true,
+        redo: vi.fn().mockResolvedValue(undefined),
+        previewImport: vi.fn(() => null),
+        commitImport: vi.fn().mockResolvedValue([]),
+        copyPrompt: vi.fn().mockResolvedValue(true),
+        outOfScope: 0,
+        scope: null,
+        palaceTitle: () => '民国教育宫',
+        batch,
+        batchChains: batch.chains,
+        summary: chainSummary(batch.chains),
+        overall: chainSummary(chains),
+        activeJobs: [],
+        generate: vi.fn().mockResolvedValue(undefined),
+        updateState: vi.fn((id, updater) => {
+          doc = { ...doc, states: { ...doc.states, [id]: updater(doc.states[id] ?? {}) } }
+          onChange()
+        }),
+        dispose: vi.fn(),
+        advanceBatch: vi.fn(),
+        carryForNextRound: vi.fn(() => emptyRemediationDoc()),
+        aiLabel: null,
+        refreshJobs: vi.fn().mockResolvedValue(undefined),
+        switchMode: vi.fn().mockResolvedValue(true),
+        changeModel: vi.fn().mockResolvedValue(undefined),
+        aiModelText: null,
+      }
+    }
+
+    let rerenderSelf: (() => void) | null = null
+    const renderStage = () => (
+      <RemediationStage
+        controller={buildController(() => rerenderSelf?.())}
+        store={store}
+        snapshot={snapshot}
+        onBackToMain={vi.fn()}
+      />
+    )
+    const view = render(renderStage())
+    rerenderSelf = () => view.rerender(renderStage())
+
+    // 进入补漏并翻到第 2 题（已有补漏题-103-R2）
+    fireEvent.click(screen.getByRole('button', { name: '开始补漏' }))
+    expect(screen.getByText('已有补漏题-102-R1')).toBeTruthy()
+    fireEvent.keyDown(window, { key: 'ArrowRight', code: 'ArrowRight' })
+    await waitFor(() => {
+      expect(screen.getByText('已有补漏题-103-R2')).toBeTruthy()
+    })
+
+    // 模拟后台 AI 第一波完成：为更靠前的 root 101 生成 R1（按旧逻辑会插到第 1 位，把当前题挤走）
+    doc = {
+      ...doc,
+      questions: {
+        ...doc.questions,
+        '-3': {
+          question: makeMcq(-3, '后台新题-101-R1'),
+          level: 1,
+          rootId: 101,
+          parentId: 101,
+          unitId: 'u1',
+          palaceId: 1,
+          jobId: 'job-1',
+          createdAt: '2026-12-07T00:02:00Z',
+        },
+      },
+    }
+    view.rerender(renderStage())
+
+    // 仍然稳稳停在正在做的第 2 题，且总题数更新为 2 / 3
+    expect(screen.getByText('已有补漏题-103-R2')).toBeTruthy()
+    expect(screen.getAllByText('2 / 3').length).toBeGreaterThan(0)
+
+    // 模拟后台 AI 第二波完成：又来一道更靠前错题根的 R1
+    doc = {
+      ...doc,
+      questions: {
+        ...doc.questions,
+        '-4': {
+          question: makeMcq(-4, '后台第二波-101-R1'),
+          level: 1,
+          rootId: 101,
+          parentId: 101,
+          unitId: 'u1',
+          palaceId: 1,
+          jobId: 'job-2',
+          createdAt: '2026-12-07T00:03:00Z',
+        },
+      },
+    }
+    view.rerender(renderStage())
+
+    // 当前题依然不变，且第 1、2、3、4 题严格保持冻结顺序 + 尾部按到达顺序追加
+    expect(screen.getByText('已有补漏题-103-R2')).toBeTruthy()
+    expect(screen.getAllByText('2 / 4').length).toBeGreaterThan(0)
+
+    fireEvent.click(screen.getByRole('button', { name: /第 1 题/ }))
+    expect(screen.getByText('已有补漏题-102-R1')).toBeTruthy()
+
+    fireEvent.click(screen.getByRole('button', { name: /第 3 题/ }))
+    expect(screen.getByText('后台新题-101-R1')).toBeTruthy()
+
+    fireEvent.click(screen.getByRole('button', { name: /第 4 题/ }))
+    expect(screen.getByText('后台第二波-101-R1')).toBeTruthy()
+  })
 })
