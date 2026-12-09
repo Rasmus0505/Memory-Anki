@@ -31,9 +31,7 @@ function captureMarkedScrollPositions(pathname: string, windowScrollY: number) {
 
 function restoreMarkedScrollPositions(pathname: string, positions: Record<string, number>) {
   requestAnimationFrame(() => {
-    if (!navigator.userAgent.includes('jsdom')) {
-      window.scrollTo({ top: positions.window ?? 0, behavior: 'auto' })
-    }
+    if (!navigator.userAgent.includes('jsdom')) { window.scrollTo({ top: positions.window ?? 0, behavior: 'auto' }) }
     routeRoot(pathname)?.querySelectorAll<HTMLElement>('[data-page-history-scroll-key]').forEach((element) => {
       const key = element.dataset.pageHistoryScrollKey
       if (key && Number.isFinite(positions[key])) element.scrollTop = positions[key]
@@ -94,9 +92,7 @@ export function usePageHistoryAdapter({ location, ready = true, capture, restore
       return
     }
     activeWindowScrollRef.current = window.scrollY
-    const handleScroll = () => {
-      activeWindowScrollRef.current = window.scrollY
-    }
+    const handleScroll = () => { activeWindowScrollRef.current = window.scrollY }
     const handlePageHide = () => save()
     const handleVisibilityChange = () => {
       if (document.visibilityState === 'hidden') save()

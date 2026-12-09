@@ -49,10 +49,7 @@ export interface MindMapSelection {
   rawData: Record<string, unknown>
 }
 
-export interface MindMapDocumentCreateResult {
-  document: MindMapDocumentV1
-  nodeUid: string | null
-}
+export interface MindMapDocumentCreateResult { document: MindMapDocumentV1; nodeUid: string | null }
 
 export interface MindMapSearchResult {
   nodeUid: string
@@ -181,9 +178,7 @@ export function normalizeMindMapMarkColor(value: unknown): string | null {
   const trimmed = value.trim()
   if (!trimmed) return null
   // Allow #rgb / #rrggbb / #rrggbbaa and common rgb()/hsl() forms used by color inputs.
-  if (/^#([0-9a-f]{3}|[0-9a-f]{4}|[0-9a-f]{6}|[0-9a-f]{8})$/i.test(trimmed)) {
-    return trimmed.toLowerCase()
-  }
+  if (/^#([0-9a-f]{3}|[0-9a-f]{4}|[0-9a-f]{6}|[0-9a-f]{8})$/i.test(trimmed)) { return trimmed.toLowerCase() }
   if (/^(rgb|hsl)a?\(\s*[\d.]+%?\s*,\s*[\d.]+%?\s*,\s*[\d.]+%?(?:\s*,\s*[\d.]+%?\s*)?\)$/i.test(trimmed)) {
     return trimmed.replace(/\s+/g, ' ')
   }
@@ -249,11 +244,6 @@ export function setMindMapQuestionCards(
   })
   return { document: nextDocument, count }
 }
-
-export function addMindMapChild(document: MindMapDocumentInput, parentUid: string) {
-  return addMindMapChildWithResult(document, parentUid).document
-}
-
 export function addMindMapChildWithResult(document: MindMapDocumentInput, parentUid: string): MindMapDocumentCreateResult {
   let nodeUid: string | null = null
   const nextDocument = updateDocument(document, (draft) => {
@@ -281,11 +271,6 @@ export function insertMindMapChildLayerWithResult(
   })
   return { document: nextDocument, nodeUid }
 }
-
-export function addMindMapSibling(document: MindMapDocumentInput, nodeUid: string) {
-  return addMindMapSiblingWithResult(document, nodeUid).document
-}
-
 export function addMindMapSiblingWithResult(document: MindMapDocumentInput, nodeUid: string): MindMapDocumentCreateResult {
   let createdNodeUid: string | null = null
   const nextDocument = updateDocument(document, (draft) => {
@@ -330,11 +315,6 @@ export function countMindMapChildren(document: MindMapDocumentInput, nodeUid: st
 }
 
 export type MindMapRelocateMode = 'inside' | 'before' | 'after'
-
-export function reparentMindMapNode(document: MindMapDocumentInput, sourceUid: string, targetUid: string) {
-  return relocateMindMapNode(document, sourceUid, targetUid, 'inside')
-}
-
 export function relocateMindMapNode(
   document: MindMapDocumentInput,
   sourceUid: string,
@@ -417,9 +397,7 @@ export type MindMapExtractPlacement =
   | { mode: 'inside'; targetUid: string }
   | { mode: 'before' | 'after'; targetUid: string }
 
-export interface MindMapExtractSelectionResult extends MindMapDocumentCreateResult {
-  extractedText: string | null
-}
+export interface MindMapExtractSelectionResult extends MindMapDocumentCreateResult { extractedText: string | null }
 
 export function extractMindMapSelectionWithResult(
   document: MindMapDocumentInput,
@@ -433,9 +411,7 @@ export function extractMindMapSelectionWithResult(
   const to = Math.min(liveText.length, Math.max(start, end))
   const extractedRaw = liveText.slice(from, to)
   const extractedText = extractedRaw.replace(/\s+/g, ' ').trim()
-  if (!extractedText) {
-    return { document: normalizeMindMapDocument(document), nodeUid: null, extractedText: null }
-  }
+  if (!extractedText) { return { document: normalizeMindMapDocument(document), nodeUid: null, extractedText: null } }
   const remaining = `${liveText.slice(0, from)}${liveText.slice(to)}`
     .replace(/[ \t]+\n/g, '\n')
     .replace(/\n[ \t]+/g, '\n')
@@ -479,17 +455,6 @@ export function extractMindMapSelectionWithResult(
 
   return { document: nextDocument, nodeUid, extractedText }
 }
-
-export function reorderMindMapNode(
-  document: MindMapDocumentInput,
-  sourceUid: string,
-  targetUid: string,
-  position: 'before' | 'after',
-) {
-  // Cross-parent before/after now relocates as sibling; same-parent keeps reorder semantics.
-  return relocateMindMapNode(document, sourceUid, targetUid, position)
-}
-
 export function moveMindMapNode(document: MindMapDocumentInput, nodeUid: string, direction: 'up' | 'down') {
   return updateDocument(document, (draft) => {
     const found = findNode(draft.root, nodeUid)

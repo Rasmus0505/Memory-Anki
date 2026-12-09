@@ -13,16 +13,10 @@ import {
 export function useQuizSessionProgress() {
   const [, setTick] = useState(0)
 
-  useEffect(() => {
-    return subscribeQuizSessionProgress(() => setTick((value) => value + 1))
-  }, [])
+  useEffect(() => { return subscribeQuizSessionProgress(() => setTick((value) => value + 1)) }, [])
 
   const updateQuestionState = useCallback(
-    (
-      questionId: number,
-      updater: (current: QuizRuntimeState) => QuizRuntimeState,
-      palaceId?: number | null,
-    ) => {
+    (questionId: number, updater: (current: QuizRuntimeState) => QuizRuntimeState, palaceId?: number | null) => {
       const next = updater(readQuizSessionStates()[questionId] ?? {})
       writeQuizSessionState(questionId, next, palaceId)
     },

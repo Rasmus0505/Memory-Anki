@@ -107,27 +107,19 @@ function splitNoteLines(value: unknown): string[] {
   return plain.split('\n').map((line) => line.trim()).filter(Boolean)
 }
 
-function resolvePresentation(
-  depth: number,
-  hasChildren: boolean,
-  plainText: string,
-): ArticleNodePresentation {
+function resolvePresentation(depth: number, hasChildren: boolean, plainText: string): ArticleNodePresentation {
   if (depth === 0) return 'title'
   if (depth === 1) return 'section'
   if (depth === 2) {
     if (hasChildren) return 'subsection'
-    if (plainText.length >= 26 || plainText.includes('\n') || SENTENCE_PUNCT_RE.test(plainText)) {
-      return 'paragraph'
-    }
+    if (plainText.length >= 26 || plainText.includes('\n') || SENTENCE_PUNCT_RE.test(plainText)) { return 'paragraph' }
     return 'bullet'
   }
   if (hasChildren) return 'lead'
   if (
     plainText.length >= 28 || plainText.includes('\n') ||
     (plainText.length >= 20 && SENTENCE_PUNCT_RE.test(plainText))
-  ) {
-    return 'paragraph'
-  }
+  ) { return 'paragraph' }
   return 'bullet'
 }
 
@@ -239,9 +231,7 @@ export function buildMindMapArticleModel(
 
     if (depth === 1 && hasChildren) {
       collapsibleUids.push(uid)
-    } else if (depth === 2 && hasChildren) {
-      collapsibleUids.push(uid)
-    }
+    } else if (depth === 2 && hasChildren) { collapsibleUids.push(uid) }
 
     return articleNode
   }
@@ -314,9 +304,7 @@ export function buildMindMapArticleMarkdown(model: MindMapArticleModel): string 
   const lines: string[] = []
   const pushNote = (noteLines: string[], indent = '') => {
     if (noteLines.length === 0) return
-    noteLines.forEach((line, index) => {
-      lines.push(`${indent}> ${index === 0 ? '备注：' : ''}${line}`)
-    })
+    noteLines.forEach((line, index) => { lines.push(`${indent}> ${index === 0 ? '备注：' : ''}${line}`) })
   }
 
   lines.push(`# ${model.root.plainText}`)

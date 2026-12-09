@@ -24,17 +24,12 @@ function secondsLabel(durationMs: number) {
  * Copy for the transient pill that confirms one answer attempt. Pure so the
  * thresholds can be tested without a DOM.
  */
-export function answerBubbleCopy(
-  durationMs: number,
-  options: AnswerDurationBubbleOptions = {},
-): AnswerBubbleCopy {
+export function answerBubbleCopy(durationMs: number, options: AnswerDurationBubbleOptions = {}): AnswerBubbleCopy {
   const time = secondsLabel(durationMs)
   const seconds = Math.max(0, durationMs) / 1000
   const { correct, consecutiveCorrect = 0, previousDurationMs } = options
 
-  if (correct === undefined) {
-    return { tone: 'neutral', parts: [{ text: time, strong: true }] }
-  }
+  if (correct === undefined) { return { tone: 'neutral', parts: [{ text: time, strong: true }] } }
 
   if (!correct) {
     return { tone: 'error', icon: '✕', parts: [{ text: time, strong: true }, { text: ' · 错选干扰项', muted: true }] }

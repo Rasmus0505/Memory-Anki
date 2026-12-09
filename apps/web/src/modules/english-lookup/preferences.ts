@@ -42,9 +42,7 @@ export function readLookupCardPreferences(): EnglishLookupCardPreferences {
   if (remembered && (
     isCardHeight(remembered.oxfordHeight) || isCardHeight(remembered.bingHeight)
     || isCardHeight(remembered.collinsHeight)
-  )) {
-    return cardPreferencesFromUnknown(remembered)
-  }
+  )) { return cardPreferencesFromUnknown(remembered) }
   if (typeof window === 'undefined') return DEFAULT_LOOKUP_CARD_PREFERENCES
   try {
     const parsed = JSON.parse(window.localStorage.getItem(ENGLISH_LOOKUP_CARD_STATE_KEY) ?? '{}') as Partial<EnglishLookupCardPreferences>

@@ -31,9 +31,7 @@ export function useMindMapFullscreen({
   const modeRef = useRef<MindMapPresentationMode>('embedded')
   const onFullscreenChangeRef = useRef(onFullscreenChange)
 
-  useEffect(() => {
-    onFullscreenChangeRef.current = onFullscreenChange
-  }, [onFullscreenChange])
+  useEffect(() => { onFullscreenChangeRef.current = onFullscreenChange }, [onFullscreenChange])
 
   const exit = useCallback(async () => {
     const actor = actorRef.current

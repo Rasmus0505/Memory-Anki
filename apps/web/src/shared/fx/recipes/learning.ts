@@ -19,22 +19,13 @@ export interface FlipLandCue {
   scope: ParentNode
 }
 
-export interface UnitCompleteCue {
-  scope: ParentNode
-  combo: number
-}
+export interface UnitCompleteCue { scope: ParentNode; combo: number }
 
-export interface GradeUndoCue {
-  button: Element
-}
+export interface GradeUndoCue { button: Element }
 
-export interface CardRemoveCue {
-  rect: DOMRect
-}
+export interface CardRemoveCue { rect: DOMRect }
 
-export interface RetryDropCue {
-  element: Element
-}
+export interface RetryDropCue { element: Element }
 
 export interface ProgressQuarterCue {
   rail: Element | null
@@ -42,13 +33,9 @@ export interface ProgressQuarterCue {
   step?: number
 }
 
-export interface AnswerCue {
-  paper: HTMLElement
-}
+export interface AnswerCue { paper: HTMLElement }
 
-export interface AreaClearCue {
-  element: Element
-}
+export interface AreaClearCue { element: Element }
 
 export interface RoundCompleteCue {
   /** Caller-level reduced motion (e.g. freestyle display preference). */

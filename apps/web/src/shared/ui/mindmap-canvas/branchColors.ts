@@ -8,7 +8,3 @@ export const BRANCH_COLORS: readonly string[] = [
   '#a88638', // 赭石
   '#4d7b8a', // 暖青石
 ] as const
-
-export function getBranchColor(index: number): string {
-  return BRANCH_COLORS[index % BRANCH_COLORS.length]
-}

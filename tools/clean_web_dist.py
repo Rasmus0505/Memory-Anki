@@ -69,16 +69,10 @@ def main() -> int:
 
     kept_manifests = manifests[-KEEP_RELEASES:]
     keep_files = {
-        file_name
-        for _, payload in kept_manifests
-        for file_name in payload["files"]
-        if isinstance(file_name, str)
+        file_name for _, payload in kept_manifests for file_name in payload["files"] if isinstance(file_name, str)
     }
     manifest_covered = {
-        file_name
-        for _, payload in manifests
-        for file_name in payload["files"]
-        if isinstance(file_name, str)
+        file_name for _, payload in manifests for file_name in payload["files"] if isinstance(file_name, str)
     }
 
     legacy_cutoff = time.time() - LEGACY_MAX_AGE_DAYS * 86400

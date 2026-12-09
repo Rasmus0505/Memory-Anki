@@ -1,22 +1,7 @@
 import type { PalaceQuizQuestion } from '@/shared/api/contracts'
 
-export const REVIEW_CONDENSED_SOURCE_KIND = 'review_condensed'
-
-export function isReviewCondensedQuestion(
-  question: Pick<PalaceQuizQuestion, 'source_meta'> | null | undefined,
-): boolean {
-  return String(question?.source_meta?.source_kind || '').trim() === REVIEW_CONDENSED_SOURCE_KIND
-}
-
-export function formatQuizAttemptStats(correctCount: number, attemptCount: number): string {
-  return `${correctCount}/${attemptCount}`
-}
-
-/** Local bump before the attempt API returns authoritative counts. */
-export function withOptimisticQuizAttempt(
-  question: PalaceQuizQuestion,
-  correct: boolean,
-): PalaceQuizQuestion {
+export const REVIEW_CONDENSED_SOURCE_KIND = 'review_condensed'/** Local bump before the attempt API returns authoritative counts. */
+export function withOptimisticQuizAttempt(question: PalaceQuizQuestion, correct: boolean): PalaceQuizQuestion {
   const prevSignal = question.probe_signal
   const nextConsecutiveCorrect = correct ? (prevSignal?.consecutive_correct ?? 0) + 1 : 0
   return {

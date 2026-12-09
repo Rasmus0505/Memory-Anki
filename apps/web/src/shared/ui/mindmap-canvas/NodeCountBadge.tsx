@@ -41,11 +41,7 @@ export function NodeCountBadge({ countBadge, onClick, embedded = false }: {
   )
 }
 
-export function withRatioBadge(
-  countBadges: MindMapCountBadge[],
-  part: number,
-  whole: number,
-): MindMapCountBadge[] {
+export function withRatioBadge(countBadges: MindMapCountBadge[], part: number, whole: number): MindMapCountBadge[] {
   if (whole <= 0 || countBadges.length === 0) return countBadges
   const last = countBadges[countBadges.length - 1]
   return [...countBadges.slice(0, -1), { ...last, text: `${part}/${whole}` }]

@@ -62,9 +62,7 @@ describe('mutationQueue', () => {
       replayMode: 'auto',
     })
 
-    expect(dispatchSpy).not.toHaveBeenCalledWith(
-      expect.objectContaining({ type: REMOVED_MUTATION_QUEUE_EVENT }),
-    )
+    expect(dispatchSpy).not.toHaveBeenCalledWith(expect.objectContaining({ type: REMOVED_MUTATION_QUEUE_EVENT }))
   })
 
   it('replays auto mutations with the stored mutation id and removes successful items', async () => {
@@ -178,9 +176,7 @@ describe('mutationQueue', () => {
   })
 
   it('keeps conflicts pending until the user confirms overwrite', async () => {
-    const fetchMock = vi
-      .fn()
-      .mockResolvedValueOnce(new Response(JSON.stringify({ detail: '脑图保存冲突' }), { status: 409 }))
+    const fetchMock = vi.fn().mockResolvedValueOnce(new Response(JSON.stringify({ detail: '脑图保存冲突' }), { status: 409 }))
       // Confirmation first re-reads the server revision, then replays the save.
       .mockResolvedValueOnce(
         new Response(JSON.stringify({ editor_fingerprint: 'server-current' }), { status: 200 }),
@@ -315,10 +311,7 @@ describe('mutationQueue', () => {
 
     const remaining = await readQueuedMutations()
     // The still-runnable pending entry and the unrelated palace survive.
-    expect(remaining.map((entry) => entry.coalesceKey)).toEqual([
-      'palace:9:editor',
-      'palace:10:editor',
-    ])
+    expect(remaining.map((entry) => entry.coalesceKey)).toEqual(['palace:9:editor', 'palace:10:editor'])
     expect(remaining.map((entry) => entry.status)).toEqual(['pending', 'conflict'])
   })
 })

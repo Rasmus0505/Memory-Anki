@@ -75,23 +75,15 @@ export function usePalaceEditPage() {
     onAfterRestore: () => setReplaceSyncVersion((value) => value + 1),
   })
 
-  useEffect(() => {
-    selectedNodeUidRef.current = selectedNodeUid
-  }, [selectedNodeUid])
+  useEffect(() => { selectedNodeUidRef.current = selectedNodeUid }, [selectedNodeUid])
 
   // Mode switches re-anchor via the canvas sceneTransitionKey (previous center card).
   // Do not force-focus the selected node — that jumps the camera away from what the user was viewing.
-  const enterInlinePractice = useCallback(() => {
-    practice.enterInlinePractice()
-  }, [practice])
+  const enterInlinePractice = useCallback(() => { practice.enterInlinePractice() }, [practice])
 
-  const exitInlinePractice = useCallback(() => {
-    practice.exitInlinePractice()
-  }, [practice])
+  const exitInlinePractice = useCallback(() => { practice.exitInlinePractice() }, [practice])
 
-  const toggleInlinePractice = useCallback(() => {
-    practice.toggleInlinePractice()
-  }, [practice])
+  const toggleInlinePractice = useCallback(() => { practice.toggleInlinePractice() }, [practice])
 
   const handleMindMapNodeActive = useCallback((nodes: MindMapSelection[]) => {
     selectedNodeUidRef.current = readSelectionNodeUid(nodes)
@@ -140,9 +132,7 @@ export function usePalaceEditPage() {
   )
 
   const handleMindMapEditorStateChange = useCallback(
-    (nextState: MindMapEditorState) => {
-      documentState.handleMindMapEditorStateChange(nextState)
-    },
+    (nextState: MindMapEditorState) => { documentState.handleMindMapEditorStateChange(nextState) },
     [documentState],
   )
 
@@ -161,11 +151,7 @@ export function usePalaceEditPage() {
     [handleShortcutHideChildCards],
   )
 
-  useMemoryAnkiShortcuts(
-    'flip',
-    shortcutHandlers,
-    practice.editorMode !== 'edit' && Boolean(documentState.editorState),
-  )
+  useMemoryAnkiShortcuts('flip', shortcutHandlers, practice.editorMode !== 'edit' && Boolean(documentState.editorState))
 
   const handleCreateBlankPalace = useCallback(async (options: { title: string; subjectIds: number[] }) => {
     if (palaceId || id !== undefined || documentState.isCreatingDraft) return
@@ -212,9 +198,7 @@ export function usePalaceEditPage() {
   }, [isActive])
 
   useEffect(() => {
-    const markHardUnload = () => {
-      hardUnloadRef.current = true
-    }
+    const markHardUnload = () => { hardUnloadRef.current = true }
     const confirmUnsavedBeforeUnload = (event: BeforeUnloadEvent) => {
       markHardUnload()
       if (!documentState.hasUnsavedChanges && !documentState.isSaving) return
@@ -268,9 +252,7 @@ export function usePalaceEditPage() {
     if (!mindMapFullscreen) return
     const previousOverflow = document.body.style.overflow
     document.body.style.overflow = 'hidden'
-    return () => {
-      document.body.style.overflow = previousOverflow
-    }
+    return () => { document.body.style.overflow = previousOverflow }
   }, [mindMapFullscreen])
 
   useEffect(() => {
@@ -283,9 +265,7 @@ export function usePalaceEditPage() {
       setMindMapFullscreen(false)
     }
     window.addEventListener('keydown', handleEscape, true)
-    return () => {
-      window.removeEventListener('keydown', handleEscape, true)
-    }
+    return () => { window.removeEventListener('keydown', handleEscape, true) }
   }, [mindMapFullscreen])
 
   const toggleMindMapFullscreen = useCallback(

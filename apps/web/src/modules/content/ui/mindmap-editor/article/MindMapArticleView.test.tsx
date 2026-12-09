@@ -27,9 +27,7 @@ function buildEditorState(): MindMapEditorState {
           },
           {
             data: { uid: 'sec-2', text: '课程目标的取向' },
-            children: [
-              { data: { uid: 'leaf-3', text: '普遍性目标与行为性目标' }, children: [] },
-            ],
+            children: [{ data: { uid: 'leaf-3', text: '普遍性目标与行为性目标' }, children: [] }],
           },
         ],
       },
@@ -38,9 +36,7 @@ function buildEditorState(): MindMapEditorState {
 }
 
 describe('MindMapEditorSurface map ↔ article view', () => {
-  beforeEach(() => {
-    window.localStorage.clear()
-  })
+  beforeEach(() => { window.localStorage.clear() })
 
   it('switches between mindmap and formatted article view via toolbar pill and Alt+R', async () => {
     const onViewModeChange = vi.fn()
@@ -55,7 +51,7 @@ describe('MindMapEditorSurface map ↔ article view', () => {
     expect(screen.getByTestId('mindmap-frame-native').getAttribute('data-view-mode')).toBe('map')
 
     // Click 文章 button on the shared toolbar (MindMapCanvas is lazy-loaded)
-    fireEvent.click(await screen.findByTitle('文章讲义视图 (Alt+R)'))
+    fireEvent.click(await screen.findByTitle('文章讲义视图 (Alt+R)', undefined, { timeout: 5000 }))
     expect(screen.getByTestId('mindmap-frame-native').getAttribute('data-view-mode')).toBe('article')
     expect(screen.getByTestId('mindmap-article-frame')).toBeTruthy()
     expect(screen.getByRole('heading', { level: 1, name: /教育学原理 · 课程论/ })).toBeTruthy()
@@ -106,9 +102,7 @@ describe('MindMapEditorSurface map ↔ article view', () => {
     // Click locate-in-map on section 2 to return to map centered & selected on sec-2
     fireEvent.click(screen.getByLabelText('在脑图中定位「课程目标的取向」'))
     expect(screen.getByTestId('mindmap-frame-native').getAttribute('data-view-mode')).toBe('map')
-    expect(onNodeActive).toHaveBeenCalledWith(
-      expect.arrayContaining([expect.objectContaining({ uid: 'sec-2' })]),
-    )
+    expect(onNodeActive).toHaveBeenCalledWith(expect.arrayContaining([expect.objectContaining({ uid: 'sec-2' })]))
   })
 
   it('keeps readonly surfaces non-editable while still allowing article reading and map locate', () => {

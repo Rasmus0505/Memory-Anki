@@ -10,14 +10,9 @@ import {
 } from '@/shared/persistence/mindmapEditorDraftStore'
 import { useMindMapDocumentSession } from './useMindMapDocumentSession'
 
-interface TestMeta {
-  id: number
-  title: string
-}
+interface TestMeta { id: number; title: string }
 
-interface TestResponse extends MindMapEditorState {
-  entity: TestMeta
-}
+interface TestResponse extends MindMapEditorState { entity: TestMeta }
 
 function createDeferred<T>() {
   let resolve!: (value: T) => void
@@ -69,10 +64,7 @@ function buildResponseWithChildren(id: number, title: string, childCount: number
   }
 }
 
-function renderPersistedEditorHook(
-  entityId: number | null,
-  fetcher: (id: number) => Promise<TestResponse>,
-) {
+function renderPersistedEditorHook(entityId: number | null, fetcher: (id: number) => Promise<TestResponse>) {
   return renderHook(
     ({ nextEntityId }) =>
       useMindMapDocumentSession<TestResponse, TestMeta>({
@@ -91,16 +83,12 @@ function renderPersistedEditorHook(
           editor_fingerprint: response.editor_fingerprint,
         }),
       }),
-    {
-      initialProps: { nextEntityId: entityId },
-    },
+    { initialProps: { nextEntityId: entityId } },
   )
 }
 
 describe('useMindMapDocumentSession', () => {
-  beforeEach(async () => {
-    await resetMindMapEditorDraftStoreForTest()
-  })
+  beforeEach(async () => { await resetMindMapEditorDraftStoreForTest() })
 
   afterEach(async () => {
     vi.useRealTimers()
@@ -112,18 +100,14 @@ describe('useMindMapDocumentSession', () => {
     const { result } = renderHook(() =>
       useMindMapDocumentSession<TestResponse, TestMeta>({
         entityId: 32,
-        fetcher: vi.fn(async () => {
-          throw Object.assign(new Error('not found'), { status: 404 })
-        }),
+        fetcher: vi.fn(async () => { throw Object.assign(new Error('not found'), { status: 404 }) }),
         saver: vi.fn(),
         selectMeta: (response) => response.entity,
         selectEditorState: (response) => response,
       }),
     )
 
-    await waitFor(() => {
-      expect(result.current.isLoadError).toBe(true)
-    })
+    await waitFor(() => { expect(result.current.isLoadError).toBe(true) })
     expect(result.current.error).toContain('not found')
     expect(result.current.saveStatus).toBe('error')
   })
@@ -142,24 +126,14 @@ describe('useMindMapDocumentSession', () => {
     expect(fetcher).toHaveBeenCalledWith(1)
 
     rerender({ nextEntityId: 2 })
-    await waitFor(() => {
-      expect(fetcher).toHaveBeenCalledWith(2)
-    })
+    await waitFor(() => { expect(fetcher).toHaveBeenCalledWith(2) })
 
-    await act(async () => {
-      secondLoad.resolve(buildResponse(2, '第二个宫殿'))
-    })
+    await act(async () => { secondLoad.resolve(buildResponse(2, '第二个宫殿')) })
 
-    await waitFor(() => {
-      expect(result.current.meta).toEqual({ id: 2, title: '第二个宫殿' })
-    })
+    await waitFor(() => { expect(result.current.meta).toEqual({ id: 2, title: '第二个宫殿' }) })
 
-    await act(async () => {
-      firstLoad.resolve(buildResponse(1, '第一个宫殿'))
-    })
-    await act(async () => {
-      await Promise.resolve()
-    })
+    await act(async () => { firstLoad.resolve(buildResponse(1, '第一个宫殿')) })
+    await act(async () => { await Promise.resolve() })
 
     expect(result.current.meta).toEqual({ id: 2, title: '第二个宫殿' })
     expect((result.current.editorState?.editor_doc as { root?: { data?: { text?: string } } })?.root?.data?.text).toBe(
@@ -178,13 +152,9 @@ describe('useMindMapDocumentSession', () => {
 
     const { result, rerender } = renderPersistedEditorHook(1, fetcher)
 
-    await act(async () => {
-      firstLoad.resolve(buildResponse(1, '第一个宫殿'))
-    })
+    await act(async () => { firstLoad.resolve(buildResponse(1, '第一个宫殿')) })
 
-    await waitFor(() => {
-      expect(result.current.meta).toEqual({ id: 1, title: '第一个宫殿' })
-    })
+    await waitFor(() => { expect(result.current.meta).toEqual({ id: 1, title: '第一个宫殿' }) })
 
     rerender({ nextEntityId: 2 })
 
@@ -193,13 +163,9 @@ describe('useMindMapDocumentSession', () => {
       expect(result.current.editorState).toBeNull()
     })
 
-    await act(async () => {
-      secondLoad.resolve(buildResponse(2, '第二个宫殿'))
-    })
+    await act(async () => { secondLoad.resolve(buildResponse(2, '第二个宫殿')) })
 
-    await waitFor(() => {
-      expect(result.current.meta).toEqual({ id: 2, title: '第二个宫殿' })
-    })
+    await waitFor(() => { expect(result.current.meta).toEqual({ id: 2, title: '第二个宫殿' }) })
   })
 
   it('only applies the latest response when reload is triggered multiple times for the same entity', async () => {
@@ -209,21 +175,15 @@ describe('useMindMapDocumentSession', () => {
     const fetcherCalls = [initialLoad.promise, olderReload.promise, latestReload.promise]
     const fetcher = vi.fn(() => {
       const next = fetcherCalls.shift()
-      if (!next) {
-        throw new Error('unexpected extra fetch')
-      }
+      if (!next) { throw new Error('unexpected extra fetch') }
       return next
     })
 
     const { result } = renderPersistedEditorHook(7, fetcher)
 
-    await act(async () => {
-      initialLoad.resolve(buildResponse(7, '初始版本'))
-    })
+    await act(async () => { initialLoad.resolve(buildResponse(7, '初始版本')) })
 
-    await waitFor(() => {
-      expect(result.current.meta).toEqual({ id: 7, title: '初始版本' })
-    })
+    await waitFor(() => { expect(result.current.meta).toEqual({ id: 7, title: '初始版本' }) })
 
     await act(async () => {
       void result.current.reload()
@@ -232,20 +192,12 @@ describe('useMindMapDocumentSession', () => {
 
     expect(fetcher).toHaveBeenCalledTimes(3)
 
-    await act(async () => {
-      latestReload.resolve(buildResponse(7, '最新版本'))
-    })
+    await act(async () => { latestReload.resolve(buildResponse(7, '最新版本')) })
 
-    await waitFor(() => {
-      expect(result.current.meta).toEqual({ id: 7, title: '最新版本' })
-    })
+    await waitFor(() => { expect(result.current.meta).toEqual({ id: 7, title: '最新版本' }) })
 
-    await act(async () => {
-      olderReload.resolve(buildResponse(7, '过期版本'))
-    })
-    await act(async () => {
-      await Promise.resolve()
-    })
+    await act(async () => { olderReload.resolve(buildResponse(7, '过期版本')) })
+    await act(async () => { await Promise.resolve() })
 
     expect(result.current.meta).toEqual({ id: 7, title: '最新版本' })
     expect((result.current.editorState?.editor_doc as { root?: { data?: { text?: string } } })?.root?.data?.text).toBe(
@@ -283,13 +235,9 @@ describe('useMindMapDocumentSession', () => {
       }),
     )
 
-    await act(async () => {
-      await Promise.resolve()
-    })
+    await act(async () => { await Promise.resolve() })
 
-    act(() => {
-      result.current.setEditorState(buildResponseWithChildren(7, '旧版本', 3))
-    })
+    act(() => { result.current.setEditorState(buildResponseWithChildren(7, '旧版本', 3)) })
 
     // Local canvas/history must accept the edit; only the network save is blocked.
     expect(
@@ -319,10 +267,7 @@ describe('useMindMapDocumentSession', () => {
     const { result } = renderHook(() =>
       useMindMapDocumentSession<TestResponse, TestMeta>({
         entityId: 7,
-        fetcher: vi.fn(async () => ({
-          ...buildResponse(7, '初始版本'),
-          editor_fingerprint: 'fingerprint-initial',
-        })),
+        fetcher: vi.fn(async () => ({...buildResponse(7, '初始版本'), editor_fingerprint: 'fingerprint-initial' })),
         saver,
         selectMeta: (response) => response.entity,
         selectEditorState: (response) => ({
@@ -335,9 +280,7 @@ describe('useMindMapDocumentSession', () => {
       }),
     )
 
-    await waitFor(() => {
-      expect(result.current.editorState?.editor_fingerprint).toBe('fingerprint-initial')
-    })
+    await waitFor(() => { expect(result.current.editorState?.editor_fingerprint).toBe('fingerprint-initial') })
 
     vi.useFakeTimers()
     act(() => {
@@ -345,9 +288,7 @@ describe('useMindMapDocumentSession', () => {
       vi.advanceTimersByTime(800)
     })
 
-    await act(async () => {
-      await flushAsyncWork()
-    })
+    await act(async () => { await flushAsyncWork() })
     expect(saver).toHaveBeenCalledTimes(1)
     expect(saver.mock.calls[0]?.[1].expected_editor_fingerprint).toBe('fingerprint-initial')
 
@@ -356,9 +297,7 @@ describe('useMindMapDocumentSession', () => {
       vi.advanceTimersByTime(800)
     })
 
-    await act(async () => {
-      await flushAsyncWork()
-    })
+    await act(async () => { await flushAsyncWork() })
     expect(saver).toHaveBeenCalledTimes(2)
     expect(saver.mock.calls[1]?.[1].expected_editor_fingerprint).toBe('fingerprint-after-first-save')
     vi.useRealTimers()
@@ -396,26 +335,20 @@ describe('useMindMapDocumentSession', () => {
       { initialProps: { nextEntityId: 1 } },
     )
 
-    await waitFor(() => {
-      expect(result.current.meta).toEqual({ id: 1, title: '宫殿 A' })
-    })
+    await waitFor(() => { expect(result.current.meta).toEqual({ id: 1, title: '宫殿 A' }) })
 
     vi.useFakeTimers()
     act(() => {
       result.current.setEditorState(buildResponse(1, 'A 的未完成保存'))
       vi.advanceTimersByTime(800)
     })
-    await act(async () => {
-      await flushAsyncWork()
-    })
+    await act(async () => { await flushAsyncWork() })
 
     expect(saver).toHaveBeenCalledTimes(1)
     expect(saver.mock.calls[0]?.[0]).toBe(1)
 
     rerender({ nextEntityId: 2 })
-    await act(async () => {
-      await flushAsyncWork()
-    })
+    await act(async () => { await flushAsyncWork() })
     expect(result.current.meta).toEqual({ id: 2, title: '宫殿 B' })
 
     await act(async () => {
@@ -436,9 +369,7 @@ describe('useMindMapDocumentSession', () => {
     vi.useRealTimers()
   })
   it('keeps failed autosave dirty so a later flush can still persist it', async () => {
-    const saver = vi
-      .fn()
-      .mockRejectedValueOnce(new Error('network down'))
+    const saver = vi.fn().mockRejectedValueOnce(new Error('network down'))
       .mockRejectedValueOnce(new Error('network down'))
       .mockRejectedValueOnce(new Error('network down'))
       .mockImplementation(async (id: number, data: MindMapEditorState) => ({
@@ -463,18 +394,14 @@ describe('useMindMapDocumentSession', () => {
       }),
     )
 
-    await waitFor(() => {
-      expect(result.current.editorState).not.toBeNull()
-    })
+    await waitFor(() => { expect(result.current.editorState).not.toBeNull() })
 
     vi.useFakeTimers()
     act(() => {
       result.current.setEditorState(buildResponse(7, '离线编辑'))
       vi.advanceTimersByTime(800)
     })
-    await act(async () => {
-      await flushAsyncWork()
-    })
+    await act(async () => { await flushAsyncWork() })
     expect(saver).toHaveBeenCalledTimes(1)
 
     await act(async () => {
@@ -489,9 +416,7 @@ describe('useMindMapDocumentSession', () => {
     })
     expect(saver).toHaveBeenCalledTimes(3)
 
-    await act(async () => {
-      await result.current.flushSave()
-    })
+    await act(async () => { await result.current.flushSave() })
 
     expect(saver).toHaveBeenCalledTimes(4)
     expect(result.current.error).toBeNull()
@@ -533,18 +458,14 @@ describe('useMindMapDocumentSession', () => {
       }),
     )
 
-    await waitFor(() => {
-      expect(result.current.editorState).not.toBeNull()
-    })
+    await waitFor(() => { expect(result.current.editorState).not.toBeNull() })
 
     vi.useFakeTimers()
     act(() => {
       result.current.setEditorState(buildResponse(9, '修改一'))
       vi.advanceTimersByTime(800)
     })
-    await act(async () => {
-      await flushAsyncWork()
-    })
+    await act(async () => { await flushAsyncWork() })
     expect(saver).toHaveBeenCalledTimes(1)
     expect(
       (saver.mock.calls[0]?.[1].editor_doc as { root?: { data?: { text?: string } } })?.root?.data?.text,
@@ -588,9 +509,7 @@ describe('useMindMapDocumentSession', () => {
     )
     const fetcher = vi.fn(() => {
       loadCount += 1
-      return loadCount === 1
-        ? Promise.resolve(buildResponse(15, '服务端初始内容'))
-        : reloadResponse.promise
+      return loadCount === 1 ? Promise.resolve(buildResponse(15, '服务端初始内容')) : reloadResponse.promise
     })
 
     const { result } = renderHook(() =>
@@ -609,23 +528,17 @@ describe('useMindMapDocumentSession', () => {
       }),
     )
 
-    await waitFor(() => {
-      expect(result.current.editorState).not.toBeNull()
-    })
+    await waitFor(() => { expect(result.current.editorState).not.toBeNull() })
 
     vi.useFakeTimers()
     act(() => {
       result.current.setEditorState(buildResponse(15, '本地正在编辑'))
       vi.advanceTimersByTime(800)
     })
-    await act(async () => {
-      await flushAsyncWork()
-    })
+    await act(async () => { await flushAsyncWork() })
     expect(saver).toHaveBeenCalledTimes(1)
 
-    act(() => {
-      void result.current.reload()
-    })
+    act(() => { void result.current.reload() })
     await act(async () => {
       reloadResponse.resolve(buildResponse(15, '旧的服务端内容'))
       await flushAsyncWork()
@@ -687,9 +600,7 @@ describe('useMindMapDocumentSession', () => {
           ?.text,
       ).toBe('本地未同步的修改三')
     })
-    await waitFor(() => {
-      expect(saver).toHaveBeenCalled()
-    })
+    await waitFor(() => { expect(saver).toHaveBeenCalled() })
     // Recovery must re-save the draft to the server (not only show it in memory).
     expect(
       (saver.mock.calls[0]?.[1].editor_doc as { root?: { data?: { text?: string } } })?.root?.data?.text,
@@ -697,11 +608,7 @@ describe('useMindMapDocumentSession', () => {
     expect(result.current.hasUnsavedChanges || result.current.isSaving).toBe(true)
 
     await act(async () => {
-      secondSave.resolve({
-        entity: { id: 11, title: 'saved-11' },
-        ...recovered,
-        editor_fingerprint: 'fp-recovered',
-      })
+      secondSave.resolve({ entity: { id: 11, title: 'saved-11' },...recovered, editor_fingerprint: 'fp-recovered' })
       await flushAsyncWork()
     })
   })
@@ -726,13 +633,9 @@ describe('useMindMapDocumentSession', () => {
       }),
     )
 
-    await waitFor(() => {
-      expect(result.current.editorState).not.toBeNull()
-    })
+    await waitFor(() => { expect(result.current.editorState).not.toBeNull() })
 
-    act(() => {
-      result.current.setEditorState(buildResponse(12, '即时草稿'))
-    })
+    act(() => { result.current.setEditorState(buildResponse(12, '即时草稿')) })
 
     await waitFor(async () => {
       const draft = await readMindMapEditorDraft(buildMindMapEditorDraftKey('persisted-mindmap', 12))

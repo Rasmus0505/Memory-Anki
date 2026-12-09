@@ -16,10 +16,7 @@ export interface FloatingDialogLayout {
   pinned: boolean
 }
 
-export interface FloatingDialogRemember {
-  size?: boolean
-  position?: boolean
-}
+export interface FloatingDialogRemember { size?: boolean; position?: boolean }
 
 export const FLOATING_DIALOG_STORAGE_PREFIX = 'memory-anki-floating-dialog:'
 export const FLOATING_DIALOG_MIN_WIDTH = 320
@@ -118,10 +115,7 @@ export function clampLayout(layout: FloatingDialogLayout): FloatingDialogLayout 
   return clampLayoutWithMeasure(layout)
 }
 
-function clampLayoutWithMeasure(
-  layout: FloatingDialogLayout,
-  measuredHeight?: number,
-): FloatingDialogLayout {
+function clampLayoutWithMeasure(layout: FloatingDialogLayout, measuredHeight?: number): FloatingDialogLayout {
   const viewport = getViewportSize()
   const maxWidth = floatingDialogMaxWidth(viewport.width)
   const maxHeight = Math.max(FLOATING_DIALOG_MIN_HEIGHT, viewport.height - FLOATING_DIALOG_VIEWPORT_PADDING * 2)
@@ -145,10 +139,7 @@ export function createCenteredFloatingLayout(
   },
 ): FloatingDialogLayout {
   const viewport = getViewportSize()
-  const width = Math.min(
-    partial?.width ?? FLOATING_DIALOG_LEGACY_DEFAULT_WIDTH,
-    floatingDialogMaxWidth(viewport.width),
-  )
+  const width = Math.min(partial?.width ?? FLOATING_DIALOG_LEGACY_DEFAULT_WIDTH, floatingDialogMaxWidth(viewport.width))
   const height = partial?.height ?? null
   const measuredHeight = partial?.measuredHeight
   const effectiveHeight = height ?? (measuredHeight && measuredHeight >= 80 ? measuredHeight : null)

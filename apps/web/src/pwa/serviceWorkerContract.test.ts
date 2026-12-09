@@ -61,9 +61,7 @@ function createServiceWorkerHarness(fetchImpl?: (request: Request) => Promise<Re
   const selfMock = {
     location: new URL('https://memory.test/sw.js'),
     skipWaiting: () => undefined,
-    clients: {
-      claim: () => undefined,
-    },
+    clients: { claim: () => undefined },
     addEventListener(type: string, handler: ServiceWorkerListener) {
       listeners.set(type, [...(listeners.get(type) ?? []), handler])
     },
@@ -74,11 +72,7 @@ function createServiceWorkerHarness(fetchImpl?: (request: Request) => Promise<Re
   function ScopedRequest(input: RequestInfo | URL, init?: RequestInit) {
     const resolved = typeof input === 'string'
       ? new URL(input, selfMock.location.origin).href
-      : input instanceof URL
-        ? input.href
-        : 'url' in input && typeof input.url === 'string'
-          ? input.url
-          : input
+      : input instanceof URL ? input.href : 'url' in input && typeof input.url === 'string' ? input.url : input
     // Vitest's jsdom AbortController and Node's undici Request use different
     // AbortSignal realms. Preserve the signal on the request while avoiding a
     // cross-realm Web IDL rejection in the test-only constructor.
@@ -91,9 +85,7 @@ function createServiceWorkerHarness(fetchImpl?: (request: Request) => Promise<Re
     return new Request(resolved, init)
   }
   const fetchMock = fetchImpl
-    ?? (async () => {
-      throw new TypeError('offline')
-    })
+    ?? (async () => { throw new TypeError('offline') })
 
   Function('self', 'caches', 'fetch', 'Response', 'Request', 'URL', sw)(
     selfMock,
@@ -149,12 +141,7 @@ function createServiceWorkerHarness(fetchImpl?: (request: Request) => Promise<Re
     return responsePromise
   }
 
-  return {
-    caches: cachesMock,
-    dispatchActivate,
-    dispatchFetch,
-    dispatchInstall,
-  }
+  return { caches: cachesMock, dispatchActivate, dispatchFetch, dispatchInstall }
 }
 
 describe('PWA service worker contract', () => {
@@ -324,9 +311,7 @@ describe('PWA service worker contract', () => {
 
   it('serves the latest cached freestyle feed when the API is offline', async () => {
     const harness = createServiceWorkerHarness()
-    const apiCache = await harness.caches.open(
-      'memory-anki-pwa-api-__MEMORY_ANKI_RELEASE_ID__',
-    )
+    const apiCache = await harness.caches.open('memory-anki-pwa-api-__MEMORY_ANKI_RELEASE_ID__')
     await apiCache.put(
       'https://memory.test/api/v1/freestyle/feed?range=due',
       new Response(JSON.stringify({ cards: [{ id: 'cached-card' }], counts: { review: 1 } }), {
@@ -355,12 +340,7 @@ describe('PWA service worker contract', () => {
     expect(response.headers.get('Content-Type')).toContain('application/json')
     expect(body).toMatchObject({
       cards: [],
-      counts: {
-        quiz_question: 0,
-        review: 0,
-        practice: 0,
-        english: 0,
-      },
+      counts: { quiz_question: 0, review: 0, practice: 0, english: 0 },
       offline: true,
     })
     expect(typeof body.generated_at).toBe('string')
@@ -384,9 +364,7 @@ describe('PWA service worker contract', () => {
     try {
       let release: ((response: Response) => void) | null = null
       // 空缓存 + 慢链路：4s 预算到点时无壳可退，必须继续等这一个请求，且不得重发。
-      const fetchMock = vi.fn(() => new Promise<Response>((resolve) => {
-        release = resolve
-      }))
+      const fetchMock = vi.fn(() => new Promise<Response>((resolve) => { release = resolve }))
       const harness = createServiceWorkerHarness(fetchMock)
 
       const pending = harness.dispatchFetch({
@@ -411,9 +389,7 @@ describe('PWA service worker contract', () => {
     vi.useFakeTimers()
     try {
       const harness = createServiceWorkerHarness(() => new Promise<Response>(() => {}))
-      const appCache = await harness.caches.open(
-        'memory-anki-pwa-app-__MEMORY_ANKI_RELEASE_ID__',
-      )
+      const appCache = await harness.caches.open('memory-anki-pwa-app-__MEMORY_ANKI_RELEASE_ID__')
       await appCache.put('/freestyle', new Response('<main>cached freestyle shell</main>'))
 
       const pending = harness.dispatchFetch({

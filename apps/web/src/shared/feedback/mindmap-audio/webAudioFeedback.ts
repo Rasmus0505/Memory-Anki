@@ -1,7 +1,4 @@
-import {
-  getReviewFeedbackEffectiveVolume,
-  readReviewFeedbackSettings,
-} from '@/shared/feedback/reviewFeedbackSettings'
+import { getReviewFeedbackEffectiveVolume, readReviewFeedbackSettings } from '@/shared/feedback/reviewFeedbackSettings'
 import type { MindMapFeedbackEvent, MindMapFeedbackOrigin } from '@/shared/feedback/feedbackEvents'
 import {
   SOUND_LAYERS,
@@ -113,9 +110,7 @@ export function playWebAudioFeedbackEvent(args: {
   }
 
   if (ACTION_EVENTS.has(event)) {
-    playLayeredSound(SOUND_LAYERS.touch('tick'), 'micro', feedbackVolume, (p) => {
-      p.n(2, 0, 0.5, 0.12)
-    })
+    playLayeredSound(SOUND_LAYERS.touch('tick'), 'micro', feedbackVolume, (p) => { p.n(2, 0, 0.5, 0.12) })
     return
   }
 
@@ -257,9 +252,7 @@ export function playWebAudioLandingChime(args: { combo: number; volume?: number 
   const feedbackVolume = clampFeedbackVolume(args.volume ?? 1)
   if (feedbackVolume <= 0) return
   const deg = Math.max(0, Math.min(10, Math.round(args.combo)))
-  playLayeredSound(SOUND_LAYERS.touch('kalimba'), 'micro', feedbackVolume, (p) => {
-    p.n(deg, 0, 0.45, 0.12)
-  })
+  playLayeredSound(SOUND_LAYERS.touch('kalimba'), 'micro', feedbackVolume, (p) => { p.n(deg, 0, 0.45, 0.12) })
 }
 
 export function playWebAudioLayeredPops(args: LayeredPopOptions & { volume?: number }) {
@@ -326,9 +319,7 @@ export function playWebAudioLayeredPops(args: LayeredPopOptions & { volume?: num
   }
 
   if (role === 'select' || role === 'lift') {
-    playLayeredSound(SOUND_LAYERS.touch('tick'), 'micro', feedbackVolume, (p) => {
-      p.n(2 + shift, 0, 0.5, 0.1)
-    })
+    playLayeredSound(SOUND_LAYERS.touch('tick'), 'micro', feedbackVolume, (p) => { p.n(2 + shift, 0, 0.5, 0.1) })
     return
   }
 
@@ -361,8 +352,4 @@ export function playEditLayeredPops(args: LayeredPopOptions) {
   const settings = readReviewFeedbackSettings()
   if (!settings.soundEnabled) return
   playWebAudioLayeredPops({ ...args, volume: getReviewFeedbackEffectiveVolume(settings) })
-}
-
-export function __resetWebAudioContextForTests() {
-  __resetSoundEngineForTests()
 }

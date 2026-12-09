@@ -61,9 +61,7 @@ export function parseParagraphSentences(paragraph: string): ParsedSentence[] {
       match = BLANK_OR_WORD_RE.exec(rawSentence)
     }
 
-    if (cursor < rawSentence.length) {
-      tokens.push({ kind: 'gap', text: rawSentence.slice(cursor), sentenceIndex })
-    }
+    if (cursor < rawSentence.length) { tokens.push({ kind: 'gap', text: rawSentence.slice(cursor), sentenceIndex }) }
 
     const endTokenIndex = Math.max(startTokenIndex, nextTokenIndex - 1)
     sentences.push({ sentenceIndex, text: rawSentence.trim(), startTokenIndex, endTokenIndex, tokens })
@@ -73,11 +71,7 @@ export function parseParagraphSentences(paragraph: string): ParsedSentence[] {
 }
 
 /** Extract readable span text from a parsed paragraph between two inclusive token indices. */
-export function extractSpanText(
-  sentences: ParsedSentence[],
-  startTokenIndex: number,
-  endTokenIndex: number,
-): string {
+export function extractSpanText(sentences: ParsedSentence[], startTokenIndex: number, endTokenIndex: number): string {
   const lo = Math.min(startTokenIndex, endTokenIndex)
   const hi = Math.max(startTokenIndex, endTokenIndex)
   const parts: string[] = []
@@ -90,40 +84,9 @@ export function extractSpanText(
         continue
       }
       if (token.tokenIndex === lo) capturing = true
-      if (capturing) {
-        parts.push(token.kind === 'word' ? token.text : `(${token.blankNumber})`)
-      }
-      if (token.tokenIndex === hi) {
-        capturing = false
-      }
+      if (capturing) { parts.push(token.kind === 'word' ? token.text : `(${token.blankNumber})`) }
+      if (token.tokenIndex === hi) { capturing = false }
     }
   }
   return parts.join('').replace(/\s+/g, ' ').trim()
-}
-
-/** Tokenize a single sentence for `span_select` drills (0-indexed word tokens). */
-export function tokenizeSpanDrillText(text: string): Array<{ kind: 'word' | 'gap'; text: string; wordIndex?: number }> {
-  const result: Array<{ kind: 'word' | 'gap'; text: string; wordIndex?: number }> = []
-  const wordRe = /[A-Za-z]+(?:['’-][A-Za-z]+)*/g
-  let cursor = 0
-  let wordIndex = 0
-  let match = wordRe.exec(text)
-  while (match) {
-    if (match.index > cursor) {
-      result.push({ kind: 'gap', text: text.slice(cursor, match.index) })
-    }
-    result.push({ kind: 'word', text: match[0], wordIndex })
-    wordIndex += 1
-    cursor = match.index + match[0].length
-    match = wordRe.exec(text)
-  }
-  if (cursor < text.length) {
-    result.push({ kind: 'gap', text: text.slice(cursor) })
-  }
-  return result
-}
-
-/** Split a paragraph into clean sentences for `span_select` sentence-evidence drills. */
-export function splitDrillSentences(text: string): string[] {
-  return (text.match(SENTENCE_SPLIT_RE) || [text]).map((s) => s.trim()).filter(Boolean)
 }

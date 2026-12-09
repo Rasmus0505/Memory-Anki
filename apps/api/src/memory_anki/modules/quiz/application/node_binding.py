@@ -60,22 +60,6 @@ def node_children(node: Any) -> list[Any]:
     return children if isinstance(children, list) else []
 
 
-def _coerce_int(value: object) -> int | None:
-    if isinstance(value, bool):
-        return None
-    if isinstance(value, int):
-        return value
-    if isinstance(value, str):
-        text = value.strip()
-        if not text:
-            return None
-        try:
-            return int(text)
-        except ValueError:
-            return None
-    return None
-
-
 def extract_payload_node_uids(payload: dict[str, Any] | None) -> list[str] | None:
     """Return explicit create-time node UIDs, or None when the caller omitted bindings."""
     if not isinstance(payload, dict):

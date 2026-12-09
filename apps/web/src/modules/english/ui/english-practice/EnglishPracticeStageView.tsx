@@ -159,9 +159,7 @@ export default function EnglishPracticeStageView() {
 
       if (
         attempt.gradingMode === 'submit_all' && passage?.kind === 'cloze' && activeIndex < questions.length - 1
-      ) {
-        setActiveIndex((idx) => Math.min(questions.length - 1, idx + 1))
-      }
+      ) { setActiveIndex((idx) => Math.min(questions.length - 1, idx + 1)) }
     },
     [
       activeIndex,
@@ -197,9 +195,7 @@ export default function EnglishPracticeStageView() {
         const opt = currentQuestion.options[Number(e.key) - 1]
         if (opt) handleSelectOption(opt.id)
       } else if (e.key === 'Enter' && attempt && !attempt.graded) {
-        if (Object.keys(attempt.answers).length === questions.length && questions.length > 0) {
-          handleSubmitAll()
-        }
+        if (Object.keys(attempt.answers).length === questions.length && questions.length > 0) { handleSubmitAll() }
       }
     }
     window.addEventListener('keydown', onKeyDown)
@@ -241,9 +237,7 @@ export default function EnglishPracticeStageView() {
   }
 
   if (loading) {
-    return (
-      <div className="flex min-h-[60vh] items-center justify-center text-sm text-muted-foreground">正在打开篇目…</div>
-    )
+    return (<div className="flex min-h-[60vh] items-center justify-center text-sm text-muted-foreground">正在打开篇目…</div>)
   }
 
   if (error || !passage || !attempt) {

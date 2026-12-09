@@ -11,12 +11,7 @@ const mocks = vi.hoisted(() => ({
   toastErrorMock: vi.fn(),
   playMock: vi.fn().mockResolvedValue(undefined),
   pauseMock: vi.fn(),
-  sound: {
-    playKeySound: vi.fn(),
-    playWrongSound: vi.fn(),
-    playCorrectSound: vi.fn(),
-    playSentenceComplete: vi.fn(),
-  },
+  sound: { playKeySound: vi.fn(), playWrongSound: vi.fn(), playCorrectSound: vi.fn(), playSentenceComplete: vi.fn() },
 }))
 
 vi.mock('@/modules/english/domain/english-entity/api', () => ({
@@ -29,21 +24,10 @@ vi.mock('@/modules/english/ui/english/useEnglishTypingFeedbackSounds', () => ({
   useEnglishTypingFeedbackSounds: () => mocks.sound,
 }))
 
-vi.mock('sonner', () => ({
-  toast: {
-    error: mocks.toastErrorMock,
-    success: vi.fn(),
-  },
-}))
+vi.mock('sonner', () => ({ toast: { error: mocks.toastErrorMock, success: vi.fn() } }))
 
 function buildProgress(overrides: Partial<EnglishCourseProgress> = {}): EnglishCourseProgress {
-  return {
-    currentSentenceIndex: 0,
-    completedSentenceIndexes: [],
-    completed: false,
-    updatedAt: null,
-    ...overrides,
-  }
+  return { currentSentenceIndex: 0, completedSentenceIndexes: [], completed: false, updatedAt: null,...overrides }
 }
 
 function buildCourse(overrides: Partial<EnglishCourseDetail> = {}): EnglishCourseDetail {
@@ -60,15 +44,7 @@ function buildCourse(overrides: Partial<EnglishCourseDetail> = {}): EnglishCours
     createdAt: null,
     mediaUrl: '/media/1.mp4',
     sentences: [
-      {
-        id: 101,
-        index: 0,
-        textEn: 'hello world',
-        textZh: '你好 世界',
-        startMs: 0,
-        endMs: 1000,
-        tokens: ['hello', 'world'],
-      },
+      { id: 101, index: 0, textEn: 'hello world', textZh: '你好 世界', startMs: 0, endMs: 1000, tokens: ['hello', 'world'] },
       {
         id: 102,
         index: 1,
@@ -87,9 +63,7 @@ function buildCourse(overrides: Partial<EnglishCourseDetail> = {}): EnglishCours
 function renderPage() {
   return render(
     <MemoryRouter initialEntries={['/english/1']}>
-      <Routes>
-        <Route path="/english/:id" element={<EnglishCoursePage />} />
-      </Routes>
+      <Routes><Route path="/english/:id" element={<EnglishCoursePage />} /></Routes>
     </MemoryRouter>,
   )
 }
@@ -104,15 +78,9 @@ async function loadCourse(course: EnglishCourseDetail = buildCourse()) {
   expect(await screen.findByText(course.title)).toBeTruthy()
   const video = document.querySelector('video') as HTMLVideoElement
   expect(video).toBeTruthy()
-  Object.defineProperty(video, 'currentTime', {
-    configurable: true,
-    writable: true,
-    value: 0,
-  })
+  Object.defineProperty(video, 'currentTime', { configurable: true, writable: true, value: 0 })
   fireEvent.loadedMetadata(video)
-  await waitFor(() => {
-    expect(mocks.playMock).toHaveBeenCalled()
-  })
+  await waitFor(() => { expect(mocks.playMock).toHaveBeenCalled() })
   return video
 }
 
@@ -160,9 +128,7 @@ describe('EnglishCoursePage', () => {
 
   it('resumes at the saved sentence position', async () => {
     await loadCourse(
-      buildCourse({
-        progress: buildProgress({ currentSentenceIndex: 1, completedSentenceIndexes: [0] }),
-      }),
+      buildCourse({ progress: buildProgress({ currentSentenceIndex: 1, completedSentenceIndexes: [0] }) }),
     )
 
     expect(screen.getByText('SENTENCE 02')).toBeTruthy()
@@ -174,14 +140,10 @@ describe('EnglishCoursePage', () => {
     expect(screen.getByRole('button', { name: '播放模式：单句' })).toBeTruthy()
 
     press('F3', 'F3')
-    await waitFor(() => {
-      expect(screen.getByRole('button', { name: '播放模式：连播' })).toBeTruthy()
-    })
+    await waitFor(() => { expect(screen.getByRole('button', { name: '播放模式：连播' })).toBeTruthy() })
 
     press('F3', 'F3')
-    await waitFor(() => {
-      expect(screen.getByRole('button', { name: '播放模式：单句' })).toBeTruthy()
-    })
+    await waitFor(() => { expect(screen.getByRole('button', { name: '播放模式：单句' })).toBeTruthy() })
   })
 
   it('stops at the current sentence end in single mode', async () => {
@@ -190,26 +152,20 @@ describe('EnglishCoursePage', () => {
     fireEvent.play(video)
     video.currentTime = 1.05
 
-    await waitFor(() => {
-      expect(mocks.pauseMock).toHaveBeenCalled()
-    })
+    await waitFor(() => { expect(mocks.pauseMock).toHaveBeenCalled() })
     expect(screen.getByText('SENTENCE 01')).toBeTruthy()
   })
 
   it('keeps playing across sentence boundaries in continuous mode', async () => {
     await loadCourse()
     press('F3', 'F3')
-    await waitFor(() => {
-      expect(screen.getByRole('button', { name: '播放模式：连播' })).toBeTruthy()
-    })
+    await waitFor(() => { expect(screen.getByRole('button', { name: '播放模式：连播' })).toBeTruthy() })
 
     const video = document.querySelector('video') as HTMLVideoElement
     fireEvent.play(video)
     video.currentTime = 1.05
 
-    await waitFor(() => {
-      expect(screen.getByText('SENTENCE 02')).toBeTruthy()
-    })
+    await waitFor(() => { expect(screen.getByText('SENTENCE 02')).toBeTruthy() })
     expect(mocks.pauseMock).not.toHaveBeenCalled()
   })
 
@@ -228,9 +184,7 @@ describe('EnglishCoursePage', () => {
     press('Backspace', 'Backspace')
     press('Backspace', 'Backspace')
     typeWord('llo')
-    await waitFor(() => {
-      expect(screen.getByTestId('english-word-0').getAttribute('data-status')).toBe('correct')
-    })
+    await waitFor(() => { expect(screen.getByTestId('english-word-0').getAttribute('data-status')).toBe('correct') })
     expect(mocks.sound.playKeySound).toHaveBeenCalledTimes(7)
     expect(screen.getByTestId('english-word-1').getAttribute('data-active-word')).toBe('true')
     expect(mocks.sound.playCorrectSound).toHaveBeenCalled()
@@ -280,9 +234,7 @@ describe('EnglishCoursePage', () => {
 
     press('ArrowUp', 'ArrowUp')
     await waitFor(() => {
-      const firstLetter = screen
-        .getByTestId('english-word-0')
-        .querySelector('[data-letter-state="hinted"]')
+      const firstLetter = screen.getByTestId('english-word-0').querySelector('[data-letter-state="hinted"]')
       expect(firstLetter).toBeTruthy()
       expect(firstLetter?.textContent).toBe('h')
     })
@@ -320,21 +272,15 @@ describe('EnglishCoursePage', () => {
     await loadCourse()
 
     press('ArrowRight', 'ArrowRight')
-    await waitFor(() => {
-      expect(screen.getByText('SENTENCE 02')).toBeTruthy()
-    })
+    await waitFor(() => { expect(screen.getByText('SENTENCE 02')).toBeTruthy() })
     expect(mocks.playMock).toHaveBeenCalled()
 
     press('ArrowLeft', 'ArrowLeft')
-    await waitFor(() => {
-      expect(screen.getByText('SENTENCE 01')).toBeTruthy()
-    })
+    await waitFor(() => { expect(screen.getByText('SENTENCE 01')).toBeTruthy() })
 
     mocks.playMock.mockClear()
     press(' ', 'Space')
-    await waitFor(() => {
-      expect(mocks.playMock).toHaveBeenCalledTimes(1)
-    })
+    await waitFor(() => { expect(mocks.playMock).toHaveBeenCalledTimes(1) })
   })
 
   it('toggles the mask, cycles layouts, and opens the settings panel', async () => {
@@ -344,9 +290,7 @@ describe('EnglishCoursePage', () => {
     press('`', 'Backquote')
     expect(await screen.findByTestId('english-dictation-mask')).toBeTruthy()
     press('`', 'Backquote')
-    await waitFor(() => {
-      expect(screen.queryByTestId('english-dictation-mask')).toBeNull()
-    })
+    await waitFor(() => { expect(screen.queryByTestId('english-dictation-mask')).toBeNull() })
 
     press('F2', 'F2')
     await waitFor(() => {
@@ -356,9 +300,7 @@ describe('EnglishCoursePage', () => {
     press('F1', 'F1')
     expect(await screen.findByRole('dialog', { name: '快捷键与练习设置' })).toBeTruthy()
     press('Escape', 'Escape')
-    await waitFor(() => {
-      expect(screen.queryByRole('dialog', { name: '快捷键与练习设置' })).toBeNull()
-    })
+    await waitFor(() => { expect(screen.queryByRole('dialog', { name: '快捷键与练习设置' })).toBeNull() })
   })
 
   it('shows a completion summary and restarts the round', async () => {
@@ -386,9 +328,7 @@ describe('EnglishCoursePage', () => {
     await loadCourse()
     typeWord('hello')
     typeWord('world')
-    await waitFor(() => {
-      expect(screen.getByTestId('english-word-0').getAttribute('data-status')).toBe('correct')
-    })
+    await waitFor(() => { expect(screen.getByTestId('english-word-0').getAttribute('data-status')).toBe('correct') })
 
     press('Home', 'Home')
     await waitFor(() => {
@@ -398,9 +338,7 @@ describe('EnglishCoursePage', () => {
 
     typeWord('hello')
     typeWord('world')
-    await waitFor(() => {
-      expect(screen.getByTestId('english-word-0').getAttribute('data-status')).toBe('correct')
-    })
+    await waitFor(() => { expect(screen.getByTestId('english-word-0').getAttribute('data-status')).toBe('correct') })
     press('Backspace', 'Backspace')
     await waitFor(() => {
       expect(screen.getByTestId('english-word-0').getAttribute('data-active-word')).toBe('true')

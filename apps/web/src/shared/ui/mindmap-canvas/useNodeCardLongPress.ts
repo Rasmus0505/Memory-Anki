@@ -29,11 +29,7 @@ export function useNodeCardLongPress({ nodeId, enabled = true, onTouchLongPress 
     longPressTriggeredRef.current = false
   }, [clearLongPress])
 
-  useEffect(() => {
-    return () => {
-      abortLongPress()
-    }
-  }, [abortLongPress])
+  useEffect(() => { return () => { abortLongPress() } }, [abortLongPress])
 
   const triggerLongPress = useCallback(
     (point: { x: number; y: number }) => {
@@ -51,9 +47,7 @@ export function useNodeCardLongPress({ nodeId, enabled = true, onTouchLongPress 
       const pointerType = event.pointerType || 'touch'
       if (
         !enabled || !onTouchLongPress || pointerType === 'mouse' || event.isPrimary === false
-      ) {
-        return
-      }
+      ) { return }
       clearLongPress()
       longPressTriggeredRef.current = false
       longPressStartRef.current = { pointerId: event.pointerId, x: event.clientX, y: event.clientY }

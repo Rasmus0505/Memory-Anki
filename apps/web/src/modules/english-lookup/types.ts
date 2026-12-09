@@ -6,10 +6,7 @@ export type EngineStatus = 'idle' | 'searching' | 'ok' | 'empty' | 'error'
 
 export type LookupDictId = 'oxford' | 'bing' | 'collins'
 
-export interface HtmlDictEntry {
-  id: string
-  html: string
-}
+export interface HtmlDictEntry { id: string; html: string }
 
 export interface HtmlDictResult {
   status: EngineStatus
@@ -21,8 +18,6 @@ export interface HtmlDictResult {
 
 /** @deprecated Use HtmlDictResult */
 export type CambridgeResult = HtmlDictResult
-export type CambridgeEntry = HtmlDictEntry
-
 export interface MachineTranslateResult {
   status: EngineStatus
   translation: string

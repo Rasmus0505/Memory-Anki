@@ -15,10 +15,7 @@ export function topOpenConfirmDialog() {
   return openDialogs[openDialogs.length - 1] ?? null
 }
 
-export function isConfirmEnter(
-  event: KeyboardEvent,
-  options?: { allowTextInput?: boolean },
-) {
+export function isConfirmEnter(event: KeyboardEvent, options?: { allowTextInput?: boolean }) {
   if (event.key !== 'Enter' || event.repeat || event.isComposing) return false
   if (event.shiftKey || event.altKey || event.ctrlKey || event.metaKey) return false
   const target = event.target
@@ -27,9 +24,7 @@ export function isConfirmEnter(
   if (
     !options?.allowTextInput && target instanceof HTMLInputElement
     && !['button', 'submit', 'checkbox', 'radio'].includes(target.type)
-  ) {
-    return false
-  }
+  ) { return false }
   return true
 }
 
@@ -86,9 +81,7 @@ export function ConfirmDialog({
   onCancel,
 }: ConfirmDialogProps) {
   const handleOpenChange = (next: boolean) => {
-    if (!next) {
-      onCancel?.()
-    }
+    if (!next) { onCancel?.() }
     onOpenChange(next)
   }
 

@@ -19,15 +19,8 @@ vi.mock('react-router-dom', () => ({
 }))
 
 vi.mock('sonner', () => ({
-  toast: {
-    success: vi.fn(),
-    info: vi.fn(),
-    warning: vi.fn(),
-    error: vi.fn(),
-    message: vi.fn(),
-  },
+  toast: { success: vi.fn(), info: vi.fn(), warning: vi.fn(), error: vi.fn(), message: vi.fn() },
 }))
-
 
 vi.mock('@/modules/content/domain/palace-entity/api', () => ({
   getPalaceSubjectShelfApi: (...args: unknown[]) => getPalaceSubjectShelfApi(...args),
@@ -45,10 +38,7 @@ vi.mock('@/modules/content/domain/palace-segment-entity/api', () => ({
 
 vi.mock('@/modules/settings/public', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/modules/settings/public')>()
-  return {
-    ...actual,
-    getClientPreferencesApi: vi.fn(async () => ({ items: {} })),
-  }
+  return {...actual, getClientPreferencesApi: vi.fn(async () => ({ items: {} })) }
 })
 
 function buildShelfItem(overrides: Record<string, unknown> = {}) {
@@ -193,11 +183,7 @@ function buildGroupedResponse() {
 // react-query; the real app mounts a QueryClientProvider at the root.
 function renderShelfPage() {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
-  return render(
-    <QueryClientProvider client={queryClient}>
-      <PalaceShelfPage />
-    </QueryClientProvider>,
-  )
+  return render(<QueryClientProvider client={queryClient}> <PalaceShelfPage /> </QueryClientProvider>)
 }
 
 describe('PalaceShelfPage', () => {

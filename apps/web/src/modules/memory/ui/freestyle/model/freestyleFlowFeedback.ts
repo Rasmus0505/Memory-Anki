@@ -10,9 +10,6 @@ export interface FlowFeedbackSignal {
   /** A single edge breath on the card the learner is already looking at. */
   breath: FlowBreath
 }
-
-export const FLOW_REVEAL_SIGNAL: FlowFeedbackSignal = { audioEvent: 'card_reveal', breath: null }
-
 /** Card gesture played on the rated card; the card springs back to rest afterwards. */
 export type FlowRatingReaction = 'sink' | 'wobble' | 'lift' | 'fling'
 
@@ -44,14 +41,5 @@ export function comboMilestoneIndex(combo: number, steps: readonly number[]): nu
   return index >= 0 ? index : null
 }
 
-export const FLOW_PALACE_CLEARED_SIGNAL: FlowFeedbackSignal = { audioEvent: 'all_clear_ready', breath: 'affirm' }
-
-export const FLOW_QUIZ_HANDLED_ELSEWHERE = true
-
-export const FLOW_BREATH_CLASS: Record<Exclude<FlowBreath, null>, string> = {
-  affirm: 'memory-anki-freestyle-breath-affirm',
-  note: 'memory-anki-freestyle-breath-note',
-}
-
-/** Long enough to register in the periphery, short enough to never wait on it. */
+export const FLOW_PALACE_CLEARED_SIGNAL: FlowFeedbackSignal = { audioEvent: 'all_clear_ready', breath: 'affirm' }/** Long enough to register in the periphery, short enough to never wait on it. */
 export const FLOW_BREATH_MS = 520

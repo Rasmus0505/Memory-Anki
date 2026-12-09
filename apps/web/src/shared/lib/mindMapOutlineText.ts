@@ -6,10 +6,7 @@ export interface MindMapOutlineOptions {
   includeNodeIds?: boolean
 }
 
-interface RawMindMapNode {
-  data?: Record<string, unknown>
-  children?: unknown
-}
+interface RawMindMapNode { data?: Record<string, unknown>; children?: unknown }
 
 function readRootNode(document: unknown): RawMindMapNode | null {
   let value: unknown = document
@@ -33,10 +30,7 @@ function splitNoteLines(value: unknown) {
   return stripMindMapHtml(value).split('\n').map((line) => line.trim()).filter(Boolean)
 }
 
-export function buildMindMapOutlineText(
-  document: unknown,
-  options: MindMapOutlineOptions = {},
-): string {
+export function buildMindMapOutlineText(document: unknown, options: MindMapOutlineOptions = {}): string {
   const root = readRootNode(document)
   if (!root) {
     if (options.includeNodeIds) throw new Error('宫殿缺少完整导图，未复制。')

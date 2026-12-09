@@ -87,18 +87,10 @@ export function usePalaceVersionsController({
   }
 
   const statusBadge = useMemo<StatusBadgeState>(() => {
-    if (!palaceId) {
-      return { variant: 'secondary', label: '正在创建草稿' }
-    }
-    if (saveError) {
-      return { variant: 'destructive', label: '保存异常' }
-    }
-    if (!editorStateLoaded) {
-      return { variant: 'secondary', label: '加载中' }
-    }
-    if (isSaving) {
-      return { variant: 'secondary', label: '自动保存脑图中' }
-    }
+    if (!palaceId) { return { variant: 'secondary', label: '正在创建草稿' } }
+    if (saveError) { return { variant: 'destructive', label: '保存异常' } }
+    if (!editorStateLoaded) { return { variant: 'secondary', label: '加载中' } }
+    if (isSaving) { return { variant: 'secondary', label: '自动保存脑图中' } }
     // "宿主桥已连接" described the plumbing, not the learner's state.
     return { variant: 'secondary', label: '已保存' }
   }, [editorStateLoaded, isSaving, palaceId, saveError])

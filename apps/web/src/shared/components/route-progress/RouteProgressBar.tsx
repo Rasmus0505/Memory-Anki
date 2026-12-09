@@ -25,11 +25,3 @@ export function RouteProgressBar() {
 
   return null
 }
-
-export function startRouteProgress() {
-  NProgress.start()
-}
-
-export function doneRouteProgress() {
-  NProgress.done()
-}

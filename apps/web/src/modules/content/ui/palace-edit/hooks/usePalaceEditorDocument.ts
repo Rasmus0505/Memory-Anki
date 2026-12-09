@@ -61,9 +61,7 @@ export function usePalaceEditorDocument({ palaceId, setReplaceSyncVersion }: Pal
       const override = nextSaveOverrideRef.current
       nextSaveOverrideRef.current = null
       const response = await savePalaceEditorApi(id, applyPalaceSaveOverride(data, override), 'ack')
-      if (response.unit_reconcile) {
-        emitAppEvent(APP_EVENT_NAMES.palaceCatalogInvalidated)
-      }
+      if (response.unit_reconcile) { emitAppEvent(APP_EVENT_NAMES.palaceCatalogInvalidated) }
       // Autosave only acknowledges the server revision. Keep the local canonical
       // document in the session so a slow response cannot rebuild the canvas.
       return {
@@ -105,9 +103,7 @@ export function usePalaceEditorDocument({ palaceId, setReplaceSyncVersion }: Pal
       selectEditorState: readMindMapEditorState,
     },
     onLocalSnapshot: rememberPalaceEditorDraft,
-    onConflictResolved: (ownerId) => {
-      void discardQueuedConflictsByCoalesceKey(`palace:${ownerId}:editor`)
-    },
+    onConflictResolved: (ownerId) => { void discardQueuedConflictsByCoalesceKey(`palace:${ownerId}:editor`) },
     onSaveError: async (nextError, pendingState) => {
       if (!nextError.message.includes('危险结构变更')) return false
       const forced = await confirmDangerousPalaceSave(pendingState)
@@ -156,13 +152,9 @@ export function usePalaceEditorDocument({ palaceId, setReplaceSyncVersion }: Pal
         return
       }
       // Tab visible again with no save having consumed the leave arm — drop so later autosave stays clean.
-      if (nextSaveOverrideRef.current?.sync_reason === 'editor_leave') {
-        nextSaveOverrideRef.current = null
-      }
+      if (nextSaveOverrideRef.current?.sync_reason === 'editor_leave') { nextSaveOverrideRef.current = null }
     }
-    const onPageHide = () => {
-      armEditorLeave()
-    }
+    const onPageHide = () => { armEditorLeave() }
     document.addEventListener('visibilitychange', onVisibilityChange, true)
     window.addEventListener('pagehide', onPageHide, true)
     return () => {
@@ -235,9 +227,7 @@ export function usePalaceEditorDocument({ palaceId, setReplaceSyncVersion }: Pal
     clearImportApplyGuardTimer()
     currentGuard.phase = 'awaiting_sync'
     currentGuard.releaseAt = Date.now() + 2500
-    importApplyGuardTimerRef.current = window.setTimeout(() => {
-      releaseImportApplyGuard('timeout')
-    }, 2500)
+    importApplyGuardTimerRef.current = window.setTimeout(() => { releaseImportApplyGuard('timeout') }, 2500)
   }, [clearImportApplyGuardTimer, releaseImportApplyGuard])
 
   const savePalaceEditorAfterDangerousConfirm = useCallback(
@@ -289,9 +279,7 @@ export function usePalaceEditorDocument({ palaceId, setReplaceSyncVersion }: Pal
   const applyImportedPalaceEditorState = useCallback(
     async (nextState: MindMapEditorState, context?: ImportApplyContext) => {
       if (pendingConflict) throw new Error('请先解决文档版本冲突，再导入内容。')
-      if (!palaceId) {
-        throw new Error('当前还没有稳定的宫殿标识，暂时无法应用导入结果。')
-      }
+      if (!palaceId) { throw new Error('当前还没有稳定的宫殿标识，暂时无法应用导入结果。') }
       const validationContext =
         context?.source === 'import'
           ? {
@@ -332,9 +320,7 @@ export function usePalaceEditorDocument({ palaceId, setReplaceSyncVersion }: Pal
             const message = nextError instanceof Error ? nextError.message : '导入结果应用失败，请稍后重试。'
             if (message.includes('危险结构变更')) {
               const forcedResponse = await savePalaceEditorAfterDangerousConfirm(nextState)
-              if (!forcedResponse) {
-                throw nextError instanceof Error ? nextError : new Error(message)
-              }
+              if (!forcedResponse) { throw nextError instanceof Error ? nextError : new Error(message) }
               syncImportApplyGuardWithSavedState(buildPalaceEditorStateFromResponse(forcedResponse))
               return forcedResponse
             }
@@ -342,9 +328,7 @@ export function usePalaceEditorDocument({ palaceId, setReplaceSyncVersion }: Pal
           }
         },
         selectSavedEditorState: buildPalaceEditorStateFromResponse,
-        afterSave: (response) => {
-          setMeta(response.palace as PalaceMeta)
-        },
+        afterSave: (response) => { setMeta(response.palace as PalaceMeta) },
         reload,
         afterReload: () => {
           if (context?.source === 'import') {
@@ -383,9 +367,7 @@ export function usePalaceEditorDocument({ palaceId, setReplaceSyncVersion }: Pal
         } else {
           const nextFingerprint = fingerprintEditorDoc(nextState.editor_doc)
           if (nextFingerprint === currentGuard.expectedFingerprint) {
-            if (currentGuard.phase === 'awaiting_sync') {
-              releaseImportApplyGuard('matched_expected_sync')
-            }
+            if (currentGuard.phase === 'awaiting_sync') { releaseImportApplyGuard('matched_expected_sync') }
             return
           }
           currentGuard.ignoredSyncCount += 1
@@ -398,11 +380,7 @@ export function usePalaceEditorDocument({ palaceId, setReplaceSyncVersion }: Pal
     [releaseImportApplyGuard, setEditorState],
   )
 
-  useEffect(() => {
-    return () => {
-      clearImportApplyGuardTimer()
-    }
-  }, [clearImportApplyGuardTimer])
+  useEffect(() => { return () => { clearImportApplyGuardTimer() } }, [clearImportApplyGuardTimer])
 
   return {
     meta,

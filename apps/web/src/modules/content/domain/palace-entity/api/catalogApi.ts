@@ -3,16 +3,10 @@ import type {
   PalaceEditorMeta,
   PalaceEditorResponse,
   PalaceGroupedListResponse,
-  PalaceGroupedSummaryListResponse,
   PalaceListItem,
   PalaceSubjectShelfResponse,
   PalaceTemplateSummary,
 } from '@/shared/api/contracts'
-import {
-  clearPrefetchedPromisesByPrefix,
-  consumePrefetchedPromise,
-  prefetchPromise,
-} from '@/shared/api/promiseWarmupCache'
 import { emitAppEvent } from '@/shared/events/appEvents'
 import { PALACE_CATALOG_INVALIDATED_EVENT } from './catalogQuery'
 import {
@@ -31,18 +25,11 @@ export type PalaceMutationPayload = Partial<
   Pick<PalaceEditorMeta, 'title' | 'description' | 'created_at' | 'primary_chapter_id'>
 > & { subject_ids?: number[]; pegs?: Array<{ name?: string; content?: string; children?: unknown[] }> }
 
-export interface DeleteResponse {
-  ok: boolean
-}
+export interface DeleteResponse { ok: boolean }
 
-export interface PalaceFavoriteIdsResponse {
-  ids: number[]
-}
+export interface PalaceFavoriteIdsResponse { ids: number[] }
 
-export interface PalaceFavoriteUpdateResponse {
-  ok: boolean
-  is_favorite: boolean
-}
+export interface PalaceFavoriteUpdateResponse { ok: boolean; is_favorite: boolean }
 
 export interface PalaceAttachmentUploadResponse {
   id: number
@@ -52,14 +39,6 @@ export interface PalaceAttachmentUploadResponse {
 
 function buildQueryString(params?: Record<string, string>) {
   return params ? `?${new URLSearchParams(params).toString()}` : ''
-}
-
-function consumeWarmedPalaceGet<T>(cacheKey: string, loader: () => Promise<T>) {
-  return consumePrefetchedPromise(`palace:${cacheKey}`, loader)
-}
-
-function prefetchPalaceGet<T>(cacheKey: string, loader: () => Promise<T>) {
-  prefetchPromise(`palace:${cacheKey}`, loader)
 }
 
 export function buildAttachmentUrl(attachmentId: number) {
@@ -94,18 +73,10 @@ export function setPalaceFavoriteApi(palaceId: number, isFavorite: boolean) {
  * caller must see a binding/title change that just landed (the palace
  * directory tree after a drag), not the catalog cached at startup.
  */
-export function getPalacesGroupedApi(
-  params?: Record<string, string>,
-  options?: { fresh?: boolean },
-) {
+export function getPalacesGroupedApi(params?: Record<string, string>, options?: { fresh?: boolean }) {
   const q = buildQueryString(params)
-  const cacheKey = `grouped:${q}`
-  const load = () =>
-    consumeWarmedPalaceGet(cacheKey, () =>
-      request<PalaceGroupedListResponse>(`/palaces/grouped${q}`),
-    )
-  if (options?.fresh) return request<PalaceGroupedListResponse>(`/palaces/grouped${q}`)
-  if (!isDefaultCatalogQuery(params)) return load()
+  const load = () => request<PalaceGroupedListResponse>(`/palaces/grouped${q}`)
+  if (options?.fresh || !isDefaultCatalogQuery(params)) return load()
   const cached = peekGroupedPalaces()
   if (cached) return Promise.resolve(cached)
   if (isStudyTextLibraryPending()) {
@@ -115,41 +86,12 @@ export function getPalacesGroupedApi(
 }
 
 export function invalidatePalaceCatalogCache() {
-  clearPrefetchedPromisesByPrefix('palace:')
   emitAppEvent(PALACE_CATALOG_INVALIDATED_EVENT)
-}
-
-export function prefetchPalacesGroupedApi(params?: Record<string, string>) {
-  const q = buildQueryString(params)
-  const cacheKey = `grouped:${q}`
-  prefetchPalaceGet(cacheKey, () =>
-    request<PalaceGroupedListResponse>(`/palaces/grouped${q}`),
-  )
-}
-
-export function getPalacesGroupedSummaryApi(params?: Record<string, string>) {
-  const q = buildQueryString(params)
-  const cacheKey = `grouped-summary:${q}`
-  return consumeWarmedPalaceGet(cacheKey, () =>
-    request<PalaceGroupedSummaryListResponse>(`/palaces/grouped-summary${q}`),
-  )
-}
-
-export function prefetchPalacesGroupedSummaryApi(params?: Record<string, string>) {
-  const q = buildQueryString(params)
-  const cacheKey = `grouped-summary:${q}`
-  prefetchPalaceGet(cacheKey, () =>
-    request<PalaceGroupedSummaryListResponse>(`/palaces/grouped-summary${q}`),
-  )
 }
 
 export function getPalaceSubjectShelfApi(params?: Record<string, string>) {
   const q = buildQueryString(params)
-  const cacheKey = `subjects:${q}`
-  const load = () =>
-    consumeWarmedPalaceGet(cacheKey, () =>
-      request<PalaceSubjectShelfResponse>(`/palaces/subjects${q}`),
-    )
+  const load = () => request<PalaceSubjectShelfResponse>(`/palaces/subjects${q}`)
   if (!isDefaultCatalogQuery(params)) return load()
   const cached = peekSubjectShelf()
   if (cached) return Promise.resolve(cached)
@@ -157,14 +99,6 @@ export function getPalaceSubjectShelfApi(params?: Record<string, string>) {
     return ensureStudyTextLibrary().then((library) => library.subjects ?? load()).catch(() => load())
   }
   return load()
-}
-
-export function prefetchPalaceSubjectShelfApi(params?: Record<string, string>) {
-  const q = buildQueryString(params)
-  const cacheKey = `subjects:${q}`
-  prefetchPalaceGet(cacheKey, () =>
-    request<PalaceSubjectShelfResponse>(`/palaces/subjects${q}`),
-  )
 }
 
 export function getPalaceApi(id: number) {

@@ -63,12 +63,8 @@ export function readInitialTab(searchParams: URLSearchParams): PalaceQuizTabKey 
 }
 
 export function getQuestionOwnershipLabel(question: PalaceQuizQuestion) {
-  if (question.classified_chapter?.name) {
-    return `章节题 · ${question.classified_chapter.name}`
-  }
-  if (question.segments?.length) {
-    return `学习组 · ${question.segments.map((segment) => segment.name).join('、')}`
-  }
+  if (question.classified_chapter?.name) { return `章节题 · ${question.classified_chapter.name}` }
+  if (question.segments?.length) { return `学习组 · ${question.segments.map((segment) => segment.name).join('、')}` }
   return '大宫殿'
 }
 

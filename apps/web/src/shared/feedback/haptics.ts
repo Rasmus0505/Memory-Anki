@@ -63,16 +63,12 @@ function canEnhanceIosTapTarget(element: HTMLElement): boolean {
 
 function enhanceIosTapSubtree(root: ParentNode) {
   if (root instanceof HTMLElement && root.matches(IOS_TAP_TARGET_SELECTOR)) {
-    if (canEnhanceIosTapTarget(root)) {
-      hapticTrigger(root)
-    }
+    if (canEnhanceIosTapTarget(root)) { hapticTrigger(root) }
   }
   const targets = root.querySelectorAll<HTMLElement>(IOS_TAP_TARGET_SELECTOR)
   for (let i = 0; i < targets.length; i += 1) {
     const target = targets[i]
-    if (canEnhanceIosTapTarget(target)) {
-      hapticTrigger(target)
-    }
+    if (canEnhanceIosTapTarget(target)) { hapticTrigger(target) }
   }
 }
 
@@ -162,9 +158,7 @@ export function installIosTapHaptics(): () => void {
         const added = mutation.addedNodes
         for (let i = 0; i < added.length; i += 1) {
           const node = added[i]
-          if (node instanceof HTMLElement && !node.hasAttribute('data-haptic-trigger')) {
-            enhanceIosTapSubtree(node)
-          }
+          if (node instanceof HTMLElement && !node.hasAttribute('data-haptic-trigger')) { enhanceIosTapSubtree(node) }
         }
       }
     })
@@ -176,16 +170,6 @@ export function installIosTapHaptics(): () => void {
     document.removeEventListener('click', handleTrustedTap, { capture: true })
   }
 }
-
-export function resetHapticsStateForTest() {
-  lastTrustedIosHapticAt = -Infinity
-  if (typeof document !== 'undefined') {
-    document.getElementById(FALLBACK_SWITCH_ID)?.remove()
-    document.getElementById(FALLBACK_LABEL_ID)?.remove()
-    delete document.documentElement.dataset.haptics
-  }
-}
-
 export function triggerHaptic(pattern: HapticPattern) {
   if (typeof navigator === 'undefined') return
   if (prefersReducedMotion()) return
@@ -200,7 +184,5 @@ export function triggerHaptic(pattern: HapticPattern) {
     return
   }
 
-  if (isIosTouchDevice()) {
-    triggerIosFallbackSwitch()
-  }
+  if (isIosTouchDevice()) { triggerIosFallbackSwitch() }
 }

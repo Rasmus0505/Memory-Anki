@@ -178,15 +178,11 @@ export async function buildPreviewPackJobs({
   /** 宫殿在哪门课哪一章（刷题流传进来；不传就只写宫殿名） */
   locationOf?: (palaceId: number) => LearnerLocation | undefined
 }): Promise<{ jobs: AutomaticRemediationJob[]; unitNodesPatch: Record<string, string[]>; combinedPrompt: string }> {
-  if (selectedUnits.length === 0) {
-    return { jobs: [], unitNodesPatch: {}, combinedPrompt: '' }
-  }
+  if (selectedUnits.length === 0) { return { jobs: [], unitNodesPatch: {}, combinedPrompt: '' } }
 
   const cardByUnitId = new Map<string, Extract<FreestyleCard, { type: 'mindmap_branch' }>>()
   for (const card of cards) {
-    if (card.type === 'mindmap_branch' && card.unit_id) {
-      cardByUnitId.set(card.unit_id, card)
-    }
+    if (card.type === 'mindmap_branch' && card.unit_id) { cardByUnitId.set(card.unit_id, card) }
   }
 
   const palaceIds = [...new Set(selectedUnits.map((u) => u.palaceId))]

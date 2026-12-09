@@ -40,9 +40,7 @@ def test_global_search_returns_all_result_groups(make_client, db_session):
     assert body["pegs"][0]["name"] == "厨房灶台"
     assert body["pegs"][0]["palace_id"] == palace.id
     assert {item["palace_id"] for item in body["questions"]} == {palace.id, None}
-    assert body["chapters"] == [
-        {"id": chapter.id, "name": "线粒体与能量代谢", "subject_name": "生物"}
-    ]
+    assert body["chapters"] == [{"id": chapter.id, "name": "线粒体与能量代谢", "subject_name": "生物"}]
 
 
 def test_global_search_escapes_like_wildcards(make_client, db_session):

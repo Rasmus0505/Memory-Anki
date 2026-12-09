@@ -35,21 +35,6 @@ export function buildCollapseTreeIndex(nodes: readonly MindMapNode[]): CollapseT
 
   return { byId, childrenByParent, depthById }
 }
-
-export function countDescendants(
-  nodeId: string,
-  childrenByParent: ReadonlyMap<string, readonly string[]>,
-): number {
-  let count = 0
-  const stack = [...(childrenByParent.get(nodeId) ?? [])]
-  while (stack.length > 0) {
-    const current = stack.pop()!
-    count += 1
-    stack.push(...(childrenByParent.get(current) ?? []))
-  }
-  return count
-}
-
 /** Nodes whose children should start collapsed for large maps. */
 export function computeDefaultCollapsedNodeIds(
   nodes: readonly MindMapNode[],
@@ -90,9 +75,7 @@ export function reconcileCollapsedNodeIds(
   const maxExpandedDepth = options?.maxExpandedDepth ?? AUTO_COLLAPSE_MAX_EXPANDED_DEPTH
   const { childrenByParent, depthById, byId } = buildCollapseTreeIndex(nodes)
 
-  if (options?.forceDefault) {
-    return computeDefaultCollapsedNodeIds(nodes, { minNodes, maxExpandedDepth })
-  }
+  if (options?.forceDefault) { return computeDefaultCollapsedNodeIds(nodes, { minNodes, maxExpandedDepth }) }
 
   // Preserve collapse choices for surviving branch parents. Empty `previous`
   // (expand-all) stays empty for those parents.
@@ -171,10 +154,7 @@ function cardSlotHasAppeared(state: string | undefined) {
 }
 
 /** Hide every descendant under a collapsed ancestor (not the collapsed node itself). */
-export function collectHiddenNodeIds(
-  nodes: readonly MindMapNode[],
-  collapsedNodeIds: ReadonlySet<string>,
-): Set<string> {
+export function collectHiddenNodeIds(nodes: readonly MindMapNode[], collapsedNodeIds: ReadonlySet<string>): Set<string> {
   if (collapsedNodeIds.size === 0) return new Set()
 
   const { childrenByParent } = buildCollapseTreeIndex(nodes)
@@ -190,14 +170,6 @@ export function collectHiddenNodeIds(
   }
   return hidden
 }
-
-export function isNodeCollapsed(
-  nodeId: string,
-  collapsedNodeIds: ReadonlySet<string>,
-): boolean {
-  return collapsedNodeIds.has(nodeId)
-}
-
 export function toggleCollapsedNodeId(
   nodes: readonly MindMapNode[],
   collapsedNodeIds: ReadonlySet<string>,
@@ -210,9 +182,7 @@ export function toggleCollapsedNodeId(
     const { childrenByParent, byId } = buildCollapseTreeIndex(nodes)
     if (!byId.has(nodeId)) return next
     for (const childId of childrenByParent.get(nodeId) ?? []) {
-      if ((childrenByParent.get(childId) ?? []).length > 0) {
-        next.add(childId)
-      }
+      if ((childrenByParent.get(childId) ?? []).length > 0) { next.add(childId) }
     }
     return next
   }
@@ -242,32 +212,6 @@ export function expandAncestorsForNode(
   }
   return next
 }
-
-/** Visible nodes + direct children under a focus node (for fit-branch). */
-export function collectBranchNodeIds(
-  nodes: readonly MindMapNode[],
-  focusNodeId: string | null | undefined,
-  collapsedNodeIds: ReadonlySet<string>,
-): string[] {
-  if (!focusNodeId) return []
-  const { childrenByParent, byId } = buildCollapseTreeIndex(nodes)
-  if (!byId.has(focusNodeId)) return []
-
-  const hidden = collectHiddenNodeIds(nodes, collapsedNodeIds)
-  const ids: string[] = []
-  const stack = [focusNodeId]
-  while (stack.length > 0) {
-    const current = stack.pop()!
-    if (hidden.has(current) && current !== focusNodeId) continue
-    ids.push(current)
-    if (collapsedNodeIds.has(current)) continue
-    for (const childId of childrenByParent.get(current) ?? []) {
-      stack.push(childId)
-    }
-  }
-  return ids
-}
-
 export type CollapseModeKey = 'p' | 'r' | 'x' | 'e'
 
 export interface CollapseTransitionInput {
@@ -302,9 +246,7 @@ export function collapseNodeSignature(nodes: readonly MindMapNode[]): string {
   return nodes.map((node) => node.id).join(',')
 }
 
-export function resolveCollapseTransition(
-  input: CollapseTransitionInput,
-): CollapseTransitionResult {
+export function resolveCollapseTransition(input: CollapseTransitionInput): CollapseTransitionResult {
   const modeKey = collapseModeKey(input)
   const currentIds = input.nodes.map((node) => node.id)
   const signature = `${modeKey}:${collapseNodeSignature(input.nodes)}`

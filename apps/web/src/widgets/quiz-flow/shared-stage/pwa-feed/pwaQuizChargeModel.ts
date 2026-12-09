@@ -31,10 +31,7 @@ export function isChargeAnticipating(state: Pick<PwaQuizChargeState, 'current' |
   return state.target > 1 && state.current === state.target - 1
 }
 
-function normalizeSlots(
-  raw: unknown,
-  expectedLength: number,
-): PwaQuizChargeSlotOutcome[] {
+function normalizeSlots(raw: unknown, expectedLength: number): PwaQuizChargeSlotOutcome[] {
   const valid = Array.isArray(raw) ? raw.filter((v): v is PwaQuizChargeSlotOutcome => v === 'ok' || v === 'bad') : []
   if (valid.length === expectedLength) return valid
   if (valid.length > expectedLength) return valid.slice(0, expectedLength)
@@ -88,13 +85,7 @@ export function advanceChargeState(
     const nextTotalBursts = state.totalBursts + 1
     const perfect = nextSlots.every((slot) => slot === 'ok')
     return {
-      next: {
-        current: 0,
-        target: pickChargeTarget(random),
-        totalBursts: nextTotalBursts,
-        combo: nextCombo,
-        slots: [],
-      },
+      next: { current: 0, target: pickChargeTarget(random), totalBursts: nextTotalBursts, combo: nextCombo, slots: [] },
       burst: { key: Date.now(), target: state.target, count: nextTotalBursts, perfect, slots: nextSlots },
       stepOutcome: outcome,
     }

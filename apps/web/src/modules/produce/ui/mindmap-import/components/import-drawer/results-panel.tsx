@@ -3,9 +3,7 @@ import { SourceTreeNode } from '@/modules/produce/ui/mindmap-import/components/i
 import { Badge } from '@/shared/components/ui/badge'
 import { cn } from '@/shared/lib/utils'
 
-interface MindMapImportResultsPanelProps {
-  model: MindMapImportResultsModel
-}
+interface MindMapImportResultsPanelProps { model: MindMapImportResultsModel }
 
 export function MindMapImportResultsPanel({ model }: MindMapImportResultsPanelProps) {
   const { previewFrameVersion, previewMindMapState, previewSectionRef, renderMindMapPreview, sourceTree } = model

@@ -9,6 +9,3 @@ export function shareFillBackground(ratio: number, color: string): string | null
   const tint = `color-mix(in srgb, ${color} 30%, transparent)`
   return `linear-gradient(to right, ${tint} ${percent}%, transparent ${percent}%)`
 }
-
-/** Neutral fill for bookshelf palaces and chapters: no status colour. */
-export const NEUTRAL_SHARE_FILL = 'var(--color-muted-foreground)'

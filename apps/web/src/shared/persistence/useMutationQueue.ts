@@ -3,17 +3,13 @@ import { replayQueuedMutations } from '@/shared/persistence/mutationQueue'
 
 export function useMutationQueueAutoSync() {
   useEffect(() => {
-    const replay = () => {
-      void replayQueuedMutations()
-    }
+    const replay = () => { void replayQueuedMutations() }
 
     replay()
     const interval = window.setInterval(replay, 30_000)
     const handleOnline = () => replay()
     const handleVisibilityChange = () => {
-      if (document.visibilityState === 'visible') {
-        replay()
-      }
+      if (document.visibilityState === 'visible') { replay() }
     }
 
     window.addEventListener('online', handleOnline)

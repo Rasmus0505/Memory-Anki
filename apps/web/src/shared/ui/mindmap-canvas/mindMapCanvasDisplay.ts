@@ -177,9 +177,7 @@ export function buildDisplayNodes({
       previous.style.top === position.y &&
       previous.zIndex === zIndex &&
       shallowEqualNodeData(previous.data as Record<string, unknown>, nextData)
-    ) {
-      return previous
-    }
+    ) { return previous }
 
     return {
       ...node,
@@ -206,11 +204,7 @@ export function buildDisplayEdges(
   return edges.map((edge) => buildDisplayEdge(edge, selectedEdgeId, previousEdgesById.get(edge.id)))
 }
 
-function buildDisplayEdge(
-  edge: Edge,
-  selectedEdgeId: string | null,
-  previous?: Edge,
-): Edge {
+function buildDisplayEdge(edge: Edge, selectedEdgeId: string | null, previous?: Edge): Edge {
   const baseStrokeWidth = Number(edge.style?.strokeWidth ?? 1.5)
   const className =
     edge.id === selectedEdgeId
@@ -228,17 +222,12 @@ function buildDisplayEdge(
     previous.label === edge.label &&
     previous.className === className &&
     shallowEqualNodeData((previous.style ?? {}) as Record<string, unknown>, style as Record<string, unknown>)
-  ) {
-    return previous
-  }
+  ) { return previous }
 
   return {...edge, className, style }
 }
 
-function shallowEqualNodeData(
-  previous: Record<string, unknown>,
-  next: Record<string, unknown>,
-) {
+function shallowEqualNodeData(previous: Record<string, unknown>, next: Record<string, unknown>) {
   const previousKeys = Object.keys(previous)
   const nextKeys = Object.keys(next)
   if (previousKeys.length !== nextKeys.length) return false

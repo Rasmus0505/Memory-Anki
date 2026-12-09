@@ -30,10 +30,7 @@ const PERSPECTIVE = 'perspective(680px)'
 
 export type RevealPhase = 'hidden' | 'revealed' | 'other'
 
-interface NodeVisualLike {
-  concealText?: boolean
-  revealed?: boolean
-}
+interface NodeVisualLike { concealText?: boolean; revealed?: boolean }
 
 function readMetadata(node: Node) {
   return ((node.data as { metadata?: Record<string, unknown> } | undefined)?.metadata ?? {}) as {
@@ -81,10 +78,7 @@ export const MAX_ANIMATED_DEALS = 12
 const GESTURE_WINDOW_MS = 800
 export const REVEAL_LAYOUT_HOLD_MS = 480
 
-export interface RevealLayoutHold {
-  poke(root: HTMLElement): void
-  cancel(): void
-}
+export interface RevealLayoutHold { poke(root: HTMLElement): void; cancel(): void }
 
 export function createRevealLayoutHold(): RevealLayoutHold {
   let timer = 0
@@ -108,10 +102,7 @@ export function createRevealLayoutHold(): RevealLayoutHold {
   }
 }
 
-export function shouldPlayRevealMotion(
-  plan: RevealMotionPlan,
-  options?: { userGesture?: boolean },
-): boolean {
+export function shouldPlayRevealMotion(plan: RevealMotionPlan, options?: { userGesture?: boolean }): boolean {
   if (plan.flips.length > MAX_ANIMATED_FLIPS || plan.deals.length > MAX_ANIMATED_DEALS) return false
   if (options?.userGesture === true) return true
   // A reload or a live echo has no fresh tap. One card is safe; a palace is not.
@@ -123,12 +114,6 @@ export const RAPID_REVEAL_MS = 280
 
 let lastGestureAt = 0
 let lastGestureGap = Number.POSITIVE_INFINITY
-
-export function resetRevealGestureTiming() {
-  lastGestureAt = 0
-  lastGestureGap = Number.POSITIVE_INFINITY
-}
-
 function noteRevealGesture() {
   const now = typeof performance !== 'undefined' ? performance.now() : Date.now()
   lastGestureGap = lastGestureAt === 0 ? Number.POSITIVE_INFINITY : now - lastGestureAt
@@ -230,9 +215,7 @@ function retireRevealLayers(root: HTMLElement) {
   root.querySelectorAll('[data-mm-flip-fx]').forEach((element) => element.remove())
   root.querySelectorAll<HTMLElement>(
     '.mindmap-node-card, .mindmap-node-text, .mindmap-node-concealed, .react-flow__edge-path',
-  ).forEach((element) => {
-    element.getAnimations?.().forEach((animation) => animation.cancel())
-  })
+  ).forEach((element) => { element.getAnimations?.().forEach((animation) => animation.cancel()) })
 }
 
 /**
@@ -357,12 +340,7 @@ interface MountJob {
 }
 
 /** Runs each job as soon as its element exists (MutationObserver fires before paint). */
-function runWhenMounted(
-  root: HTMLElement,
-  jobs: MountJob[],
-  active: Set<() => void>,
-  playback: FxPlayback,
-) {
+function runWhenMounted(root: HTMLElement, jobs: MountJob[], active: Set<() => void>, playback: FxPlayback) {
   const started = performance.now()
   const pending = new Set(jobs)
   const sweep = () => {

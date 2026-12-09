@@ -229,7 +229,9 @@ def test_config_pointing_at_usb_moves_to_local_disk(tmp_path, monkeypatch):
     from memory_anki.core import local_config
 
     config = tmp_path / "memory-anki.local.json"
-    config.write_text(json.dumps({"device_id": "x", "local_app_home": "vol:MemoryAnki/memory anki data"}), encoding="utf-8")
+    config.write_text(
+        json.dumps({"device_id": "x", "local_app_home": "vol:MemoryAnki/memory anki data"}), encoding="utf-8"
+    )
     monkeypatch.setattr(local_config, "resolve_local_config_path", lambda **_: config)
     target = tmp_path / "local-home"
     monkeypatch.setattr(usb_courier, "local_home_for_removable_config", lambda: target)

@@ -32,9 +32,7 @@ function survivingNodes(
   const rows: Array<{ uid: string; text: string; depth: number }> = []
   const walk = (node: MindMapDocNode, indexPath: number[], depth: number) => {
     const uid = getMindMapNodeUid(node, indexPath.join('-') || 'root')
-    if (uid && !removed.has(uid)) {
-      rows.push({ uid, text: String(node.data?.text || uid).trim() || uid, depth })
-    }
+    if (uid && !removed.has(uid)) { rows.push({ uid, text: String(node.data?.text || uid).trim() || uid, depth }) }
     const children = Array.isArray(node.children) ? node.children : []
     children.forEach((child, index) => walk(child, [...indexPath, index], depth + 1))
   }
@@ -147,9 +145,7 @@ export function QuizNodeDeleteGuardDialog({ request, palaceId, editorDoc, questi
       setSaving(false)
     }
   }
-  useConfirmEnter(Boolean(request) && !saving, panelRef, () => {
-    void handleConfirm()
-  })
+  useConfirmEnter(Boolean(request) && !saving, panelRef, () => { void handleConfirm() })
 
   return (
     <Dialog

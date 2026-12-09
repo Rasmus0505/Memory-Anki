@@ -61,10 +61,7 @@ export interface CardFocus {
   outside_count: number
 }
 
-export interface CardFocusRequest {
-  palaceIds?: number[]
-  chapterId?: number | null
-}
+export interface CardFocusRequest { palaceIds?: number[]; chapterId?: number | null }
 
 export function getCardSessionApi(focus: CardFocusRequest = {}, workspace = 'primary') {
   const params = new URLSearchParams({ workspace })

@@ -78,9 +78,7 @@ export function GlobalCommandPalette() {
     return () => window.removeEventListener('keydown', handleKeyDown, true)
   }, [navigate])
 
-  useEffect(() => {
-    setOpen(false)
-  }, [location.pathname, location.search])
+  useEffect(() => { setOpen(false) }, [location.pathname, location.search])
 
   useEffect(() => {
     if (open) return

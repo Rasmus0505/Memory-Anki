@@ -11,10 +11,7 @@ export interface LayerEntry {
   vel?: number
 }
 
-export interface MixSpec {
-  layers: readonly LayerEntry[]
-  dry?: boolean
-}
+export interface MixSpec { layers: readonly LayerEntry[]; dry?: boolean }
 
 export interface SoundPlayer {
   n: (deg: number, ms: number, vel?: number, dur?: number) => void
@@ -100,9 +97,7 @@ function flushPendingSound(context: AudioContext) {
 function attachStateListener(context: AudioContext) {
   if (stateListenerContext === context || typeof context.addEventListener !== 'function') return
   stateListenerContext = context
-  context.addEventListener('statechange', () => {
-    flushPendingSound(context)
-  })
+  context.addEventListener('statechange', () => { flushPendingSound(context) })
 }
 
 function armResume(context: AudioContext) {
@@ -113,9 +108,7 @@ function armResume(context: AudioContext) {
   }
   try {
     void Promise.resolve(context.resume()).then(
-      () => {
-        flushPendingSound(context)
-      },
+      () => { flushPendingSound(context) },
       () => undefined,
     )
   } catch {
@@ -179,9 +172,7 @@ export function getSharedAudioContext() {
   const AudioContextCtor = resolveAudioContextConstructor()
   if (!AudioContextCtor) return null
   discardDeadContext()
-  if (!sharedAudioContext) {
-    sharedAudioContext = new AudioContextCtor()
-  }
+  if (!sharedAudioContext) { sharedAudioContext = new AudioContextCtor() }
   return sharedAudioContext
 }
 
@@ -226,10 +217,7 @@ export function clampFeedbackVolume(value: number) {
 
 /* Master bus: limiter + warm small-room reverb                               */
 
-interface AudioBus {
-  wet: AudioNode
-  dry: AudioNode
-}
+interface AudioBus { wet: AudioNode; dry: AudioNode }
 
 const busCache = new WeakMap<AudioContext, AudioBus>()
 const noiseCache = new WeakMap<AudioContext, AudioBuffer>()
@@ -346,9 +334,7 @@ function safeRamp(param: AudioParam, kind: 'linear' | 'exponential', value: numb
     param.linearRampToValueAtTime(value, time)
     return
   }
-  if (typeof param.setValueAtTime === 'function') {
-    param.setValueAtTime(value, time)
-  }
+  if (typeof param.setValueAtTime === 'function') { param.setValueAtTime(value, time) }
 }
 
 function partial(
@@ -583,20 +569,13 @@ function makeMixPlayer(c: AudioContext, o: AudioNode, t0: number, spec: MixSpec)
       },
       shimmer(ms, v) {
         const shimmerNotes = [7, 8, 10]
-        shimmerNotes.forEach((deg, i) => {
-          top.note(c, o, T(ms + i * 45), pentatonicHz(deg), v * (1 - i * 0.2), 0.5)
-        })
+        shimmerNotes.forEach((deg, i) => { top.note(c, o, T(ms + i * 45), pentatonicHz(deg), v * (1 - i * 0.2), 0.5) })
       },
     },
   }
 }
 
-export function playLayeredSound(
-  spec: MixSpec,
-  tier: SoundTier,
-  volume: number,
-  recipe: (p: SoundPlayer) => void,
-) {
+export function playLayeredSound(spec: MixSpec, tier: SoundTier, volume: number, recipe: (p: SoundPlayer) => void) {
   const clamped = clampFeedbackVolume(volume)
   if (clamped <= 0) return
   runWithSharedAudioContext((context) => {

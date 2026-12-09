@@ -13,14 +13,9 @@ export interface BackupSummary {
   has_english_data?: boolean
   included_items?: string[]
 }
-export interface BackupListResponse {
-  items: BackupSummary[]
-}
+export interface BackupListResponse { items: BackupSummary[] }
 /** 出题请求带的选项：`route` 是这一次在确认弹窗里选定的线路（不带就用默认线路）。 */
-export interface AiRuntimeOptions {
-  thinking_enabled?: boolean | null
-  route?: AiRouteRef | null
-}
+export interface AiRuntimeOptions { thinking_enabled?: boolean | null; route?: AiRouteRef | null }
 export type AiReasoningEffort = 'default' | 'off' | 'low' | 'medium' | 'high'
 
 /** The one AI model (刷题流 补漏/预习 + AI 问). The key is write-only. */
@@ -97,10 +92,7 @@ export interface AiConnectionTestResult {
   reply?: string
   latency_ms?: number
 }
-export interface AiModelOption {
-  id: string
-  display_name: string
-}
+export interface AiModelOption { id: string; display_name: string }
 export type AiCallScene = 'remediation' | 'preview' | 'ask' | 'test' | 'other'
 export interface AiCallLogEntry {
   ts: number
@@ -136,14 +128,8 @@ export interface ImportPalacesResponse {
   count?: number
   error?: string
 }
-export interface CreateBackupResponse {
-  ok: boolean
-  path: string
-}
-export interface RestoreBackupResponse {
-  ok: boolean
-  rescue_path: string
-}
+export interface CreateBackupResponse { ok: boolean; path: string }
+export interface RestoreBackupResponse { ok: boolean; rescue_path: string }
 export interface FullImportManifest {
   format_version: number
   alembic_revision: string
@@ -164,10 +150,7 @@ export interface FullImportResponse {
   table_counts?: Record<string, number>
   restored_attachments?: number
 }
-export interface FreestyleQuizRatingSettings {
-  auto_sync?: boolean
-  strict?: boolean
-}
+export interface FreestyleQuizRatingSettings { auto_sync?: boolean; strict?: boolean }
 export interface ClientPreferences {
   freestyle_wrong_priority?: boolean | null
   freestyle_quiz_rating_settings?: FreestyleQuizRatingSettings | null
@@ -210,6 +193,4 @@ export interface ClientPreferences {
   /** Small personal settings (做题手感, 金豆, 阅读字号, …) shared by every device; see shared/preferences/personalPrefs. */
   personal_prefs?: Record<string, unknown> | null
 }
-export interface ClientPreferencesResponse {
-  items: ClientPreferences
-}
+export interface ClientPreferencesResponse { items: ClientPreferences }

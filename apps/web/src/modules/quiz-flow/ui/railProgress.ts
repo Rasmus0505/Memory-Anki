@@ -15,15 +15,6 @@ export interface Tally {
 }
 
 export const EMPTY_TALLY: Tally = { total: 0, answered: 0, wrong: 0, openWrong: 0, units: 0, unitsDone: 0, done: false }
-
-export function unitTally(unit: QuizFlowUnit, rated: boolean, openWrong: number = unit.wrong): Tally {
-  const total = unit.question_ids.length
-  if (!total) return EMPTY_TALLY
-  const answered = Math.min(unit.answered, total)
-  const done = rated || answered >= total
-  return { total, answered, wrong: unit.wrong, openWrong, units: 1, unitsDone: done ? 1 : 0, done }
-}
-
 export function palaceTally(
   palace: QuizFlowPalace,
   isRated: (unit: QuizFlowUnit) => boolean,

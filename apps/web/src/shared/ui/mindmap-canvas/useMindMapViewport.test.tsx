@@ -23,9 +23,7 @@ const reactFlowMock = vi.hoisted(() => ({
   zoomOut: vi.fn(),
 }))
 
-vi.mock('@xyflow/react', () => ({
-  useReactFlow: () => reactFlowMock,
-}))
+vi.mock('@xyflow/react', () => ({ useReactFlow: () => reactFlowMock }))
 
 function phoneCanvasHost() {
   const host = document.createElement('div')
@@ -78,9 +76,7 @@ describe('useMindMapViewport preferred zoom', () => {
 
     await waitFor(() => expect(reactFlowMock.fitView).toHaveBeenCalled())
     // Only the fit writes the camera; no host zoom is forced back.
-    expect(onControlledViewportChange).not.toHaveBeenCalledWith(
-      expect.objectContaining({ zoom: 1 }),
-    )
+    expect(onControlledViewportChange).not.toHaveBeenCalledWith(expect.objectContaining({ zoom: 1 }))
   })
 
   it('keeps the guided host fit in charge of a preferred zoom', () => {
@@ -97,23 +93,16 @@ describe('useMindMapViewport preferred zoom', () => {
     })
     renderHook((nextProps) => useMindMapViewport(nextProps), { initialProps: props })
 
-    expect(onControlledViewportChange).not.toHaveBeenCalledWith(
-      expect.objectContaining({ zoom: 1.4 }),
-    )
+    expect(onControlledViewportChange).not.toHaveBeenCalledWith(expect.objectContaining({ zoom: 1.4 }))
   })
 
   it('applies an external preference to zoom only and keeps the local pan', () => {
     const onControlledViewportChange = vi.fn()
     const props = buildProps({ preferredZoom: 0.86, onControlledViewportChange })
-    const { rerender } = renderHook((nextProps) => useMindMapViewport(nextProps), {
-      initialProps: props,
-    })
+    const { rerender } = renderHook((nextProps) => useMindMapViewport(nextProps), { initialProps: props })
 
     expect(onControlledViewportChange).toHaveBeenCalledWith({ x: 120, y: -48, zoom: 0.86 })
-    expect(reactFlowMock.setViewport).toHaveBeenCalledWith(
-      { x: 120, y: -48, zoom: 0.86 },
-      { duration: 0 },
-    )
+    expect(reactFlowMock.setViewport).toHaveBeenCalledWith({ x: 120, y: -48, zoom: 0.86 }, { duration: 0 })
 
     onControlledViewportChange.mockClear()
     rerender({ ...props, preferredZoom: 1.4 })
@@ -124,9 +113,7 @@ describe('useMindMapViewport preferred zoom', () => {
   it('clamps external preferences and ignores unsafe values', () => {
     const onControlledViewportChange = vi.fn()
     const props = buildProps({ preferredZoom: 0.01, onControlledViewportChange })
-    const { rerender } = renderHook((nextProps) => useMindMapViewport(nextProps), {
-      initialProps: props,
-    })
+    const { rerender } = renderHook((nextProps) => useMindMapViewport(nextProps), { initialProps: props })
 
     expect(onControlledViewportChange).toHaveBeenCalledWith({ x: 120, y: -48, zoom: 0.12 })
     onControlledViewportChange.mockClear()
@@ -137,18 +124,11 @@ describe('useMindMapViewport preferred zoom', () => {
   it('commits a wheel pan that arrives before move-start instead of restoring the old camera', () => {
     const canvas = document.createElement('div')
     const onControlledViewportChange = vi.fn()
-    const props = buildProps({
-      canvasRef: { current: canvas },
-      onControlledViewportChange,
-    })
-    const { result } = renderHook((nextProps) => useMindMapViewport(nextProps), {
-      initialProps: props,
-    })
+    const props = buildProps({ canvasRef: { current: canvas }, onControlledViewportChange })
+    const { result } = renderHook((nextProps) => useMindMapViewport(nextProps), { initialProps: props })
     const panned = { x: 120, y: -180, zoom: 0.5 }
 
-    act(() => {
-      result.current.handleViewportChange(panned)
-    })
+    act(() => { result.current.handleViewportChange(panned) })
     expect(onControlledViewportChange).not.toHaveBeenCalled()
 
     act(() => {
@@ -166,25 +146,13 @@ describe('useMindMapViewport preferred zoom', () => {
     const onControlledViewportChange = vi.fn()
     reactFlowMock.setViewport.mockClear()
     renderHook((nextProps) => useMindMapViewport(nextProps), {
-      initialProps: buildProps({
-        canvasRef: { current: canvas },
-        onControlledViewportChange,
-      }),
+      initialProps: buildProps({ canvasRef: { current: canvas }, onControlledViewportChange }),
     })
 
-    act(() => {
-      card.dispatchEvent(new WheelEvent('wheel', {
-        deltaY: 100,
-        bubbles: true,
-        cancelable: true,
-      }))
-    })
+    act(() => { card.dispatchEvent(new WheelEvent('wheel', { deltaY: 100, bubbles: true, cancelable: true })) })
 
     expect(onControlledViewportChange).toHaveBeenCalledWith({ x: 120, y: -98, zoom: 0.5 })
-    expect(reactFlowMock.setViewport).toHaveBeenCalledWith(
-      { x: 120, y: -98, zoom: 0.5 },
-      { duration: 0 },
-    )
+    expect(reactFlowMock.setViewport).toHaveBeenCalledWith({ x: 120, y: -98, zoom: 0.5 }, { duration: 0 })
   })
 
   it('does not turn ctrl-wheel on an edit card into a pan', () => {
@@ -194,19 +162,11 @@ describe('useMindMapViewport preferred zoom', () => {
     canvas.appendChild(card)
     const onControlledViewportChange = vi.fn()
     renderHook((nextProps) => useMindMapViewport(nextProps), {
-      initialProps: buildProps({
-        canvasRef: { current: canvas },
-        onControlledViewportChange,
-      }),
+      initialProps: buildProps({ canvasRef: { current: canvas }, onControlledViewportChange }),
     })
 
     act(() => {
-      card.dispatchEvent(new WheelEvent('wheel', {
-        deltaY: 100,
-        ctrlKey: true,
-        bubbles: true,
-        cancelable: true,
-      }))
+      card.dispatchEvent(new WheelEvent('wheel', { deltaY: 100, ctrlKey: true, bubbles: true, cancelable: true }))
     })
 
     expect(onControlledViewportChange).not.toHaveBeenCalled()
@@ -215,9 +175,7 @@ describe('useMindMapViewport preferred zoom', () => {
   it('reports only a user gesture that changes zoom', () => {
     const onUserZoomChange = vi.fn()
     const props = buildProps({ onUserZoomChange })
-    const { result } = renderHook((nextProps) => useMindMapViewport(nextProps), {
-      initialProps: props,
-    })
+    const { result } = renderHook((nextProps) => useMindMapViewport(nextProps), { initialProps: props })
     const gestureStart: Viewport = { x: 120, y: -48, zoom: 0.5 }
     const gestureEnd: Viewport = { x: 90, y: -20, zoom: 0.72 }
 
@@ -235,9 +193,7 @@ describe('useMindMapViewport preferred zoom', () => {
     })
     expect(onUserZoomChange).not.toHaveBeenCalled()
 
-    act(() => {
-      result.current.handleMoveEnd(null, { ...gestureEnd, zoom: 0.91 })
-    })
+    act(() => { result.current.handleMoveEnd(null, { ...gestureEnd, zoom: 0.91 }) })
     expect(onUserZoomChange).not.toHaveBeenCalled()
   })
 
@@ -247,13 +203,8 @@ describe('useMindMapViewport preferred zoom', () => {
     // Letting the second report overwrite the gesture start made move-end see no
     // zoom change, so the freestyle shared zoom preference never advanced.
     const onUserZoomChange = vi.fn()
-    const props = buildProps({
-      onUserZoomChange,
-      controlledViewport: { x: 4, y: 18, zoom: 1 },
-    })
-    const { result } = renderHook((nextProps) => useMindMapViewport(nextProps), {
-      initialProps: props,
-    })
+    const props = buildProps({ onUserZoomChange, controlledViewport: { x: 4, y: 18, zoom: 1 } })
+    const { result } = renderHook((nextProps) => useMindMapViewport(nextProps), { initialProps: props })
     const wheel = new WheelEvent('wheel', { ctrlKey: true })
 
     act(() => {
@@ -275,18 +226,11 @@ describe('useMindMapViewport preferred zoom', () => {
       onUserZoomChange,
       controlledViewport: { x: 4, y: 18, zoom: 1 },
     })
-    const { result } = renderHook((nextProps) => useMindMapViewport(nextProps), {
-      initialProps: props,
-    })
+    const { result } = renderHook((nextProps) => useMindMapViewport(nextProps), { initialProps: props })
 
     // The capture handler arms the wheel gesture before React Flow reports it.
     act(() => {
-      canvas.dispatchEvent(new WheelEvent('wheel', {
-        deltaY: -100,
-        ctrlKey: true,
-        bubbles: true,
-        cancelable: true,
-      }))
+      canvas.dispatchEvent(new WheelEvent('wheel', { deltaY: -100, ctrlKey: true, bubbles: true, cancelable: true }))
     })
     act(() => {
       result.current.handleMoveStart(new WheelEvent('wheel', { ctrlKey: true }), { x: 4, y: 18, zoom: 1.18 })
@@ -311,30 +255,14 @@ describe('useMindMapViewport preferred zoom', () => {
       onUserZoomChange,
       controlledViewport: { x: 4, y: 18, zoom: 1 },
     })
-    const { result } = renderHook((nextProps) => useMindMapViewport(nextProps), {
-      initialProps: props,
-    })
+    const { result } = renderHook((nextProps) => useMindMapViewport(nextProps), { initialProps: props })
 
     act(() => {
-      canvas.dispatchEvent(new WheelEvent('wheel', {
-        deltaY: -100,
-        ctrlKey: true,
-        bubbles: true,
-        cancelable: true,
-      }))
+      canvas.dispatchEvent(new WheelEvent('wheel', { deltaY: -100, ctrlKey: true, bubbles: true, cancelable: true }))
     })
-    act(() => {
-      result.current.handleViewportChange({ x: 4, y: 18, zoom: 1.3 })
-    })
-    act(() => {
-      vi.advanceTimersByTime(300)
-    })
-    act(() => {
-      result.current.handleMoveEnd(
-        new WheelEvent('wheel', { ctrlKey: true }),
-        { x: 4, y: 18, zoom: 1.3 },
-      )
-    })
+    act(() => { result.current.handleViewportChange({ x: 4, y: 18, zoom: 1.3 }) })
+    act(() => { vi.advanceTimersByTime(300) })
+    act(() => { result.current.handleMoveEnd(new WheelEvent('wheel', { ctrlKey: true }), { x: 4, y: 18, zoom: 1.3 }) })
 
     expect(onUserZoomChange).toHaveBeenCalledWith(1.3)
     vi.useRealTimers()
@@ -347,9 +275,7 @@ describe('useMindMapViewport preferred zoom', () => {
     reactFlowMock.getViewport.mockReturnValue({ x: 120, y: -48, zoom: 0.5 })
     reactFlowMock.zoomIn.mockReturnValue(Promise.resolve(true))
     reactFlowMock.zoomOut.mockReturnValue(Promise.resolve(true))
-    const { result } = renderHook((nextProps) => useMindMapViewport(nextProps), {
-      initialProps: props,
-    })
+    const { result } = renderHook((nextProps) => useMindMapViewport(nextProps), { initialProps: props })
 
     act(() => result.current.zoomInCanvas())
     expect(onUserZoomChange).toHaveBeenCalledWith(0.6)
@@ -366,22 +292,13 @@ describe('useMindMapViewport preferred zoom', () => {
     })
     const props = buildProps({
       canvasRef: { current: host },
-      graphNodes: [{
-        id: 'root',
-        type: 'chapter',
-        label: 'Root',
-        originalId: 1,
-        parentId: null,
-        metadata: {},
-      }],
+      graphNodes: [{ id: 'root', type: 'chapter', label: 'Root', originalId: 1, parentId: null, metadata: {} }],
       nodes: [{ id: 'root', position: { x: 0, y: 0 }, data: {}, type: 'mindmap' }],
       viewCommand: { type: 'fit', nonce: 1 },
       onUserZoomChange,
     })
 
-    renderHook((nextProps) => useMindMapViewport(nextProps), {
-      initialProps: props,
-    })
+    renderHook((nextProps) => useMindMapViewport(nextProps), { initialProps: props })
 
     await waitFor(() => expect(reactFlowMock.fitView).toHaveBeenCalled())
     expect(onUserZoomChange).not.toHaveBeenCalled()
@@ -402,10 +319,7 @@ describe('useMindMapViewport scene transition', () => {
   })
 
   it('re-centers the previous center card without fitting when sceneTransitionFit is false', async () => {
-    const sizes = new Map([
-      ['root', { width: 100, height: 40 }],
-      ['child', { width: 100, height: 40 }],
-    ])
+    const sizes = new Map([['root', { width: 100, height: 40 }], ['child', { width: 100, height: 40 }]])
     const nodes = [flowNode('root', 0, 0), flowNode('child', 510, 676)]
     const graphNodes = [graphNode('root', null), graphNode('child', 'root')]
     const props = buildProps({
@@ -416,19 +330,13 @@ describe('useMindMapViewport scene transition', () => {
       sceneTransitionKey: 'review',
       sceneTransitionFit: false,
     })
-    const { rerender } = renderHook((nextProps) => useMindMapViewport(nextProps), {
-      initialProps: props,
-    })
+    const { rerender } = renderHook((nextProps) => useMindMapViewport(nextProps), { initialProps: props })
 
     await waitFor(() => expect(reactFlowMock.getViewport).toHaveBeenCalled())
     reactFlowMock.fitView.mockClear()
     reactFlowMock.setCenter.mockClear()
 
-    rerender({
-      ...props,
-      sceneTransitionKey: 'edit',
-      nodes: [flowNode('root', 0, 0), flowNode('child', 400, 400)],
-    })
+    rerender({...props, sceneTransitionKey: 'edit', nodes: [flowNode('root', 0, 0), flowNode('child', 400, 400)] })
 
     await waitFor(() => expect(reactFlowMock.setCenter).toHaveBeenCalled())
     expect(reactFlowMock.setCenter).toHaveBeenCalledWith(
@@ -452,18 +360,12 @@ describe('useMindMapViewport scene transition', () => {
       sceneTransitionKey: 'review',
       sceneTransitionFit: true,
     })
-    const { rerender } = renderHook((nextProps) => useMindMapViewport(nextProps), {
-      initialProps: props,
-    })
+    const { rerender } = renderHook((nextProps) => useMindMapViewport(nextProps), { initialProps: props })
     await waitFor(() => expect(reactFlowMock.getViewport).toHaveBeenCalled())
     reactFlowMock.fitView.mockClear()
     reactFlowMock.setCenter.mockClear()
 
-    rerender({
-      ...props,
-      sceneTransitionKey: 'edit',
-      nodes: [flowNode('root', 20, 20), flowNode('child', 400, 400)],
-    })
+    rerender({...props, sceneTransitionKey: 'edit', nodes: [flowNode('root', 20, 20), flowNode('child', 400, 400)] })
 
     await waitFor(() => expect(reactFlowMock.fitView).toHaveBeenCalled())
     expect(reactFlowMock.setCenter).not.toHaveBeenCalled()
@@ -485,9 +387,7 @@ describe('useMindMapViewport scene transition', () => {
       sceneTransitionFit: false,
       sceneTransitionFallbackNodeId: 'unit',
     })
-    const { rerender } = renderHook((nextProps) => useMindMapViewport(nextProps), {
-      initialProps: props,
-    })
+    const { rerender } = renderHook((nextProps) => useMindMapViewport(nextProps), { initialProps: props })
     await waitFor(() => expect(reactFlowMock.getViewport).toHaveBeenCalled())
     reactFlowMock.fitView.mockClear()
     reactFlowMock.setCenter.mockClear()
@@ -510,9 +410,7 @@ describe('useMindMapViewport scene transition', () => {
 })
 
 describe('useMindMapViewport fit padding', () => {
-  beforeEach(() => {
-    reactFlowMock.fitView.mockClear()
-  })
+  beforeEach(() => { reactFlowMock.fitView.mockClear() })
 
   it('uses a tighter desktop fit and keeps guided padding', async () => {
     const props = buildProps({
@@ -569,14 +467,10 @@ describe('useMindMapViewport fit padding', () => {
       graphNodes: [graphNode('root', null), graphNode('child', 'root')],
       nodes: [flowNode('root', 0, 0), flowNode('child', 120, 80)],
     })
-    const { result } = renderHook((nextProps) => useMindMapViewport(nextProps), {
-      initialProps: props,
-    })
+    const { result } = renderHook((nextProps) => useMindMapViewport(nextProps), { initialProps: props })
     await waitFor(() => expect(result.current.isCanvasReady).toBe(true))
     reactFlowMock.fitView.mockClear()
-    act(() => {
-      result.current.fitNodesInView(['child'])
-    })
+    act(() => { result.current.fitNodesInView(['child']) })
     await waitFor(() => expect(reactFlowMock.fitView).toHaveBeenCalled())
     expect(reactFlowMock.fitView).toHaveBeenCalledWith(expect.objectContaining({
       padding: MINDMAP_BRANCH_FIT_PADDING,
@@ -600,9 +494,7 @@ describe('useMindMapViewport initial focus', () => {
       nodes: [flowNode('root', 0, 0), flowNode('bound', 300, 400)],
       initialFocusNodeId: 'bound',
     })
-    const { result } = renderHook((nextProps) => useMindMapViewport(nextProps), {
-      initialProps: props,
-    })
+    const { result } = renderHook((nextProps) => useMindMapViewport(nextProps), { initialProps: props })
 
     await waitFor(() => expect(result.current.isCanvasReady).toBe(true))
     await waitFor(() => expect(reactFlowMock.setCenter).toHaveBeenCalled())

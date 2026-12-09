@@ -14,27 +14,8 @@ import {
 import { Input } from '@/shared/components/ui/input'
 
 type NativeDialogRequest =
-  | { id: number; type: 'alert'; title: string; message: string; resolve: () => void }
-  | {
-      id: number
-      type: 'confirm'
-      title: string
-      message: string
-      confirmText: string
-      cancelText: string
-      tone: 'default' | 'danger'
-      resolve: (confirmed: boolean) => void
-    }
-  | {
-      id: number
-      type: 'prompt'
-      title: string
-      message: string
-      defaultValue: string
-      confirmText: string
-      cancelText: string
-      resolve: (value: string | null) => void
-    }
+  | { id: number; type: 'confirm'; title: string; message: string; confirmText: string; cancelText: string; tone: 'default' | 'danger'; resolve: (confirmed: boolean) => void }
+  | { id: number; type: 'prompt'; title: string; message: string; defaultValue: string; confirmText: string; cancelText: string; resolve: (value: string | null) => void }
 
 let nextDialogId = 1
 const listeners = new Set<(request: NativeDialogRequest | null) => void>()
@@ -60,22 +41,6 @@ function completeCurrentRequest() {
 
 function normalizeMessage(message: string) {
   return message.trim() || '请确认此操作。'
-}
-
-export function appAlert(message: string, options?: { title?: string }) {
-  if (listeners.size === 0 && typeof window !== 'undefined') {
-    window.alert(normalizeMessage(message))
-    return Promise.resolve()
-  }
-  return new Promise<void>((resolve) => {
-    enqueueRequest({
-      id: nextDialogId++,
-      type: 'alert',
-      title: options?.title ?? '提示',
-      message: normalizeMessage(message),
-      resolve,
-    })
-  })
 }
 
 export function appConfirm(
@@ -166,15 +131,13 @@ function NativeDialogFrame({ request, promptValue, onPromptValueChange, onConfir
           </DialogBody>
         ) : null}
         <DialogFooter>
-          {request.type === 'alert' ? null : (
-            <Button type="button" variant="outline" onClick={onClose}>{request.cancelText}</Button>
-          )}
+          <Button type="button" variant="outline" onClick={onClose}>{request.cancelText}</Button>
           <Button
             type="button"
             variant={request.type === 'confirm' && request.tone === 'danger' ? 'destructive' : 'default'}
             onClick={onConfirm}
           >
-            {request.type === 'alert' ? '知道了' : request.confirmText}
+            {request.confirmText}
           </Button>
         </DialogFooter>
       </DialogContent>
@@ -189,9 +152,7 @@ export function NativeDialogProvider() {
 
   useEffect(() => {
     listeners.add(setRequest)
-    return () => {
-      listeners.delete(setRequest)
-    }
+    return () => { listeners.delete(setRequest) }
   }, [])
 
   useEffect(() => {
@@ -204,7 +165,6 @@ export function NativeDialogProvider() {
   const close = () => {
     if (settledRef.current) return
     settledRef.current = true
-    if (request.type === 'alert') request.resolve()
     if (request.type === 'confirm') request.resolve(false)
     if (request.type === 'prompt') request.resolve(null)
     completeCurrentRequest()
@@ -213,7 +173,6 @@ export function NativeDialogProvider() {
   const confirm = () => {
     if (settledRef.current) return
     settledRef.current = true
-    if (request.type === 'alert') request.resolve()
     if (request.type === 'confirm') request.resolve(true)
     if (request.type === 'prompt') request.resolve(promptValue)
     completeCurrentRequest()

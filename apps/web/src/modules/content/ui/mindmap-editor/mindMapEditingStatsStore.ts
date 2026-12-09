@@ -1,9 +1,6 @@
 import { countMindMapTextMetrics, type MindMapTextMetrics } from '@/modules/content/domain/mindmap-document-entity'
 
-export interface MindMapEditingStatsSnapshot {
-  nodeUid: string
-  metrics: MindMapTextMetrics
-}
+export interface MindMapEditingStatsSnapshot { nodeUid: string; metrics: MindMapTextMetrics }
 
 export class MindMapEditingStatsStore {
   private snapshot: MindMapEditingStatsSnapshot | null = null
@@ -11,9 +8,7 @@ export class MindMapEditingStatsStore {
 
   subscribe = (listener: () => void) => {
     this.listeners.add(listener)
-    return () => {
-      this.listeners.delete(listener)
-    }
+    return () => { this.listeners.delete(listener) }
   }
 
   getSnapshot = (): MindMapEditingStatsSnapshot | null => this.snapshot
@@ -25,9 +20,7 @@ export class MindMapEditingStatsStore {
     if (
       current && current.nodeUid === nodeUid && current.metrics.words === metrics.words
       && current.metrics.chars === metrics.chars
-    ) {
-      return
-    }
+    ) { return }
     this.snapshot = { nodeUid, metrics }
     this.emit()
   }

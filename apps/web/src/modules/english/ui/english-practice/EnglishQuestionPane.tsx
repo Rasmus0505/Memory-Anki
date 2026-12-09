@@ -265,12 +265,7 @@ export function EnglishQuestionPane({
         </div>
 
         {!attempt.graded ? (
-          <Button
-            size="sm"
-            disabled={answeredCount === 0}
-            onClick={onSubmitAll}
-            data-testid="english-practice-submit"
-          >
+          <Button size="sm" disabled={answeredCount === 0} onClick={onSubmitAll} data-testid="english-practice-submit" >
             交卷批改（{answeredCount}/{questions.length}）
           </Button>
         ) : null}

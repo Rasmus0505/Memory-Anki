@@ -58,11 +58,6 @@ function bridgeWindowEvents(): BroadcastChannel | null {
     return null
   }
 }
-
-export function isRemoteWindowEvent(event: Event | undefined): boolean {
-  return Boolean(event && (event as Event & { remote?: boolean }).remote)
-}
-
 export function emitAppEvent<Name extends AppEventName>(
   name: Name,
   ...args: AppEventDetailArgs<Name>
@@ -83,10 +78,7 @@ export function onAppEvent<Detail = unknown>(
   name: string,
   handler: AppEventHandler<Detail>,
 ): () => void
-export function onAppEvent<Detail = unknown>(
-  name: string,
-  handler: AppEventHandler<Detail>,
-) {
+export function onAppEvent<Detail = unknown>(name: string, handler: AppEventHandler<Detail>) {
   if (typeof window === 'undefined') return () => {}
   bridgeWindowEvents()
   const listener = (event: Event) => {
@@ -94,7 +86,5 @@ export function onAppEvent<Detail = unknown>(
     handler(customEvent.detail, customEvent)
   }
   window.addEventListener(name, listener)
-  return () => {
-    window.removeEventListener(name, listener)
-  }
+  return () => { window.removeEventListener(name, listener) }
 }

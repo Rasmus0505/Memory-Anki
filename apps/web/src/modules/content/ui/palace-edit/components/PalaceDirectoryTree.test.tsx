@@ -10,17 +10,10 @@ import { resetPalaceDirectoryViewState } from '../model/palaceDirectoryViewState
 import type { PalaceDirectoryTree as PalaceDirectoryTreeModel } from '../model/palaceDirectoryTree'
 import type { RoundPalaceStatus } from './palaceDirectoryTreeChrome'
 
-vi.mock('@/modules/content/domain/palace-entity/api', () => ({
-  getPalacesGroupedApi: vi.fn(),
-}))
-vi.mock('@/modules/content/domain/knowledge-entity/api', () => ({
-  getSubjectsApi: vi.fn(),
-  getSubjectTreeApi: vi.fn(),
-}))
+vi.mock('@/modules/content/domain/palace-entity/api', () => ({ getPalacesGroupedApi: vi.fn() }))
+vi.mock('@/modules/content/domain/knowledge-entity/api', () => ({ getSubjectsApi: vi.fn(), getSubjectTreeApi: vi.fn() }))
 
-const subjects = [
-  { id: 1, name: '中国教育史', color: '#6366f1', sort_order: 0 },
-]
+const subjects = [{ id: 1, name: '中国教育史', color: '#6366f1', sort_order: 0 }]
 
 function groupedResponse(): PalaceGroupedListResponse {
   const palace = (id: number, title: string, chapterId: number | null) => ({
@@ -50,13 +43,7 @@ function groupedResponse(): PalaceGroupedListResponse {
   return {
     groups: [],
     ungrouped: [],
-    subjects: [
-      {
-        subject: subjects[0],
-        chapter_groups: [],
-        ungrouped_palaces: [palace(30, '未落地宫殿', null)],
-      },
-    ],
+    subjects: [{ subject: subjects[0], chapter_groups: [], ungrouped_palaces: [palace(30, '未落地宫殿', null)] }],
   } as unknown as PalaceGroupedListResponse
 }
 
@@ -112,9 +99,7 @@ beforeEach(() => {
   vi.mocked(getSubjectsApi).mockResolvedValue(subjects as never)
   vi.mocked(getSubjectTreeApi).mockResolvedValue({
     subject: subjects[0],
-    chapters: [
-      { id: 10, name: '第二节 汉代', children: [] },
-    ],
+    chapters: [{ id: 10, name: '第二节 汉代', children: [] }],
   } as never)
   vi.mocked(getPalacesGroupedApi).mockResolvedValue({
     ...groupedResponse(),
@@ -192,9 +177,7 @@ describe('PalaceDirectoryTree', () => {
     expect(screen.queryByText('正在加载目录…')).toBeNull()
     expect(screen.getByRole('button', { name: '第二节 汉代的学校教育制度' })).toBeTruthy()
     // Freshness is unchanged: the remount still revalidates in the background.
-    await waitFor(() =>
-      expect(vi.mocked(getSubjectsApi).mock.calls.length).toBe(loadsBeforeRemount + 1),
-    )
+    await waitFor(() => expect(vi.mocked(getSubjectsApi).mock.calls.length).toBe(loadsBeforeRemount + 1))
   })
 
   it('filters to palaces matching the search keyword and keeps ancestors', async () => {
@@ -211,13 +194,9 @@ describe('PalaceDirectoryTree', () => {
     renderTree({ currentPalaceId: 30 })
     await screen.findByRole('button', { name: '未落地宫殿' })
 
-    fireEvent.change(screen.getByLabelText('搜索宫殿'), {
-      target: { value: '汉代的学校教育制度' },
-    })
+    fireEvent.change(screen.getByLabelText('搜索宫殿'), { target: { value: '汉代的学校教育制度' } })
 
-    expect(
-      await screen.findByRole('button', { name: '第二节 汉代的学校教育制度' }),
-    ).toBeTruthy()
+    expect(await screen.findByRole('button', { name: '第二节 汉代的学校教育制度' })).toBeTruthy()
   })
 
   it('dots the round\'s other palaces while the card on screen keeps the filled row', async () => {
@@ -269,7 +248,6 @@ describe('PalaceDirectoryTree', () => {
     ancestors.forEach((dot) => expect(dot.getAttribute('data-round-status')).toBe('done'))
   })
 
-
   it('reveals only the first palace when the host keeps the feed moving', async () => {
     const { rerender } = render(
       <MemoryRouter>
@@ -314,9 +292,7 @@ const staticTree: PalaceDirectoryTreeModel = {
       chapters: [
         {
           kind: 'chapter', id: 10, name: '第二节 汉代', subjectId: 1, sortOrder: 0, children: [],
-          palaces: [
-            { kind: 'palace', id: 11, title: '汉代的学校', chapterId: 10, subjectId: 1, sortOrder: 0 },
-          ],
+          palaces: [{ kind: 'palace', id: 11, title: '汉代的学校', chapterId: 10, subjectId: 1, sortOrder: 0 }],
         },
       ],
     },

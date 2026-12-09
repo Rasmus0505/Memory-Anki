@@ -60,26 +60,20 @@ export function resolveSectionHierarchicalParent(fullPath: string): string | nul
   }
 
   // ── 随心 ─────────────────────────────────────
-  if (section === 'freestyle') {
-    return root
-  }
+  if (section === 'freestyle') { return root }
 
   // ── 知识（学科书架） ──────────────────────────────────
   if (section === 'palaces') {
     if (pathname === '/palaces/list') return root
     if (/^\/palaces\/\d+\/review$/.test(pathname)) {
       const subjectId = new URLSearchParams(search.startsWith('?') ? search.slice(1) : search).get('subjectId')
-      if (subjectId && /^\d+$/.test(subjectId)) {
-        return `/palaces/list?subjectId=${subjectId}`
-      }
+      if (subjectId && /^\d+$/.test(subjectId)) { return `/palaces/list?subjectId=${subjectId}` }
       return '/palaces'
     }
     if (/^\/palaces\/\d+$/.test(pathname)) {
       // Prefer returning into the subject book when we know the binding.
       const subjectId = new URLSearchParams(search.startsWith('?') ? search.slice(1) : search).get('subjectId')
-      if (subjectId && /^\d+$/.test(subjectId)) {
-        return `/palaces/list?subjectId=${subjectId}`
-      }
+      if (subjectId && /^\d+$/.test(subjectId)) { return `/palaces/list?subjectId=${subjectId}` }
       return '/palaces/list'
     }
     if (pathname === '/knowledge' || pathname.startsWith('/knowledge/')) return root
@@ -87,14 +81,10 @@ export function resolveSectionHierarchicalParent(fullPath: string): string | nul
   }
 
   // ── 英语刷题流 ────────────────────────────────────────
-  if (section === 'english-practice') {
-    return root
-  }
+  if (section === 'english-practice') { return root }
 
   // ── 英语 ──────────────────────────────────────────────
-  if (section === 'english') {
-    return root
-  }
+  if (section === 'english') { return root }
 
   // ── 创建 ──────────────────────────────────────────────
   if (section === 'knowledge') {
@@ -133,19 +123,9 @@ export function getSectionHierarchyChain(fullPath: string): string[] {
   }
 
   const root = getNavigationSectionRoot(section)
-  if (chain[0] !== root) {
-    chain.unshift(root)
-  }
+  if (chain[0] !== root) { chain.unshift(root) }
   return chain
 }
-
-export function isAtSectionHierarchyRoot(fullPath: string): boolean {
-  const { pathname } = splitNavigationFullPath(fullPath)
-  const section = resolveNavigationSection(pathname)
-  if (!section) return true
-  return pathname === getNavigationSectionRoot(section)
-}
-
 /** Human-readable label for a full path (tooltips / history chrome). */
 export function describeNavigationPath(fullPath: string): string {
   const pathname = readNavigationPathname(fullPath)
@@ -158,9 +138,7 @@ export function describeNavigationPath(fullPath: string): string {
   if (pathname === '/english') return '英语总览'
   if (pathname === '/english/listening') return '听力库'
   if (pathname === '/english/cloze') return '完形阅读'
-  if (/^\/english\/listening\/courses\/\d+$/.test(pathname)) {
-    return '听力课程'
-  }
+  if (/^\/english\/listening\/courses\/\d+$/.test(pathname)) { return '听力课程' }
   if (pathname === '/freestyle/quiz') return '刷题流'
   if (pathname === '/freestyle') return '思维导图首页'
   if (pathname === '/palaces/new') return '创建入口'
@@ -172,11 +150,4 @@ export function describeNavigationPath(fullPath: string): string {
   if (pathname === '/exam') return '考试作战室'
   if (pathname === '/dashboard' || pathname === '/') return '今日学案'
   return pathname
-}
-
-/** Human-readable parent target for tooltips. */
-export function describeSectionHierarchyParent(fullPath: string): string | null {
-  const parent = resolveSectionHierarchicalParent(fullPath)
-  if (!parent) return null
-  return describeNavigationPath(parent)
 }

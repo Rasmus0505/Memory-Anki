@@ -160,9 +160,7 @@ export function startQuizPracticeProgressSync(onStatus?: (status: QuizProgressSy
     onStatus?.('pending')
     schedulePush()
   })
-  const refresh = () => {
-    pullAndPush()
-  }
+  const refresh = () => { pullAndPush() }
   const refreshVisible = () => {
     if (document.visibilityState === 'visible') refresh()
   }

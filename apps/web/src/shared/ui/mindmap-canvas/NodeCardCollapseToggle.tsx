@@ -35,9 +35,7 @@ export function NodeCardCollapseToggle({ nodeId, collapsed, descendantCount, onT
   }, [nodeId, onExpandSubtree, onToggleCollapse])
 
   const handleSingleToggle = useCallback(() => {
-    if (collapseClickTimerRef.current !== null) {
-      window.clearTimeout(collapseClickTimerRef.current)
-    }
+    if (collapseClickTimerRef.current !== null) { window.clearTimeout(collapseClickTimerRef.current) }
     collapseClickTimerRef.current = window.setTimeout(() => {
       collapseClickTimerRef.current = null
       onToggleCollapse(nodeId)

@@ -211,10 +211,7 @@ def test_empty_state_is_distinguishable_from_a_fresh_card():
     )
     assert seeded.is_empty() is False
     # A never-passed unit is genuinely new, so seeding it stays empty.
-    assert (
-        FsrsUnitState.from_legacy(stage_index=0, has_passed=False, due_date=TODAY).is_empty()
-        is True
-    )
+    assert FsrsUnitState.from_legacy(stage_index=0, has_passed=False, due_date=TODAY).is_empty() is True
 
 
 def test_legacy_seed_keeps_a_mature_unit_mature():

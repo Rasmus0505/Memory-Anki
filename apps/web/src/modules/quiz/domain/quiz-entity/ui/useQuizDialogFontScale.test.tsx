@@ -11,24 +11,15 @@ function Harness({ active = true }: { active?: boolean }) {
   return (
     <div ref={fontScale.contentRef} data-testid="quiz-dialog">
       <QuizFontScaleHint percent={fontScale.percent} visible={fontScale.hintVisible} />
-      <QuizFontScaleBody percent={fontScale.percent}>
-        <p>题干</p>
-      </QuizFontScaleBody>
+      <QuizFontScaleBody percent={fontScale.percent}><p>题干</p></QuizFontScaleBody>
       <span>题号</span>
     </div>
   )
 }
 
 function wheel(deltaY: number, ctrlKey: boolean) {
-  const event = new WheelEvent('wheel', {
-    deltaY,
-    ctrlKey,
-    bubbles: true,
-    cancelable: true,
-  })
-  act(() => {
-    screen.getByText('题干').dispatchEvent(event)
-  })
+  const event = new WheelEvent('wheel', { deltaY, ctrlKey, bubbles: true, cancelable: true })
+  act(() => { screen.getByText('题干').dispatchEvent(event) })
   return event
 }
 
@@ -60,9 +51,7 @@ describe('useQuizDialogFontScale', () => {
     expect(scrolled.defaultPrevented).toBe(false)
     expect(body.style.zoom).toBe('110%')
 
-    act(() => {
-      vi.advanceTimersByTime(200)
-    })
+    act(() => { vi.advanceTimersByTime(200) })
     expect(readQuizFontScale()).toBe(110)
 
     act(() => {
@@ -78,28 +67,14 @@ describe('useQuizDialogFontScale', () => {
     render(<Harness />)
     for (let index = 0; index < 12; index += 1) wheel(-100, true)
     expect(screen.getByTestId('quiz-font-scale-body').style.zoom).toBe('180%')
-    act(() => {
-      vi.advanceTimersByTime(900)
-    })
+    act(() => { vi.advanceTimersByTime(900) })
     expect(screen.queryByTestId('quiz-font-scale-hint')).toBeNull()
   })
 
   it('ignores ctrl+wheel outside the dialog', () => {
-    render(
-      <div>
-        <Harness />
-        <p>外面</p>
-      </div>,
-    )
-    const outside = new WheelEvent('wheel', {
-      deltaY: -100,
-      ctrlKey: true,
-      bubbles: true,
-      cancelable: true,
-    })
-    act(() => {
-      screen.getByText('外面').dispatchEvent(outside)
-    })
+    render(<div> <Harness /> <p>外面</p> </div>)
+    const outside = new WheelEvent('wheel', { deltaY: -100, ctrlKey: true, bubbles: true, cancelable: true })
+    act(() => { screen.getByText('外面').dispatchEvent(outside) })
     expect(outside.defaultPrevented).toBe(false)
     expect(screen.getByTestId('quiz-font-scale-body').style.zoom).toBe('100%')
   })

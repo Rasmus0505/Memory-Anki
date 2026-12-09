@@ -30,9 +30,7 @@ export function useMindMapSelection({
     if (selectedNodeIds.length === 0) return
     const validIds = new Set(nodes.map((node) => node.id))
     const nextIds = selectedNodeIds.filter((id) => validIds.has(id))
-    if (nextIds.length === selectedNodeIds.length && selectedNodeId && validIds.has(selectedNodeId)) {
-      return
-    }
+    if (nextIds.length === selectedNodeIds.length && selectedNodeId && validIds.has(selectedNodeId)) { return }
     if (nextIds.length === 0) {
       replaceInteraction({ mode: 'idle' })
       onNodeActiveRef.current?.([])
@@ -60,9 +58,7 @@ export function useMindMapSelection({
         !options?.additive && current.mode === 'selected' && current.primaryId === nodeId &&
         current.nodeIds.length === 1 &&
         current.nodeIds[0] === nodeId
-      ) {
-        return
-      }
+      ) { return }
       if (options?.additive) {
         const existing =
           current.mode === 'selected' ? current.nodeIds : current.mode === 'editing' ? [current.nodeId] : []

@@ -21,10 +21,7 @@ export interface QuestionLookupFocus {
   pending: boolean
 }
 
-interface QuestionLookupQuestion {
-  id: number
-  palace_id?: number | null
-}
+interface QuestionLookupQuestion { id: number; palace_id?: number | null }
 
 const FOCUS_READ_DEBOUNCE_MS = 150
 /** Enough for a long round; evict the oldest question once it is exceeded. */
@@ -82,17 +79,13 @@ export function useQuestionLookupFocus(
         bumpVersion((version) => version + 1)
       }
       void readBindings(questionId)
-        .then((response) => {
-          remember(readFocusEntry(response, fallback))
-        })
+        .then((response) => { remember(readFocusEntry(response, fallback)) })
         .catch(() => {
           // A failed read must not block the lookup: open on the whole palace.
           remember({ nodeUids: [], palaceId: fallback })
         })
     }, FOCUS_READ_DEBOUNCE_MS)
-    return () => {
-      window.clearTimeout(timer)
-    }
+    return () => { window.clearTimeout(timer) }
   }, [enabled, fallback, questionId])
 
   return {

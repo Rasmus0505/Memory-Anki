@@ -40,13 +40,6 @@ def class_contains(class_name: str) -> str:
     return f"contains(concat(' ', normalize-space(@class), ' '), ' {class_name} ')"
 
 
-def remove_matches(node: HtmlElement, expression: str) -> None:
-    for child in xpath_all(node, expression):
-        parent = child.getparent()
-        if parent is not None:
-            parent.remove(child)
-
-
 def rewrite_links(node: HtmlElement, host: str) -> None:
     for el in xpath_all(node, ".//*[@href]"):
         href = el.get("href")

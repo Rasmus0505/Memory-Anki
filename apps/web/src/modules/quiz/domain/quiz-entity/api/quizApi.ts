@@ -37,10 +37,7 @@ export function getPalaceQuizOcrSourcesApi(palaceId: number) {
   return request<{ items: PalaceQuizOcrSource[] }>(`/palaces/${palaceId}/quiz-ocr-sources`)
 }
 
-export function createPalaceQuizQuestionApi(
-  palaceId: number,
-  data: PalaceQuizQuestionDraft,
-) {
+export function createPalaceQuizQuestionApi(palaceId: number, data: PalaceQuizQuestionDraft) {
   return request<{ item: PalaceQuizQuestion }>(`/palaces/${palaceId}/quiz-questions`, {
     method: 'POST',
     body: JSON.stringify(data),
@@ -93,10 +90,7 @@ export function batchCreateChapterQuizQuestionsApi(
   })
 }
 
-export function updatePalaceQuizQuestionApi(
-  questionId: number,
-  data: PalaceQuizQuestionDraft,
-) {
+export function updatePalaceQuizQuestionApi(questionId: number, data: PalaceQuizQuestionDraft) {
   return request<{ item: PalaceQuizQuestion }>(`/palace-quiz-questions/${questionId}`, {
     method: 'PUT',
     body: JSON.stringify(data),

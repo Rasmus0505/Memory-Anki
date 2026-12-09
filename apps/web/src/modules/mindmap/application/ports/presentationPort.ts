@@ -5,9 +5,7 @@ export interface PresentationViewport {
   height: number
 }
 
-export interface PresentationSession {
-  release(): void
-}
+export interface PresentationSession { release(): void }
 
 export interface PresentationPort {
   enterFullscreen(target: HTMLElement | null): Promise<boolean>

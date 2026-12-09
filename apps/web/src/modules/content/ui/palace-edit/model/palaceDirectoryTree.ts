@@ -16,10 +16,7 @@ export interface DirectoryChapterSummary {
   children?: DirectoryChapterSummary[]
 }
 
-export interface DirectorySubjectTree {
-  subject?: DirectorySubjectSummary | null
-  chapters?: DirectoryChapterSummary[]
-}
+export interface DirectorySubjectTree { subject?: DirectorySubjectSummary | null; chapters?: DirectoryChapterSummary[] }
 
 export interface DirectoryPalaceNode {
   kind: 'palace'
@@ -110,9 +107,7 @@ function collectPalaces(grouped: PalaceGroupedListResponse | null | undefined) {
       byId.set(palace.id, { palace, bucketSubjectId })
       return
     }
-    if (existing.bucketSubjectId == null && bucketSubjectId != null) {
-      existing.bucketSubjectId = bucketSubjectId
-    }
+    if (existing.bucketSubjectId == null && bucketSubjectId != null) { existing.bucketSubjectId = bucketSubjectId }
   }
   for (const subjectGroup of grouped.subjects ?? []) {
     const bucketSubjectId = subjectGroup.subject?.id ?? null
@@ -182,11 +177,7 @@ export function buildPalaceDirectoryTree({ subjects, chapterTrees, grouped }: Bu
   const chapterIndex = new Map<number, DirectoryChapterNode>()
 
   const sortedSubjects = [...subjects].filter((subject) => typeof subject?.id === 'number')
-    .sort((left, right) => compareOrderThenName({
-      sortOrder: left.sort_order ?? 0,
-      name: left.name ?? '',
-      id: left.id,
-    }, { sortOrder: right.sort_order ?? 0, name: right.name ?? '', id: right.id }))
+    .sort((left, right) => compareOrderThenName({ sortOrder: left.sort_order ?? 0, name: left.name ?? '', id: left.id }, { sortOrder: right.sort_order ?? 0, name: right.name ?? '', id: right.id }))
 
   for (const subject of sortedSubjects) {
     const node: DirectorySubjectNode = {
@@ -252,18 +243,14 @@ function sortChapterPalaces(chapters: DirectoryChapterNode[]) {
  * A matching chapter keeps its whole subtree; a matching subject keeps the
  * whole subject.
  */
-export function filterPalaceDirectoryTree(
-  tree: PalaceDirectoryTree,
-  keyword: string,
-): PalaceDirectoryTree {
+export function filterPalaceDirectoryTree(tree: PalaceDirectoryTree, keyword: string): PalaceDirectoryTree {
   const needle = keyword.trim().toLocaleLowerCase()
   if (!needle) return tree
   const matches = (value: string) => value.toLocaleLowerCase().includes(needle)
 
   const filterChapter = (chapter: DirectoryChapterNode): DirectoryChapterNode | null => {
     if (matches(chapter.name)) return chapter
-    const children = chapter.children.map(filterChapter)
-      .filter((child): child is DirectoryChapterNode => child != null)
+    const children = chapter.children.map(filterChapter).filter((child): child is DirectoryChapterNode => child != null)
     const palaces = chapter.palaces.filter((palace) => matches(palace.title))
     if (!children.length && !palaces.length) return null
     return { ...chapter, children, palaces }
@@ -284,22 +271,6 @@ export function filterPalaceDirectoryTree(
 
   return { subjects, ungrouped: tree.ungrouped.filter((palace) => matches(palace.title)) }
 }
-
-/** Ids of every palace the tree currently shows, in render order. */
-export function collectDirectoryPalaceIds(tree: PalaceDirectoryTree): number[] {
-  const ids: number[] = []
-  const walkChapter = (chapter: DirectoryChapterNode) => {
-    for (const palace of chapter.palaces) ids.push(palace.id)
-    for (const child of chapter.children) walkChapter(child)
-  }
-  for (const subject of tree.subjects) {
-    for (const chapter of subject.chapters) walkChapter(chapter)
-    for (const palace of subject.ungrouped) ids.push(palace.id)
-  }
-  for (const palace of tree.ungrouped) ids.push(palace.id)
-  return ids
-}
-
 /**
  * Expansion keys for the path leading to a palace, so the editor can reveal the
  * palace it opened on.
@@ -326,8 +297,6 @@ export function expansionKeysForPalace(tree: PalaceDirectoryTree, palaceId: numb
       if (findInChapter(chapter, [`subject:${subject.id}`])) return keys
     }
   }
-  if (tree.ungrouped.some((palace) => palace.id === palaceId)) {
-    keys.push('root:ungrouped')
-  }
+  if (tree.ungrouped.some((palace) => palace.id === palaceId)) { keys.push('root:ungrouped') }
   return keys
 }

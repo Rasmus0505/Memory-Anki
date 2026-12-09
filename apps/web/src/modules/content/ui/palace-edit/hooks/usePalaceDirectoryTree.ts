@@ -44,9 +44,7 @@ export function usePalaceDirectoryTree({ enabled = true }: UsePalaceDirectoryTre
   const query = useQuery({ queryKey: PALACE_DIRECTORY_TREE_QUERY_KEY, queryFn: loadPalaceDirectoryTree, enabled })
   const { refetch } = query
 
-  const refresh = useCallback(async () => {
-    await refetch()
-  }, [refetch])
+  const refresh = useCallback(async () => { await refetch() }, [refetch])
 
   const error = query.error ? query.error instanceof Error ? query.error.message : '加载宫殿目录失败。' : null
 

@@ -36,7 +36,11 @@ def normalized_value(value: Any) -> Any:
 def digest_rows(rows: Iterable[tuple[Any, ...]]) -> str:
     digest = hashlib.sha256()
     for row in rows:
-        digest.update(json.dumps([normalized_value(value) for value in row], ensure_ascii=False, separators=(",", ":")).encode("utf-8"))
+        digest.update(
+            json.dumps([normalized_value(value) for value in row], ensure_ascii=False, separators=(",", ":")).encode(
+                "utf-8"
+            )
+        )
         digest.update(b"\n")
     return digest.hexdigest()
 
@@ -50,7 +54,12 @@ def sqlite_manifest(database_path: Path) -> dict[str, Any]:
     with sqlite3.connect(uri, uri=True) as connection:
         integrity = [row[0] for row in connection.execute("PRAGMA integrity_check")]
         foreign_keys = [list(row) for row in connection.execute("PRAGMA foreign_key_check")]
-        table_names = [row[0] for row in connection.execute("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%' ORDER BY name")]
+        table_names = [
+            row[0]
+            for row in connection.execute(
+                "SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%' ORDER BY name"
+            )
+        ]
         tables: dict[str, Any] = {}
         for table in table_names:
             table_info = list(connection.execute(f"PRAGMA table_info({quote_identifier(table)})"))
@@ -70,7 +79,12 @@ def sqlite_manifest(database_path: Path) -> dict[str, Any]:
                 "primaryKeyHash": digest_rows(key_rows),
                 "contentHash": digest_rows(rows),
             }
-    return {"path": DB_RELATIVE_PATH.as_posix(), "integrityCheck": integrity, "foreignKeyCheck": foreign_keys, "tables": tables}
+    return {
+        "path": DB_RELATIVE_PATH.as_posix(),
+        "integrityCheck": integrity,
+        "foreignKeyCheck": foreign_keys,
+        "tables": tables,
+    }
 
 
 def create_consistent_snapshot(source: Path, destination: Path) -> None:
@@ -106,7 +120,12 @@ def build_manifest(home: Path, snapshot_dir: Path | None = None) -> dict[str, An
         snapshot_dir = snapshot_dir.resolve()
         manifest_database = snapshot_dir / DB_RELATIVE_PATH.name
         create_consistent_snapshot(database_path, manifest_database)
-    return {"schemaVersion": 1, "home": str(home), "database": sqlite_manifest(manifest_database), "files": file_manifest(home, snapshot_dir)}
+    return {
+        "schemaVersion": 1,
+        "home": str(home),
+        "database": sqlite_manifest(manifest_database),
+        "files": file_manifest(home, snapshot_dir),
+    }
 
 
 def compare_manifests(before: dict[str, Any], after: dict[str, Any]) -> list[str]:

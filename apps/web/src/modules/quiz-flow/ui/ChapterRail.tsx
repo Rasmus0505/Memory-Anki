@@ -111,10 +111,7 @@ function countIn(ids: readonly number[], set: ReadonlySet<number>) {
   return n
 }
 
-export interface RailActions extends RailMenuActions {
-  onClearBatch: () => void
-  onSettle: () => void
-}
+export interface RailActions extends RailMenuActions { onClearBatch: () => void; onSettle: () => void }
 
 function useRailFilter(): [RailFilter, (value: RailFilter) => void] {
   const value = useSyncExternalStore(railFilterPref.subscribe, railFilterPref.read, railFilterPref.read)
@@ -208,9 +205,7 @@ export const ChapterRail = memo(function ChapterRail({
     const row = listRef.current?.querySelector<HTMLElement>(`[data-palace-id="${activePalaceId}"]`)
     row?.scrollIntoView({ block, behavior: block === 'nearest' ? 'auto' : 'smooth' })
   }, [activePalaceId])
-  useEffect(() => {
-    scrollToActive('nearest')
-  }, [scrollToActive])
+  useEffect(() => { scrollToActive('nearest') }, [scrollToActive])
   const locate = () => {
     // 当前宫殿可能被收在「已做完」里：把它一路上的折叠都打开，再滚过去。
     for (const subject of session.map.subjects) {
@@ -404,9 +399,7 @@ export const ChapterRail = memo(function ChapterRail({
   const menuEntries = menuTarget ? railMenuEntries(menuTarget, actions) : []
 
   let empty: ReactNode = null
-  if (!openSubjects.length) {
-    empty = filter === 'wrong' ? '没有待补的错题' : '全部做完了，可以结算本轮'
-  }
+  if (!openSubjects.length) { empty = filter === 'wrong' ? '没有待补的错题' : '全部做完了，可以结算本轮' }
 
   return (
     <aside data-testid="quiz-flow-rail" className="flex min-h-0 w-full flex-col gap-2">

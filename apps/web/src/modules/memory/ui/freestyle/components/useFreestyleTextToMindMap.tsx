@@ -57,10 +57,7 @@ export function useFreestyleTextToMindMap({
     try {
       const title = card.palace_title || sessionTitle || `宫殿 ${palaceId}`
       if (withQuestions) {
-        const [palace, response] = await Promise.all([
-          getPalaceEditorApi(palaceId),
-          getPalaceQuizQuestionsApi(palaceId),
-        ])
+        const [palace, response] = await Promise.all([getPalaceEditorApi(palaceId), getPalaceQuizQuestionsApi(palaceId)])
         const outline = buildMindMapOutlineText(palace.editor_doc, { title: palace.palace?.title ?? title })
         if (!outline) throw new Error('当前脑图还没加载完成。')
         if (!navigator.clipboard?.writeText) throw new Error('当前环境不支持写入剪贴板。')
@@ -108,9 +105,7 @@ export function useFreestyleTextToMindMap({
     selectedNodeUid: selectedAppendNode?.uid ?? null,
   })
   const openTextToMindMap = useCallback(() => {
-    void readClipboardTextForMindMapImport().then((text) => {
-      mindMapImport.openManualJsonPreview(text)
-    })
+    void readClipboardTextForMindMapImport().then((text) => { mindMapImport.openManualJsonPreview(text) })
   }, [mindMapImport])
   const moreActions = useFreestyleUnitReviewMoreActions({
     card,

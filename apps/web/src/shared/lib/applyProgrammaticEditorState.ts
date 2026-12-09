@@ -58,15 +58,11 @@ function validateSavedState(
   if (!context) return
   if (context.expectedFingerprint) {
     const actualFingerprint = fingerprintForValidation(nextState.editor_doc)
-    if (actualFingerprint !== context.expectedFingerprint) {
-      throw new Error('保存后的脑图与预期不一致，已阻止显示成功结果。')
-    }
+    if (actualFingerprint !== context.expectedFingerprint) { throw new Error('保存后的脑图与预期不一致，已阻止显示成功结果。') }
   }
   if (context.expectedNodeCount != null) {
     const actualNodeCount = countEditorDocNodes(nextState.editor_doc)
-    if (actualNodeCount < context.expectedNodeCount) {
-      throw new Error('保存后的脑图知识点数少于预期，已阻止显示成功结果。')
-    }
+    if (actualNodeCount < context.expectedNodeCount) { throw new Error('保存后的脑图知识点数少于预期，已阻止显示成功结果。') }
   }
 }
 
@@ -104,9 +100,7 @@ export async function applyProgrammaticEditorState<TResponse>({
     try {
       await reload()
     } catch {
-      if (previousState) {
-        rollback(previousState)
-      }
+      if (previousState) { rollback(previousState) }
     }
     throw error
   }

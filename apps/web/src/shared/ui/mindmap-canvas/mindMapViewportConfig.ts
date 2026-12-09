@@ -25,10 +25,7 @@ export function normalizeMindMapManualZoom(value: unknown): number | undefined {
   return Math.min(MINDMAP_MANUAL_MAX_ZOOM, Math.max(MINDMAP_MANUAL_MIN_ZOOM, value))
 }
 
-export function isPristineMindMapViewport(
-  viewport: { x: number; y: number; zoom: number },
-  preferredZoom?: number,
-) {
+export function isPristineMindMapViewport(viewport: { x: number; y: number; zoom: number }, preferredZoom?: number) {
   const zoom = normalizeMindMapManualZoom(preferredZoom) ?? MINDMAP_DEFAULT_ZOOM
   return (
     Math.abs(viewport.x - MINDMAP_DEFAULT_VIEWPORT_X) < 0.51 &&

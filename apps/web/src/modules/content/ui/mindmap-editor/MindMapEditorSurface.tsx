@@ -228,9 +228,7 @@ export const MindMapEditorSurface = forwardRef<MindMapEditorSurfaceHandle, MindM
     return String(externalSyncKey ?? '')
   }, [externalSyncKey, forceSyncKey, preserveViewOnSync])
 
-  useEffect(() => {
-    onReadyRef.current?.()
-  }, [])
+  useEffect(() => { onReadyRef.current?.() }, [])
 
   useEffect(() => {
     if (!reviewFxSignal) return
@@ -251,9 +249,7 @@ export const MindMapEditorSurface = forwardRef<MindMapEditorSurfaceHandle, MindM
     })
   }, [feedbackFxSignal])
 
-  useEffect(() => {
-    onUiClearedChangeRef.current?.(uiCleared)
-  }, [uiCleared])
+  useEffect(() => { onUiClearedChangeRef.current?.(uiCleared) }, [uiCleared])
 
   // 进入/退出编辑会话时把那张卡的已提交文本交给统计；键盘输入不经过 state，
   // 后续按键由 handleEditingDraftChange 逐次写入同一个 store。
@@ -366,9 +362,7 @@ export const MindMapEditorSurface = forwardRef<MindMapEditorSurfaceHandle, MindM
   )
 
   const hoverNode = useCallback(
-    (nodeId: string | null) => {
-      onNodeHover?.(buildSelectionFromDoc(normalizedEditorState.editor_doc, nodeId))
-    },
+    (nodeId: string | null) => { onNodeHover?.(buildSelectionFromDoc(normalizedEditorState.editor_doc, nodeId)) },
     [normalizedEditorState.editor_doc, onNodeHover],
   )
 
@@ -488,9 +482,7 @@ export const MindMapEditorSurface = forwardRef<MindMapEditorSurfaceHandle, MindM
     handleRelocateNodes,
   })
   const handleEditNode = useCallback(
-    (nodeId: string, text: string) => {
-      commitEditedNodeText(nodeId, text, interactionRef.current)
-    },
+    (nodeId: string, text: string) => { commitEditedNodeText(nodeId, text, interactionRef.current) },
     [commitEditedNodeText],
   )
 

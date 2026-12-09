@@ -21,10 +21,7 @@ import type { PersistedMindMapSaveStatus } from './mindMapDocumentSessionTypes'
 const inflightEditorLoads = new Map<string, Promise<unknown>>()
 const AUTO_SAVE_DEBOUNCE_MS = 800
 /** Ignore revision-token rotation when deciding whether the canvas needs a sync. */
-function sameEditorContent(
-  left: MindMapEditorState | null | undefined,
-  right: MindMapEditorState | null | undefined,
-) {
+function sameEditorContent(left: MindMapEditorState | null | undefined, right: MindMapEditorState | null | undefined) {
   return stableMindMapEditorContentFingerprint(left) === stableMindMapEditorContentFingerprint(right)
 }
 export function useMindMapDocumentSession<TResponse, TMeta>({
@@ -56,9 +53,7 @@ export function useMindMapDocumentSession<TResponse, TMeta>({
   const isSaving = session.status === 'saving'
   const isLoadError = session.status === 'error' && session.editorState == null
   const hasUnsavedChanges = session.dirty
-  const setMeta = useCallback((nextMeta: TMeta | null) => {
-    dispatch({ type: 'meta-replaced', meta: nextMeta })
-  }, [])
+  const setMeta = useCallback((nextMeta: TMeta | null) => { dispatch({ type: 'meta-replaced', meta: nextMeta }) }, [])
   const replaceEditorState = useCallback((nextState: MindMapEditorState | null) => {
     dispatch({ type: 'editor-replaced', editorState: nextState })
   }, [])
@@ -118,18 +113,12 @@ export function useMindMapDocumentSession<TResponse, TMeta>({
   onConflictResolvedRef.current = onConflictResolved
   useEffect(() => {
     isMountedRef.current = true
-    return () => {
-      isMountedRef.current = false
-    }
+    return () => { isMountedRef.current = false }
   }, [])
   const draftKeyFor = useCallback((ownerId: number) => {
     return buildMindMapEditorDraftKey(loadCacheKeyRef.current, ownerId)
   }, [])
-  const persistLocalDraft = useCallback((
-    ownerId: number,
-    snapshot: MindMapEditorState,
-    saveVersion: number,
-  ) => {
+  const persistLocalDraft = useCallback((ownerId: number, snapshot: MindMapEditorState, saveVersion: number) => {
     onLocalSnapshotRef.current?.(ownerId, snapshot)
     void writeMindMapEditorDraft({
       resourceKey: draftKeyFor(ownerId),
@@ -140,9 +129,7 @@ export function useMindMapDocumentSession<TResponse, TMeta>({
       contentFingerprint: stableMindMapEditorContentFingerprint(snapshot),
     })
   }, [draftKeyFor])
-  const clearLocalDraft = useCallback((ownerId: number) => {
-    void clearMindMapEditorDraft(draftKeyFor(ownerId))
-  }, [draftKeyFor])
+  const clearLocalDraft = useCallback((ownerId: number) => { void clearMindMapEditorDraft(draftKeyFor(ownerId)) }, [draftKeyFor])
   const applyConflictResolution = useCallback((snapshot: MindMapEditorState, remote: MindMapEditorState, dirty: boolean) => {
     const ownerId = entityIdRef.current
     if (ownerId == null) return
@@ -181,9 +168,7 @@ export function useMindMapDocumentSession<TResponse, TMeta>({
       timerRef.current = null
     }
   }
-  const releaseExternalStateGuard = useCallback(() => {
-    externalStateGuardRef.current = null
-  }, [])
+  const releaseExternalStateGuard = useCallback(() => { externalStateGuardRef.current = null }, [])
   const armExternalStateGuard = useCallback((nextState: MindMapEditorState, releaseAfterMs = 4000) => {
     externalStateGuardRef.current = {
       expectedFingerprint: stableSerialize(nextState),
@@ -216,12 +201,8 @@ export function useMindMapDocumentSession<TResponse, TMeta>({
       lastStateFingerprintRef.current = nextFingerprint
       baselineSnapshotRef.current = nextState
       lastSavedEditorFingerprintRef.current = getEditorFingerprint(nextState)
-      if (entityIdRef.current != null) {
-        clearLocalDraft(entityIdRef.current)
-      }
-      if (options?.protectFromStaleLoads) {
-        armExternalStateGuard(nextState, options.releaseAfterMs)
-      }
+      if (entityIdRef.current != null) { clearLocalDraft(entityIdRef.current) }
+      if (options?.protectFromStaleLoads) { armExternalStateGuard(nextState, options.releaseAfterMs) }
     },
     [armExternalStateGuard, clearLocalDraft, conflictRef],
   )
@@ -375,9 +356,7 @@ export function useMindMapDocumentSession<TResponse, TMeta>({
           if (canPublishSaveToSession(operation)) {
             dispatch({ type: 'save-finished', ownerId: operation.ownerId, operationId: operation.operationId })
           }
-          if (!retryScheduled) {
-            activeSaveOperationRef.current = null
-          }
+          if (!retryScheduled) { activeSaveOperationRef.current = null }
           // Chain the latest pending snapshot for this owner (even if session UI moved on).
           // Hard tab kills rely on the draft store; this covers soft closes / slow responses.
           const pending = pendingSnapshotRef.current
@@ -419,9 +398,7 @@ export function useMindMapDocumentSession<TResponse, TMeta>({
     ],
   )
   enqueuePersistRef.current = (operation) => saveTrackerRef.current.track(() => persistOperation(operation))
-  retryPersistRef.current = (operation) => {
-    void enqueuePersistRef.current(operation)
-  }
+  retryPersistRef.current = (operation) => { void enqueuePersistRef.current(operation) }
   const load = useCallback(async (options?: { force?: boolean }) => {
     const requestId = loadRequestIdRef.current + 1
     loadRequestIdRef.current = requestId
@@ -432,26 +409,20 @@ export function useMindMapDocumentSession<TResponse, TMeta>({
       lastSavedEditorFingerprintRef.current = ''
       return
     }
-    if (isMountedRef.current) {
-      dispatch({ type: 'load-started', ownerId: entityId, operationId: requestId })
-    }
+    if (isMountedRef.current) { dispatch({ type: 'load-started', ownerId: entityId, operationId: requestId }) }
     try {
       const inflightKey = `${loadCacheKey}:${entityId}`
       let pending = inflightEditorLoads.get(inflightKey) as Promise<TResponse> | undefined
       if (!pending || options?.force) {
         pending = fetcherRef.current(entityId).finally(() => {
-          if (inflightEditorLoads.get(inflightKey) === pending) {
-            inflightEditorLoads.delete(inflightKey)
-          }
+          if (inflightEditorLoads.get(inflightKey) === pending) { inflightEditorLoads.delete(inflightKey) }
         })
         inflightEditorLoads.set(inflightKey, pending)
       }
       const response = await pending
       if (!isCurrentLoadRequest(requestId, entityId)) return
       const nextEditorState = selectEditorStateRef.current(response)
-      if (shouldIgnoreIncomingState(nextEditorState)) {
-        return
-      }
+      if (shouldIgnoreIncomingState(nextEditorState)) { return }
       // Never let a reload replace a locally dirty or in-flight canvas with an older server snapshot.
       const hasLocalWorkForOwner =
         (dirtyRef.current && dirtyOwnerIdRef.current === entityId) || pendingSnapshotRef.current?.ownerId === entityId
@@ -497,9 +468,7 @@ export function useMindMapDocumentSession<TResponse, TMeta>({
       lastStateFingerprintRef.current = shouldRecoverDraft
         ? draft.contentFingerprint
         : stableSerialize(nextEditorState)
-      if (!shouldRecoverDraft && draft) {
-        clearLocalDraft(entityId)
-      }
+      if (!shouldRecoverDraft && draft) { clearLocalDraft(entityId) }
       dispatch({
         type: 'load-succeeded',
         ownerId: entityId,
@@ -523,11 +492,7 @@ export function useMindMapDocumentSession<TResponse, TMeta>({
     }
   }, [clearLocalDraft, conflictRef, publishConflict, draftKeyFor, entityId, isCurrentLoadRequest, loadCacheKey, shouldIgnoreIncomingState])
   const reload = useCallback(() => load({ force: true }), [load])
-  const startSaveForPending = useCallback((
-    targetEntityId: number,
-    snapshot: MindMapEditorState,
-    saveVersion: number,
-  ) => {
+  const startSaveForPending = useCallback((targetEntityId: number, snapshot: MindMapEditorState, saveVersion: number) => {
     if (conflictRef.current?.ownerId === targetEntityId) return false
     if (activeSaveOperationRef.current?.ownerId === targetEntityId) return false
     if (networkSaveBlockedVersionRef.current === saveVersion) return false
@@ -555,9 +520,7 @@ export function useMindMapDocumentSession<TResponse, TMeta>({
     activeSaveOperationRef.current = operation
     await enqueuePersistRef.current(operation)
   }, [conflictRef, createSaveOperation, persistLocalDraft])
-  flushCurrentSaveRef.current = () => {
-    void flushSave()
-  }
+  flushCurrentSaveRef.current = () => { void flushSave() }
   const flushPendingForEntity = useCallback(async (targetEntityId: number | null) => {
     if (!targetEntityId || !dirtyRef.current || dirtyOwnerIdRef.current !== targetEntityId) return
     const pendingSnapshot = pendingSnapshotRef.current
@@ -579,9 +542,7 @@ export function useMindMapDocumentSession<TResponse, TMeta>({
     const conflict = conflictRef.current
     if (conflict?.ownerId === entityIdRef.current) publishConflict({ ...conflict, localSnapshot: nextState })
     const nextFingerprint = stableSerialize(nextState)
-    if (nextFingerprint === lastStateFingerprintRef.current) {
-      return
-    }
+    if (nextFingerprint === lastStateFingerprintRef.current) { return }
     // Capture pre-apply state for guards. Local UI/history must still accept the edit so
     // the canvas never desyncs from useMindMapEditHistory after a blocked network save.
     const previousState = editorStateRef.current
@@ -607,9 +568,7 @@ export function useMindMapDocumentSession<TResponse, TMeta>({
     }
     networkSaveBlockedVersionRef.current = null
     clearTimer()
-    timerRef.current = window.setTimeout(() => {
-      void flushSave()
-    }, AUTO_SAVE_DEBOUNCE_MS)
+    timerRef.current = window.setTimeout(() => { void flushSave() }, AUTO_SAVE_DEBOUNCE_MS)
   }, [conflictRef, publishConflict, flushSave, persistLocalDraft])
   useEffect(() => {
     let disposed = false
@@ -623,9 +582,7 @@ export function useMindMapDocumentSession<TResponse, TMeta>({
         const keepPendingForInFlight =
           previousEntityId != null && pending?.ownerId === previousEntityId
           && activeSaveOperationRef.current?.ownerId === previousEntityId
-        if (!keepPendingForInFlight && pending?.ownerId === previousEntityId) {
-          pendingSnapshotRef.current = null
-        }
+        if (!keepPendingForInFlight && pending?.ownerId === previousEntityId) { pendingSnapshotRef.current = null }
         if (dirtyOwnerIdRef.current === previousEntityId) {
           dirtyRef.current = false
           dirtyOwnerIdRef.current = null
@@ -643,13 +600,9 @@ export function useMindMapDocumentSession<TResponse, TMeta>({
   }, [entityId, flushPendingForEntity, load])
   useEffect(() => {
     const flushWhenHidden = () => {
-      if (document.visibilityState === 'hidden') {
-        void flushPendingForEntity(previousEntityIdRef.current)
-      }
+      if (document.visibilityState === 'hidden') { void flushPendingForEntity(previousEntityIdRef.current) }
     }
-    const flushOnPageHide = () => {
-      void flushPendingForEntity(previousEntityIdRef.current)
-    }
+    const flushOnPageHide = () => { void flushPendingForEntity(previousEntityIdRef.current) }
     document.addEventListener('visibilitychange', flushWhenHidden)
     window.addEventListener('pagehide', flushOnPageHide)
     return () => {

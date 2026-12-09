@@ -53,9 +53,7 @@ const VARIANT_CONFIGS: Record<EmptyStateVariant, VariantConfig> = {
 }
 
 export function LoadingState({ text = '正在加载…', className, rows = 3, children }: { text?: string; className?: string; rows?: number; children?: ReactNode }) {
-  if (children) {
-    return <div className={cn('flex flex-col gap-3 py-10', className)}>{children}</div>
-  }
+  if (children) { return <div className={cn('flex flex-col gap-3 py-10', className)}>{children}</div> }
   return (
     <div className={cn('flex flex-col gap-3 py-10', className)} role="status" aria-live="polite">
       <p className="text-sm text-muted-foreground">{text}</p>

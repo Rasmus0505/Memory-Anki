@@ -39,9 +39,7 @@ def _memberships(units):
 
 
 def test_child_marks_isolate_regions_and_leave_one_residual_unit():
-    units = split_scheduling_units(
-        nodes=_tree(), root_uid="root", permanent_mark_uids={"a", "deep"}
-    )
+    units = split_scheduling_units(nodes=_tree(), root_uid="root", permanent_mark_uids={"a", "deep"})
     assert _brief(units) == [
         (UNIT_KIND_MARK, "a", ("a", "a1", "a2")),
         (UNIT_KIND_MARK, "deep", ("deep",)),
@@ -53,16 +51,12 @@ def test_child_marks_isolate_regions_and_leave_one_residual_unit():
 
 
 def test_root_mark_represents_whole_palace_until_deeper_mark_cuts_it():
-    whole = split_scheduling_units(
-        nodes=_tree(), root_uid="root", permanent_mark_uids={"root"}
-    )
+    whole = split_scheduling_units(nodes=_tree(), root_uid="root", permanent_mark_uids={"root"})
     assert len(whole) == 1
     assert whole[0].kind == UNIT_KIND_PALACE
     assert whole[0].node_uids == ("a", "a1", "a2", "deep", "b", "b1")
 
-    split = split_scheduling_units(
-        nodes=_tree(), root_uid="root", permanent_mark_uids={"root", "deep"}
-    )
+    split = split_scheduling_units(nodes=_tree(), root_uid="root", permanent_mark_uids={"root", "deep"})
     assert _brief(split) == [
         (UNIT_KIND_PALACE, "root", ("a", "a1", "a2", "b", "b1")),
         (UNIT_KIND_MARK, "deep", ("deep",)),
@@ -70,12 +64,6 @@ def test_root_mark_represents_whole_palace_until_deeper_mark_cuts_it():
 
 
 def _palace(*branches: tuple[str, list]) -> dict:
-    """Build a palace whose root is ``A``.
-
-    A branch is ``(uid, children)`` and a child is either a uid string or another
-    ``(uid, children)`` pair. A uid ending in ``*`` is permanently marked; the
-    star is not part of the stored uid.
-    """
     nodes: dict[str, dict] = {
         "A": {"text": "A", "parent_uid": None, "children": []},
     }
@@ -103,18 +91,12 @@ def _palace(*branches: tuple[str, list]) -> dict:
 
 
 def _marks(nodes: dict) -> set[str]:
-    return {
-        uid
-        for uid, node in nodes.items()
-        if node.get("permanent_split_mark") is True
-    }
+    return {uid for uid, node in nodes.items() if node.get("permanent_split_mark") is True}
 
 
 def test_same_parent_marks_are_independent_units():
     nodes = _palace(("B1*", ["C1"]), ("B2*", ["C2"]))
-    units = split_scheduling_units(
-        nodes=nodes, root_uid="A", permanent_mark_uids=_marks(nodes)
-    )
+    units = split_scheduling_units(nodes=nodes, root_uid="A", permanent_mark_uids=_marks(nodes))
     assert _brief(units) == [
         (UNIT_KIND_MARK, "B1", ("B1", "C1")),
         (UNIT_KIND_MARK, "B2", ("B2", "C2")),
@@ -124,9 +106,7 @@ def test_same_parent_marks_are_independent_units():
 def test_marked_siblings_with_an_unmarked_sibling_make_three_units():
     # A has B1 and B2 marked and B3 unmarked: A→B1, A→B2, and the rest A→B3.
     nodes = _palace(("B1*", []), ("B2*", []), ("B3", []))
-    units = split_scheduling_units(
-        nodes=nodes, root_uid="A", permanent_mark_uids=_marks(nodes)
-    )
+    units = split_scheduling_units(nodes=nodes, root_uid="A", permanent_mark_uids=_marks(nodes))
     assert _brief(units) == [
         (UNIT_KIND_MARK, "B1", ("B1",)),
         (UNIT_KIND_MARK, "B2", ("B2",)),
@@ -136,9 +116,7 @@ def test_marked_siblings_with_an_unmarked_sibling_make_three_units():
 
 def test_marked_sibling_with_descendants_keeps_its_subtree_in_one_unit():
     nodes = _palace(("B1*", ["C1", "C2"]), ("B2", []))
-    units = split_scheduling_units(
-        nodes=nodes, root_uid="A", permanent_mark_uids=_marks(nodes)
-    )
+    units = split_scheduling_units(nodes=nodes, root_uid="A", permanent_mark_uids=_marks(nodes))
     assert _brief(units) == [
         (UNIT_KIND_MARK, "B1", ("B1", "C1", "C2")),
         (UNIT_KIND_RESIDUAL, "A", ("B2",)),
@@ -147,25 +125,19 @@ def test_marked_sibling_with_descendants_keeps_its_subtree_in_one_unit():
 
 def test_single_leaf_mark_is_its_own_unit():
     nodes = _palace(("B1*", []))
-    units = split_scheduling_units(
-        nodes=nodes, root_uid="A", permanent_mark_uids=_marks(nodes)
-    )
+    units = split_scheduling_units(nodes=nodes, root_uid="A", permanent_mark_uids=_marks(nodes))
     assert _brief(units) == [(UNIT_KIND_MARK, "B1", ("B1",))]
 
 
 def test_single_mark_with_descendants_is_one_unit():
     nodes = _palace(("B1*", ["C1"]))
-    units = split_scheduling_units(
-        nodes=nodes, root_uid="A", permanent_mark_uids=_marks(nodes)
-    )
+    units = split_scheduling_units(nodes=nodes, root_uid="A", permanent_mark_uids=_marks(nodes))
     assert _brief(units) == [(UNIT_KIND_MARK, "B1", ("B1", "C1"))]
 
 
 def test_deeper_leaf_marks_are_carved_out_of_their_parent_unit():
     nodes = _palace(("B1*", [("C1*", []), ("C2*", [])]))
-    units = split_scheduling_units(
-        nodes=nodes, root_uid="A", permanent_mark_uids=_marks(nodes)
-    )
+    units = split_scheduling_units(nodes=nodes, root_uid="A", permanent_mark_uids=_marks(nodes))
     assert _brief(units) == [
         (UNIT_KIND_MARK, "B1", ("B1",)),
         (UNIT_KIND_MARK, "C1", ("C1",)),
@@ -175,9 +147,7 @@ def test_deeper_leaf_marks_are_carved_out_of_their_parent_unit():
 
 def test_same_depth_marks_under_different_parents_stay_apart():
     nodes = _palace(("B1*", ["C1"]), ("B2*", ["C2"]), ("E", [("F*", [])]))
-    units = split_scheduling_units(
-        nodes=nodes, root_uid="A", permanent_mark_uids=_marks(nodes)
-    )
+    units = split_scheduling_units(nodes=nodes, root_uid="A", permanent_mark_uids=_marks(nodes))
     assert _brief(units) == [
         (UNIT_KIND_MARK, "B1", ("B1", "C1")),
         (UNIT_KIND_MARK, "B2", ("B2", "C2")),
@@ -240,13 +210,9 @@ def test_anchor_phase_first_pass_failure_and_caps():
         today=today,
     )
     assert first_remembered.stage_index == 1
-    # A first pass is the same-day re-check; the penalty is in the memory model:
-    # the 忘记 raised difficulty, so the recovery card is harder than a fresh pass.
     assert first_remembered.due_date == today
     assert first_remembered.intraday_kind == "step"
-    assert (remembered_after_forget.fsrs_state.difficulty or 0) > (
-        first_remembered.fsrs_state.difficulty or 0
-    )
+    assert (remembered_after_forget.fsrs_state.difficulty or 0) > (first_remembered.fsrs_state.difficulty or 0)
 
     easy_after_failure = rate_unit(
         stage_index=3,

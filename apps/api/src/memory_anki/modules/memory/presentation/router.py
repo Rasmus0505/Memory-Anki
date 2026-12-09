@@ -2,6 +2,9 @@
 
 from __future__ import annotations
 
+from collections.abc import Iterator
+from contextlib import contextmanager
+
 from fastapi import APIRouter, Body, Depends, HTTPException, Request
 from sqlalchemy.orm import Session
 
@@ -28,16 +31,20 @@ from memory_anki.platform.persistence import SqlAlchemyMutationResponseStore
 router = APIRouter(tags=["review"])
 
 
-def _bad_request(exc: Exception) -> HTTPException:
-    return HTTPException(status_code=400, detail=domain_error_detail(exc))
+@contextmanager
+def _bad_request_guard(session: Session | None = None) -> Iterator[None]:
+    try:
+        yield
+    except (TypeError, ValueError) as exc:
+        if session is not None:
+            session.rollback()
+        raise HTTPException(status_code=400, detail=domain_error_detail(exc)) from exc
 
 
 @router.get("/review/palaces/{palace_id}/units")
 def palace_units(palace_id: int, session: Session = Depends(session_dep)):
-    try:
+    with _bad_request_guard():
         return {"item": get_palace_unit_projection(session, palace_id, allow_reconcile=False)}
-    except ValueError as exc:
-        raise _bad_request(exc) from exc
 
 
 @router.get("/review/palaces/{palace_id}/unit-pass-states")
@@ -58,37 +65,29 @@ def subject_memory_ladder(session: Session = Depends(session_dep)):
 
 @router.post("/review/palaces/{palace_id}/units/reconcile")
 def reconcile_units(palace_id: int, session: Session = Depends(session_dep)):
-    try:
+    with _bad_request_guard(session):
         item = reconcile_palace_units(session, palace_id)
         session.commit()
         return {"item": item}
-    except ValueError as exc:
-        session.rollback()
-        raise _bad_request(exc) from exc
 
 
 @router.patch("/review/units/{unit_id}/schedule")
-def patch_unit_schedule(
-    unit_id: str,
-    data: dict,
-    request: Request,
-    session: Session = Depends(session_dep),
-):
-    try:
+def patch_unit_schedule(unit_id: str, data: dict, request: Request, session: Session = Depends(session_dep)):
+    with _bad_request_guard(session):
         payload = data if isinstance(data, dict) else {}
         mutation_identity = mutation_identity_from_headers(request.headers)
         mutation_store = SqlAlchemyMutationResponseStore(session)
-        stage_raw = payload.get("stage_index", payload.get("stageIndex"))
-        body_operation_id = str(payload.get("operation_id") or payload.get("operationId") or "").strip()
-        if mutation_identity is None and body_operation_id:
-            mutation_identity = MutationIdentity(operation_id=body_operation_id)
-        existing_response = mutation_store.get(mutation_identity)
-        if existing_response is not None:
-            saved_item = existing_response.get("item") if isinstance(existing_response, dict) else None
+        body_op_id = str(payload.get("operation_id") or payload.get("operationId") or "").strip()
+        if mutation_identity is None and body_op_id:
+            mutation_identity = MutationIdentity(operation_id=body_op_id)
+        existing = mutation_store.get(mutation_identity)
+        if existing is not None:
+            saved_item = existing.get("item") if isinstance(existing, dict) else None
             saved_unit = saved_item.get("unit") if isinstance(saved_item, dict) else None
             if not isinstance(saved_unit, dict) or saved_unit.get("id") != unit_id:
                 raise ValueError("operation_id belongs to another operation or unit")
-            return existing_response
+            return existing
+        stage_raw = payload.get("stage_index", payload.get("stageIndex"))
         due_raw = payload.get("due_date", payload.get("dueDate"))
         passed_raw = payload.get("has_passed", payload.get("hasPassed"))
         item = adjust_unit_schedule(
@@ -96,7 +95,7 @@ def patch_unit_schedule(
             unit_id=unit_id,
             operation_id=str(payload.get("operation_id") or payload.get("operationId") or ""),
             stage_index=None if stage_raw is None else int(stage_raw),
-            due_date=None if due_raw is None else due_raw,
+            due_date=due_raw,
             has_passed=None if passed_raw is None else bool(passed_raw),
             reason=str(payload.get("reason") or "manual_adjust"),
         )
@@ -104,9 +103,6 @@ def patch_unit_schedule(
         mutation_store.save(mutation_identity, response)
         session.commit()
         return response
-    except (TypeError, ValueError) as exc:
-        session.rollback()
-        raise _bad_request(exc) from exc
 
 
 @router.post("/review/palaces/{palace_id}/schedule-batches/{batch_id}/undo")
@@ -116,7 +112,7 @@ def undo_schedule_batch(
     data: dict | None = Body(default=None),
     session: Session = Depends(session_dep),
 ):
-    try:
+    with _bad_request_guard(session):
         payload = data if isinstance(data, dict) else {}
         item = undo_content_schedule_batch(
             session,
@@ -126,18 +122,11 @@ def undo_schedule_batch(
         )
         session.commit()
         return {"item": item}
-    except ValueError as exc:
-        session.rollback()
-        raise _bad_request(exc) from exc
 
 
 @router.post("/review/units/{unit_id}/sessions")
-def start_freestyle_session(
-    unit_id: str,
-    data: dict,
-    session: Session = Depends(session_dep),
-):
-    try:
+def start_freestyle_session(unit_id: str, data: dict, session: Session = Depends(session_dep)):
+    with _bad_request_guard(session):
         return {
             "item": start_freestyle_unit_review_session(
                 session,
@@ -152,9 +141,6 @@ def start_freestyle_session(
                 retry_attempt=int(data.get("retry_attempt") or 0),
             )
         }
-    except (TypeError, ValueError) as exc:
-        session.rollback()
-        raise _bad_request(exc) from exc
 
 
 @router.get("/review/units/{unit_id}/preview")
@@ -166,13 +152,8 @@ def unit_preview(unit_id: str, session: Session = Depends(session_dep)):
 
 
 @router.post("/review/session/{study_session_id}/units/{unit_id}/ratings")
-def rate_unit(
-    study_session_id: str,
-    unit_id: str,
-    data: dict,
-    session: Session = Depends(session_dep),
-):
-    try:
+def rate_unit(study_session_id: str, unit_id: str, data: dict, session: Session = Depends(session_dep)):
+    with _bad_request_guard(session):
         rating = data.get("rating")
         if not isinstance(rating, int | str):
             raise ValueError("rating is required")
@@ -188,20 +169,11 @@ def rate_unit(
                 round_id=str(data.get("round_id") or "") or None,
             )
         }
-    except (TypeError, ValueError) as exc:
-        session.rollback()
-        raise _bad_request(exc) from exc
 
 
 @router.post("/review/session/{study_session_id}/units/{unit_id}/encounters/{encounter_id}/close")
-def close_encounter(
-    study_session_id: str,
-    unit_id: str,
-    encounter_id: str,
-    data: dict,
-    session: Session = Depends(session_dep),
-):
-    try:
+def close_encounter(study_session_id: str, unit_id: str, encounter_id: str, data: dict, session: Session = Depends(session_dep)):
+    with _bad_request_guard(session):
         return {
             "item": close_unit_review_encounter(
                 session,
@@ -212,19 +184,11 @@ def close_encounter(
                 round_id=str(data.get("round_id") or "") or None,
             )
         }
-    except ValueError as exc:
-        session.rollback()
-        raise _bad_request(exc) from exc
 
 
 @router.post("/review/session/{study_session_id}/units/{unit_id}/encounters/{encounter_id}/cancel")
-def cancel_unrated_encounter(
-    study_session_id: str,
-    unit_id: str,
-    encounter_id: str,
-    session: Session = Depends(session_dep),
-):
-    try:
+def cancel_unrated_encounter(study_session_id: str, unit_id: str, encounter_id: str, session: Session = Depends(session_dep)):
+    with _bad_request_guard(session):
         return {
             "item": cancel_unrated_unit_review_encounter(
                 session,
@@ -233,28 +197,14 @@ def cancel_unrated_encounter(
                 encounter_id=encounter_id,
             )
         }
-    except ValueError as exc:
-        session.rollback()
-        raise _bad_request(exc) from exc
 
 
 @router.post("/review/palaces/{palace_id}/unit-ratings/rerate")
 def rerate_palace_unit_ratings(palace_id: int, data: dict, session: Session = Depends(session_dep)):
-    try:
-        rating = data.get("rating")
+    with _bad_request_guard(session):
+        rating, items = data.get("rating"), data.get("items")
         if not isinstance(rating, int | str):
             raise ValueError("rating is required")
-        items = data.get("items")
         if not isinstance(items, list):
             raise ValueError("items is required")
-        return {
-            "item": rerate_unit_ratings(
-                session,
-                palace_id=palace_id,
-                rating=rating,
-                items=items,
-            )
-        }
-    except (TypeError, ValueError) as exc:
-        session.rollback()
-        raise _bad_request(exc) from exc
+        return {"item": rerate_unit_ratings(session, palace_id=palace_id, rating=rating, items=items)}

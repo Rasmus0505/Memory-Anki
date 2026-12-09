@@ -42,9 +42,7 @@ export default function ProfileFeedbackPage() {
   )
   const isDirtyRef = React.useRef(isDirty)
 
-  React.useEffect(() => {
-    isDirtyRef.current = isDirty
-  }, [isDirty])
+  React.useEffect(() => { isDirtyRef.current = isDirty }, [isDirty])
 
   React.useEffect(() => {
     const sync = () => {
@@ -64,21 +62,14 @@ export default function ProfileFeedbackPage() {
   )
 
   const preview = React.useCallback(
-    (event: MindMapFeedbackEvent) => {
-      audio.playEvent(event, { audioScope: 'global' })
-    },
+    (event: MindMapFeedbackEvent) => { audio.playEvent(event, { audioScope: 'global' }) },
     [audio],
   )
 
-  const { status: autosaveStatus } = useAutosaveDocument({
-    value: draftSettings,
-    persist: writeReviewFeedbackSettings,
-  })
+  const { status: autosaveStatus } = useAutosaveDocument({ value: draftSettings, persist: writeReviewFeedbackSettings })
   useUnsavedChangesGuard(autosaveStatus === 'pending' || autosaveStatus === 'saving')
 
-  const reset = React.useCallback(() => {
-    setDraftSettings(cloneSettings(DEFAULT_REVIEW_FEEDBACK_SETTINGS))
-  }, [])
+  const reset = React.useCallback(() => { setDraftSettings(cloneSettings(DEFAULT_REVIEW_FEEDBACK_SETTINGS)) }, [])
 
   return (
     <ProfileLayout title="反馈中心">

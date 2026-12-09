@@ -1,9 +1,7 @@
-﻿import type { MindMapEditorState } from '@/shared/api/contracts'
+import type { MindMapEditorState } from '@/shared/api/contracts'
 import { normalizeMindMapDocument, type MindMapEditorSnapshot } from './document'
 
-interface LegacyEditorResponse extends Partial<MindMapEditorState> {
-  snapshot?: Partial<MindMapEditorSnapshot> | null
-}
+interface LegacyEditorResponse extends Partial<MindMapEditorState> { snapshot?: Partial<MindMapEditorSnapshot> | null }
 
 export function readMindMapEditorSnapshot(response: LegacyEditorResponse): MindMapEditorSnapshot {
   const snapshot = response.snapshot
@@ -39,9 +37,4 @@ function snapshotToLegacyEditorState(snapshot: MindMapEditorSnapshot): MindMapEd
 
 export function readMindMapEditorState(response: LegacyEditorResponse): MindMapEditorState {
   return snapshotToLegacyEditorState(readMindMapEditorSnapshot(response))
-}
-
-export function buildMindMapSaveCommand(editorState: MindMapEditorState, source?: string) {
-  const snapshot = readMindMapEditorSnapshot(editorState)
-  return { snapshot, baseRevision: snapshot.revision || null,...(source ? { source } : {}) }
 }

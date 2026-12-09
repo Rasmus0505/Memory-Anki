@@ -65,10 +65,7 @@ export interface EditorDocGraphOptions {
   scopeBranchUid?: string | null
 }
 
-export interface EditorDocCreateResult {
-  editorDoc: MindMapDoc
-  nodeUid: string | null
-}
+export interface EditorDocCreateResult { editorDoc: MindMapDoc; nodeUid: string | null }
 
 export function parseEditorDoc(value: MindMapEditorState['editor_doc']): MindMapDoc {
   return parseMindMapDocument(value) as MindMapDoc
@@ -106,12 +103,8 @@ export function editorDocToGraph(
     const branchColor = BRANCH_COLORS[(indexPath[0] ?? 0) % BRANCH_COLORS.length]
     const nodeData = { ...(node.data ?? {}) } as Record<string, unknown>
     // Always expose full stored markup so NodeCard can render yellow emphasis in every mode.
-    if (storedText) {
-      nodeData.text = storedText
-    }
-    if (hasHighlightMarkup(storedText)) {
-      nodeData.richText = true
-    }
+    if (storedText) { nodeData.text = storedText }
+    if (hasHighlightMarkup(storedText)) { nodeData.richText = true }
     const hostStatusChips = options.statusChipsByNodeUid?.[uid] ?? []
     const questionCardChip = isMindMapQuestionCard(node)
       ? [{ text: '题', tone: 'info' as const, style: 'outline' as const }]
@@ -195,10 +188,7 @@ export type { MindMapRelocateMode as EditorDocRelocateMode }
  * The root card is the palace frame, not a knowledge point: it has no parent and
  * must always keep some text, so clearing it falls back to keeping the original.
  */
-export function isEditorDocRootNode(
-  editorDoc: MindMapEditorState['editor_doc'],
-  nodeUid: string,
-): boolean {
+export function isEditorDocRootNode(editorDoc: MindMapEditorState['editor_doc'], nodeUid: string): boolean {
   if (!nodeUid) return false
   const doc = editorDoc && typeof editorDoc === 'object' ? (editorDoc as MindMapDoc) : null
   const root = doc?.root

@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react'
-import { ArrowRight, Check, CircleAlert, Pause, RotateCcw, Sparkles } from 'lucide-react'
+import { Check, CircleAlert, Pause, RotateCcw, Sparkles } from 'lucide-react'
 import type { EnglishCourseSentence } from '@/shared/api/contracts'
 import { cn } from '@/shared/lib/utils'
 import { formatStudyDuration } from '../dictationLayout'
@@ -140,23 +140,6 @@ export function DictationSummary({ visible, title, sentenceCount, hasRound, stat
           <button type="button" className="ed-cta" onClick={onBack}>返回片库 <kbd>Esc</kbd></button>
         </div>
       </div>
-    </div>
-  )
-}
-
-interface DictationStartOverlayProps {
-  visible: boolean
-  onStart: () => void
-}
-
-export function DictationStartOverlay({ visible, onStart }: DictationStartOverlayProps) {
-  if (!visible) return null
-  return (
-    <div className="ed-overlay ed-overlay--start">
-      <button type="button" className="ed-start" onClick={onStart}>
-        <span className="ed-start__ring"><ArrowRight className="size-6" /></span>
-        <span className="ed-start__copy"><strong>开始本句</strong><span>按 Space 播放，随后直接拼写</span></span>
-      </button>
     </div>
   )
 }

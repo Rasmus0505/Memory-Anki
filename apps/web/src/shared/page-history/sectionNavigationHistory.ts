@@ -5,7 +5,7 @@ import {
   type NavigationHistoryEntry,
   type NavigationHistoryState,
 } from './navigationHistory'
-import { getNavigationSectionRoot, isNavigationSectionRootPath, type NavigationSectionKey } from './navigationSection'
+import { isNavigationSectionRootPath, type NavigationSectionKey } from './navigationSection'
 import { getSectionHierarchyChain, resolveSectionHierarchicalParent } from './sectionRouteHierarchy'
 
 export interface SectionNavigationHistoryState {
@@ -46,19 +46,7 @@ export function withSectionHierarchyAnchors(
   const seeded = missingAncestors.map((path, index) => syntheticEntry(path, index === 0 ? 'root' : 'level'))
   return { entries: [...seeded, ...stack.entries], index: stack.index + seeded.length }
 }
-
-/** @deprecated Use withSectionHierarchyAnchors; kept for transitional imports/tests. */
-export function withSectionRootAnchor(
-  stack: NavigationHistoryState,
-  section: NavigationSectionKey,
-): NavigationHistoryState {
-  return withSectionHierarchyAnchors(stack, section)
-}
-
-function stackForSection(
-  entry: NavigationHistoryEntry,
-  section: NavigationSectionKey,
-): NavigationHistoryState {
+function stackForSection(entry: NavigationHistoryEntry, section: NavigationSectionKey): NavigationHistoryState {
   return withSectionHierarchyAnchors(createNavigationHistoryState(entry), section)
 }
 
@@ -66,9 +54,7 @@ export function createSectionNavigationHistoryState(
   entry: NavigationHistoryEntry,
   section: NavigationSectionKey | null,
 ): SectionNavigationHistoryState {
-  if (!section) {
-    return { activeSection: null, stacks: {} }
-  }
+  if (!section) { return { activeSection: null, stacks: {} } }
   return { activeSection: section, stacks: { [section]: stackForSection(entry, section) } }
 }
 
@@ -78,9 +64,7 @@ function adoptEntryOnStack(
   section: NavigationSectionKey,
 ): NavigationHistoryState {
   const byKey = stack.entries.findIndex((item) => item.key === entry.key)
-  if (byKey >= 0) {
-    return withSectionHierarchyAnchors({ entries: stack.entries, index: byKey }, section)
-  }
+  if (byKey >= 0) { return withSectionHierarchyAnchors({ entries: stack.entries, index: byKey }, section) }
   const byPath = stack.entries.findIndex((item) => item.fullPath === entry.fullPath)
   if (byPath >= 0) {
     const entries = stack.entries.slice()
@@ -100,9 +84,7 @@ export function applySectionNavigationTransition(
   section: NavigationSectionKey | null,
   action: NavigationHistoryAction,
 ): SectionNavigationHistoryState {
-  if (!section) {
-    return { activeSection: null, stacks: state.stacks }
-  }
+  if (!section) { return { activeSection: null, stacks: state.stacks } }
 
   if (state.activeSection !== section) {
     const existing = state.stacks[section]
@@ -196,14 +178,4 @@ export function peekSectionBackTarget(
   const parent = resolveSectionHierarchicalParent(current.fullPath)
   if (!parent) return null
   return { fullPath: parent, mode: 'hierarchy' }
-}
-
-export function getActiveSectionRootPath(state: SectionNavigationHistoryState): string | null {
-  if (!state.activeSection) return null
-  return getNavigationSectionRoot(state.activeSection)
-}
-
-export function getActiveSectionCurrentPath(state: SectionNavigationHistoryState): string | null {
-  const stack = readActiveSectionStack(state)
-  return stack?.entries[stack.index]?.fullPath ?? null
 }

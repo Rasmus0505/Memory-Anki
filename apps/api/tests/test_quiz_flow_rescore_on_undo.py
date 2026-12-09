@@ -1,7 +1,3 @@
-"""撤销重答必须改写评分：评分以最后一次作答为准。
-
-覆盖这条被漏掉的链路：答错 → 自动评分写入排期 → 撤销 → 重答答对 → 评分必须跟着变。
-"""
 
 from __future__ import annotations
 
@@ -52,11 +48,7 @@ def _seed(session) -> int:
         )
         session.add(question)
         session.flush()
-        session.add(
-            PalaceQuizQuestionNodeBinding(
-                palace_id=palace.id, question_id=question.id, node_uid="node-a"
-            )
-        )
+        session.add(PalaceQuizQuestionNodeBinding(palace_id=palace.id, question_id=question.id, node_uid="node-a"))
         ids.append(question.id)
     session.commit()
     return palace.id
@@ -172,9 +164,7 @@ def test_undo_then_correct_answer_replaces_the_bad_rating(make_client, session_f
         session.close()
 
 
-def test_undo_then_correct_answer_in_separate_requests_replaces_the_bad_rating(
-    make_client, session_factory
-) -> None:
+def test_undo_then_correct_answer_in_separate_requests_replaces_the_bad_rating(make_client, session_factory) -> None:
     """撤销和重答分成两次请求送达，评分同样要跟上。"""
     session = session_factory()
     try:

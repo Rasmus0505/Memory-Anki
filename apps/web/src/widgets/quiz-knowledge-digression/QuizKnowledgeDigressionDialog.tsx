@@ -44,9 +44,7 @@ export function QuizKnowledgeDigressionDialog({ open, onOpenChange, edge, return
       .finally(() => {
         if (!cancelled) setLoading(false)
       })
-    return () => {
-      cancelled = true
-    }
+    return () => { cancelled = true }
   }, [open, targetPalaceId])
 
   // System back on PWA: push a history entry so Back closes digression first.
@@ -54,13 +52,9 @@ export function QuizKnowledgeDigressionDialog({ open, onOpenChange, edge, return
     if (!open) return
     const token = `quiz-knowledge-digression:${targetPalaceId ?? 'x'}:${nodeUid ?? 'n'}`
     window.history.pushState({ quizKnowledgeDigression: token }, '')
-    const onPop = () => {
-      onOpenChange(false)
-    }
+    const onPop = () => { onOpenChange(false) }
     window.addEventListener('popstate', onPop)
-    return () => {
-      window.removeEventListener('popstate', onPop)
-    }
+    return () => { window.removeEventListener('popstate', onPop) }
   }, [open, targetPalaceId, nodeUid, onOpenChange])
 
   const highlight = useMemo(() => (nodeUid ? [nodeUid] : []), [nodeUid])

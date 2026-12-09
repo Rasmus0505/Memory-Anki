@@ -104,9 +104,7 @@ export function CardFlowWorkspace({ focus = {} }: { focus?: CardFocusRequest }) 
         flow.step(1)
       } else if (event.key === 'ArrowRight') {
         flow.step(1)
-      } else if (event.key === 'ArrowLeft') {
-        flow.step(-1)
-      }
+      } else if (event.key === 'ArrowLeft') { flow.step(-1) }
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)

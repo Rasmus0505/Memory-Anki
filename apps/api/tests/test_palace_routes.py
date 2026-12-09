@@ -134,9 +134,7 @@ class TestPalaceCrud:
         assert response.status_code == 200
         assert response.json()["title"] == "Test Palace"
 
-    def test_get_detail_does_not_repair_inconsistent_binding(
-        self, client, session_factory, palace_id
-    ):
+    def test_get_detail_does_not_repair_inconsistent_binding(self, client, session_factory, palace_id):
         with session_factory() as session:
             palace = session.get(Palace, palace_id)
             palace.primary_chapter_id = 999999
@@ -186,10 +184,7 @@ class TestPalaceCrud:
         assert restore_response.status_code == 200
         assert restore_response.json()["id"] == palace_id
         assert any(item["id"] == palace_id for item in client.get("/api/v1/palaces").json())
-        assert all(
-            item["id"] != palace_id
-            for item in client.get("/api/v1/palaces/deleted").json()["items"]
-        )
+        assert all(item["id"] != palace_id for item in client.get("/api/v1/palaces/deleted").json()["items"])
 
 
 class TestPalaceGroupedLists:
@@ -394,9 +389,7 @@ class TestPalaceEditor:
 
         assert response.status_code == 400
 
-    def test_put_editor_accepts_identical_document_with_stale_fingerprint(
-        self, client, palace_id
-    ):
+    def test_put_editor_accepts_identical_document_with_stale_fingerprint(self, client, palace_id):
         initial = client.get(f"/api/v1/palaces/{palace_id}/editor").json()
         stale_fingerprint = initial[EDITOR_FINGERPRINT_KEY]
 
@@ -442,6 +435,7 @@ class TestPalaceEditor:
         )
 
         assert response.status_code == 409
+
 
 class TestPalaceTemplates:
     def test_template_lifecycle_and_instantiation(self, client, palace_id):
@@ -645,9 +639,7 @@ class TestPalaceAttachments:
 
 
 class TestPalaceMisc:
-    def test_archive_endpoint_persists_and_hides_from_lists(
-        self, client, session_factory, palace_id
-    ):
+    def test_archive_endpoint_persists_and_hides_from_lists(self, client, session_factory, palace_id):
         response = client.put(
             f"/api/v1/palaces/{palace_id}/archive",
             json={"archived": True},

@@ -24,7 +24,3 @@ export const LiveStudyPresenceContext = createContext<LiveStudyPresenceValue | n
 export function useLiveStudyPresence() {
   return useContext(LiveStudyPresenceContext)
 }
-
-export function useOptionalLiveStudyPresence() {
-  return useContext(LiveStudyPresenceContext)
-}

@@ -3,9 +3,7 @@ export const QUIZ_FONT_SCALE_MAX_PERCENT = 180
 export const QUIZ_FONT_SCALE_STEP_PERCENT = 10
 export const QUIZ_FONT_SCALE_DEFAULT_PERCENT = 100
 
-export interface QuizFontScaleSettings {
-  percent: number
-}
+export interface QuizFontScaleSettings { percent: number }
 
 export const DEFAULT_QUIZ_FONT_SCALE_SETTINGS: QuizFontScaleSettings = { percent: QUIZ_FONT_SCALE_DEFAULT_PERCENT }
 
@@ -37,10 +35,7 @@ export function sanitizeQuizFontScaleSettings(value: unknown): QuizFontScaleSett
 }
 
 /** One mouse notch is one 10% step. Up (negative deltaY) enlarges the question text. */
-export function consumeWheelNotches(
-  pending: number,
-  event: { deltaY: number; deltaMode?: number },
-) {
+export function consumeWheelNotches(pending: number, event: { deltaY: number; deltaMode?: number }) {
   const deltaMode = event.deltaMode ?? 0
   const notches = deltaMode === 1 ? event.deltaY : deltaMode === 2 ? event.deltaY * 16 : event.deltaY / 100
   let next = pending + notches

@@ -31,9 +31,7 @@ export function usePalaceEditorQuizBindings({ palaceId, editorDoc }: { palaceId:
     setNodeQuizOpen(true)
   }
 
-  const handleBindingsApplied = (items: QuizNodeBindingEdge[]) => {
-    quizNodeBindings.setBindings(items)
-  }
+  const handleBindingsApplied = (items: QuizNodeBindingEdge[]) => { quizNodeBindings.setBindings(items) }
 
   const confirmDeleteNodes = useCallback(
     async (removedNodeUids: readonly string[]) => {

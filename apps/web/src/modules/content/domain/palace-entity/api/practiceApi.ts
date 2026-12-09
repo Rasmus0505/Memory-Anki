@@ -39,7 +39,6 @@ export function restorePalaceVersionApi(id: number, versionId: number) {
   })
 }
 
-
 export interface PalaceKnowledgeBinding {
   palace_id: number
   subjects: Array<{ id: number; name: string; color: string; sort_order?: number }>

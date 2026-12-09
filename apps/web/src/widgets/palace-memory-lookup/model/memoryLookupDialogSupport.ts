@@ -20,9 +20,7 @@ export function describeMemoryLookupPreview(input: {
   saveStatus?: MemoryLookupEditSaveStatus
   saveError?: string
 }) {
-  if (input.saveStatus === 'saving') {
-    return input.compact ? '正在保存修改…' : '正在保存修改。'
-  }
+  if (input.saveStatus === 'saving') { return input.compact ? '正在保存修改…' : '正在保存修改。' }
   if (input.saveStatus === 'error') {
     const detail = input.saveError?.trim()
     return detail ? `保存失败。${detail}` : '保存失败。'
@@ -36,9 +34,7 @@ export function createEmptyGroupedData(): PalaceGroupedListResponse {
   return { groups: [], ungrouped: [], subjects: [] }
 }
 
-export function flattenPalaces(
-  data: Pick<PalaceGroupedListResponse, 'subjects'>,
-): PalaceGroupedItem[] {
+export function flattenPalaces(data: Pick<PalaceGroupedListResponse, 'subjects'>): PalaceGroupedItem[] {
   const list: PalaceGroupedItem[] = []
   for (const subject of data.subjects) {
     for (const group of subject.chapter_groups) {
@@ -80,9 +76,7 @@ export function splitLookupHint(text: string, query: string): Array<{ text: stri
   return parts.length > 0 ? parts : [{ text, match: false }]
 }
 
-export function buildEditorState(
-  response: Awaited<ReturnType<typeof getPalaceEditorApi>>,
-): MindMapEditorState {
+export function buildEditorState(response: Awaited<ReturnType<typeof getPalaceEditorApi>>): MindMapEditorState {
   return {
     editor_doc: response.editor_doc,
     editor_config: response.editor_config,

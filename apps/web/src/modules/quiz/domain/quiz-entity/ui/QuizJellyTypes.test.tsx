@@ -1,10 +1,7 @@
 import { useState } from 'react'
 import { fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import {
-  QuizQuestionInteraction,
-  type QuizRuntimeState,
-} from '@/modules/quiz/domain/quiz-entity'
+import { QuizQuestionInteraction, type QuizRuntimeState } from '@/modules/quiz/domain/quiz-entity'
 import type { PalaceQuizQuestionDraft } from '@/shared/api/contracts'
 import { resetClientPreferenceCacheForTest } from '@/shared/preferences/clientPreferences'
 import { clearMicroBubbles } from '@/shared/fx'
@@ -19,10 +16,7 @@ const MANUAL_SOURCE = {
   generation_mode: 'manual' as const,
 }
 
-function renderStatefulInteraction(
-  question: PalaceQuizQuestionDraft,
-  initialState: QuizRuntimeState = {},
-) {
+function renderStatefulInteraction(question: PalaceQuizQuestionDraft, initialState: QuizRuntimeState = {}) {
   let latestState: QuizRuntimeState = initialState
 
   function Harness() {
@@ -43,10 +37,7 @@ function renderStatefulInteraction(
   }
 
   const view = render(<Harness />)
-  return {
-    ...view,
-    getLatestState: () => latestState,
-  }
+  return {...view, getLatestState: () => latestState }
 }
 
 describe('QuizJellyStructuredTypes & QuizJellyAdvancedTypes', () => {
@@ -55,9 +46,7 @@ describe('QuizJellyStructuredTypes & QuizJellyAdvancedTypes', () => {
     resetClientPreferenceCacheForTest()
   })
 
-  afterEach(() => {
-    clearMicroBubbles()
-  })
+  afterEach(() => { clearMicroBubbles() })
 
   it('grades matching pairs and renders jelly pair feedback', () => {
     const question: PalaceQuizQuestionDraft = {
@@ -92,10 +81,7 @@ describe('QuizJellyStructuredTypes & QuizJellyAdvancedTypes', () => {
       stem: '按时间先后排序',
       options: [],
       answer_payload: {
-        items: [
-          { id: 'O1', text: '第一阶段' },
-          { id: 'O2', text: '第二阶段' },
-        ],
+        items: [{ id: 'O1', text: '第一阶段' }, { id: 'O2', text: '第二阶段' }],
         correct_order_ids: ['O1', 'O2'],
       },
       analysis: '先第一阶段后第二阶段。',
@@ -117,14 +103,8 @@ describe('QuizJellyStructuredTypes & QuizJellyAdvancedTypes', () => {
       stem: '把概念放进对应桶里',
       options: [],
       answer_payload: {
-        categories: [
-          { id: 'C1', name: '制度派' },
-          { id: 'C2', name: '实践派' },
-        ],
-        items: [
-          { id: 'I1', text: '学制改革', category_id: 'C1' },
-          { id: 'I2', text: '晓庄师范', category_id: 'C2' },
-        ],
+        categories: [{ id: 'C1', name: '制度派' }, { id: 'C2', name: '实践派' }],
+        items: [{ id: 'I1', text: '学制改革', category_id: 'C1' }, { id: 'I2', text: '晓庄师范', category_id: 'C2' }],
       },
       analysis: '分类如上。',
       source_meta: MANUAL_SOURCE,
@@ -155,14 +135,8 @@ describe('QuizJellyStructuredTypes & QuizJellyAdvancedTypes', () => {
       stem: '键盘归类',
       options: [],
       answer_payload: {
-        categories: [
-          { id: 'C1', name: '制度派' },
-          { id: 'C2', name: '实践派' },
-        ],
-        items: [
-          { id: 'I1', text: '学制改革', category_id: 'C1' },
-          { id: 'I2', text: '晓庄师范', category_id: 'C2' },
-        ],
+        categories: [{ id: 'C1', name: '制度派' }, { id: 'C2', name: '实践派' }],
+        items: [{ id: 'I1', text: '学制改革', category_id: 'C1' }, { id: 'I2', text: '晓庄师范', category_id: 'C2' }],
       },
       analysis: '分类如上。',
       source_meta: MANUAL_SOURCE,
@@ -218,11 +192,7 @@ describe('QuizJellyStructuredTypes & QuizJellyAdvancedTypes', () => {
       stem: '键盘排序',
       options: [],
       answer_payload: {
-        items: [
-          { id: 'O1', text: '壬戌学制' },
-          { id: 'O2', text: '癸卯学制' },
-          { id: 'O3', text: '壬寅学制' },
-        ],
+        items: [{ id: 'O1', text: '壬戌学制' }, { id: 'O2', text: '癸卯学制' }, { id: 'O3', text: '壬寅学制' }],
         correct_order_ids: ['O3', 'O2', 'O1'],
       },
       analysis: '按时间排。',
@@ -282,10 +252,7 @@ describe('QuizJellyStructuredTypes & QuizJellyAdvancedTypes', () => {
       options: [],
       answer_payload: {
         template: '蔡元培提出{{b1}}，并主持了{{b2}}的改革。',
-        blanks: [
-          { id: 'b1', answer: '五育并举' },
-          { id: 'b2', answer: '北京大学' },
-        ],
+        blanks: [{ id: 'b1', answer: '五育并举' }, { id: 'b2', answer: '北京大学' }],
         word_bank: ['五育并举', '北京大学', '干扰词'],
       },
       analysis: '蔡元培提出五育并举，主持北京大学改革。',

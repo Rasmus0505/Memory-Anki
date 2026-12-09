@@ -128,9 +128,7 @@ export function ScopedQuestionQuizDialog({ open, onOpenChange, questionSet }: Sc
       .finally(() => {
         if (!cancelled) setLoading(false)
       })
-    return () => {
-      cancelled = true
-    }
+    return () => { cancelled = true }
   }, [open, idsKey, palaceId, initialQuestionId])
 
   const clampedCursor = Math.min(Math.max(cursor, 0), Math.max(questions.length - 1, 0))
@@ -241,9 +239,7 @@ export function ScopedQuestionQuizDialog({ open, onOpenChange, questionSet }: Sc
       }
       void updatePalaceQuizQuestionApi(qid, draft)
         .then((res) => {
-          if (res.item) {
-            setQuestions((list) => list.map((q) => (q.id === qid ? res.item : q)))
-          }
+          if (res.item) { setQuestions((list) => list.map((q) => (q.id === qid ? res.item : q))) }
           setEditing(false)
           toast.success('题目已更新')
         })

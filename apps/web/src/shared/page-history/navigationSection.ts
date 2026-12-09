@@ -17,10 +17,7 @@ export function getNavigationSectionRoot(section: NavigationSectionKey): string 
   return NAV_SECTION_ROOTS[section]
 }
 
-export function isNavigationSectionRootPath(
-  fullPath: string,
-  section: NavigationSectionKey,
-): boolean {
+export function isNavigationSectionRootPath(fullPath: string, section: NavigationSectionKey): boolean {
   return readNavigationPathname(fullPath) === getNavigationSectionRoot(section)
 }
 

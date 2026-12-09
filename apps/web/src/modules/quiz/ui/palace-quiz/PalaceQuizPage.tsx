@@ -5,10 +5,7 @@ import { PalaceQuizManagePanel } from '@/modules/quiz/ui/palace-quiz/components/
 import { PalaceMemoryLookupDialog, useQuestionLookupFocus } from '@/widgets/palace-memory-lookup'
 import { QuizKnowledgeDigressionDialog, QuizKnowledgeEdgePicker } from '@/widgets/quiz-knowledge-digression'
 import { PalaceQuizPracticePanel } from '@/modules/quiz/ui/palace-quiz/components/PalaceQuizPracticePanel'
-import {
-  listQuestionNodeBindingsApi,
-  resetPalaceQuizQuestionAttemptsApi,
-} from '@/modules/quiz/domain/quiz-entity/api'
+import { listQuestionNodeBindingsApi, resetPalaceQuizQuestionAttemptsApi } from '@/modules/quiz/domain/quiz-entity/api'
 import { useQuizSessionProgress } from '@/modules/quiz/domain/quiz-entity'
 import type { PalaceQuizQuestion, QuizNodeBindingEdge } from '@/shared/api/contracts'
 import { usePalaceQuizManagement } from '@/modules/quiz/ui/palace-quiz/hooks/usePalaceQuizManagement'
@@ -74,15 +71,11 @@ export default function PalaceQuizPage({ AnswerWindow }: { AnswerWindow?: Compon
   const practiceQuestions = browser.filteredQuestions
   const { navigateToQuestion } = browser
   const selectQuestion = useCallback((questionId: number) => navigateToQuestion(questionId), [navigateToQuestion])
-  const launchAnswers = useCallback((questionId?: number) => {
-    setAnswerLaunch({ questionId })
-  }, [])
+  const launchAnswers = useCallback((questionId?: number) => { setAnswerLaunch({ questionId }) }, [])
   const emitQuizFeedback = (
     event: Parameters<typeof dispatchGlobalFeedback>[0],
     options?: Parameters<typeof dispatchGlobalFeedback>[1],
-  ) => {
-    dispatchGlobalFeedback(event, options)
-  }
+  ) => { dispatchGlobalFeedback(event, options) }
   const management = usePalaceQuizManagement({
     palaceId,
     questions,
@@ -103,10 +96,7 @@ export default function PalaceQuizPage({ AnswerWindow }: { AnswerWindow?: Compon
     questionId: browser.currentQuestion?.id ?? null,
     questionIndex: browser.currentQuestionIndex,
     questionState: browser.currentQuestion
-      ? {
-          questionId: browser.currentQuestion.id,
-          state: quizSession.questionStates[browser.currentQuestion.id] || {},
-        }
+      ? { questionId: browser.currentQuestion.id, state: quizSession.questionStates[browser.currentQuestion.id] || {} }
       : null,
   }), [activeTab, browser.currentQuestion, browser.currentQuestionIndex, palaceId, quizSession.questionStates])
   useLiveStudySurfaceMirror({
@@ -125,10 +115,7 @@ export default function PalaceQuizPage({ AnswerWindow }: { AnswerWindow?: Compon
     { key: 'manage', label: '管理' },
   ]
 
-  const handleScopeChange = (
-    scope: typeof browser.questionScope,
-    label: string,
-  ) => {
+  const handleScopeChange = (scope: typeof browser.questionScope, label: string) => {
     emitQuizFeedback('quiz_nav_scope_change', { label, audioScope: 'global' })
     browser.setQuestionScope(scope)
   }

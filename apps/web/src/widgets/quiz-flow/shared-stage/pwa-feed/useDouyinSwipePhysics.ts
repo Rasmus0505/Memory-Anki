@@ -12,18 +12,13 @@ const COMMIT_RATIO = 0.2
 
 function triggerSwipeHaptic() {
   try {
-    if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
-      navigator.vibrate(8)
-    }
+    if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') { navigator.vibrate(8) }
   } catch {
     // Ignore on browsers that block vibrate without gesture permission
   }
 }
 
-interface VelocitySample {
-  y: number
-  t: number
-}
+interface VelocitySample { y: number; t: number }
 
 interface TouchTrack {
   startX: number
@@ -79,12 +74,8 @@ export function computeReleaseVelocity(
       break
     }
   }
-  if (!anchor && samples.length > 0) {
-    anchor = samples[0]
-  }
-  if (anchor && endTime - anchor.t >= 4) {
-    return (endY - anchor.y) / (endTime - anchor.t)
-  }
+  if (!anchor && samples.length > 0) { anchor = samples[0] }
+  if (anchor && endTime - anchor.t >= 4) { return (endY - anchor.y) / (endTime - anchor.t) }
   const totalElapsed = Math.max(1, endTime - startTime)
   return (endY - startY) / totalElapsed
 }
@@ -169,9 +160,7 @@ export function useDouyinSwipePhysics({
       if (!pending) return
       pendingAnimRef.current = null
       pending.cleanup()
-      if (flushCommit && pending.kind !== 'cancel') {
-        pending.finalize()
-      }
+      if (flushCommit && pending.kind !== 'cancel') { pending.finalize() }
     },
     [],
   )
@@ -198,12 +187,7 @@ export function useDouyinSwipePhysics({
     const resolveScroller = (target: EventTarget | null): HTMLElement | null =>
       (target instanceof Element ? target.closest<HTMLElement>('[data-qf-scroll]') : null) ?? scrollBodyRef.current
 
-    const animateTrackTo = (
-      targetY: number,
-      durationMs: number,
-      kind: PendingAnimation['kind'],
-      onDone: () => void,
-    ) => {
+    const animateTrackTo = (targetY: number, durationMs: number, kind: PendingAnimation['kind'], onDone: () => void) => {
       const track = trackRef.current
       if (!track) {
         onDone()
@@ -218,9 +202,7 @@ export function useDouyinSwipePhysics({
       const finalize = () => {
         if (finished) return
         finished = true
-        if (pendingAnimRef.current?.finalize === finalize) {
-          pendingAnimRef.current = null
-        }
+        if (pendingAnimRef.current?.finalize === finalize) { pendingAnimRef.current = null }
         cleanup()
         onDone()
       }
@@ -325,9 +307,7 @@ export function useDouyinSwipePhysics({
           // Reset accumulation if direction flipped
           if (
             (pullingPastBottom && trackState.edgePullPx > 0) || (pullingPastTop && trackState.edgePullPx < 0)
-          ) {
-            trackState.edgePullPx = 0
-          }
+          ) { trackState.edgePullPx = 0 }
           trackState.edgePullPx += stepDy
           if (Math.abs(trackState.edgePullPx) >= HANDOFF_ENGAGE_PX) {
             trackState.lockedAxis = 'vertical-swipe'
@@ -371,9 +351,7 @@ export function useDouyinSwipePhysics({
 
       if (rawOffset < 0) {
         updateNeighborDir(canNext ? 1 : 0)
-      } else if (rawOffset > 0) {
-        updateNeighborDir(canPrev ? -1 : 0)
-      }
+      } else if (rawOffset > 0) { updateNeighborDir(canPrev ? -1 : 0) }
 
       const atEdge = (rawOffset < 0 && !canNext) || (rawOffset > 0 && !canPrev)
       const visualOffset = atEdge ? computeRubberBandOffset(rawOffset, stageHeight) : rawOffset

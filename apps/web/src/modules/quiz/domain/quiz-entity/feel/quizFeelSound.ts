@@ -1,8 +1,5 @@
 import { triggerHaptic } from '@/shared/feedback/haptics'
-import {
-  getReviewFeedbackEffectiveVolume,
-  readReviewFeedbackSettings,
-} from '@/shared/feedback/reviewFeedbackSettings'
+import { getReviewFeedbackEffectiveVolume, readReviewFeedbackSettings } from '@/shared/feedback/reviewFeedbackSettings'
 import { SOUND_LAYERS, playLayeredSound, type MixSpec, type SoundPlayer, type SoundTier } from '@/shared/feedback/soundEngine'
 
 export type QuizFeelFlavor = 'real' | 'preview' | 'remediation' | 'plain'
@@ -152,9 +149,7 @@ export function soundType(flavor: QuizFeelFlavor) {
   const now = Date.now()
   if (now - lastTypeAt < 40) return
   lastTypeAt = now
-  play(SOUND_LAYERS.touch('tick'), 'micro', flavor, (p, v) => {
-    p.fx.click(0, (0.28 + Math.random() * 0.12) * v)
-  })
+  play(SOUND_LAYERS.touch('tick'), 'micro', flavor, (p, v) => { p.fx.click(0, (0.28 + Math.random() * 0.12) * v) })
 }
 
 /** 简答要点命中：逐个点亮，一个比一个高。 */
@@ -196,9 +191,7 @@ export function soundTimerTick(flavor: QuizFeelFlavor, secondsLeft: number) {
 
 /** 限时到点：不扣分，只是一声泄气的下滑。 */
 export function soundTimeout(flavor: QuizFeelFlavor) {
-  play(SOUND_LAYERS.touch('bubble'), 'micro', flavor, (p, v) => {
-    p.fx.whoosh(0, 220, 'down', 0.3 * v)
-  })
+  play(SOUND_LAYERS.touch('bubble'), 'micro', flavor, (p, v) => { p.fx.whoosh(0, 220, 'down', 0.3 * v) })
 }
 
 /** 连击里程碑（3 / 5 / 10 / 20…）：level 越高越华丽。 */

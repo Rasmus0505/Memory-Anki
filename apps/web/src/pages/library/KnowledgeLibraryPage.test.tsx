@@ -9,12 +9,8 @@ import { APP_EVENT_NAMES, emitAppEvent } from '@/shared/events/appEvents'
 const conflictHost = vi.hoisted(() => ({ pendingConflict: null as import('@/shared/persistence/mindmapEditorDraftStore').MindMapEditorConflict | null, resolveConflict: vi.fn() }))
 const knowledgeReloadMock = vi.hoisted(() => vi.fn())
 const knowledgeReplaceEditorStateMock = vi.hoisted(() => vi.fn())
-const knowledgeMindMapMockState = vi.hoisted(() => ({
-  nextMountId: 1,
-}))
-const knowledgeImportMockState = vi.hoisted(() => ({
-  importAppliedSyncVersion: 0,
-}))
+const knowledgeMindMapMockState = vi.hoisted(() => ({ nextMountId: 1 }))
+const knowledgeImportMockState = vi.hoisted(() => ({ importAppliedSyncVersion: 0 }))
 const knowledgeUseMindMapImportMock = vi.hoisted(() => vi.fn())
 
 vi.mock('@/shared/hooks/useMindMapDocumentSession', () => ({
@@ -49,12 +45,7 @@ vi.mock('@/modules/content/ui/mindmap-editor', () => ({
     meta: { id: 7, name: '历史', color: '#334155', sort_order: 1 },
     setMeta: vi.fn(),
     editorState: {
-      editor_doc: {
-        root: {
-          data: { text: '历史', uid: 'subject-root-1' },
-          children: [],
-        },
-      },
+      editor_doc: { root: { data: { text: '历史', uid: 'subject-root-1' }, children: [] } },
       editor_config: {},
       editor_local_config: {},
       lang: 'zh',
@@ -101,9 +92,7 @@ vi.mock('@/modules/content/ui/mindmap-editor', () => ({
       exitNativeFullscreen: vi.fn(async () => {}),
     }))
     const mountIdRef = React.useRef<number | null>(null)
-    if (mountIdRef.current == null) {
-      mountIdRef.current = knowledgeMindMapMockState.nextMountId++
-    }
+    if (mountIdRef.current == null) { mountIdRef.current = knowledgeMindMapMockState.nextMountId++ }
     return (
       <div data-testid="knowledge-mindmap-frame">
         <div>{`knowledge-mount-${mountIdRef.current}`}</div>
@@ -116,14 +105,7 @@ vi.mock('@/modules/content/ui/mindmap-editor', () => ({
           type="button"
           onClick={() =>
             onNodeActive?.([
-              {
-                uid: 'chapter-42',
-                text: '第二章',
-                note: '',
-                memoryAnkiId: 42,
-                memoryAnkiNodeType: 'chapter',
-                rawData: {},
-              },
+              { uid: 'chapter-42', text: '第二章', note: '', memoryAnkiId: 42, memoryAnkiNodeType: 'chapter', rawData: {} },
             ])
           }
         >
@@ -159,11 +141,7 @@ vi.mock('@/modules/produce/ui/mindmap-import', () => ({
 }))
 
 function renderKnowledgePage(initialEntry = '/knowledge') {
-  return render(
-    <MemoryRouter initialEntries={[initialEntry]}>
-      <KnowledgePage />
-    </MemoryRouter>,
-  )
+  return render(<MemoryRouter initialEntries={[initialEntry]}> <KnowledgePage /> </MemoryRouter>)
 }
 
 describe('KnowledgePage mind map host refresh behavior', () => {
@@ -177,11 +155,7 @@ describe('KnowledgePage mind map host refresh behavior', () => {
     knowledgeImportMockState.importAppliedSyncVersion = 0
     Object.defineProperty(window, 'matchMedia', {
       configurable: true,
-      value: vi.fn(() => ({
-        matches: false,
-        addEventListener: vi.fn(),
-        removeEventListener: vi.fn(),
-      })),
+      value: vi.fn(() => ({ matches: false, addEventListener: vi.fn(), removeEventListener: vi.fn() })),
     })
     knowledgeUseMindMapImportMock.mockImplementation(() => ({
       importExternalSyncKey: null,
@@ -226,10 +200,7 @@ describe('KnowledgePage mind map host refresh behavior', () => {
       { id: 9, name: '教育心理学', color: '#2563eb', sort_order: 2 },
     ] as never)
     vi.spyOn(knowledgeApi, 'updateSubjectApi').mockResolvedValue({ ok: true } as never)
-    vi.spyOn(knowledgeApi, 'getChapterApi').mockResolvedValue({
-      chapter: null,
-      palaces: [],
-    } as never)
+    vi.spyOn(knowledgeApi, 'getChapterApi').mockResolvedValue({ chapter: null, palaces: [] } as never)
     vi.spyOn(knowledgeApi, 'deleteChapterApi').mockResolvedValue({ ok: true })
   })
 
@@ -279,9 +250,7 @@ describe('KnowledgePage mind map host refresh behavior', () => {
   it('opens the subject from the knowledge deep link query', async () => {
     renderKnowledgePage('/knowledge?subjectId=9')
 
-    await waitFor(() => {
-      expect((screen.getByLabelText('名称') as HTMLInputElement).value).toBe('教育心理学')
-    })
+    await waitFor(() => { expect((screen.getByLabelText('名称') as HTMLInputElement).value).toBe('教育心理学') })
     expect(screen.getByRole('button', { name: /教育心理学/ })).toBeTruthy()
     expect(screen.getByRole('button', { name: /教育心理学/ }).getAttribute('aria-current')).toBe('true')
   })
@@ -289,12 +258,8 @@ describe('KnowledgePage mind map host refresh behavior', () => {
   it('keeps the same host instance when saving subject info and stays on soft sync', async () => {
     renderKnowledgePage()
 
-    await waitFor(() => {
-      expect(screen.getByText('knowledge-mount-1')).toBeTruthy()
-    })
-    await waitFor(() => {
-      expect((screen.getByLabelText('名称') as HTMLInputElement).value).toBe('历史')
-    })
+    await waitFor(() => { expect(screen.getByText('knowledge-mount-1')).toBeTruthy() })
+    await waitFor(() => { expect((screen.getByLabelText('名称') as HTMLInputElement).value).toBe('历史') })
     expect(screen.getByText('knowledge-sync-soft')).toBeTruthy()
     expect(screen.getByText('knowledge-force-subject:7:0')).toBeTruthy()
     expect(screen.getByText('knowledge-view-policy-reset')).toBeTruthy()
@@ -303,14 +268,9 @@ describe('KnowledgePage mind map host refresh behavior', () => {
     fireEvent.click(screen.getByRole('button', { name: '保存学科信息' }))
 
     await waitFor(() => {
-      expect(knowledgeApi.updateSubjectApi).toHaveBeenCalledWith(7, {
-        name: '历史',
-        color: '#334155',
-      })
+      expect(knowledgeApi.updateSubjectApi).toHaveBeenCalledWith(7, { name: '历史', color: '#334155' })
     })
-    await waitFor(() => {
-      expect(knowledgeReloadMock).toHaveBeenCalled()
-    })
+    await waitFor(() => { expect(knowledgeReloadMock).toHaveBeenCalled() })
     expect(screen.getByText('knowledge-mount-1')).toBeTruthy()
     expect(screen.getByText('knowledge-sync-soft')).toBeTruthy()
     expect(screen.getByText('knowledge-view-policy-reset')).toBeTruthy()
@@ -322,9 +282,7 @@ describe('KnowledgePage mind map host refresh behavior', () => {
 
     renderKnowledgePage()
 
-    await waitFor(() => {
-      expect(screen.getByText('knowledge-force-subject:7:2')).toBeTruthy()
-    })
+    await waitFor(() => { expect(screen.getByText('knowledge-force-subject:7:2')).toBeTruthy() })
     expect(screen.getByText('knowledge-view-policy-reset')).toBeTruthy()
     expect(screen.getByText('knowledge-view-scope-knowledge-subject:7')).toBeTruthy()
   })
@@ -370,13 +328,7 @@ describe('KnowledgePage mind map host refresh behavior', () => {
 
   it('confirms chapter delete impact before force deleting', async () => {
     vi.spyOn(knowledgeApi, 'getChapterApi').mockResolvedValue({
-      chapter: {
-        id: 42,
-        name: '第二章',
-        notes: '',
-        children: [],
-        breadcrumbs: [],
-      },
+      chapter: { id: 42, name: '第二章', notes: '', children: [], breadcrumbs: [] },
       palaces: [
         {
           id: 9,
@@ -389,23 +341,12 @@ describe('KnowledgePage mind map host refresh behavior', () => {
         },
       ],
     })
-    const impact = {
-      ok: false,
-      requires_force: true,
-      chapter_count: 2,
-      linked_palace_count: 1,
-      question_count: 3,
-    } as const
-    vi.spyOn(knowledgeApi, 'deleteChapterApi')
-      .mockRejectedValueOnce(new knowledgeApi.DeleteChapterImpactError(impact))
+    const impact = { ok: false, requires_force: true, chapter_count: 2, linked_palace_count: 1, question_count: 3 } as const
+    vi.spyOn(knowledgeApi, 'deleteChapterApi').mockRejectedValueOnce(new knowledgeApi.DeleteChapterImpactError(impact))
       .mockResolvedValueOnce({ ok: true })
     const confirmSpy = vi.spyOn(window, 'confirm').mockReturnValue(true)
 
-    render(
-      <MemoryRouter>
-        <KnowledgePage />
-      </MemoryRouter>,
-    )
+    render(<MemoryRouter> <KnowledgePage /> </MemoryRouter>)
 
     fireEvent.click(await screen.findByRole('button', { name: '选中测试章节' }))
     await screen.findByText('教育史宫殿')
@@ -415,9 +356,7 @@ describe('KnowledgePage mind map host refresh behavior', () => {
     fireEvent.click(screen.getByRole('button', { name: '删除章节' }))
 
     await waitFor(() => {
-      expect(confirmSpy).toHaveBeenCalledWith(
-        '该章节及其子章节共 2 个，关联了 1 个宫殿、3 道题目。删除后题目将一并删除且不可恢复，确定删除吗？',
-      )
+      expect(confirmSpy).toHaveBeenCalledWith('该章节及其子章节共 2 个，关联了 1 个宫殿、3 道题目。删除后题目将一并删除且不可恢复，确定删除吗？')
     })
     expect(knowledgeApi.deleteChapterApi).toHaveBeenNthCalledWith(1, 42)
     expect(knowledgeApi.deleteChapterApi).toHaveBeenNthCalledWith(2, 42, { force: true })
@@ -436,28 +375,14 @@ describe('KnowledgePage mind map host refresh behavior', () => {
         next_review_date: '2026-07-10',
       }],
     }
-    const refreshed = {
-      ...initial,
-      palaces: [{
-        ...initial.palaces[0],
-        next_review_date: '2026-07-15',
-      }],
-    }
-    vi.mocked(knowledgeApi.getChapterApi)
-      .mockResolvedValueOnce(initial)
-      .mockResolvedValue(refreshed)
+    const refreshed = {...initial, palaces: [{...initial.palaces[0], next_review_date: '2026-07-15' }] }
+    vi.mocked(knowledgeApi.getChapterApi).mockResolvedValueOnce(initial).mockResolvedValue(refreshed)
 
-    render(
-      <MemoryRouter>
-        <KnowledgePage />
-      </MemoryRouter>,
-    )
+    render(<MemoryRouter> <KnowledgePage /> </MemoryRouter>)
     fireEvent.click(await screen.findByRole('button', { name: '选中测试章节' }))
     await screen.findByText('7月10日复习')
 
-    act(() => {
-      emitAppEvent(APP_EVENT_NAMES.reviewStateChanged)
-    })
+    act(() => { emitAppEvent(APP_EVENT_NAMES.reviewStateChanged) })
 
     expect(await screen.findByText('7月15日复习')).toBeTruthy()
     await waitFor(() => expect(knowledgeApi.getChapterApi).toHaveBeenCalledTimes(2))

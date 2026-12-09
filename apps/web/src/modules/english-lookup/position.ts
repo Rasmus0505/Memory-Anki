@@ -26,13 +26,9 @@ export function positionNearRect(rect: DOMRect): { left: number; top: number; ma
   const width = fittedPanelWidth()
   let left = rect.right + 4
   let top = rect.bottom + 4
-  if (left + width > window.innerWidth - MARGIN) {
-    left = rect.left - width - 4
-  }
+  if (left + width > window.innerWidth - MARGIN) { left = rect.left - width - 4 }
   if (left < MARGIN) left = MARGIN
-  if (top + 280 > window.innerHeight - MARGIN) {
-    top = rect.top - 12
-  }
+  if (top + 280 > window.innerHeight - MARGIN) { top = rect.top - 12 }
   top = clampPanelTop(top)
   left = clampPanelLeft(left, width)
   return { left, top, maxHeight: panelMaxHeight(top) }

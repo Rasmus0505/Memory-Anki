@@ -6,10 +6,7 @@ import type { MindMapEditorState } from '@/shared/api/contracts'
 
 const editorState: MindMapEditorState = {
   editor_doc: {
-    root: {
-      data: { text: '宫殿', uid: 'root' },
-      children: [{ data: { text: '知识点', uid: 'child' }, children: [] }],
-    },
+    root: { data: { text: '宫殿', uid: 'root' }, children: [{ data: { text: '知识点', uid: 'child' }, children: [] }] },
   },
   editor_config: {},
   editor_local_config: {},
@@ -54,11 +51,7 @@ describe('MindMapEditorSurface native host', () => {
 
   it('applies scene chrome class, data attribute, and label', () => {
     const { rerender } = render(
-      <MindMapEditorSurface
-        editorState={editorState}
-        onEditorStateChange={vi.fn()}
-        sceneChrome="rating"
-      />,
+      <MindMapEditorSurface editorState={editorState} onEditorStateChange={vi.fn()} sceneChrome="rating" />,
     )
 
     const frame = screen.getByTestId('mindmap-frame-native')
@@ -66,13 +59,7 @@ describe('MindMapEditorSurface native host', () => {
     expect(frame.className).toContain('memory-anki-mindmap-scene-rating')
     expect(screen.getByTestId('mindmap-scene-label').textContent).toBe('评分')
 
-    rerender(
-      <MindMapEditorSurface
-        editorState={editorState}
-        onEditorStateChange={vi.fn()}
-        sceneChrome="default"
-      />,
-    )
+    rerender(<MindMapEditorSurface editorState={editorState} onEditorStateChange={vi.fn()} sceneChrome="default" />)
     expect(screen.getByTestId('mindmap-frame-native').dataset.sceneChrome).toBe('default')
     expect(screen.queryByTestId('mindmap-scene-label')).toBeNull()
   })
@@ -80,15 +67,10 @@ describe('MindMapEditorSurface native host', () => {
   it('requests the browser Fullscreen API when the platform supports it', async () => {
     const ref = createRef<MindMapEditorSurfaceHandle>()
     const requestFullscreen = vi.fn(async () => {})
-    Object.defineProperty(HTMLElement.prototype, 'requestFullscreen', {
-      configurable: true,
-      value: requestFullscreen,
-    })
+    Object.defineProperty(HTMLElement.prototype, 'requestFullscreen', { configurable: true, value: requestFullscreen })
     render(<MindMapEditorSurface ref={ref} editorState={editorState} onEditorStateChange={vi.fn()} />)
 
-    await act(async () => {
-      await ref.current?.enterNativeFullscreen()
-    })
+    await act(async () => { await ref.current?.enterNativeFullscreen() })
 
     expect(requestFullscreen).toHaveBeenCalledTimes(1)
     expect(requestFullscreen.mock.instances[0]).toBe(screen.getByTestId('mindmap-frame-native'))
@@ -103,9 +85,7 @@ describe('MindMapEditorSurface native host', () => {
     })
     render(<MindMapEditorSurface ref={ref} editorState={editorState} onEditorStateChange={vi.fn()} />)
 
-    await act(async () => {
-      await ref.current?.enterFullscreen()
-    })
+    await act(async () => { await ref.current?.enterFullscreen() })
 
     expect(screen.getByTestId('mindmap-frame-native').dataset.presentationMode).toBe('viewport')
   })
@@ -114,17 +94,13 @@ describe('MindMapEditorSurface native host', () => {
     const ref = createRef<MindMapEditorSurfaceHandle>()
     render(<MindMapEditorSurface ref={ref} editorState={editorState} onEditorStateChange={vi.fn()} />)
 
-    await act(async () => {
-      await ref.current?.enterNativeFullscreen()
-    })
+    await act(async () => { await ref.current?.enterNativeFullscreen() })
     const frame = screen.getByTestId('mindmap-frame-native')
     const canvasRoot = frame.firstElementChild
     expect(frame.className).toContain('memory-anki-mindmap-native-fullscreen')
     expect(frame.dataset.fullscreen).toBe('true')
 
-    await act(async () => {
-      await ref.current?.exitNativeFullscreen()
-    })
+    await act(async () => { await ref.current?.exitNativeFullscreen() })
     expect(frame.className).not.toContain('memory-anki-mindmap-native-fullscreen')
     expect(frame.dataset.fullscreen).toBe('false')
     expect(frame.firstElementChild).toBe(canvasRoot)
@@ -137,10 +113,7 @@ describe('MindMapEditorSurface native host', () => {
       configurable: true,
       value: document.documentElement,
     })
-    Object.defineProperty(document, 'webkitCancelFullScreen', {
-      configurable: true,
-      value: webkitCancelFullScreen,
-    })
+    Object.defineProperty(document, 'webkitCancelFullScreen', { configurable: true, value: webkitCancelFullScreen })
     render(<MindMapEditorSurface ref={ref} editorState={editorState} onEditorStateChange={vi.fn()} />)
 
     await act(async () => {
@@ -153,10 +126,7 @@ describe('MindMapEditorSurface native host', () => {
   it('toggles system fullscreen from the canvas toolbar control', async () => {
     const onFullscreenChange = vi.fn()
     const requestFullscreen = vi.fn(async () => {})
-    Object.defineProperty(HTMLElement.prototype, 'requestFullscreen', {
-      configurable: true,
-      value: requestFullscreen,
-    })
+    Object.defineProperty(HTMLElement.prototype, 'requestFullscreen', { configurable: true, value: requestFullscreen })
     render(
       <MindMapEditorSurface
         editorState={editorState}
@@ -170,18 +140,14 @@ describe('MindMapEditorSurface native host', () => {
     // 画布懒加载：等工具栏出现后再取 canvasRoot，跳过 Suspense 骨架。
     await screen.findByTitle('进入系统全屏', {}, { timeout: 8000 })
     const canvasRoot = frame.firstElementChild
-    await act(async () => {
-      fireEvent.click(screen.getByTitle('进入系统全屏'))
-    })
+    await act(async () => { fireEvent.click(screen.getByTitle('进入系统全屏')) })
     expect(requestFullscreen).toHaveBeenCalledTimes(1)
     expect(frame.className).toContain('memory-anki-mindmap-native-fullscreen')
     expect(frame.dataset.presentationMode).toBe('native')
     expect(frame.firstElementChild).toBe(canvasRoot)
     expect(onFullscreenChange).toHaveBeenLastCalledWith(true)
 
-    await act(async () => {
-      fireEvent.click(screen.getByTitle('退出系统全屏'))
-    })
+    await act(async () => { fireEvent.click(screen.getByTitle('退出系统全屏')) })
     expect(frame.className).not.toContain('memory-anki-mindmap-native-fullscreen')
     expect(frame.firstElementChild).toBe(canvasRoot)
     expect(onFullscreenChange).toHaveBeenLastCalledWith(false)
@@ -190,10 +156,7 @@ describe('MindMapEditorSurface native host', () => {
   it('toggles webpage fullscreen without requesting the native Fullscreen API', async () => {
     const onFullscreenChange = vi.fn()
     const requestFullscreen = vi.fn(async () => {})
-    Object.defineProperty(HTMLElement.prototype, 'requestFullscreen', {
-      configurable: true,
-      value: requestFullscreen,
-    })
+    Object.defineProperty(HTMLElement.prototype, 'requestFullscreen', { configurable: true, value: requestFullscreen })
     render(
       <MindMapEditorSurface
         editorState={editorState}
@@ -207,9 +170,7 @@ describe('MindMapEditorSurface native host', () => {
     expect(await screen.findByTitle('进入系统全屏', {}, { timeout: 8000 })).toBeTruthy()
     expect(screen.getByTitle('进入网页全屏')).toBeTruthy()
 
-    await act(async () => {
-      fireEvent.click(screen.getByTitle('进入网页全屏'))
-    })
+    await act(async () => { fireEvent.click(screen.getByTitle('进入网页全屏')) })
 
     expect(requestFullscreen).not.toHaveBeenCalled()
     expect(frame.className).toContain('memory-anki-mindmap-native-fullscreen')
@@ -218,9 +179,7 @@ describe('MindMapEditorSurface native host', () => {
     expect(screen.getByTitle('退出网页全屏')).toBeTruthy()
     expect(screen.getByTitle('进入系统全屏')).toBeTruthy()
 
-    await act(async () => {
-      fireEvent.click(screen.getByTitle('退出网页全屏'))
-    })
+    await act(async () => { fireEvent.click(screen.getByTitle('退出网页全屏')) })
     expect(frame.dataset.presentationMode).toBe('embedded')
     expect(onFullscreenChange).toHaveBeenLastCalledWith(false)
   })
@@ -228,10 +187,7 @@ describe('MindMapEditorSurface native host', () => {
   it('uses surface presentation for the canvas fullscreen control even when a host immersive toggle is provided', async () => {
     const onFullscreenToggle = vi.fn()
     const requestFullscreen = vi.fn(async () => {})
-    Object.defineProperty(HTMLElement.prototype, 'requestFullscreen', {
-      configurable: true,
-      value: requestFullscreen,
-    })
+    Object.defineProperty(HTMLElement.prototype, 'requestFullscreen', { configurable: true, value: requestFullscreen })
     render(
       <MindMapEditorSurface
         editorState={editorState}
@@ -242,16 +198,12 @@ describe('MindMapEditorSurface native host', () => {
     )
 
     await screen.findByTitle('进入系统全屏', {}, { timeout: 8000 })
-    await act(async () => {
-      fireEvent.click(screen.getByTitle('进入系统全屏'))
-    })
+    await act(async () => { fireEvent.click(screen.getByTitle('进入系统全屏')) })
 
     expect(onFullscreenToggle).not.toHaveBeenCalled()
     expect(requestFullscreen).toHaveBeenCalledTimes(1)
     expect(requestFullscreen.mock.instances[0]).toBe(screen.getByTestId('mindmap-frame-native'))
-    expect(screen.getByTestId('mindmap-frame-native').className).toContain(
-      'memory-anki-mindmap-native-fullscreen',
-    )
+    expect(screen.getByTestId('mindmap-frame-native').className).toContain('memory-anki-mindmap-native-fullscreen')
     expect(screen.getByTitle('退出系统全屏')).toBeTruthy()
   })
 
@@ -268,23 +220,16 @@ describe('MindMapEditorSurface native host', () => {
       />,
     )
 
-    await act(async () => {
-      await ref.current?.enterNativeFullscreen()
-    })
+    await act(async () => { await ref.current?.enterNativeFullscreen() })
 
-    expect(screen.getByTestId('mindmap-frame-native').className).toContain(
-      'memory-anki-mindmap-native-fullscreen',
-    )
+    expect(screen.getByTestId('mindmap-frame-native').className).toContain('memory-anki-mindmap-native-fullscreen')
     expect(onFullscreenToggle).not.toHaveBeenCalled()
   })
 
   it('uses viewport-only fullscreen without requesting the native API', async () => {
     const ref = createRef<MindMapEditorSurfaceHandle>()
     const requestFullscreen = vi.fn(async () => {})
-    Object.defineProperty(HTMLElement.prototype, 'requestFullscreen', {
-      configurable: true,
-      value: requestFullscreen,
-    })
+    Object.defineProperty(HTMLElement.prototype, 'requestFullscreen', { configurable: true, value: requestFullscreen })
     render(
       <MindMapEditorSurface
         ref={ref}
@@ -294,24 +239,17 @@ describe('MindMapEditorSurface native host', () => {
       />,
     )
 
-    await act(async () => {
-      await ref.current?.enterNativeFullscreen()
-    })
+    await act(async () => { await ref.current?.enterNativeFullscreen() })
 
     expect(requestFullscreen).not.toHaveBeenCalled()
-    expect(screen.getByTestId('mindmap-frame-native').className).toContain(
-      'memory-anki-mindmap-native-fullscreen',
-    )
+    expect(screen.getByTestId('mindmap-frame-native').className).toContain('memory-anki-mindmap-native-fullscreen')
     expect(screen.getByTestId('mindmap-frame-native').dataset.presentationMode).toBe('viewport')
   })
 
   it('uses the canvas fullscreen control for viewport-only PWA presentation', async () => {
     const onFullscreenToggle = vi.fn()
     const requestFullscreen = vi.fn(async () => {})
-    Object.defineProperty(HTMLElement.prototype, 'requestFullscreen', {
-      configurable: true,
-      value: requestFullscreen,
-    })
+    Object.defineProperty(HTMLElement.prototype, 'requestFullscreen', { configurable: true, value: requestFullscreen })
     render(
       <MindMapEditorSurface
         editorState={editorState}
@@ -322,9 +260,7 @@ describe('MindMapEditorSurface native host', () => {
     )
 
     await within(screen.getByTestId('mindmap-canvas-frame')).findByTitle('进入全屏')
-    await act(async () => {
-      fireEvent.click(within(screen.getByTestId('mindmap-canvas-frame')).getByTitle('进入全屏'))
-    })
+    await act(async () => { fireEvent.click(within(screen.getByTestId('mindmap-canvas-frame')).getByTitle('进入全屏')) })
 
     expect(onFullscreenToggle).not.toHaveBeenCalled()
     expect(requestFullscreen).not.toHaveBeenCalled()
@@ -335,10 +271,7 @@ describe('MindMapEditorSurface native host', () => {
   it('delegates both canvas fullscreen controls to an immersive host', async () => {
     const onFullscreenToggle = vi.fn()
     const requestFullscreen = vi.fn(async () => {})
-    Object.defineProperty(HTMLElement.prototype, 'requestFullscreen', {
-      configurable: true,
-      value: requestFullscreen,
-    })
+    Object.defineProperty(HTMLElement.prototype, 'requestFullscreen', { configurable: true, value: requestFullscreen })
     render(
       <MindMapEditorSurface
         editorState={editorState}
@@ -350,9 +283,7 @@ describe('MindMapEditorSurface native host', () => {
     )
 
     await within(screen.getByTestId('mindmap-canvas-frame')).findByTitle('进入全屏')
-    await act(async () => {
-      fireEvent.click(within(screen.getByTestId('mindmap-canvas-frame')).getByTitle('进入全屏'))
-    })
+    await act(async () => { fireEvent.click(within(screen.getByTestId('mindmap-canvas-frame')).getByTitle('进入全屏')) })
 
     expect(onFullscreenToggle).toHaveBeenCalledTimes(1)
     expect(requestFullscreen).not.toHaveBeenCalled()
@@ -367,15 +298,11 @@ describe('MindMapEditorSurface native host', () => {
 
     render(<MindMapEditorSurface ref={ref} editorState={editorState} onEditorStateChange={vi.fn()} />)
 
-    await act(async () => {
-      await ref.current?.enterNativeFullscreen()
-    })
+    await act(async () => { await ref.current?.enterNativeFullscreen() })
     expect(document.body.style.overflow).toBe('hidden')
     expect(document.documentElement.style.overflow).toBe('hidden')
 
-    await act(async () => {
-      await ref.current?.exitNativeFullscreen()
-    })
+    await act(async () => { await ref.current?.exitNativeFullscreen() })
     expect(document.body.style.overflow).toBe('auto')
     expect(document.documentElement.style.overflow).toBe('auto')
   })
@@ -389,10 +316,7 @@ describe('MindMapEditorSurface native host', () => {
       width: { configurable: true, value: 390 },
       height: { configurable: true, value: 720 },
     })
-    Object.defineProperty(window, 'visualViewport', {
-      configurable: true,
-      value: viewport,
-    })
+    Object.defineProperty(window, 'visualViewport', { configurable: true, value: viewport })
 
     render(
       <MindMapEditorSurface
@@ -403,9 +327,7 @@ describe('MindMapEditorSurface native host', () => {
       />,
     )
 
-    await act(async () => {
-      await ref.current?.enterFullscreen()
-    })
+    await act(async () => { await ref.current?.enterFullscreen() })
 
     expect(document.body.style.position).toBe('fixed')
     expect(document.documentElement.classList.contains('memory-anki-mindmap-fullscreen-open')).toBe(true)
@@ -424,9 +346,7 @@ describe('MindMapEditorSurface native host', () => {
     expect(document.documentElement.style.getPropertyValue('--memory-anki-mindmap-fullscreen-width')).toBe('844px')
     expect(document.documentElement.style.getPropertyValue('--memory-anki-mindmap-fullscreen-height')).toBe('390px')
 
-    await act(async () => {
-      await ref.current?.exitFullscreen()
-    })
+    await act(async () => { await ref.current?.exitFullscreen() })
 
     expect(document.body.style.position).toBe('')
     expect(document.documentElement.classList.contains('memory-anki-mindmap-fullscreen-open')).toBe(false)
@@ -444,9 +364,7 @@ describe('MindMapEditorSurface native host', () => {
       />,
     )
 
-    await act(async () => {
-      await ref.current?.enterNativeFullscreen()
-    })
+    await act(async () => { await ref.current?.enterNativeFullscreen() })
     const frame = screen.getByTestId('mindmap-frame-native')
     expect(frame.className).toContain('memory-anki-mindmap-native-fullscreen')
 

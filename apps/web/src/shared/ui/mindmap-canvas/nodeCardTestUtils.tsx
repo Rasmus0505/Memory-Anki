@@ -14,9 +14,7 @@ export function setEditorText(editor: HTMLElement, value: string) {
 export function selectEditorText(editor: HTMLElement, start: number, end: number) {
   editor.focus()
   const text = editor.textContent || ''
-  if (!editor.firstChild || editor.firstChild.nodeType !== Node.TEXT_NODE) {
-    editor.textContent = text
-  }
+  if (!editor.firstChild || editor.firstChild.nodeType !== Node.TEXT_NODE) { editor.textContent = text }
   const textNode = editor.firstChild as Text
   const range = document.createRange()
   range.setStart(textNode, Math.min(start, textNode.length))
@@ -83,13 +81,7 @@ export function getNodeShell() {
   const container = button.parentElement
   const shell = container?.parentElement
 
-  if (!container || !shell) {
-    throw new Error('NodeCard shell was not rendered')
-  }
+  if (!container || !shell) { throw new Error('NodeCard shell was not rendered') }
 
   return { container, shell }
-}
-
-export function createRect(width: number, height: number): DOMRect {
-  return { x: 0, y: 0, width, height, top: 0, left: 0, right: width, bottom: height, toJSON: () => ({}) } as DOMRect
 }

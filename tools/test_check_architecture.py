@@ -5,9 +5,7 @@ from __future__ import annotations
 import importlib.util
 from pathlib import Path
 
-spec = importlib.util.spec_from_file_location(
-    "check_architecture", Path(__file__).with_name("check_architecture.py")
-)
+spec = importlib.util.spec_from_file_location("check_architecture", Path(__file__).with_name("check_architecture.py"))
 assert spec is not None and spec.loader is not None
 gate = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(gate)

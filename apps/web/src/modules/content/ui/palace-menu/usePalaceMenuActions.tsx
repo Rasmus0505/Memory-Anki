@@ -36,10 +36,7 @@ export interface ChapterMenuTarget {
   subjectId: number
 }
 
-export interface SubjectMenuTarget {
-  id: number
-  name: string
-}
+export interface SubjectMenuTarget { id: number; name: string }
 
 /** Verbs a host can hide when they do not apply (a dialog row cannot "open" itself). */
 export type PalaceMenuVerb =
@@ -193,10 +190,7 @@ export function usePalaceMenuActions(options: PalaceMenuActionsOptions = {}) {
     await renamePalaceTo(palace.id, next)
   }, [renamePalaceTo])
 
-  const palaceMenu = useCallback((
-    palace: PalaceMenuTarget,
-    call: PalaceMenuCallOptions = {},
-  ): RowMenuEntry[] => {
+  const palaceMenu = useCallback((palace: PalaceMenuTarget, call: PalaceMenuCallOptions = {}): RowMenuEntry[] => {
     const omit = new Set(call.omit ?? [])
     // Only offer 收藏 when the host actually knows the state. Showing 「收藏」 for
     // an already-favorited palace makes the item unable to unfavorite it.
@@ -294,10 +288,7 @@ export function usePalaceMenuActions(options: PalaceMenuActionsOptions = {}) {
     }
   }, [afterMutation])
 
-  const chapterMenu = useCallback((
-    chapter: ChapterMenuTarget,
-    call: ChapterMenuCallOptions = {},
-  ): RowMenuEntry[] => {
+  const chapterMenu = useCallback((chapter: ChapterMenuTarget, call: ChapterMenuCallOptions = {}): RowMenuEntry[] => {
     const omit = new Set(call.omit ?? [])
     return buildChapterMenu({
       createPalace: omit.has('createPalace')
@@ -352,10 +343,7 @@ export function usePalaceMenuActions(options: PalaceMenuActionsOptions = {}) {
     }
   }, [afterMutation])
 
-  const subjectMenu = useCallback((
-    subject: SubjectMenuTarget,
-    call: SubjectMenuCallOptions = {},
-  ): RowMenuEntry[] => {
+  const subjectMenu = useCallback((subject: SubjectMenuTarget, call: SubjectMenuCallOptions = {}): RowMenuEntry[] => {
     const omit = new Set(call.omit ?? [])
     return buildSubjectMenu({
       openShelf: omit.has('openShelf')

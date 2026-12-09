@@ -1,9 +1,6 @@
 export type ClozeChoice = 'A' | 'B' | 'C' | 'D'
 
-export interface ClozeOption {
-  key: ClozeChoice
-  text: string
-}
+export interface ClozeOption { key: ClozeChoice; text: string }
 
 export interface ClozeBlank {
   n: number
@@ -17,15 +14,9 @@ export interface ClozeYear {
   blanks: ClozeBlank[]
 }
 
-export interface ClozeCorpus {
-  schema: 'english-ii-cloze.v1'
-  years: ClozeYear[]
-}
+export interface ClozeCorpus { schema: 'english-ii-cloze.v1'; years: ClozeYear[] }
 
-export interface ClozeMarks {
-  marked: string[]
-  dismissed: string[]
-}
+export interface ClozeMarks { marked: string[]; dismissed: string[] }
 
 export type ClozeToken =
   | { kind: 'word'; text: string; key: string }
@@ -104,9 +95,7 @@ function tokenizePlain(text: string): ClozeToken[] {
     const part = match[0]
     if (/[A-Za-z]/.test(part)) {
       tokens.push({ kind: 'word', text: part, key: vocabKey(part) })
-    } else if (part.length > 0) {
-      tokens.push({ kind: 'gap', text: part })
-    }
+    } else if (part.length > 0) { tokens.push({ kind: 'gap', text: part }) }
   }
   return tokens
 }
@@ -205,11 +194,7 @@ export function vocabCopyText(keys: Iterable<string>): string {
   return [...new Set([...keys].map(vocabKey).filter(Boolean))].sort().join('\n')
 }
 
-export function collectVocabKeys(
-  years: ClozeYear[],
-  hardKeys: ReadonlySet<string>,
-  marks: ClozeMarks,
-): string[] {
+export function collectVocabKeys(years: ClozeYear[], hardKeys: ReadonlySet<string>, marks: ClozeMarks): string[] {
   const found = new Set<string>()
   for (const year of years) {
     for (const paragraph of year.paragraphs) {

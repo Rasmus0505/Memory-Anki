@@ -13,9 +13,7 @@ import { Button } from '@/shared/components/ui/button'
 import { Input } from '@/shared/components/ui/input'
 import { toast } from '@/shared/feedback/toast'
 
-function flattenNodes(
-  editorDoc: MindMapDocumentInput,
-): Array<{ uid: string; text: string; depth: number }> {
+function flattenNodes(editorDoc: MindMapDocumentInput): Array<{ uid: string; text: string; depth: number }> {
   const doc = normalizeMindMapDocument(editorDoc)
   const rows: Array<{ uid: string; text: string; depth: number }> = []
   const walk = (node: MindMapDocNode, indexPath: number[], depth: number) => {
@@ -186,9 +184,7 @@ export function QuizNodeBindingManualPanel({ palaceId, editorDoc, onChanged }: {
             <select
               className="min-h-9 w-full rounded-md border bg-background px-2 text-sm"
               value={addNodeUid}
-              onChange={(event) => {
-                setAddNodeUid(event.target.value)
-              }}
+              onChange={(event) => { setAddNodeUid(event.target.value) }}
             >
               <option value="">选择本宫节点…</option>
               {nodes.map((node) => (
@@ -222,9 +218,7 @@ export function QuizNodeBindingManualPanel({ palaceId, editorDoc, onChanged }: {
             <select
               className="min-h-9 w-full rounded-md border bg-background px-2 text-sm"
               value={addNodeUid}
-              onChange={(event) => {
-                setAddNodeUid(event.target.value)
-              }}
+              onChange={(event) => { setAddNodeUid(event.target.value) }}
             >
               <option value="">从搜索结果选择…</option>
               {nodeHits.map((hit) => (

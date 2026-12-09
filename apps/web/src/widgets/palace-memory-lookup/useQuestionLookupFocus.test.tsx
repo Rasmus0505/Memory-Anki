@@ -3,9 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { listQuestionNodeBindingsApi } from '@/modules/quiz/domain/quiz-entity/api'
 import { useQuestionLookupFocus } from './useQuestionLookupFocus'
 
-vi.mock('@/modules/quiz/domain/quiz-entity/api', () => ({
-  listQuestionNodeBindingsApi: vi.fn(),
-}))
+vi.mock('@/modules/quiz/domain/quiz-entity/api', () => ({ listQuestionNodeBindingsApi: vi.fn() }))
 
 const listBindings = vi.mocked(listQuestionNodeBindingsApi)
 
@@ -14,14 +12,10 @@ function question(id: number, palaceId = 85) {
 }
 
 describe('useQuestionLookupFocus', () => {
-  beforeEach(() => {
-    listBindings.mockReset()
-  })
+  beforeEach(() => { listBindings.mockReset() })
 
   it('reports pending until the current question bindings are read', async () => {
-    listBindings.mockResolvedValue({
-      items: [{ node_uid: 'bound-node', palace_id: 85 }],
-    } as never)
+    listBindings.mockResolvedValue({ items: [{ node_uid: 'bound-node', palace_id: 85 }] } as never)
 
     const { result } = renderHook(() => useQuestionLookupFocus(question(1), true, 85))
 
@@ -35,9 +29,7 @@ describe('useQuestionLookupFocus', () => {
   })
 
   it('caches a question so reopening the lookup does not read it again', async () => {
-    listBindings.mockResolvedValue({
-      items: [{ node_uid: 'a', palace_id: 85 }],
-    } as never)
+    listBindings.mockResolvedValue({ items: [{ node_uid: 'a', palace_id: 85 }] } as never)
 
     const { result, rerender } = renderHook(
       ({ id }: { id: number }) => useQuestionLookupFocus(question(id), true, 85),

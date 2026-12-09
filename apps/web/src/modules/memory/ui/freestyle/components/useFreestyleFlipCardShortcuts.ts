@@ -29,10 +29,7 @@ function isKeyboardControlTarget(event: KeyboardEvent) {
   )
 }
 
-export interface FreestyleFlipFollowState {
-  nodeIds: string[]
-  nonce: number
-}
+export interface FreestyleFlipFollowState { nodeIds: string[]; nonce: number }
 
 export function useFreestyleFlipCardShortcuts({
   active,

@@ -46,9 +46,7 @@ export function extractResponseMessage(
   nonJsonErrorMessage = fallbackMessage,
 ) {
   const normalized = body.trim()
-  if (!normalized) {
-    return fallbackMessage
-  }
+  if (!normalized) { return fallbackMessage }
   try {
     const parsed = JSON.parse(normalized) as { detail?: unknown; error?: unknown; message?: unknown }
     if (typeof parsed.detail === 'string' && parsed.detail.trim()) return parsed.detail
@@ -56,17 +54,13 @@ export function extractResponseMessage(
       parsed.detail && typeof parsed.detail === 'object' && 'message' in parsed.detail
       && typeof parsed.detail.message === 'string'
       && parsed.detail.message.trim()
-    ) {
-      return parsed.detail.message
-    }
+    ) { return parsed.detail.message }
     if (typeof parsed.error === 'string' && parsed.error.trim()) return parsed.error
     if (typeof parsed.message === 'string' && parsed.message.trim()) return parsed.message
   } catch {
     // Fall through to plain-text handling below.
   }
-  if (/^\s*</.test(normalized) || /internal server error/i.test(normalized)) {
-    return nonJsonErrorMessage
-  }
+  if (/^\s*</.test(normalized) || /internal server error/i.test(normalized)) { return nonJsonErrorMessage }
   return normalized
 }
 

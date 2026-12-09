@@ -73,9 +73,7 @@ def test_build_sprint_plan_payload_reports_behind_and_ahead():
 
 def test_schedule_includes_deadline_and_handles_single_day():
     palace = SprintPalaceItem(1, "P", 1, "S", 5, 0)
-    days = schedule_new_palaces_balanced(
-        [palace], start_date=date(2026, 12, 10), target_date=date(2026, 12, 10)
-    )
+    days = schedule_new_palaces_balanced([palace], start_date=date(2026, 12, 10), target_date=date(2026, 12, 10))
     assert days == [{"date": "2026-12-10", "palace_ids": [1]}]
 
 
@@ -83,9 +81,7 @@ def test_schedule_rejects_target_before_start():
     import pytest
 
     with pytest.raises(ValueError, match="target_date"):
-        schedule_new_palaces_balanced(
-            [], start_date=date(2026, 12, 11), target_date=date(2026, 12, 10)
-        )
+        schedule_new_palaces_balanced([], start_date=date(2026, 12, 11), target_date=date(2026, 12, 10))
 
 
 def test_payload_ignores_duplicate_deleted_and_empty_palaces():

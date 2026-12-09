@@ -42,10 +42,7 @@ const BLOCK_STYLE: Record<AiBlockKind, { icon: LucideIcon; accent: string; card:
   other: { icon: Sparkles, accent: 'text-qf-muted', card: 'border-qf-border bg-qf-glass' },
 }
 
-const BODY_CLASS: Partial<Record<AiBlockKind, string>> = {
-  conclusion: 'qf-ai-conclusion',
-  mnemonic: 'qf-ai-mnemonic',
-}
+const BODY_CLASS: Partial<Record<AiBlockKind, string>> = { conclusion: 'qf-ai-conclusion', mnemonic: 'qf-ai-mnemonic' }
 
 /** 按约定的块格式把回答渲染成卡片；没有块标记就当普通 Markdown。 */
 export function AiAnswer({ text, streaming = false }: { text: string; streaming?: boolean }) {

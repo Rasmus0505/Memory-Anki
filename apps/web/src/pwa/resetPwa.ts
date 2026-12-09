@@ -1,10 +1,7 @@
 const PWA_CACHE_PREFIXES = ['memory-anki-pwa-', 'memory-anki-mobile-'] as const
 const ROOT_SERVICE_WORKER_SCOPE_PATH = '/'
 
-export interface PwaResetResult {
-  unregisteredServiceWorkers: number
-  deletedCaches: number
-}
+export interface PwaResetResult { unregisteredServiceWorkers: number; deletedCaches: number }
 
 function isTargetPwaCache(cacheName: string) {
   return PWA_CACHE_PREFIXES.some((prefix) => cacheName.startsWith(prefix))

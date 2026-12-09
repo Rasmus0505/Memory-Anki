@@ -151,8 +151,12 @@ class OxfordEngineTests(TestCase):
         self.assertIn("love", html)
         self.assertIn("strong feeling", html)
         self.assertIn("dict-speaker", html)
-        self.assertEqual(result["audio"]["uk"], "https://www.oxfordlearnersdictionaries.com/media/english/uk_pron/love_uk.mp3")
-        self.assertEqual(result["audio"]["us"], "https://www.oxfordlearnersdictionaries.com/media/english/us_pron/love_us.mp3")
+        self.assertEqual(
+            result["audio"]["uk"], "https://www.oxfordlearnersdictionaries.com/media/english/uk_pron/love_uk.mp3"
+        )
+        self.assertEqual(
+            result["audio"]["us"], "https://www.oxfordlearnersdictionaries.com/media/english/us_pron/love_us.mp3"
+        )
 
 
 class BingEngineTests(TestCase):
@@ -186,7 +190,9 @@ class CollinsEngineTests(TestCase):
 
 class AudioProxyTests(TestCase):
     def test_allows_dictionary_hosts_and_rejects_ssrf(self) -> None:
-        self.assertTrue(is_allowed_audio_url("https://www.oxfordlearnersdictionaries.com/media/english/us_pron/love.mp3"))
+        self.assertTrue(
+            is_allowed_audio_url("https://www.oxfordlearnersdictionaries.com/media/english/us_pron/love.mp3")
+        )
         self.assertFalse(is_allowed_audio_url("http://www.oxfordlearnersdictionaries.com/x.mp3"))
         self.assertFalse(is_allowed_audio_url("https://127.0.0.1/secret.mp3"))
         self.assertFalse(is_allowed_audio_url("https://evil.example/x.mp3"))
@@ -196,7 +202,12 @@ class AudioProxyTests(TestCase):
             "love",
             {
                 "status": "ok",
-                "entries": [{"id": "e0", "html": '<button class="dict-speaker" data-src-mp3="https://www.collinsdictionary.com/sounds/love.mp3"></button>'}],
+                "entries": [
+                    {
+                        "id": "e0",
+                        "html": '<button class="dict-speaker" data-src-mp3="https://www.collinsdictionary.com/sounds/love.mp3"></button>',
+                    }
+                ],
                 "audio": {"us": None, "uk": None},
                 "error": None,
                 "sourceUrl": "https://www.collinsdictionary.com/dictionary/english/love",
@@ -209,7 +220,9 @@ class AudioProxyTests(TestCase):
             proxied_audio_url("https://dict.youdao.com/dictvoice?audio=love&type=2"),
             "/api/v1/english-lookup/audio?url=https%3A%2F%2Fdict.youdao.com%2Fdictvoice%3Faudio%3Dlove%26type%3D2",
         )
-        rewritten = rewrite_speaker_urls('data-src-mp3="https://www.oxfordlearnersdictionaries.com/media/english/uk_pron/a.mp3"', "love")
+        rewritten = rewrite_speaker_urls(
+            'data-src-mp3="https://www.oxfordlearnersdictionaries.com/media/english/uk_pron/a.mp3"', "love"
+        )
         self.assertIn("accent=uk", rewritten)
 
     def test_fetch_voice_uses_youdao_and_caches(self) -> None:

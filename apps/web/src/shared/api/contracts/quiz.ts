@@ -9,10 +9,7 @@ export type PalaceQuizQuestionType =
   | 'statement_set'
   | 'cloze_choice'
   | 'short_answer'
-export interface PalaceQuizOption {
-  id: string
-  text: string
-}
+export interface PalaceQuizOption { id: string; text: string }
 
 export interface PalaceQuizSourceMeta {
   source_kind: string
@@ -184,6 +181,4 @@ export type PalaceQuizOcrSourceDraft = Omit<
   PalaceQuizOcrSource,
   'id' | 'palace_id' | 'created_at' | 'updated_at'
 >
-
-
 

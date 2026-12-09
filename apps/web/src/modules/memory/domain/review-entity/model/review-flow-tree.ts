@@ -62,11 +62,7 @@ function getNodeId(node: MindMapDocNode | undefined, fallbackId: string) {
   return String(data.uid ?? data.memoryAnkiId ?? fallbackId)
 }
 
-function normalizeNode(
-  node: MindMapDocNode | undefined,
-  fallbackId: string,
-  parentId: string | null,
-): ReviewMindMapNode {
+function normalizeNode(node: MindMapDocNode | undefined, fallbackId: string, parentId: string | null): ReviewMindMapNode {
   const data = node?.data ?? {}
   const children = Array.isArray(node?.children) ? node.children : []
   const id = getNodeId(node, fallbackId)
@@ -82,19 +78,12 @@ function normalizeNode(
   }
 }
 
-export function buildReviewTree(
-  doc: MindMapDoc | null,
-  fallbackTitle: string,
-): ReviewMindMapNode {
-  if (!doc?.root) {
-    return { id: 'root', text: fallbackTitle || '未命名导图', note: '', parentId: null, children: [] }
-  }
+export function buildReviewTree(doc: MindMapDoc | null, fallbackTitle: string): ReviewMindMapNode {
+  if (!doc?.root) { return { id: 'root', text: fallbackTitle || '未命名导图', note: '', parentId: null, children: [] } }
   return normalizeNode(doc.root, 'root', null)
 }
 
-export function flattenNodes(
-  root: ReviewMindMapNode,
-): Map<string, ReviewMindMapNode> {
+export function flattenNodes(root: ReviewMindMapNode): Map<string, ReviewMindMapNode> {
   const map = new Map<string, ReviewMindMapNode>()
   const walk = (node: ReviewMindMapNode) => {
     map.set(node.id, node)
@@ -104,18 +93,13 @@ export function flattenNodes(
   return map
 }
 
-export function sanitizeCheckpointNodeIds(
-  root: ReviewMindMapNode,
-  checkpointIds: Iterable<string>,
-) {
+export function sanitizeCheckpointNodeIds(root: ReviewMindMapNode, checkpointIds: Iterable<string>) {
   const validIds = new Set(collectNodeIds(root))
   validIds.delete(root.id)
   const result: string[] = []
   for (const value of checkpointIds) {
     const id = String(value || '').trim()
-    if (id && validIds.has(id) && !result.includes(id)) {
-      result.push(id)
-    }
+    if (id && validIds.has(id) && !result.includes(id)) { result.push(id) }
   }
   return result
 }
@@ -138,9 +122,7 @@ function buildCheckpointRevealState(
     } else {
       const previousState = previous?.[node.id]
       next[node.id] = previousState === 'revealed' ? 'revealed' : 'placeholder'
-      if (next[node.id] !== 'revealed') {
-        blocked = true
-      }
+      if (next[node.id] !== 'revealed') { blocked = true }
     }
     for (const child of node.children) {
       walk(child, blocked)
@@ -215,10 +197,7 @@ export function countRevealedInMap(map: Record<string, string> | null | undefine
 }
 
 /** Normalize a host-provided reveal scope without excluding the root node. */
-function sanitizeAllowedNodeIds(
-  root: ReviewMindMapNode,
-  allowedNodeIds: Iterable<string>,
-) {
+function sanitizeAllowedNodeIds(root: ReviewMindMapNode, allowedNodeIds: Iterable<string>) {
   const validIds = new Set(collectNodeIds(root))
   const result = new Set<string>([root.id])
   for (const value of allowedNodeIds) {
@@ -228,10 +207,7 @@ function sanitizeAllowedNodeIds(
   return result
 }
 
-function resolveAllowedNodeIds(
-  root: ReviewMindMapNode | null,
-  options: RevealFlowOptions = {},
-) {
+function resolveAllowedNodeIds(root: ReviewMindMapNode | null, options: RevealFlowOptions = {}) {
   if (!root || options.allowedNodeIds == null) return null
   return sanitizeAllowedNodeIds(root, options.allowedNodeIds)
 }
@@ -252,10 +228,7 @@ function hideNodeAndDescendants(
   return next
 }
 
-export function sanitizeRedNodeIds(
-  root: ReviewMindMapNode,
-  previous: Iterable<string>,
-) {
+export function sanitizeRedNodeIds(root: ReviewMindMapNode, previous: Iterable<string>) {
   const validIds = new Set(collectNodeIds(root))
   validIds.delete(root.id)
   return new Set([...previous].filter((id) => validIds.has(id)))
@@ -302,10 +275,7 @@ function findNextPendingLevel(
   return []
 }
 
-function selectRevealTargets(
-  pendingLevel: ReviewMindMapNode[],
-  options: RevealFlowOptions,
-): ReviewMindMapNode[] {
+function selectRevealTargets(pendingLevel: ReviewMindMapNode[], options: RevealFlowOptions): ReviewMindMapNode[] {
   return options.revealGranularity === 'single' ? pendingLevel.slice(0, 1) : pendingLevel
 }
 
@@ -324,9 +294,7 @@ export function collectBulkRevealTargets(
 ): ReviewMindMapNode[] {
   const node = nodeMap.get(nodeId)
   if (!node) return []
-  if (scope === 'direct-children') {
-    return [...node.children]
-  }
+  if (scope === 'direct-children') { return [...node.children] }
   const targets: ReviewMindMapNode[] = []
   const seen = new Set<string>([node.id])
   const walk = (current: ReviewMindMapNode) => {
@@ -341,10 +309,7 @@ export function collectBulkRevealTargets(
   return targets
 }
 
-function resolveFocusNodeIds(
-  root: ReviewMindMapNode | null,
-  options: RevealFlowOptions = {},
-): string[] {
+function resolveFocusNodeIds(root: ReviewMindMapNode | null, options: RevealFlowOptions = {}): string[] {
   if (!root || options.mode === 'segment-checkpoint') return []
   return sanitizeCheckpointNodeIds(root, options.focusNodeIds ?? [])
 }
@@ -446,10 +411,7 @@ function findRevealPath(root: ReviewMindMapNode | null, targetId: string): strin
   return visit(root) ? path : []
 }
 
-function collectNewlyVisibleRevealIds(
-  before: Record<string, RevealState>,
-  after: Record<string, RevealState>,
-): string[] {
+function collectNewlyVisibleRevealIds(before: Record<string, RevealState>, after: Record<string, RevealState>): string[] {
   const ids = new Set([...Object.keys(before), ...Object.keys(after)])
   const changed: string[] = []
   for (const id of ids) {
@@ -507,12 +469,8 @@ export function planTargetRevealAdvances(
     if (state === 'revealed') return true
     if (pathIndex === 0) return advance(nodeId)
     if (!revealPathTarget(pathIndex - 1)) return false
-    if ((nextRevealMap[nodeId] ?? 'hidden') === 'hidden') {
-      advance(path[pathIndex - 1])
-    }
-    if ((nextRevealMap[nodeId] ?? 'hidden') === 'placeholder') {
-      advance(nodeId)
-    }
+    if ((nextRevealMap[nodeId] ?? 'hidden') === 'hidden') { advance(path[pathIndex - 1]) }
+    if ((nextRevealMap[nodeId] ?? 'hidden') === 'placeholder') { advance(nodeId) }
     return (nextRevealMap[nodeId] ?? 'hidden') === 'revealed'
   }
 
@@ -547,9 +505,7 @@ export function advanceRevealStateForNodeClick(
   // Flip only this card when it is a placeholder. A revealed parent advances
   // through its descendants in level order so the parent itself can drive the
   // whole branch without requiring the learner to select each child.
-  if (state === 'placeholder') {
-    return {...revealMap, [nodeId]: 'revealed' }
-  }
+  if (state === 'placeholder') { return {...revealMap, [nodeId]: 'revealed' } }
   if (state !== 'revealed') return revealMap
 
   const pendingLevel = findNextPendingLevel(node, revealMap, allowedNodeIds)
@@ -569,9 +525,7 @@ export function advanceRevealStateForNodeClick(
   } else {
     // Second phase: reveal the selected placeholders together.
     for (const child of targets) {
-      if ((next[child.id] ?? 'hidden') === 'placeholder') {
-        next[child.id] = 'revealed'
-      }
+      if ((next[child.id] ?? 'hidden') === 'placeholder') { next[child.id] = 'revealed' }
     }
   }
   return next
@@ -736,10 +690,7 @@ function lineStyleForChildSubtree(
   return EXPANDING_LINE_STYLE
 }
 
-function buildLineStylesByParentId(
-  root: ReviewMindMapNode,
-  revealMap: Record<string, RevealState>,
-) {
+function buildLineStylesByParentId(root: ReviewMindMapNode, revealMap: Record<string, RevealState>) {
   // Map: childNodeId → edge style for the link from its parent into this child.
   const stylesByChildId = new Map<string, Record<string, string | number>>()
 
@@ -800,17 +751,13 @@ const REVEALED_STRIP_KEYS = [
 
 function clearPlaceholderContentFields(data: Record<string, unknown>) {
   const nextData = { ...data }
-  PLACEHOLDER_CONTENT_KEYS.forEach((key) => {
-    delete nextData[key]
-  })
+  PLACEHOLDER_CONTENT_KEYS.forEach((key) => { delete nextData[key] })
   return nextData
 }
 
 function stripRevealedLayoutFields(data: Record<string, unknown>) {
   const nextData = { ...data }
-  REVEALED_STRIP_KEYS.forEach((key) => {
-    delete nextData[key]
-  })
+  REVEALED_STRIP_KEYS.forEach((key) => { delete nextData[key] })
   return nextData
 }
 
@@ -827,11 +774,7 @@ function buildVisibleEditorDoc(
   redNodeIds: Set<string>,
 ): MindMapDoc {
   if (!source?.root) {
-    return {
-      root: { data: { text: fallbackTitle || '未命名导图' }, children: [] },
-      layout: 'mindMap',
-      theme: DEFAULT_THEME,
-    }
+    return { root: { data: { text: fallbackTitle || '未命名导图' }, children: [] }, layout: 'mindMap', theme: DEFAULT_THEME }
   }
 
   const reviewRoot = nodeMap.get(getNodeId(source.root, 'root'))
@@ -839,11 +782,7 @@ function buildVisibleEditorDoc(
     ? buildLineStylesByParentId(reviewRoot, revealMap)
     : new Map<string, Record<string, string | number>>()
 
-  const walk = (
-    node: MindMapDocNode | undefined,
-    fallbackId: string,
-    forceVisible = false,
-  ): MindMapDocNode | null => {
+  const walk = (node: MindMapDocNode | undefined, fallbackId: string, forceVisible = false): MindMapDocNode | null => {
     if (!node) return null
     const id = getNodeId(node, fallbackId)
     const revealState = revealMap[id] ?? 'hidden'
@@ -859,9 +798,7 @@ function buildVisibleEditorDoc(
       if (!plainText(nextData.text)) {
         nextData.text = fallbackId === 'root' ? fallbackTitle || '未命名导图' : nodeMap.get(id)?.text || ''
       }
-      if (hasYellowEmphasisMarkup(nextData.text)) {
-        nextData.richText = true
-      }
+      if (hasYellowEmphasisMarkup(nextData.text)) { nextData.richText = true }
     } else {
       nextData = clearPlaceholderContentFields(nextData)
       nextData.text = '待回忆'
@@ -896,34 +833,7 @@ function buildVisibleEditorDoc(
     view: null,
   }
 }
-
-export function revealRemainingNodes(
-  root: ReviewMindMapNode,
-  revealMap: Record<string, RevealState>,
-  redNodeIds: Set<string>,
-) {
-  const nextRevealMap = { ...revealMap }
-  const nextRedNodeIds = new Set(redNodeIds)
-  let revealedRemaining = false
-
-  const walk = (node: ReviewMindMapNode) => {
-    const currentState = nextRevealMap[node.id] ?? 'hidden'
-    if (node.id !== root.id && currentState !== 'revealed') {
-      nextRevealMap[node.id] = 'revealed'
-      nextRedNodeIds.add(node.id)
-      revealedRemaining = true
-    }
-    node.children.forEach(walk)
-  }
-
-  walk(root)
-  return { revealMap: nextRevealMap, redNodeIds: nextRedNodeIds, revealedRemaining }
-}
-
-export function allNodesRevealed(
-  root: ReviewMindMapNode,
-  revealMap: Record<string, RevealState>,
-) {
+export function allNodesRevealed(root: ReviewMindMapNode, revealMap: Record<string, RevealState>) {
   const ids = collectNodeIds(root).filter((id) => id !== root.id)
   return (ids.length > 0 && ids.every((id) => (revealMap[id] ?? 'hidden') === 'revealed'))
 }

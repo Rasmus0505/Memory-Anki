@@ -149,12 +149,8 @@ export function resolveUnitAndPalace({
 
   let matchedUnit: CandidateUnitEntry | undefined
   if (rawUnitHint) {
-    if (preferredUnits.length > 0) {
-      matchedUnit = findUnitByHint(preferredUnits, rawUnitHint, palaceId || null)
-    }
-    if (!matchedUnit) {
-      matchedUnit = findUnitByHint(allUnits, rawUnitHint, palaceId || null)
-    }
+    if (preferredUnits.length > 0) { matchedUnit = findUnitByHint(preferredUnits, rawUnitHint, palaceId || null) }
+    if (!matchedUnit) { matchedUnit = findUnitByHint(allUnits, rawUnitHint, palaceId || null) }
   }
 
   if (!matchedUnit && nodeId) {
@@ -188,20 +184,14 @@ export function resolveUnitAndPalace({
     }
   }
 
-  if (!palaceId && matchedUnit) {
-    palaceId = matchedUnit.palaceId
-  }
+  if (!palaceId && matchedUnit) { palaceId = matchedUnit.palaceId }
 
-  if (!palaceId) {
-    palaceId = preferredUnits[0]?.palaceId ?? fallbackPalaceId ?? allUnits[0]?.palaceId ?? 0
-  }
+  if (!palaceId) { palaceId = preferredUnits[0]?.palaceId ?? fallbackPalaceId ?? allUnits[0]?.palaceId ?? 0 }
 
   if (!matchedUnit && palaceId) {
     matchedUnit = preferredUnits.find((u) => u.palaceId === palaceId) ?? allUnits.find((u) => u.palaceId === palaceId)
   }
-  if (!matchedUnit) {
-    matchedUnit = preferredUnits[0] ?? allUnits[0]
-  }
+  if (!matchedUnit) { matchedUnit = preferredUnits[0] ?? allUnits[0] }
 
   if (!palaceId && matchedUnit) palaceId = matchedUnit.palaceId
   if (!nodeId && matchedUnit?.card) nodeId = matchedUnit.card.anchor_uid || bindingData?.roots[palaceId] || ''

@@ -28,9 +28,7 @@ export function resolveFxGate(scene: FxScene): FxGate {
   const haptic = settings.hapticsEnabled && osMotion
   const volumeFor = (key: FeedbackSceneKey) => getSceneEffectiveVolume(settings, key)
 
-  if (scene === 'ambient') {
-    return { motion: baseMotion, sound: false, haptic: false, volume: 0 }
-  }
+  if (scene === 'ambient') { return { motion: baseMotion, sound: false, haptic: false, volume: 0 } }
   if (scene === 'review') {
     const review = settings.scenes.review
     return {

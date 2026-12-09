@@ -10,13 +10,9 @@ export interface ParsedQuizStem {
 export function splitQuizStemMeta(stem: string | null | undefined): ParsedQuizStem {
   const raw = String(stem ?? '')
   const match = raw.match(LEADING_STEM_META_RE)
-  if (!match) {
-    return { metaTags: [], body: raw }
-  }
+  if (!match) { return { metaTags: [], body: raw } }
   const body = match[2].trimStart()
-  if (!body) {
-    return { metaTags: [], body: raw }
-  }
+  if (!body) { return { metaTags: [], body: raw } }
   const metaTags = match[1].match(/【[^】]+】/g) ?? []
   return { metaTags, body }
 }

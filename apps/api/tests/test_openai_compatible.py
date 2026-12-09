@@ -16,7 +16,7 @@ def test_extract_chat_completion_text_from_structured_content_body() -> None:
         '{"choices":[{"message":{"content":['
         '{"type":"text","text":"第一行"},'
         '{"type":"output_text","text":"第二行"}'
-        ']}}]}'
+        "]}}]}"
     )
 
     assert client.extract_chat_completion_text_from_body(body) == "第一行\n第二行"

@@ -54,9 +54,7 @@ export default function EnglishPracticeReviewView() {
 
   async function handleRate(rating: 'again' | 'good' | 'easy') {
     if (!current) return
-    if (cardRef.current) {
-      cue(rating === 'again' ? 'answer.wrong' : 'answer.correct', { paper: cardRef.current })
-    }
+    if (cardRef.current) { cue(rating === 'again' ? 'answer.wrong' : 'answer.correct', { paper: cardRef.current }) }
     await rateEnglishPracticeReviewItemApi(current.id, rating)
     setSessionDoneCount((c) => c + 1)
     setRevealed(false)
@@ -171,11 +169,7 @@ export default function EnglishPracticeReviewView() {
 
             {/* Reveal / Answer Panel */}
             {!revealed ? (
-              <Button
-                className="min-h-11 gap-2"
-                onClick={() => setRevealed(true)}
-                data-testid="english-review-reveal"
-              >
+              <Button className="min-h-11 gap-2" onClick={() => setRevealed(true)} data-testid="english-review-reveal" >
                 <Eye className="size-4" />
                 先回忆 · 点击核对
               </Button>

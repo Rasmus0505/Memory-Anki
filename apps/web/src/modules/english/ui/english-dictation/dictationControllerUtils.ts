@@ -12,10 +12,7 @@ export const EMPTY_SESSION: DictationSentenceSession = {
   usedHint: false,
 }
 
-export interface SentenceStats {
-  errors: number
-  hints: number
-}
+export interface SentenceStats { errors: number; hints: number }
 
 export interface DictationRoundStats {
   firstTry: number
@@ -80,9 +77,7 @@ export function buildSummaryStats(
 export function buildResumeHint(settings: EnglishPracticeSettings) {
   const pauseLabel = settings.shortcuts.pause_session ? getShortcutLabel(settings.shortcuts.pause_session) : ''
   const replayLabel = settings.shortcuts.replay_sentence ? getShortcutLabel(settings.shortcuts.replay_sentence) : ''
-  if (!pauseLabel && !replayLabel) {
-    return '视频与听写都停在这一刻。按继续按钮恢复。'
-  }
+  if (!pauseLabel && !replayLabel) { return '视频与听写都停在这一刻。按继续按钮恢复。' }
   return `视频与听写都停在这一刻。按 ${[pauseLabel, replayLabel].filter(Boolean).join(' 或 ')} 继续。`
 }
 
@@ -121,9 +116,7 @@ export function resolvePlaybackBoundary(
   // the whole course on every video frame.
   if (
     timeMs >= current.startMs - PLAYBACK_END_EPSILON_MS && timeMs < current.endMs - PLAYBACK_END_EPSILON_MS
-  ) {
-    return { kind: 'continue' }
-  }
+  ) { return { kind: 'continue' } }
 
   const last = sentences[sentences.length - 1]
   if (timeMs >= last.endMs - PLAYBACK_END_EPSILON_MS) return { kind: 'pause' }
@@ -133,9 +126,7 @@ export function resolvePlaybackBoundary(
       timeMs >= sentence.startMs - PLAYBACK_END_EPSILON_MS && timeMs < sentence.endMs - PLAYBACK_END_EPSILON_MS,
   )
   const upcoming = containing ?? sentences.find((sentence) => sentence.startMs > timeMs) ?? last
-  if (upcoming.index !== currentIndex) {
-    return { kind: 'advance', index: upcoming.index }
-  }
+  if (upcoming.index !== currentIndex) { return { kind: 'advance', index: upcoming.index } }
   return { kind: 'continue' }
 }
 

@@ -21,19 +21,11 @@ vi.mock('@/app/shell/UsbCourier', () => ({
   useCourierDecisionPrompt: () => ({ open: false, setOpen: vi.fn() }),
 }))
 
-vi.mock('@/app/providers/useClientPreferenceBootstrap', () => ({
-  useClientPreferenceBootstrap: () => undefined,
-}))
+vi.mock('@/app/providers/useClientPreferenceBootstrap', () => ({ useClientPreferenceBootstrap: () => undefined }))
 
 describe('AppShell', () => {
   it('renders core navigation sections including English and Settings without removed progress/debug chrome', () => {
-    render(
-      <MemoryRouter initialEntries={['/palaces']}>
-        <AppShell>
-          <div>main content</div>
-        </AppShell>
-      </MemoryRouter>,
-    )
+    render(<MemoryRouter initialEntries={['/palaces']}><AppShell><div>main content</div></AppShell></MemoryRouter>)
 
     expect(screen.getAllByText('刷题流').length).toBeGreaterThan(0)
     expect(screen.getAllByText('思维导图').length).toBeGreaterThan(0)

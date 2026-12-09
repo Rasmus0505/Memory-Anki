@@ -35,18 +35,13 @@ export function buildGuidedMindMapModel(editorState: MindMapEditorState) {
     })
   }
 
-  if (doc.root) {
-    walk(doc.root, null, [])
-  }
+  if (doc.root) { walk(doc.root, null, []) }
 
   const rootUid = nodes[0]?.uid ?? null
   return { nodes, byUid, rootUid }
 }
 
-export function getGuidedPath(
-  byUid: Map<string, GuidedMindMapNode>,
-  nodeUid: string | null,
-) {
+export function getGuidedPath(byUid: Map<string, GuidedMindMapNode>, nodeUid: string | null) {
   const path: GuidedMindMapNode[] = []
   let current = nodeUid ? byUid.get(nodeUid) ?? null : null
   while (current) {
@@ -58,23 +53,4 @@ export function getGuidedPath(
 
 export function toGuidedSelection(node: GuidedMindMapNode): MindMapSelection {
   return { uid: node.uid, text: node.text, note: '', memoryAnkiId: null, memoryAnkiNodeType: null, rawData: {} }
-}
-
-export function collectSubtreeUids(
-  nodes: GuidedMindMapNode[],
-  nodeUid: string,
-  rootUid: string | null,
-) {
-  const descendants = new Set<string>([nodeUid])
-  let changed = true
-  while (changed) {
-    changed = false
-    nodes.forEach((node) => {
-      if (node.parentUid && descendants.has(node.parentUid) && !descendants.has(node.uid)) {
-        descendants.add(node.uid)
-        changed = true
-      }
-    })
-  }
-  return [...descendants].filter((uid) => uid !== rootUid)
 }

@@ -13,9 +13,7 @@ export function useMindMapEnglishMode() {
   resetRef.current = lookup.reset
 
   const handleEnglishWordClick = useCallback(
-    (word: string, event: ReactMouseEvent<HTMLElement>) => {
-      handleLookupWordRef.current(word, event)
-    },
+    (word: string, event: ReactMouseEvent<HTMLElement>) => { handleLookupWordRef.current(word, event) },
     [],
   )
 

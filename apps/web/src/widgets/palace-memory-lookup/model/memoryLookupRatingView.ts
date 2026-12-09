@@ -29,9 +29,7 @@ function keepPermanentMarks(node: EditorDocNode): EditorDocNode[] {
   return kept
 }
 
-export function pruneToPermanentMarks(
-  doc: EditorDoc | string | null | undefined,
-): EditorDoc | null {
+export function pruneToPermanentMarks(doc: EditorDoc | string | null | undefined): EditorDoc | null {
   const resolved = coerceEditorDoc(doc)
   if (!resolved?.root) return null
   const root = resolved.root
@@ -39,9 +37,7 @@ export function pruneToPermanentMarks(
 }
 
 /** Derived editor state for the rating view. The source state is not mutated. */
-export function buildRatingEditorState(
-  state: MindMapEditorState,
-): MindMapEditorState {
+export function buildRatingEditorState(state: MindMapEditorState): MindMapEditorState {
   const pruned = pruneToPermanentMarks(state.editor_doc as EditorDoc | string | null)
   return { ...state, editor_doc: pruned ? (pruned as Record<string, unknown>) : state.editor_doc }
 }
@@ -77,10 +73,7 @@ export function buildPermanentMarkRatingRows(
   })
 }
 
-export function descendantPermanentMarkUids(
-  doc: EditorDoc | string | null | undefined,
-  nodeUid: string,
-): string[] {
+export function descendantPermanentMarkUids(doc: EditorDoc | string | null | undefined, nodeUid: string): string[] {
   const resolved = coerceEditorDoc(doc)
   if (!resolved?.root) return []
   let target: EditorDocNode | null = null

@@ -64,9 +64,7 @@ export default function PalaceView() {
   const palace = (meta as PalaceMeta | null) ?? (preparedEditor?.palace as PalaceMeta | null) ?? null
   const editorState = sessionEditorState ?? (preparedEditor ? readMindMapEditorState(preparedEditor) : null)
   const [currentNodeUid, setCurrentNodeUid] = useState<string | null>(null)
-  const handlePracticeCurrentNodeUid = useCallback((uid: string | null) => {
-    setCurrentNodeUid(uid)
-  }, [])
+  const handlePracticeCurrentNodeUid = useCallback((uid: string | null) => { setCurrentNodeUid(uid) }, [])
   const practice = usePalacePracticeMode({
     palaceId,
     editorState,
@@ -85,14 +83,10 @@ export default function PalaceView() {
     }
     let cancelled = false
     const scheduleMount = () => {
-      if (!cancelled) {
-        setShouldMountMindMap(true)
-      }
+      if (!cancelled) { setShouldMountMindMap(true) }
     }
     if (typeof window !== 'undefined' && typeof window.requestAnimationFrame === 'function') {
-      const frameId = window.requestAnimationFrame(() => {
-        window.setTimeout(scheduleMount, 0)
-      })
+      const frameId = window.requestAnimationFrame(() => { window.setTimeout(scheduleMount, 0) })
       return () => {
         cancelled = true
         window.cancelAnimationFrame(frameId)
@@ -112,9 +106,7 @@ export default function PalaceView() {
     enabled: Boolean(palace?.id),
   })
 
-  if (!palaceId || (!palace && (isLoading || isStudyTextLibraryPending()))) {
-    return <LoadingState text="正在准备宫殿…" />
-  }
+  if (!palaceId || (!palace && (isLoading || isStudyTextLibraryPending()))) { return <LoadingState text="正在准备宫殿…" /> }
 
   if (!palace || !editorState) {
     return <div className="flex min-h-[60vh] items-center justify-center text-sm text-destructive">{error || '未找到该宫殿。'}</div>
@@ -134,15 +126,11 @@ export default function PalaceView() {
       await mindMapFrameRef.current?.exitFullscreen()
       return
     }
-    if (mindMapFullscreen) {
-      setMindMapFullscreen(false)
-    }
+    if (mindMapFullscreen) { setMindMapFullscreen(false) }
     await mindMapFrameRef.current?.enterFullscreen()
   }
 
-  const handleOpenQuizPage = () => {
-    openQuizLauncher({ palaceId: palace.id, scene: 'practice' })
-  }
+  const handleOpenQuizPage = () => { openQuizLauncher({ palaceId: palace.id, scene: 'practice' }) }
 
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-2">
@@ -231,16 +219,12 @@ export default function PalaceView() {
                 immersiveAction={isPwaClient ? null : {
                   label: '半屏编辑',
                   active: mindMapFullscreen,
-                  onClick: () => {
-                    void handleImmersiveToolbarToggle()
-                  },
+                  onClick: () => { void handleImmersiveToolbarToggle() },
                 }}
                 nativeFullscreenAction={{
                   label: isPwaClient ? mindMapNativeFullscreen ? '退出全屏' : '全屏编辑' : '全屏编辑',
                   active: mindMapNativeFullscreen,
-                  onClick: () => {
-                    void handleNativeFullscreenToolbarToggle()
-                  },
+                  onClick: () => { void handleNativeFullscreenToolbarToggle() },
                 }}
                 clearUiAction={{
                   label: '清屏',

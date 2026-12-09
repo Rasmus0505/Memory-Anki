@@ -136,10 +136,7 @@ function renderEnglishInteractiveLabel(
  * split only text nodes into clickable words. Input is already sanitized; only
  * the emphasis attribute is carried over, inline styles are dropped for CSS.
  */
-function renderSanitizedRichHtml(
-  html: string,
-  renderText: (text: string, key: string) => ReactNode,
-): ReactNode[] {
+function renderSanitizedRichHtml(html: string, renderText: (text: string, key: string) => ReactNode): ReactNode[] {
   if (typeof DOMParser === 'undefined') return [renderText(stripMindMapHtml(html), 'plain')]
   const doc = new DOMParser().parseFromString(`<body>${html}</body>`, 'text/html')
   const walk = (nodes: NodeListOf<ChildNode>, path: string): ReactNode[] =>
@@ -154,9 +151,7 @@ function renderSanitizedRichHtml(
       // nodrag stays on the emphasis node itself so a browser that reparents
       // invalid markup still cannot hand the press to React Flow drag.
       const emphasisClass = emphasis === 'highlight' ? 'nodrag' : undefined
-      if (tag === 'div') {
-        return <div key={key} className={emphasisClass} data-emphasis={emphasis}>{children}</div>
-      }
+      if (tag === 'div') { return <div key={key} className={emphasisClass} data-emphasis={emphasis}>{children}</div> }
       if (tag === 'u') return <u key={key}>{children}</u>
       if (tag === 'mark') {
         return <mark key={key} className="nodrag" data-emphasis={emphasis ?? 'highlight'}>{children}</mark>

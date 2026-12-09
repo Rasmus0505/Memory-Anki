@@ -2,7 +2,6 @@ from __future__ import annotations
 
 import json
 import logging
-import mimetypes
 import shutil
 from pathlib import Path
 from typing import Any
@@ -263,13 +262,3 @@ def normalize_completed_indexes(values: list[Any], *, sentence_count: int) -> li
     return sorted(result)
 
 
-def derive_course_title(filename: str) -> str:
-    stem = Path(filename or "").stem.strip()
-    if not stem:
-        return "未命名英语课程"
-    return stem.replace("_", " ").strip() or "未命名英语课程"
-
-
-def guess_media_type(filename: str) -> str:
-    guessed = mimetypes.guess_type(filename or "")[0]
-    return guessed or "video/mp4"

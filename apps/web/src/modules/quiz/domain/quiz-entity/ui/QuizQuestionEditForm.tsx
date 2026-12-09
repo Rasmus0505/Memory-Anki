@@ -25,9 +25,7 @@ export function QuizQuestionEditForm({ question, saving = false, onSave, onCance
 }) {
   const [form, setForm] = useState<QuizQuestionFormState>(() => buildQuestionFormFromQuestion(question))
 
-  useEffect(() => {
-    setForm(buildQuestionFormFromQuestion(question))
-  }, [question])
+  useEffect(() => { setForm(buildQuestionFormFromQuestion(question)) }, [question])
 
   const isChoice = form.question_type === 'multiple_choice'
   const update = (patch: Partial<QuizQuestionFormState>) => setForm((current) => ({ ...current, ...patch }))

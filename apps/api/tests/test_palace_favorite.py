@@ -62,9 +62,7 @@ def test_favorite_ids_skip_deleted_and_archived(client):
     archived = _create_palace(client, "归档的")
     kept = _create_palace(client, "保留的")
     for palace_id in (deleted, archived, kept):
-        assert client.put(
-            f"/api/v1/palaces/{palace_id}/favorite", json={"is_favorite": True}
-        ).status_code == 200
+        assert client.put(f"/api/v1/palaces/{palace_id}/favorite", json={"is_favorite": True}).status_code == 200
 
     assert client.delete(f"/api/v1/palaces/{deleted}").status_code == 200
     assert client.put(f"/api/v1/palaces/{archived}/archive", json={"archived": True}).status_code == 200

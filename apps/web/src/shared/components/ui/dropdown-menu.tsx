@@ -39,10 +39,7 @@ type DropdownMenuContentProps = React.ComponentPropsWithoutRef<
 const DropdownMenuContent = React.forwardRef<
   React.ElementRef<typeof DropdownMenuPrimitive.Content>,
   DropdownMenuContentProps
->(function DropdownMenuContent(
-  { className, sideOffset = 4, container, ...props },
-  ref,
-) {
+>(function DropdownMenuContent({ className, sideOffset = 4, container, ...props }, ref) {
   // Re-resolve when the content mounts/opens so native fullscreen transitions
   // after the toolbar first rendered still pick the correct host.
   const portalContainer = resolveOverlayPortalContainer(container)
@@ -103,11 +100,7 @@ const DropdownMenuLabel = React.forwardRef<
   React.ComponentPropsWithoutRef<typeof DropdownMenuPrimitive.Label>
 >(function DropdownMenuLabel({ className, ...props }, ref) {
   return (
-    <DropdownMenuPrimitive.Label
-      ref={ref}
-      className={cn('px-2 py-1.5 text-sm font-semibold', className)}
-      {...props}
-    />
+    <DropdownMenuPrimitive.Label ref={ref} className={cn('px-2 py-1.5 text-sm font-semibold', className)} {...props} />
   )
 })
 

@@ -1,10 +1,6 @@
 import { request } from '@/shared/api/http'
 import { rememberPalaceEditor } from '@/shared/study-text/studyTextLibrary'
-import type {
-  PalaceEditorSaveAckResponse,
-  PalaceEditorResponse,
-  PalaceEditorSavePayload,
-} from '@/shared/api/contracts'
+import type { PalaceEditorSaveAckResponse, PalaceEditorResponse, PalaceEditorSavePayload } from '@/shared/api/contracts'
 
 export function savePalaceEditorApi(
   id: number,
@@ -16,11 +12,7 @@ export function savePalaceEditorApi(
   data: PalaceEditorSavePayload,
   responseMode?: 'full',
 ): Promise<PalaceEditorResponse>
-export function savePalaceEditorApi(
-  id: number,
-  data: PalaceEditorSavePayload,
-  responseMode: 'full' | 'ack' = 'full',
-) {
+export function savePalaceEditorApi(id: number, data: PalaceEditorSavePayload, responseMode: 'full' | 'ack' = 'full') {
   return request<PalaceEditorResponse | PalaceEditorSaveAckResponse>(`/palaces/${id}/editor`, {
     method: 'PUT',
     body: JSON.stringify({
@@ -42,10 +34,7 @@ export function savePalaceEditorApi(
   })
 }
 
-export function savePalaceEditorWithOptionsApi(
-  id: number,
-  data: PalaceEditorSavePayload | Record<string, unknown>,
-) {
+export function savePalaceEditorWithOptionsApi(id: number, data: PalaceEditorSavePayload | Record<string, unknown>) {
   return request<PalaceEditorResponse>(`/palaces/${id}/editor`, {
     method: 'PUT',
     body: JSON.stringify(data),

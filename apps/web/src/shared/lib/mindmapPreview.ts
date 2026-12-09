@@ -5,12 +5,8 @@ export function normalizePreviewEditorDoc(
   return value
 }
 
-export function normalizePreviewConfig(
-  value: Record<string, unknown> | string | null,
-): Record<string, unknown> {
-  if (!value) {
-    return { theme: { template: 'avocado', config: {} }, layout: 'logicalStructure', config: {} }
-  }
+export function normalizePreviewConfig(value: Record<string, unknown> | string | null): Record<string, unknown> {
+  if (!value) { return { theme: { template: 'avocado', config: {} }, layout: 'logicalStructure', config: {} } }
   if (typeof value === 'string') {
     try {
       const parsed = JSON.parse(value) as Record<string, unknown>

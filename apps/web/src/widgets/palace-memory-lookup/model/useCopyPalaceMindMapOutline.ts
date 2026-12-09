@@ -12,9 +12,7 @@ export function useCopyPalaceMindMapOutline() {
       const response = await getPalaceEditorApi(palaceId)
       const text = buildMindMapOutlineText(response.editor_doc, { title: response.palace?.title ?? '' })
       if (!text) throw new Error('这个宫殿还没有可复制的导图内容。')
-      if (typeof navigator === 'undefined' || !navigator.clipboard?.writeText) {
-        throw new Error('当前环境不支持写入剪贴板。')
-      }
+      if (typeof navigator === 'undefined' || !navigator.clipboard?.writeText) { throw new Error('当前环境不支持写入剪贴板。') }
       await navigator.clipboard.writeText(text)
       toast.success('已复制导图，可粘贴给 AI 作为作答背景。')
     } catch (error) {

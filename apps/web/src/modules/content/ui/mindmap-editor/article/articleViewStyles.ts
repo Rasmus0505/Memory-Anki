@@ -69,15 +69,11 @@ export function masteryDotTone(mastery?: ArticleMasteryInfo): { className: strin
   if (status === 'medium' || status === 'hard' || status === 'learning') {
     return { className: 'bg-memory-medium', title: `掌握状态：${label}` }
   }
-  if (status === 'new') {
-    return { className: 'bg-memory-new', title: `掌握状态：${label}` }
-  }
+  if (status === 'new') { return { className: 'bg-memory-new', title: `掌握状态：${label}` } }
   return null
 }
 
 export function cssEscape(value: string): string {
-  if (typeof CSS !== 'undefined' && typeof CSS.escape === 'function') {
-    return CSS.escape(value)
-  }
+  if (typeof CSS !== 'undefined' && typeof CSS.escape === 'function') { return CSS.escape(value) }
   return value.replace(/["\\]/g, '\\$&')
 }

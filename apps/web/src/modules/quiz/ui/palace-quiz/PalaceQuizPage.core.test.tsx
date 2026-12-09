@@ -49,25 +49,19 @@ describe('PalaceQuizPage core flows', () => {
 
     fireEvent.click(screen.getByRole('button', { name: '查看记忆宫殿' }))
 
-    expect(
-      await screen.findByText('改动会自动保存。'),
-    ).toBeTruthy()
+    expect(await screen.findByText('改动会自动保存。')).toBeTruthy()
     await waitFor(() => {
       expect(getPalacesGroupedApiMock).toHaveBeenCalled()
       expect(getPalaceEditorApiMock).toHaveBeenCalledWith(1)
     })
     // 默认就是编辑模式：没有模式切换，地图可编辑。
-    expect((await screen.findByTestId('memory-lookup-mindmap')).getAttribute('data-readonly')).toBe(
-      'false',
-    )
+    expect((await screen.findByTestId('memory-lookup-mindmap')).getAttribute('data-readonly')).toBe('false')
     expect(screen.queryByRole('button', { name: '查看模式' })).toBeNull()
     expect(screen.queryByRole('button', { name: '翻卡模式' })).toBeNull()
     expect(screen.queryByRole('button', { name: '编辑模式' })).toBeNull()
     expect(screen.getByText('直接修改节点，改动会自动保存。')).toBeTruthy()
     await waitFor(() => {
-      expect(screen.getByTestId('memory-lookup-mindmap').getAttribute('data-root-uid')).toBe(
-        'root-1',
-      )
+      expect(screen.getByTestId('memory-lookup-mindmap').getAttribute('data-root-uid')).toBe('root-1')
     })
     expect(mindMapFramePropsMock).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -78,9 +72,7 @@ describe('PalaceQuizPage core flows', () => {
       }),
     )
     expect(screen.getByRole('button', { name: '从右下角调整记忆宫殿查看大小' })).toBeTruthy()
-    expect(screen.getByTestId('memory-lookup-mindmap').getAttribute('data-doc-root-uid')).toBe(
-      'root-1',
-    )
+    expect(screen.getByTestId('memory-lookup-mindmap').getAttribute('data-doc-root-uid')).toBe('root-1')
 
     fireEvent.click(screen.getByRole('button', { name: '缩小为胶囊' }))
     expect(await screen.findByRole('button', { name: '打开记忆宫殿查看' })).toBeTruthy()
@@ -93,13 +85,9 @@ describe('PalaceQuizPage core flows', () => {
     // 第四章 只有一个宫殿，目录把它折叠成那一行宫殿本身（不再单独出现章节展开行）。
     const secondPalaceButton = await screen.findByRole('button', { name: '遗传学宫殿' })
     fireEvent.click(secondPalaceButton)
+    await waitFor(() => { expect(getPalaceEditorApiMock).toHaveBeenCalledWith(2) })
     await waitFor(() => {
-      expect(getPalaceEditorApiMock).toHaveBeenCalledWith(2)
-    })
-    await waitFor(() => {
-      expect(screen.getByTestId('memory-lookup-mindmap').getAttribute('data-root-uid')).toBe(
-        'root-2',
-      )
+      expect(screen.getByTestId('memory-lookup-mindmap').getAttribute('data-root-uid')).toBe('root-2')
     })
     expect(Number(screen.getByTestId('memory-lookup-mindmap').getAttribute('data-focus-nonce'))).toBeGreaterThan(
       firstFocusNonce,
@@ -122,19 +110,11 @@ describe('PalaceQuizPage core flows', () => {
     expect(await screen.findByText('改动会自动保存。')).toBeTruthy()
     await waitFor(() => {
       expect(listQuestionNodeBindingsApiMock).toHaveBeenCalledWith(11)
-      expect(screen.getByTestId('memory-lookup-mindmap').getAttribute('data-doc-root-uid')).toBe(
-        'root-1',
-      )
-      expect(screen.getByTestId('memory-lookup-mindmap').getAttribute('data-root-uid')).toBe(
-        'child-1',
-      )
+      expect(screen.getByTestId('memory-lookup-mindmap').getAttribute('data-doc-root-uid')).toBe('root-1')
+      expect(screen.getByTestId('memory-lookup-mindmap').getAttribute('data-root-uid')).toBe('child-1')
     })
     expect(mindMapFramePropsMock).toHaveBeenCalledWith(
-      expect.objectContaining({
-        focusRequestNodeUid: 'child-1',
-        initialFocusNodeUid: 'child-1',
-        forceExpanded: false,
-      }),
+      expect.objectContaining({ focusRequestNodeUid: 'child-1', initialFocusNodeUid: 'child-1', forceExpanded: false }),
     )
     expect(screen.getByText('绑定节点已置于中央 · 改动会自动保存')).toBeTruthy()
     expect(screen.getByTestId('memory-node-root-1')).toBeTruthy()
@@ -158,12 +138,8 @@ describe('PalaceQuizPage core flows', () => {
     fireEvent.click(screen.getByRole('button', { name: '查看记忆宫殿' }))
 
     await waitFor(() => {
-      expect(screen.getByTestId('memory-lookup-mindmap').getAttribute('data-doc-root-uid')).toBe(
-        'root-1',
-      )
-      expect(screen.getByTestId('memory-lookup-mindmap').getAttribute('data-root-uid')).toBe(
-        'grandchild-1',
-      )
+      expect(screen.getByTestId('memory-lookup-mindmap').getAttribute('data-doc-root-uid')).toBe('root-1')
+      expect(screen.getByTestId('memory-lookup-mindmap').getAttribute('data-root-uid')).toBe('grandchild-1')
     })
     expect(mindMapFramePropsMock).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -206,15 +182,9 @@ describe('PalaceQuizPage core flows', () => {
     expect(screen.queryByRole('button', { name: '编辑模式' })).toBeNull()
     expect(screen.queryByRole('button', { name: '从右下角调整记忆宫殿查看大小' })).toBeNull()
     await waitFor(() => {
-      expect(screen.getByTestId('memory-lookup-mindmap').getAttribute('data-readonly')).toBe(
-        'false',
-      )
-      expect(screen.getByTestId('memory-lookup-mindmap').getAttribute('data-doc-root-uid')).toBe(
-        'root-1',
-      )
-      expect(screen.getByTestId('memory-lookup-mindmap').getAttribute('data-root-uid')).toBe(
-        'child-1',
-      )
+      expect(screen.getByTestId('memory-lookup-mindmap').getAttribute('data-readonly')).toBe('false')
+      expect(screen.getByTestId('memory-lookup-mindmap').getAttribute('data-doc-root-uid')).toBe('root-1')
+      expect(screen.getByTestId('memory-lookup-mindmap').getAttribute('data-root-uid')).toBe('child-1')
     })
     expect(screen.getByText('绑定节点已置于中央 · 改动会自动保存')).toBeTruthy()
     expect(screen.getByTestId('memory-node-root-1')).toBeTruthy()
@@ -233,32 +203,17 @@ describe('PalaceQuizPage core flows', () => {
 
     fireEvent.click(await screen.findByRole('button', { name: /^(B\. )?细胞核$/ }))
     expect(await screen.findByText('答对')).toBeTruthy()
-    await waitFor(() => {
-      expect(screen.getByText('已做 1 / 3')).toBeTruthy()
-    })
-    await waitFor(() => {
-      expect(recordPalaceQuizChoiceAttemptApiMock).toHaveBeenCalledTimes(1)
-    })
-    expect(recordPalaceQuizChoiceAttemptApiMock).toHaveBeenCalledWith(
-      11,
-      'B',
-      expect.any(Object),
-    )
-    expect(emitReviewCelebrationMock).not.toHaveBeenCalledWith(
-      expect.objectContaining({ kind: 'quiz_correct' }),
-    )
+    await waitFor(() => { expect(screen.getByText('已做 1 / 3')).toBeTruthy() })
+    await waitFor(() => { expect(recordPalaceQuizChoiceAttemptApiMock).toHaveBeenCalledTimes(1) })
+    expect(recordPalaceQuizChoiceAttemptApiMock).toHaveBeenCalledWith(11, 'B', expect.any(Object))
+    expect(emitReviewCelebrationMock).not.toHaveBeenCalledWith(expect.objectContaining({ kind: 'quiz_correct' }))
   })
 
   it('emits incorrect quiz feedback without result confetti', async () => {
     window.localStorage.setItem(QUIZ_ANSWER_MODE_STORAGE_KEY, JSON.stringify({ mcqMode: 'choice' }))
     resetClientPreferenceCacheForTest()
     recordPalaceQuizChoiceAttemptApiMock.mockResolvedValueOnce({
-      question: {
-        ...baseQuestions[0],
-        correct_count: 2,
-        incorrect_count: 2,
-        attempt_count: 4,
-      },
+      question: {...baseQuestions[0], correct_count: 2, incorrect_count: 2, attempt_count: 4 },
       selected_option_id: 'A',
       is_correct: false,
     })
@@ -271,15 +226,9 @@ describe('PalaceQuizPage core flows', () => {
 
     expect(await screen.findByText('答错')).toBeTruthy()
     await waitFor(() => {
-      expect(recordPalaceQuizChoiceAttemptApiMock).toHaveBeenCalledWith(
-        11,
-        'A',
-        expect.any(Object),
-      )
+      expect(recordPalaceQuizChoiceAttemptApiMock).toHaveBeenCalledWith(11, 'A', expect.any(Object))
     })
-    expect(emitReviewCelebrationMock).not.toHaveBeenCalledWith(
-      expect.objectContaining({ kind: 'quiz_correct' }),
-    )
+    expect(emitReviewCelebrationMock).not.toHaveBeenCalledWith(expect.objectContaining({ kind: 'quiz_correct' }))
   })
 
   it('clears attempt statistics for the current question scope', async () => {
@@ -291,12 +240,8 @@ describe('PalaceQuizPage core flows', () => {
     expect(await screen.findByText('只清空筛选范围内的答对、答错和作答次数，不删除题目。')).toBeTruthy()
     fireEvent.click(screen.getByRole('button', { name: '清空进度' }))
 
-    await waitFor(() => {
-      expect(resetPalaceQuizQuestionAttemptsApiMock).toHaveBeenCalledWith([11, 12])
-    })
-    await waitFor(() => {
-      expect(getPalaceQuizQuestionsApiMock).toHaveBeenCalledTimes(2)
-    })
+    await waitFor(() => { expect(resetPalaceQuizQuestionAttemptsApiMock).toHaveBeenCalledWith([11, 12]) })
+    await waitFor(() => { expect(getPalaceQuizQuestionsApiMock).toHaveBeenCalledTimes(2) })
   })
 
   it('opens the shared answer window at the question selected from the browsable list', async () => {
@@ -333,29 +278,17 @@ describe('PalaceQuizPage core flows', () => {
     const dialog = screen.getByTestId('scoped-question-quiz-dialog')
     expect(within(dialog).getByText('答对')).toBeTruthy()
 
-    const retryEvent = new KeyboardEvent('keydown', {
-      key: 'z',
-      ctrlKey: true,
-      bubbles: true,
-      cancelable: true,
-    })
+    const retryEvent = new KeyboardEvent('keydown', { key: 'z', ctrlKey: true, bubbles: true, cancelable: true })
     window.dispatchEvent(retryEvent)
     expect(retryEvent.defaultPrevented).toBe(true)
-    await waitFor(() => {
-      expect(within(dialog).queryByText('答对')).toBeNull()
-    })
+    await waitFor(() => { expect(within(dialog).queryByText('答对')).toBeNull() })
 
     // Walk the window itself until the short-answer question is on screen.
     fireEvent.click(within(dialog).getByRole('button', { name: /下一题/ }))
     fireEvent.click(within(dialog).getByRole('button', { name: /下一题/ }))
     const answerInput = await within(dialog).findByPlaceholderText('先写下你的答案，再点击提交')
     fireEvent.change(answerInput, { target: { value: '保留这段草稿' } })
-    const undoEvent = new KeyboardEvent('keydown', {
-      key: 'z',
-      ctrlKey: true,
-      bubbles: true,
-      cancelable: true,
-    })
+    const undoEvent = new KeyboardEvent('keydown', { key: 'z', ctrlKey: true, bubbles: true, cancelable: true })
     answerInput.dispatchEvent(undoEvent)
 
     expect(undoEvent.defaultPrevented).toBe(false)
@@ -416,8 +349,7 @@ describe('PalaceQuizPage core flows', () => {
   })
 
   it('supports selecting and batch deleting questions in the manage tab', async () => {
-    getPalaceQuizQuestionsApiMock
-      .mockResolvedValueOnce({ items: baseQuestions })
+    getPalaceQuizQuestionsApiMock.mockResolvedValueOnce({ items: baseQuestions })
       .mockResolvedValueOnce({ items: [baseQuestions[2]] })
 
     renderPage()
@@ -426,11 +358,7 @@ describe('PalaceQuizPage core flows', () => {
     fireEvent.click(screen.getByRole('checkbox', { name: '选择题目 简述有丝分裂的意义。' }))
     fireEvent.click(screen.getByRole('button', { name: '批量删除所选' }))
 
-    await waitFor(() => {
-      expect(batchDeletePalaceQuizQuestionsApiMock).toHaveBeenCalledWith([11, 12])
-    })
-    await waitFor(() => {
-      expect(screen.getByText('已选 0 题')).toBeTruthy()
-    })
+    await waitFor(() => { expect(batchDeletePalaceQuizQuestionsApiMock).toHaveBeenCalledWith([11, 12]) })
+    await waitFor(() => { expect(screen.getByText('已选 0 题')).toBeTruthy() })
   })
 })

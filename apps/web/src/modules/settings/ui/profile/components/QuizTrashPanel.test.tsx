@@ -38,10 +38,7 @@ const trashItem = {
   segment_ids: [],
   question_type: 'multiple_choice' as const,
   stem: '回收站里的选择题题干',
-  options: [
-    { id: 'A', text: '正确项' },
-    { id: 'B', text: '干扰项' },
-  ],
+  options: [{ id: 'A', text: '正确项' }, { id: 'B', text: '干扰项' }],
   answer_payload: { correct_option_id: 'A' },
   analysis: '这是解析内容。',
   source_meta: {
@@ -91,9 +88,7 @@ describe('QuizTrashPanel', () => {
 
     fireEvent.click(await screen.findByRole('button', { name: /恢复/ }))
 
-    await waitFor(() => {
-      expect(restoreMock).toHaveBeenCalledWith(42)
-    })
+    await waitFor(() => { expect(restoreMock).toHaveBeenCalledWith(42) })
     expect(await screen.findByText('回收站是空的')).toBeTruthy()
   })
 
@@ -120,9 +115,7 @@ describe('QuizTrashPanel', () => {
 
     fireEvent.click(await screen.findByRole('button', { name: /清空回收站/ }))
 
-    await waitFor(() => {
-      expect(purgeMock).toHaveBeenCalled()
-    })
+    await waitFor(() => { expect(purgeMock).toHaveBeenCalled() })
     expect(await screen.findByText('回收站是空的')).toBeTruthy()
   })
 })

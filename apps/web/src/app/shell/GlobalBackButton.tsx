@@ -21,12 +21,6 @@ type GlobalBackButtonProps = {
 export function isImmersiveFeedPath(pathname: string) {
   return resolveAppLayoutMode(pathname) === 'immersive'
 }
-
-/** Full-page mind-map hosts that should flush the shell chrome to the window edge. */
-export function isMindMapHostPath(pathname: string) {
-  return resolveAppLayoutMode(pathname) !== 'standard'
-}
-
 export function GlobalBackButton({ placement = 'sidebar', compact = false, trailing }: GlobalBackButtonProps) {
   const { pathname } = useLocation()
   const { canGoBack, canGoForward, goBack, goForward, sectionLabel, backTargetLabel, forwardTargetLabel } = useNavigationHistory()

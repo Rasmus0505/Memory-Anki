@@ -9,18 +9,14 @@ const listeners = new Set<() => void>()
 
 function emit(nextIds: number[]) {
   const next = new Set(nextIds.filter((n) => Number.isFinite(n) && n > 0))
-  if (next.size === currentWrongIds.size && [...next].every((id) => currentWrongIds.has(id))) {
-    return
-  }
+  if (next.size === currentWrongIds.size && [...next].every((id) => currentWrongIds.has(id))) { return }
   currentWrongIds = next
   for (const listener of listeners) listener()
 }
 
 function subscribe(listener: () => void) {
   listeners.add(listener)
-  return () => {
-    listeners.delete(listener)
-  }
+  return () => { listeners.delete(listener) }
 }
 
 export function useQuizFlowWrongQuestions(): ReadonlySet<number> {

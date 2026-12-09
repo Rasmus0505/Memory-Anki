@@ -40,9 +40,7 @@ function positiveAsk(topic: string) {
   const cleaned = cleanTopic(topic)
   if (!cleaned) return '简述其内容'
   if (/(实践|要求|规定|任务)/.test(cleaned)) return `${cleaned}要求什么`
-  if (/(原则|观点|思想|主张|特点|内容|意义|作用|措施|途径)/.test(cleaned)) {
-    return `${cleaned}有哪些`
-  }
+  if (/(原则|观点|思想|主张|特点|内容|意义|作用|措施|途径)/.test(cleaned)) { return `${cleaned}有哪些` }
   return `简述${cleaned}`
 }
 
@@ -56,26 +54,17 @@ function belongAsk(topic: string) {
   return cleaned ? `${cleaned}有哪些` : '有哪些'
 }
 
-function optionText(
-  options: Array<{ id: string; text: string }> | undefined,
-  optionId: string,
-) {
+function optionText(options: Array<{ id: string; text: string }> | undefined, optionId: string) {
   const match = (options || []).find((item) => item.id === optionId)
   return String(match?.text || '').trim()
 }
 
-function exceptReference(
-  options: Array<{ id: string; text: string }> | undefined,
-  correctOptionId: string,
-) {
+function exceptReference(options: Array<{ id: string; text: string }> | undefined, correctOptionId: string) {
   return (options || []).filter((item) => item.id !== correctOptionId).map((item) => item.text.trim()).filter(Boolean)
     .join('；')
 }
 
-function positiveReference(
-  options: Array<{ id: string; text: string }> | undefined,
-  correctOptionId: string,
-) {
+function positiveReference(options: Array<{ id: string; text: string }> | undefined, correctOptionId: string) {
   return optionText(options, correctOptionId)
 }
 
@@ -135,9 +124,7 @@ function fallbackStem(normalized: string) {
   const cleaned = cleanTopic(stripped)
   if (!cleaned) return '简述其内容'
   if (/(实践|要求|规定|任务)/.test(cleaned)) return `${cleaned}要求什么`
-  if (/(原则|观点|思想|主张|特点|内容|意义|作用|措施|途径)/.test(cleaned)) {
-    return `${cleaned}有哪些`
-  }
+  if (/(原则|观点|思想|主张|特点|内容|意义|作用|措施|途径)/.test(cleaned)) { return `${cleaned}有哪些` }
   if (/[是有]$/.test(cleaned)) return `${cleaned}什么`
   return `简述${cleaned}`
 }

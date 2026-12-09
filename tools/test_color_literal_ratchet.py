@@ -1,4 +1,5 @@
 """颜色门禁自身的正反例：扫描器失效时，不能靠空基线蒙混通过。"""
+
 from __future__ import annotations
 
 import importlib.util
@@ -7,29 +8,49 @@ from pathlib import Path
 
 import pytest
 
-spec = importlib.util.spec_from_file_location(
-    "color_gate", Path(__file__).with_name("check_architecture.py")
-)
+spec = importlib.util.spec_from_file_location("color_gate", Path(__file__).with_name("check_architecture.py"))
 assert spec is not None and spec.loader is not None
 gate = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(gate)
 
 
-@pytest.mark.parametrize("literal", [
-    "'#abc'", '"#abcd"', "color: #AABBcc;", "#aabbccdd",
-    "hsl(262 60% 50%)", "hsla(10, 20%, 30%, .2)",
-    "rgb(1 2 3)", "rgba(1, 2, 3, .5)", "oklch(.5 .2 100)",
-    "oklab(0.5 0.1 0.1)", "hover:bg-violet-300/50", "text-slate-950",
-])
+@pytest.mark.parametrize(
+    "literal",
+    [
+        "'#abc'",
+        '"#abcd"',
+        "color: #AABBcc;",
+        "#aabbccdd",
+        "hsl(262 60% 50%)",
+        "hsla(10, 20%, 30%, .2)",
+        "rgb(1 2 3)",
+        "rgba(1, 2, 3, .5)",
+        "oklch(.5 .2 100)",
+        "oklab(0.5 0.1 0.1)",
+        "hover:bg-violet-300/50",
+        "text-slate-950",
+    ],
+)
 def test_counts_literal(literal: str) -> None:
     assert gate.count_color_literals(literal) == 1
 
 
-@pytest.mark.parametrize("text", [
-    "hsl(var(--accent))", "var(--paper)", "text-foreground", "bg-primary/50",
-    "#ab", "#abcde", "#abcdefg", "&#123;", "url(/icons.svg#abc)",
-    "id-#abc", "src='#anchor'",
-])
+@pytest.mark.parametrize(
+    "text",
+    [
+        "hsl(var(--accent))",
+        "var(--paper)",
+        "text-foreground",
+        "bg-primary/50",
+        "#ab",
+        "#abcde",
+        "#abcdefg",
+        "&#123;",
+        "url(/icons.svg#abc)",
+        "id-#abc",
+        "src='#anchor'",
+    ],
+)
 def test_ignores_tokens_and_non_colors(text: str) -> None:
     assert gate.count_color_literals(text) == 0
 
@@ -57,17 +78,21 @@ def test_scans_production_sources_only(workspace) -> None:
     write(source / "styles/view.css", "color: #abcd;")
     write(source / "tokens.ts", "var(--paper)")
     assert gate.scan_color_literals() == {
-        "apps/web/src/view.tsx": 3, "apps/web/src/styles/view.css": 1,
+        "apps/web/src/view.tsx": 3,
+        "apps/web/src/styles/view.css": 1,
     }
 
 
-@pytest.mark.parametrize(("allowed", "actual", "message"), [
-    (1, 1, None),
-    (None, 1, "baseline 0"),
-    (1, 2, "baseline 1"),
-    (2, 1, "lower the entry"),
-    (1, 0, "delete it at 0"),
-])
+@pytest.mark.parametrize(
+    ("allowed", "actual", "message"),
+    [
+        (1, 1, None),
+        (None, 1, "baseline 0"),
+        (1, 2, "baseline 1"),
+        (2, 1, "lower the entry"),
+        (1, 0, "delete it at 0"),
+    ],
+)
 def test_baseline_only_moves_down(workspace, allowed, actual, message) -> None:
     _, source, baseline = workspace
     relative = "apps/web/src/view.tsx"

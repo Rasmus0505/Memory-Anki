@@ -43,10 +43,7 @@ export async function loadMindMapAttachment(palaceId: number): Promise<QuizAiAtt
   return { kind: 'mindmap', label: `宫殿导图：${title || `宫殿 ${palaceId}`}`, text }
 }
 
-export interface QuizAiQuickPrompt {
-  label: string
-  text: string
-}
+export interface QuizAiQuickPrompt { label: string; text: string }
 
 /** One-tap questions above the input; phone users rarely want to type. */
 export function quickPromptsFor(target: QuizAiAskTarget | null, withMindmap: boolean): QuizAiQuickPrompt[] {

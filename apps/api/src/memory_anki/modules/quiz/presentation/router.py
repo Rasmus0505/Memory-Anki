@@ -1,13 +1,15 @@
 from __future__ import annotations
 
+from collections.abc import Callable, Iterator
+from contextlib import contextmanager
+from typing import Any
+
 from fastapi import APIRouter, Body, Depends, HTTPException, Query, Request
 from sqlalchemy.orm import Session
 
 from memory_anki.infrastructure.db.deps import session_dep
 from memory_anki.infrastructure.llm import GeminiUpstreamError, OpenAICompatibleError
-from memory_anki.modules.quiz.application.ai_remediation_generation import (
-    generate_remediation,
-)
+from memory_anki.modules.quiz.application.ai_remediation_generation import generate_remediation
 from memory_anki.modules.quiz.application.learning_loop import (
     attach_probe_signals_to_serialized_questions,
     record_attempt_event,
@@ -50,20 +52,37 @@ from memory_anki.modules.quiz.application.service import (
 from memory_anki.modules.quiz.application.wrong_attempt_history import recent_wrong_attempts
 from memory_anki.modules.settings.api import SettingsAiRuntimeProvider
 from memory_anki.platform.application import open_mutation_replay
-from memory_anki.platform.persistence import (
-    SqlAlchemyMutationResponseStore,
-    SqlAlchemyUnitOfWork,
-)
+from memory_anki.platform.persistence import SqlAlchemyMutationResponseStore, SqlAlchemyUnitOfWork
 
 router = APIRouter(tags=["palace_quiz"])
 
 
-def _raise_http_error(error: Exception) -> None:
-    if isinstance(error, PalaceQuizNotFoundError):
-        raise HTTPException(status_code=404, detail=str(error)) from error
-    if isinstance(error, PalaceQuizValidationError):
-        raise HTTPException(status_code=400, detail=str(error)) from error
-    raise error
+@contextmanager
+def _quiz_errors() -> Iterator[None]:
+    try:
+        yield
+    except PalaceQuizNotFoundError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except PalaceQuizValidationError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+def _paginate(items: list[Any], limit: int | None, offset: int) -> dict[str, Any]:
+    if limit is None:
+        return {"items": items}
+    return {"items": items[offset : offset + limit], "total": len(items), "limit": limit, "offset": offset}
+
+
+def _run_idempotent(
+    s: Session,
+    request: Request,
+    action: Callable[[SqlAlchemyUnitOfWork, Callable[[dict[str, Any]], None]], dict[str, Any]],
+) -> dict[str, Any]:
+    mutation = open_mutation_replay(SqlAlchemyMutationResponseStore(s), request.headers)
+    if (existing := mutation.existing()) is not None:
+        return existing
+    with _quiz_errors():
+        return action(SqlAlchemyUnitOfWork(s), mutation.save)
 
 
 @router.get("/palaces/{palace_id}/quiz-questions")
@@ -73,39 +92,22 @@ def api_list_palace_quiz_questions(
     offset: int = Query(default=0, ge=0),
     s: Session = Depends(session_dep),
 ):
-    try:
-        items = list_questions(s, palace_id)
-        if limit is None:
-            return {"items": items}
-        return {
-            "items": items[offset : offset + limit],
-            "total": len(items),
-            "limit": limit,
-            "offset": offset,
-        }
-    except Exception as exc:  # pragma: no cover - centralized HTTP mapping
-        _raise_http_error(exc)
+    with _quiz_errors():
+        return _paginate(list_questions(s, palace_id), limit, offset)
 
 
 @router.post("/palace-quiz-questions/by-ids")
-def api_list_palace_quiz_questions_by_ids(
-    data: dict | None = Body(default=None),
-    s: Session = Depends(session_dep),
-):
-    payload = data or {}
-    raw_ids = payload.get("question_ids") if isinstance(payload, dict) else None
+def api_list_palace_quiz_questions_by_ids(data: dict | None = Body(default=None), s: Session = Depends(session_dep)):
+    raw_ids = data.get("question_ids") if isinstance(data, dict) else None
     if not isinstance(raw_ids, list):
         raise HTTPException(status_code=400, detail="question_ids 必须是列表。")
     try:
         ids = [int(value) for value in raw_ids]
     except (TypeError, ValueError):
         raise HTTPException(status_code=400, detail="question_ids 必须是整数列表。") from None
-    try:
+    with _quiz_errors():
         rows = list_question_rows_by_ids(s, question_ids=ids)
-        serialized = attach_probe_signals_to_serialized_questions(s, serialize_question_rows(rows))
-        return {"items": serialized, "item_count": len(rows)}
-    except Exception as exc:  # pragma: no cover - centralized HTTP mapping
-        _raise_http_error(exc)
+        return {"items": attach_probe_signals_to_serialized_questions(s, serialize_question_rows(rows)), "item_count": len(rows)}
 
 
 @router.get("/palaces/{palace_id}/aggregated-quiz-questions")
@@ -115,160 +117,68 @@ def api_list_aggregated_palace_quiz_questions(
     offset: int = Query(default=0, ge=0),
     s: Session = Depends(session_dep),
 ):
-    try:
-        items = list_aggregated_questions(s, palace_id)
-        if limit is None:
-            return {"items": items}
-        return {
-            "items": items[offset : offset + limit],
-            "total": len(items),
-            "limit": limit,
-            "offset": offset,
-        }
-    except Exception as exc:  # pragma: no cover - centralized HTTP mapping
-        _raise_http_error(exc)
+    with _quiz_errors():
+        return _paginate(list_aggregated_questions(s, palace_id), limit, offset)
 
 
 @router.get("/chapters/{chapter_id}/quiz-questions")
 def api_list_chapter_quiz_questions(chapter_id: int, s: Session = Depends(session_dep)):
-    try:
+    with _quiz_errors():
         return {"items": list_chapter_questions(s, chapter_id)}
-    except Exception as exc:  # pragma: no cover - centralized HTTP mapping
-        _raise_http_error(exc)
 
 
 @router.post("/palaces/{palace_id}/quiz-questions")
-def api_create_palace_quiz_question(
-    palace_id: int,
-    data: dict,
-    request: Request,
-    s: Session = Depends(session_dep),
-):
-    mutation = open_mutation_replay(SqlAlchemyMutationResponseStore(s), request.headers)
-    existing_response = mutation.existing()
-    if existing_response is not None:
-        return existing_response
-    try:
-        response = create_question_command(
-            s,
-            palace_id,
-            data,
-            uow=SqlAlchemyUnitOfWork(s),
-            before_commit=mutation.save,
-        )
-        return response
-    except Exception as exc:  # pragma: no cover - centralized HTTP mapping
-        _raise_http_error(exc)
+def api_create_palace_quiz_question(palace_id: int, data: dict, request: Request, s: Session = Depends(session_dep)):
+    return _run_idempotent(s, request, lambda uow, save: create_question_command(s, palace_id, data, uow=uow, before_commit=save))
 
 
 @router.post("/palaces/{palace_id}/quiz-questions/batch")
-def api_batch_create_palace_quiz_questions(
-    palace_id: int,
-    data: dict,
-    request: Request,
-    s: Session = Depends(session_dep),
-):
-    mutation = open_mutation_replay(SqlAlchemyMutationResponseStore(s), request.headers)
-    existing_response = mutation.existing()
-    if existing_response is not None:
-        return existing_response
-    try:
-        response = batch_create_palace_questions_command(
-            s,
-            palace_id,
-            data,
-            uow=SqlAlchemyUnitOfWork(s),
-            before_commit=mutation.save,
-        )
-        return response
-    except Exception as exc:  # pragma: no cover - centralized HTTP mapping
-        _raise_http_error(exc)
+def api_batch_create_palace_quiz_questions(palace_id: int, data: dict, request: Request, s: Session = Depends(session_dep)):
+    return _run_idempotent(s, request, lambda uow, save: batch_create_palace_questions_command(s, palace_id, data, uow=uow, before_commit=save))
 
 
 @router.post("/chapters/{chapter_id}/quiz-questions/batch")
-def api_batch_create_chapter_quiz_questions(
-    chapter_id: int,
-    data: dict,
-    request: Request,
-    s: Session = Depends(session_dep),
-):
-    mutation = open_mutation_replay(SqlAlchemyMutationResponseStore(s), request.headers)
-    existing_response = mutation.existing()
-    if existing_response is not None:
-        return existing_response
-    try:
-        response = batch_create_chapter_questions_command(
-            s,
-            chapter_id,
-            data,
-            uow=SqlAlchemyUnitOfWork(s),
-            before_commit=mutation.save,
-        )
-        return response
-    except Exception as exc:  # pragma: no cover - centralized HTTP mapping
-        _raise_http_error(exc)
+def api_batch_create_chapter_quiz_questions(chapter_id: int, data: dict, request: Request, s: Session = Depends(session_dep)):
+    return _run_idempotent(s, request, lambda uow, save: batch_create_chapter_questions_command(s, chapter_id, data, uow=uow, before_commit=save))
 
 
 @router.put("/palace-quiz-questions/{question_id}")
-def api_update_palace_quiz_question(
-    question_id: int,
-    data: dict,
-    s: Session = Depends(session_dep),
-):
-    try:
-        item = update_question(s, question_id, data)
-        return {"item": item}
-    except Exception as exc:  # pragma: no cover - centralized HTTP mapping
-        _raise_http_error(exc)
+def api_update_palace_quiz_question(question_id: int, data: dict, s: Session = Depends(session_dep)):
+    with _quiz_errors():
+        return {"item": update_question(s, question_id, data)}
 
 
 @router.delete("/palace-quiz-questions/{question_id}")
 def api_delete_palace_quiz_question(question_id: int, s: Session = Depends(session_dep)):
-    try:
+    with _quiz_errors():
         delete_question(s, question_id)
         return {"ok": True}
-    except Exception as exc:  # pragma: no cover - centralized HTTP mapping
-        _raise_http_error(exc)
 
 
 @router.post("/palace-quiz-questions/{question_id}/restore")
 def api_restore_palace_quiz_question(question_id: int, s: Session = Depends(session_dep)):
-    try:
-        item = restore_question(s, question_id)
-        return {"item": item}
-    except Exception as exc:  # pragma: no cover - centralized HTTP mapping
-        _raise_http_error(exc)
+    with _quiz_errors():
+        return {"item": restore_question(s, question_id)}
 
 
 @router.delete("/palace-quiz-questions/{question_id}/permanent")
 def api_permanently_delete_palace_quiz_question(question_id: int, s: Session = Depends(session_dep)):
-    try:
+    with _quiz_errors():
         permanent_delete_question(s, question_id)
         return {"ok": True}
-    except Exception as exc:  # pragma: no cover - centralized HTTP mapping
-        _raise_http_error(exc)
 
 
 @router.post("/palace-quiz-questions/trash/purge")
 def api_purge_palace_quiz_trash(s: Session = Depends(session_dep)):
-    try:
-        purged_count = purge_trash_questions(s)
-        return {"ok": True, "purged_count": purged_count}
-    except Exception as exc:  # pragma: no cover - centralized HTTP mapping
-        _raise_http_error(exc)
+    with _quiz_errors():
+        return {"ok": True, "purged_count": purge_trash_questions(s)}
 
 
 @router.post("/palace-quiz-questions/batch-delete")
 def api_batch_delete_palace_quiz_questions(data: dict, s: Session = Depends(session_dep)):
-    try:
+    with _quiz_errors():
         question_ids = data.get("question_ids") if isinstance(data, dict) else None
-        deleted_count = batch_delete_questions(
-            s,
-            question_ids if isinstance(question_ids, list) else [],
-        )
-        return {"ok": True, "deleted_count": deleted_count}
-    except Exception as exc:  # pragma: no cover - centralized HTTP mapping
-        _raise_http_error(exc)
+        return {"ok": True, "deleted_count": batch_delete_questions(s, question_ids if isinstance(question_ids, list) else [])}
 
 
 @router.get("/quiz/practice-progress")
@@ -278,16 +188,14 @@ def api_read_quiz_practice_progress(s: Session = Depends(session_dep)):
 
 @router.put("/quiz/practice-progress")
 def api_upsert_quiz_practice_progress(data: dict | None = Body(default=None), s: Session = Depends(session_dep)):
-    payload = data if isinstance(data, dict) else {}
-    items = payload.get("items")
+    items = data.get("items") if isinstance(data, dict) else None
     return upsert_practice_progress(s, items if isinstance(items, list) else [])
 
 
 @router.post("/quiz/practice-progress/clear")
 def api_clear_quiz_practice_progress(data: dict | None = Body(default=None), s: Session = Depends(session_dep)):
     payload = data if isinstance(data, dict) else {}
-    palace_ids = payload.get("palace_ids")
-    question_ids = payload.get("question_ids")
+    palace_ids, question_ids = payload.get("palace_ids"), payload.get("question_ids")
     return clear_practice_progress(
         s,
         clear_all=bool(payload.get("all")),
@@ -299,15 +207,9 @@ def api_clear_quiz_practice_progress(data: dict | None = Body(default=None), s: 
 
 @router.post("/palace-quiz-questions/reset-attempts")
 def api_reset_palace_quiz_question_attempts(data: dict, s: Session = Depends(session_dep)):
-    try:
+    with _quiz_errors():
         question_ids = data.get("question_ids") if isinstance(data, dict) else None
-        reset_count = reset_question_attempts(
-            s,
-            question_ids if isinstance(question_ids, list) else [],
-        )
-        return {"ok": True, "reset_count": reset_count}
-    except Exception as exc:  # pragma: no cover - centralized HTTP mapping
-        _raise_http_error(exc)
+        return {"ok": True, "reset_count": reset_question_attempts(s, question_ids if isinstance(question_ids, list) else [])}
 
 
 @router.get("/palace-quiz-questions/trash")
@@ -328,128 +230,65 @@ def api_record_quiz_attempt_event(data: dict, s: Session = Depends(session_dep))
         if isinstance(qid, int) and qid > 0:
             rows = list_question_rows_by_ids(s, question_ids=[qid])
             if rows:
-                serialized = attach_probe_signals_to_serialized_questions(s, serialize_question_rows(rows))
-                response["question"] = serialized[0]
+                response["question"] = attach_probe_signals_to_serialized_questions(s, serialize_question_rows(rows))[0]
     return response
 
 
 @router.post("/palace-quiz-questions/{question_id}/mark")
-def api_set_palace_quiz_question_mark(
-    question_id: int,
-    data: dict,
-    s: Session = Depends(session_dep),
-):
-    try:
+def api_set_palace_quiz_question_mark(question_id: int, data: dict, s: Session = Depends(session_dep)):
+    with _quiz_errors():
         raw_marked = data.get("marked") if isinstance(data, dict) else None
         if not isinstance(raw_marked, bool):
             raise PalaceQuizValidationError("marked must be true or false")
-        item = set_question_marked(s, question_id, raw_marked)
-        return {"item": item}
-    except Exception as exc:  # pragma: no cover - centralized HTTP mapping
-        _raise_http_error(exc)
+        return {"item": set_question_marked(s, question_id, raw_marked)}
 
 
 @router.post("/palace-quiz-questions/{question_id}/choice-attempts")
-def api_record_choice_attempt(
-    question_id: int,
-    data: dict,
-    request: Request,
-    s: Session = Depends(session_dep),
-):
-    mutation = open_mutation_replay(SqlAlchemyMutationResponseStore(s), request.headers)
-    existing_response = mutation.existing()
-    if existing_response is not None:
-        return existing_response
-    try:
+def api_record_choice_attempt(question_id: int, data: dict, request: Request, s: Session = Depends(session_dep)):
+    def _record(uow: SqlAlchemyUnitOfWork, save: Callable[[dict[str, Any]], None]) -> dict[str, Any]:
         raw_ids = data.get("selected_option_ids")
-        selected: str | list[str]
-        if isinstance(raw_ids, list):
-            selected = [str(item) for item in raw_ids]
-        else:
-            selected = str(data.get("selected_option_id") or "")
-        raw_duration = data.get("duration_ms")
-        duration_ms = (
-            max(0, int(raw_duration))
-            if isinstance(raw_duration, int | float) and not isinstance(raw_duration, bool)
-            else None
-        )
-        result = record_choice_attempt_command(
-            s,
-            question_id,
-            selected,
-            duration_ms=duration_ms,
-            uow=SqlAlchemyUnitOfWork(s),
-            before_commit=mutation.save,
-        )
-        question_payload = result.get("question") if isinstance(result, dict) else None
-        if isinstance(question_payload, dict):
-            attach_probe_signals_to_serialized_questions(s, [question_payload])
+        selected: str | list[str] = [str(item) for item in raw_ids] if isinstance(raw_ids, list) else str(data.get("selected_option_id") or "")
+        raw_dur = data.get("duration_ms")
+        duration_ms = max(0, int(raw_dur)) if isinstance(raw_dur, int | float) and not isinstance(raw_dur, bool) else None
+        result = record_choice_attempt_command(s, question_id, selected, duration_ms=duration_ms, uow=uow, before_commit=save)
+        if isinstance(result, dict) and isinstance(result.get("question"), dict):
+            attach_probe_signals_to_serialized_questions(s, [result["question"]])
         return result
-    except Exception as exc:  # pragma: no cover - centralized HTTP mapping
-        _raise_http_error(exc)
+
+    return _run_idempotent(s, request, _record)
 
 
 @router.get("/palaces/{palace_id}/quiz-node-bindings")
-def api_list_palace_quiz_node_bindings(
-    palace_id: int,
-    s: Session = Depends(session_dep),
-):
-    try:
+def api_list_palace_quiz_node_bindings(palace_id: int, s: Session = Depends(session_dep)):
+    with _quiz_errors():
         items = list_palace_node_bindings(s, palace_id)
         return {"items": items, "item_count": len(items)}
-    except Exception as exc:  # pragma: no cover - centralized HTTP mapping
-        _raise_http_error(exc)
 
 
 @router.get("/palace-quiz-questions/{question_id}/node-bindings")
-def api_list_question_node_bindings(
-    question_id: int,
-    s: Session = Depends(session_dep),
-):
-    try:
+def api_list_question_node_bindings(question_id: int, s: Session = Depends(session_dep)):
+    with _quiz_errors():
         items = list_question_node_bindings(s, question_id)
         return {"question_id": question_id, "items": items, "item_count": len(items)}
-    except Exception as exc:  # pragma: no cover - centralized HTTP mapping
-        _raise_http_error(exc)
 
 
 @router.get("/quiz-node-search")
-def api_search_quiz_mindmap_nodes(
-    q: str = "",
-    palace_id: int | None = None,
-    limit: int = 30,
-    s: Session = Depends(session_dep),
-):
-    try:
+def api_search_quiz_mindmap_nodes(q: str = "", palace_id: int | None = None, limit: int = 30, s: Session = Depends(session_dep)):
+    with _quiz_errors():
         items = search_mindmap_nodes(s, query=q, palace_id=palace_id, limit=limit)
         return {"query": q, "items": items, "item_count": len(items)}
-    except Exception as exc:  # pragma: no cover - centralized HTTP mapping
-        _raise_http_error(exc)
 
 
 @router.post("/palaces/{palace_id}/quiz-node-bindings/mutate")
-def api_mutate_palace_quiz_node_bindings(
-    palace_id: int,
-    data: dict | None = None,
-    s: Session = Depends(session_dep),
-):
-    """Manually add/remove question↔node bindings without AI."""
+def api_mutate_palace_quiz_node_bindings(palace_id: int, data: dict | None = None, s: Session = Depends(session_dep)):
     payload = data or {}
-    add = payload.get("add") or []
-    remove = payload.get("remove") or []
+    add, remove = payload.get("add") or [], payload.get("remove") or []
     if not isinstance(add, list) or not isinstance(remove, list):
         raise HTTPException(status_code=400, detail="add / remove 必须是列表。")
     if not add and not remove:
         raise HTTPException(status_code=400, detail="至少需要一条 add 或 remove。")
-    try:
-        return mutate_quiz_node_bindings(
-            s,
-            palace_id=palace_id,
-            add=add,
-            remove=remove,
-        )
-    except Exception as exc:  # pragma: no cover - centralized HTTP mapping
-        _raise_http_error(exc)
+    with _quiz_errors():
+        return mutate_quiz_node_bindings(s, palace_id=palace_id, add=add, remove=remove)
 
 
 @router.post("/quiz-remediation/generate")
@@ -472,19 +311,13 @@ def api_generate_remediation(data: dict = Body(...), s: Session = Depends(sessio
     except GeminiUpstreamError as exc:
         raise HTTPException(status_code=502, detail=str(exc)) from exc
     except OpenAICompatibleError as exc:
-        # Never surface provider response bodies or credentials to the browser.
         raise HTTPException(status_code=502, detail="AI 生成失败，请检查模型配置后重试。") from exc
 
 
 @router.post("/quiz-remediation/wrong-history")
 def api_remediation_wrong_history(data: dict = Body(...), s: Session = Depends(session_dep)):
-    """这些题最近几次做错的记录（新的在前），出题时给 AI 当上下文。"""
     raw = data.get("question_ids")
-    ids = (
-        [int(q) for q in raw if isinstance(q, int | str) and str(q).lstrip("-").isdigit()]
-        if isinstance(raw, list)
-        else []
-    )
+    ids = [int(q) for q in raw if isinstance(q, int | str) and str(q).lstrip("-").isdigit()] if isinstance(raw, list) else []
     limit = data.get("limit_per_question")
     per_question = int(limit) if isinstance(limit, int) else 3
     history = recent_wrong_attempts(s, question_ids=ids, limit_per_question=max(1, min(per_question, 10)))

@@ -1,4 +1,5 @@
 """knowledge routes direct coverage for subjects, chapters, and bindings."""
+
 import pytest
 
 from memory_anki.infrastructure.db._tables.knowledge import Chapter, Subject
@@ -30,9 +31,7 @@ class TestSubjects:
         with session_factory() as session:
             assert session.query(Subject).count() == 1
 
-    def test_create_rolls_back_when_mutation_response_fails(
-        self, client, session_factory, monkeypatch
-    ):
+    def test_create_rolls_back_when_mutation_response_fails(self, client, session_factory, monkeypatch):
         monkeypatch.setattr(
             knowledge_router.SqlAlchemyMutationResponseStore,
             "save",
@@ -71,9 +70,7 @@ class TestSubjects:
 
 
 class TestChapterTree:
-    def test_create_replay_does_not_duplicate_chapter(
-        self, client, subject_id, session_factory
-    ):
+    def test_create_replay_does_not_duplicate_chapter(self, client, subject_id, session_factory):
         headers = {MUTATION_ID_HEADER: "knowledge-chapter-replay"}
 
         first = client.post(
@@ -91,9 +88,7 @@ class TestChapterTree:
         with session_factory() as session:
             assert session.query(Chapter).filter_by(subject_id=subject_id).count() == 1
 
-    def test_create_rolls_back_when_mutation_response_fails(
-        self, client, subject_id, session_factory, monkeypatch
-    ):
+    def test_create_rolls_back_when_mutation_response_fails(self, client, subject_id, session_factory, monkeypatch):
         monkeypatch.setattr(
             knowledge_router.SqlAlchemyMutationResponseStore,
             "save",

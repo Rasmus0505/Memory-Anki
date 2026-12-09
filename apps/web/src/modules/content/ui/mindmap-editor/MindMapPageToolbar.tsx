@@ -141,11 +141,7 @@ function MindMapOverflowMenu({ actions }: { actions: OverflowAction[] }) {
                   'flex w-full items-center justify-between gap-2 rounded-sm px-2 py-1.5 text-left text-sm hover:bg-accent',
                   action.destructive && 'text-destructive',
                 )}
-                onClick={() => {
-                  menu.runAction(() => {
-                    action.onClick()
-                  }, action.opensOverlay)
-                }}
+                onClick={() => { menu.runAction(() => { action.onClick() }, action.opensOverlay) }}
               >
                 <span className="min-w-0 flex-1">{action.label}</span>
                 {action.active ? <Check className="size-3.5 shrink-0" aria-hidden /> : null}

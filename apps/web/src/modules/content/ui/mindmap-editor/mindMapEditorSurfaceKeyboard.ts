@@ -15,10 +15,7 @@ export type MindMapInteractionState =
       returnNodeId?: string
     }
 
-export function selectedInteraction(
-  primaryId: string,
-  nodeIds?: readonly string[],
-): MindMapInteractionState {
+export function selectedInteraction(primaryId: string, nodeIds?: readonly string[]): MindMapInteractionState {
   const ids = [...new Set((nodeIds?.length ? nodeIds : [primaryId]).filter(Boolean))]
   if (ids.length === 0) return { mode: 'idle' }
   const nextPrimary = ids.includes(primaryId) ? primaryId : ids[ids.length - 1]!
@@ -33,9 +30,7 @@ export function resolveArrowNavigationTarget(
   const selected = nodes.find((node) => node.id === selectedId)
   if (!selected) return null
   if (key === 'ArrowLeft') return selected.parentId ?? null
-  if (key === 'ArrowRight') {
-    return nodes.find((node) => node.parentId === selectedId)?.id ?? null
-  }
+  if (key === 'ArrowRight') { return nodes.find((node) => node.parentId === selectedId)?.id ?? null }
   if (key !== 'ArrowUp' && key !== 'ArrowDown') return null
   const siblings = nodes.filter((node) => (node.parentId ?? null) === (selected.parentId ?? null))
   const index = siblings.findIndex((node) => node.id === selectedId)

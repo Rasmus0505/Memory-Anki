@@ -8,18 +8,6 @@ EXTERNAL_AI_REMEDIATION_SOURCE_KIND = "external_ai_remediation"
 REVIEW_CONDENSED_SOURCE_KIND = "review_condensed"
 
 
-def is_external_ai_remediation_source_meta(source_meta: Any) -> bool:
-    if not isinstance(source_meta, dict):
-        return False
-    return str(source_meta.get("source_kind") or "").strip() == EXTERNAL_AI_REMEDIATION_SOURCE_KIND
-
-
-def is_review_condensed_source_meta(source_meta: Any) -> bool:
-    if not isinstance(source_meta, dict):
-        return False
-    return str(source_meta.get("source_kind") or "").strip() == REVIEW_CONDENSED_SOURCE_KIND
-
-
 def normalize_optional_int(raw_value: Any) -> int | None:
     try:
         return int(raw_value) if raw_value not in (None, "", 0, "0") else None
@@ -119,8 +107,6 @@ def normalize_source_meta(raw_source_meta: Any) -> dict[str, Any]:
 __all__ = [
     "EXTERNAL_AI_REMEDIATION_SOURCE_KIND",
     "REVIEW_CONDENSED_SOURCE_KIND",
-    "is_external_ai_remediation_source_meta",
-    "is_review_condensed_source_meta",
     "normalize_non_empty_string_list",
     "normalize_optional_int",
     "normalize_optional_string",

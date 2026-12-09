@@ -208,9 +208,7 @@ export function MindMapSplitLayout({
     setStoredSideWidth(clampSideWidth(next))
   }, [clampSideWidth, isStart, setStoredSideWidth, sideWidth])
 
-  if (hidden) {
-    return (<div className={cn('flex min-h-0 min-w-0 flex-1 flex-col', className)}> {children} </div>)
-  }
+  if (hidden) { return (<div className={cn('flex min-h-0 min-w-0 flex-1 flex-col', className)}> {children} </div>) }
 
   const OpenIcon = isStart ? PanelLeftOpen : PanelRightOpen
   const CloseIcon = isStart ? PanelLeftClose : PanelRightClose

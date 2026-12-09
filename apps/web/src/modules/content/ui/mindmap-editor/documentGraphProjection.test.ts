@@ -12,32 +12,18 @@ describe('editorDocToGraph review edge styles', () => {
   const doc: MindMapDoc = {
     root: {
       data: { text: 'Root', uid: 'root' },
-      children: [
-        {
-          data: {
-            text: 'Child',
-            uid: 'child',
-            lineColor: '#059669',
-            lineWidth: 6,
-          },
-          children: [],
-        },
-      ],
+      children: [{ data: { text: 'Child', uid: 'child', lineColor: '#059669', lineWidth: 6 }, children: [] }],
     },
   }
 
   it('carries runtime line styles in practice mode', () => {
-    const graph = editorDocToGraph(doc, {
-      revealMap: { root: 'revealed', child: 'revealed' },
-    })
+    const graph = editorDocToGraph(doc, { revealMap: { root: 'revealed', child: 'revealed' } })
 
     expect(graph.edges[0].renderStyle).toEqual({ stroke: '#059669', strokeWidth: 6 })
   })
 
   it('applies host outline emphasis without overriding range selection', () => {
-    const graph = editorDocToGraph(doc, {
-      outlinedNodeUids: ['child'],
-    })
+    const graph = editorDocToGraph(doc, { outlinedNodeUids: ['child'] })
     const outlinedNode = graph.nodes.find((node) => node.id === 'child')
     const rootNode = graph.nodes.find((node) => node.id === 'root')
 
@@ -69,19 +55,12 @@ describe('editorDocToGraph review edge styles', () => {
     const withEmphasis: MindMapDoc = {
       root: {
         data: { text: 'Root', uid: 'root' },
-        children: [
-          {
-            data: { text: highlighted, uid: 'child-hl' },
-            children: [],
-          },
-        ],
+        children: [{ data: { text: highlighted, uid: 'child-hl' }, children: [] }],
       },
     }
 
     const editGraph = editorDocToGraph(withEmphasis)
-    const reviewGraph = editorDocToGraph(withEmphasis, {
-      revealMap: { root: 'revealed', 'child-hl': 'revealed' },
-    })
+    const reviewGraph = editorDocToGraph(withEmphasis, { revealMap: { root: 'revealed', 'child-hl': 'revealed' } })
 
     for (const graph of [editGraph, reviewGraph]) {
       const node = graph.nodes.find((item) => item.id === 'child-hl')
@@ -163,13 +142,7 @@ describe('editorDocToGraph scopeBranchUid', () => {
 
   it('projects the spine plus the unit subtree and drops sibling branches', () => {
     const graph = editorDocToGraph(doc, { scopeBranchUid: 'branch' })
-    expect(graph.nodes.map((node) => node.id)).toEqual([
-      'root',
-      'parent',
-      'branch',
-      'leaf-a',
-      'leaf-b',
-    ])
+    expect(graph.nodes.map((node) => node.id)).toEqual(['root', 'parent', 'branch', 'leaf-a', 'leaf-b'])
     expect(graph.nodes.find((node) => node.id === 'parent')?.parentId).toBe('root')
     expect(graph.nodes.find((node) => node.id === 'branch')?.parentId).toBe('parent')
   })
@@ -193,10 +166,7 @@ describe('editorDocToGraph node payload shape', () => {
     root: {
       data: { text: 'Root', uid: 'root' },
       children: [
-        {
-          data: { text: 'Branch', uid: 'branch' },
-          children: [{ data: { text: 'Leaf', uid: 'leaf' }, children: [] }],
-        },
+        { data: { text: 'Branch', uid: 'branch' }, children: [{ data: { text: 'Leaf', uid: 'leaf' }, children: [] }] },
       ],
     },
   }
@@ -246,9 +216,7 @@ describe('editorDocToGraph node payload shape', () => {
     // Guard against "fixing" the flip cost by freezing data: the reveal state is
     // real visual information and must keep flowing into the projection.
     const hidden = editorDocToGraph(doc, { revealMap: {} })
-    const revealed = editorDocToGraph(doc, {
-      revealMap: { root: 'revealed', branch: 'revealed', leaf: 'revealed' },
-    })
+    const revealed = editorDocToGraph(doc, { revealMap: { root: 'revealed', branch: 'revealed', leaf: 'revealed' } })
     const visualOf = (graph: typeof hidden, id: string) =>
       JSON.stringify(graph.nodes.find((node) => node.id === id)?.metadata?.visual ?? {})
 

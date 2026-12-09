@@ -9,9 +9,7 @@ export interface IdbStoreSchema {
   upgrade: (db: IDBDatabase, transaction: IDBTransaction) => void
 }
 
-export interface IdbRunOptions {
-  strict?: boolean
-}
+export interface IdbRunOptions { strict?: boolean }
 
 export interface IdbHandle {
   /** Resolves `null` when IndexedDB is unavailable; rejects when the open fails. */
@@ -46,9 +44,7 @@ function messageFor(store: string, stage: string, error: unknown) {
  */
 export function createIdbHandle(schema: IdbStoreSchema): IdbHandle {
   const open = (): Promise<IDBDatabase | null> => {
-    if (!canUseIndexedDb()) {
-      return Promise.resolve<IDBDatabase | null>(null)
-    }
+    if (!canUseIndexedDb()) { return Promise.resolve<IDBDatabase | null>(null) }
     return new Promise<IDBDatabase | null>((resolve) => {
       let settled = false
       const settle = (db: IDBDatabase | null) => {
@@ -63,9 +59,7 @@ export function createIdbHandle(schema: IdbStoreSchema): IdbHandle {
         settle(null)
         return
       }
-      request.onupgradeneeded = () => {
-        schema.upgrade(request.result, request.transaction as IDBTransaction)
-      }
+      request.onupgradeneeded = () => { schema.upgrade(request.result, request.transaction as IDBTransaction) }
       request.onsuccess = () => {
         const db = request.result
         // Another tab upgrading the schema must not be blocked by this connection.

@@ -1,7 +1,4 @@
-export interface FreestyleContextPathItem {
-  uid: string
-  text: string
-}
+export interface FreestyleContextPathItem { uid: string; text: string }
 
 export interface FreestyleChapterContext {
   id: number

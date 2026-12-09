@@ -43,18 +43,12 @@ import {
   MARK_COLOR_LABELS_STORAGE_KEY,
   sanitizeMarkColorLabelsSettings,
 } from '@/shared/preferences/markColorLabels'
-import {
-  hydrateThemePreferenceFromBackend,
-  isThemePreference,
-  THEME_STORAGE_KEY,
-} from '@/shared/theme/themePreference'
+import { hydrateThemePreferenceFromBackend, isThemePreference, THEME_STORAGE_KEY } from '@/shared/theme/themePreference'
 import { emitAppEvent } from '@/shared/events/appEvents'
 import { migrateLegacyWindowLayouts } from '@/shared/preferences/windowLayoutMemory'
 
 export function useClientPreferenceBootstrap() {
-  useEffect(() => {
-    void bootstrapClientPreferences()
-  }, [])
+  useEffect(() => { void bootstrapClientPreferences() }, [])
 }
 
 export async function bootstrapClientPreferences() {
@@ -132,9 +126,7 @@ export async function bootstrapClientPreferences() {
     Boolean(window.localStorage.getItem(PALACE_LIST_VIEW_SETTINGS_KEY)) ||
     Boolean(window.localStorage.getItem(PALACE_SHELF_VIEW_SETTINGS_KEY))
 
-  if (hadLegacyLocalState && !hasRemainingLegacyLocalState) {
-    toast.success('关键个人设置已迁移到后端保存，改代码和切版本时会更稳。')
-  }
+  if (hadLegacyLocalState && !hasRemainingLegacyLocalState) { toast.success('关键个人设置已迁移到后端保存，改代码和切版本时会更稳。') }
 }
 
 function syncThemePreferenceBootstrap() {
@@ -158,9 +150,7 @@ function syncLegacyBatchScopesBootstrap() {
   const isMap = (value: unknown): value is Record<string, string[]> =>
     Boolean(value && typeof value === 'object' && !Array.isArray(value))
   const remote = getClientPreferenceCacheStatus('freestyle_quiz_batch_scope', isMap)
-  if (remote.value) {
-    return Promise.resolve(remote.value)
-  }
+  if (remote.value) { return Promise.resolve(remote.value) }
   const prefix = 'memory-anki:freestyle-quiz-batch-scope:v1:'
   const legacyMap: Record<string, string[]> = {}
   try {
@@ -174,9 +164,7 @@ function syncLegacyBatchScopesBootstrap() {
       const parsed = JSON.parse(raw) as unknown
       if (!Array.isArray(parsed)) continue
       const clean = [...new Set(parsed.map(String).filter(Boolean))]
-      if (clean.length > 0) {
-        legacyMap[roundId] = clean
-      }
+      if (clean.length > 0) { legacyMap[roundId] = clean }
     }
   } catch {
     return Promise.resolve(null)
@@ -195,9 +183,7 @@ function migrateAndNotify<T>(
   updatedEvent?: string,
 ) {
   return migrateLocalPreferenceToBackend(key, localStorageKey, fallback, normalizeValue).then((value) => {
-    if (updatedEvent) {
-      emitAppEvent(updatedEvent, value)
-    }
+    if (updatedEvent) { emitAppEvent(updatedEvent, value) }
     return value
   })
 }

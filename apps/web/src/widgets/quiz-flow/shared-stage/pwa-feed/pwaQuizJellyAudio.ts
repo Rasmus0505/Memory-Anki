@@ -1,8 +1,5 @@
 import { triggerHaptic } from '@/shared/feedback/haptics'
-import {
-  getReviewFeedbackEffectiveVolume,
-  readReviewFeedbackSettings,
-} from '@/shared/feedback/reviewFeedbackSettings'
+import { getReviewFeedbackEffectiveVolume, readReviewFeedbackSettings } from '@/shared/feedback/reviewFeedbackSettings'
 import {
   SOUND_LAYERS,
   playLayeredSound,

@@ -6,31 +6,9 @@ import {
   type MindMapNode,
 } from './document'
 
-export interface MindMapSubtreeDocument {
-  root?: MindMapNode
-}
-
-export function buildSubtreeUidMap(document: MindMapSubtreeDocument | null | undefined) {
-  const subtreeMap = new Map<string, string[]>()
-
-  const walk = (node: MindMapNode | null | undefined): string[] => {
-    if (!node || typeof node !== 'object') return []
-    const ownUid = typeof node.data?.uid === 'string' ? node.data.uid : null
-    const childUids = (Array.isArray(node.children) ? node.children : []).flatMap(walk)
-    const subtreeUids = ownUid ? [ownUid, ...childUids] : childUids
-    if (ownUid) subtreeMap.set(ownUid, Array.from(new Set(subtreeUids)))
-    return subtreeUids
-  }
-
-  walk(document?.root)
-  return subtreeMap
-}
-
+export interface MindMapSubtreeDocument { root?: MindMapNode }
 /** Every uid that disappears when `nodeUid` is deleted together with its branch. */
-export function collectMindMapSubtreeUids(
-  document: MindMapDocumentInput,
-  nodeUid: string,
-): string[] {
+export function collectMindMapSubtreeUids(document: MindMapDocumentInput, nodeUid: string): string[] {
   const collected: string[] = []
   const walk = (node: MindMapNode, indexPath: number[], inside: boolean) => {
     const uid = getMindMapNodeUid(node, indexPath.join('-') || 'root')
@@ -87,10 +65,7 @@ export type MindMapBranchScope = {
   subtreeUids: Set<string>
 }
 
-export function collectMindMapBranchScope(
-  document: MindMapDocumentInput,
-  branchUid: string,
-): MindMapBranchScope | null {
+export function collectMindMapBranchScope(document: MindMapDocumentInput, branchUid: string): MindMapBranchScope | null {
   const target = String(branchUid || '').trim()
   if (!target) return null
   const doc = normalizeMindMapDocument(document)
@@ -105,10 +80,7 @@ export function canAddMindMapBranchChild(scope: MindMapBranchScope | null | unde
   return scope.subtreeUids.has(uid)
 }
 
-export function canMutateMindMapBranchStructure(
-  scope: MindMapBranchScope | null | undefined,
-  uid: string,
-) {
+export function canMutateMindMapBranchStructure(scope: MindMapBranchScope | null | undefined, uid: string) {
   if (!scope) return true
   return scope.subtreeUids.has(uid) && uid !== scope.branchUid
 }
@@ -127,10 +99,7 @@ export function canRelocateMindMapBranchNodes(
 }
 
 /** Remove selected non-root nodes and promote their children in place. */
-export function deleteMindMapNodesOnly(
-  document: MindMapDocumentInput,
-  nodeUids: readonly string[],
-) {
+export function deleteMindMapNodesOnly(document: MindMapDocumentInput, nodeUids: readonly string[]) {
   const nextDocument = normalizeMindMapDocument(document)
   const selected = new Set(nodeUids.filter(Boolean))
   selected.delete(getMindMapNodeUid(nextDocument.root, 'root'))

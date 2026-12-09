@@ -1,8 +1,5 @@
 
-export interface ShortAnswerKeypoint {
-  text: string
-  hit: boolean
-}
+export interface ShortAnswerKeypoint { text: string; hit: boolean }
 
 const MAX_POINTS = 8
 const LIST_MARKER = /(?:[（(]\d{1,2}[)）]|[①②③④⑤⑥⑦⑧⑨⑩]|(?:^|(?<=[\s；;，,。：:]))(?:\d{1,2}[.、．)）]|[一二三四五六七八九十][、.．]))\s*/gm

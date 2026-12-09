@@ -10,20 +10,14 @@ export function detectClientSource(): ClientSource {
     const iosStandalone = Boolean(
       (navigator as Navigator & { standalone?: boolean }).standalone,
     )
-    if (standaloneDisplay || iosStandalone) {
-      return 'pwa'
-    }
+    if (standaloneDisplay || iosStandalone) { return 'pwa' }
 
     const coarsePointer = window.matchMedia('(pointer: coarse)').matches
     const narrowViewport = window.matchMedia('(max-width: 767px)').matches
-    if (coarsePointer && narrowViewport) {
-      return 'pwa'
-    }
+    if (coarsePointer && narrowViewport) { return 'pwa' }
   }
 
-  if (/Android|iPhone|iPod|IEMobile|Mobile/i.test(userAgent)) {
-    return 'pwa'
-  }
+  if (/Android|iPhone|iPod|IEMobile|Mobile/i.test(userAgent)) { return 'pwa' }
 
   return 'desktop'
 }

@@ -172,22 +172,13 @@ beforeEach(() => {
   Object.values(apiMocks).forEach((mock) => mock.mockReset())
   apiMocks.getPalaceReviewUnitsApi.mockResolvedValue(projection())
   apiMocks.getUnitReviewPreviewApi.mockResolvedValue(sessionFor(dueUnit, false))
-  apiMocks.startFreestyleUnitReviewSessionApi.mockResolvedValue(
-    sessionFor(dueUnit, true) as never,
-  )
+  apiMocks.startFreestyleUnitReviewSessionApi.mockResolvedValue(sessionFor(dueUnit, true) as never)
   apiMocks.rateReviewUnitApi.mockResolvedValue({
     operation_id: 'op-1',
     study_session_id: 'session-1',
     encounter_id: 'encounter-1',
     amended: false,
-    unit: {
-      ...dueUnit,
-      interval_days: 17,
-      stage_index: 4,
-      due_date: '2026-11-16',
-      due: false,
-      final_rating: 3,
-    },
+    unit: {...dueUnit, interval_days: 17, stage_index: 4, due_date: '2026-11-16', due: false, final_rating: 3 },
     passed: true,
     retry_after_cards: 0,
     rating: 3,
@@ -207,9 +198,7 @@ describe('PalaceUnitRatingPage', () => {
     expect(await screen.findByTestId('unit-rating-row-unit-due')).toBeTruthy()
     expect(screen.getByTestId('unit-rating-row-unit-future')).toBeTruthy()
     expect(await screen.findByTestId('unit-canvas')).toBeTruthy()
-    await waitFor(() =>
-      expect(apiMocks.startFreestyleUnitReviewSessionApi).toHaveBeenCalledTimes(1),
-    )
+    await waitFor(() => expect(apiMocks.startFreestyleUnitReviewSessionApi).toHaveBeenCalledTimes(1))
 
     // Each key says where the unit moves: booked gap → next gap, then the date.
     const remember = await screen.findByRole('button', { name: /记得：7天 → 17天 · 11月16日/ })
@@ -218,9 +207,7 @@ describe('PalaceUnitRatingPage', () => {
     await waitFor(() => expect(apiMocks.rateReviewUnitApi).toHaveBeenCalledTimes(1))
     expect(apiMocks.rateReviewUnitApi.mock.calls[0][3]).toBe(3)
     // The list row adopts the booking without refetching the projection.
-    await waitFor(() =>
-      expect(screen.getByTestId('unit-rating-row-unit-due').textContent).toContain('间隔 17天'),
-    )
+    await waitFor(() => expect(screen.getByTestId('unit-rating-row-unit-due').textContent).toContain('间隔 17天'))
   })
 
   it('refuses to rate a unit that is not due and says why', async () => {
@@ -238,9 +225,7 @@ describe('PalaceUnitRatingPage', () => {
     renderPage('/palaces/1/units?unit=unit-due')
 
     expect(await screen.findByTestId('unit-canvas')).toBeTruthy()
-    await waitFor(() =>
-      expect(apiMocks.getUnitReviewPreviewApi).toHaveBeenCalledTimes(1),
-    )
+    await waitFor(() => expect(apiMocks.getUnitReviewPreviewApi).toHaveBeenCalledTimes(1))
 
     fireEvent.click(screen.getByTestId('unit-rating-row-unit-future'))
 
@@ -253,13 +238,9 @@ describe('PalaceUnitRatingPage', () => {
     renderPage()
 
     await screen.findByTestId('unit-rating-row-unit-due')
-    await waitFor(() =>
-      expect(apiMocks.startFreestyleUnitReviewSessionApi).toHaveBeenCalledTimes(1),
-    )
+    await waitFor(() => expect(apiMocks.startFreestyleUnitReviewSessionApi).toHaveBeenCalledTimes(1))
     fireEvent.click(screen.getByTestId('unit-rating-row-unit-future'))
 
-    await waitFor(() =>
-      expect(apiMocks.cancelUnratedUnitReviewEncounterApi).toHaveBeenCalledTimes(1),
-    )
+    await waitFor(() => expect(apiMocks.cancelUnratedUnitReviewEncounterApi).toHaveBeenCalledTimes(1))
   })
 })

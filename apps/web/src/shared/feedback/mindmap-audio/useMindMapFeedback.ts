@@ -3,7 +3,6 @@ import type { MindMapFeedbackEvent, MindMapFeedbackOrigin } from '@/shared/feedb
 import {
   REVIEW_FEEDBACK_EFFECTIVE_VOLUME_MAX,
   REVIEW_FEEDBACK_SETTINGS_UPDATED_EVENT,
-  getReviewFeedbackEffectiveVolume,
   readReviewFeedbackSettings,
   type ReviewFeedbackSettings,
 } from '@/shared/feedback/reviewFeedbackSettings'
@@ -22,10 +21,7 @@ function clampFeedbackVolume(value: number) {
   return Math.max(0, Math.min(REVIEW_FEEDBACK_EFFECTIVE_VOLUME_MAX, value))
 }
 
-export function useMindMapFeedbackAudio(
-  enabled: boolean,
-  volume = 1,
-): MindMapFeedbackAudioController {
+export function useMindMapFeedbackAudio(enabled: boolean, volume = 1): MindMapFeedbackAudioController {
   const feedbackVolume = clampFeedbackVolume(volume)
 
   const playEvent = React.useCallback(
@@ -73,9 +69,4 @@ export function useMindMapFeedbackSettings() {
   }, [])
 
   return settings
-}
-
-export function useMindMapFeedbackAudioFromSettings() {
-  const settings = useMindMapFeedbackSettings()
-  return useMindMapFeedbackAudio(settings.soundEnabled, getReviewFeedbackEffectiveVolume(settings))
 }

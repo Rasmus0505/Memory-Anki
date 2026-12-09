@@ -13,13 +13,7 @@ function item(unit: string, status: CardItem['status'] = 'unrated'): CardItem {
 }
 
 function session(queue: CardItem[]): CardSession {
-  return {
-    round: { round_id: 'r1', workspace: 'primary' },
-    units: {},
-    queue,
-    open_index: 0,
-    previews: {},
-  }
+  return { round: { round_id: 'r1', workspace: 'primary' }, units: {}, queue, open_index: 0, previews: {} }
 }
 
 describe('useCardFlow', () => {

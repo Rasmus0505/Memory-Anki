@@ -43,26 +43,15 @@ describe('useRevealSession', () => {
   function flushRevealFrame() {
     const callbacks = rafCallbacks
     rafCallbacks = []
-    act(() => {
-      callbacks.forEach((callback) => callback(16))
-    })
+    act(() => { callbacks.forEach((callback) => callback(16)) })
   }
 
   function selection(uid: string, text: string): MindMapSelection {
-    return {
-      uid,
-      text,
-      note: '',
-      memoryAnkiId: null,
-      memoryAnkiNodeType: null,
-      rawData: {},
-    }
+    return { uid, text, note: '', memoryAnkiId: null, memoryAnkiNodeType: null, rawData: {} }
   }
 
   it('batches rapid reveal clicks into the next animation frame in order', () => {
-    const { result } = renderHook(() =>
-      useRevealSession({ title: '宫殿', editorState }),
-    )
+    const { result } = renderHook(() => useRevealSession({ title: '宫殿', editorState }))
     const initialSyncKey = result.current.visibleEditorSyncKey
 
     act(() => {
@@ -83,11 +72,7 @@ describe('useRevealSession', () => {
 
   it('keeps rapid clicks sequential in single-card mode', () => {
     const { result } = renderHook(() =>
-      useRevealSession({
-        title: '宫殿',
-        editorState,
-        revealConfig: { granularity: 'single', stage: 'two-step' },
-      }),
+      useRevealSession({ title: '宫殿', editorState, revealConfig: { granularity: 'single', stage: 'two-step' } }),
     )
 
     act(() => {
@@ -136,9 +121,7 @@ describe('useRevealSession', () => {
       { initialProps: { config: { granularity: 'level', stage: 'two-step' } } },
     )
 
-    act(() => {
-      result.current.handleNodeClick([selection('root', '宫殿')])
-    })
+    act(() => { result.current.handleNodeClick([selection('root', '宫殿')]) })
     flushRevealFrame()
     expect(result.current.revealMap.a).toBe('placeholder')
     expect(result.current.revealMap.b).toBe('placeholder')
@@ -147,9 +130,7 @@ describe('useRevealSession', () => {
     expect(result.current.revealMap.a).toBe('placeholder')
     expect(result.current.revealMap.b).toBe('placeholder')
 
-    act(() => {
-      result.current.handleNodeClick([selection('root', '宫殿')])
-    })
+    act(() => { result.current.handleNodeClick([selection('root', '宫殿')]) })
     flushRevealFrame()
     expect(result.current.revealMap.a).toBe('revealed')
     expect(result.current.revealMap.b).toBe('placeholder')
@@ -157,11 +138,7 @@ describe('useRevealSession', () => {
 
   it('hydrates flip progress from a synced reveal map on mount', () => {
     const { result } = renderHook(() =>
-      useRevealSession({
-        title: '宫殿',
-        editorState,
-        syncedRevealMap: { root: 'revealed', a: 'revealed', b: 'hidden' },
-      }),
+      useRevealSession({ title: '宫殿', editorState, syncedRevealMap: { root: 'revealed', a: 'revealed', b: 'hidden' } }),
     )
     expect(result.current.revealMap.a).toBe('revealed')
     expect(result.current.revealMap.b).toBe('hidden')
@@ -212,14 +189,10 @@ describe('useRevealSession', () => {
         },
       },
     }
-    const { result } = renderHook(() =>
-      useRevealSession({ title: '宫殿', editorState: nested }),
-    )
+    const { result } = renderHook(() => useRevealSession({ title: '宫殿', editorState: nested }))
 
     const clickRoot = () => {
-      act(() => {
-        result.current.handleNodeClick([selection('root', '宫殿')])
-      })
+      act(() => { result.current.handleNodeClick([selection('root', '宫殿')]) })
       flushRevealFrame()
     }
 
@@ -249,23 +222,14 @@ describe('useRevealSession', () => {
         root: {
           data: { text: '宫殿', uid: 'root' },
           children: [
-            {
-              data: { text: '阶段', uid: 'group' },
-              children: [
-                { data: { text: '目标卡片', uid: 'target' }, children: [] },
-              ],
-            },
+            { data: { text: '阶段', uid: 'group' }, children: [{ data: { text: '目标卡片', uid: 'target' }, children: [] }] },
           ],
         },
       },
     }
-    const { result } = renderHook(() =>
-      useRevealSession({ title: '宫殿', editorState: nested }),
-    )
+    const { result } = renderHook(() => useRevealSession({ title: '宫殿', editorState: nested }))
 
-    act(() => {
-      result.current.handleTargetNodeClick([selection('target', '目标卡片')])
-    })
+    act(() => { result.current.handleTargetNodeClick([selection('target', '目标卡片')]) })
     flushRevealFrame()
 
     expect(result.current.revealMap.group).toBe('revealed')
@@ -273,9 +237,7 @@ describe('useRevealSession', () => {
   })
 
   it('batches reveal and hide actions without revealing hidden cards during recovery-style input', () => {
-    const { result } = renderHook(() =>
-      useRevealSession({ title: '宫殿', editorState }),
-    )
+    const { result } = renderHook(() => useRevealSession({ title: '宫殿', editorState }))
 
     act(() => {
       result.current.handleNodeClick([selection('root', '宫殿')])
@@ -295,30 +257,19 @@ describe('useRevealSession', () => {
           data: { text: '宫殿', uid: 'root' },
           children: [
             { data: { text: '知识点 A', uid: 'a' }, children: [] },
-            {
-              data: { text: '题目 B', uid: 'b', memoryAnkiQuestionCard: true },
-              children: [],
-            },
+            { data: { text: '题目 B', uid: 'b', memoryAnkiQuestionCard: true }, children: [] },
           ],
         },
       },
     }
-    const { result } = renderHook(() =>
-      useRevealSession({ title: '宫殿', editorState: withQuestionCards }),
-    )
+    const { result } = renderHook(() => useRevealSession({ title: '宫殿', editorState: withQuestionCards }))
 
     expect(result.current.revealMap.a).toBe('hidden')
     expect(result.current.revealMap.b).toBe('hidden')
   })
 
   it('auto-reveals non-due cards when focusNodeIds are provided for formal review', () => {
-    const { result } = renderHook(() =>
-      useRevealSession({
-        title: '宫殿',
-        editorState,
-        focusNodeIds: ['b'],
-      }),
-    )
+    const { result } = renderHook(() => useRevealSession({ title: '宫殿', editorState, focusNodeIds: ['b'] }))
 
     expect(result.current.revealMap.root).toBe('revealed')
     expect(result.current.revealMap.a).toBe('revealed')
@@ -345,11 +296,7 @@ describe('useRevealSession', () => {
       },
     }
     const { result } = renderHook(() =>
-      useRevealSession({
-        title: '宫殿',
-        editorState: nested,
-        focusNodeIds: ['due', 'nested-due'],
-      }),
+      useRevealSession({ title: '宫殿', editorState: nested, focusNodeIds: ['due', 'nested-due'] }),
     )
 
     expect(result.current.revealMap.fresh).toBe('revealed')
@@ -357,24 +304,18 @@ describe('useRevealSession', () => {
     expect(result.current.revealMap['nested-fresh']).toBe('hidden')
 
     // Root hide must work even when formal focus is set (non-due soft-dim only).
-    act(() => {
-      result.current.handleNodeContextMenu([selection('root', '宫殿')])
-    })
+    act(() => { result.current.handleNodeContextMenu([selection('root', '宫殿')]) })
     flushRevealFrame()
     expect(result.current.revealMap.fresh).toBe('hidden')
     expect(result.current.revealMap.due).toBe('hidden')
 
-    act(() => {
-      result.current.handleNodeClick([selection('root', '宫殿')])
-    })
+    act(() => { result.current.handleNodeClick([selection('root', '宫殿')]) })
     flushRevealFrame()
     // First phase: free sibling opens fully and the due sibling becomes a placeholder.
     expect(result.current.revealMap.fresh).toBe('revealed')
     expect(result.current.revealMap.due).toBe('placeholder')
 
-    act(() => {
-      result.current.handleNodeClick([selection('due', 'Due')])
-    })
+    act(() => { result.current.handleNodeClick([selection('due', 'Due')]) })
     flushRevealFrame()
     expect(result.current.revealMap.due).toBe('revealed')
     // Flip due content only — do not dump all children.
@@ -382,23 +323,17 @@ describe('useRevealSession', () => {
     expect(result.current.revealMap['nested-fresh']).toBe('hidden')
     expect(result.current.revealMap['nested-due']).toBe('hidden')
 
-    act(() => {
-      result.current.handleNodeClick([selection('due', 'Due')])
-    })
+    act(() => { result.current.handleNodeClick([selection('due', 'Due')]) })
     flushRevealFrame()
     // Free child skips placeholder; due sibling becomes a placeholder in the same phase.
     expect(result.current.revealMap['nested-fresh']).toBe('revealed')
     expect(result.current.revealMap['nested-due']).toBe('placeholder')
 
-    act(() => {
-      result.current.handleNodeClick([selection('due', 'Due')])
-    })
+    act(() => { result.current.handleNodeClick([selection('due', 'Due')]) })
     flushRevealFrame()
     expect(result.current.revealMap['nested-due']).toBe('revealed')
 
-    act(() => {
-      result.current.handleNodeContextMenu([selection('due', 'Due')])
-    })
+    act(() => { result.current.handleNodeContextMenu([selection('due', 'Due')]) })
     flushRevealFrame()
     // Due card hide must actually hide descendants.
     expect(result.current.revealMap['nested-fresh']).toBe('hidden')
@@ -423,19 +358,13 @@ describe('useRevealSession', () => {
         },
       },
     }
-    const { result } = renderHook(() =>
-      useRevealSession({ title: '宫殿', editorState: nested }),
-    )
+    const { result } = renderHook(() => useRevealSession({ title: '宫殿', editorState: nested }))
 
-    act(() => {
-      result.current.handleNodeClick([selection('root', '宫殿')])
-    })
+    act(() => { result.current.handleNodeClick([selection('root', '宫殿')]) })
     flushRevealFrame()
     expect(result.current.revealMap.a).toBe('placeholder')
 
-    act(() => {
-      result.current.handleNodeClick([selection('a', '知识点 A')])
-    })
+    act(() => { result.current.handleNodeClick([selection('a', '知识点 A')]) })
     flushRevealFrame()
     expect(result.current.revealMap.a).toBe('revealed')
 
@@ -447,9 +376,7 @@ describe('useRevealSession', () => {
     expect(result.current.revealMap.a1).toBe('placeholder')
     expect(result.current.revealMap.a2).toBe('placeholder')
 
-    act(() => {
-      result.current.handleBulkRevealSubtree()
-    })
+    act(() => { result.current.handleBulkRevealSubtree() })
     flushRevealFrame()
     expect(result.current.revealMap.a1).toBe('revealed')
     expect(result.current.revealMap.a2).toBe('revealed')
@@ -482,17 +409,11 @@ describe('useRevealSession', () => {
         },
       },
     }
-    const { result } = renderHook(() =>
-      useRevealSession({ title: '宫殿', editorState: nested }),
-    )
+    const { result } = renderHook(() => useRevealSession({ title: '宫殿', editorState: nested }))
 
-    act(() => {
-      result.current.handleNodeClick([selection('root', '宫殿')])
-    })
+    act(() => { result.current.handleNodeClick([selection('root', '宫殿')]) })
     flushRevealFrame()
-    act(() => {
-      result.current.handleNodeClick([selection('a', '知识点 A')])
-    })
+    act(() => { result.current.handleNodeClick([selection('a', '知识点 A')]) })
     flushRevealFrame()
 
     act(() => {
@@ -504,14 +425,10 @@ describe('useRevealSession', () => {
     expect(result.current.revealMap.a2).toBe('placeholder')
 
     // Layout shift: pointer now over a newly revealed child (would steal live hover).
-    act(() => {
-      result.current.handleNodeHover([selection('a1', 'A1')])
-    })
+    act(() => { result.current.handleNodeHover([selection('a1', 'A1')]) })
     expect(result.current.hoveredNodeId).toBe('a1')
 
-    act(() => {
-      expect(result.current.handleBulkRevealSubtree()).toBe(true)
-    })
+    act(() => { expect(result.current.handleBulkRevealSubtree()).toBe(true) })
     flushRevealFrame()
     // Phase-2 must still flip parent A's children, not no-op on leaf a1.
     expect(result.current.revealMap.a1).toBe('revealed')
@@ -525,25 +442,15 @@ describe('useRevealSession', () => {
         root: {
           data: { text: '宫殿', uid: 'root' },
           children: [
-            {
-              data: { text: '知识点 A', uid: 'a' },
-              children: [{ data: { text: 'A1', uid: 'a1' }, children: [] }],
-            },
-            {
-              data: { text: '知识点 B', uid: 'b' },
-              children: [{ data: { text: 'B1', uid: 'b1' }, children: [] }],
-            },
+            { data: { text: '知识点 A', uid: 'a' }, children: [{ data: { text: 'A1', uid: 'a1' }, children: [] }] },
+            { data: { text: '知识点 B', uid: 'b' }, children: [{ data: { text: 'B1', uid: 'b1' }, children: [] }] },
           ],
         },
       },
     }
-    const { result } = renderHook(() =>
-      useRevealSession({ title: '宫殿', editorState: nested }),
-    )
+    const { result } = renderHook(() => useRevealSession({ title: '宫殿', editorState: nested }))
 
-    act(() => {
-      result.current.handleNodeClick([selection('root', '宫殿')])
-    })
+    act(() => { result.current.handleNodeClick([selection('root', '宫殿')]) })
     flushRevealFrame()
     act(() => {
       result.current.handleNodeClick([selection('a', '知识点 A')])
@@ -556,9 +463,7 @@ describe('useRevealSession', () => {
       result.current.handleBulkRevealSubtree()
     })
     flushRevealFrame()
-    act(() => {
-      result.current.handleBulkRevealSubtree()
-    })
+    act(() => { result.current.handleBulkRevealSubtree() })
     flushRevealFrame()
     expect(result.current.revealMap.a1).toBe('revealed')
 
@@ -589,17 +494,11 @@ describe('useRevealSession', () => {
         },
       },
     }
-    const { result } = renderHook(() =>
-      useRevealSession({ title: '宫殿', editorState: nested }),
-    )
+    const { result } = renderHook(() => useRevealSession({ title: '宫殿', editorState: nested }))
 
-    act(() => {
-      result.current.handleNodeClick([selection('root', '宫殿')])
-    })
+    act(() => { result.current.handleNodeClick([selection('root', '宫殿')]) })
     flushRevealFrame()
-    act(() => {
-      result.current.handleNodeClick([selection('a', '知识点 A')])
-    })
+    act(() => { result.current.handleNodeClick([selection('a', '知识点 A')]) })
     flushRevealFrame()
 
     act(() => {
@@ -611,14 +510,10 @@ describe('useRevealSession', () => {
     expect(result.current.revealMap.a2).toBe('placeholder')
 
     // Simulate reveal re-render mouseleave (live hover cleared, no selection passed).
-    act(() => {
-      result.current.handleNodeHover([])
-    })
+    act(() => { result.current.handleNodeHover([]) })
     expect(result.current.hoveredNodeId).toBeNull()
 
-    act(() => {
-      result.current.handleBulkRevealSubtree()
-    })
+    act(() => { result.current.handleBulkRevealSubtree() })
     flushRevealFrame()
     expect(result.current.revealMap.a1).toBe('revealed')
     expect(result.current.revealMap.a2).toBe('revealed')
@@ -631,25 +526,15 @@ describe('useRevealSession', () => {
         root: {
           data: { text: '宫殿', uid: 'root' },
           children: [
-            {
-              data: { text: '知识点 A', uid: 'a' },
-              children: [{ data: { text: 'A1', uid: 'a1' }, children: [] }],
-            },
-            {
-              data: { text: '知识点 B', uid: 'b' },
-              children: [{ data: { text: 'B1', uid: 'b1' }, children: [] }],
-            },
+            { data: { text: '知识点 A', uid: 'a' }, children: [{ data: { text: 'A1', uid: 'a1' }, children: [] }] },
+            { data: { text: '知识点 B', uid: 'b' }, children: [{ data: { text: 'B1', uid: 'b1' }, children: [] }] },
           ],
         },
       },
     }
-    const { result } = renderHook(() =>
-      useRevealSession({ title: '宫殿', editorState: nested }),
-    )
+    const { result } = renderHook(() => useRevealSession({ title: '宫殿', editorState: nested }))
 
-    act(() => {
-      result.current.handleNodeClick([selection('root', '宫殿')])
-    })
+    act(() => { result.current.handleNodeClick([selection('root', '宫殿')]) })
     flushRevealFrame()
     act(() => {
       result.current.handleNodeClick([selection('a', '知识点 A')])
@@ -664,9 +549,7 @@ describe('useRevealSession', () => {
     })
 
     // Selection fallback B must win over sticky A.
-    act(() => {
-      result.current.handleBulkRevealDirectChildren('b')
-    })
+    act(() => { result.current.handleBulkRevealDirectChildren('b') })
     flushRevealFrame()
     expect(result.current.revealMap.b1).toBe('placeholder')
     expect(result.current.revealMap.a1).not.toBe('placeholder')
@@ -703,14 +586,7 @@ describe('useRevealSession', () => {
     expect(applied.a).toBe('revealed')
     expect(applied).not.toHaveProperty('stray')
 
-    rerender({
-      synced: {
-        b: 'hidden',
-        a: 'revealed',
-        root: 'revealed',
-        stray: 'revealed',
-      },
-    })
+    rerender({ synced: { b: 'hidden', a: 'revealed', root: 'revealed', stray: 'revealed' } })
     expect(result.current.revealMap).toBe(applied)
   })
 

@@ -11,19 +11,6 @@ export interface LightPoint {
   nx: number
   ny: number
 }
-
-export function resolveLightPoint(rect: Pick<DOMRect, 'left' | 'top' | 'width' | 'height'>, clientX: number, clientY: number): LightPoint {
-  const x = clientX - rect.left
-  const y = clientY - rect.top
-  const clamp = (value: number) => Math.max(-1, Math.min(1, value))
-  return {
-    x,
-    y,
-    nx: rect.width ? clamp((x / rect.width) * 2 - 1) : 0,
-    ny: rect.height ? clamp((y / rect.height) * 2 - 1) : 0,
-  }
-}
-
 function litTarget(target: EventTarget | null) {
   if (!(target instanceof Element)) return null
   const element = target.closest<HTMLElement>(LIT_SELECTOR)

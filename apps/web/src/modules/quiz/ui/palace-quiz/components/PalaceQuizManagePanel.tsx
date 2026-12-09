@@ -492,5 +492,3 @@ export function PalaceQuizManagePanel({
   )
 }
 
-
-

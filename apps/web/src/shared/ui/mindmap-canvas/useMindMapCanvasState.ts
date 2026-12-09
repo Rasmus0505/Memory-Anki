@@ -54,9 +54,7 @@ type UseMindMapCanvasStateProps = MindMapCanvasProps & {
       || previous.type !== node.type
       || previous.sourcePosition !== node.sourcePosition
       || previous.targetPosition !== node.targetPosition
-    ) {
-      return false
-    }
+    ) { return false }
     // Layout nodes carry label/visual metadata in data; handlers are added later in display.
     if (JSON.stringify(previous.data) !== JSON.stringify(node.data)) return false
   }
@@ -74,9 +72,7 @@ function isSameMindMapEdges(current: Edge[], next: Edge[]): boolean {
       previous.source !== edge.source || previous.target !== edge.target || previous.type !== edge.type
       || previous.label !== edge.label
       || JSON.stringify(previous.style) !== JSON.stringify(edge.style)
-    ) {
-      return false
-    }
+    ) { return false }
   }
   return true
 }
@@ -137,9 +133,7 @@ export interface UseMindMapCanvasStateResult {
   controlledViewport: Viewport
 }
 
-export function useMindMapCanvasState(
-  props: UseMindMapCanvasStateProps,
-): UseMindMapCanvasStateResult {
+export function useMindMapCanvasState(props: UseMindMapCanvasStateProps): UseMindMapCanvasStateResult {
   const {
     graphData,
     selectedNodeId,
@@ -245,21 +239,14 @@ export function useMindMapCanvasState(
       const raw = node?.metadata?.markColor
       if (typeof raw === 'string' && raw.trim()) return raw.trim()
       const visual = (node?.metadata?.visual ?? {}) as { fillColor?: string | null }
-      if (typeof visual.fillColor === 'string' && visual.fillColor.trim()) {
-        return visual.fillColor.trim()
-      }
+      if (typeof visual.fillColor === 'string' && visual.fillColor.trim()) { return visual.fillColor.trim() }
     }
     return readMarkColorLabelsSettings().lastUsedColor
   }, [graphData.nodes])
 
   const openMarkColorPalette = useCallback((nodeIds: string[], point: { x: number; y: number }) => {
     if (!onMarkColorNodes || nodeIds.length === 0) return
-    setMarkColorFlyout({
-      x: point.x,
-      y: point.y,
-      nodeIds: [...nodeIds],
-      currentColor: resolveCurrentMarkColor(nodeIds),
-    })
+    setMarkColorFlyout({ x: point.x, y: point.y, nodeIds: [...nodeIds], currentColor: resolveCurrentMarkColor(nodeIds) })
   }, [onMarkColorNodes, resolveCurrentMarkColor])
 
   const applyLastMarkColor = useCallback((nodeIds: string[]) => {
@@ -286,9 +273,7 @@ export function useMindMapCanvasState(
     setMarkColorFlyout(null)
   }, [markColorFlyout, onMarkColorNodes])
 
-  const closeMarkColorFlyout = useCallback(() => {
-    setMarkColorFlyout(null)
-  }, [])
+  const closeMarkColorFlyout = useCallback(() => { setMarkColorFlyout(null) }, [])
   const isDraggingNodeRef = useRef(false)
   /** Graph/measure layout landed while a structure drag was active — apply after drag ends. */
   const pendingLayoutSyncRef = useRef(false)
@@ -480,9 +465,7 @@ export function useMindMapCanvasState(
   // Practice: long-press = hide branch (via contextActionOnly). Edit: long-press = desktop right-click menu.
   const touchLongPressEnabled = (practiceModeActive || !readonly) && !textInteractionActive
   const handleTouchLongPress = useCallback(
-    (nodeId: string, point: { x: number; y: number }) => {
-      menus.openNodeContext(nodeId, point)
-    },
+    (nodeId: string, point: { x: number; y: number }) => { menus.openNodeContext(nodeId, point) },
     [menus],
   )
   const handleStartEdit = useCallback(
@@ -534,9 +517,7 @@ export function useMindMapCanvasState(
   const [extractDrop, setExtractDrop] = useState<{ targetId: string; mode: 'before' | 'inside' | 'after' } | null>(null)
 
   const handleExtractDropPreview = useCallback(
-    (next: { targetId: string; mode: 'before' | 'inside' | 'after' } | null) => {
-      setExtractDrop(next)
-    },
+    (next: { targetId: string; mode: 'before' | 'inside' | 'after' } | null) => { setExtractDrop(next) },
     [],
   )
 
@@ -677,9 +658,7 @@ export function useMindMapCanvasState(
 
   useEffect(() => {
     return () => {
-      if (editingLayoutTimerRef.current != null) {
-        window.clearTimeout(editingLayoutTimerRef.current)
-      }
+      if (editingLayoutTimerRef.current != null) { window.clearTimeout(editingLayoutTimerRef.current) }
     }
   }, [])
 

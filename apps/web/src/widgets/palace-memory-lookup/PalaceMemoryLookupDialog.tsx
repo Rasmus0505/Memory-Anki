@@ -127,11 +127,7 @@ export function PalaceMemoryLookupDialog({
     }, 350)
   }, [])
   const handleDialogOpenChange = useCallback((nextOpen: boolean) => {
-    if (shouldBlockMemoryLookupClose({
-      nextOpen,
-      pinned: false,
-      mindMapFullscreenActive: mindMapFullscreenRef.current,
-    })) return
+    if (shouldBlockMemoryLookupClose({ nextOpen, pinned: false, mindMapFullscreenActive: mindMapFullscreenRef.current })) return
     onOpenChange(nextOpen)
   }, [onOpenChange])
 
@@ -304,9 +300,7 @@ export function PalaceMemoryLookupDialog({
   }, [flushEditDocument, open])
 
   useEffect(() => () => {
-    if (fullscreenExitGuardTimerRef.current != null) {
-      window.clearTimeout(fullscreenExitGuardTimerRef.current)
-    }
+    if (fullscreenExitGuardTimerRef.current != null) { window.clearTimeout(fullscreenExitGuardTimerRef.current) }
   }, [])
 
   useEffect(() => {
@@ -399,9 +393,7 @@ export function PalaceMemoryLookupDialog({
       }
     }
     void loadPalaces()
-    return () => {
-      cancelled = true
-    }
+    return () => { cancelled = true }
   }, [open, submittedSearch])
 
   useEffect(() => {
@@ -433,9 +425,7 @@ export function PalaceMemoryLookupDialog({
       }
     }
     void loadPreview()
-    return () => {
-      cancelled = true
-    }
+    return () => { cancelled = true }
   }, [open, selectedPalaceId])
 
   useEffect(() => {
@@ -448,14 +438,10 @@ export function PalaceMemoryLookupDialog({
       const target = event.target
       if (
         target instanceof Element && target.closest('[data-memory-lookup-control="true"]')
-      ) {
-        return
-      }
+      ) { return }
       dragStateRef.current = { startX: event.clientX, startY: event.clientY, originX: layout.x, originY: layout.y }
       suppressCapsuleClickRef.current = false
-      if ('setPointerCapture' in event.currentTarget) {
-        event.currentTarget.setPointerCapture(event.pointerId)
-      }
+      if ('setPointerCapture' in event.currentTarget) { event.currentTarget.setPointerCapture(event.pointerId) }
     },
     [layout.x, layout.y],
   )
@@ -471,9 +457,7 @@ export function PalaceMemoryLookupDialog({
         width: layout.width,
         height: layout.height,
       }
-      if ('setPointerCapture' in event.currentTarget) {
-        event.currentTarget.setPointerCapture(event.pointerId)
-      }
+      if ('setPointerCapture' in event.currentTarget) { event.currentTarget.setPointerCapture(event.pointerId) }
       event.stopPropagation()
     },
     [layout.height, layout.width, layout.x, layout.y],
@@ -488,9 +472,7 @@ export function PalaceMemoryLookupDialog({
         if (
           Math.abs(deltaX) > MEMORY_LOOKUP_DRAG_CLICK_THRESHOLD_PX ||
           Math.abs(deltaY) > MEMORY_LOOKUP_DRAG_CLICK_THRESHOLD_PX
-        ) {
-          suppressCapsuleClickRef.current = true
-        }
+        ) { suppressCapsuleClickRef.current = true }
         persistLayout((current) => ({...current, x: dragState.originX + deltaX, y: dragState.originY + deltaY }), { position: true })
       }
 
@@ -516,12 +498,8 @@ export function PalaceMemoryLookupDialog({
 
   useEffect(() => {
     if (!open) return
-    const handleWindowPointerMove = (event: PointerEvent) => {
-      handlePointerMove(event.clientX, event.clientY)
-    }
-    const handleWindowPointerUp = () => {
-      stopPointerInteraction()
-    }
+    const handleWindowPointerMove = (event: PointerEvent) => { handlePointerMove(event.clientX, event.clientY) }
+    const handleWindowPointerUp = () => { stopPointerInteraction() }
     window.addEventListener('pointermove', handleWindowPointerMove)
     window.addEventListener('pointerup', handleWindowPointerUp)
     window.addEventListener('pointercancel', handleWindowPointerUp)
@@ -631,10 +609,7 @@ export function PalaceMemoryLookupDialog({
                 <span className="truncate text-sm font-medium">{getPalaceTitle(palace)}</span>
               </div>
               <div
-                className={cn(
-                  'mt-1 truncate text-xs',
-                  active ? 'text-primary-foreground/78' : 'text-muted-foreground',
-                )}
+                className={cn('mt-1 truncate text-xs', active ? 'text-primary-foreground/78' : 'text-muted-foreground')}
               >
                 {getPalaceContext(palace)}
               </div>
@@ -712,9 +687,7 @@ export function PalaceMemoryLookupDialog({
           className="h-full min-h-0 w-full border-0"
         />
       ) : (
-        <div className="flex h-full min-h-45 items-center justify-center text-sm text-muted-foreground">
-          请选择一个记忆宫殿。
-        </div>
+        <div className="flex h-full min-h-45 items-center justify-center text-sm text-muted-foreground">请选择一个记忆宫殿。</div>
       )}
     </div>
     {ratingMode ? (

@@ -1,9 +1,6 @@
 export type AppLayoutMode = 'standard' | 'immersive' | 'mindmap'
 
-export interface AppRouteLayoutMeta {
-  pattern: RegExp
-  layoutMode: Exclude<AppLayoutMode, 'standard'>
-}
+export interface AppRouteLayoutMeta { pattern: RegExp; layoutMode: Exclude<AppLayoutMode, 'standard'> }
 
 export const APP_ROUTE_LAYOUT_META: readonly AppRouteLayoutMeta[] = [
   { pattern: /^\/freestyle(?:\/|$)/, layoutMode: 'immersive' },

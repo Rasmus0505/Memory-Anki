@@ -26,9 +26,7 @@ export function toIsoDate(value: Date) {
  */
 export function studyDayStart(now = new Date()) {
   const [year, month, day] = beijingStudyDay(now).split('-').map(Number)
-  if (!year || !month || !day) {
-    return new Date(now.getFullYear(), now.getMonth(), now.getDate())
-  }
+  if (!year || !month || !day) { return new Date(now.getFullYear(), now.getMonth(), now.getDate()) }
   return new Date(year, month - 1, day)
 }
 

@@ -50,21 +50,14 @@ function openLookup(): EnglishLookupController {
 
 describe('English lookup chrome contrast', () => {
   it('forces foreground text on the light panel so dark shells cannot wash it out', () => {
-    render(
-      <div className="text-white">
-        <EnglishLookupPanel lookup={openLookup()} />
-      </div>,
-    )
+    render(<div className="text-white"> <EnglishLookupPanel lookup={openLookup()} /> </div>)
     expect(screen.getByTestId('english-lookup-panel').className).toContain('text-foreground')
   })
 
   it('forces foreground text on the lookup anchor chip', () => {
     render(
       <div className="text-white">
-        <LookupAnchor
-          anchor={{ visible: true, left: 12, top: 12, query: 'wrestle' }}
-          onClick={() => undefined}
-        />
+        <LookupAnchor anchor={{ visible: true, left: 12, top: 12, query: 'wrestle' }} onClick={() => undefined} />
       </div>,
     )
     expect(screen.getByTestId('english-lookup-anchor').className).toContain('text-foreground')

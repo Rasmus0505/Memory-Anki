@@ -87,14 +87,6 @@ export function publishRequestOutcome(outcome: RequestOutcome) {
     }
   })
 }
-
-export function subscribeRequestOutcomes(listener: OutcomeListener) {
-  listeners.add(listener)
-  return () => {
-    listeners.delete(listener)
-  }
-}
-
 export function noteApiStep(input: {
   method: string
   url: string

@@ -117,9 +117,7 @@ export function QuizFeelSurface({ question, state, subjective, comboScopeKey, ge
           if (result === 'all' || result === 'correct') soundCorrect(flavor, combo)
           sparks(anchor, 'ok', 8 + Math.min(16, combo * 2))
           floatText(anchor, inTime ? '快！+1' : combo >= 2 ? `连对 ${combo}` : '+1', inTime ? 'gold' : 'ok')
-        } else if (result === 'all') {
-          soundWrong(flavor)
-        }
+        } else if (result === 'all') { soundWrong(flavor) }
       }, afterItems)
 
       if (!isCorrect || !readQuizFeelSettings().rewards) return
@@ -212,9 +210,7 @@ export function QuizFeelSurface({ question, state, subjective, comboScopeKey, ge
           flourish(item, 'squish')
         } else if (!isPicked && wasPicked) {
           soundUnpick(flavor, pickedCount + 1)
-        } else if (tonesAfter < tonesBefore) {
-          soundUnpick(flavor, tonesAfter)
-        }
+        } else if (tonesAfter < tonesBefore) { soundUnpick(flavor, tonesAfter) }
       })
     },
     [flavor],

@@ -69,10 +69,7 @@ export function useImportApplyController({
 
   applyEditorStateRef.current = applyEditorState
 
-  const writeAppliedEditorState = async (
-    nextState: MindMapEditorState,
-    context?: ImportApplyContext,
-  ) => {
+  const writeAppliedEditorState = async (nextState: MindMapEditorState, context?: ImportApplyContext) => {
     if (applyEditorStateRef.current) {
       await applyEditorStateRef.current(nextState, context)
       return

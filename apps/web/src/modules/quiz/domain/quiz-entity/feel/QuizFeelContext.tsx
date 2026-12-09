@@ -1,10 +1,7 @@
 import { createContext, useContext, useMemo, type ReactNode } from 'react'
 import type { QuizFeelFlavor } from './quizFeelSound'
 
-export interface QuizFeelConfig {
-  flavor: QuizFeelFlavor
-  result: 'none' | 'correct' | 'all'
-}
+export interface QuizFeelConfig { flavor: QuizFeelFlavor; result: 'none' | 'correct' | 'all' }
 
 const DEFAULT_CONFIG: QuizFeelConfig = { flavor: 'plain', result: 'none' }
 const QuizFeelContext = createContext<QuizFeelConfig>(DEFAULT_CONFIG)

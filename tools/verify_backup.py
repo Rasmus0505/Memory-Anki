@@ -7,6 +7,7 @@
 alembic_version 与生产库核对 -> 关键表行数对比 -> 输出报告。
 只读操作：绝不改写生产库与备份目录。
 """
+
 from __future__ import annotations
 
 import sys

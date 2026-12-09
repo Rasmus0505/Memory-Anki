@@ -39,9 +39,7 @@ export function ExamSettingsCard() {
       .catch(() => {
         if (active) setLoaded(true)
       })
-    return () => {
-      active = false
-    }
+    return () => { active = false }
   }, [])
 
   const handleSave = async () => {

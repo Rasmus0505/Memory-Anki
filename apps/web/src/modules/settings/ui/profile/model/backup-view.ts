@@ -22,11 +22,7 @@ export interface BackupKindDescription {
 export function describeBackupKind(backup: BackupSummary): BackupKindDescription {
   const kindLabel = backup.kind === 'full' ? '整库备份' : backup.kind === 'rolling' ? '数据库备份' : '事故快照'
   const isFullScope = backup.full ?? backup.scope === 'full'
-  return {
-    kindLabel,
-    scopeLabel: isFullScope ? '完整' : '仅数据库',
-    tone: backup.kind === 'rescue' ? 'warning' : 'default',
-  }
+  return { kindLabel, scopeLabel: isFullScope ? '完整' : '仅数据库', tone: backup.kind === 'rescue' ? 'warning' : 'default' }
 }
 
 export function canRestoreBackup(backup: BackupSummary) {
@@ -49,10 +45,7 @@ export function buildRestoreConfirm(backup: BackupSummary) {
 
 export type BackupKindFilter = 'all' | BackupSummary['kind']
 
-export function filterBackups(
-  items: BackupSummary[],
-  options: { kind: BackupKindFilter; keyword: string },
-) {
+export function filterBackups(items: BackupSummary[], options: { kind: BackupKindFilter; keyword: string }) {
   const keyword = options.keyword.trim().toLowerCase()
   return items.filter((item) => {
     if (options.kind !== 'all' && item.kind !== options.kind) return false

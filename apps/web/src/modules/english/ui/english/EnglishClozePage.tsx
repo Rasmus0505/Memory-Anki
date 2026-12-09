@@ -92,9 +92,7 @@ export default function EnglishClozePage() {
       .catch(() => {
         if (!cancelled) setError('完形文章暂时打不开，过一会儿再试。')
       })
-    return () => {
-      cancelled = true
-    }
+    return () => { cancelled = true }
   }, [])
 
   const current = corpus?.years.find((item) => item.year === year) ?? null

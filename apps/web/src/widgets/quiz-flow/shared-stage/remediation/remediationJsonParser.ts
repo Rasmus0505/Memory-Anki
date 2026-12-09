@@ -1,14 +1,6 @@
 import { EXTERNAL_AI_REMEDIATION_SOURCE_KIND } from '@/modules/quiz/public'
-import type {
-  FreestyleCard,
-  PalaceQuizOption,
-  PalaceQuizQuestion,
-  PalaceQuizQuestionDraft,
-} from '@/shared/api/contracts'
-import {
-  parseDiagnosisEntryRecord,
-  type RemediationDiagnosisEntry,
-} from '@/widgets/quiz-wrong-export/diagnosisMemory'
+import type { FreestyleCard, PalaceQuizOption, PalaceQuizQuestion } from '@/shared/api/contracts'
+import { parseDiagnosisEntryRecord, type RemediationDiagnosisEntry } from '@/widgets/quiz-wrong-export/diagnosisMemory'
 import type { RemediationPromptStrategy } from '@/widgets/quiz-wrong-export/remediationPrompts'
 import type { QuizUnitBindingData } from '../quizUnitBindingData'
 
@@ -28,14 +20,9 @@ export interface RemediationQuestionMeta {
   isPreview?: boolean
 }
 
-export interface RemediationQuestionItem extends PalaceQuizQuestion {
-  remediationMeta: RemediationQuestionMeta
-}
+export interface RemediationQuestionItem extends PalaceQuizQuestion { remediationMeta: RemediationQuestionMeta }
 
-export interface RemediationParseError {
-  index: number
-  message: string
-}
+export interface RemediationParseError { index: number; message: string }
 
 export interface RemediationParseResult {
   items: RemediationQuestionItem[]
@@ -112,15 +99,9 @@ function normalizeOptions(rawOptions: unknown): PalaceQuizOption[] {
 }
 
 function normalizeAnswerList(rawAnswer: unknown): string[] {
-  if (Array.isArray(rawAnswer)) {
-    return rawAnswer.map((item) => String(item).trim()).filter(Boolean)
-  }
-  if (typeof rawAnswer === 'boolean') {
-    return [rawAnswer ? 'true' : 'false']
-  }
-  if (typeof rawAnswer === 'string' && rawAnswer.trim()) {
-    return [rawAnswer.trim()]
-  }
+  if (Array.isArray(rawAnswer)) { return rawAnswer.map((item) => String(item).trim()).filter(Boolean) }
+  if (typeof rawAnswer === 'boolean') { return [rawAnswer ? 'true' : 'false'] }
+  if (typeof rawAnswer === 'string' && rawAnswer.trim()) { return [rawAnswer.trim()] }
   return []
 }
 
@@ -168,9 +149,7 @@ function normalizeInlineClozeTemplate(
   if (Array.isArray(rawBlanks) && rawBlanks.length > 0) {
     const blanks = rawBlanks
       .map((b, bIdx) => {
-        if (typeof b === 'string' && b.trim()) {
-          return { id: `${bIdx + 1}`, answer: b.trim() }
-        }
+        if (typeof b === 'string' && b.trim()) { return { id: `${bIdx + 1}`, answer: b.trim() } }
         if (!b || typeof b !== 'object') return null
         const rec = b as Record<string, unknown>
         const answer = String(rec.answer ?? '').trim()
@@ -562,25 +541,4 @@ export function parseExternalAiRemediationJson(
   })
 
   return { items, diagnoses, errors, rawArrayCount: rawQuestionList.length, envelopeDetected }
-}
-
-export function toCollectableDraft(item: RemediationQuestionItem): PalaceQuizQuestionDraft {
-  const persistedDerivedId =
-    item.remediationMeta.rootSourceId && item.remediationMeta.rootSourceId > 0
-      ? item.remediationMeta.rootSourceId
-      : item.remediationMeta.derivedFromQuestionId && item.remediationMeta.derivedFromQuestionId > 0
-        ? item.remediationMeta.derivedFromQuestionId
-        : null
-  return {
-    question_type: item.question_type,
-    stem: item.stem,
-    options: item.options,
-    answer_payload: item.answer_payload,
-    analysis: item.analysis,
-    source_meta: {
-      ...item.source_meta,
-      source_kind: EXTERNAL_AI_REMEDIATION_SOURCE_KIND,
-      derived_from_question_id: persistedDerivedId,
-    },
-  }
 }

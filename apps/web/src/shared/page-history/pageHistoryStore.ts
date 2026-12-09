@@ -1,4 +1,4 @@
-﻿import {
+import {
   PAGE_HISTORY_MAX_DEVICE_SNAPSHOTS,
   PAGE_HISTORY_TTL_MS,
   PAGE_HISTORY_VERSION,
@@ -16,10 +16,7 @@ interface DeviceHistoryState {
   lastWorkspacePath: string | null
 }
 
-interface SessionHistoryState {
-  version: typeof PAGE_HISTORY_VERSION
-  snapshots: Record<string, PageHistorySnapshot>
-}
+interface SessionHistoryState { version: typeof PAGE_HISTORY_VERSION; snapshots: Record<string, PageHistorySnapshot> }
 
 const emptyDeviceState = (): DeviceHistoryState => ({
   version: PAGE_HISTORY_VERSION,
@@ -160,18 +157,6 @@ export function readPageHistorySnapshot(locationKey: string, pageKey: string) {
   if (sessionSnapshot?.expiresAt > Date.now()) return sessionSnapshot
   return readDeviceState().snapshots.find((snapshot) => snapshot.pageKey === pageKey) ?? null
 }
-
-export function clearPageHistorySnapshot(pageKey: string) {
-  const session = readSessionState()
-  session.snapshots = Object.fromEntries(
-    Object.entries(session.snapshots).filter(([, snapshot]) => snapshot.pageKey !== pageKey),
-  )
-  writeSessionState(session)
-  const device = readDeviceState()
-  device.snapshots = device.snapshots.filter((snapshot) => snapshot.pageKey !== pageKey)
-  writeDeviceState(device)
-}
-
 export function recordPageHistorySectionVisit(sectionKey: PageHistorySectionKey, fullPath: string) {
   if (sectionKey === 'other' || !isRestorableWorkspacePath(fullPath)) return
   const state = readDeviceState()

@@ -40,9 +40,7 @@ export function StatementSetJellyBlock({
       ...(allJudged ? { resolved: true, correct: allCorrect } : {}),
     }))
 
-    if (allJudged) {
-      showDuration(targetEl, answerFeedback(allCorrect, 'above'))
-    }
+    if (allJudged) { showDuration(targetEl, answerFeedback(allCorrect, 'above')) }
   }
 
   const firstUnjudgedId = statements.find((s) => typeof answers[s.id] !== 'boolean')?.id ?? null

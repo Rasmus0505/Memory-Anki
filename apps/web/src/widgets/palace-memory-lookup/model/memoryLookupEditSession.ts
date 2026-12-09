@@ -9,15 +9,9 @@ export const MEMORY_LOOKUP_EDIT_AUTOSAVE_MS = 800
 
 const DANGEROUS_SAVE_MESSAGE = '检测到危险结构变更'
 
-export interface MemoryLookupEditPersistResult {
-  editorFingerprint: string
-  unitReconcile: boolean
-}
+export interface MemoryLookupEditPersistResult { editorFingerprint: string; unitReconcile: boolean }
 
-export interface MemoryLookupEditPersistOptions {
-  syncReason?: 'editor_leave'
-  confirmDangerous?: boolean
-}
+export interface MemoryLookupEditPersistOptions { syncReason?: 'editor_leave'; confirmDangerous?: boolean }
 
 type MemoryLookupEditPersist = (
   palaceId: number,
@@ -89,9 +83,7 @@ export function useMemoryLookupEditDocument(
 
   useEffect(() => {
     mountedRef.current = true
-    return () => {
-      mountedRef.current = false
-    }
+    return () => { mountedRef.current = false }
   }, [])
 
   const rememberFingerprint = useCallback((id: number, fingerprint: string) => {
@@ -116,11 +108,7 @@ export function useMemoryLookupEditDocument(
     return run
   }, [])
 
-  const writeSnapshot = useCallback((
-    id: number,
-    state: MindMapEditorState,
-    options?: MemoryLookupEditPersistOptions,
-  ) => {
+  const writeSnapshot = useCallback((id: number, state: MindMapEditorState, options?: MemoryLookupEditPersistOptions) => {
     return persistRef.current(id, state, expectedFingerprintFor(id), options).then((result) => {
       rememberFingerprint(id, result.editorFingerprint)
       publishReconcile(result)
@@ -221,9 +209,7 @@ export function useMemoryLookupEditDocument(
     versionRef.current += 1
     draftRef.current = next
     setDraft(next)
-    if (mountedRef.current) {
-      setSaveStatus((current) => (current === 'error' ? current : 'idle'))
-    }
+    if (mountedRef.current) { setSaveStatus((current) => (current === 'error' ? current : 'idle')) }
     clearTimer()
     timerRef.current = window.setTimeout(() => {
       timerRef.current = null

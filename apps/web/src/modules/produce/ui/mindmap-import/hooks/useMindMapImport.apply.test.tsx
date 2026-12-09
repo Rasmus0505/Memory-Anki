@@ -4,22 +4,11 @@ import { describe, expect, it, vi } from 'vitest'
 import { useMindMapImport } from '@/modules/produce/ui/mindmap-import/hooks/useMindMapImport'
 import type { MindMapEditorState } from '@/shared/api/contracts'
 
-vi.mock('sonner', () => ({
-  toast: {
-    success: vi.fn(),
-    info: vi.fn(),
-    error: vi.fn(),
-  },
-}))
+vi.mock('sonner', () => ({ toast: { success: vi.fn(), info: vi.fn(), error: vi.fn() } }))
 
 function buildEditorState(text = '当前脑图'): MindMapEditorState {
   return {
-    editor_doc: {
-      root: {
-        data: { text, uid: 'a-1' },
-        children: [],
-      },
-    },
+    editor_doc: { root: { data: { text, uid: 'a-1' }, children: [] } },
     editor_config: {},
     editor_local_config: {},
     lang: 'zh',
@@ -36,9 +25,7 @@ function rootText(editorState: MindMapEditorState | null) {
   return typeof data.text === 'string' ? data.text : ''
 }
 
-function ApplyHarness({
-  applyEditorState,
-}: {
+function ApplyHarness({ applyEditorState }: {
   applyEditorState?: (nextState: MindMapEditorState) => Promise<void> | void
 }) {
   const [editorState, setEditorState] = useState<MindMapEditorState | null>(buildEditorState())
@@ -54,9 +41,7 @@ function ApplyHarness({
       <button type="button" onClick={() => model.openManualJsonPreview('{"title":"剪贴板根","children":[{"text":"子节点","children":[]}]}')}>
         open-json
       </button>
-      <button type="button" onClick={() => model.openManualJsonPreview('')}>
-        open-empty
-      </button>
+      <button type="button" onClick={() => model.openManualJsonPreview('')}>open-empty</button>
       <button type="button" onClick={model.handleImportApplyReplace}>replace</button>
       <button type="button" onClick={model.handleUndoLastImport}>undo</button>
       <div data-testid="open">{String(model.importOpen)}</div>

@@ -223,9 +223,7 @@ class PalaceQuizRouteTests(RouterTestCase):
         self.assertEqual(updated["question_type"], "short_answer")
         self.assertEqual(updated["answer_payload"]["reference_answer"], "核苷酸")
 
-        delete_response = self.client.delete(
-            f"/api/v1/palace-quiz-questions/{created['id']}"
-        )
+        delete_response = self.client.delete(f"/api/v1/palace-quiz-questions/{created['id']}")
         self.assertEqual(delete_response.status_code, 200)
         self.assertTrue(delete_response.json()["ok"])
 
@@ -617,11 +615,7 @@ class PalaceQuizRouteTests(RouterTestCase):
                     {
                         "question_type": "fill_blank",
                         "stem": "细胞的控制中心是 {{blank_1}}。",
-                        "answer_payload": {
-                            "blanks": [
-                                {"id": "blank_1", "answer": "细胞核", "aliases": ["核"]}
-                            ]
-                        },
+                        "answer_payload": {"blanks": [{"id": "blank_1", "answer": "细胞核", "aliases": ["核"]}]},
                         "analysis": "填核心术语。",
                     },
                     {
@@ -808,15 +802,11 @@ class PalaceQuizRouteTests(RouterTestCase):
         self.assertEqual(second.json(), first.json())
         with self.SessionLocal() as session:
             self.assertEqual(
-                session.query(PalaceQuizQuestion)
-                .filter(PalaceQuizQuestion.stem == "首次重放题")
-                .count(),
+                session.query(PalaceQuizQuestion).filter(PalaceQuizQuestion.stem == "首次重放题").count(),
                 1,
             )
             self.assertEqual(
-                session.query(PalaceQuizQuestion)
-                .filter(PalaceQuizQuestion.stem == "第二次不应保存")
-                .count(),
+                session.query(PalaceQuizQuestion).filter(PalaceQuizQuestion.stem == "第二次不应保存").count(),
                 0,
             )
             self.assertEqual(session.query(PalaceQuizOcrSource).count(), 0)
@@ -929,7 +919,6 @@ class PalaceQuizRouteTests(RouterTestCase):
         self.assertEqual(invalid_response.status_code, 400)
         self.assertIn("至少需要选择一题", invalid_response.json()["detail"])
 
-
     def test_can_batch_create_and_list_chapter_quiz_questions(self):
         response = self.client.post(
             f"/api/v1/chapters/{self.chapter_id}/quiz-questions/batch",
@@ -971,8 +960,7 @@ class PalaceQuizRouteTests(RouterTestCase):
         matched = [
             item
             for item in aggregated.json()["items"]
-            if item["source_chapter_id"] == self.chapter_id
-            and item["classified_chapter_id"] == self.child_chapter_id
+            if item["source_chapter_id"] == self.chapter_id and item["classified_chapter_id"] == self.child_chapter_id
         ]
         self.assertEqual(len(matched), 1)
 
@@ -1010,9 +998,7 @@ class PalaceQuizRouteTests(RouterTestCase):
 
         parent_listed = self.client.get(f"/api/v1/chapters/{self.chapter_id}/quiz-questions")
         self.assertEqual(parent_listed.status_code, 200)
-        self.assertFalse(
-            any(item["stem"] == "AI 错标父章节的题？" for item in parent_listed.json()["items"])
-        )
+        self.assertFalse(any(item["stem"] == "AI 错标父章节的题？" for item in parent_listed.json()["items"]))
 
     def test_batch_create_chapter_quiz_questions_can_overwrite_selected_scope(self):
         first_response = self.client.post(
@@ -1145,11 +1131,7 @@ class PalaceQuizRouteTests(RouterTestCase):
 
         response = self.client.get("/api/v1/palaces/1/aggregated-quiz-questions")
         self.assertEqual(response.status_code, 200)
-        matched = [
-            item
-            for item in response.json()["items"]
-            if item["stem"] == "同时属于宫殿和章节的题。"
-        ]
+        matched = [item for item in response.json()["items"] if item["stem"] == "同时属于宫殿和章节的题。"]
         self.assertEqual(len(matched), 1)
 
     def test_palace_aggregated_questions_include_parent_scoped_questions_classified_to_bound_child(self):
@@ -1187,8 +1169,7 @@ class PalaceQuizRouteTests(RouterTestCase):
         matched = [
             item
             for item in items
-            if item["source_chapter_id"] == self.chapter_id
-            and item["classified_chapter_id"] == self.child_chapter_id
+            if item["source_chapter_id"] == self.chapter_id and item["classified_chapter_id"] == self.child_chapter_id
         ]
         self.assertEqual(len(matched), 1)
 
@@ -1234,11 +1215,9 @@ class PalaceQuizRouteTests(RouterTestCase):
         matched = [
             item
             for item in response.json()["items"]
-            if item["source_chapter_id"] == self.chapter_id
-            and item["classified_chapter_id"] == self.child_chapter_id
+            if item["source_chapter_id"] == self.chapter_id and item["classified_chapter_id"] == self.child_chapter_id
         ]
         self.assertEqual(matched, [])
-
 
     def test_multiple_choice_accepts_multiple_correct_options_and_grades_set_equality(self):
         create_response = self.client.post(

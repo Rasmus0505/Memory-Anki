@@ -83,9 +83,7 @@ export function isStudyTextLibraryPending() {
 
 export function ensureStudyTextLibrary() {
   if (snapshot) return Promise.resolve(snapshot)
-  if (settled && !pending) {
-    return Promise.reject(lastError ?? new Error('今天的文字没有准备好'))
-  }
+  if (settled && !pending) { return Promise.reject(lastError ?? new Error('今天的文字没有准备好')) }
   if (!pending) {
     pending = request<StudyTextLibraryResponse>(STUDY_TEXT_LIBRARY_URL)
       .then((payload) => {
@@ -172,9 +170,7 @@ function applyWhenReady(patch: (current: StudyTextSnapshot) => void) {
 }
 
 export function rememberPalaceEditor(palaceId: number, editor: PalaceEditorResponse) {
-  applyWhenReady((current) => {
-    current.editors.set(palaceId, editor)
-  })
+  applyWhenReady((current) => { current.editors.set(palaceId, editor) })
 }
 
 export function rememberPalaceEditorDraft(
@@ -202,9 +198,7 @@ export function rememberPalaceQuestion(question: PalaceQuizQuestion) {
     current.questionsByPalace.set(palaceId, ownedIndex < 0 ? [...owned, question] : replace(owned))
     for (const [id, items] of current.questionsByPalace) {
       if (id === palaceId) continue
-      if (items.some((item) => item.id === question.id)) {
-        current.questionsByPalace.set(id, replace(items))
-      }
+      if (items.some((item) => item.id === question.id)) { current.questionsByPalace.set(id, replace(items)) }
     }
   })
 }
@@ -220,23 +214,5 @@ export function forgetPalaceQuestion(questionId: number) {
 }
 
 export function rememberPalaceBindings(palaceId: number, items: QuizNodeBindingEdge[]) {
-  applyWhenReady((current) => {
-    current.bindingsByPalace.set(palaceId, items)
-  })
-}
-
-export function resetStudyTextLibraryForTest() {
-  catalogRefreshToken += 1
-  snapshot = null
-  pending = null
-  settled = false
-  lastError = null
-  pendingPatches.splice(0, pendingPatches.length)
-}
-
-export function installStudyTextLibraryForTest(payload: StudyTextLibraryResponse) {
-  snapshot = indexPayload(payload)
-  pending = Promise.resolve(snapshot)
-  settled = true
-  applyPatches(snapshot)
+  applyWhenReady((current) => { current.bindingsByPalace.set(palaceId, items) })
 }

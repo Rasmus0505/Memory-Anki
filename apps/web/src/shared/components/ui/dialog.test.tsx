@@ -30,10 +30,7 @@ describe('Dialog', () => {
         <Dialog open onOpenChange={vi.fn()}>
           <DialogContent showCloseButton>
             <DialogHeader>
-              <div>
-                <DialogTitle>test dialog</DialogTitle>
-                <DialogDescription>description</DialogDescription>
-              </div>
+              <div><DialogTitle>test dialog</DialogTitle><DialogDescription>description</DialogDescription></div>
             </DialogHeader>
             dialog body
           </DialogContent>
@@ -58,10 +55,7 @@ describe('Dialog', () => {
       <Dialog open onOpenChange={onOpenChange}>
         <DialogContent showCloseButton>
           <DialogHeader>
-            <div>
-              <DialogTitle>test dialog</DialogTitle>
-              <DialogDescription>description</DialogDescription>
-            </div>
+            <div><DialogTitle>test dialog</DialogTitle><DialogDescription>description</DialogDescription></div>
           </DialogHeader>
           dialog body
         </DialogContent>
@@ -119,10 +113,7 @@ describe('Dialog', () => {
       <Dialog open onOpenChange={vi.fn()}>
         <DialogContent>
           <DialogHeader>
-            <div>
-              <DialogTitle>capsule dialog</DialogTitle>
-              <DialogDescription>description</DialogDescription>
-            </div>
+            <div><DialogTitle>capsule dialog</DialogTitle><DialogDescription>description</DialogDescription></div>
           </DialogHeader>
           dialog body
         </DialogContent>
@@ -145,10 +136,7 @@ describe('Dialog', () => {
       <Dialog open onOpenChange={vi.fn()}>
         <DialogContent floatingId="drag-test">
           <DialogHeader>
-            <div>
-              <DialogTitle>draggable capsule</DialogTitle>
-              <DialogDescription>description</DialogDescription>
-            </div>
+            <div><DialogTitle>draggable capsule</DialogTitle><DialogDescription>description</DialogDescription></div>
           </DialogHeader>
           dialog body
         </DialogContent>
@@ -158,12 +146,8 @@ describe('Dialog', () => {
     fireEvent.click(screen.getByLabelText('缩小为胶囊'))
     const restoreButton = screen.getByRole('button', { name: '恢复draggable capsule' })
     act(() => {
-      restoreButton.dispatchEvent(
-        new MouseEvent('pointerdown', { bubbles: true, clientX: 100, clientY: 100 }),
-      )
-      window.dispatchEvent(
-        new MouseEvent('pointermove', { bubbles: true, clientX: 160, clientY: 145 }),
-      )
+      restoreButton.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true, clientX: 100, clientY: 100 }))
+      window.dispatchEvent(new MouseEvent('pointermove', { bubbles: true, clientX: 160, clientY: 145 }))
       window.dispatchEvent(new MouseEvent('pointerup', { bubbles: true }))
     })
 
@@ -198,25 +182,16 @@ describe('Dialog', () => {
 
     expect(onAction).toHaveBeenCalledTimes(1)
     // Open always persists a centered layout; control clicks must not drag.
-    const beforeDrag = JSON.parse(
-      window.localStorage.getItem('memory-anki-floating-dialog:header-drag-test') || '{}',
-    )
+    const beforeDrag = JSON.parse(window.localStorage.getItem('memory-anki-floating-dialog:header-drag-test') || '{}')
     expect(typeof beforeDrag.x).toBe('number')
 
     const header = screen.getByText('header drag dialog').closest('div.cursor-move')
     expect(header).toBeTruthy()
-    fireEvent(
-      header as HTMLElement,
-      new MouseEvent('pointerdown', { bubbles: true, clientX: 100, clientY: 100 }),
-    )
-    window.dispatchEvent(
-      new MouseEvent('pointermove', { bubbles: true, clientX: 180, clientY: 160 }),
-    )
+    fireEvent(header as HTMLElement, new MouseEvent('pointerdown', { bubbles: true, clientX: 100, clientY: 100 }))
+    window.dispatchEvent(new MouseEvent('pointermove', { bubbles: true, clientX: 180, clientY: 160 }))
     window.dispatchEvent(new MouseEvent('pointerup', { bubbles: true }))
 
-    const stored = JSON.parse(
-      window.localStorage.getItem('memory-anki-floating-dialog:header-drag-test') || '{}',
-    )
+    const stored = JSON.parse(window.localStorage.getItem('memory-anki-floating-dialog:header-drag-test') || '{}')
     expect(stored.x).not.toBe(beforeDrag.x)
     expect(stored.x).toBeGreaterThan(16)
     expect(stored.y).toBeGreaterThan(16)
@@ -228,10 +203,7 @@ describe('Dialog', () => {
       <Dialog open onOpenChange={vi.fn()}>
         <DialogContent floatingId="ratio-test">
           <DialogHeader>
-            <div>
-              <DialogTitle>ratio dialog</DialogTitle>
-              <DialogDescription>description</DialogDescription>
-            </div>
+            <div><DialogTitle>ratio dialog</DialogTitle><DialogDescription>description</DialogDescription></div>
           </DialogHeader>
           dialog body
         </DialogContent>
@@ -269,10 +241,7 @@ describe('Dialog', () => {
       <Dialog open onOpenChange={onOpenChange}>
         <DialogContent>
           <DialogHeader>
-            <div>
-              <DialogTitle>pinned dialog</DialogTitle>
-              <DialogDescription>description</DialogDescription>
-            </div>
+            <div><DialogTitle>pinned dialog</DialogTitle><DialogDescription>description</DialogDescription></div>
           </DialogHeader>
           dialog body
         </DialogContent>
@@ -291,9 +260,7 @@ describe('Dialog', () => {
 
     render(
       <Dialog open onOpenChange={vi.fn()}>
-        <DialogContent accessibleTitle="fallback dialog">
-          dialog body
-        </DialogContent>
+        <DialogContent accessibleTitle="fallback dialog">dialog body</DialogContent>
       </Dialog>,
     )
 
@@ -307,10 +274,7 @@ describe('Dialog', () => {
   it('can provide a hidden description when content has no visible DialogDescription', () => {
     render(
       <Dialog open onOpenChange={vi.fn()}>
-        <DialogContent
-          accessibleTitle="command dialog"
-          accessibleDescription="Search operations and pages."
-        >
+        <DialogContent accessibleTitle="command dialog" accessibleDescription="Search operations and pages." >
           dialog body
         </DialogContent>
       </Dialog>,
@@ -324,25 +288,14 @@ describe('Dialog', () => {
   })
 
   it('centers compact max-w-md dialogs using the inferred width', () => {
-    Object.defineProperty(window, 'innerWidth', {
-      configurable: true,
-      writable: true,
-      value: 1400,
-    })
-    Object.defineProperty(window, 'innerHeight', {
-      configurable: true,
-      writable: true,
-      value: 900,
-    })
+    Object.defineProperty(window, 'innerWidth', { configurable: true, writable: true, value: 1400 })
+    Object.defineProperty(window, 'innerHeight', { configurable: true, writable: true, value: 900 })
 
     render(
       <Dialog open onOpenChange={vi.fn()}>
         <DialogContent className="max-w-md" floatingId="compact-center-test">
           <DialogHeader>
-            <div>
-              <DialogTitle>compact dialog</DialogTitle>
-              <DialogDescription>description</DialogDescription>
-            </div>
+            <div><DialogTitle>compact dialog</DialogTitle><DialogDescription>description</DialogDescription></div>
           </DialogHeader>
           dialog body
         </DialogContent>
@@ -374,10 +327,7 @@ describe('Dialog', () => {
           className="h-[min(92vh,980px)] max-w-[min(92vw,1440px)] rounded-lg border bg-card/98 p-0 shadow-floating"
         >
           <DialogHeader>
-            <div>
-              <DialogTitle>wide dialog</DialogTitle>
-              <DialogDescription>description</DialogDescription>
-            </div>
+            <div><DialogTitle>wide dialog</DialogTitle><DialogDescription>description</DialogDescription></div>
           </DialogHeader>
           dialog body
         </DialogContent>
@@ -421,10 +371,7 @@ describe('Dialog', () => {
         <Dialog open onOpenChange={vi.fn()}>
           <DialogContent floatingId="vertical-center-test">
             <DialogHeader>
-              <div>
-                <DialogTitle>vertical dialog</DialogTitle>
-                <DialogDescription>description</DialogDescription>
-              </div>
+              <div><DialogTitle>vertical dialog</DialogTitle><DialogDescription>description</DialogDescription></div>
             </DialogHeader>
             dialog body
           </DialogContent>
@@ -442,11 +389,7 @@ describe('Dialog', () => {
   })
 
   it('disables floating controls on small coarse pointer viewports', () => {
-    Object.defineProperty(window, 'innerWidth', {
-      configurable: true,
-      writable: true,
-      value: 390,
-    })
+    Object.defineProperty(window, 'innerWidth', { configurable: true, writable: true, value: 390 })
     vi.spyOn(window, 'matchMedia').mockImplementation(
       (query) =>
         ({
@@ -465,10 +408,7 @@ describe('Dialog', () => {
       <Dialog open onOpenChange={vi.fn()}>
         <DialogContent showCloseButton>
           <DialogHeader>
-            <div>
-              <DialogTitle>mobile dialog</DialogTitle>
-              <DialogDescription>description</DialogDescription>
-            </div>
+            <div><DialogTitle>mobile dialog</DialogTitle><DialogDescription>description</DialogDescription></div>
           </DialogHeader>
           dialog body
         </DialogContent>

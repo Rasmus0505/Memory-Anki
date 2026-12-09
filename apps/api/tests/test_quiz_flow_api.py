@@ -24,9 +24,7 @@ def test_quiz_flow_session_events_and_settings(make_client) -> None:
     )
     assert bad.status_code == 400
 
-    saved = client.put(
-        f"/api/v1/quiz-flow/rounds/{rid}/settings", json={"flow": {"wrong_first": True}}
-    ).json()
+    saved = client.put(f"/api/v1/quiz-flow/rounds/{rid}/settings", json={"flow": {"wrong_first": True}}).json()
     assert saved["settings"]["flow"]["wrong_first"] is True
 
     restarted = client.post("/api/v1/quiz-flow/rounds", json={}).json()
@@ -66,8 +64,6 @@ def test_rating_rule_changes_resync_finished_units(make_client, monkeypatch) -> 
 
 
 def test_quiz_settings_survive_new_rounds_and_new_databases(make_client, session_factory) -> None:
-    """做题配置跟着人走：结算开新轮沿用；连上一轮都没有（新设备）也用最后一次的配置。
-    本轮专属的章节勾选、手动评分不带进下一轮。"""
     from memory_anki.infrastructure.db._tables.study import StudyRound
 
     client = make_client(study_router)

@@ -240,9 +240,7 @@ export function EnglishDictationPage() {
         setLoading(false)
         setLoadError(errorMessage(error))
       })
-    return () => {
-      cancelled = true
-    }
+    return () => { cancelled = true }
   }, [armAutoplay, courseId, resetPlayback])
 
   const bumpStats = useCallback((index: number, patch: Partial<SentenceStats>) => {
@@ -328,9 +326,7 @@ export function EnglishDictationPage() {
       }
       if (hinted && step.outcome !== 'ignored') bumpStats(active.index, { hints: 1 })
 
-      if (step.outcome === 'typing') {
-        return
-      }
+      if (step.outcome === 'typing') { return }
       if (step.outcome === 'word-correct') {
         sound.playCorrectSound()
         return

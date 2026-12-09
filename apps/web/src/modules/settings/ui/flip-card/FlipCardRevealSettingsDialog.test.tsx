@@ -26,10 +26,7 @@ describe('FlipCardRevealSettingsDialog', () => {
     expect(screen.getByText('当前专线')).toBeTruthy()
     expect(screen.getByText('整座宫殿')).toBeTruthy()
     fireEvent.click(screen.getByRole('radio', { name: '整座宫殿' }))
-    expect(onChange).toHaveBeenCalledWith({
-      ...DEFAULT_FLIP_CARD_REVEAL_CONFIG,
-      editScope: 'palace',
-    })
+    expect(onChange).toHaveBeenCalledWith({...DEFAULT_FLIP_CARD_REVEAL_CONFIG, editScope: 'palace' })
   })
 
   it('lets the learner turn Enter flip camera tracking off', () => {
@@ -45,10 +42,7 @@ describe('FlipCardRevealSettingsDialog', () => {
     )
 
     fireEvent.click(screen.getByRole('switch', { name: 'Enter 翻卡镜头追踪' }))
-    expect(onChange).toHaveBeenCalledWith({
-      ...DEFAULT_FLIP_CARD_REVEAL_CONFIG,
-      enterRevealFollow: false,
-    })
+    expect(onChange).toHaveBeenCalledWith({...DEFAULT_FLIP_CARD_REVEAL_CONFIG, enterRevealFollow: false })
   })
 
   it('lets the learner turn on paging to the next unit after a rating', () => {
@@ -64,10 +58,7 @@ describe('FlipCardRevealSettingsDialog', () => {
     )
 
     fireEvent.click(screen.getByRole('switch', { name: '评分后自动翻页' }))
-    expect(onChange).toHaveBeenCalledWith({
-      ...DEFAULT_FLIP_CARD_REVEAL_CONFIG,
-      autoAdvanceOnRate: true,
-    })
+    expect(onChange).toHaveBeenCalledWith({...DEFAULT_FLIP_CARD_REVEAL_CONFIG, autoAdvanceOnRate: true })
   })
 
   it('opens the independent shortcut page from the flip settings', () => {
@@ -103,9 +94,7 @@ describe('FlipCardRevealSettingsDialog', () => {
 
     const retractRow = screen.getByText('收卡').closest('.grid') as HTMLElement
     fireEvent.click(within(retractRow).getByRole('button', { name: '录制' }))
-    act(() => {
-      fireEvent.keyDown(window, { key: 'k', code: 'KeyK' })
-    })
+    act(() => { fireEvent.keyDown(window, { key: 'k', code: 'KeyK' }) })
 
     expect(within(retractRow).getByText('K')).toBeTruthy()
     expect(readMemoryAnkiShortcuts().retract_current_card).toEqual({
@@ -134,17 +123,13 @@ describe('FlipCardRevealSettingsDialog', () => {
     expect(within(retractRow).getByText('未设置')).toBeTruthy()
 
     fireEvent.click(within(retractRow).getByRole('button', { name: '录制' }))
-    act(() => {
-      fireEvent.keyDown(window, { key: 'Backspace', code: 'Backspace' })
-    })
+    act(() => { fireEvent.keyDown(window, { key: 'Backspace', code: 'Backspace' }) })
     expect(within(retractRow).getByText('Backspace')).toBeTruthy()
     expect(readMemoryAnkiShortcuts().retract_current_card?.code).toBe('Backspace')
 
     // Space / PageUp / PageDown / ← / → are the feed's fixed page keys.
     fireEvent.click(within(retractRow).getByRole('button', { name: '录制' }))
-    act(() => {
-      fireEvent.keyDown(window, { key: 'PageDown', code: 'PageDown' })
-    })
+    act(() => { fireEvent.keyDown(window, { key: 'PageDown', code: 'PageDown' }) })
     expect(screen.getByText(/保留给思维导图页翻页/)).toBeTruthy()
     expect(readMemoryAnkiShortcuts().retract_current_card?.code).toBe('Backspace')
   })

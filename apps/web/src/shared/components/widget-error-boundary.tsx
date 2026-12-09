@@ -10,9 +10,7 @@ interface WidgetErrorBoundaryProps {
   className?: string
 }
 
-interface WidgetErrorBoundaryState {
-  error: Error | null
-}
+interface WidgetErrorBoundaryState { error: Error | null }
 
 export class WidgetErrorBoundary extends Component<
   PropsWithChildren<WidgetErrorBoundaryProps>,
@@ -34,9 +32,7 @@ export class WidgetErrorBoundary extends Component<
     })
   }
 
-  handleRetry = () => {
-    this.setState({ error: null })
-  }
+  handleRetry = () => { this.setState({ error: null }) }
 
   render() {
     if (!this.state.error) return this.props.children

@@ -138,9 +138,7 @@ export function toggleHighlightOnDomSelection(root: HTMLElement): boolean {
 function findHighlightAncestor(node: Node | null, root: HTMLElement): HTMLElement | null {
   let current: Node | null = node
   while (current && current !== root) {
-    if (current instanceof HTMLElement && current.getAttribute('data-emphasis') === 'highlight') {
-      return current
-    }
+    if (current instanceof HTMLElement && current.getAttribute('data-emphasis') === 'highlight') { return current }
     current = current.parentNode
   }
   return null
@@ -163,9 +161,7 @@ function unwrapElement(element: HTMLElement) {
   parent.normalize()
 }
 
-export function plainOffsetsFromContentEditable(
-  root: HTMLElement,
-): { start: number; end: number; plain: string } | null {
+export function plainOffsetsFromContentEditable(root: HTMLElement): { start: number; end: number; plain: string } | null {
   const selection = window.getSelection()
   const plain = (root.innerText || root.textContent || '').replace(/\u00a0/g, ' ')
   if (!selection || selection.rangeCount === 0 || selection.isCollapsed) return null

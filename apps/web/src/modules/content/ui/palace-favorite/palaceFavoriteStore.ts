@@ -32,9 +32,7 @@ function listen() {
   })
   // A catalog refresh (startup snapshot replaced, another device's edit landed)
   // may carry favorite changes that never emitted a favorite event.
-  onAppEvent(APP_EVENT_NAMES.palaceCatalogInvalidated, () => {
-    void refreshPalaceFavorites()
-  })
+  onAppEvent(APP_EVENT_NAMES.palaceCatalogInvalidated, () => { void refreshPalaceFavorites() })
 }
 
 function optionalApi<T>(read: () => T): T | null {
@@ -65,9 +63,7 @@ function fetchFavorites(): Promise<void> {
     .catch(() => {
       // Keep whatever is already shown; a remount or catalog refresh retries.
     })
-    .finally(() => {
-      loading = null
-    })
+    .finally(() => { loading = null })
 }
 
 export function ensurePalaceFavorites(): Promise<void> {
@@ -104,9 +100,7 @@ export async function setPalaceFavorite(palaceId: number, isFavorite: boolean): 
 export function subscribePalaceFavorites(listener: () => void) {
   listeners.add(listener)
   void ensurePalaceFavorites()
-  return () => {
-    listeners.delete(listener)
-  }
+  return () => { listeners.delete(listener) }
 }
 
 export function getPalaceFavoritesSnapshot(): ReadonlySet<number> {

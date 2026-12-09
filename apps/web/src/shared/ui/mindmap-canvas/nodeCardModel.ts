@@ -94,14 +94,10 @@ export function placeContentEditableCaret(
     if (
       !options.selectAll && options.plainOffset != null && options.plainOffset >= 0
       && placePlainTextOffset(input, options.plainOffset, selection)
-    ) {
-      return
-    }
+    ) { return }
     const range = document.createRange()
     range.selectNodeContents(input)
-    if (!options.selectAll) {
-      range.collapse(false)
-    }
+    if (!options.selectAll) { range.collapse(false) }
     selection.removeAllRanges()
     selection.addRange(range)
   } catch {
@@ -128,9 +124,7 @@ function textPointAtPlainOffset(root: HTMLElement, offset: number): { node: Text
   while (current) {
     const text = current as Text
     const length = text.textContent?.length ?? 0
-    if (remaining <= length) {
-      return { node: text, offset: remaining }
-    }
+    if (remaining <= length) { return { node: text, offset: remaining } }
     remaining -= length
     last = text
     current = walker.nextNode()
@@ -181,18 +175,6 @@ export function resolveNodeRawText(nodeData: NodeCardData) {
   if (typeof nodeData.editText === 'string') return nodeData.editText
   return nodeData.label || ''
 }
-
-/** Plain text of a rich document tree (`{ text, content: [...] }`), for recorder excerpts. */
-export function richDocumentPlainText(node: unknown): string {
-  if (!node || typeof node !== 'object') return ''
-  const record = node as { text?: unknown; content?: unknown }
-  const own = typeof record.text === 'string' ? record.text : ''
-  const children = Array.isArray(record.content)
-    ? record.content.map((child) => richDocumentPlainText(child)).join(' ')
-    : ''
-  return `${own} ${children}`.replace(/\s+/g, ' ').trim()
-}
-
 export function getMouseFeedbackPoint(event?: { clientX?: number; clientY?: number }) {
   return event && typeof event.clientX === 'number' && typeof event.clientY === 'number'
     ? { x: event.clientX, y: event.clientY }

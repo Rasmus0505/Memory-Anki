@@ -27,10 +27,7 @@ export function isMindMapPanKeyCode(code: string): code is PanKeyCode {
   return (PAN_KEY_CODES as readonly string[]).includes(code)
 }
 
-export function resolveMindMapKeyboardPanDelta(
-  pressed: Iterable<string>,
-  elapsedMs: number,
-): { x: number; y: number } {
+export function resolveMindMapKeyboardPanDelta(pressed: Iterable<string>, elapsedMs: number): { x: number; y: number } {
   const clampedMs = Math.max(0, Math.min(elapsedMs, MINDMAP_KEYBOARD_PAN_MAX_FRAME_MS))
   if (clampedMs === 0) return { x: 0, y: 0 }
   let dx = 0

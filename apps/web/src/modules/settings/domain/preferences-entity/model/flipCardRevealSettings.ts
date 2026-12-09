@@ -42,13 +42,9 @@ export function useFlipCardRevealSettings() {
     }
   }, [])
 
-  const updateSettings = useCallback((next: FlipCardRevealConfig) => {
-    setSettings(writeFlipCardRevealSettings(next))
-  }, [])
+  const updateSettings = useCallback((next: FlipCardRevealConfig) => { setSettings(writeFlipCardRevealSettings(next)) }, [])
 
-  const resetSettings = useCallback(() => {
-    setSettings(resetFlipCardRevealSettings())
-  }, [])
+  const resetSettings = useCallback(() => { setSettings(resetFlipCardRevealSettings()) }, [])
 
   return { settings, updateSettings, resetSettings }
 }

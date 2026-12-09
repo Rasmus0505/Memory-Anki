@@ -113,33 +113,7 @@ def apply_question_display_order(query: Query) -> Query:
     )
 
 
-def apply_palace_dedup_order(query: Query) -> Query:
-    return query.order_by(
-        PalaceQuizQuestion.sort_order.asc(),
-        PalaceQuizQuestion.id.asc(),
-    )
-
-
-def apply_chapter_dedup_order(query: Query) -> Query:
-    return query.order_by(
-        PalaceQuizQuestion.classified_chapter_id.asc(),
-        PalaceQuizQuestion.sort_order.asc(),
-        PalaceQuizQuestion.id.asc(),
-    )
-
-
 def query_palace_question_rows(
-    session: Session,
-    *,
-    palace_id: int,
-) -> Query:
-    return session.query(PalaceQuizQuestion).filter(
-        PalaceQuizQuestion.palace_id == palace_id,
-        PalaceQuizQuestion.deleted_at.is_(None),
-    )
-
-
-def query_root_question_rows(
     session: Session,
     *,
     palace_id: int,
@@ -185,22 +159,6 @@ def list_palace_question_rows(
     return apply_question_display_order(query_palace_question_rows(session, palace_id=palace_id)).all()
 
 
-def list_palace_dedup_rows(
-    session: Session,
-    *,
-    palace_id: int,
-) -> list[PalaceQuizQuestion]:
-    return apply_palace_dedup_order(query_palace_question_rows(session, palace_id=palace_id)).all()
-
-
-def list_root_question_rows(
-    session: Session,
-    *,
-    palace_id: int,
-) -> list[PalaceQuizQuestion]:
-    return apply_question_display_order(query_root_question_rows(session, palace_id=palace_id)).all()
-
-
 def list_question_rows_by_ids(
     session: Session,
     *,
@@ -227,14 +185,6 @@ def list_chapter_question_rows(
     chapter_id: int,
 ) -> list[PalaceQuizQuestion]:
     return apply_question_display_order(query_chapter_question_rows(session, chapter_id=chapter_id)).all()
-
-
-def list_chapter_dedup_rows(
-    session: Session,
-    *,
-    chapter_id: int,
-) -> list[PalaceQuizQuestion]:
-    return apply_chapter_dedup_order(query_chapter_question_rows(session, chapter_id=chapter_id)).all()
 
 
 def list_aggregated_chapter_question_rows(
@@ -267,11 +217,6 @@ def list_aggregated_questions(session: Session, palace_id: int) -> list[dict[str
         seen_ids.add(row_id)
         rows.append(row)
     return serialize_question_rows(sort_questions_for_bank_display(rows))
-
-
-def list_root_questions(session: Session, palace_id: int):
-    get_palace_or_raise(session, palace_id)
-    return serialize_question_rows(list_root_question_rows(session, palace_id=palace_id))
 
 
 def list_chapter_questions(session: Session, chapter_id: int) -> list[dict[str, Any]]:
@@ -312,27 +257,20 @@ def list_trash_questions(
 
 
 __all__ = [
-    "apply_chapter_dedup_order",
-    "apply_palace_dedup_order",
     "apply_question_display_order",
     "get_palace_or_raise",
     "get_question_or_raise",
     "list_aggregated_chapter_question_rows",
     "list_aggregated_questions",
-    "list_chapter_dedup_rows",
     "list_chapter_question_rows",
     "list_chapter_questions",
-    "list_palace_dedup_rows",
     "list_palace_question_rows",
     "list_questions",
-    "list_root_question_rows",
-    "list_root_questions",
     "list_trash_questions",
     "next_chapter_sort_order",
     "next_palace_sort_order",
     "query_aggregated_chapter_question_rows",
     "query_chapter_question_rows",
     "query_palace_question_rows",
-    "query_root_question_rows",
     "resolve_minimal_explicit_chapter_ids",
 ]

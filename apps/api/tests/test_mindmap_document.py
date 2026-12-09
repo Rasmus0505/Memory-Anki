@@ -106,10 +106,7 @@ def test_tree_projections_share_identity_and_order_but_preserve_their_fields(ser
         "permanent_split_mark": True,
     }
     for uid, node in rich.items():
-        shared = {
-            key: node[key]
-            for key in ("uid", "parent_uid", "children", "text", "content_fingerprint")
-        }
+        shared = {key: node[key] for key in ("uid", "parent_uid", "children", "text", "content_fingerprint")}
         marked = uid in {"branch", "root-1-1"}
         if marked:
             shared["permanent_split_mark"] = True

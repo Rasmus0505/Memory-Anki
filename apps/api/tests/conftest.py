@@ -1,4 +1,5 @@
 """apps/api/tests shared fixtures."""
+
 import os
 import shutil
 import sys
@@ -12,8 +13,6 @@ if str(_API_SRC) not in sys.path:
 
 from memory_anki.core.windows_wmi import disable_hanging_windows_wmi  # noqa: E402
 
-# sqlalchemy imports platform.machine(), which blocks forever on a wedged WMI
-# provider. Disable that path before the sqlalchemy import below.
 disable_hanging_windows_wmi()
 
 import pytest  # noqa: E402

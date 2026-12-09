@@ -152,15 +152,10 @@ def preview(
     return [rate(schedule, rating, now=now, calendar=calendar, horizon=horizon) for rating in RATING_LABELS]
 
 
-def interval_label_days(outcome: RatingOutcome, *, today: date) -> int:
-    return max(0, (outcome.due_date - today).days)
-
-
 __all__ = [
     "RATING_LABELS",
     "RatingOutcome",
     "UnitSchedule",
-    "interval_label_days",
     "preview",
     "rate",
 ]

@@ -25,9 +25,7 @@ def _bj(text: str) -> datetime:
 def test_study_day_rolls_over_at_3am_beijing() -> None:
     assert DEFAULT_CALENDAR.study_day_of(_bj("2026-12-01T02:59:00")) == date(2026, 11, 30)
     assert DEFAULT_CALENDAR.study_day_of(_bj("2026-12-01T03:00:00")) == date(2026, 12, 1)
-    assert DEFAULT_CALENDAR.day_deadline(date(2026, 11, 30)) == _bj(
-        "2026-12-01T02:45:00"
-    ).astimezone(UTC)
+    assert DEFAULT_CALENDAR.day_deadline(date(2026, 11, 30)) == _bj("2026-12-01T02:45:00").astimezone(UTC)
 
 
 def test_due_but_waiting_is_not_servable() -> None:
@@ -122,9 +120,7 @@ def test_rescope_keeps_done_questions_first() -> None:
         ordered_palace_ids=[1],
         unit_scope_active=True,
     )
-    after = apply(
-        start, RoundEvent(event_id="s", kind="rescoped", pool=pool, settings=PoolSettings())
-    )
+    after = apply(start, RoundEvent(event_id="s", kind="rescoped", pool=pool, settings=PoolSettings()))
     assert after.progress.question_ids == (7, 9, 5)
     assert after.progress.current_index == 1
 
@@ -155,9 +151,7 @@ def test_quiz_event_codec_round_trips() -> None:
     from memory_anki.modules.study_engine.quiz_codec import decode_event, encode_event
     from memory_anki.modules.study_engine.quiz_pool import PoolSettings
 
-    progress = QuizProgress.normalized(
-        question_ids=[3, 4], completed_ids=[3], states={3: {"correct": True}}
-    )
+    progress = QuizProgress.normalized(question_ids=[3, 4], completed_ids=[3], states={3: {"correct": True}})
     for event in (
         RoundEvent(event_id="s", kind="seeded", progress=progress),
         RoundEvent(event_id="a", kind="answered", question_id=4, state={"correct": False}),

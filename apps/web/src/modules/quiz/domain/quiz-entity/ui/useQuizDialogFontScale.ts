@@ -94,10 +94,7 @@ export function useQuizDialogFontScale(active: boolean) {
       const target = event.target
       if (!(target instanceof Node) || !contentNode.contains(target)) return
       event.preventDefault()
-      const consumed = consumeWheelNotches(pendingNotches.current, {
-        deltaY: event.deltaY,
-        deltaMode: event.deltaMode,
-      })
+      const consumed = consumeWheelNotches(pendingNotches.current, { deltaY: event.deltaY, deltaMode: event.deltaMode })
       pendingNotches.current = consumed.pending
       if (consumed.steps === 0) return
       commitPercent(adjustQuizFontPercent(percentRef.current, consumed.steps))

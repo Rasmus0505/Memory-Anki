@@ -80,7 +80,7 @@ function remotePersistAllowedByDefault() {
   return import.meta.env.MODE !== 'test'
 }
 
-let remotePersistEnabled = remotePersistAllowedByDefault()
+const remotePersistEnabled = remotePersistAllowedByDefault()
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return Boolean(value) && typeof value === 'object' && !Array.isArray(value)
@@ -195,11 +195,7 @@ function ensureBridge() {
     latest = sanitizeWindowLayoutsDocument(incoming)
     writeAggregateLocal(latest)
   })
-  if (remotePersistEnabled) {
-    window.addEventListener('pagehide', () => {
-      flushWindowLayoutRemotePersist()
-    })
-  }
+  if (remotePersistEnabled) { window.addEventListener('pagehide', () => { flushWindowLayoutRemotePersist() }) }
 }
 
 export function readWindowLayoutsDocument(): WindowLayoutsDocument {
@@ -256,11 +252,6 @@ export function resetWindowLayoutMemoryForTest() {
   remoteTimer = null
   bridgeReady = false
 }
-
-export function setWindowLayoutRemotePersistEnabledForTest(enabled: boolean) {
-  remotePersistEnabled = enabled
-}
-
 function rememberFloatingId(floatingDialogs: Record<string, FloatingDialogWindowMemory>, id: string, memory: FloatingDialogWindowMemory) {
   const next = { ...floatingDialogs }
   delete next[id]

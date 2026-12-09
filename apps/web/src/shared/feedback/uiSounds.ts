@@ -82,9 +82,3 @@ export function installUiSounds(isSuppressed: () => boolean) {
     window.removeEventListener(REVIEW_FEEDBACK_SETTINGS_UPDATED_EVENT, onSettings)
   }
 }
-
-export function __resetUiSoundsForTests() {
-  settings = null
-  lastPlayed = 0
-  suppressed = () => false
-}

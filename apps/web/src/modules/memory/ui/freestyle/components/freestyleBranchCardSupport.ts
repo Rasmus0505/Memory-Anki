@@ -5,41 +5,12 @@ import {
   savePalaceEditorWithOptionsApi,
 } from '@/modules/content/public'
 import { logAppError } from '@/shared/logs/model/appLogs'
-import type {
-  FreestyleMindMapBranchCard,
-  MindMapEditorState,
-  PalaceEditorSource,
-  PalaceUnitReconcileResult,
-} from '@/shared/api/contracts'
+import type { MindMapEditorState, PalaceEditorSource, PalaceUnitReconcileResult } from '@/shared/api/contracts'
 import { FlipCardMindMapPanel } from '@/widgets/mindmap-review-flow'
-import { stripMindMapHtml } from '@/shared/lib/mindmapRichText'
 import { appConfirm } from '@/shared/components/ui/native-dialog'
 
 export { FlipCardMindMapPanel }
-
-export function plainContextLabel(
-  contextPath: FreestyleMindMapBranchCard['context_path'] | undefined,
-  palaceTitle: string | undefined,
-  palaceId: number,
-) {
-  const path = (contextPath || []).map((item) => stripMindMapHtml(item.text) || item.uid).filter(Boolean)
-  return path.length ? path.join(' / ') : palaceTitle || `宫殿 ${palaceId}`
-}
-
 export const palaceEditorCache = new Map<number, Promise<MindMapEditorState>>()
-
-export function loadPalaceEditor(palaceId: number) {
-  const cached = palaceEditorCache.get(palaceId)
-  if (cached) return cached
-  const promise = getPalaceEditorApi(palaceId).then((response) => readMindMapEditorState(response))
-    .catch((error) => {
-      palaceEditorCache.delete(palaceId)
-      throw error
-    })
-  palaceEditorCache.set(palaceId, promise)
-  return promise
-}
-
 export type PersistPalaceEditorOptions = {
   /** Freestyle sets this only for same-document editor_leave reconciliation. */
   reconcileUnits?: boolean
@@ -75,18 +46,12 @@ function expectedFingerprintFromState(state: MindMapEditorState): string | null 
 }
 
 /** Keep the local tree; ack/full responses may only refresh the revision token. */
-export function editorStateFromLocalSave(
-  sent: MindMapEditorState,
-  response: unknown,
-): MindMapEditorState {
+export function editorStateFromLocalSave(sent: MindMapEditorState, response: unknown): MindMapEditorState {
   const fingerprint = readSaveFingerprint(response)
   return {...sent, editor_fingerprint: fingerprint || sent.editor_fingerprint }
 }
 
-function adoptPersistedState(
-  sent: MindMapEditorState,
-  response: unknown,
-): PersistPalaceEditorResult {
+function adoptPersistedState(sent: MindMapEditorState, response: unknown): PersistPalaceEditorResult {
   return { state: editorStateFromLocalSave(sent, response), unitReconcile: readUnitReconcile(response) }
 }
 
@@ -198,14 +163,5 @@ export async function persistPalaceEditor(
     if (!remoteFingerprint) throw error
 
     return adoptPersistedState(state, await send(remoteFingerprint))
-  }
-}
-
-export function editorStateFingerprint(state: MindMapEditorState | null | undefined): string {
-  if (!state) return ''
-  try {
-    return JSON.stringify(state) ?? ''
-  } catch {
-    return ''
   }
 }

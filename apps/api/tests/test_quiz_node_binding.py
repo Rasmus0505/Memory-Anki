@@ -27,9 +27,7 @@ from memory_anki.modules.quiz.application.questions.commands import create_quest
 
 
 def _mindmap_doc(*pairs: tuple[str, str]) -> dict:
-    children = [
-        {"data": {"uid": uid, "text": text}, "children": []} for uid, text in pairs
-    ]
+    children = [{"data": {"uid": uid, "text": text}, "children": []} for uid, text in pairs]
     return {
         "root": {
             "data": {"uid": "root", "text": "根"},
@@ -169,8 +167,6 @@ def test_cross_palace_mutate_is_rejected_and_owner_palace_binds(db_session) -> N
     assert list_palace_node_bindings(db_session, int(palace_a.id)) == []
 
 
-
-
 def test_search_mindmap_nodes_finds_text(db_session) -> None:
     palace = _add_palace(db_session, title="搜", nodes=[("n1", "兴奋性突触后电位")])
     db_session.commit()
@@ -284,9 +280,7 @@ def test_deleted_child_binding_moves_to_nearest_surviving_parent(db_session) -> 
                     "children": [
                         {
                             "data": {"uid": "n-parent", "text": "细胞器"},
-                            "children": [
-                                {"data": {"uid": "n-child", "text": "线粒体"}, "children": []}
-                            ],
+                            "children": [{"data": {"uid": "n-child", "text": "线粒体"}, "children": []}],
                         }
                     ],
                 }
@@ -349,9 +343,7 @@ def test_deleted_top_level_child_binding_falls_back_to_root(db_session) -> None:
 
     assert result == {"rehomed": 1, "dropped": 0}
     bindings = list_question_node_bindings(db_session, int(question.id))
-    assert [(item["node_uid"], item["reason"]) for item in bindings] == [
-        ("root", REMOVED_NODE_ROOT_REASON)
-    ]
+    assert [(item["node_uid"], item["reason"]) for item in bindings] == [("root", REMOVED_NODE_ROOT_REASON)]
 
 
 def test_stale_edge_is_dropped_when_question_still_bound(db_session) -> None:

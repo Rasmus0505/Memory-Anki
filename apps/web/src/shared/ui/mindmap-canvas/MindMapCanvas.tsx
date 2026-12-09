@@ -43,9 +43,7 @@ export interface MindMapCanvasViewCommand {
 
 export type MindMapDropMode = 'before' | 'inside' | 'after'
 
-export interface MindMapNodeSelectOptions {
-  additive?: boolean
-}
+export interface MindMapNodeSelectOptions { additive?: boolean }
 
 export interface MindMapCanvasProps {
   graphData: GraphData
@@ -181,9 +179,7 @@ interface MindMapCanvasErrorBoundaryProps {
   children: ReactNode
 }
 
-interface MindMapCanvasErrorBoundaryState {
-  error: Error | null
-}
+interface MindMapCanvasErrorBoundaryState { error: Error | null }
 
 class MindMapCanvasErrorBoundary extends Component<
   MindMapCanvasErrorBoundaryProps,
@@ -206,9 +202,7 @@ class MindMapCanvasErrorBoundary extends Component<
   }
 
   componentDidUpdate(previousProps: MindMapCanvasErrorBoundaryProps) {
-    if (this.state.error && previousProps.resetKey !== this.props.resetKey) {
-      this.setState({ error: null })
-    }
+    if (this.state.error && previousProps.resetKey !== this.props.resetKey) { this.setState({ error: null }) }
   }
 
   handleRecover = () => {
@@ -291,9 +285,7 @@ function MindMapCanvasInner({
       return undefined
     }
 
-    const timeoutId = window.setTimeout(() => {
-      setCanvasReadyTimedOut(true)
-    }, 900)
+    const timeoutId = window.setTimeout(() => { setCanvasReadyTimedOut(true) }, 900)
     return () => window.clearTimeout(timeoutId)
   }, [expectedNodeCount, state.isCanvasReady])
 
@@ -301,22 +293,9 @@ function MindMapCanvasInner({
     if (!canvasIssue) return
     onAutoRecover(
       canvasIssue.reason,
-      [
-        props.recoveryKey ?? '',
-        canvasIssue.reason,
-        expectedNodeCount,
-        state.canvasSize.width,
-        state.canvasSize.height,
-      ].join(':'),
+      [props.recoveryKey ?? '', canvasIssue.reason, expectedNodeCount, state.canvasSize.width, state.canvasSize.height].join(':'),
     )
-  }, [
-    canvasIssue,
-    expectedNodeCount,
-    onAutoRecover,
-    props.recoveryKey,
-    state.canvasSize.height,
-    state.canvasSize.width,
-  ])
+  }, [canvasIssue, expectedNodeCount, onAutoRecover, props.recoveryKey, state.canvasSize.height, state.canvasSize.width])
 
   const dispatchFullscreenFeedback = (label: string, nextActive: boolean) => {
     dispatchGlobalFeedback('mode_switch', { origin: 'toolbar', label: nextActive ? 'EXIT' : label })
@@ -490,9 +469,7 @@ export function MindMapCanvas(props: MindMapCanvasProps) {
       const preferredZoom = normalizeMindMapManualZoom(props.preferredZoom)
       setControlledViewport({...DEFAULT_MINDMAP_VIEWPORT, zoom: preferredZoom ?? DEFAULT_MINDMAP_VIEWPORT.zoom })
     }
-    if (options?.manual) {
-      setManualRefreshEpoch((version) => version + 1)
-    }
+    if (options?.manual) { setManualRefreshEpoch((version) => version + 1) }
     setHostEpoch((version) => version + 1)
   }, [props.preferredZoom])
   const refreshHost = useCallback(() => {

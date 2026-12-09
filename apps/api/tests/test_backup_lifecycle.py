@@ -1,4 +1,5 @@
 """backups lifecycle tests isolated to tmp_path."""
+
 import json
 import os
 import sqlite3
@@ -243,6 +244,8 @@ def test_startup_backup_runs_once_per_local_day(backup_env):
     second = backup_lifecycle.start_startup_backups(delay_seconds=0)
     second.join(10)
     assert len(list(backup_env["rolling"].iterdir())) == 1
+
+
 def test_backups_route_lists_tmp_backups(backup_env, make_client):
     backup_lifecycle.create_full_backup("unit-test")
     client = make_client(backups_router)

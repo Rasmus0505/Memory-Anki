@@ -139,8 +139,12 @@ def test_import_custom_reading_passage_and_schedule(tmp_path: Path):
     detail = get_passage_detail(res["importedIds"][0], store_path=store_path, cloze_corpus_path=cloze_path)
     assert detail["passage"]["year"] == 2022
 
-    sched_good = schedule_next_review(rating="good", current_reps=0, current_interval=1, current_lapses=0, today=date(2026, 11, 30))
+    sched_good = schedule_next_review(
+        rating="good", current_reps=0, current_interval=1, current_lapses=0, today=date(2026, 11, 30)
+    )
     assert sched_good["dueDate"] == "2026-12-01"
-    sched_again = schedule_next_review(rating="again", current_reps=3, current_interval=7, current_lapses=0, today=date(2026, 11, 30))
+    sched_again = schedule_next_review(
+        rating="again", current_reps=3, current_interval=7, current_lapses=0, today=date(2026, 11, 30)
+    )
     assert sched_again["reps"] == 0
     assert sched_again["lapses"] == 1

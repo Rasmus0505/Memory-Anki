@@ -66,9 +66,7 @@ export default function EnglishPracticeHubView() {
     }
   }, [])
 
-  useEffect(() => {
-    void loadOverview()
-  }, [loadOverview])
+  useEffect(() => { void loadOverview() }, [loadOverview])
 
   async function handleImport() {
     if (!importRaw.trim()) return

@@ -69,17 +69,13 @@ export function SubjectMemoryLadder({ subjectKey, variant, selectedStageIndex, o
       : `${subject.palace_count} 座宫殿在档`
   }, [subject])
 
-  if (variant === 'thumb') {
-    return <Thumb stages={stages} label={isError ? '记忆间隔暂时读不到' : summary} />
-  }
+  if (variant === 'thumb') { return <Thumb stages={stages} label={isError ? '记忆间隔暂时读不到' : summary} /> }
 
   const commit = (next: number | null) => {
     if (onStageSelect) onStageSelect(next)
     else setPicked(next)
   }
-  const selectStep = (index: number) => {
-    commit(index === activeIndex ? null : index)
-  }
+  const selectStep = (index: number) => { commit(index === activeIndex ? null : index) }
   const onStepKeyDown = (event: KeyboardEvent<HTMLButtonElement>, index: number) => {
     let next: number | null | undefined
     if (event.key === 'ArrowRight' || event.key === 'ArrowDown') {
@@ -90,9 +86,7 @@ export function SubjectMemoryLadder({ subjectKey, variant, selectedStageIndex, o
       next = 0
     } else if (event.key === 'End') {
       next = MEMORY_LADDER_STAGE_COUNT - 1
-    } else if (event.key === 'Escape') {
-      next = null
-    }
+    } else if (event.key === 'Escape') { next = null }
     if (next === undefined) return
     event.preventDefault()
     commit(next)
@@ -159,10 +153,7 @@ export function SubjectMemoryLadder({ subjectKey, variant, selectedStageIndex, o
                   onKeyDown={(event) => onStepKeyDown(event, index)}
                 >
                   <span className="sml-step-rail" aria-hidden="true">
-                    <span
-                      className="sml-bar"
-                      style={{ height: Math.round(nodeScale(count, max) * BAR_MAX_HEIGHT) }}
-                    />
+                    <span className="sml-bar" style={{ height: Math.round(nodeScale(count, max) * BAR_MAX_HEIGHT) }} />
                   </span>
                   <span className="sml-step-label">{stageLabel(intervalDays)}</span>
                 </button>

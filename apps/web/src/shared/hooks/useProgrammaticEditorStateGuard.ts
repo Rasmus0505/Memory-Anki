@@ -9,10 +9,7 @@ function fingerprintEditorState(state: MindMapEditorState) {
   }
 }
 
-interface GuardState {
-  expectedFingerprint: string
-  releaseAt: number
-}
+interface GuardState { expectedFingerprint: string; releaseAt: number }
 
 export function useProgrammaticEditorStateGuard() {
   const guardRef = useRef<GuardState | null>(null)
@@ -33,9 +30,7 @@ export function useProgrammaticEditorStateGuard() {
         expectedFingerprint: fingerprintEditorState(nextState),
         releaseAt: Date.now() + releaseAfterMs,
       }
-      timerRef.current = window.setTimeout(() => {
-        releaseGuard()
-      }, releaseAfterMs)
+      timerRef.current = window.setTimeout(() => { releaseGuard() }, releaseAfterMs)
     },
     [releaseGuard],
   )

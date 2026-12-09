@@ -14,9 +14,7 @@ vi.mock('@/modules/content/ui/mindmap-editor', () => ({
       setUiCleared: vi.fn((next: boolean) => {
         (props.onUiClearedChange as ((active: boolean) => void) | undefined)?.(next)
       }),
-      toggleUiCleared: vi.fn(() => {
-        (props.onUiClearedChange as ((active: boolean) => void) | undefined)?.(true)
-      }),
+      toggleUiCleared: vi.fn(() => { (props.onUiClearedChange as ((active: boolean) => void) | undefined)?.(true) }),
       focusNode: vi.fn(),
       fitView: vi.fn(),
       enterFullscreen: vi.fn(async () => {
@@ -103,9 +101,7 @@ const baseProps = {
 }
 
 describe('FlipCardMindMapPanel', () => {
-  beforeEach(() => {
-    setupMindMapReviewFlowTest()
-  })
+  beforeEach(() => { setupMindMapReviewFlowTest() })
 
   it('owns the flip-card viewport without node-rating chrome', () => {
     renderInRouter(
@@ -136,45 +132,23 @@ describe('FlipCardMindMapPanel', () => {
   })
 
   it('forwards an explicit guided policy when a host opts into one-finger yield', () => {
-    renderInRouter(
-      <FlipCardMindMapPanel
-        {...baseProps}
-        mobileViewPolicy="guided"
-      />,
-    )
+    renderInRouter(<FlipCardMindMapPanel {...baseProps} mobileViewPolicy="guided" />)
 
-    expect(getLatestMindMapEditorSurfaceProps()).toMatchObject({
-      mobileViewPolicy: 'guided',
-    })
+    expect(getLatestMindMapEditorSurfaceProps()).toMatchObject({ mobileViewPolicy: 'guided' })
   })
 
   it('forwards host-owned manual zoom without assigning persistence semantics', () => {
     const onUserZoomChange = vi.fn()
-    renderInRouter(
-      <FlipCardMindMapPanel
-        {...baseProps}
-        preferredZoom={0.72}
-        onUserZoomChange={onUserZoomChange}
-      />,
-    )
+    renderInRouter(<FlipCardMindMapPanel {...baseProps} preferredZoom={0.72} onUserZoomChange={onUserZoomChange} />)
 
     const surfaceProps = getLatestMindMapEditorSurfaceProps()
-    expect(surfaceProps).toMatchObject({
-      preferredZoom: 0.72,
-      onUserZoomChange,
-    })
+    expect(surfaceProps).toMatchObject({ preferredZoom: 0.72, onUserZoomChange })
     surfaceProps?.onUserZoomChange?.(0.84)
     expect(onUserZoomChange).toHaveBeenCalledWith(0.84)
   })
 
   it('hides the mobile guided rail in compact freestyle (tap nodes to reveal)', () => {
-    renderInRouter(
-      <FlipCardMindMapPanel
-        {...baseProps}
-        chromeDensity="compact"
-        sessionKind="review"
-      />,
-    )
+    renderInRouter(<FlipCardMindMapPanel {...baseProps} chromeDensity="compact" sessionKind="review" />)
 
     expect(screen.queryByRole('button', { name: '揭示' })).toBeNull()
     expect(screen.queryByRole('button', { name: '更多导图操作' })).toBeNull()
@@ -184,13 +158,7 @@ describe('FlipCardMindMapPanel', () => {
   })
 
   it('shows full guided rail in default (non-compact) freestyle', () => {
-    renderInRouter(
-      <FlipCardMindMapPanel
-        {...baseProps}
-        chromeDensity="default"
-        sessionKind="review"
-      />,
-    )
+    renderInRouter(<FlipCardMindMapPanel {...baseProps} chromeDensity="default" sessionKind="review" />)
 
     expect(screen.getByRole('button', { name: '揭示' })).toBeTruthy()
     expect(screen.getByRole('button', { name: '上级' })).toBeTruthy()
@@ -199,13 +167,7 @@ describe('FlipCardMindMapPanel', () => {
   })
 
   it('keeps view preservation when switching into edit mode', () => {
-    renderInRouter(
-      <FlipCardMindMapPanel
-        {...baseProps}
-        displayMode="edit"
-        editableEditorState={editorState}
-      />,
-    )
+    renderInRouter(<FlipCardMindMapPanel {...baseProps} displayMode="edit" editableEditorState={editorState} />)
 
     expect(getLatestMindMapEditorSurfaceProps()).toMatchObject({
       readonly: false,
@@ -250,17 +212,10 @@ describe('FlipCardMindMapPanel', () => {
     const onPaneDoubleClick = vi.fn()
     const onPaneLongPress = vi.fn()
     renderInRouter(
-      <FlipCardMindMapPanel
-        {...baseProps}
-        onPaneDoubleClick={onPaneDoubleClick}
-        onPaneLongPress={onPaneLongPress}
-      />,
+      <FlipCardMindMapPanel {...baseProps} onPaneDoubleClick={onPaneDoubleClick} onPaneLongPress={onPaneLongPress} />,
     )
 
-    expect(getLatestMindMapEditorSurfaceProps()).toMatchObject({
-      onPaneDoubleClick,
-      onPaneLongPress,
-    })
+    expect(getLatestMindMapEditorSurfaceProps()).toMatchObject({ onPaneDoubleClick, onPaneLongPress })
 
     fireEvent.click(screen.getByRole('button', { name: '文字模式' }))
     expect(getLatestMindMapEditorSurfaceProps()?.onPaneDoubleClick).toBeUndefined()
@@ -291,19 +246,11 @@ describe('FlipCardMindMapPanel', () => {
     } as MindMapEditorState
 
     renderInRouter(
-      <FlipCardMindMapPanel
-        {...baseProps}
-        visibleEditorState={state}
-        activeUnitNodeUids={['unit-card']}
-      />,
+      <FlipCardMindMapPanel {...baseProps} visibleEditorState={state} activeUnitNodeUids={['unit-card']} />,
     )
 
     expect(getLatestMindMapEditorSurfaceProps()?.mutedNodeUids).toEqual(['other'])
-    expect(getLatestMindMapEditorSurfaceProps()?.outlinedNodeUids).toEqual([
-      'root',
-      'parent',
-      'unit-card',
-    ])
+    expect(getLatestMindMapEditorSurfaceProps()?.outlinedNodeUids).toEqual(['root', 'parent', 'unit-card'])
   })
 
   it('ignores empty and stale unit membership without muting or outlining the map', () => {
@@ -321,11 +268,7 @@ describe('FlipCardMindMapPanel', () => {
     } as MindMapEditorState
 
     renderInRouter(
-      <FlipCardMindMapPanel
-        {...baseProps}
-        visibleEditorState={state}
-        activeUnitNodeUids={['stale-unit']}
-      />,
+      <FlipCardMindMapPanel {...baseProps} visibleEditorState={state} activeUnitNodeUids={['stale-unit']} />,
     )
 
     expect(getLatestMindMapEditorSurfaceProps()?.mutedNodeUids).toEqual([])
@@ -371,10 +314,7 @@ describe('FlipCardMindMapPanel', () => {
     )
 
     expect(getLatestMindMapEditorSurfaceProps()?.mutedNodeUids).toEqual(['other'])
-    expect(getLatestMindMapEditorSurfaceProps()?.outlinedNodeUids).toEqual([
-      'root',
-      'parent',
-    ])
+    expect(getLatestMindMapEditorSurfaceProps()?.outlinedNodeUids).toEqual(['root', 'parent'])
   })
 
   it('switches the visible cards to text selection mode without flipping cards', () => {
@@ -389,11 +329,7 @@ describe('FlipCardMindMapPanel', () => {
     } as MindMapEditorState
 
     renderInRouter(
-      <FlipCardMindMapPanel
-        {...baseProps}
-        visibleEditorState={visibleState}
-        unitScopeEditorState={editorState}
-      />,
+      <FlipCardMindMapPanel {...baseProps} visibleEditorState={visibleState} unitScopeEditorState={editorState} />,
     )
 
     expect(getLatestMindMapEditorSurfaceProps()?.textSelectionModeActive).toBe(false)

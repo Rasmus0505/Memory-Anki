@@ -8,17 +8,12 @@ export function isEditableKeyboardTarget(target: EventTarget | null) {
   )
 }
 
-export function isKeyboardOverlayTarget(
-  target: EventTarget | null,
-  options: { allowDialog?: boolean } = {},
-) {
+export function isKeyboardOverlayTarget(target: EventTarget | null, options: { allowDialog?: boolean } = {}) {
   const element = target instanceof Element ? target : null
   if (!element) return false
   if (
     element.closest('[role="menu"], [data-radix-popper-content-wrapper], [data-keyboard-shortcuts-suspended="true"]')
-  ) {
-    return true
-  }
+  ) { return true }
   if (options.allowDialog) return false
   return Boolean(element.closest('[role="dialog"]'))
 }

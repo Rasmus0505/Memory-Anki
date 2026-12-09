@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from collections.abc import Iterator, Mapping, Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any
 
@@ -113,51 +113,6 @@ def mark_region_uids(
             continue
         exclude.update(subtree_uids(nodes, other, include_self=True))
     return [uid for uid in full if uid not in exclude]
-
-
-def path_ancestors(
-    nodes: Mapping[str, Mapping[str, Any]],
-    uid: str,
-    *,
-    root_uid: str | None,
-) -> list[str]:
-    """Rootward → leafward ancestors excluding the palace root and ``uid``."""
-    path: list[str] = []
-    current = nodes.get(uid, {}).get("parent_uid")
-    while current and current in nodes:
-        path.append(str(current))
-        if current == root_uid:
-            break
-        current = nodes[current].get("parent_uid")
-    path.reverse()
-    return [p for p in path if p != root_uid]
-
-
-def iter_mark_regions(
-    nodes: Mapping[str, Mapping[str, Any]],
-    *,
-    root_uid: str,
-    mark_uids: set[str],
-    claimed: set[str] | None = None,
-) -> Iterator[tuple[str, list[str], tuple[str, ...]]]:
-    owned = claimed if claimed is not None else set()
-    marks_ordered = sorted(
-        mark_uids,
-        key=lambda uid: (node_depth(nodes, uid, root_uid=root_uid), uid),
-    )
-    for mark_uid in marks_ordered:
-        region = [uid for uid in mark_region_uids(nodes, mark_uid, mark_uids) if uid not in owned and uid in nodes]
-        if not region:
-            continue
-        folded = tuple(
-            uid for uid in path_ancestors(nodes, mark_uid, root_uid=root_uid) if uid not in owned and uid in nodes
-        )
-        region_set = set(region)
-        ordered_region = [uid for uid in subtree_uids(nodes, mark_uid, include_self=True) if uid in region_set]
-        ordered_region.extend(uid for uid in region if uid not in set(ordered_region))
-        yield mark_uid, ordered_region, folded
-        owned.update(folded)
-        owned.update(ordered_region)
 
 
 def permanent_mark_uids_from_nodes(

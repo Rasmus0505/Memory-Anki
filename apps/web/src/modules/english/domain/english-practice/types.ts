@@ -2,8 +2,6 @@ export type EnglishPassageKind = 'cloze' | 'reading'
 export type EnglishGradingMode = 'immediate' | 'submit_all'
 export type EnglishPassageStatus = 'unstarted' | 'in_progress' | 'needs_remediation' | 'mastered'
 export type EnglishTextMarkScope = 'word' | 'phrase' | 'sentence'
-export type EnglishErrorLayer = 'L1' | 'L2' | 'L3' | 'L4' | 'L5'
-
 export const WORD_MARK_REASONS = ['不认识', '熟词僻义', '搭配不懂', '不知指代谁'] as const
 export const SENTENCE_MARK_REASONS = ['看不懂意思', '拆不开结构', '长难句绕晕', '逻辑没转过来'] as const
 export const QUESTION_MARK_REASONS = ['定位找错', '同义替换没认出', '掉进选项坑', '观点张冠李戴', '纯粗心'] as const
@@ -15,10 +13,7 @@ export const ERROR_LAYER_LABELS: Record<'L1' | 'L2' | 'L3' | 'L4', string> = {
   L4: '选项与定位陷阱',
 }
 
-export interface EnglishPassageOption {
-  id: string
-  text: string
-}
+export interface EnglishPassageOption { id: string; text: string }
 
 export interface EnglishPassageQuestion {
   id: string
@@ -110,10 +105,7 @@ export interface EnglishPassageSummary {
   updatedAt: string | null
 }
 
-export interface EnglishYearGroup {
-  year: number
-  passages: EnglishPassageSummary[]
-}
+export interface EnglishYearGroup { year: number; passages: EnglishPassageSummary[] }
 
 export interface EnglishPracticeOverviewResponse {
   schema: string

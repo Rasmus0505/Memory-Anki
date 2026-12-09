@@ -1,9 +1,6 @@
 import type { RevealState } from '@/modules/memory/public'
 
-export function unitFlipTargetUids(
-  nodeUids: Iterable<string> | null | undefined,
-  anchorUid?: string | null,
-): string[] {
+export function unitFlipTargetUids(nodeUids: Iterable<string> | null | undefined, anchorUid?: string | null): string[] {
   const ids = new Set<string>()
   for (const raw of nodeUids ?? []) {
     const uid = String(raw || '').trim()

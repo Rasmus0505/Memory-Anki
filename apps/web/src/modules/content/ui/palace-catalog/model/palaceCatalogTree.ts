@@ -33,10 +33,7 @@ function toPalaceNode(
   }
 }
 
-export interface PalaceCatalogTree {
-  tree: PalaceDirectoryTree
-  palacesById: Map<number, PalaceGroupedItem>
-}
+export interface PalaceCatalogTree { tree: PalaceDirectoryTree; palacesById: Map<number, PalaceGroupedItem> }
 
 /**
  * Turns `/palaces/grouped` into the 学科 → 章节 → 宫殿 tree the directory view

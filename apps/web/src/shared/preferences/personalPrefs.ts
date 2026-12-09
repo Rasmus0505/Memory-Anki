@@ -91,9 +91,7 @@ export function definePersonalPref<T>(options: {
       if (raw !== undefined && hasLoadedClientPreferences() && !uploaded.has(spec.subKey)) {
         uploaded.add(spec.subKey)
         const value = options.sanitize(raw)
-        queueMicrotask(() => {
-          write(value)
-        })
+        queueMicrotask(() => { write(value) })
       }
     }
     if (raw === cachedRaw) return cachedValue
@@ -116,9 +114,7 @@ export function definePersonalPref<T>(options: {
     const set = listeners.get(spec.subKey) ?? new Set()
     set.add(listener)
     listeners.set(spec.subKey, set)
-    return () => {
-      set.delete(listener)
-    }
+    return () => { set.delete(listener) }
   }
 
   return { read, write, subscribe }

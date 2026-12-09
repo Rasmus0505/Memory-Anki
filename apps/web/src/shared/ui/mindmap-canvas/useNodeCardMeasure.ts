@@ -21,9 +21,7 @@ export function useNodeCardMeasure(options: {
       if (
         previousSize && Math.abs(previousSize.width - nextSize.width) <= MEASURE_DELTA_PX &&
         Math.abs(previousSize.height - nextSize.height) <= MEASURE_DELTA_PX
-      ) {
-        return
-      }
+      ) { return }
 
       lastMeasuredRef.current = nextSize
       onMeasure?.(id, nextSize)
@@ -50,9 +48,7 @@ export function useNodeCardMeasure(options: {
     }
 
     measure()
-    if (typeof ResizeObserver === 'undefined') {
-      return undefined
-    }
+    if (typeof ResizeObserver === 'undefined') { return undefined }
 
     const observer = new ResizeObserver(measure)
     observer.observe(element)

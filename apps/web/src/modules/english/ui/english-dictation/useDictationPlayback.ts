@@ -45,9 +45,7 @@ export function useDictationPlayback({
     setUserPaused(false)
   }, [])
 
-  const armAutoplay = useCallback((enabled: boolean) => {
-    pendingAutoplayRef.current = enabled
-  }, [])
+  const armAutoplay = useCallback((enabled: boolean) => { pendingAutoplayRef.current = enabled }, [])
 
   const replayCurrentSentence = useCallback(() => {
     const video = videoRef.current
@@ -226,9 +224,7 @@ export function useDictationPlayback({
     settingsRef,
     videoRef,
   ])
-  useEffect(() => {
-    return () => clearTimer(loopTimerRef)
-  }, [])
+  useEffect(() => { return () => clearTimer(loopTimerRef) }, [])
 
   return {
     isPlaying,

@@ -158,9 +158,7 @@ export function QuizAiAskPanel() {
   useEffect(() => {
     const root = document.documentElement
     root.style.setProperty('--qf-ai-sheet-h', phone ? `${PEEK_PX}px` : '0px')
-    return () => {
-      root.style.removeProperty('--qf-ai-sheet-h')
-    }
+    return () => { root.style.removeProperty('--qf-ai-sheet-h') }
   }, [phone])
 
   // Desktop dock: the quiz page gives up this much width on the right while it is open.
@@ -168,9 +166,7 @@ export function QuizAiAskPanel() {
     if (phone || !raised) return undefined
     const root = document.documentElement
     root.style.setProperty('--qf-ai-dock-w', `${dockW}px`)
-    return () => {
-      root.style.removeProperty('--qf-ai-dock-w')
-    }
+    return () => { root.style.removeProperty('--qf-ai-dock-w') }
   }, [phone, raised, dockW])
 
   // Raised on desktop: the cursor goes to the input. Folded: give the keyboard
@@ -631,9 +627,7 @@ function PeekBar({ dragProps, onClose }: { dragProps: Record<string, (event: Rea
     tone = 'ready'
     title = '回答好了 · 上拉查看'
     detail = plainPreview(lastReply.content)
-  } else if (lastReply?.content) {
-    detail = plainPreview(lastReply.content)
-  }
+  } else if (lastReply?.content) { detail = plainPreview(lastReply.content) }
   return (
     <div
       {...dragProps}

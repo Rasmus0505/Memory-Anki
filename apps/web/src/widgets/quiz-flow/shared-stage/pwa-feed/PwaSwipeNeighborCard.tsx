@@ -7,9 +7,7 @@ import { formatAiBadgeLabel } from '../remediation/QuizAiCardChrome'
 import { PWA_SWIPE_CARD_GAP_PX } from './useDouyinSwipePhysics'
 
 function resolveAccent(question: PalaceQuizQuestion, state: QuizRuntimeState): string {
-  if (state.resolved) {
-    return state.correct === false ? 'var(--color-qf-bad)' : 'var(--color-qf-ok)'
-  }
+  if (state.resolved) { return state.correct === false ? 'var(--color-qf-bad)' : 'var(--color-qf-ok)' }
   if (question.marked) return 'var(--color-qf-rose)'
   if (question.question_type === 'multiple_choice') {
     const multi = (question.answer_payload.correct_option_ids?.length ?? 0) > 1
@@ -156,10 +154,7 @@ export function PwaSwipeNeighborCard({
                     color: question.marked ? 'var(--color-qf-rose)' : 'var(--color-qf-muted)',
                   }}
                 >
-                  <Bookmark
-                    className="size-3.5"
-                    style={{ fill: question.marked ? 'var(--color-qf-rose)' : 'none' }}
-                  />
+                  <Bookmark className="size-3.5" style={{ fill: question.marked ? 'var(--color-qf-rose)' : 'none' }} />
                   {question.marked ? '已标' : '标记'}
                 </span>
                 {showDeleteAction ? (
@@ -249,10 +244,7 @@ export function PwaSwipeNeighborCard({
 
         {answered ? (
           <div className="relative z-10 shrink-0 px-3.5 pb-2.5 pt-1.5">
-            <div
-              data-tone={ctaTone}
-              className="qf-cta flex h-11 w-full items-center justify-between px-4 text-[14px]"
-            >
+            <div data-tone={ctaTone} className="qf-cta flex h-11 w-full items-center justify-between px-4 text-[14px]" >
               <span>{hasNextForCard ? '下一题' : finishLabel}</span>
               {hasNextForCard ? <ArrowDown className="size-4" /> : <Check className="size-4" />}
             </div>

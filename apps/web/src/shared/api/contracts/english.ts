@@ -35,7 +35,4 @@ export interface EnglishWorkspaceResponse {
   recentCourses: EnglishCourseSummary[]
   stats: { total_courses: number; unfinished_courses: number; completed_courses: number }
 }
-export interface EnglishCourseImportResponse {
-  course: EnglishCourseSummary
-  matchedTranslationCount: number
-}
+export interface EnglishCourseImportResponse { course: EnglishCourseSummary; matchedTranslationCount: number }

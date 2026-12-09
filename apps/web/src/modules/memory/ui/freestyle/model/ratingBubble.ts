@@ -40,10 +40,7 @@ function gapLabel(minutes: number | null | undefined) {
   return `${Math.round(minutes)} 分钟`
 }
 
-function retryParts(
-  effect: UnitRatingEffectDto,
-  parts: MicroBubblePart[],
-) {
+function retryParts(effect: UnitRatingEffectDto, parts: MicroBubblePart[]) {
   if (effect.intraday_exhausted) {
     parts.push({ text: ' · 今日已重练 3 次', muted: true })
     parts.push({ text: ' · 明天再练', muted: true })
@@ -103,9 +100,7 @@ function passedParts(
   parts.push({ text: `${before}d`, strong: true })
   parts.push({ text: ' → ', muted: true })
   parts.push({ text: `${Math.round(after)}d`, strong: true })
-  if (rating === 3 && after > before) {
-    parts.push({ text: ` (+${Math.round(after - before)}d)`, muted: true })
-  }
+  if (rating === 3 && after > before) { parts.push({ text: ` (+${Math.round(after - before)}d)`, muted: true }) }
 }
 
 /**

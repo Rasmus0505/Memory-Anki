@@ -56,9 +56,7 @@ def _unit(
 
 
 def _link(session, palace_id: int, subject_id: int) -> None:
-    session.execute(
-        palace_subject_table.insert().values(palace_id=palace_id, subject_id=subject_id)
-    )
+    session.execute(palace_subject_table.insert().values(palace_id=palace_id, subject_id=subject_id))
 
 
 def _subject(session, name: str, *, sort_order: int = 0, color: str = "#336699") -> Subject:

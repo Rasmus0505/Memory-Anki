@@ -3,10 +3,7 @@ import type { MindMapEditorState } from '@/shared/api/contracts'
 
 type EditorDoc = MindMapEditorState['editor_doc']
 
-interface HistoryState {
-  past: EditorDoc[]
-  future: EditorDoc[]
-}
+interface HistoryState { past: EditorDoc[]; future: EditorDoc[] }
 
 const HISTORY_LIMIT = 100
 const LOCAL_ECHO_ABSORB_MS = 8_000
@@ -29,11 +26,7 @@ function cachedFingerprint(editorDoc: EditorDoc) {
   return fingerprint(editorDoc)
 }
 
-export function pushMindMapHistory(
-  history: HistoryState,
-  current: EditorDoc,
-  limit = HISTORY_LIMIT,
-): HistoryState {
+export function pushMindMapHistory(history: HistoryState, current: EditorDoc, limit = HISTORY_LIMIT): HistoryState {
   return { past: [...history.past, current].slice(-limit), future: [] }
 }
 
@@ -55,10 +48,7 @@ export function redoMindMapHistory(history: HistoryState, current: EditorDoc) {
   }
 }
 
-export function useMindMapEditHistory(
-  incomingEditorDoc: EditorDoc,
-  onApply: (editorDoc: EditorDoc) => void,
-) {
+export function useMindMapEditHistory(incomingEditorDoc: EditorDoc, onApply: (editorDoc: EditorDoc) => void) {
   const historyRef = useRef<HistoryState>({ past: [], future: [] })
   const currentEditorDocRef = useRef<EditorDoc>(incomingEditorDoc)
   const pendingLocalFingerprintsRef = useRef<Set<string>>(new Set())
@@ -86,9 +76,7 @@ export function useMindMapEditHistory(
     [syncAvailability],
   )
 
-  const markLocalPublish = useCallback(() => {
-    localEchoUntilMsRef.current = Date.now() + LOCAL_ECHO_ABSORB_MS
-  }, [])
+  const markLocalPublish = useCallback(() => { localEchoUntilMsRef.current = Date.now() + LOCAL_ECHO_ABSORB_MS }, [])
 
   const publish = useCallback((editorDoc: EditorDoc) => {
     const docFingerprint = cachedFingerprint(editorDoc)

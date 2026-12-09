@@ -36,10 +36,7 @@ interface ArticleEditableTextProps {
   className?: string
 }
 
-function renderEnglishWords(
-  text: string,
-  onWordClick: (word: string, event: ReactMouseEvent<HTMLElement>) => void,
-) {
+function renderEnglishWords(text: string, onWordClick: (word: string, event: ReactMouseEvent<HTMLElement>) => void) {
   return String(text || '').split(ENGLISH_WORD_SPLIT)
     .map((part, index) => {
       if (!part) return null
@@ -192,9 +189,7 @@ export function ArticleEditableText({
   }, [nodeUid, onDraftChange])
 
   useEffect(() => {
-    if (!editing) {
-      setHasDomHighlight(hasHighlightMarkup(storedText))
-    }
+    if (!editing) { setHasDomHighlight(hasHighlightMarkup(storedText)) }
   }, [editing, storedText])
 
   if (editing && canEdit) {
@@ -256,12 +251,8 @@ export function ArticleEditableText({
           data-testid={`article-editor-${nodeUid}`}
           onInput={handleInput}
           onKeyDown={handleKeyDown}
-          onCompositionStart={() => {
-            composingRef.current = true
-          }}
-          onCompositionEnd={() => {
-            composingRef.current = false
-          }}
+          onCompositionStart={() => { composingRef.current = true }}
+          onCompositionEnd={() => { composingRef.current = false }}
           onBlur={() => {
             // Defer one tick so toolbar button clicks with preventDefault stay intact.
             window.setTimeout(() => {

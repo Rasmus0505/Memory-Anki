@@ -106,9 +106,7 @@ export function useDictationSettings({ courseId, videoRef, showFlash }: Params) 
   const saveSettings = useCallback(
     (next: EnglishPracticeSettings) => {
       const maskDefaultChanged = next.stage.mask.enabled !== settingsRef.current.stage.mask.enabled
-      if (next.stage.layout !== settingsRef.current.stage.layout) {
-        videoRef.current?.pause()
-      }
+      if (next.stage.layout !== settingsRef.current.stage.layout) { videoRef.current?.pause() }
       const saved = applySettings(next)
       setShortcutsOpen(false)
       if (maskDefaultChanged) {
@@ -128,9 +126,7 @@ export function useDictationSettings({ courseId, videoRef, showFlash }: Params) 
     [courseId],
   )
 
-  const previewMaskRect = useCallback((rect: MaskRect) => {
-    setMaskRectState(rect)
-  }, [])
+  const previewMaskRect = useCallback((rect: MaskRect) => { setMaskRectState(rect) }, [])
 
   const resetMask = useCallback(() => {
     setMaskRectState(DEFAULT_MASK_RECT)

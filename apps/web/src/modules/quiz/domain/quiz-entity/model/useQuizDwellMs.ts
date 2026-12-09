@@ -49,9 +49,7 @@ export function useQuizDwellMs() {
     return Math.max(0, now - shown.at - hidden)
   }, [])
 
-  const reset = useCallback((questionId: number) => {
-    shownRef.current.delete(questionId)
-  }, [])
+  const reset = useCallback((questionId: number) => { shownRef.current.delete(questionId) }, [])
 
   return { markShown, restart, elapsedMs, reset }
 }

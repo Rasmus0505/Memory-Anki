@@ -226,11 +226,7 @@ export function PalaceDirectoryTreeView({
     pendingScrollRef.current = false
   }, [currentPalaceId, expanded, filtered, revealCurrent])
 
-  const bindFromEvent = useCallback((
-    event: DragEvent,
-    chapterId: number | null,
-    subjectId: number | null,
-  ) => {
+  const bindFromEvent = useCallback((event: DragEvent, chapterId: number | null, subjectId: number | null) => {
     if (!onBindPalace) return
     event.preventDefault()
     setDragOverKey(null)
@@ -274,11 +270,7 @@ export function PalaceDirectoryTreeView({
    * `flattenedChapter` marks a leaf chapter rendered as its single palace: the
    * row then also accepts drops so another palace can be rebound onto it.
    */
-  const renderPalace = (
-    palace: DirectoryPalaceNode,
-    depth: number,
-    flattenedChapter?: DirectoryChapterNode,
-  ) => {
+  const renderPalace = (palace: DirectoryPalaceNode, depth: number, flattenedChapter?: DirectoryChapterNode) => {
     const active = palace.id === currentPalaceId
     const roundStatus = queueMarks.palaces.get(palace.id)
     const queued = roundStatus != null
@@ -448,12 +440,7 @@ export function PalaceDirectoryTreeView({
     )
   }
 
-  const renderUngroupedBucket = (
-    key: string,
-    label: string,
-    palaces: DirectoryPalaceNode[],
-    depth: number,
-  ) => {
+  const renderUngroupedBucket = (key: string, label: string, palaces: DirectoryPalaceNode[], depth: number) => {
     const isOpen = searching || expanded.has(key)
     const bucketStatus = queueMarks.buckets.get(key)
     const bucketLabel = (

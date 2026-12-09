@@ -3,9 +3,7 @@ import type { LayeredPopOptions } from '@/shared/feedback/mindmap-audio/webAudio
 import { defineCue } from '../core/director'
 
 declare module '../core/director' {
-  interface FxCueMap {
-    'audio.pops': LayeredPopOptions
-  }
+  interface FxCueMap { 'audio.pops': LayeredPopOptions }
 }
 
 defineCue('audio.pops', {

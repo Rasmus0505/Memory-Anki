@@ -1,5 +1,4 @@
 import { useEffect, useCallback, useLayoutEffect, useRef, useState, type ReactNode, type ComponentType } from 'react'
-import { Plus, Pencil, Trash2 } from 'lucide-react'
 
 export interface ContextMenuActionTrailing {
   ariaLabel: string
@@ -132,9 +131,4 @@ export function NodeContextMenu({ x, y, onClose, actions, children }: NodeContex
       ))}
     </div>
   )
-}
-
-export function useContextMenu() {
-  // Simple hook — manage open/close state is handled by the page
-  return { Pencil, Trash2, Plus }
 }

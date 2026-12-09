@@ -1,8 +1,6 @@
 import { useCallback } from 'react'
 
-interface FocusToggleCapability {
-  handleFocusToggle?: () => boolean
-}
+interface FocusToggleCapability { handleFocusToggle?: () => boolean }
 
 export interface UseMindMapFullscreenTogglesOptions {
   capabilities: ReadonlyArray<FocusToggleCapability>

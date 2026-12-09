@@ -1,14 +1,4 @@
 import { createMachine } from 'xstate'
-
-export type MindMapPresentationEvent =
-  | { type: 'ENTER_NATIVE_REQUESTED' }
-  | { type: 'ENTER_VIEWPORT_REQUESTED' }
-  | { type: 'NATIVE_PRESENTATION_ENTERED' }
-  | { type: 'NATIVE_PRESENTATION_FAILED' }
-  | { type: 'EXIT_REQUESTED' }
-  | { type: 'PRESENTATION_EXITED' }
-  | { type: 'HOST_FULLSCREEN_EXITED' }
-
 export type MindMapPresentationMode = 'embedded' | 'native' | 'viewport'
 
 export const mindMapPresentationMachine = createMachine({

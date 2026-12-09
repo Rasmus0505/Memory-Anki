@@ -7,7 +7,4 @@ export interface ThemeMotion {
   flipOvershootDeg: number
 }
 
-export interface ThemePack {
-  motion: ThemeMotion
-  themeColor: { light: string; dark: string }
-}
+export interface ThemePack { motion: ThemeMotion; themeColor: { light: string; dark: string } }

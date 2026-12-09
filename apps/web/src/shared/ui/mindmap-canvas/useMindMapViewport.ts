@@ -230,12 +230,8 @@ export function useMindMapViewport({
     if (
       Math.abs(current.x - preserved.x) < 0.01 && Math.abs(current.y - preserved.y) < 0.01 &&
       Math.abs(current.zoom - preserved.zoom) < 0.0001
-    ) {
-      return
-    }
-    if (restoreViewportFrameRef.current !== null) {
-      cancelAnimationFrame(restoreViewportFrameRef.current)
-    }
+    ) { return }
+    if (restoreViewportFrameRef.current !== null) { cancelAnimationFrame(restoreViewportFrameRef.current) }
     const epoch = viewportEpochRef.current
     // Mark explicit so RF move callbacks do not treat the correction as a new
     // "drift" and thrash between intermediate layout viewports.
@@ -261,9 +257,7 @@ export function useMindMapViewport({
         if (
           Math.abs(still.x - locked.x) >= 0.01 || Math.abs(still.y - locked.y) >= 0.01 ||
           Math.abs(still.zoom - locked.zoom) >= 0.0001
-        ) {
-          void setViewport(locked, { duration: 0 })
-        }
+        ) { void setViewport(locked, { duration: 0 }) }
         commitControlledViewport(locked)
         preservedViewportRef.current = locked
         explicitViewportChangeRef.current = false
@@ -293,9 +287,7 @@ export function useMindMapViewport({
       explicitViewportChangeRef.current = false
       const gestureAlreadyActive = manualViewportGestureRef.current
       manualViewportGestureRef.current = true
-      if (!gestureAlreadyActive) {
-        userGestureStartZoomRef.current = viewport.zoom
-      }
+      if (!gestureAlreadyActive) { userGestureStartZoomRef.current = viewport.zoom }
       // panOnScroll's first event is start-only and already carries the post-delta camera.
       // Controlled mode paints only what we commit, so dropping this frame snaps the wheel back.
       if ('type' in event && event.type === 'wheel') {
@@ -325,9 +317,7 @@ export function useMindMapViewport({
     if (
       (manualViewportGestureRef.current || wheelPan)
       && Math.abs(viewport.zoom - controlledViewportRef.current.zoom) >= 0.0001
-    ) {
-      userGestureZoomRef.current = viewport.zoom
-    }
+    ) { userGestureZoomRef.current = viewport.zoom }
     if (!preserveViewport || manualViewportGestureRef.current || wheelPan) {
       if (wheelPan && restoreViewportFrameRef.current !== null) {
         cancelAnimationFrame(restoreViewportFrameRef.current)
@@ -345,9 +335,7 @@ export function useMindMapViewport({
     if (explicitViewportChangeRef.current) return
     // Wheel pan sometimes skips a solid moveStart; treat any event-backed move as manual.
     if (isUserCameraGesture(event)) {
-      if (!manualViewportGestureRef.current) {
-        userGestureStartZoomRef.current = controlledViewportRef.current.zoom
-      }
+      if (!manualViewportGestureRef.current) { userGestureStartZoomRef.current = controlledViewportRef.current.zoom }
       manualViewportGestureRef.current = true
     }
     if (manualViewportGestureRef.current) {
@@ -404,9 +392,7 @@ export function useMindMapViewport({
       return
     }
     if (isUserCameraGesture(event)) {
-      if (!manualViewportGestureRef.current) {
-        userGestureStartZoomRef.current = controlledViewportRef.current.zoom
-      }
+      if (!manualViewportGestureRef.current) { userGestureStartZoomRef.current = controlledViewportRef.current.zoom }
       manualViewportGestureRef.current = true
     }
     const userGestureCompleted = manualViewportGestureRef.current
@@ -416,15 +402,11 @@ export function useMindMapViewport({
     const resting = snapRestingViewport(
       Math.abs(settledZoom - viewport.zoom) >= 0.0001 ? { ...viewport, zoom: settledZoom } : viewport,
     )
-    if (resting !== viewport) {
-      void setViewport(resting, { duration: 0 })
-    }
+    if (resting !== viewport) { void setViewport(resting, { duration: 0 }) }
     if (manualViewportGestureRef.current) {
       preservedViewportRef.current = resting
       commitControlledViewport(resting)
-    } else if (preserveViewport) {
-      restorePreservedViewport(resting)
-    }
+    } else if (preserveViewport) { restorePreservedViewport(resting) }
     manualViewportGestureRef.current = false
     userGestureStartZoomRef.current = null
     userGestureZoomRef.current = null
@@ -434,9 +416,7 @@ export function useMindMapViewport({
         observedGestureZoom !== null || gestureStartZoom === null
         || Math.abs(settledZoom - gestureStartZoom) >= 0.0001
       )
-    ) {
-      notifyUserZoomChange(settledZoom)
-    }
+    ) { notifyUserZoomChange(settledZoom) }
   }, [commitControlledViewport, notifyUserZoomChange, preserveViewport, restorePreservedViewport, setViewport, wheelReportIsStale])
 
   const runExplicitViewportChange = useCallback(
@@ -447,16 +427,12 @@ export function useMindMapViewport({
       userGestureStartZoomRef.current = null
       userGestureZoomRef.current = null
       explicitViewportChangeRef.current = true
-      if (explicitViewportTimeoutRef.current !== null) {
-        window.clearTimeout(explicitViewportTimeoutRef.current)
-      }
+      if (explicitViewportTimeoutRef.current !== null) { window.clearTimeout(explicitViewportTimeoutRef.current) }
       change()
       explicitViewportTimeoutRef.current = window.setTimeout(() => {
         const current = getViewport()
         const viewport = snapRestingViewport(current)
-        if (viewport !== current) {
-          void setViewport(viewport, { duration: 0 })
-        }
+        if (viewport !== current) { void setViewport(viewport, { duration: 0 }) }
         preservedViewportRef.current = viewport
         commitControlledViewport(viewport)
         onSettled?.(viewport)
@@ -495,10 +471,7 @@ export function useMindMapViewport({
   )
 
   const fitNodesInView = useCallback(
-    (
-      nodeIds: readonly string[] | null | undefined,
-      options?: { includeDescendants?: boolean; duration?: number },
-    ) => {
+    (nodeIds: readonly string[] | null | undefined, options?: { includeDescendants?: boolean; duration?: number }) => {
       if (!isCanvasReady) return
       const duration = options?.duration ?? 240
       let ids = nodeIds ? [...nodeIds] : []
@@ -549,9 +522,7 @@ export function useMindMapViewport({
     (nodeId: string | null | undefined, duration = 240) => {
       if (!nodeId || !isCanvasReady) return
       const target = nodes.find((node) => node.id === nodeId)
-      if (!target) {
-        return
-      }
+      if (!target) { return }
       const host = canvasRef.current
       const shell = host
         ? Array.from(host.querySelectorAll<HTMLElement>('[data-mindmap-node-id]'))
@@ -594,9 +565,7 @@ export function useMindMapViewport({
     const duration = MINDMAP_REVEAL_INTO_VIEW_DURATION_MS
     const next = { x: viewport.x + picked.dx, y: viewport.y + picked.dy, zoom: viewport.zoom }
     cameraCommandEpochRef.current += 1
-    runExplicitViewportChange(() => {
-      void setViewport(next, { duration })
-    }, duration)
+    runExplicitViewportChange(() => { void setViewport(next, { duration }) }, duration)
   }, [canvasSize, getViewport, isCanvasReady, measuredNodeSizesRef, nodes, runExplicitViewportChange, setViewport])
 
   const resolveViewportCenterNodeId = useCallback(() => {
@@ -648,9 +617,7 @@ export function useMindMapViewport({
 
   const holdSceneRecenterLock = useCallback((anchorId: string, duration = 180) => {
     sceneRecenterLockRef.current = true
-    if (sceneRecenterLockTimeoutRef.current !== null) {
-      window.clearTimeout(sceneRecenterLockTimeoutRef.current)
-    }
+    if (sceneRecenterLockTimeoutRef.current !== null) { window.clearTimeout(sceneRecenterLockTimeoutRef.current) }
     centerNodeInCanvas(anchorId, duration)
     sceneRecenterLockTimeoutRef.current = window.setTimeout(() => {
       sceneRecenterLockRef.current = false
@@ -938,9 +905,7 @@ export function useMindMapViewport({
     }
 
     updateSize()
-    if (typeof ResizeObserver === 'undefined') {
-      return undefined
-    }
+    if (typeof ResizeObserver === 'undefined') { return undefined }
     const observer = new ResizeObserver(updateSize)
     observer.observe(element)
     return () => observer.disconnect()
@@ -995,10 +960,7 @@ export function useMindMapViewport({
         const { width, height } = getResolvedNodeSize(node, undefined, measuredSizes)
         const rect = { x: node.position.x, y: node.position.y, width, height }
         const isRoot = (parentById.get(node.id) ?? null) == null
-        const mode = resolveStructureDropMode(probeX, probeY, rect, {
-          isRoot,
-          nearThresholdPx: DROP_NEAR_THRESHOLD_PX,
-        })
+        const mode = resolveStructureDropMode(probeX, probeY, rect, { isRoot, nearThresholdPx: DROP_NEAR_THRESHOLD_PX })
         if (!mode) continue
 
         const bodyHit = probeX >= rect.x && probeX <= rect.x + width && probeY >= rect.y && probeY <= rect.y + height
@@ -1014,9 +976,7 @@ export function useMindMapViewport({
         const score = bodyHit ? edgeDist * 0.25 : edgeDist + 8
         if (
           !closest || (bodyHit && !closest.bodyHit) || (bodyHit === closest.bodyHit && score < closest.dist)
-        ) {
-          closest = { id: node.id, dist: score, mode, bodyHit }
-        }
+        ) { closest = { id: node.id, dist: score, mode, bodyHit } }
       }
 
       const nextPreview: PreviewState | null = closest
@@ -1039,9 +999,7 @@ export function useMindMapViewport({
                 previous.mode,
                 { isRoot, nearThresholdPx: DROP_NEAR_THRESHOLD_PX, leaveExtraPx: DROP_LEAVE_EXTRA_PX },
               )
-            ) {
-              return undefined
-            }
+            ) { return undefined }
           }
         }
       }
@@ -1050,9 +1008,7 @@ export function useMindMapViewport({
       const nextSignature = nextPreview
         ? `${sourceKey}:${nextPreview.targetId}:${nextPreview.mode}`
         : ''
-      if (nextSignature === lastPreviewFeedbackRef.current) {
-        return undefined
-      }
+      if (nextSignature === lastPreviewFeedbackRef.current) { return undefined }
       // No hover audio here — node_move on every target change spams during drag.
       lastPreviewFeedbackRef.current = nextSignature
       lastPreviewStateRef.current = nextPreview
@@ -1076,9 +1032,7 @@ export function useMindMapViewport({
       }
     }
     pendingMeasuredNodeSizesRef.current.clear()
-    if (changed) {
-      setNodeSizeVersion((version) => version + 1)
-    }
+    if (changed) { setNodeSizeVersion((version) => version + 1) }
     return changed
   }, [measuredNodeSizesRef, setNodeSizeVersion])
 
@@ -1091,9 +1045,7 @@ export function useMindMapViewport({
   }, [flushPendingMeasuredNodeSizes])
 
   const handleNodeMeasure = useCallback((nodeId: string, size: NodeSize) => {
-    if (!hasMeaningfulSizeChange(measuredNodeSizesRef.current, nodeId, size)) {
-      return
-    }
+    if (!hasMeaningfulSizeChange(measuredNodeSizesRef.current, nodeId, size)) { return }
     if (isDraggingNodeRef.current) {
       if (hasMeaningfulSizeChange(pendingMeasuredNodeSizesRef.current, nodeId, size)) {
         pendingMeasuredNodeSizesRef.current.set(nodeId, size)
@@ -1115,18 +1067,14 @@ export function useMindMapViewport({
   const zoomInCanvas = useCallback(() => {
     dispatchGlobalFeedback('toolbar_action', { origin: 'toolbar', label: 'ZOOM' })
     const currentZoom = normalizeMindMapManualZoom(getViewport().zoom)
-    if (currentZoom !== undefined) {
-      notifyUserZoomChange(currentZoom * 1.2)
-    }
+    if (currentZoom !== undefined) { notifyUserZoomChange(currentZoom * 1.2) }
     runExplicitViewportChange(() => void zoomIn({ duration: 180 }), 180)
   }, [getViewport, notifyUserZoomChange, runExplicitViewportChange, zoomIn])
 
   const zoomOutCanvas = useCallback(() => {
     dispatchGlobalFeedback('toolbar_action', { origin: 'toolbar', label: 'ZOOM' })
     const currentZoom = normalizeMindMapManualZoom(getViewport().zoom)
-    if (currentZoom !== undefined) {
-      notifyUserZoomChange(currentZoom / 1.2)
-    }
+    if (currentZoom !== undefined) { notifyUserZoomChange(currentZoom / 1.2) }
     runExplicitViewportChange(() => void zoomOut({ duration: 180 }), 180)
   }, [getViewport, notifyUserZoomChange, runExplicitViewportChange, zoomOut])
 
@@ -1168,9 +1116,7 @@ export function useMindMapViewport({
     if (!viewCommand || !isCanvasReady) return
     if (viewCommand.type === 'reveal') return
     if (handledViewCommandNonceRef.current === viewCommand.nonce) return
-    if (viewCommand.type === 'center' && !nodes.some((node) => node.id === viewCommand.nodeId)) {
-      return
-    }
+    if (viewCommand.type === 'center' && !nodes.some((node) => node.id === viewCommand.nodeId)) { return }
     handledViewCommandNonceRef.current = viewCommand.nonce
     cameraCommandEpochRef.current += 1
     if (viewCommand.type === 'fit') {
@@ -1187,29 +1133,16 @@ export function useMindMapViewport({
     if (handledHostRefreshEpochRef.current === hostRefreshEpoch) return
     if (nodes.length === 0) return
     handledHostRefreshEpochRef.current = hostRefreshEpoch
-    runFitView(
-      0,
-      normalizedPreferredZoom === undefined ? undefined : () => syncPreferredZoom(normalizedPreferredZoom),
-    )
+    runFitView(0, normalizedPreferredZoom === undefined ? undefined : () => syncPreferredZoom(normalizedPreferredZoom))
   }, [hostRefreshEpoch, isCanvasReady, nodes.length, normalizedPreferredZoom, runFitView, syncPreferredZoom])
 
   useEffect(() => {
     return () => {
-      if (measureFrameRef.current !== null) {
-        cancelAnimationFrame(measureFrameRef.current)
-      }
-      if (restoreViewportFrameRef.current !== null) {
-        cancelAnimationFrame(restoreViewportFrameRef.current)
-      }
-      if (explicitViewportTimeoutRef.current !== null) {
-        window.clearTimeout(explicitViewportTimeoutRef.current)
-      }
-      if (sceneRecenterLockTimeoutRef.current !== null) {
-        window.clearTimeout(sceneRecenterLockTimeoutRef.current)
-      }
-      if (wheelEndTimerRef.current !== null) {
-        window.clearTimeout(wheelEndTimerRef.current)
-      }
+      if (measureFrameRef.current !== null) { cancelAnimationFrame(measureFrameRef.current) }
+      if (restoreViewportFrameRef.current !== null) { cancelAnimationFrame(restoreViewportFrameRef.current) }
+      if (explicitViewportTimeoutRef.current !== null) { window.clearTimeout(explicitViewportTimeoutRef.current) }
+      if (sceneRecenterLockTimeoutRef.current !== null) { window.clearTimeout(sceneRecenterLockTimeoutRef.current) }
+      if (wheelEndTimerRef.current !== null) { window.clearTimeout(wheelEndTimerRef.current) }
     }
   }, [])
 

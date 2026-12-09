@@ -34,9 +34,7 @@ export const navSections: NavSectionDefinition[] = [
     icon: ListChecks,
     rememberLastVisited: false,
     matches: createNavSectionMatcher('freestyle-quiz'),
-    warmup: () => {
-      void preloadFreestyleQuizPage()
-    },
+    warmup: () => { void preloadFreestyleQuizPage() },
   },
   {
     key: 'freestyle',
@@ -73,9 +71,7 @@ export const navSections: NavSectionDefinition[] = [
     icon: BookCheck,
     rememberLastVisited: true,
     matches: createNavSectionMatcher('english-practice'),
-    warmup: () => {
-      void preloadEnglishPracticeHubPage()
-    },
+    warmup: () => { void preloadEnglishPracticeHubPage() },
   },
   {
     key: 'english',
@@ -84,9 +80,7 @@ export const navSections: NavSectionDefinition[] = [
     icon: Languages,
     rememberLastVisited: true,
     matches: createNavSectionMatcher('english'),
-    warmup: () => {
-      void preloadEnglishWorkspacePage()
-    },
+    warmup: () => { void preloadEnglishWorkspacePage() },
   },
   {
     key: 'knowledge',
@@ -97,8 +91,6 @@ export const navSections: NavSectionDefinition[] = [
     // Clicking 创建 again while already active returns to /palaces/new for a fresh draft.
     rememberLastVisited: true,
     matches: createNavSectionMatcher('knowledge'),
-    warmup: () => {
-      void preloadPalaceEditPage()
-    },
+    warmup: () => { void preloadPalaceEditPage() },
   },
 ]

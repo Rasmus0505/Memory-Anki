@@ -86,9 +86,7 @@ export function buildFlipCardToolbar(options: {
           : {
               label: fullscreen ? '退出网页内全屏' : '网页内全屏',
               active: fullscreen,
-              onClick: () => {
-                void onToggleFullscreen()
-              },
+              onClick: () => { void onToggleFullscreen() },
             }
       }
       nativeFullscreenAction={

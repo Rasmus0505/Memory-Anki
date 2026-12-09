@@ -114,9 +114,7 @@ export function usePalaceQuizManagement({
       await refreshQuestions()
       setSelectedQuestionIds((current) => current.filter((item) => item !== questionId))
       removeQuestionStates([questionId])
-      if (editingQuestionId === questionId) {
-        resetEditingState()
-      }
+      if (editingQuestionId === questionId) { resetEditingState() }
     } catch (nextError) {
       emitQuizFeedback('quiz_error_persist_failed', { label: '删除失败', audioScope: 'global' })
       toast.error(nextError instanceof Error ? nextError.message : '删除题目失败，请刷新题库后再试。')
@@ -163,9 +161,7 @@ export function usePalaceQuizManagement({
       await refreshQuestions()
       setSelectedQuestionIds([])
       removeQuestionStates(deletedIds)
-      if (editingQuestionId != null && deletedIds.includes(editingQuestionId)) {
-        resetEditingState()
-      }
+      if (editingQuestionId != null && deletedIds.includes(editingQuestionId)) { resetEditingState() }
     } catch (nextError) {
       emitQuizFeedback('quiz_error_persist_failed', { label: '批量删除失败', audioScope: 'global' })
       toast.error(nextError instanceof Error ? nextError.message : '批量删除题目失败，请重新选择后再试。')

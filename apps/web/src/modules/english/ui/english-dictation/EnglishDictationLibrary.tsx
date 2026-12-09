@@ -107,9 +107,7 @@ export function EnglishDictationLibrary() {
     }
   }, [])
 
-  useEffect(() => {
-    void refresh()
-  }, [refresh])
+  useEffect(() => { void refresh() }, [refresh])
 
   const workspace = state.workspace
   const courses = useMemo(() => workspace?.recentCourses ?? [], [workspace])
@@ -137,9 +135,7 @@ export function EnglishDictationLibrary() {
     }
   }
 
-  if (state.loading) {
-    return <LibraryLoading />
-  }
+  if (state.loading) { return <LibraryLoading /> }
 
   if (state.error) {
     return (
@@ -402,9 +398,7 @@ function ImportCourseDialog({ open, onClose, onImported }: ImportCourseDialogPro
 
   const pickVideo = (file: File | null) => {
     setVideoFile(file)
-    if (file && !titleTouchedRef.current) {
-      setTitle(file.name.replace(/\.[^.]+$/, '').replace(/[_.-]+/g, ' ').trim())
-    }
+    if (file && !titleTouchedRef.current) { setTitle(file.name.replace(/\.[^.]+$/, '').replace(/[_.-]+/g, ' ').trim()) }
   }
 
   const submit = async () => {

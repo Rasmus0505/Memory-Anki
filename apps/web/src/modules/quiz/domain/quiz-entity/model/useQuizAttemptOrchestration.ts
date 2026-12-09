@@ -62,9 +62,7 @@ export function useQuizAttemptOrchestration({
         emitQuizResultFeedback({ correct })
         emitFeedback('quiz_result_reveal', { label: correct ? '揭晓' : '答案', screenPulse: null, audioScope: 'local' })
       }
-      void recordPalaceQuizChoiceAttemptApi(question.id, optionId, {
-        durationMs: getDurationMs?.(question.id) ?? null,
-      })
+      void recordPalaceQuizChoiceAttemptApi(question.id, optionId, { durationMs: getDurationMs?.(question.id) ?? null })
         .then((response) => {
           if (applyQuestionUpdates) adapter.applyUpdatedQuestion(response.question)
         })

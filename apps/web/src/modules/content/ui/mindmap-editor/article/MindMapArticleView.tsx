@@ -227,9 +227,7 @@ export function MindMapArticleView({
     return topCollapsible.every((uid) => collapsedUids.has(uid))
   }, [article.collapsibleUids.length, article.root.children, collapsedUids])
 
-  const handleExpandAll = useCallback(() => {
-    setCollapsedUids(new Set())
-  }, [])
+  const handleExpandAll = useCallback(() => { setCollapsedUids(new Set()) }, [])
 
   const handleCollapseAll = useCallback(() => {
     const topCollapsible = article.root.children.filter((section) => section.children.length > 0)
@@ -244,9 +242,7 @@ export function MindMapArticleView({
       return
     }
     try {
-      if (typeof navigator === 'undefined' || !navigator.clipboard?.writeText) {
-        throw new Error('当前环境不支持写入剪贴板。')
-      }
+      if (typeof navigator === 'undefined' || !navigator.clipboard?.writeText) { throw new Error('当前环境不支持写入剪贴板。') }
       await navigator.clipboard.writeText(markdown)
       toast.success('已复制精排讲义文本（Markdown 格式）。')
     } catch (error) {
@@ -276,14 +272,10 @@ export function MindMapArticleView({
           `[data-article-node-uid="${cssEscape(uid)}"]`,
         )
         if (!target) return
-        if (typeof target.scrollIntoView === 'function') {
-          target.scrollIntoView({ behavior, block: 'center' })
-        }
+        if (typeof target.scrollIntoView === 'function') { target.scrollIntoView({ behavior, block: 'center' }) }
       }
       if (typeof window !== 'undefined' && typeof window.requestAnimationFrame === 'function') {
-        window.requestAnimationFrame(() => {
-          window.requestAnimationFrame(performScroll)
-        })
+        window.requestAnimationFrame(() => { window.requestAnimationFrame(performScroll) })
       } else {
         performScroll()
       }
@@ -328,14 +320,10 @@ export function MindMapArticleView({
         break
       }
     }
-    if (!currentToc && sectionNodes.length > 0) {
-      currentToc = sectionNodes[0]?.dataset.articleNodeUid ?? null
-    }
+    if (!currentToc && sectionNodes.length > 0) { currentToc = sectionNodes[0]?.dataset.articleNodeUid ?? null }
     if (currentToc) {
       setActiveTocUid(currentToc)
-      if (!selectedNodeId) {
-        updateReadingAnchor(currentToc)
-      }
+      if (!selectedNodeId) { updateReadingAnchor(currentToc) }
     }
   }, [selectedNodeId, updateReadingAnchor])
 
@@ -344,9 +332,7 @@ export function MindMapArticleView({
       event.stopPropagation()
       updateReadingAnchor(node.uid)
       onSelectNode(node.uid)
-      if (practiceModeActive || node.revealState === 'placeholder') {
-        onActivateNode?.(node.uid)
-      }
+      if (practiceModeActive || node.revealState === 'placeholder') { onActivateNode?.(node.uid) }
     },
     [onActivateNode, onSelectNode, practiceModeActive, updateReadingAnchor],
   )
@@ -441,9 +427,7 @@ export function MindMapArticleView({
           centerContent={toolbarCenterContent}
           viewMode="article"
           onViewModeChange={(nextMode) => {
-            if (nextMode === 'map') {
-              onSwitchToMap(selectedNodeId ?? activeReadingUidRef.current)
-            }
+            if (nextMode === 'map') { onSwitchToMap(selectedNodeId ?? activeReadingUidRef.current) }
           }}
           articleControls={{
             tocOpen: isWide ? tocOpen : narrowTocOpen,
@@ -454,13 +438,9 @@ export function MindMapArticleView({
             allCollapsed: allSectionsCollapsed,
             onExpandAll: handleExpandAll,
             onCollapseAll: handleCollapseAll,
-            onCopyMarkdown: () => {
-              void handleCopyMarkdown()
-            },
+            onCopyMarkdown: () => { void handleCopyMarkdown() },
           }}
-          onRefreshHost={() => {
-            scrollContainerRef.current?.scrollTo({ top: 0, behavior: 'smooth' })
-          }}
+          onRefreshHost={() => { scrollContainerRef.current?.scrollTo({ top: 0, behavior: 'smooth' }) }}
           onToggleSystemFullscreen={onToggleSystemFullscreen}
           onToggleWebpageFullscreen={onToggleWebpageFullscreen}
           onUndo={onUndo}
@@ -514,9 +494,7 @@ export function MindMapArticleView({
                   <X className="size-4" aria-hidden />
                 </button>
               </div>
-              <div className="min-h-0 flex-1 overflow-y-auto p-2.5">
-                {renderTocList(() => setNarrowTocOpen(false))}
-              </div>
+              <div className="min-h-0 flex-1 overflow-y-auto p-2.5">{renderTocList(() => setNarrowTocOpen(false))}</div>
             </aside>
             <button
               type="button"

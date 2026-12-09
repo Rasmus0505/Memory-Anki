@@ -257,9 +257,7 @@ export function CategorizationJellyBlock({
                 event.preventDefault()
                 if (!currentState.resolved) setDragOverCategoryId(category.id)
               }}
-              onDragLeave={() => {
-                setDragOverCategoryId((prev) => (prev === category.id ? null : prev))
-              }}
+              onDragLeave={() => { setDragOverCategoryId((prev) => (prev === category.id ? null : prev)) }}
               onDrop={(event) => {
                 event.preventDefault()
                 setDragOverCategoryId(null)

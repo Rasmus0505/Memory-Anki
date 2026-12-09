@@ -1,4 +1,3 @@
-
 export const PERMANENT_MARK_COLORS = [
   { level: 1, border: '#f59e0b', fill: 'rgba(245, 158, 11, 0.18)', label: 'L1' },
   { level: 2, border: '#06b6d4', fill: 'rgba(6, 182, 212, 0.16)', label: 'L2' },
@@ -6,9 +5,6 @@ export const PERMANENT_MARK_COLORS = [
   { level: 4, border: '#f43f5e', fill: 'rgba(244, 63, 94, 0.16)', label: 'L4' },
   { level: 5, border: '#22c55e', fill: 'rgba(34, 197, 94, 0.16)', label: 'L5' },
 ] as const
-
-export const TEMPORARY_MARK_COLOR = { border: '#eab308', fill: 'rgba(234, 179, 8, 0.2)', label: '临时' } as const
-
 export type EditorDocNode = {
   data?: Record<string, unknown> | null
   children?: EditorDocNode[] | null
@@ -50,9 +46,7 @@ function nodeUid(node: EditorDocNode, fallback: string): string {
   return String(data.uid || data.memoryAnkiId || fallback).trim()
 }
 
-export function collectPermanentMarkUids(
-  doc: EditorDoc | string | null | undefined,
-): string[] {
+export function collectPermanentMarkUids(doc: EditorDoc | string | null | undefined): string[] {
   const resolved = coerceEditorDoc(doc)
   if (!resolved?.root) return []
   const result: string[] = []
@@ -70,9 +64,7 @@ export function collectPermanentMarkUids(
 }
 
 /** Build parent map uid -> parentUid from editor doc. */
-export function buildEditorParentMap(
-  doc: EditorDoc | string | null | undefined,
-): Map<string, string | null> {
+export function buildEditorParentMap(doc: EditorDoc | string | null | undefined): Map<string, string | null> {
   const map = new Map<string, string | null>()
   const resolved = coerceEditorDoc(doc)
   if (!resolved?.root) return map
@@ -153,9 +145,7 @@ export function togglePermanentMarkInDoc(
   targetUid: string,
 ): { doc: EditorDoc; marked: boolean } {
   const resolved = coerceEditorDoc(doc)
-  if (!resolved) {
-    return { doc: typeof doc === 'object' && doc ? doc : { root: null }, marked: false }
-  }
+  if (!resolved) { return { doc: typeof doc === 'object' && doc ? doc : { root: null }, marked: false } }
   const clone = structuredClone(resolved) as EditorDoc
   let marked = false
   let found = false
@@ -181,26 +171,6 @@ export function togglePermanentMarkInDoc(
   if (clone.root) walk(clone.root, 'root')
   if (!found) return { doc: resolved, marked: false }
   return { doc: clone, marked }
-}
-
-/** Clear all permanentSplitMark flags; returns new doc clone. */
-export function clearPermanentMarksInDoc(doc: EditorDoc | string): EditorDoc {
-  const resolved = coerceEditorDoc(doc)
-  if (!resolved) return { root: null }
-  const clone = structuredClone(resolved) as EditorDoc
-  const walk = (node: EditorDocNode) => {
-    if (node.data && typeof node.data === 'object' && node.data.permanentSplitMark === true) {
-      const data = { ...node.data }
-      delete data.permanentSplitMark
-      node.data = data
-    }
-    const children = Array.isArray(node.children) ? node.children : []
-    children.forEach((child) => {
-      if (child && typeof child === 'object') walk(child)
-    })
-  }
-  if (clone.root) walk(clone.root)
-  return clone
 }
 
 export function collectRootUid(doc: EditorDoc | string | null | undefined): string | null {

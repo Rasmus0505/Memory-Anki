@@ -48,9 +48,7 @@ export function QuizTrashPanel() {
     }
   }, [])
 
-  useEffect(() => {
-    void load()
-  }, [load])
+  useEffect(() => { void load() }, [load])
 
   const removeLocal = useCallback((questionId: number) => {
     setItems((prev) => prev.filter((item) => item.id !== questionId))

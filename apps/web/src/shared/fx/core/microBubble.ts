@@ -48,12 +48,7 @@ function retire(bubble: HTMLElement) {
   bubble.classList.add('is-retiring')
 }
 
-function positionBubble(
-  bubble: HTMLElement,
-  rect: DOMRect,
-  placement: MicroBubblePlacement,
-  offset: number,
-) {
+function positionBubble(bubble: HTMLElement, rect: DOMRect, placement: MicroBubblePlacement, offset: number) {
   const width = bubble.offsetWidth
   const height = bubble.offsetHeight
   let centerX: number
@@ -87,10 +82,7 @@ function positionBubble(
  * acted on. Never blocks clicks: pointer-events stay off, and the pill lives on
  * the top layer until its animation ends.
  */
-export function showMicroBubble(
-  anchor: Element | null,
-  options: MicroBubbleOptions,
-): HTMLElement | null {
+export function showMicroBubble(anchor: Element | null, options: MicroBubbleOptions): HTMLElement | null {
   if (typeof document === 'undefined') return null
   if (!anchor || !anchor.isConnected) return null
   if (options.parts.length === 0) return null

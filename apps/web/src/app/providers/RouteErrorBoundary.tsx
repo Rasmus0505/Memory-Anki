@@ -45,9 +45,7 @@ export class RouteErrorBoundary extends Component<
     }
   }
 
-  handleRetry = () => {
-    this.setState({ error: null, repairing: false, componentStack: '', copyStatus: 'idle' })
-  }
+  handleRetry = () => { this.setState({ error: null, repairing: false, componentStack: '', copyStatus: 'idle' }) }
 
   copyDiagnostics = async () => {
     const error = this.state.error

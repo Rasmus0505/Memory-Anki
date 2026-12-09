@@ -78,9 +78,7 @@ export function InteractivePassageArticle({
     return () => window.clearTimeout(timer)
   }, [activeParagraphIndex, activeQuestion])
 
-  useEffect(() => {
-    return () => stopEnglishSpeech()
-  }, [])
+  useEffect(() => { return () => stopEnglishSpeech() }, [])
 
   const activeMark = useMemo(() => textMarks.find((m) => m.id === activeMarkId) ?? null, [textMarks, activeMarkId])
 
@@ -261,9 +259,7 @@ export function InteractivePassageArticle({
             return (
               <div
                 key={pIndex}
-                ref={(node) => {
-                  paragraphRefs.current[pIndex] = node
-                }}
+                ref={(node) => { paragraphRefs.current[pIndex] = node }}
                 className={cn(
                   'rounded-xl px-3 py-2 transition-colors',
                   isSpotlight ? 'border-l-2 border-info bg-info-soft/35' : 'border-l-2 border-transparent',
@@ -281,9 +277,7 @@ export function InteractivePassageArticle({
                       className={cn('inline', isEvidence && 'rounded bg-success-soft/75 px-0.5')}
                     >
                       {sentence.tokens.map((token, tIdx) => {
-                        if (token.kind === 'gap') {
-                          return <span key={tIdx}>{token.text}</span>
-                        }
+                        if (token.kind === 'gap') { return <span key={tIdx}>{token.text}</span> }
 
                         if (token.kind === 'blank') {
                           const q = questionByBlankNum.get(token.blankNumber)

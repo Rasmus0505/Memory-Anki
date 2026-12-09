@@ -245,16 +245,3 @@ export function enforceRemediationCountLimit<T>(
   const kept = picked.map((entry) => entry.item)
   return { kept, trimmed: items.length - kept.length }
 }
-
-/** 面向用户的简短摘要文字（如「AI 自定」「每题 2 道」「每题 2 道 · 最多 6 道」）。 */
-export function formatCountLimitSummary(
-  config: Pick<AttackPackConfig, 'countMode' | 'perQuestionCount' | 'fixedTotalCount' | 'maxTotalCount'>,
-): string {
-  const per = configuredPerQuestionCount(config)
-  const cap = config.maxTotalCount != null ? clampTotalCount(config.maxTotalCount) : null
-  if (config.countMode === 'fixed_total') {
-    return `固定 ${configuredTotalCap(config) ?? config.fixedTotalCount} 道`
-  }
-  const head = per != null ? `每题 ${per} 道` : 'AI 自定'
-  return cap != null ? `${head} · 最多 ${cap} 道` : head
-}

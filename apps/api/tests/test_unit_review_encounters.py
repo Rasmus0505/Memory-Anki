@@ -69,9 +69,14 @@ def _seed_review_unit(session) -> ReviewUnitState:
 
 
 def _start(
-    session, state: ReviewUnitState, encounter_id: str,
-    client_source: str | None = "desktop", *,
-    card_id: str = "source-card", occurrence_id: str = "", retry_attempt: int = 0,
+    session,
+    state: ReviewUnitState,
+    encounter_id: str,
+    client_source: str | None = "desktop",
+    *,
+    card_id: str = "source-card",
+    occurrence_id: str = "",
+    retry_attempt: int = 0,
 ):
     return start_freestyle_unit_review_session(
         session,
@@ -117,13 +122,9 @@ def test_freestyle_start_restores_active_session_and_open_encounter(db_session):
     assert resumed["units"][0]["encounter"]["round_id"] == "round-2026-07-27"
     assert db_session.query(StudySession).filter_by(scene="freestyle_unit_review").count() == 1
     assert db_session.query(ReviewUnitEncounter).count() == 1
-    # Resume must keep the open glance so an in-flight rate with the original
-    # encounter_id does not 400 with "open review encounter required".
     rated = _rate(db_session, resumed, state, "encounter-first", "rating-after-resume", 3)
     assert rated["encounter"]["id"] == "encounter-first"
     assert rated["passed"] is True
-    # editor_doc must be a parsed object (not raw SQLite TEXT) so freestyle permanent-mark
-    # chips/toggles can read permanentSplitMark on node data.
     editor_doc = first["palace"]["editor_doc"]
     assert isinstance(editor_doc, dict)
     assert editor_doc["root"]["data"]["permanentSplitMark"] is True
@@ -222,8 +223,12 @@ def test_retry_glance_does_not_inherit_the_open_parent_rating(db_session):
     _rate(db_session, first, state, "encounter-source", "rating-hard", 1)
 
     retry = _start(
-        db_session, state, "encounter-retry",
-        card_id="retry-card", occurrence_id="retry-card", retry_attempt=1,
+        db_session,
+        state,
+        "encounter-retry",
+        card_id="retry-card",
+        occurrence_id="retry-card",
+        retry_attempt=1,
     )
     encounter = retry["units"][0]["encounter"]
     assert encounter["id"] == "encounter-retry"
@@ -260,8 +265,12 @@ def test_retry_glance_same_rating_keeps_this_encounter(db_session):
     assert closed["session_status"] == "active"
 
     retry = _start(
-        db_session, state, "encounter-retry",
-        card_id="retry-card", occurrence_id="retry-card", retry_attempt=1,
+        db_session,
+        state,
+        "encounter-retry",
+        card_id="retry-card",
+        occurrence_id="retry-card",
+        retry_attempt=1,
     )
     assert retry["units"][0]["encounter"]["id"] == "encounter-retry"
     rated = _rate(db_session, retry, state, "encounter-retry", "rating-retry-hard", 1)
@@ -283,9 +292,6 @@ def test_one_encounter_amends_from_frozen_baseline_and_is_idempotent(db_session)
 
     assert remembered["unit"]["stage_index"] == 1
     assert easy["amended"] is True
-    # 记得 on a first pass books the same-day re-check; 轻松 skips it and books
-    # three days, so only the remembered glance carries a step. The memory
-    # model still distinguishes them: 轻松 leaves a more stable card.
     assert remembered["intraday_kind"] == "step"
     assert easy["intraday_kind"] is None
     assert easy["unit"]["stage_index"] == 2
@@ -303,8 +309,6 @@ def test_one_encounter_amends_from_frozen_baseline_and_is_idempotent(db_session)
     assert item.retry_count == 0
     assert db_session.query(ReviewUnitRatingOperation).count() == 4
     assert db_session.get(ReviewUnitRatingOperation, "rating-hard").replaced_at is not None
-
-
 
 
 def test_closed_pass_locks_rating_and_future_unit_cannot_restart(db_session):
@@ -363,10 +367,6 @@ def test_closed_pass_locks_rating_and_future_unit_cannot_restart(db_session):
     assert amended["rating"] == 4
 
 
-
-
-
-
 def test_previous_day_rating_does_not_amend_a_new_due_cycle(db_session):
     state = _seed_review_unit(db_session)
     review_session = _start(db_session, state, "encounter-old")
@@ -414,9 +414,7 @@ def test_start_reopens_passed_unit_when_session_still_active(db_session):
     db_session.commit()
     study = db_session.get(StudySession, review_session["id"])
     item = (
-        db_session.query(ReviewSessionUnit)
-        .filter_by(study_session_id=review_session["id"], unit_id=state.id)
-        .one()
+        db_session.query(ReviewSessionUnit).filter_by(study_session_id=review_session["id"], unit_id=state.id).one()
     )
     assert study.status == "active"
     assert item.status == "passed"
@@ -508,8 +506,6 @@ def test_rate_after_closed_session_overwrites_with_latest_rating(db_session):
     assert amended["amended"] is True
     assert amended["rating"] == 4
     assert amended["study_session_id"] != review_session["id"]
-    # 轻松 replaces the grade inside the same encounter and skips the same-day
-    # re-check, booking three days instead of 记得's one-day step.
     assert state.due_date == local_day() + timedelta(days=3)
     assert state.intraday_step_pending is False
     assert state.stage_index >= 1
@@ -682,16 +678,14 @@ def test_review_http_contract_carries_encounter_identity(session_factory, make_c
         session.commit()
 
     wrong_round_close = client.post(
-        f"/api/v1/review/session/{review_session['id']}/units/{unit_id}"
-        "/encounters/http-encounter/close",
+        f"/api/v1/review/session/{review_session['id']}/units/{unit_id}/encounters/http-encounter/close",
         json={"operation_id": "http-close-wrong-round", "round_id": "another-round"},
     )
     assert wrong_round_close.status_code == 400
     assert "round_id does not match the active encounter" in wrong_round_close.json()["detail"]
 
     close_response = client.post(
-        f"/api/v1/review/session/{review_session['id']}/units/{unit_id}"
-        "/encounters/http-encounter/close",
+        f"/api/v1/review/session/{review_session['id']}/units/{unit_id}/encounters/http-encounter/close",
         json={"operation_id": "http-close-ignores-duration", "effective_seconds": 11},
     )
     assert close_response.status_code == 200
@@ -700,24 +694,14 @@ def test_review_http_contract_carries_encounter_identity(session_factory, make_c
     assert "duration_seconds" not in close_response.json()["item"]["completion"]
 
     replay_response = client.post(
-        f"/api/v1/review/session/{review_session['id']}/units/{unit_id}"
-        "/encounters/http-encounter/close",
+        f"/api/v1/review/session/{review_session['id']}/units/{unit_id}/encounters/http-encounter/close",
         json={"operation_id": "http-close", "effective_seconds": 9},
     )
     assert replay_response.status_code == 200
     assert replay_response.json()["item"]["encounter"]["status"] == "closed"
 
 
-
-
-
-
-
-
 def test_freestyle_rating_adopts_live_revision_after_topology_edit(db_session):
-    # A mind-map edit that changes the unit topology invalidates the open
-    # freestyle session and bumps the unit revision. The card still carries the
-    # old revision, so the rating must reopen at the live revision, not 400.
     state = _seed_review_unit(db_session)
     review_session = _start(db_session, state, "encounter-topology-drift")
     old_revision = int(state.revision)
@@ -751,11 +735,6 @@ def test_freestyle_rating_adopts_live_revision_after_topology_edit(db_session):
 
 
 def test_freestyle_rating_accepts_the_rebuilt_card_id_of_the_same_attempt(db_session):
-    # 进入编辑 → 修改 → 返回学习 bumps the unit revision. The glance then reopens
-    # at the live revision with the card id the learner still had (r1), while the
-    # rebuilt feed taps the same unit as r4. The attempt identity compared the raw
-    # card ids and rejected that tap with "rating attempt identity mismatch"; the
-    # learner had to rate a second time. The attempt is the unit, not its revision.
     state = _seed_review_unit(db_session)
     old_card = f"review_unit:{state.id}:r{state.revision}"
     opened = _start(db_session, state, "encounter-revision-identity", card_id=old_card)
@@ -794,17 +773,15 @@ def test_freestyle_rating_accepts_the_rebuilt_card_id_of_the_same_attempt(db_ses
 
 
 def test_freestyle_rating_accepts_the_base_card_after_a_retry_occurrence_was_replanned(db_session):
-    # The plan can cancel a pending 重练 occurrence and put the unit back on the
-    # rail as its base card. The glance opened for the retry stayed live, so the
-    # learner's tap named review_unit:<unit>:rN while the glance held
-    # retry:<round>:<unit>:1. The strict comparison rejected every tap with
-    # "rating attempt identity mismatch" — 未保存 could never be saved. Both ids
-    # name the same unit's unrated work in the same round.
     state = _seed_review_unit(db_session)
     retry_id = f"retry:round-2026-07-27:{state.id}:1"
     opened = _start(
-        db_session, state, "encounter-retry-identity",
-        card_id=retry_id, occurrence_id=retry_id, retry_attempt=1,
+        db_session,
+        state,
+        "encounter-retry-identity",
+        card_id=retry_id,
+        occurrence_id=retry_id,
+        retry_attempt=1,
     )
     base_card = f"review_unit:{state.id}:r{state.revision}"
 
@@ -822,15 +799,14 @@ def test_freestyle_rating_accepts_the_base_card_after_a_retry_occurrence_was_rep
 
     assert rated["encounter"]["selected_rating"] == 3
     encounter = db_session.get(ReviewUnitEncounter, "encounter-retry-identity")
-    assert json.loads(encounter.baseline_state_json)["attempt_identity"]["card_id"] == (
-        f"review_unit:{state.id}"
-    )
+    assert json.loads(encounter.baseline_state_json)["attempt_identity"]["card_id"] == (f"review_unit:{state.id}")
 
 
 def test_freestyle_rating_still_rejects_another_units_attempt(db_session):
     state = _seed_review_unit(db_session)
-    opened = _start(db_session, state, "encounter-foreign-identity",
-                    card_id=f"review_unit:{state.id}:r{state.revision}")
+    opened = _start(
+        db_session, state, "encounter-foreign-identity", card_id=f"review_unit:{state.id}:r{state.revision}"
+    )
 
     with pytest.raises(ValueError, match="rating attempt identity mismatch"):
         rate_review_unit(
@@ -847,9 +823,6 @@ def test_freestyle_rating_still_rejects_another_units_attempt(db_session):
 
 
 def test_freestyle_start_follows_successor_after_structural_retire(db_session):
-    # Reconcile retires a unit and may create its successor under a new id with the
-    # same palace + anchor. A card still holding the retired id must start the
-    # successor instead of failing with "review unit not found".
     state = _seed_review_unit(db_session)
     retired_id = state.id
     state.active = False
@@ -906,10 +879,6 @@ def test_rating_still_rejects_stale_revision_without_adoption(db_session):
 
 
 def test_freestyle_start_that_loses_the_open_glance_race_returns_the_winner(db_session, test_engine):
-    """Two starts for one unit can both pass the `existing` check; the partial unique
-    index admits one open glance. The loser must hand back the winner's glance instead
-    of failing the card with a 500 (seen in production as UNIQUE on
-    review_unit_encounters open index)."""
     from sqlalchemy import event
     from sqlalchemy.orm import sessionmaker
 
@@ -949,22 +918,11 @@ def test_freestyle_start_that_loses_the_open_glance_race_returns_the_winner(db_s
 
     assert fired, "the race was not reached; the test no longer exercises the insert path"
     assert resumed["units"][0]["encounter"]["id"] == "encounter-winner"
-    open_rows = (
-        db_session.query(ReviewUnitEncounter)
-        .filter_by(unit_id=state.id, status=ENCOUNTER_OPEN)
-        .all()
-    )
+    open_rows = db_session.query(ReviewUnitEncounter).filter_by(unit_id=state.id, status=ENCOUNTER_OPEN).all()
     assert [row.id for row in open_rows] == ["encounter-winner"]
 
 
 def test_reopening_a_superseded_attempt_opens_a_read_only_glance(session_factory, make_client):
-    """A card the learner already rated, then re-practiced, reopens for reading only.
-
-    The feed keeps answered cards so swipe-back can review them, and the map only
-    renders from a session start. A 400 here left the card blank and its tap stuck
-    on 未保存 forever, so the glance opens and reports `rating_editable: false`;
-    the write is still refused with the machine-readable code the client stops on.
-    """
     from memory_anki.modules.memory.presentation import router as review_router
 
     with session_factory() as session:
@@ -1024,9 +982,6 @@ def test_reopening_a_superseded_attempt_opens_a_read_only_glance(session_factory
 
 
 def test_attempt_identity_ignores_revision_and_retry_counter_drift():
-    # Same review work at a new content revision, and the same retry occurrence
-    # after the plan advanced its counter: both are the attempt the learner is
-    # looking at. Different units / occurrences stay different attempts.
     source = {"card_id": "review_unit:u:r1", "occurrence_id": "", "retry_attempt": 0}
     assert attempt_identity_matches(source, {**source, "card_id": "review_unit:u:r9"})
     assert not attempt_identity_matches(source, {**source, "card_id": "review_unit:v:r1"})
@@ -1034,6 +989,11 @@ def test_attempt_identity_ignores_revision_and_retry_counter_drift():
     retry = {"card_id": "retry:r:abc", "occurrence_id": "retry:r:abc", "retry_attempt": 1}
     # A new retry attempt is a different attempt, even on the same source.
     assert not attempt_identity_matches(retry, {**retry, "retry_attempt": 2})
-    assert not attempt_identity_matches(retry, {
-        **retry, "card_id": "retry:r:def", "occurrence_id": "retry:r:def",
-    })
+    assert not attempt_identity_matches(
+        retry,
+        {
+            **retry,
+            "card_id": "retry:r:def",
+            "occurrence_id": "retry:r:def",
+        },
+    )

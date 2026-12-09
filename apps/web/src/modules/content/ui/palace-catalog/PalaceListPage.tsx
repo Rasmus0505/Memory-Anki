@@ -61,9 +61,7 @@ export default function PalaceList() {
   const memoryLadder = useSubjectMemoryLadder(subjectKey)
   // 间隔段筛选是这本书内的临时视图，换学科时自动回到“全部”。
   const [stageFilter, setStageFilter] = useState<number | null>(null)
-  useEffect(() => {
-    setStageFilter(null)
-  }, [subjectKey])
+  useEffect(() => { setStageFilter(null) }, [subjectKey])
   const activeStage = stageFilter == null
     ? null
     : memoryLadder.stages.find((item) => item.stage_index === stageFilter) ?? null
@@ -122,9 +120,7 @@ export default function PalaceList() {
 
   const cardActions = usePalaceListCardActions({ fetchData, navigate, subjectId: selectedSubjectId })
 
-  if (isInitialLoading) {
-    return <PalaceListSkeleton />
-  }
+  if (isInitialLoading) { return <PalaceListSkeleton /> }
 
   if (loadError && !hasLoaded) {
     return (

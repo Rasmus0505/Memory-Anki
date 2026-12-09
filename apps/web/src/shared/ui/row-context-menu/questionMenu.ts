@@ -26,9 +26,7 @@ export function buildQuestionMenu(actions: QuestionMenuActions): RowMenuEntry[] 
     ],
     [
       stem != null
-        ? menuItem('复制题干', Copy, () => {
-          void navigator.clipboard?.writeText(stem).catch(() => undefined)
-        })
+        ? menuItem('复制题干', Copy, () => { void navigator.clipboard?.writeText(stem).catch(() => undefined) })
         : null,
     ],
     [

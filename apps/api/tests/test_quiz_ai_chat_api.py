@@ -45,8 +45,14 @@ def _inline_jobs(monkeypatch):
 def fake_ai(monkeypatch):
     calls: list[list[dict]] = []
     runtime = SimpleNamespace(
-        protocol="openai", base_url="http://x", api_key="k", model="fake-model",
-        supports_temperature=True, thinking_enabled=False, extra_payload={}, prompt_override="",
+        protocol="openai",
+        base_url="http://x",
+        api_key="k",
+        model="fake-model",
+        supports_temperature=True,
+        thinking_enabled=False,
+        extra_payload={},
+        prompt_override="",
     )
 
     class Provider:
@@ -147,9 +153,7 @@ def test_failed_reply_is_saved_and_retry_replaces_it(make_client, fake_ai, monke
 def test_validation_and_delete(make_client, fake_ai) -> None:
     client = make_client(ai_chat_router)
     assert client.post("/api/v1/quiz-ai-chat/ask", json={"message": "  "}).status_code == 400
-    assert client.post(
-        "/api/v1/quiz-ai-chat/ask", json={"message": "x", "thread_id": "missing"}
-    ).status_code == 404
+    assert client.post("/api/v1/quiz-ai-chat/ask", json={"message": "x", "thread_id": "missing"}).status_code == 404
 
     ids = []
     for qid in (1, 1, 2):
@@ -276,19 +280,26 @@ def test_append_to_analysis(make_client, session_factory) -> None:
     client = make_client(ai_chat_router)
     res = client.post("/api/v1/quiz-ai-chat/append-analysis", json={"question_id": qid, "text": "补充点"})
     assert res.json()["analysis"] == "原解析\n\n【AI 问答补充】\n补充点"
-    assert client.post(
-        "/api/v1/quiz-ai-chat/append-analysis", json={"question_id": 99999, "text": "x"}
-    ).status_code == 404
-    assert client.post(
-        "/api/v1/quiz-ai-chat/append-analysis", json={"question_id": qid, "text": " "}
-    ).status_code == 400
+    assert (
+        client.post("/api/v1/quiz-ai-chat/append-analysis", json={"question_id": 99999, "text": "x"}).status_code
+        == 404
+    )
+    assert (
+        client.post("/api/v1/quiz-ai-chat/append-analysis", json={"question_id": qid, "text": " "}).status_code == 400
+    )
 
 
 def test_gemini_protocol_streams_plain_text(make_client, fake_ai, monkeypatch) -> None:
     """Gemini 协议（gpt-6.1-sol 所在中转站）按纯文本流式返回，不要求 JSON。"""
     runtime = SimpleNamespace(
-        protocol="gemini", base_url="http://x", api_key="k", model="gpt-6.1-sol",
-        supports_temperature=True, thinking_enabled=False, extra_payload={}, prompt_override="",
+        protocol="gemini",
+        base_url="http://x",
+        api_key="k",
+        model="gpt-6.1-sol",
+        supports_temperature=True,
+        thinking_enabled=False,
+        extra_payload={},
+        prompt_override="",
     )
 
     class Provider:
@@ -346,8 +357,15 @@ def test_stream_gemini_text_parses_sse_and_falls_back(monkeypatch) -> None:
         return FakeResponse(b"")
 
     monkeypatch.setattr(gem.urllib.request, "urlopen", fake_open)
-    kwargs = dict(base_url="http://relay", api_key="k", model="m", instruction="i", prompt="p",
-                  thinking=False, response_mime_type=None)
+    kwargs = dict(
+        base_url="http://relay",
+        api_key="k",
+        model="m",
+        instruction="i",
+        prompt="p",
+        thinking=False,
+        response_mime_type=None,
+    )
     assert list(gem.stream_gemini_text(**kwargs)) == ["A", "B"]
     assert urls[0].endswith(":streamGenerateContent?alt=sse")
 

@@ -37,10 +37,7 @@ export interface UnitPreviewCoverage {
   wrongCount: number
 }
 
-interface RawMindMapNode {
-  data?: Record<string, unknown>
-  children?: unknown
-}
+interface RawMindMapNode { data?: Record<string, unknown>; children?: unknown }
 
 function normalizeNodeMatchKey(value: string): string {
   return value.replace(/[\s，。；：、（）()《》「」『』·\-—_]/g, '').toLowerCase()
@@ -73,9 +70,7 @@ function parseEditorDocRoot(editorDoc: unknown): RawMindMapNode | null {
 
 export function extractUnitKnowledgePoints({ editorDoc, unitTitle, memberNodeUids, anchorUid }: { editorDoc: unknown; unitTitle: string; memberNodeUids: readonly string[]; anchorUid?: string | null }): { outline: string; points: string[] } {
   const root = parseEditorDocRoot(editorDoc)
-  if (!root) {
-    return { outline: unitTitle ? `- ${unitTitle}` : '', points: unitTitle ? [unitTitle] : [] }
-  }
+  if (!root) { return { outline: unitTitle ? `- ${unitTitle}` : '', points: unitTitle ? [unitTitle] : [] } }
 
   const memberSet = new Set(memberNodeUids.filter(Boolean))
   const lines: string[] = []
@@ -100,13 +95,9 @@ export function extractUnitKnowledgePoints({ editorDoc, unitTitle, memberNodeUid
 
     if (text) {
       lines.push(`${'  '.repeat(depth)}- ${text}`)
-      if (note) {
-        lines.push(`${'  '.repeat(depth + 1)}备注：${note}`)
-      }
+      if (note) { lines.push(`${'  '.repeat(depth + 1)}备注：${note}`) }
       // Prefer leaf/content nodes as coverage targets; include branch headers only when they have no children or carry a note
-      if (collectPoints && (children.length === 0 || Boolean(note) || depth === 1)) {
-        addPoint(text)
-      }
+      if (collectPoints && (children.length === 0 || Boolean(note) || depth === 1)) { addPoint(text) }
     }
     for (const child of children) {
       renderSubtree(child, depth + 1, collectPoints)
@@ -129,9 +120,7 @@ export function extractUnitKnowledgePoints({ editorDoc, unitTitle, memberNodeUid
 
   const renderMemberScoped = (node: RawMindMapNode, depth: number) => {
     const uid = extractNodeUid(node)
-    if (memberSet.size > 0 && depth > 0 && uid && !memberSet.has(uid)) {
-      return
-    }
+    if (memberSet.size > 0 && depth > 0 && uid && !memberSet.has(uid)) { return }
     const text = stripMindMapHtml(node.data?.text).replace(/\s*\n\s*/g, ' ').trim()
     const note = stripMindMapHtml(node.data?.note).replace(/\s*\n\s*/g, ' ').trim()
     const rawChildren = Array.isArray(node.children)
@@ -145,12 +134,8 @@ export function extractUnitKnowledgePoints({ editorDoc, unitTitle, memberNodeUid
       : rawChildren
     if (text) {
       lines.push(`${'  '.repeat(depth)}- ${text}`)
-      if (note) {
-        lines.push(`${'  '.repeat(depth + 1)}备注：${note}`)
-      }
-      if (scopedChildren.length === 0 || Boolean(note) || depth === 1) {
-        addPoint(text)
-      }
+      if (note) { lines.push(`${'  '.repeat(depth + 1)}备注：${note}`) }
+      if (scopedChildren.length === 0 || Boolean(note) || depth === 1) { addPoint(text) }
     }
     for (const child of scopedChildren) {
       renderMemberScoped(child, depth + 1)
@@ -169,9 +154,7 @@ export function extractUnitKnowledgePoints({ editorDoc, unitTitle, memberNodeUid
       }
       if (Array.isArray(node.children)) {
         for (const child of node.children) {
-          if (child && typeof child === 'object') {
-            walkMatched(child as RawMindMapNode, depth)
-          }
+          if (child && typeof child === 'object') { walkMatched(child as RawMindMapNode, depth) }
         }
       }
     }
@@ -180,9 +163,7 @@ export function extractUnitKnowledgePoints({ editorDoc, unitTitle, memberNodeUid
     renderSubtree(root, 0, true)
   }
 
-  if (points.length === 0 && unitTitle.trim()) {
-    addPoint(unitTitle)
-  }
+  if (points.length === 0 && unitTitle.trim()) { addPoint(unitTitle) }
 
   return {
     outline: lines.join('\n') || (unitTitle ? `- ${unitTitle}` : ''),
@@ -190,14 +171,9 @@ export function extractUnitKnowledgePoints({ editorDoc, unitTitle, memberNodeUid
   }
 }
 
-export function matchCoveredNodes(
-  knownPoints: readonly string[],
-  rawCovered: readonly string[],
-): string[] {
+export function matchCoveredNodes(knownPoints: readonly string[], rawCovered: readonly string[]): string[] {
   if (rawCovered.length === 0) return []
-  if (knownPoints.length === 0) {
-    return [...new Set(rawCovered.map((s) => s.trim()).filter(Boolean))]
-  }
+  if (knownPoints.length === 0) { return [...new Set(rawCovered.map((s) => s.trim()).filter(Boolean))] }
 
   const matched: string[] = []
   const seen = new Set<string>()
@@ -275,40 +251,4 @@ export function computeUnitPreviewCoverage(
     correctCount: correct.length,
     wrongCount: wrong.length,
   }
-}
-
-export function normalizeStoredPreviewSession(raw: unknown): StoredPreviewSession {
-  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
-    return { ...EMPTY_PREVIEW_SESSION }
-  }
-  const rec = raw as Record<string, unknown>
-  const items = Array.isArray(rec.items) ? (rec.items as RemediationQuestionItem[]) : []
-  const states = rec.states && typeof rec.states === 'object' && !Array.isArray(rec.states)
-    ? (rec.states as Record<number, QuizRuntimeState>)
-    : {}
-  const activeIndex = Math.max(0, Math.min(Math.max(0, items.length - 1), Number(rec.activeIndex) || 0))
-  const selectedUnitIds = Array.isArray(rec.selectedUnitIds) ? rec.selectedUnitIds.map(String).filter(Boolean) : []
-  const unitNodes: Record<string, string[]> = {}
-  if (rec.unitNodes && typeof rec.unitNodes === 'object' && !Array.isArray(rec.unitNodes)) {
-    for (const [k, v] of Object.entries(rec.unitNodes as Record<string, unknown>)) {
-      if (Array.isArray(v)) unitNodes[k] = v.map(String).filter(Boolean)
-    }
-  }
-  const coveredByUnit: Record<string, string[]> = {}
-  if (rec.coveredByUnit && typeof rec.coveredByUnit === 'object' && !Array.isArray(rec.coveredByUnit)) {
-    for (const [k, v] of Object.entries(rec.coveredByUnit as Record<string, unknown>)) {
-      if (Array.isArray(v)) coveredByUnit[k] = v.map(String).filter(Boolean)
-    }
-  }
-  const anchorRaw = Number(rec.returnAnchorQuestionId)
-  const returnAnchorQuestionId = Number.isInteger(anchorRaw) && anchorRaw > 0 ? anchorRaw : null
-  return { items, states, activeIndex, selectedUnitIds, unitNodes, coveredByUnit, returnAnchorQuestionId }
-}
-
-export function hasPreviewSessionData(preview: StoredPreviewSession | undefined): boolean {
-  if (!preview) return false
-  return (
-    preview.items.length > 0 || Object.keys(preview.coveredByUnit).length > 0 || preview.selectedUnitIds.length > 0
-    || preview.returnAnchorQuestionId != null
-  )
 }

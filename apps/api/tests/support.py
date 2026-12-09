@@ -1,4 +1,5 @@
 """Shared infrastructure for unittest.TestCase route tests."""
+
 import unittest
 
 from fastapi import FastAPI

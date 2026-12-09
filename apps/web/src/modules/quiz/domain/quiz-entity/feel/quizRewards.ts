@@ -74,16 +74,9 @@ export function rollQuizEgg({ fast = false, random = Math.random }: { fast?: boo
 
 function subscribe(listener: () => void) {
   listeners.add(listener)
-  return () => {
-    listeners.delete(listener)
-  }
+  return () => { listeners.delete(listener) }
 }
 
 export function useQuizCoins(): number {
   return useSyncExternalStore(subscribe, readCoins, () => 0)
-}
-
-export function __resetQuizRewardsForTests() {
-  correctSinceEgg = MIN_GAP
-  // Coins live in personal_prefs (tests clear localStorage between cases).
 }

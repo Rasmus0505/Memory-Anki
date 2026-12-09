@@ -171,9 +171,7 @@ export interface PalaceSubjectShelfItem {
   due_now_count: number
   due_later_today_count: number
 }
-export interface PalaceSubjectShelfResponse {
-  items: PalaceSubjectShelfItem[]
-}
+export interface PalaceSubjectShelfResponse { items: PalaceSubjectShelfItem[] }
 export interface PalaceGroupSummary {
   id: number
   name: string
@@ -194,13 +192,7 @@ export interface PalaceGroupedListResponse {
   groups: PalaceGroupSummary[]
   ungrouped: PalaceGroupedItem[]
   subjects: PalaceSubjectGroup[]
-}
-export interface PalaceGroupedSummaryListResponse {
-  groups: PalaceGroupedSummaryGroup[]
-  ungrouped: PalaceGroupedSummaryItem[]
-  subjects: PalaceSummarySubjectGroup[]
-}
-export interface PalaceVersionSummary {
+}export interface PalaceVersionSummary {
   id: number
   palace_id: number
   trigger_reason: string

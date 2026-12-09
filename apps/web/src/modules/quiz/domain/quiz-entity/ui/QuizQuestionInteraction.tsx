@@ -117,9 +117,7 @@ export function QuizQuestionInteraction({
   const questionId = 'id' in question && typeof question.id === 'number' ? question.id : null
   const { mode, updateMode } = useQuizAnswerMode()
   const displayedOptions = question.options || []
-  const handleShortAnswerSubmit = useCallback(() => {
-    onShortAnswerSubmit?.()
-  }, [onShortAnswerSubmit])
+  const handleShortAnswerSubmit = useCallback(() => { onShortAnswerSubmit?.() }, [onShortAnswerSubmit])
   const showDuration = useCallback(
     (anchor: Element | null, options?: AnswerDurationBubbleOptions) => {
       if (questionId == null) return

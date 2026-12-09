@@ -16,10 +16,7 @@ export interface LiveStudyProjection {
   updatedAt: string
 }
 
-export interface LiveStudyEnvelope {
-  publisherClientId: string | null
-  projection: LiveStudyProjection
-}
+export interface LiveStudyEnvelope { publisherClientId: string | null; projection: LiveStudyProjection }
 
 export interface LiveStudyCommandInput {
   type?: 'publish' | 'hello' | 'take_control' | 'heartbeat'
@@ -89,9 +86,7 @@ export function liveStudySurfaceFromPath(pathname: string): LiveStudySurface | n
 
 export function isFollowableStudyPath(pathname: string) {
   if (pathname === '/' || pathname === '') return true
-  if (STUDY_FOLLOW_PREFIXES.some((prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`))) {
-    return true
-  }
+  if (STUDY_FOLLOW_PREFIXES.some((prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`))) { return true }
   return STUDY_FOLLOW_PATTERNS.some((pattern) => pattern.test(pathname))
 }
 
@@ -164,9 +159,7 @@ export function encodeLiveStudyCommand(input: LiveStudyCommandInput) {
 }
 
 export function createLiveStudyClientId() {
-  if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
-    return crypto.randomUUID()
-  }
+  if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') { return crypto.randomUUID() }
   return `live-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`
 }
 

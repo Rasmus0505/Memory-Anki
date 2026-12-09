@@ -65,14 +65,10 @@ export default function PalaceShelfPage() {
     }
   }, [fetchGroupedData, fetchShelfData])
 
-  useEffect(() => {
-    void fetchData().catch(() => undefined)
-  }, [fetchData])
+  useEffect(() => { void fetchData().catch(() => undefined) }, [fetchData])
 
   useEffect(() => {
-    return onAppEvent(PALACE_CATALOG_INVALIDATED_EVENT, () => {
-      void fetchData().catch(() => undefined)
-    })
+    return onAppEvent(PALACE_CATALOG_INVALIDATED_EVENT, () => { void fetchData().catch(() => undefined) })
   }, [fetchData])
 
   useEffect(() => {

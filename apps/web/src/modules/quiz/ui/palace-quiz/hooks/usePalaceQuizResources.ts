@@ -46,9 +46,7 @@ export function usePalaceQuizResources(palaceId: number | null) {
       }
     }
     void load()
-    return () => {
-      cancelled = true
-    }
+    return () => { cancelled = true }
   }, [palaceId])
 
   const refreshQuestions = async () => {

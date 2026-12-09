@@ -11,9 +11,7 @@ interface WebkitFullscreenDocument extends Document {
   webkitCurrentFullScreenElement?: Element | null
 }
 
-interface WebkitFullscreenElement extends HTMLElement {
-  webkitRequestFullscreen?: () => Promise<void> | void
-}
+interface WebkitFullscreenElement extends HTMLElement { webkitRequestFullscreen?: () => Promise<void> | void }
 
 function session(release: () => void): PresentationSession {
   return { release }

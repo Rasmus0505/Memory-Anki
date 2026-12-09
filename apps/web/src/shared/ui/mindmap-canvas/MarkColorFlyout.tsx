@@ -38,9 +38,7 @@ export function MarkColorFlyout({ x, y, targetCount, currentColor, onPick, onCle
   const [renamingId, setRenamingId] = useState<string | null>(null)
   const [renameDraft, setRenameDraft] = useState('')
 
-  const refreshSettings = useCallback(() => {
-    setSettings(readMarkColorLabelsSettings())
-  }, [])
+  const refreshSettings = useCallback(() => { setSettings(readMarkColorLabelsSettings()) }, [])
 
   useEffect(() => {
     refreshSettings()

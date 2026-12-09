@@ -22,9 +22,7 @@ export function collectRevealMap(editorState: MindMapEditorState) {
   const walk = (node: { data?: Record<string, unknown>; children?: unknown[] }) => {
     const uid = typeof node.data?.uid === 'string' ? node.data.uid : ''
     const text = typeof node.data?.text === 'string' ? node.data.text : ''
-    if (uid) {
-      result[uid] = text === '待回忆' ? 'hidden' : 'revealed'
-    }
+    if (uid) { result[uid] = text === '待回忆' ? 'hidden' : 'revealed' }
     ;(Array.isArray(node.children) ? node.children : []).forEach((child) => {
       if (child && typeof child === 'object') {
         walk(child as { data?: Record<string, unknown>; children?: unknown[] })

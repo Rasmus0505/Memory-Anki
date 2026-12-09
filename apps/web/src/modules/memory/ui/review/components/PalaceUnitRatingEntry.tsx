@@ -16,9 +16,7 @@ export function usePalaceReviewUnits(palaceId?: number | null) {
   const requestedRef = useRef(false)
 
   useEffect(
-    () => () => {
-      aliveRef.current = false
-    },
+    () => () => { aliveRef.current = false },
     [],
   )
 

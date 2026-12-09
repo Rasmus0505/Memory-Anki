@@ -1,8 +1,3 @@
-interface Point {
-  x: number
-  y: number
-}
-
 export const FX_ANCHORS = {
   /** The whole round progress rail. */
   progressRail: 'progress-rail',
@@ -43,12 +38,5 @@ export function findAnchor(names: FxAnchorName | readonly FxAnchorName[], scope?
   }
   return null
 }
-
-export function elementCenter(element: Element | null | undefined): Point | null {
-  if (!visible(element)) return null
-  const rect = element.getBoundingClientRect()
-  return { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 }
-}
-
 /** Where round progress lands: the viewing segment, else the whole rail. */
 export const PROGRESS_TARGET = [FX_ANCHORS.progressViewing, FX_ANCHORS.progressRail] as const

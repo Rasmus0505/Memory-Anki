@@ -19,9 +19,7 @@ const HELLO_POLL_MS = 1_000
 const PREFERENCES_REFRESH_THROTTLE_MS = 1_000
 
 function createOperationId() {
-  if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
-    return crypto.randomUUID()
-  }
+  if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') { return crypto.randomUUID() }
   return `live-op-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`
 }
 
@@ -46,9 +44,7 @@ export function LiveStudyPresenceProvider({ children }: PropsWithChildren) {
       route: patch.route,
       surface: patch.surface,
       view: patch.view,
-    }).then((response) => {
-      setProjection((current) => preferNewerLiveStudyProjection(current, response.projection))
-    }).catch(() => {
+    }).then((response) => { setProjection((current) => preferNewerLiveStudyProjection(current, response.projection)) }).catch(() => {
       // Presence is best-effort; local study UI stays usable offline.
     })
   }, [clientId])
@@ -77,9 +73,7 @@ export function LiveStudyPresenceProvider({ children }: PropsWithChildren) {
       if (incoming.preferencesRevision > lastPreferencesRevision) {
         const hadBaseline = lastPreferencesRevision > 0
         lastPreferencesRevision = incoming.preferencesRevision
-        if (hadBaseline) {
-          maybeRefreshPreferences(true)
-        }
+        if (hadBaseline) { maybeRefreshPreferences(true) }
       }
       setProjection((current) => preferNewerLiveStudyProjection(current, incoming))
     }
@@ -111,9 +105,7 @@ export function LiveStudyPresenceProvider({ children }: PropsWithChildren) {
           setConnected(true)
           applyingRemoteRef.current = envelope.publisherClientId !== clientId
           mergeProjection(envelope.projection)
-          queueMicrotask(() => {
-            applyingRemoteRef.current = false
-          })
+          queueMicrotask(() => { applyingRemoteRef.current = false })
         },
         signal,
         (event) => {
@@ -131,9 +123,7 @@ export function LiveStudyPresenceProvider({ children }: PropsWithChildren) {
           applyRemoteClientPreferences(event.items)
         },
       )
-        .catch(() => {
-          receivedStreamEnvelope = false
-        })
+        .catch(() => { receivedStreamEnvelope = false })
         .finally(() => {
           sseInFlight = false
           if (cancelled || signal.aborted) return
@@ -148,9 +138,7 @@ export function LiveStudyPresenceProvider({ children }: PropsWithChildren) {
     const watch = () => {
       if (cancelled) return
       const healthySse = sseInFlight && receivedStreamEnvelope
-      if (!healthySse && Date.now() - lastEnvelopeAt >= HELLO_SILENCE_MS) {
-        void hello()
-      }
+      if (!healthySse && Date.now() - lastEnvelopeAt >= HELLO_SILENCE_MS) { void hello() }
       pollTimer = window.setTimeout(watch, HELLO_POLL_MS)
     }
     pollTimer = window.setTimeout(watch, HELLO_SILENCE_MS)

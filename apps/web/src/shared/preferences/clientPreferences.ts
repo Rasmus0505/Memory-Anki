@@ -30,11 +30,7 @@ function arePreferenceValuesEqual(left: unknown, right: unknown) {
   }
 }
 
-export function getCachedClientPreference<T>(
-  key: PreferenceKey,
-  fallback: T,
-  isValid: PreferenceValidator<T>,
-): T {
+export function getCachedClientPreference<T>(key: PreferenceKey, fallback: T, isValid: PreferenceValidator<T>): T {
   const cached = getClientPreferenceCacheStatus(key, isValid)
   return cached.value ?? fallback
 }
@@ -97,9 +93,7 @@ export function applyRemoteClientPreferences(items: Partial<ClientPreferences> |
   })
   initialized = true
   initializationSucceeded = true
-  if (changed) {
-    emitUpdate(changedPatch)
-  }
+  if (changed) { emitUpdate(changedPatch) }
   return changed
 }
 
@@ -120,9 +114,7 @@ export async function refreshClientPreferences() {
 }
 
 export async function saveClientPreference<T>(key: PreferenceKey, value: T) {
-  if (arePreferenceValuesEqual(cache[key], value)) {
-    return { value: cache[key] as T, persisted: true }
-  }
+  if (arePreferenceValuesEqual(cache[key], value)) { return { value: cache[key] as T, persisted: true } }
   if (!initialized) locallyWrittenBeforeInitialization.add(key)
   const requestVersion = (latestSaveVersion[key] ?? 0) + 1
   latestSaveVersion[key] = requestVersion
@@ -132,9 +124,7 @@ export async function saveClientPreference<T>(key: PreferenceKey, value: T) {
   emitUpdate({ [key]: value } as Partial<ClientPreferences>)
   try {
     const response = await updateClientPreferencesApi({ [key]: value })
-    if (latestSaveVersion[key] !== requestVersion) {
-      return { value: cache[key] as T, persisted: true }
-    }
+    if (latestSaveVersion[key] !== requestVersion) { return { value: cache[key] as T, persisted: true } }
     const items = response.items || {}
     const changedPatch: Partial<ClientPreferences> = {}
     Object.entries(items).forEach(([rawKey, nextValue]) => {
@@ -147,9 +137,7 @@ export async function saveClientPreference<T>(key: PreferenceKey, value: T) {
       ;(cache as Record<PreferenceKey, ClientPreferences[PreferenceKey]>)[itemKey] =
         nextValue as ClientPreferences[PreferenceKey]
     })
-    if (Object.keys(changedPatch).length > 0) {
-      emitUpdate(changedPatch)
-    }
+    if (Object.keys(changedPatch).length > 0) { emitUpdate(changedPatch) }
     return { value: cache[key] as T, persisted: true }
   } catch {
     // Keep optimistic cache even if the network request fails.
@@ -158,12 +146,6 @@ export async function saveClientPreference<T>(key: PreferenceKey, value: T) {
     inFlightSaves[key] = Math.max(0, (inFlightSaves[key] ?? 1) - 1)
   }
 }
-
-export async function setClientPreference<T>(key: PreferenceKey, value: T) {
-  const result = await saveClientPreference(key, value)
-  return result.value
-}
-
 export function resetClientPreferenceCacheForTest() {
   for (const key of Object.keys(cache) as PreferenceKey[]) {
     delete cache[key]
@@ -190,15 +172,11 @@ export async function migrateLocalPreferenceToBackend<T>(
   if (typeof window === 'undefined') return fallback
 
   const loadedBackend = await initializeClientPreferences()
-  if (!loadedBackend) {
-    return readLocalPreference(localStorageKey, fallback, normalizeValue)
-  }
+  if (!loadedBackend) { return readLocalPreference(localStorageKey, fallback, normalizeValue) }
 
   const normalizePreference = (value: unknown) => {
     const normalized = normalizeValue(value)
-    if (typeof normalized === 'boolean') {
-      return normalized ? (value as T) : null
-    }
+    if (typeof normalized === 'boolean') { return normalized ? (value as T) : null }
     return normalized
   }
 
@@ -226,18 +204,12 @@ export async function migrateLocalPreferenceToBackend<T>(
   return saved.value
 }
 
-function readLocalPreference<T>(
-  localStorageKey: string,
-  fallback: T,
-  normalizeValue: PreferenceNormalizer<T>,
-) {
+function readLocalPreference<T>(localStorageKey: string, fallback: T, normalizeValue: PreferenceNormalizer<T>) {
   if (typeof window === 'undefined') return fallback
 
   const normalizePreference = (value: unknown) => {
     const normalized = normalizeValue(value)
-    if (typeof normalized === 'boolean') {
-      return normalized ? (value as T) : null
-    }
+    if (typeof normalized === 'boolean') { return normalized ? (value as T) : null }
     return normalized
   }
 

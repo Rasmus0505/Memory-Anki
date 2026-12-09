@@ -22,12 +22,8 @@ function readLocalStorageValue<T>(
 ): T {
   if (preferenceKey) {
     const cached = getClientPreferenceCacheStatus(preferenceKey, isValid)
-    if (cached.value) {
-      return cached.value
-    }
-    if (cached.hasEntry) {
-      return fallback
-    }
+    if (cached.value) { return cached.value }
+    if (cached.hasEntry) { return fallback }
   }
   // A plain key (no backend preference) still persists through the setter
   // below; reading must mirror that write or a reload forgets the choice.
@@ -53,9 +49,7 @@ export function useLocalStorageState<T>(
   const [value, setValue] = useState<T>(() => readLocalStorageValue(key, fallback, isValid, preferenceKey))
   const valueRef = useRef(value)
 
-  useEffect(() => {
-    valueRef.current = value
-  }, [value])
+  useEffect(() => { valueRef.current = value }, [value])
 
   useEffect(() => {
     if (!preferenceKey || typeof window === 'undefined') return undefined
@@ -77,9 +71,7 @@ export function useLocalStorageState<T>(
       setValue(resolved)
       if (preferenceKey) {
         void saveClientPreference(preferenceKey, resolved)
-      } else if (typeof window !== 'undefined') {
-        window.localStorage.setItem(key, JSON.stringify(resolved))
-      }
+      } else if (typeof window !== 'undefined') { window.localStorage.setItem(key, JSON.stringify(resolved)) }
     },
     [key, preferenceKey],
   )

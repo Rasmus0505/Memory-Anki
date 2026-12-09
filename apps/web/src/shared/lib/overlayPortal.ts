@@ -1,7 +1,5 @@
 
-export function resolveOverlayPortalContainer(
-  preferred?: Element | null,
-): HTMLElement | undefined {
+export function resolveOverlayPortalContainer(preferred?: Element | null): HTMLElement | undefined {
   if (typeof document === 'undefined') return undefined
 
   if (preferred instanceof HTMLElement) return preferred

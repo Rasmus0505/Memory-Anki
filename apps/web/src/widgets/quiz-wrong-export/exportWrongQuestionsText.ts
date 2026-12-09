@@ -217,9 +217,7 @@ export function buildTieredRemediationPackText({
       boundNodes = resolveAttackBindings(question, bindings, fallbackPalaceId).map(({ palaceId, nodeId }) => {
         const nodeNames = nodes.get(palaceId)
         if (!nodeNames?.has(nodeId)) {
-          if (question.id < 0) {
-            return { palace_id: palaceId, node_id: nodeId, node_name: '导图节点' }
-          }
+          if (question.id < 0) { return { palace_id: palaceId, node_id: nodeId, node_name: '导图节点' } }
           throw new Error(`题目 ${question.id} 的绑定节点 ${nodeId} 不在宫殿 ${palaceId} 的完整导图中，未复制。`)
         }
         return { palace_id: palaceId, node_id: nodeId, node_name: nodeNames.get(nodeId) || '导图节点' }

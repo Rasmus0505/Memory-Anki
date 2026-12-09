@@ -109,14 +109,6 @@ export interface CloseUnitEncounterResultDto {
   session_status: string
   completion: UnitReviewCompletionDto | null
 }
-
-export interface UndoUnitRatingResultDto {
-  operation_id: string
-  unit: ReviewUnitDto
-  session_status: ReviewUnitDto['session_status']
-  encounter: UnitReviewEncounterDto
-}
-
 export interface UnitReviewCompletionDto {
   study_session_id: string
   palace_id: number
@@ -258,11 +250,7 @@ export async function adjustUnitScheduleApi(unitId: string, payload: AdjustUnitS
   return response.item
 }
 
-export async function undoContentScheduleBatchApi(
-  palaceId: number,
-  batchId: string,
-  operationId?: string,
-) {
+export async function undoContentScheduleBatchApi(palaceId: number, batchId: string, operationId?: string) {
   const response = await request<{ item: UndoContentScheduleBatchResultDto }>(
     `/review/palaces/${palaceId}/schedule-batches/${batchId}/undo`,
     {
@@ -397,11 +385,7 @@ export async function closeUnitReviewEncounterApi(
   return response.item
 }
 
-export async function cancelUnratedUnitReviewEncounterApi(
-  sessionId: string,
-  unitId: string,
-  encounterId: string,
-) {
+export async function cancelUnratedUnitReviewEncounterApi(sessionId: string, unitId: string, encounterId: string) {
   const response = await request<{
     item: {
       session_status: string

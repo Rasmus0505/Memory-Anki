@@ -18,12 +18,7 @@ vi.mock('@/modules/english/domain/english-entity/api', () => ({
   importEnglishCourseApi: mocks.importEnglishCourseApiMock,
 }))
 
-vi.mock('sonner', () => ({
-  toast: {
-    error: mocks.toastErrorMock,
-    success: mocks.toastSuccessMock,
-  },
-}))
+vi.mock('sonner', () => ({ toast: { error: mocks.toastErrorMock, success: mocks.toastSuccessMock } }))
 
 function buildCourse(overrides: Partial<EnglishCourseSummary> = {}): EnglishCourseSummary {
   return {
@@ -55,11 +50,7 @@ function buildWorkspace(overrides: Partial<EnglishWorkspaceResponse> = {}): Engl
         completedSentenceCount: 9,
       }),
     ],
-    stats: {
-      total_courses: 2,
-      unfinished_courses: 1,
-      completed_courses: 1,
-    },
+    stats: { total_courses: 2, unfinished_courses: 1, completed_courses: 1 },
     ...overrides,
   }
 }
@@ -159,27 +150,15 @@ describe('EnglishWorkspacePage', () => {
     expect(screen.getByRole('dialog', { name: '导入英语课程' })).toBeTruthy()
 
     const video = new File(['video'], 'new-lesson.mp4', { type: 'video/mp4' })
-    const english = new File(['1\n00:00:00,000 --> 00:00:01,000\nHello.\n'], 'new.en.srt', {
-      type: 'text/plain',
-    })
-    const chinese = new File(['1\n00:00:00,000 --> 00:00:01,000\n你好。\n'], 'new.zh.srt', {
-      type: 'text/plain',
-    })
+    const english = new File(['1\n00:00:00,000 --> 00:00:01,000\nHello.\n'], 'new.en.srt', { type: 'text/plain' })
+    const chinese = new File(['1\n00:00:00,000 --> 00:00:01,000\n你好。\n'], 'new.zh.srt', { type: 'text/plain' })
 
-    fireEvent.change(document.querySelector('#ed-import-video') as HTMLInputElement, {
-      target: { files: [video] },
-    })
-    fireEvent.change(document.querySelector('#ed-import-english') as HTMLInputElement, {
-      target: { files: [english] },
-    })
-    fireEvent.change(document.querySelector('#ed-import-chinese') as HTMLInputElement, {
-      target: { files: [chinese] },
-    })
+    fireEvent.change(document.querySelector('#ed-import-video') as HTMLInputElement, { target: { files: [video] } })
+    fireEvent.change(document.querySelector('#ed-import-english') as HTMLInputElement, { target: { files: [english] } })
+    fireEvent.change(document.querySelector('#ed-import-chinese') as HTMLInputElement, { target: { files: [chinese] } })
 
     const titleInput = screen.getByPlaceholderText('默认使用视频文件名') as HTMLInputElement
-    await waitFor(() => {
-      expect(titleInput.value).toBe('new lesson')
-    })
+    await waitFor(() => { expect(titleInput.value).toBe('new lesson') })
 
     fireEvent.click(screen.getByRole('button', { name: /导入并开始/ }))
 
@@ -223,8 +202,6 @@ describe('EnglishWorkspacePage', () => {
 
     fireEvent.click(screen.getByRole('button', { name: '删除课程 The Quiet Ocean' }))
     expect(window.confirm).toHaveBeenCalled()
-    await waitFor(() => {
-      expect(mocks.deleteEnglishCourseApiMock).toHaveBeenCalledWith(7)
-    })
+    await waitFor(() => { expect(mocks.deleteEnglishCourseApiMock).toHaveBeenCalledWith(7) })
   })
 })

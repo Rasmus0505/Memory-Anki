@@ -100,7 +100,3 @@ export function RowContextMenu({ items, container, children }: RowContextMenuPro
     </ContextMenu>
   )
 }
-
-export function rowMenuHasItems(items: RowMenuEntry[] | null | undefined) {
-  return (items ?? []).some((entry) => entry.kind !== 'separator')
-}

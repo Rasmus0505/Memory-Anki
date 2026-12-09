@@ -87,24 +87,6 @@ def set_palace_chapter_links(
     return explicit_chapters, expanded_ids
 
 
-def sync_palace_titles_from_chapter(session: Session, chapter: Chapter) -> list[Palace]:
-    palaces = session.query(Palace).filter_by(primary_chapter_id=chapter.id).all()
-    for palace in palaces:
-        if (palace.title_mode or "sync") != "sync":
-            continue
-        if palace.title != chapter.name:
-            palace.title = chapter.name
-            sync_palace_editor_root(palace)
-    return palaces
-
-
-def sync_group_name_from_chapter(session: Session, chapter: Chapter) -> None:
-    groups = session.query(PalaceGroup).filter_by(source_chapter_id=chapter.id).all()
-    for group in groups:
-        if group.name != chapter.name:
-            group.name = chapter.name
-
-
 def set_primary_chapter(session: Session, palace: Palace, chapter_id: int | None) -> None:
     palace.primary_chapter_id = chapter_id
     palace.primary_chapter = None
@@ -117,28 +99,6 @@ def set_primary_chapter(session: Session, palace: Palace, chapter_id: int | None
                 sync_palace_editor_root(palace)
             auto_assign_group(session, palace, chapter)
     session.flush()
-
-
-def ensure_inferred_primary_chapter(session: Session, palace: Palace) -> bool:
-    chapters = list(getattr(palace, "chapters", []) or [])
-    if not chapters:
-        if palace.primary_chapter_id is not None and getattr(palace, "primary_chapter", None) is None:
-            palace.primary_chapter_id = None
-            session.flush()
-            return True
-        return False
-
-    linked_ids = {chapter.id for chapter in chapters}
-    current_primary = getattr(palace, "primary_chapter", None)
-    if current_primary is not None and current_primary.id in linked_ids:
-        return False
-
-    inferred = infer_primary_chapter(chapters)
-    inferred_id = inferred.id if inferred is not None else None
-    if palace.primary_chapter_id == inferred_id:
-        return False
-    set_primary_chapter(session, palace, inferred_id)
-    return True
 
 
 def reconcile_palace_chapter_binding(
@@ -271,13 +231,10 @@ __all__ = [
     "_chapter_depth",
     "_chapter_outline_path",
     "auto_assign_group",
-    "ensure_inferred_primary_chapter",
     "get_explicit_chapter_ids_by_palace",
     "get_palace_explicit_chapter_ids",
     "infer_primary_chapter",
     "reconcile_palace_chapter_binding",
     "set_palace_chapter_links",
     "set_primary_chapter",
-    "sync_group_name_from_chapter",
-    "sync_palace_titles_from_chapter",
 ]

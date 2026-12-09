@@ -1,15 +1,10 @@
 import { stripMindMapHtml } from '@/shared/lib/mindmapRichText'
 import { getMindMapNodeStoredText, getMindMapNodeUid, type MindMapNode } from './document'
 
-export interface MindMapTextMetrics {
-  words: number
-  chars: number
-}
+export interface MindMapTextMetrics { words: number; chars: number }
 
 /** 单个节点的统计结果，连同取数时的原文，供缓存判断是否需要重算。 */
-export interface MindMapNodeTextMetrics extends MindMapTextMetrics {
-  text: string
-}
+export interface MindMapNodeTextMetrics extends MindMapTextMetrics { text: string }
 
 export type MindMapTextMetricsCache = Map<string, MindMapNodeTextMetrics>
 

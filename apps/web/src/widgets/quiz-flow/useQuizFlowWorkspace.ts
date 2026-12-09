@@ -318,9 +318,7 @@ export function useQuizFlowWorkspace() {
           action: summary ? { label: '看上一轮成绩', onClick: () => setSettlement({ kind: 'round', summary }) } : undefined,
         })
       })
-      .catch(() => {
-        rolledFor.current = null
-      })
+      .catch(() => { rolledFor.current = null })
   }, [carryForNextRound, remediationReady, snapshot.sync, staleRoundId, store, summarize])
 
   /** 章节地图「查看宫殿」：在当前页打开宫殿导图并定位到那个单元；关掉后回到跟随当前题。 */
@@ -379,9 +377,7 @@ export function useQuizFlowWorkspace() {
       setLookupTarget({ palaceId, nodeUids: nodeUids ?? [] })
       setPanel('lookup')
     },
-    onEditPalace: (palaceId) => {
-      window.open(`/palaces/${palaceId}/edit`, '_blank', 'noopener')
-    },
+    onEditPalace: (palaceId) => { window.open(`/palaces/${palaceId}/edit`, '_blank', 'noopener') },
     onCopyQuestions: (questionIds) => {
       const ids = [...questionIds]
       void store.ensureQuestions(ids).then(() => copyQuestions.copyQuestions(ids.map((id) => store.getSnapshot().questions.get(id)).filter((q) => q != null)))

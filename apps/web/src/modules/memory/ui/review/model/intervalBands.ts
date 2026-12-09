@@ -7,10 +7,7 @@ function validBounds(bounds: readonly number[]) {
 }
 
 /** "首学" / "1–2天" / "3–6天" / ... / "365天以上" for one bucket. */
-export function intervalBandLabel(
-  index: number,
-  bounds: readonly number[] = INTERVAL_BAND_BOUNDS,
-): string {
+export function intervalBandLabel(index: number, bounds: readonly number[] = INTERVAL_BAND_BOUNDS): string {
   if (!validBounds(bounds)) return ''
   const safeIndex = Math.max(0, Math.min(bounds.length - 1, Math.round(index)))
   if (safeIndex === 0) return '首学'

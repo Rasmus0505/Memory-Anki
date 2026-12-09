@@ -93,9 +93,7 @@ export default function PalaceUnitRatingPage() {
   const selectedUnit = units.find((unit) => unit.id === selectedId) ?? null
   const selectedUnitId = selectedUnit?.id ?? null
   const unitShownAtRef = useRef<number | null>(null)
-  useEffect(() => {
-    unitShownAtRef.current = selectedUnitId == null ? null : Date.now()
-  }, [selectedUnitId])
+  useEffect(() => { unitShownAtRef.current = selectedUnitId == null ? null : Date.now() }, [selectedUnitId])
   const getRatingDurationMs = useCallback(
     () =>
       unitShownAtRef.current == null ? null : Math.max(0, Date.now() - unitShownAtRef.current),
@@ -117,9 +115,7 @@ export default function PalaceUnitRatingPage() {
     }
   }, [palaceId])
 
-  useEffect(() => {
-    void loadProjection()
-  }, [loadProjection, refreshTick])
+  useEffect(() => { void loadProjection() }, [loadProjection, refreshTick])
 
   // The palace document is identical for every unit, so fetch it once through
   // the first unit's preview and re-filter on each switch. Keeping the map
@@ -133,9 +129,7 @@ export default function PalaceUnitRatingPage() {
         if (!controller.signal.aborted) setPalaceDoc(item.palace?.editor_doc ?? null)
       })
       .catch((caught) => {
-        if (!controller.signal.aborted) {
-          setPalaceDocError(caught instanceof Error ? caught.message : '加载单元内容失败')
-        }
+        if (!controller.signal.aborted) { setPalaceDocError(caught instanceof Error ? caught.message : '加载单元内容失败') }
       })
     return () => controller.abort()
   }, [selectedId, palaceDoc])
@@ -180,9 +174,7 @@ export default function PalaceUnitRatingPage() {
         if (cancelled) {
           // The learner moved on while the glance was opening: close it now
           // rather than leaving an unrated encounter open on the server.
-          if (opened) {
-            void cancelUnratedUnitReviewEncounterApi(started.id, unit.id, opened.id)
-          }
+          if (opened) { void cancelUnratedUnitReviewEncounterApi(started.id, unit.id, opened.id) }
           return
         }
         setSession(started)
@@ -191,25 +183,17 @@ export default function PalaceUnitRatingPage() {
           ? { sessionId: started.id, unitId: unit.id, encounterId: opened.id, rated: false }
           : null
       } catch (caught) {
-        if (!cancelled) {
-          setActionError(caught instanceof Error ? caught.message : '打开评分失败')
-        }
+        if (!cancelled) { setActionError(caught instanceof Error ? caught.message : '打开评分失败') }
       }
     })()
-    return () => {
-      cancelled = true
-    }
+    return () => { cancelled = true }
     // Re-opening is driven by the selected unit, its revision, and an explicit
     // nonce after a manual schedule change — not by the due date a rating just
     // moved, which would tear down the encounter mid-amend.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [selectedUnit?.id, selectedUnit?.revision, openNonce, today, releaseActive])
 
-  useEffect(() => {
-    return () => {
-      void releaseActive()
-    }
-  }, [releaseActive])
+  useEffect(() => { return () => { void releaseActive() } }, [releaseActive])
 
   const rate = useCallback(
     async (rating: UnitRating) => {

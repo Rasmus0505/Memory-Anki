@@ -1,9 +1,3 @@
-"""新学习引擎 vs 旧排期：随机状态 + 随机评分序列逐步对拍。
-
-真实数据只覆盖一部分分支（成熟卡遗忘恢复、冲刺上限、三次重练用尽……），
-这里用固定种子生成几千条场景，旧 ``rate_unit`` 和新 ``study_engine.rate``
-每一步都必须给出完全相同的排期。旧排期删除前，这是新引擎正确的主证据。
-"""
 
 from __future__ import annotations
 
@@ -193,6 +187,4 @@ def test_engine_matches_old_scheduler_on_random_sequences(seed: int) -> None:
             if rng.random() < 0.5 and schedule.intraday.due_at is not None:
                 moment = schedule.intraday.due_at + timedelta(minutes=rng.randrange(0, 30))
             else:
-                moment = _random_moment(
-                    rng, today + timedelta(days=rng.choice([0, 1, 1, 2, 3, 7, 15]))
-                )
+                moment = _random_moment(rng, today + timedelta(days=rng.choice([0, 1, 1, 2, 3, 7, 15])))

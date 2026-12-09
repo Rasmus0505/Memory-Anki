@@ -2,10 +2,7 @@ import { useCallback, useEffect, useRef, type PointerEvent } from 'react'
 import { triggerHaptic } from '@/shared/feedback/haptics'
 import { createPaneModeGestureMachine, isMindMapPaneTarget } from './paneModeGestures'
 
-interface UsePaneModeGesturesInput {
-  onDoubleClick?: () => void
-  onLongPress?: () => void
-}
+interface UsePaneModeGesturesInput { onDoubleClick?: () => void; onLongPress?: () => void }
 
 export function usePaneModeGestures({ onDoubleClick, onLongPress }: UsePaneModeGesturesInput) {
   const onDoubleClickRef = useRef(onDoubleClick)
@@ -30,9 +27,7 @@ export function usePaneModeGestures({ onDoubleClick, onLongPress }: UsePaneModeG
 
   useEffect(() => {
     const machine = machineRef.current
-    return () => {
-      machine?.dispose()
-    }
+    return () => { machine?.dispose() }
   }, [])
 
   const enabled = Boolean(onDoubleClick || onLongPress)

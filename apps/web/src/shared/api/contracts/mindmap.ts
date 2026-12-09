@@ -66,10 +66,7 @@ export interface MindMapDocNode {
   children?: MindMapDocNode[]
   [key: string]: unknown
 }
-export interface MindMapDoc {
-  root?: MindMapDocNode
-  [key: string]: unknown
-}
+export interface MindMapDoc { root?: MindMapDocNode; [key: string]: unknown }
 export interface MindMapHostSegmentSummary {
   id: number
   name: string

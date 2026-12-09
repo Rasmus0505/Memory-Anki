@@ -175,9 +175,7 @@ export function useRemediationController(store: QuizFlowStore, snapshot: QuizFlo
       docRef.current = base
       setDoc(base)
     }).catch(() => undefined)
-    return () => {
-      alive = false
-    }
+    return () => { alive = false }
   }, [mutate, roundId])
 
   const refreshJobs = useCallback(async () => {

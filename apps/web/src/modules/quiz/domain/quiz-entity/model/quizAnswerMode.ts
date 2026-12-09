@@ -2,9 +2,7 @@ import { rewriteMcqForSubjective } from './mcqSubjectiveRewrite'
 
 export type QuizAnswerMode = 'choice' | 'subjective'
 
-export interface QuizAnswerModeSettings {
-  mcqMode: QuizAnswerMode
-}
+export interface QuizAnswerModeSettings { mcqMode: QuizAnswerMode }
 
 export const DEFAULT_QUIZ_ANSWER_MODE: QuizAnswerMode = 'choice'
 
@@ -48,12 +46,6 @@ export function isQuizChoiceAttemptClosed(
     || Boolean(state?.resolved && state?.statementAnswers && Object.keys(state.statementAnswers).length > 0)
   )
 }
-
-export function toggleQuizOptionSelection(selected: string[] | undefined, optionId: string) {
-  const picked = selected || []
-  return picked.includes(optionId) ? picked.filter((item) => item !== optionId) : [...picked, optionId].sort()
-}
-
 export function mcqReferenceAnswer(question: {
   options?: Array<{ id: string; text: string }>
   answer_payload?: { correct_option_id?: string; correct_option_ids?: string[] }
@@ -135,12 +127,8 @@ export function quizInteractionRestoreKey(
 }
 
 export function sanitizeQuizAnswerModeSettings(value: unknown): QuizAnswerModeSettings {
-  if (value === 'subjective' || value === 'choice') {
-    return { mcqMode: value }
-  }
-  if (!value || typeof value !== 'object' || Array.isArray(value)) {
-    return { ...DEFAULT_QUIZ_ANSWER_MODE_SETTINGS }
-  }
+  if (value === 'subjective' || value === 'choice') { return { mcqMode: value } }
+  if (!value || typeof value !== 'object' || Array.isArray(value)) { return { ...DEFAULT_QUIZ_ANSWER_MODE_SETTINGS } }
   const raw = value as { mcqMode?: unknown }
   return { mcqMode: raw.mcqMode === 'subjective' ? 'subjective' : 'choice' }
 }

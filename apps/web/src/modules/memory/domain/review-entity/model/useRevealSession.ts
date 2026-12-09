@@ -121,13 +121,9 @@ export function useRevealSession({
   const revealActionQueueRef = React.useRef<RevealAction[]>([])
   const revealActionFrameRef = React.useRef<number | null>(null)
 
-  const clearLockedBulkTarget = React.useCallback(() => {
-    lockedBulkTargetNodeIdRef.current = null
-  }, [])
+  const clearLockedBulkTarget = React.useCallback(() => { lockedBulkTargetNodeIdRef.current = null }, [])
 
-  React.useEffect(() => {
-    revealMapRef.current = revealMap
-  }, [revealMap])
+  React.useEffect(() => { revealMapRef.current = revealMap }, [revealMap])
 
   const syncedRevealKey = JSON.stringify(syncedRevealMap ?? null)
   React.useEffect(() => {
@@ -141,9 +137,7 @@ export function useRevealSession({
     setRevealMap(normalized)
   }, [revealOptions, root, syncedRevealKey, syncedRevealMap])
 
-  React.useEffect(() => {
-    hoveredNodeIdRef.current = hoveredNodeId
-  }, [hoveredNodeId])
+  React.useEffect(() => { hoveredNodeIdRef.current = hoveredNodeId }, [hoveredNodeId])
 
   React.useEffect(() => {
     return () => {
@@ -164,14 +158,10 @@ export function useRevealSession({
     revealMapRef.current = nextRevealMap
     setRevealMap(nextRevealMap)
     setRedNodeIds((current) => sanitizeRedNodeIds(root, current))
-    if (resetCompletedOnDocChange) {
-      setCompleted(false)
-    }
+    if (resetCompletedOnDocChange) { setCompleted(false) }
   }, [resetCompletedOnDocChange, revealOptions, root, topologyKey])
 
-  React.useEffect(() => {
-    setDocVersion((current) => current + 1)
-  }, [docFingerprint])
+  React.useEffect(() => { setDocVersion((current) => current + 1) }, [docFingerprint])
 
   const visibleEditorState = React.useMemo(() => {
     if (!editorState) return null
@@ -209,9 +199,7 @@ export function useRevealSession({
           if (
             lockedBulkTargetNodeIdRef.current === action.nodeId &&
             !hasPendingBulkReveal(action.nodeId, nodeMap, nextBulkMap, action.scope, revealOptions, root)
-          ) {
-            lockedBulkTargetNodeIdRef.current = null
-          }
+          ) { lockedBulkTargetNodeIdRef.current = null }
           return nextBulkMap
         }
         return hideRevealStateBranch(action.nodeId, nodeMap, nextRevealMap, revealOptions, root)
@@ -226,9 +214,7 @@ export function useRevealSession({
     (action: RevealAction, replacePendingAdvance = true) => {
       if (
         replacePendingAdvance && pendingAdvancePolicy === 'latest-only' && action.type === 'advance'
-      ) {
-        revealActionQueueRef.current = revealActionQueueRef.current.filter((queued) => queued.type !== 'advance')
-      }
+      ) { revealActionQueueRef.current = revealActionQueueRef.current.filter((queued) => queued.type !== 'advance') }
       revealActionQueueRef.current.push(action)
       if (revealActionFrameRef.current !== null) return
 
@@ -244,9 +230,7 @@ export function useRevealSession({
         flushRevealActions()
         void time
       })
-      if (!frameFlushedSynchronously) {
-        revealActionFrameRef.current = frameId
-      }
+      if (!frameFlushedSynchronously) { revealActionFrameRef.current = frameId }
     },
     [flushRevealActions, pendingAdvancePolicy],
   )
@@ -260,18 +244,13 @@ export function useRevealSession({
     enqueueRevealAction({ type: 'advance', nodeId })
   }, [clearLockedBulkTarget, enqueueRevealAction])
 
-  const applyTargetRevealFrom = React.useCallback((
-    baseMap: Record<string, RevealState>,
-    nodes: MindMapSelection[],
-  ) => {
+  const applyTargetRevealFrom = React.useCallback((baseMap: Record<string, RevealState>, nodes: MindMapSelection[]) => {
     const targetId = buildSelectionNodeId(nodes[0] ?? null)
     if (!targetId) return null
     const plan = planTargetRevealAdvances(root, targetId, nodeMap, baseMap, revealOptions)
     if (!plan.recognized) return null
     clearLockedBulkTarget()
-    plan.advanceNodeIds.forEach((nodeId, index) => {
-      enqueueRevealAction({ type: 'advance', nodeId }, index === 0)
-    })
+    plan.advanceNodeIds.forEach((nodeId, index) => { enqueueRevealAction({ type: 'advance', nodeId }, index === 0) })
     return plan
   }, [clearLockedBulkTarget, enqueueRevealAction, nodeMap, revealOptions, root])
 
@@ -344,16 +323,12 @@ export function useRevealSession({
   )
 
   const handleBulkRevealSubtree = React.useCallback(
-    (fallbackNodeId: string | null = null): boolean => {
-      return handleBulkReveal('subtree', fallbackNodeId)
-    },
+    (fallbackNodeId: string | null = null): boolean => { return handleBulkReveal('subtree', fallbackNodeId) },
     [handleBulkReveal],
   )
 
   const handleBulkRevealDirectChildren = React.useCallback(
-    (fallbackNodeId: string | null = null): boolean => {
-      return handleBulkReveal('direct-children', fallbackNodeId)
-    },
+    (fallbackNodeId: string | null = null): boolean => { return handleBulkReveal('direct-children', fallbackNodeId) },
     [handleBulkReveal],
   )
 

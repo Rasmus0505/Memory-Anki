@@ -405,13 +405,9 @@ export const FlipCardMindMapPanel = forwardRef<MindMapEditorSurfaceHandle, FlipC
     onUiClearedChangePropRef.current?.(active)
   }, [])
 
-  const handleSurfaceReady = useCallback(() => {
-    setHostReadyTimedOut(false)
-  }, [])
+  const handleSurfaceReady = useCallback(() => { setHostReadyTimedOut(false) }, [])
 
-  const handleSurfaceReadyTimeout = useCallback(() => {
-    setHostReadyTimedOut(true)
-  }, [])
+  const handleSurfaceReadyTimeout = useCallback(() => { setHostReadyTimedOut(true) }, [])
 
   const compactChrome = chromeDensity === 'compact'
 

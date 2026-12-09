@@ -177,9 +177,7 @@ function sanitizeBoolean(value: unknown, fallback: boolean) {
 }
 
 function sanitizeNumber(value: unknown, fallback: number, min: number, max: number) {
-  if (typeof value === 'number' && Number.isFinite(value)) {
-    return Math.min(max, Math.max(min, value))
-  }
+  if (typeof value === 'number' && Number.isFinite(value)) { return Math.min(max, Math.max(min, value)) }
   return fallback
 }
 

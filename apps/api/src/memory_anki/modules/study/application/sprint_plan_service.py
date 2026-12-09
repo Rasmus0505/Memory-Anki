@@ -9,7 +9,6 @@ from datetime import date
 from typing import Any
 
 from sqlalchemy import case, exists, func, select, text
-from sqlalchemy.dialects.sqlite import insert
 from sqlalchemy.orm import Session, aliased
 
 from memory_anki.core.time import local_day, utc_now_naive
@@ -22,14 +21,12 @@ from memory_anki.infrastructure.db._tables.palaces import (
     palace_subject_table,
 )
 from memory_anki.infrastructure.db._tables.study import QuestionAttempt
-from memory_anki.infrastructure.db._tables.unit_reviews import ReviewUnitState
 
 from .sprint_plan_domain import (
     DEFAULT_SPRINT_TARGET_DATE,
     SprintPalaceItem,
     build_sprint_plan_payload,
     rebalance_days,
-    schedule_new_palaces_balanced,
 )
 
 SPRINT_PLAN_CONFIG_KEY = "freestyle_new_palace_sprint_plan"
@@ -184,20 +181,9 @@ def _read_saved_plan(session: Session) -> dict[str, Any] | None:
         return None
 
 
-def _write_saved_plan(session: Session, plan: dict[str, Any], *, initialize: bool = False) -> dict[str, Any]:
+def _write_saved_plan(session: Session, plan: dict[str, Any]) -> dict[str, Any]:
     encoded = json.dumps(plan, ensure_ascii=False)
     now = utc_now_naive()
-    if initialize:
-        # The unique key chooses one initial plan across concurrent first requests.
-        # Do not commit: API/round callers own the surrounding transaction.
-        session.execute(
-            insert(Config)
-            .values(key=SPRINT_PLAN_CONFIG_KEY, value=encoded, updated_at=now)
-            .on_conflict_do_nothing(index_elements=[Config.key])
-        )
-        saved = _read_saved_plan(session)
-        if saved is not None and isinstance(saved.get("days"), list):
-            return saved
     row = session.query(Config).filter(Config.key == SPRINT_PLAN_CONFIG_KEY).one_or_none()
     if row is None:
         session.add(Config(key=SPRINT_PLAN_CONFIG_KEY, value=encoded, updated_at=now))
@@ -206,154 +192,6 @@ def _write_saved_plan(session: Session, plan: dict[str, Any], *, initialize: boo
         row.updated_at = now
     session.flush()
     return plan
-
-
-def _load_due_review_palaces(
-    session: Session,
-    *,
-    today: date,
-    palaces_by_id: dict[int, SprintPalaceItem],
-) -> list[dict[str, Any]]:
-    stmt = (
-        select(
-            ReviewUnitState.palace_id,
-            func.count(ReviewUnitState.id),
-        )
-        .where(
-            ReviewUnitState.active == 1,
-            ReviewUnitState.permanently_removed == 0,
-            ReviewUnitState.has_passed == 1,
-            ReviewUnitState.due_date <= today,
-        )
-        .group_by(ReviewUnitState.palace_id)
-    )
-    due_items: list[tuple[SprintPalaceItem, int]] = []
-    for pid, due_cnt in session.execute(stmt).all():
-        item = palaces_by_id.get(int(pid))
-        if item is None or item.question_count <= 0:
-            continue
-        due_items.append((item, int(due_cnt or 0)))
-
-    due_items.sort(
-        key=lambda pair: (
-            pair[0].subject_id or 0,
-            pair[0].order_key or (pair[0].palace_id,),
-            pair[0].palace_id,
-        )
-    )
-    return [
-        {
-            "palace_id": item.palace_id,
-            "title": item.title,
-            "subject_id": item.subject_id,
-            "subject_name": item.subject_name,
-            "due_unit_count": due_cnt,
-            "question_count": item.question_count,
-        }
-        for item, due_cnt in due_items
-    ]
-
-
-def _attach_due_review(
-    payload: dict[str, Any],
-    *,
-    session: Session,
-    today: date,
-    palaces_by_id: dict[int, SprintPalaceItem],
-) -> dict[str, Any]:
-    due_review = _load_due_review_palaces(session, today=today, palaces_by_id=palaces_by_id)
-    due_ids = [entry["palace_id"] for entry in due_review]
-    combined: list[int] = []
-    seen: set[int] = set()
-    for pid in due_ids + list(payload.get("launch_palace_ids") or []):
-        if pid not in seen:
-            seen.add(pid)
-            combined.append(pid)
-    payload["due_review_palaces"] = due_review
-    payload["due_review_palace_ids"] = due_ids
-    payload["combined_launch_palace_ids"] = combined
-    return payload
-
-
-def get_or_create_sprint_plan(
-    session: Session,
-    *,
-    on_date: str | None = None,
-    tz_name: str | None = None,
-    target_date: str | None = None,
-) -> dict[str, Any]:
-    today = _resolve_today(on_date, tz_name)
-    target = _resolve_target_date(target_date)
-    palaces_by_id = _load_palace_items(session)
-    saved = _read_saved_plan(session)
-
-    if saved is None or not isinstance(saved.get("days"), list):
-        new_palaces = [item for item in palaces_by_id.values() if item.attempted_count == 0]
-        plan_days = schedule_new_palaces_balanced(
-            new_palaces,
-            start_date=today,
-            target_date=target,
-        )
-        saved = {
-            "target_date": target.isoformat(),
-            "created_at": utc_now_naive().isoformat(),
-            "days": plan_days,
-        }
-        saved = _write_saved_plan(session, saved, initialize=True)
-    target = _resolve_target_date(saved.get("target_date") or target_date)
-
-    payload = build_sprint_plan_payload(
-        plan_days=saved["days"],
-        palaces_by_id=palaces_by_id,
-        today=today,
-        target_date=target,
-        created_at=saved.get("created_at"),
-    )
-    return _attach_due_review(
-        payload,
-        session=session,
-        today=today,
-        palaces_by_id=palaces_by_id,
-    )
-
-
-def rebalance_sprint_plan(
-    session: Session,
-    *,
-    on_date: str | None = None,
-    tz_name: str | None = None,
-    target_date: str | None = None,
-) -> dict[str, Any]:
-    today = _resolve_today(on_date, tz_name)
-    palaces_by_id = _load_palace_items(session)
-    saved = _read_saved_plan(session)
-    target = _resolve_target_date(target_date or (saved or {}).get("target_date"))
-
-    new_days = rebalance_days(
-        list((saved or {}).get("days") or []),
-        palaces_by_id=palaces_by_id,
-        today=today,
-        target_date=target,
-    )
-    new_saved: dict[str, Any] = {
-        "target_date": target.isoformat(),
-        "created_at": utc_now_naive().isoformat(),
-        "days": new_days,
-    }
-    _write_saved_plan(session, new_saved)
-    payload = build_sprint_plan_payload(
-        plan_days=new_saved["days"],
-        palaces_by_id=palaces_by_id,
-        today=today,
-        target_date=target,
-        created_at=new_saved.get("created_at"),
-    )
-    return _attach_due_review(
-        payload,
-        session=session,
-        today=today,
-        palaces_by_id=palaces_by_id,
-    )
 
 
 def ensure_daily_sprint_rebalance(session: Session, *, on_date: str) -> bool:
@@ -378,21 +216,6 @@ def ensure_daily_sprint_rebalance(session: Session, *, on_date: str) -> bool:
     )
     _write_saved_plan(session, {**saved, "days": new_days, "rebalanced_on": on_date})
     return True
-
-
-def read_sprint_learned_palace_ids(session: Session) -> list[int]:
-    """冲刺计划里已经学完（每道题都做过）的新宫殿。"""
-    saved = _read_saved_plan(session)
-    if saved is None or not isinstance(saved.get("days"), list):
-        return []
-    items = _load_palace_items(session)
-    result: list[int] = []
-    for entry in saved["days"]:
-        for raw in entry.get("palace_ids") or []:
-            item = items.get(int(raw))
-            if item is not None and item.completed and item.palace_id not in result:
-                result.append(item.palace_id)
-    return result
 
 
 def read_sprint_pace(session: Session, *, on_date: str) -> dict[str, Any] | None:
@@ -510,10 +333,7 @@ def read_active_sprint_launch_palace_ids(
 
 __all__ = [
     "SPRINT_PLAN_CONFIG_KEY",
-    "get_or_create_sprint_plan",
     "read_active_sprint_launch_palace_ids",
     "ensure_daily_sprint_rebalance",
-    "read_sprint_learned_palace_ids",
     "read_sprint_pace",
-    "rebalance_sprint_plan",
 ]

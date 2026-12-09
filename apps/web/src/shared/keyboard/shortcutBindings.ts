@@ -200,10 +200,7 @@ export interface ShortcutAllowOptions {
   allowedBarePrintableKeys?: readonly string[]
 }
 
-export function isShortcutBindingAllowed(
-  bindingValue: unknown,
-  options: ShortcutAllowOptions = {},
-) {
+export function isShortcutBindingAllowed(bindingValue: unknown, options: ShortcutAllowOptions = {}) {
   const binding = normalizeShortcutBindingValue(bindingValue)
   if (!binding) return false
   const key = normalizeShortcutKeyValue(binding.key)
@@ -291,14 +288,10 @@ export function captureShortcutFromKeyboardEvent(
   const code = canonicalizeNumpadCode(normalizeShortcutCodeValue(event.code) || inferShortcutCodeFromKey(key))
   const hasModifier = Boolean(event.shiftKey || event.ctrlKey || event.altKey || event.metaKey)
 
-  if (MODIFIER_ONLY_KEYS.has(key)) {
-    return { value: null, error: resolvedMessages.modifierOnly }
-  }
+  if (MODIFIER_ONLY_KEYS.has(key)) { return { value: null, error: resolvedMessages.modifierOnly } }
   if (RESERVED_SHORTCUT_KEYS.has(key)) {
     if (key === 'escape') {
-      if (!options.allowEscape || hasModifier) {
-        return { value: null, error: resolvedMessages.escapeReserved }
-      }
+      if (!options.allowEscape || hasModifier) { return { value: null, error: resolvedMessages.escapeReserved } }
     } else if (key === 'tab') {
       return { value: null, error: resolvedMessages.tabReserved }
     } else {
@@ -322,9 +315,7 @@ export function captureShortcutFromKeyboardEvent(
     !hasModifier && isPrintableShortcutKey(key) && !(isBareLetterShortcutKey(key) && bareLetterAllowed) &&
     !(isBareDigitShortcutKey(key) && bareDigitAllowed) &&
     !barePrintableAllowed
-  ) {
-    return { value: null, error: resolvedMessages.barePrintable(key) }
-  }
+  ) { return { value: null, error: resolvedMessages.barePrintable(key) } }
 
   const candidate: ShortcutBinding = {
     code,
@@ -334,8 +325,6 @@ export function captureShortcutFromKeyboardEvent(
     alt: Boolean(event.altKey),
     meta: Boolean(event.metaKey),
   }
-  if (!isShortcutBindingAllowed(candidate, options)) {
-    return { value: null, error: resolvedMessages.disallowed }
-  }
+  if (!isShortcutBindingAllowed(candidate, options)) { return { value: null, error: resolvedMessages.disallowed } }
   return { value: candidate, error: '' }
 }

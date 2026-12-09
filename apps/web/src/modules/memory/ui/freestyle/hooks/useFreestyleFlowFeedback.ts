@@ -14,10 +14,7 @@ import {
 import { usePrefersReducedMotion } from '@/modules/memory/ui/freestyle/hooks/usePrefersReducedMotion'
 import { triggerHaptic } from '@/shared/feedback/haptics'
 import { playWebAudioPageTurn } from '@/shared/feedback/mindmap-audio/webAudioFeedback'
-import {
-  useMindMapFeedbackAudio,
-  useMindMapFeedbackSettings,
-} from '@/shared/feedback/mindmap-audio/useMindMapFeedback'
+import { useMindMapFeedbackAudio, useMindMapFeedbackSettings } from '@/shared/feedback/mindmap-audio/useMindMapFeedback'
 import { getSceneEffectiveVolume, resolveFeedbackChannels } from '@/shared/feedback/reviewFeedbackSettings'
 
 const PAGE_TURN_AUDIO_MIN_GAP_MS = 110
@@ -51,9 +48,7 @@ export function useFreestyleFlowFeedback() {
     }
   }, [])
 
-  const signalReveal = useCallback(() => {
-    triggerHaptic('tap')
-  }, [])
+  const signalReveal = useCallback(() => { triggerHaptic('tap') }, [])
 
   const playSignal = useCallback(
     (signal: FlowFeedbackSignal) => {
@@ -94,16 +89,12 @@ export function useFreestyleFlowFeedback() {
           playComboMilestone(combo.milestoneIndex, { volume: getSceneEffectiveVolume(settings, 'milestone') })
         }
       }
-      if (settings.animationEnabled && !reducedMotion) {
-        publishFreestyleRatingPulse(rating, signal.reaction)
-      }
+      if (settings.animationEnabled && !reducedMotion) { publishFreestyleRatingPulse(rating, signal.reaction) }
     },
     [playComboMilestone, playSignal, reducedMotion, settings],
   )
 
-  const signalPalaceCleared = useCallback(() => {
-    playSignal(FLOW_PALACE_CLEARED_SIGNAL)
-  }, [playSignal])
+  const signalPalaceCleared = useCallback(() => { playSignal(FLOW_PALACE_CLEARED_SIGNAL) }, [playSignal])
 
   /** Every page turn sounds, but a fast flick-through thins out instead of clattering. */
   const signalPageTurn = useCallback(
@@ -115,10 +106,7 @@ export function useFreestyleFlowFeedback() {
       if (gap < PAGE_TURN_AUDIO_MIN_GAP_MS) return
       if (!settings.soundEnabled || !resolveFeedbackChannels(settings).learningSounds) return
       if (!settings.scenes.review.enabled || !settings.scenes.review.soundEnabled) return
-      playWebAudioPageTurn({
-        direction,
-        volume: getSceneEffectiveVolume(settings, 'review') * pageTurnAttenuation(gap),
-      })
+      playWebAudioPageTurn({ direction, volume: getSceneEffectiveVolume(settings, 'review') * pageTurnAttenuation(gap) })
     },
     [settings],
   )

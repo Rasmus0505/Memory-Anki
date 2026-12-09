@@ -38,10 +38,7 @@ describe('MindMapImportDrawer', () => {
 
   beforeEach(() => {
     scrollIntoView.mockReset()
-    Object.defineProperty(HTMLElement.prototype, 'scrollIntoView', {
-      configurable: true,
-      value: scrollIntoView,
-    })
+    Object.defineProperty(HTMLElement.prototype, 'scrollIntoView', { configurable: true, value: scrollIntoView })
   })
 
   afterEach(() => {
@@ -52,17 +49,10 @@ describe('MindMapImportDrawer', () => {
   it('lets the user paste JSON and copy the format prompt', async () => {
     const onManualImportTextChange = vi.fn()
     const writeText = vi.fn().mockResolvedValue(undefined)
-    Object.assign(navigator, {
-      clipboard: { writeText },
-    })
+    Object.assign(navigator, { clipboard: { writeText } })
 
     render(
-      <MindMapImportDrawer
-        {...buildProps({
-          manualImportFormatPrompt: '请输出 JSON 脑图',
-          onManualImportTextChange,
-        })}
-      />,
+      <MindMapImportDrawer {...buildProps({ manualImportFormatPrompt: '请输出 JSON 脑图', onManualImportTextChange })} />,
     )
 
     expect(screen.getByText('文字转脑图')).toBeTruthy()
@@ -71,12 +61,8 @@ describe('MindMapImportDrawer', () => {
     expect(screen.queryByText('图片')).toBeNull()
     expect(screen.queryByText('PDF')).toBeNull()
     fireEvent.click(screen.getByRole('button', { name: '复制提示词' }))
-    await waitFor(() => {
-      expect(writeText).toHaveBeenCalledWith('请输出 JSON 脑图')
-    })
-    fireEvent.change(screen.getByPlaceholderText(/根节点标题/), {
-      target: { value: '{"title":"A","children":[]}' },
-    })
+    await waitFor(() => { expect(writeText).toHaveBeenCalledWith('请输出 JSON 脑图') })
+    fireEvent.change(screen.getByPlaceholderText(/根节点标题/), { target: { value: '{"title":"A","children":[]}' } })
     expect(onManualImportTextChange).toHaveBeenCalledWith('{"title":"A","children":[]}')
   })
 
@@ -96,13 +82,7 @@ describe('MindMapImportDrawer', () => {
 
   it('loads a JSON file through the file input', () => {
     const onManualImportFileChange = vi.fn()
-    render(
-      <MindMapImportDrawer
-        {...buildProps({
-          onManualImportFileChange,
-        })}
-      />,
-    )
+    render(<MindMapImportDrawer {...buildProps({ onManualImportFileChange })} />)
     const input = document.querySelector('input[type="file"]') as HTMLInputElement
     const file = new File(['{"title":"A","children":[]}'], 'map.json', { type: 'application/json' })
     fireEvent.change(input, { target: { files: [file] } })
@@ -114,10 +94,7 @@ describe('MindMapImportDrawer', () => {
     render(
       <MindMapImportDrawer
         {...buildProps({
-          sourceTree: {
-            title: '第二节 古希腊的教育阶段',
-            children: [{ text: '荷马时期', children: [] }],
-          },
+          sourceTree: { title: '第二节 古希腊的教育阶段', children: [{ text: '荷马时期', children: [] }] },
           onApplyReplace,
         })}
       />,
@@ -154,32 +131,18 @@ describe('MindMapImportDrawer', () => {
 
     rerender(
       <MindMapImportDrawer
-        {...buildProps({
-          sourceTree: {
-            title: '第二节 古希腊的教育阶段',
-            children: [{ text: '荷马时期', children: [] }],
-          },
-        })}
+        {...buildProps({ sourceTree: { title: '第二节 古希腊的教育阶段', children: [{ text: '荷马时期', children: [] }] } })}
       />,
     )
 
-    await waitFor(() => {
-      expect(scrollIntoView).toHaveBeenCalledWith({ block: 'start', behavior: 'smooth' })
-    })
+    await waitFor(() => { expect(scrollIntoView).toHaveBeenCalledWith({ block: 'start', behavior: 'smooth' }) })
   })
 
   it('does not auto-scroll again when reopening with the same existing result', async () => {
-    const props = buildProps({
-      sourceTree: {
-        title: '第二节 古希腊的教育阶段',
-        children: [{ text: '荷马时期', children: [] }],
-      },
-    })
+    const props = buildProps({ sourceTree: { title: '第二节 古希腊的教育阶段', children: [{ text: '荷马时期', children: [] }] } })
     const { rerender } = render(<MindMapImportDrawer {...props} />)
 
-    await waitFor(() => {
-      expect(scrollIntoView).toHaveBeenCalledTimes(1)
-    })
+    await waitFor(() => { expect(scrollIntoView).toHaveBeenCalledTimes(1) })
 
     rerender(<MindMapImportDrawer {...props} open={false} />)
     rerender(<MindMapImportDrawer {...props} open />)
@@ -191,10 +154,7 @@ describe('MindMapImportDrawer', () => {
     render(
       <MindMapImportDrawer
         {...buildProps({
-          sourceTree: {
-            title: '第二节 古希腊的教育阶段',
-            children: [{ text: '荷马时期', children: [] }],
-          },
+          sourceTree: { title: '第二节 古希腊的教育阶段', children: [{ text: '荷马时期', children: [] }] },
           previewEditorDoc: {
             root: {
               data: { text: '第二节 古希腊的教育阶段', uid: 'root-1' },
@@ -214,10 +174,7 @@ describe('MindMapImportDrawer', () => {
     render(
       <MindMapImportDrawer
         {...buildProps({
-          sourceTree: {
-            title: '第二节 古希腊的教育阶段',
-            children: [{ text: '荷马时期', children: [] }],
-          },
+          sourceTree: { title: '第二节 古希腊的教育阶段', children: [{ text: '荷马时期', children: [] }] },
           previewEditorDoc: null,
         })}
       />,

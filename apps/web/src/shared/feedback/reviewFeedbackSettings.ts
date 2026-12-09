@@ -19,9 +19,7 @@ export interface ReviewCelebrationEventSettings {
   animationEnabled: boolean
 }
 
-export interface ReviewMilestoneCelebrationSettings extends ReviewCelebrationEventSettings {
-  steps: number[]
-}
+export interface ReviewMilestoneCelebrationSettings extends ReviewCelebrationEventSettings { steps: number[] }
 
 export interface ReviewSessionCompleteCelebrationSettings {
   enabled: boolean
@@ -45,9 +43,7 @@ export interface ReviewFeedbackSceneSettings {
   volumeBoost?: number
 }
 
-export interface ReviewMilestoneSceneSettings extends ReviewFeedbackSceneSettings {
-  steps: number[]
-}
+export interface ReviewMilestoneSceneSettings extends ReviewFeedbackSceneSettings { steps: number[] }
 
 export interface ReviewFeedbackScenesSettings {
   review: ReviewFeedbackSceneSettings
@@ -262,21 +258,6 @@ function readLegacyCelebrationScenes(raw: Record<string, unknown>): ReviewFeedba
     timerRound: { ...DEFAULT_SCENES.timerRound },
   }
 }
-
-export function timerCelebrationEventToScene(
-  value: unknown,
-  fallback: ReviewFeedbackSceneSettings,
-): ReviewFeedbackSceneSettings {
-  const raw = value && typeof value === 'object' ? (value as Record<string, unknown>) : {}
-  return {
-    ...fallback,
-    enabled: sanitizeBoolean(raw.enabled, fallback.enabled),
-    soundEnabled: sanitizeBoolean(raw.soundEnabled, fallback.soundEnabled),
-    animationEnabled: sanitizeBoolean(raw.animationEnabled, fallback.animationEnabled),
-    volumeBoost: sanitizeNumber(raw.volumeBoost, fallback.volumeBoost ?? 1, 0, REVIEW_FEEDBACK_SCENE_BOOST_MAX),
-  }
-}
-
 function sanitizeGameplayFxSettings(value: unknown): GameplayFeedbackFxSettings {
   const raw = value && typeof value === 'object' ? (value as Record<string, unknown>) : {}
   return {
@@ -362,10 +343,7 @@ export function getReviewFeedbackEffectiveVolume(settings: Pick<ReviewFeedbackSe
   return Math.max(0, Math.min(REVIEW_FEEDBACK_VOLUME_MAX, settings.volume))
 }
 
-export function applyFeedbackPreset(
-  settings: ReviewFeedbackSettings,
-  preset: FeedbackPreset,
-): ReviewFeedbackSettings {
+export function applyFeedbackPreset(settings: ReviewFeedbackSettings, preset: FeedbackPreset): ReviewFeedbackSettings {
   const focus = preset === 'focus'
   const motivating = preset === 'motivating'
   const soundEnabled = settings.soundEnabled
@@ -397,10 +375,7 @@ export function applyFeedbackPreset(
   return {...settings, schemaVersion: 5, preset, scenes, celebration: buildCelebrationFromScenes(scenes) }
 }
 
-export function getSceneEffectiveVolume(
-  settings: ReviewFeedbackSettings,
-  sceneKey: FeedbackSceneKey,
-) {
+export function getSceneEffectiveVolume(settings: ReviewFeedbackSettings, sceneKey: FeedbackSceneKey) {
   const global = getReviewFeedbackEffectiveVolume(settings)
   const scene = settings.scenes[sceneKey]
   const boost = scene?.volumeBoost ?? 1

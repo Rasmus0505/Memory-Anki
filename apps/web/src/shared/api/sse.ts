@@ -9,9 +9,7 @@ export function parseSseEventBlock(block: string): { event: string; data: string
       event = line.slice(6).trim()
       continue
     }
-    if (line.startsWith('data:')) {
-      dataLines.push(line.slice(5).trim())
-    }
+    if (line.startsWith('data:')) { dataLines.push(line.slice(5).trim()) }
   }
   if (dataLines.length === 0) return null
   return { event, data: dataLines.join('\n') }

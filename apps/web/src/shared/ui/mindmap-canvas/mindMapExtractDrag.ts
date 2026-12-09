@@ -48,9 +48,7 @@ export function resolveExtractDropTarget(clientX: number, clientY: number): Extr
     const targetId = shell.getAttribute('data-mindmap-node-id')
     if (!targetId) continue
     const area = rect.width * rect.height
-    if (!best || area < best.area) {
-      best = { target: { targetId, mode: modeFromNodeRect(clientY, rect) }, area }
-    }
+    if (!best || area < best.area) { best = { target: { targetId, mode: modeFromNodeRect(clientY, rect) }, area } }
   }
   return best?.target ?? null
 }

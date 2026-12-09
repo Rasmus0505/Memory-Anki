@@ -124,17 +124,13 @@ export default function Knowledge() {
   const applyImportedSubjectEditorState = useCallback(
     async (nextState: MindMapEditorState, context?: ImportApplyContext) => {
       if (pendingConflict) throw new Error('请先解决文档版本冲突，再导入内容。')
-      if (!selectedSubjectId) {
-        throw new Error('当前还没有选中学科，暂时无法应用导入结果。')
-      }
+      if (!selectedSubjectId) { throw new Error('当前还没有选中学科，暂时无法应用导入结果。') }
       await applyProgrammaticEditorState({
         previousState: editorState,
         nextState,
         context,
         flushPendingSaves: flushSave,
-        beginProtectedWrite: (protectedState) => {
-          programmaticGuard.beginGuard(protectedState, 2500)
-        },
+        beginProtectedWrite: (protectedState) => { programmaticGuard.beginGuard(protectedState, 2500) },
         releaseProtectedWrite: programmaticGuard.releaseGuard,
         optimisticApply: replaceEditorState,
         rollback: replaceEditorState,
@@ -149,9 +145,7 @@ export default function Knowledge() {
           lang: response.lang,
           editor_fingerprint: response.editor_fingerprint,
         }),
-        afterSave: (response) => {
-          setMeta(response.subject)
-        },
+        afterSave: (response) => { setMeta(response.subject) },
         reload,
       })
     },
@@ -329,9 +323,7 @@ export default function Knowledge() {
       await mindMapFrameRef.current?.exitFullscreen()
       return
     }
-    if (mindMapFullscreen) {
-      setMindMapFullscreen(false)
-    }
+    if (mindMapFullscreen) { setMindMapFullscreen(false) }
     await mindMapFrameRef.current?.enterFullscreen()
   }
 

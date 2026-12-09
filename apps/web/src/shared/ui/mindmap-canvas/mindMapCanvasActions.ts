@@ -242,18 +242,14 @@ export function buildNodeActions({
       icon: Trash2,
       // No sound here: deleting asks for confirmation first, so a tone on click
       // fires even when the user cancels. The success path sounds it instead.
-      onClick: () => {
-        onDeleteNodeOnly(nodeId)
-      },
+      onClick: () => { onDeleteNodeOnly(nodeId) },
       variant: 'danger' as const,
       separatorBefore: true,
     } satisfies ContextMenuAction] : []),
     ...(multiTarget && deletableTargets.length > 0 && onDeleteNodesOnly ? [{
       label: `单独删除选中（${deletableTargets.length} 张，保留子级）`,
       icon: Trash2,
-      onClick: () => {
-        onDeleteNodesOnly(deletableTargets)
-      },
+      onClick: () => { onDeleteNodesOnly(deletableTargets) },
       variant: 'danger' as const,
       separatorBefore: true,
     } satisfies ContextMenuAction] : []),
@@ -293,11 +289,7 @@ export function buildEdgeActions({ edgeMenu, onEdgeDelete, onEdgeInsert }: Build
       label: '插入知识点',
       icon: BetweenHorizontalStart,
       onClick: () => {
-        dispatchGlobalFeedback('node_create', {
-          point: { x: edgeMenu.x, y: edgeMenu.y },
-          origin: 'edge',
-          label: 'CARD',
-        })
+        dispatchGlobalFeedback('node_create', { point: { x: edgeMenu.x, y: edgeMenu.y }, origin: 'edge', label: 'CARD' })
         onEdgeInsert(edgeMenu.edgeId, edgeMenu.sourceId, edgeMenu.targetId)
       },
     },
@@ -305,11 +297,7 @@ export function buildEdgeActions({ edgeMenu, onEdgeDelete, onEdgeInsert }: Build
       label: '删除关系',
       icon: Unlink,
       onClick: () => {
-        dispatchGlobalFeedback('node_delete', {
-          point: { x: edgeMenu.x, y: edgeMenu.y },
-          origin: 'edge',
-          label: 'EDGE',
-        })
+        dispatchGlobalFeedback('node_delete', { point: { x: edgeMenu.x, y: edgeMenu.y }, origin: 'edge', label: 'EDGE' })
         onEdgeDelete(edgeMenu.edgeId, edgeMenu.sourceId, edgeMenu.targetId)
       },
       variant: 'danger' as const,

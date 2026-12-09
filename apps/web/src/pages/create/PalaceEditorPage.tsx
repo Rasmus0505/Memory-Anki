@@ -83,9 +83,7 @@ export default function PalaceEdit() {
   // remounting this component, so a bare [] would miss later ?mode=permanent-mark.
   useEffect(() => {
     if (!isActive) return
-    if (new URLSearchParams(window.location.search).get('mode') === 'permanent-mark') {
-      setPermanentMarkMode(true)
-    }
+    if (new URLSearchParams(window.location.search).get('mode') === 'permanent-mark') { setPermanentMarkMode(true) }
   }, [becameActiveAt, isActive])
 
   const reviewUnits = usePalaceReviewUnits(page.palaceId)
@@ -122,9 +120,7 @@ export default function PalaceEdit() {
   const exitInlinePractice = page.exitInlinePractice
   const pageHandleMindMapNodeActive = page.handleMindMapNodeActive
   const lastBuildActivationRef = useRef<number | null>(null)
-  const handleMindMapNodeActive = useCallback((nodes: MindMapSelection[]) => {
-    pageHandleMindMapNodeActive(nodes)
-  }, [pageHandleMindMapNodeActive])
+  const handleMindMapNodeActive = useCallback((nodes: MindMapSelection[]) => { pageHandleMindMapNodeActive(nodes) }, [pageHandleMindMapNodeActive])
   useEffect(() => {
     if (!isActive || lastBuildActivationRef.current === becameActiveAt) return
     lastBuildActivationRef.current = becameActiveAt
@@ -191,11 +187,7 @@ export default function PalaceEdit() {
    * subject. Moving across subjects replaces the old subject links, which is why
    * that case asks first.
    */
-  const handleBindPalace = useCallback(async (
-    palaceId: number,
-    chapterId: number | null,
-    subjectId: number | null,
-  ) => {
+  const handleBindPalace = useCallback(async (palaceId: number, chapterId: number | null, subjectId: number | null) => {
     if (chapterId == null) return
     try {
       const rebindingCurrent = palaceId === page.palaceId
@@ -312,9 +304,7 @@ export default function PalaceEdit() {
   const textToMindMapAction = {
     label: '文字转脑图',
     onClick: () => {
-      void readClipboardTextForMindMapImport().then((text) => {
-        mindMapImport.openManualJsonPreview(text)
-      })
+      void readClipboardTextForMindMapImport().then((text) => { mindMapImport.openManualJsonPreview(text) })
     },
     opensOverlay: true,
   }

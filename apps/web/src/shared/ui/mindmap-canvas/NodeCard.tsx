@@ -117,9 +117,7 @@ function MindMapNodeCard({ data, id }: NodeProps) {
     editWidthFloorRef.current = getNodeSize(layoutRole, plainLabel).width
   }
   const composing = isEditing && (imeComposing || isComposingRef.current)
-  if (isEditing && !composing) {
-    editWidthFloorRef.current = Math.max(editWidthFloorRef.current, fittedSize.width)
-  }
+  if (isEditing && !composing) { editWidthFloorRef.current = Math.max(editWidthFloorRef.current, fittedSize.width) }
   const nodeSize = isEditing
     ? getNodeSize(
         layoutRole,
@@ -192,9 +190,7 @@ function MindMapNodeCard({ data, id }: NodeProps) {
     }
 
     // Already in an edit session: never re-seed or re-place the caret.
-    if (wasEditingRef.current) {
-      return undefined
-    }
+    if (wasEditingRef.current) { return undefined }
 
     const initialValue = typeof nodeData.editText === 'string' ? nodeData.editText : resolveNodeRawText(nodeData)
     const selectAll = Boolean(nodeData.selectEditText)
@@ -230,9 +226,7 @@ function MindMapNodeCard({ data, id }: NodeProps) {
 
     const rafId = requestAnimationFrame(restoreIfBlurred)
 
-    return () => {
-      cancelAnimationFrame(rafId)
-    }
+    return () => { cancelAnimationFrame(rafId) }
     // nodeData.editText / label / selectEditText are read only when isEditing flips true.
     // eslint-disable-next-line react-hooks/exhaustive-deps -- enter-edit snapshot
   }, [isEditing])
@@ -325,9 +319,7 @@ function MindMapNodeCard({ data, id }: NodeProps) {
     // second press and the flip click never reached the canvas.
     enabled: !readonly && !isEditing && !textSelectionModeActive,
     blockNativeTextSelection: !englishInteractionActive && !textSelectionModeActive && !readonly,
-    onSecondPress: (point) => {
-      openFromDoubleClick({ clientX: point.x, clientY: point.y })
-    },
+    onSecondPress: (point) => { openFromDoubleClick({ clientX: point.x, clientY: point.y }) },
   })
 
   const stopTextModeCardClick = useCallback((event: MouseEvent) => {
@@ -338,9 +330,7 @@ function MindMapNodeCard({ data, id }: NodeProps) {
   const commitEdit = useCallback(() => {
     if (editSessionClosedRef.current) return
     if (extract.isExtractDraggingNow()) {
-      requestAnimationFrame(() => {
-        focusEditorCaret()
-      })
+      requestAnimationFrame(() => { focusEditorCaret() })
       return
     }
     if (Date.now() - editStartedAtRef.current < EDIT_BLUR_GUARD_MS) {
@@ -429,9 +419,7 @@ function MindMapNodeCard({ data, id }: NodeProps) {
             selection.collapseToEnd()
           }
           const input = inputRef.current
-          if (input) {
-            updateEditValue(serializeContentEditable(input))
-          }
+          if (input) { updateEditValue(serializeContentEditable(input)) }
         }
         return
       }

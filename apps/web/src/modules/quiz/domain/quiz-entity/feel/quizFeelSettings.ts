@@ -44,7 +44,3 @@ export function updateQuizFeelSettings(patch: Partial<QuizFeelSettings>) {
 export function useQuizFeelSettings(): QuizFeelSettings {
   return useSyncExternalStore(store.subscribe, store.read, () => DEFAULT_QUIZ_FEEL_SETTINGS)
 }
-
-export function __resetQuizFeelSettingsForTests() {
-  // The store re-reads its sources on every call; nothing to reset.
-}

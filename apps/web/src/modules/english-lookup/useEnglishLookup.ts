@@ -63,9 +63,7 @@ const EMPTY_PANEL: EnglishLookupPanelState = {
   autoPlayedQueryId: null,
 }
 
-export interface UseEnglishLookupOptions {
-  isActive: boolean
-}
+export interface UseEnglishLookupOptions { isActive: boolean }
 
 export function useEnglishLookup({ isActive }: UseEnglishLookupOptions) {
   const [panel, setPanel] = useState<EnglishLookupPanelState>(EMPTY_PANEL)
@@ -92,9 +90,7 @@ export function useEnglishLookup({ isActive }: UseEnglishLookupOptions) {
   const panelSnapshotRef = useRef(panel)
   panelSnapshotRef.current = panel
 
-  const stopAudio = useCallback(() => {
-    getLookupAudioManager().stop()
-  }, [])
+  const stopAudio = useCallback(() => { getLookupAudioManager().stop() }, [])
 
   const clearHistory = useCallback(() => {
     historyRef.current = []
@@ -137,9 +133,7 @@ export function useEnglishLookup({ isActive }: UseEnglishLookupOptions) {
     }
 
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') {
-        closePanel()
-      }
+      if (event.key === 'Escape') { closePanel() }
     }
 
     const onResize = () => {
@@ -264,10 +258,7 @@ export function useEnglishLookup({ isActive }: UseEnglishLookupOptions) {
         ? lookupCollinsApi(query).catch(() => htmlDictErrorResult('柯林斯高阶'))
         : Promise.resolve(skippedHtmlDictResult('柯林斯高阶'))
 
-      const applyPartial = <K extends LookupDictId>(
-        key: K,
-        value: EnglishLookupSearchResponse[K],
-      ) => {
+      const applyPartial = <K extends LookupDictId>(key: K, value: EnglishLookupSearchResponse[K]) => {
         setPanel((prev) => {
           if (prev.queryId !== queryId || !prev.result) return prev
           return {
@@ -532,9 +523,7 @@ export function useEnglishLookup({ isActive }: UseEnglishLookupOptions) {
 
   const handleHeaderPointerDown = useCallback(
     (event: ReactPointerEvent<HTMLDivElement>) => {
-      if (event.target instanceof HTMLElement && event.target.closest('button, input')) {
-        return
-      }
+      if (event.target instanceof HTMLElement && event.target.closest('button, input')) { return }
       const current = panelSnapshotRef.current
       if (!current.open) return
       event.preventDefault()
@@ -602,10 +591,7 @@ export function useEnglishLookup({ isActive }: UseEnglishLookupOptions) {
 
 export type EnglishLookupController = ReturnType<typeof useEnglishLookup>
 
-function createPendingLookupResult(
-  query: string,
-  dictionaryLookupAllowed: boolean,
-): EnglishLookupSearchResponse {
+function createPendingLookupResult(query: string, dictionaryLookupAllowed: boolean): EnglishLookupSearchResponse {
   return {
     query,
     wordCount: countLookupWords(query),

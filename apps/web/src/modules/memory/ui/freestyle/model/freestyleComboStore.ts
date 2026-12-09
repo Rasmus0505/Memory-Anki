@@ -1,9 +1,6 @@
 import { useSyncExternalStore } from 'react'
 import type { UnitRating } from '@/modules/memory/public'
-import {
-  comboMilestoneIndex,
-  type FlowRatingReaction,
-} from '@/modules/memory/ui/freestyle/model/freestyleFlowFeedback'
+import { comboMilestoneIndex, type FlowRatingReaction } from '@/modules/memory/ui/freestyle/model/freestyleFlowFeedback'
 
 export interface FreestyleComboSnapshot {
   combo: number
@@ -31,9 +28,7 @@ function emit() {
 
 function subscribe(listener: () => void) {
   listeners.add(listener)
-  return () => {
-    listeners.delete(listener)
-  }
+  return () => { listeners.delete(listener) }
 }
 
 export function recordFreestyleComboRating(
@@ -54,22 +49,6 @@ export function recordFreestyleComboRating(
 export function publishFreestyleRatingPulse(rating: UnitRating, reaction: FlowRatingReaction) {
   ratingPulse = { rating, reaction, nonce: (ratingPulse?.nonce ?? 0) + 1 }
   emit()
-}
-
-export function resetFreestyleCombo() {
-  comboSnapshot = { combo: 0, best: 0, milestoneIndex: null, nonce: comboSnapshot.nonce + 1 }
-  ratingPulse = null
-  emit()
-}
-
-export function readFreestyleCombo(): FreestyleComboSnapshot {
-  return comboSnapshot
-}
-
-export function useFreestyleCombo() {
+}export function useFreestyleCombo() {
   return useSyncExternalStore(subscribe, () => comboSnapshot, () => comboSnapshot)
-}
-
-export function useFreestyleRatingPulse() {
-  return useSyncExternalStore(subscribe, () => ratingPulse, () => ratingPulse)
 }

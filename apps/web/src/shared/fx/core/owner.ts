@@ -12,10 +12,7 @@ export interface FxPlayback {
   cancel(): void
 }
 
-interface OwnerRecord {
-  generation: number
-  playbacks: Set<Playback>
-}
+interface OwnerRecord { generation: number; playbacks: Set<Playback> }
 
 const owners = new Map<string, OwnerRecord>()
 // Skip persists for this mounted ceremony, including data arriving after the gesture.

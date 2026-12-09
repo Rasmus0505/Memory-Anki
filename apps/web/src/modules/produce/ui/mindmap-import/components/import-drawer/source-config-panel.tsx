@@ -3,9 +3,7 @@ import { useState } from 'react'
 import type { MindMapImportSourceConfigModel } from '@/modules/produce/ui/mindmap-import/components/import-drawer/types'
 import { Button } from '@/shared/components/ui/button'
 
-interface MindMapImportSourceConfigPanelProps {
-  model: MindMapImportSourceConfigModel
-}
+interface MindMapImportSourceConfigPanelProps { model: MindMapImportSourceConfigModel }
 
 export function MindMapImportSourceConfigPanel({ model }: MindMapImportSourceConfigPanelProps) {
   const {

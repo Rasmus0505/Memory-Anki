@@ -95,13 +95,9 @@ function warnMemoryOnlyDraftsOnce() {
   toast.warning('当前浏览器无法离线暂存，刷新页面前请确认内容已保存。')
 }
 
-export async function readMindMapEditorDraft(
-  resourceKey: string,
-): Promise<MindMapEditorDraftRecord | null> {
+export async function readMindMapEditorDraft(resourceKey: string): Promise<MindMapEditorDraftRecord | null> {
   const result = await readStore<MindMapEditorDraftRecord | undefined>((store) => store.get(resourceKey))
-  if (result === null) {
-    return memoryStore.get(resourceKey) ?? null
-  }
+  if (result === null) { return memoryStore.get(resourceKey) ?? null }
   return result ?? memoryStore.get(resourceKey) ?? null
 }
 
@@ -122,10 +118,7 @@ export interface MindMapEditorConflict {
 }
 
 /** An independent recovery record: clearing the active draft never removes either version. */
-export async function archiveMindMapEditorConflict(
-  resourceKey: string,
-  conflict: MindMapEditorConflict,
-): Promise<void> {
+export async function archiveMindMapEditorConflict(resourceKey: string, conflict: MindMapEditorConflict): Promise<void> {
   const record = {
     resourceKey: `${resourceKey}:conflict:${conflict.operationId}:${nowIso()}`,
     ...JSON.parse(JSON.stringify(conflict)) as MindMapEditorConflict,

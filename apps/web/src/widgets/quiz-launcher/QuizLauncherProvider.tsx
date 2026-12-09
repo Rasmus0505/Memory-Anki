@@ -23,14 +23,9 @@ interface QuizLauncherRequest {
   reviewEditorDoc?: MindMapEditorState['editor_doc']
 }
 
-interface QuizLauncherContextValue {
-  openQuizLauncher: (request: QuizLauncherRequest) => void
-}
+interface QuizLauncherContextValue { openQuizLauncher: (request: QuizLauncherRequest) => void }
 
-interface LauncherPalaceMeta {
-  id: number
-  title: string
-}
+interface LauncherPalaceMeta { id: number; title: string }
 
 const QuizLauncherContext = createContext<QuizLauncherContextValue | null>(null)
 
@@ -58,9 +53,7 @@ export function QuizLauncherProvider({ children }: PropsWithChildren) {
       .finally(() => {
         if (!cancelled) setLoading(false)
       })
-    return () => {
-      cancelled = true
-    }
+    return () => { cancelled = true }
   }, [request])
 
   const closeLauncher = useCallback(() => {
@@ -69,9 +62,7 @@ export function QuizLauncherProvider({ children }: PropsWithChildren) {
     setError('')
   }, [])
 
-  const openQuizLauncher = useCallback((nextRequest: QuizLauncherRequest) => {
-    setRequest(nextRequest)
-  }, [])
+  const openQuizLauncher = useCallback((nextRequest: QuizLauncherRequest) => { setRequest(nextRequest) }, [])
 
   const contextValue = useMemo<QuizLauncherContextValue>(() => ({ openQuizLauncher }), [openQuizLauncher])
 
@@ -127,8 +118,6 @@ export function QuizLauncherProvider({ children }: PropsWithChildren) {
 
 export function useQuizLauncher() {
   const context = useContext(QuizLauncherContext)
-  if (!context) {
-    throw new Error('useQuizLauncher 必须在 QuizLauncherProvider 中使用。')
-  }
+  if (!context) { throw new Error('useQuizLauncher 必须在 QuizLauncherProvider 中使用。') }
   return context
 }

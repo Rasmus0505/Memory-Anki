@@ -18,9 +18,7 @@ export function PreviewQuestionAnswerSummary({ question }: { question: PalaceQui
   }
   if (question.question_type === 'short_answer') {
     return (
-      <div className="mt-2 text-sm text-muted-foreground">
-        参考答案：{question.answer_payload.reference_answer || '暂无'}
-      </div>
+      <div className="mt-2 text-sm text-muted-foreground">参考答案：{question.answer_payload.reference_answer || '暂无'}</div>
     )
   }
   if (question.question_type === 'true_false') {
@@ -63,9 +61,7 @@ export function PreviewQuestionAnswerSummary({ question }: { question: PalaceQui
 }
 
 export function QuestionSourceBadge({ sourceMeta, compact = false }: { sourceMeta?: PalaceQuizSourceMeta | null; compact?: boolean }) {
-  if (!sourceMeta) {
-    return <Badge variant="outline">手工录入</Badge>
-  }
+  if (!sourceMeta) { return <Badge variant="outline">手工录入</Badge> }
 
   return (
     <details className={cn('group', compact ? 'text-[11px]' : 'text-xs')}>

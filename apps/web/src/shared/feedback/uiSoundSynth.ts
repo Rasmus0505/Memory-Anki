@@ -6,14 +6,10 @@ export function synthUiSound(sound: UiSound, volume: number) {
   if (volume <= 0) return
   switch (sound) {
     case 'wood':
-      playLayeredSound(SOUND_LAYERS.touch('tick'), 'micro', volume, (p) => {
-        p.n(3, 0, 0.6, 0.07)
-      })
+      playLayeredSound(SOUND_LAYERS.touch('tick'), 'micro', volume, (p) => { p.n(3, 0, 0.6, 0.07) })
       break
     case 'wood-soft':
-      playLayeredSound(SOUND_LAYERS.touch('tick'), 'micro', volume, (p) => {
-        p.n(4, 0, 0.5, 0.05)
-      })
+      playLayeredSound(SOUND_LAYERS.touch('tick'), 'micro', volume, (p) => { p.n(4, 0, 0.5, 0.05) })
       break
     case 'toggle-on':
       playLayeredSound(SOUND_LAYERS.touch('tick'), 'micro', volume, (p) => {

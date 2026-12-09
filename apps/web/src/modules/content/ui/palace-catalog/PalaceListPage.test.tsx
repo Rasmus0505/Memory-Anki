@@ -18,13 +18,7 @@ vi.mock('react-router-dom', () => ({
 }))
 
 vi.mock('sonner', () => ({
-  toast: {
-    success: vi.fn(),
-    info: vi.fn(),
-    warning: vi.fn(),
-    error: vi.fn(),
-    message: vi.fn(),
-  },
+  toast: { success: vi.fn(), info: vi.fn(), warning: vi.fn(), error: vi.fn(), message: vi.fn() },
 }))
 
 
@@ -165,18 +159,8 @@ const reviewedPalace = {
 const RealDate = Date
 
 function renderPalaceListPage() {
-  queryClient = new QueryClient({
-    defaultOptions: {
-      queries: {
-        retry: false,
-      },
-    },
-  })
-  return render(
-    <QueryClientProvider client={queryClient}>
-      <PalaceListPage />
-    </QueryClientProvider>,
-  )
+  queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+  return render(<QueryClientProvider client={queryClient}> <PalaceListPage /> </QueryClientProvider>)
 }
 
 describe('PalaceListPage', () => {
@@ -209,10 +193,7 @@ describe('PalaceListPage', () => {
           {
             subject: { id: 1, name: '中国近代史', color: '#6366f1' },
             chapter_groups: [
-              {
-                source_chapter: { id: 2, name: '第四节', subject_id: 1, parent_id: null },
-                palaces: [duePalace],
-              },
+              { source_chapter: { id: 2, name: '第四节', subject_id: 1, parent_id: null }, palaces: [duePalace] },
             ],
             ungrouped_palaces: [],
           },
@@ -225,10 +206,7 @@ describe('PalaceListPage', () => {
           {
             subject: { id: 1, name: '中国近代史', color: '#6366f1' },
             chapter_groups: [
-              {
-                source_chapter: { id: 2, name: '第四节', subject_id: 1, parent_id: null },
-                palaces: [reviewedPalace],
-              },
+              { source_chapter: { id: 2, name: '第四节', subject_id: 1, parent_id: null }, palaces: [reviewedPalace] },
             ],
             ungrouped_palaces: [],
           },
@@ -359,8 +337,6 @@ describe('PalaceListPage', () => {
     expect(highlights.some((highlight) => highlight.tagName === 'MARK')).toBe(true)
     fireEvent.click(screen.getByRole('button', { name: '清除搜索' }))
 
-    await waitFor(() => {
-      expect(setSearchParams).toHaveBeenCalled()
-    })
+    await waitFor(() => { expect(setSearchParams).toHaveBeenCalled() })
   })
 })

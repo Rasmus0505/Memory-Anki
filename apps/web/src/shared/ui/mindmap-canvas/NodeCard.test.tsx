@@ -33,12 +33,7 @@ describe('NodeCard', () => {
   })
 
   it('selects all text when selectEditText is set on enter-edit', () => {
-    renderNodeCard({
-      label: '新知识点',
-      editing: true,
-      editText: '新知识点',
-      selectEditText: true,
-    })
+    renderNodeCard({ label: '新知识点', editing: true, editText: '新知识点', selectEditText: true })
 
     const editor = screen.getByRole('textbox', { name: '编辑节点文本' })
     expect(document.activeElement).toBe(editor)
@@ -73,11 +68,7 @@ describe('NodeCard', () => {
   })
 
   it('lets readonly review cards start a pane pan from the label', () => {
-    renderNodeCard({
-      label: '只读知识点',
-      readonly: true,
-      metadata: { depth: 1, layoutRole: 'branch' },
-    })
+    renderNodeCard({ label: '只读知识点', readonly: true, metadata: { depth: 1, layoutRole: 'branch' } })
 
     const face = screen.getByRole('button', { name: '只读知识点' })
     expect(face.className).toContain('nodrag')
@@ -125,20 +116,12 @@ describe('NodeCard', () => {
   it('keeps the edit shell pixel-identical to display so entering edit never re-wraps', () => {
     const label = '一二三四五六'
     const displaySize = getNodeSize('branch', label)
-    const display = renderNodeCard({
-      label,
-      metadata: { depth: 1, layoutRole: 'branch' },
-    })
+    const display = renderNodeCard({ label, metadata: { depth: 1, layoutRole: 'branch' } })
     const displayShell = display.container.querySelector('[data-mindmap-node-id]') as HTMLElement
     expect(displayShell.style.width).toBe(`${displaySize.width}px`)
     display.unmount()
 
-    const edit = renderNodeCard({
-      label,
-      editing: true,
-      editText: label,
-      metadata: { depth: 1, layoutRole: 'branch' },
-    })
+    const edit = renderNodeCard({ label, editing: true, editText: label, metadata: { depth: 1, layoutRole: 'branch' } })
     const editShell = edit.container.querySelector('[data-mindmap-node-id]') as HTMLElement
     const editor = screen.getByRole('textbox')
     expect(editShell.style.width).toBe(`${displaySize.width}px`)
@@ -152,10 +135,7 @@ describe('NodeCard', () => {
   it('keeps the edit shell wide after the draft is shortened', () => {
     const label = '测'.repeat(80)
     const wide = getNodeSize('branch', label)
-    renderNodeCard({
-      label,
-      metadata: { depth: 1, layoutRole: 'branch' },
-    })
+    renderNodeCard({ label, metadata: { depth: 1, layoutRole: 'branch' } })
     fireEvent.doubleClick(screen.getByRole('button', { name: label }))
     const shell = document.querySelector('[data-mindmap-node-id]') as HTMLElement
     expect(shell.style.width).toBe(`${wide.width}px`)
@@ -168,10 +148,7 @@ describe('NodeCard', () => {
 
   it('does not widen while an IME composition is open', () => {
     const label = '短'
-    renderNodeCard({
-      label,
-      metadata: { depth: 1, layoutRole: 'branch' },
-    })
+    renderNodeCard({ label, metadata: { depth: 1, layoutRole: 'branch' } })
     fireEvent.doubleClick(screen.getByRole('button', { name: label }))
     const editor = screen.getByRole('textbox')
     const shell = document.querySelector('[data-mindmap-node-id]') as HTMLElement
@@ -188,11 +165,7 @@ describe('NodeCard', () => {
   it('keeps short Chinese labels on one line budget in readonly review display', () => {
     const label = '一二三四'
     const size = getNodeSize('branch', label)
-    renderNodeCard({
-      label,
-      readonly: true,
-      metadata: { depth: 1, layoutRole: 'branch' },
-    })
+    renderNodeCard({ label, readonly: true, metadata: { depth: 1, layoutRole: 'branch' } })
     const shell = document.querySelector('[data-mindmap-node-id]') as HTMLElement
     expect(shell.style.width).toBe(`${size.width}px`)
     // Content box (minus chrome) must fit 4 full-width characters without forced wrap.
@@ -229,12 +202,7 @@ describe('NodeCard', () => {
   })
 
   it('marks editing mode distinctly from selection', () => {
-    renderNodeCard({
-      selected: true,
-      editing: true,
-      editText: '正在编辑',
-      label: '正在编辑',
-    })
+    renderNodeCard({ selected: true, editing: true, editText: '正在编辑', label: '正在编辑' })
 
     const editor = screen.getByRole('textbox')
     expect(editor.getAttribute('data-node-mode')).toBe('editing')
@@ -251,11 +219,7 @@ describe('NodeCard', () => {
       editing: true,
       editText: '正在编辑',
       label: '正在编辑',
-      metadata: {
-        depth: 1,
-        layoutRole: 'branch',
-        visual: { countBadge: { text: '12', title: '12 道题', tone: 'info' } },
-      },
+      metadata: { depth: 1, layoutRole: 'branch', visual: { countBadge: { text: '12', title: '12 道题', tone: 'info' } } },
       onCountBadgeClick,
     })
 
@@ -300,9 +264,7 @@ describe('NodeCard', () => {
       selected: true,
       readonly: true,
       selectionToolbarPreferPosition: 'bottom',
-      selectionToolbarActions: [
-        { id: 'rate-3', label: '记得 · 1', variant: 'default', onClick: onRate },
-      ],
+      selectionToolbarActions: [{ id: 'rate-3', label: '记得 · 1', variant: 'default', onClick: onRate }],
     })
 
     fireEvent.click(screen.getByRole('button', { name: '记得 · 1' }))
@@ -337,12 +299,8 @@ describe('NodeCard', () => {
   })
 
   it('renders long Chinese labels as wrapped, non-truncated content', () => {
-    const longLabel =
-      '路德提出应由国家普及义务教育，实施强迫义务教育。加尔文要求国家开办公立学校，实行免费教育；使所有儿童都有机会受到教育，学习其督教教义和日常生活所必需的知识技能。'
-    renderNodeCard({
-      label: longLabel,
-      metadata: { depth: 1, layoutRole: 'branch', branchColor: '#2563eb' },
-    })
+    const longLabel = '路德提出应由国家普及义务教育，实施强迫义务教育。加尔文要求国家开办公立学校，实行免费教育；使所有儿童都有机会受到教育，学习其督教教义和日常生活所必需的知识技能。'
+    renderNodeCard({ label: longLabel, metadata: { depth: 1, layoutRole: 'branch', branchColor: '#2563eb' } })
 
     const button = screen.getByRole('button', { name: longLabel })
     expect(button.className).toContain('whitespace-pre-wrap')
@@ -390,15 +348,11 @@ describe('NodeCard', () => {
       renderNodeCard({ onMeasure })
 
       expect(onMeasure).toHaveBeenCalledTimes(1)
-      act(() => {
-        resizeCallback?.([], {} as ResizeObserver)
-      })
+      act(() => { resizeCallback?.([], {} as ResizeObserver) })
       expect(onMeasure).toHaveBeenCalledTimes(1)
 
       offsetHeight.mockReturnValue(120)
-      act(() => {
-        resizeCallback?.([], {} as ResizeObserver)
-      })
+      act(() => { resizeCallback?.([], {} as ResizeObserver) })
       expect(onMeasure).toHaveBeenCalledTimes(2)
       expect(onMeasure).toHaveBeenLastCalledWith('peg-1', { width: 152, height: 120 })
     } finally {
@@ -441,10 +395,7 @@ describe('NodeCard', () => {
     // Multi-line label: deleting a whole line shrinks measured height. The old enter-edit
     // effect re-ran on focusEditorCaret identity churn and forced caret to end.
     const label = '第一行内容比较长\n第二行内容也比较长\n第三行收尾'
-    renderNodeCard({
-      label,
-      metadata: { depth: 1, layoutRole: 'branch', text: label },
-    })
+    renderNodeCard({ label, metadata: { depth: 1, layoutRole: 'branch', text: label } })
     fireEvent.doubleClick(screen.getByRole('button', { name: label }))
     const editor = screen.getByRole('textbox')
 
@@ -460,9 +411,7 @@ describe('NodeCard', () => {
     const selection = window.getSelection()
     const textLen = editor.textContent?.length ?? 0
     const forcedToEnd =
-      Boolean(selection?.rangeCount) &&
-      Boolean(selection?.isCollapsed) &&
-      selection?.anchorNode === editor.firstChild &&
+      Boolean(selection?.rangeCount) && Boolean(selection?.isCollapsed) && selection?.anchorNode === editor.firstChild &&
       selection?.anchorOffset === textLen
     // Must not re-place caret at end after draft/size updates mid-session.
     expect(forcedToEnd).toBe(false)
@@ -498,9 +447,7 @@ describe('NodeCard', () => {
     renderNodeCard({ label: '待回忆', readonly: true }, wrapperOnClick)
     const { shell } = getNodeShell()
     const seen: number[] = []
-    const onDown = (event: Event) => {
-      seen.push((event as PointerEvent).detail)
-    }
+    const onDown = (event: Event) => { seen.push((event as PointerEvent).detail) }
     document.addEventListener('pointerdown', onDown)
     fireEvent.pointerDown(shell, { button: 0, pointerType: 'mouse', detail: 1, clientX: 8, clientY: 8 })
     fireEvent.pointerDown(shell, { button: 0, pointerType: 'mouse', detail: 2, clientX: 12, clientY: 12 })
@@ -514,11 +461,7 @@ describe('NodeCard', () => {
 
   it('maps readonly double click to the recall cancel handler', () => {
     const onReadonlyDoubleClick = vi.fn()
-    renderNodeCard({
-      label: '待回忆',
-      readonly: true,
-      onReadonlyDoubleClick,
-    })
+    renderNodeCard({ label: '待回忆', readonly: true, onReadonlyDoubleClick })
 
     fireEvent.doubleClick(screen.getByRole('button', { name: '待回忆' }))
 
@@ -526,10 +469,7 @@ describe('NodeCard', () => {
     expect(screen.queryByRole('textbox')).toBeNull()
   })
 
-  it.each([
-    ['Shift+Enter', { shiftKey: true }],
-    ['Ctrl+Enter', { ctrlKey: true }],
-  ])('keeps editing on %s so line breaks can be preserved', (_name, modifier) => {
+  it.each([['Shift+Enter', { shiftKey: true }], ['Ctrl+Enter', { ctrlKey: true }]])('keeps editing on %s so line breaks can be preserved', (_name, modifier) => {
     const { onFinishEdit } = renderNodeCard({ label: '原始内容' })
 
     fireEvent.doubleClick(screen.getByRole('button', { name: '原始内容' }))
@@ -579,9 +519,7 @@ describe('NodeCard', () => {
     })
 
     const editor = screen.getByRole('textbox')
-    act(() => {
-      selectEditorText(editor, 0, 3)
-    })
+    act(() => { selectEditorText(editor, 0, 3) })
     const toolbarButton = screen.getByRole('button', { name: '黄色底色' })
     expect(toolbarButton).toBeTruthy()
     // Narrow cards must not wrap CJK label into a tall oval (min-content = 1 char).
@@ -609,9 +547,7 @@ describe('NodeCard', () => {
     })
 
     const editor = screen.getByRole('textbox')
-    act(() => {
-      selectEditorText(editor, 0, 2)
-    })
+    act(() => { selectEditorText(editor, 0, 2) })
     const toolbarButton = screen.getByRole('button', { name: '黄色底色' })
     expect(toolbarButton.className).toMatch(/whitespace-nowrap/)
     expect(toolbarButton.parentElement?.className).toMatch(/w-max/)
@@ -625,12 +561,7 @@ describe('NodeCard', () => {
       label: '细胞膜与细胞质',
       editing: false,
       onStartEdit,
-      metadata: {
-        depth: 1,
-        layoutRole: 'branch',
-        text: highlighted,
-        richText: true,
-      },
+      metadata: { depth: 1, layoutRole: 'branch', text: highlighted, richText: true },
     })
 
     const emphasis = document.querySelector('[data-emphasis="highlight"]')
@@ -656,12 +587,7 @@ describe('NodeCard', () => {
         label: '1889年，雷迪创办了阿博茨霍尔姆学校。',
         editing: false,
         onStartEdit,
-        metadata: {
-          depth: 2,
-          layoutRole: 'leaf',
-          text: highlighted,
-          richText: true,
-        },
+        metadata: { depth: 2, layoutRole: 'leaf', text: highlighted, richText: true },
       })
 
       const emphasis = document.querySelector('[data-emphasis="highlight"]') as HTMLElement
@@ -684,11 +610,7 @@ describe('NodeCard', () => {
 
   it('enters edit optimistically on controlled cards when parent editing lags', () => {
     const onStartEdit = vi.fn()
-    renderNodeCard({
-      label: '滞后控制',
-      editing: false,
-      onStartEdit,
-    })
+    renderNodeCard({ label: '滞后控制', editing: false, onStartEdit })
 
     fireEvent.doubleClick(screen.getByRole('button', { name: '滞后控制' }))
     expect(onStartEdit).toHaveBeenCalledWith('peg-1')
@@ -702,12 +624,7 @@ describe('NodeCard', () => {
       label: '细胞膜',
       editing: true,
       editText: highlighted,
-      metadata: {
-        depth: 1,
-        layoutRole: 'branch',
-        text: highlighted,
-        richText: true,
-      },
+      metadata: { depth: 1, layoutRole: 'branch', text: highlighted, richText: true },
     })
 
     const editor = screen.getByRole('textbox', { name: '编辑节点文本' })

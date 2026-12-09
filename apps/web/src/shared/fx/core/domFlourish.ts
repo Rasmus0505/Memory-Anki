@@ -101,10 +101,7 @@ export function peelGhost(rect: DOMRect) {
     return
   }
   ghost.animate(
-    [
-      { transform: 'none', opacity: 0.9 },
-      { transform: 'translate(90px, -28px) rotate(12deg) scale(0.9)', opacity: 0 },
-    ],
+    [{ transform: 'none', opacity: 0.9 }, { transform: 'translate(90px, -28px) rotate(12deg) scale(0.9)', opacity: 0 }],
     { duration: 480, easing: 'cubic-bezier(0.5, 0, 0.8, 0.4)', fill: 'forwards' },
   ).finished.catch(() => undefined).then(() => ghost.remove())
 }

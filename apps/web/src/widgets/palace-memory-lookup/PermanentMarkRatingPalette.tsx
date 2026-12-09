@@ -1,8 +1,5 @@
 import { cn } from '@/shared/lib/utils'
-import {
-  RATING_WORDS,
-  type PermanentMarkRatingRow,
-} from '@/widgets/palace-memory-lookup/model/memoryLookupRatingView'
+import { RATING_WORDS, type PermanentMarkRatingRow } from '@/widgets/palace-memory-lookup/model/memoryLookupRatingView'
 
 const RATINGS = [1, 2, 3, 4] as const
 
@@ -29,9 +26,7 @@ export function PermanentMarkRatingPalette({ row, cascadeCount, busy, error, onC
   error: string
   onChangeRating: (rating: number) => void
 }) {
-  if (!row) {
-    return <p className="text-xs text-muted-foreground">点击导图上的永久标记节点，即可改它的评分。</p>
-  }
+  if (!row) { return <p className="text-xs text-muted-foreground">点击导图上的永久标记节点，即可改它的评分。</p> }
   const rateable = row.unitId != null && row.rating != null
   return (
     <div data-testid="permanent-mark-rating-palette" className="space-y-1.5">

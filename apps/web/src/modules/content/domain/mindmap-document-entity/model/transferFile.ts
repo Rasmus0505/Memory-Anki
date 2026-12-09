@@ -69,21 +69,11 @@ export function parseMindMapTransferFile(content: string): MindMapTransferFileV1
     throw new Error('文件不是有效的 JSON。')
   }
 
-  if (!isRecord(parsed) || parsed.format !== MIND_MAP_TRANSFER_FORMAT) {
-    throw new Error('这不是 Memory Anki 脑图导出文件。')
-  }
-  if (parsed.version !== MIND_MAP_TRANSFER_VERSION) {
-    throw new Error(`暂不支持脑图文件版本：${String(parsed.version ?? '未知')}。`)
-  }
-  if (typeof parsed.exportedAt !== 'string' || !parsed.exportedAt.trim()) {
-    throw new Error('脑图文件缺少导出时间。')
-  }
-  if (!isRecord(parsed.source) || typeof parsed.source.title !== 'string') {
-    throw new Error('脑图文件缺少来源标题。')
-  }
-  if (!isRecord(parsed.document) || !isRecord(parsed.document.root)) {
-    throw new Error('脑图文件缺少有效的根节点。')
-  }
+  if (!isRecord(parsed) || parsed.format !== MIND_MAP_TRANSFER_FORMAT) { throw new Error('这不是 Memory Anki 脑图导出文件。') }
+  if (parsed.version !== MIND_MAP_TRANSFER_VERSION) { throw new Error(`暂不支持脑图文件版本：${String(parsed.version ?? '未知')}。`) }
+  if (typeof parsed.exportedAt !== 'string' || !parsed.exportedAt.trim()) { throw new Error('脑图文件缺少导出时间。') }
+  if (!isRecord(parsed.source) || typeof parsed.source.title !== 'string') { throw new Error('脑图文件缺少来源标题。') }
+  if (!isRecord(parsed.document) || !isRecord(parsed.document.root)) { throw new Error('脑图文件缺少有效的根节点。') }
 
   return {
     format: MIND_MAP_TRANSFER_FORMAT,

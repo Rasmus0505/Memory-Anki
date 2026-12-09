@@ -2,10 +2,7 @@ import { useSyncExternalStore } from 'react'
 import type { AiEffort, AiRouteRef } from '@/shared/api/contracts'
 import { readAiRemediationPrefs, writeAiRemediationPrefs } from '@/shared/preferences/aiRemediationPrefs'
 
-export interface AiGenerateChoice {
-  route: AiRouteRef | null
-  effort: AiEffort
-}
+export interface AiGenerateChoice { route: AiRouteRef | null; effort: AiEffort }
 
 export interface AiGenerateRequest {
   /** 弹窗里一句话说清楚这次要生成什么，例如「R1 补漏题」。 */
@@ -14,9 +11,7 @@ export interface AiGenerateRequest {
   onSwitchToManual?: () => void
 }
 
-interface Pending extends AiGenerateRequest {
-  resolve: (choice: AiGenerateChoice | null) => void
-}
+interface Pending extends AiGenerateRequest { resolve: (choice: AiGenerateChoice | null) => void }
 
 let pending: Pending | null = null
 let shared: Promise<AiGenerateChoice | null> | null = null

@@ -12,26 +12,14 @@ import type {
   MindMapMobileViewPolicy,
   MindMapNodeClickViewportPolicy,
 } from '@/shared/ui/mindmap-canvas'
-import { normalizeEditorDoc } from './hostBridgeUtils'
 import type { MindMapCapability } from './capabilities'
 import type { MindMapPresentationStrategy } from './useMindMapFullscreen'
 
-export const HOST_FRAME_RUNTIME_VERSION = '2026-07-10-editor-interactions-v2'
 const MIND_MAP_FRAME_BASE_CLASS = 'memory-anki-mindmap-frame relative'
 
 export function buildMindMapEditorSurfaceClassName(className?: string) {
   return `${MIND_MAP_FRAME_BASE_CLASS} ${className ?? 'h-full w-full border-0'}`
 }
-
-export function buildLocalEditorStateFingerprint(editorState: MindMapEditorState) {
-  return JSON.stringify({
-    editor_doc: normalizeEditorDoc(editorState.editor_doc),
-    editor_config: editorState.editor_config,
-    editor_local_config: editorState.editor_local_config,
-    lang: editorState.lang || 'zh',
-  })
-}
-
 export interface MindMapEditorSurfaceProps {
   editorState: MindMapEditorState
   capabilities?: readonly MindMapCapability[]

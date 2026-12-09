@@ -4,9 +4,7 @@ export class LookupAudioManager {
   private static instance: LookupAudioManager | null = null
 
   static getInstance(): LookupAudioManager {
-    if (!LookupAudioManager.instance) {
-      LookupAudioManager.instance = new LookupAudioManager()
-    }
+    if (!LookupAudioManager.instance) { LookupAudioManager.instance = new LookupAudioManager() }
     return LookupAudioManager.instance
   }
 

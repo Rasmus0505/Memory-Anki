@@ -111,14 +111,10 @@ export function buildQuizQuestionCopyBlock(question: QuizCopyQuestion, index: nu
   }
   const payload = question.answer_payload ?? {}
   if (question.question_type === 'statement_set' && (payload.statements?.length ?? 0) > 0) {
-    payload.statements!.forEach((st, idx) => {
-      lines.push(`   (${idx + 1}) ${text(st.text)}`)
-    })
+    payload.statements!.forEach((st, idx) => { lines.push(`   (${idx + 1}) ${text(st.text)}`) })
   } else if (question.question_type === 'cloze_choice' && text(payload.template)) {
     lines.push(`   填空：${text(payload.template).replace(/\{\{[^{}]+\}\}/g, '____')}`)
-    if ((payload.word_bank?.length ?? 0) > 0) {
-      lines.push(`   词库：${payload.word_bank!.join(' / ')}`)
-    }
+    if ((payload.word_bank?.length ?? 0) > 0) { lines.push(`   词库：${payload.word_bank!.join(' / ')}`) }
   }
   const answer = formatQuizQuestionCopyAnswer(question)
   for (const line of answer.split('\n')) {

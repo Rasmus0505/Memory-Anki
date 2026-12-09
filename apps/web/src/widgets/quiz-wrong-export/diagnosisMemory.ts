@@ -91,23 +91,15 @@ export function parseDiagnosisEntryRecord(
   }
 }
 
-export function formatDiagnosisMemoryPromptBlock(
-  entries: readonly RemediationDiagnosisEntry[],
-): string {
+export function formatDiagnosisMemoryPromptBlock(entries: readonly RemediationDiagnosisEntry[]): string {
   if (entries.length === 0) return ''
   const lines = entries.map((entry) => {
     const parts = [
       `- 单元「${entry.unitTitle}」（截至 R${entry.updatedRound} · 根因：${DIAGNOSIS_ROOT_CAUSE_LABELS[entry.rootCause]}）`,
     ]
-    if (entry.stuckPoints.length > 0) {
-      parts.push(`  仍顽固：${entry.stuckPoints.join('；')}`)
-    }
-    if (entry.fixedPoints.length > 0) {
-      parts.push(`  已攻破：${entry.fixedPoints.join('；')}`)
-    }
-    if (entry.nextAngle) {
-      parts.push(`  建议切入：${entry.nextAngle}`)
-    }
+    if (entry.stuckPoints.length > 0) { parts.push(`  仍顽固：${entry.stuckPoints.join('；')}`) }
+    if (entry.fixedPoints.length > 0) { parts.push(`  已攻破：${entry.fixedPoints.join('；')}`) }
+    if (entry.nextAngle) { parts.push(`  建议切入：${entry.nextAngle}`) }
     return parts.join('\n')
   })
   return `【前序轮次累积错因病历（必须在此基础上迭代更新 d，勿重复已攻破考点）】\n${lines.join('\n')}`

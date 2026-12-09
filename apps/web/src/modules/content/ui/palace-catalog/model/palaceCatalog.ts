@@ -16,9 +16,7 @@ export function createEmptyPalaceGroupedListResponse(): PalaceGroupedListRespons
   return { groups: [], ungrouped: [], subjects: [] }
 }
 
-export function buildPalaceCatalogQuery(
-  scope: Pick<PalaceCatalogScope, 'search' | 'selectedSubjectId'>,
-) {
+export function buildPalaceCatalogQuery(scope: Pick<PalaceCatalogScope, 'search' | 'selectedSubjectId'>) {
   const params: Record<string, string> = {}
   if (scope.search) params.search = scope.search
   if (scope.selectedSubjectId) params.subject_id = scope.selectedSubjectId
@@ -61,9 +59,7 @@ function readTagLabel(tag: unknown): string | null {
 
 export function getPalaceSearchTagLabels(palace: Partial<PalaceSearchableItem>): string[] {
   const tags = palace.tags
-  if (Array.isArray(tags)) {
-    return tags.map(readTagLabel).filter((tag): tag is string => Boolean(tag))
-  }
+  if (Array.isArray(tags)) { return tags.map(readTagLabel).filter((tag): tag is string => Boolean(tag)) }
   const tag = readTagLabel(tags)
   return tag ? [tag] : []
 }
@@ -86,10 +82,7 @@ export function palaceMatchesSearch(palace: PalaceGroupedItem, search: string) {
   )
 }
 
-export function filterGroupedPalacesBySearch(
-  data: PalaceGroupedListResponse,
-  search: string,
-): PalaceGroupedListResponse {
+export function filterGroupedPalacesBySearch(data: PalaceGroupedListResponse, search: string): PalaceGroupedListResponse {
   if (!normalizeSearch(search)) return data
 
   return {
@@ -141,9 +134,7 @@ export function getPalaceCatalogScopeTitle(
   )
 }
 
-export function flattenGroupedPalaces(
-  data: Pick<PalaceGroupedListResponse, 'subjects'>,
-): PalaceGroupedItem[] {
+export function flattenGroupedPalaces(data: Pick<PalaceGroupedListResponse, 'subjects'>): PalaceGroupedItem[] {
   const list: PalaceGroupedItem[] = []
   for (const subject of data.subjects) {
     for (const group of subject.chapter_groups) {

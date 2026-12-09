@@ -38,33 +38,6 @@ export function decodePalaceQuizLiveView(raw: unknown): PalaceQuizLiveView | nul
   }
 }
 
-export function isPalaceQuizApplyReady(remote: PalaceQuizLiveView, questionIds: number[]) {
-  if (remote.questionId == null) return true
-  return questionIds.includes(remote.questionId)
-}
-
-export function applyPalaceQuizLiveView(
-  current: {
-    tab: PalaceQuizTabKey
-    viewMode: PalaceQuizViewMode
-    questionIndex: number
-    questionStates: Record<number, QuizRuntimeState>
-  },
-  remote: PalaceQuizLiveView,
-  questionIds: number[],
-) {
-  const ready = isPalaceQuizApplyReady(remote, questionIds)
-  const byId = remote.questionId != null ? questionIds.indexOf(remote.questionId) : -1
-  const questionIndex = !ready
-    ? current.questionIndex
-    : byId >= 0 ? byId : Math.max(0, Math.min(remote.questionIndex, Math.max(0, questionIds.length - 1)))
-  const questionStates = { ...current.questionStates }
-  if (remote.questionState) {
-    questionStates[remote.questionState.questionId] = remote.questionState.state
-  }
-  return { tab: remote.tab, viewMode: remote.viewMode, questionIndex, questionStates, ready }
-}
-
 export function palaceQuizSameInteraction(previous: PalaceQuizLiveView, next: PalaceQuizLiveView) {
   return previous.questionId === next.questionId && previous.tab === next.tab && previous.viewMode === next.viewMode
     && JSON.stringify(previous.questionState) === JSON.stringify(next.questionState)

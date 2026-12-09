@@ -136,9 +136,7 @@ export const palaceResponse = {
   segments: [
     { id: 21, palace_id: 1, name: '细胞核学习组', display_name: '细胞核学习组', color: '#14b8a6', node_count: 1, sort_order: 0, is_virtual_default: false },
   ],
-  chapters: [
-    { id: 1, name: '第三章', subject_id: 2, parent_id: null, is_explicit: true, subject: { id: 2, name: '生物' } },
-  ],
+  chapters: [{ id: 1, name: '第三章', subject_id: 2, parent_id: null, is_explicit: true, subject: { id: 2, name: '生物' } }],
 }
 
 export const palaceLookupGroupedResponse = {
@@ -353,10 +351,7 @@ const TestAnswerWindow = (props: PalaceQuizAnswerWindowProps) => (
   />
 )
 
-export function renderPage(
-  initialEntry = '/palaces/1/quiz',
-  routePath = '/palaces/:id/quiz',
-) {
+export function renderPage(initialEntry = '/palaces/1/quiz', routePath = '/palaces/:id/quiz') {
   // 真实 AppProviders 在根部挂了 QueryClientProvider；宫殿目录查询需要它.
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   return render(

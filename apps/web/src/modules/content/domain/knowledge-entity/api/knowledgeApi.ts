@@ -18,10 +18,7 @@ export interface ChapterSummary {
   children?: ChapterSummary[]
 }
 
-export interface SubjectTree {
-  subject?: SubjectSummary
-  chapters?: ChapterSummary[]
-}
+export interface SubjectTree { subject?: SubjectSummary; chapters?: ChapterSummary[] }
 
 export interface ChapterDetailResponse {
   chapter: {
@@ -42,7 +39,6 @@ export interface ChapterDetailResponse {
     next_review_date: string | null
   }>
 }
-
 
 export interface DeleteSubjectImpact {
   ok: false
@@ -174,12 +170,8 @@ export async function deleteChapterApi(id: number, options: { force?: boolean } 
   if (
     response.status === 409 && payload && typeof payload === 'object' && 'requires_force' in payload &&
     payload.requires_force === true
-  ) {
-    throw new DeleteChapterImpactError(payload as DeleteChapterImpact)
-  }
-  if (!response.ok) {
-    throw new Error(extractResponseMessage(response.status, body))
-  }
+  ) { throw new DeleteChapterImpactError(payload as DeleteChapterImpact) }
+  if (!response.ok) { throw new Error(extractResponseMessage(response.status, body)) }
   return payload as { ok: boolean }
 }
 

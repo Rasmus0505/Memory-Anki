@@ -89,24 +89,6 @@ export const ATTACK_PACK_QUESTION_TYPE_OPTIONS: ReadonlyArray<{ id: AttackPackQu
   { id: 'statement_set', label: '连判组' },
   { id: 'cloze_choice', label: '词卡填空' },
 ]
-
-export const PROMPT_TEMPLATE_VARIABLES = [
-  '{{学科身份}}',
-  '{{学习位置}}',
-  '{{策略指令}}',
-  '{{难度要求}}',
-  '{{解析要求}}',
-  '{{题量要求}}',
-  '{{题型要求}}',
-  '{{轮次}}',
-  '{{诊断处方}}',
-  '{{错因病历}}',
-  '{{历史错因链}}',
-  '{{附加要求}}',
-  '{{命题质量}}',
-  '{{JSON协议}}',
-] as const
-
 export const DEFAULT_ATTACK_PACK_TEMPLATE = `你是{{学科身份}}。下面是学习者刚刚做错的题、当时的误选与正确答案、相关知识导图。请诊断错因，并出一组「补的正是这个漏洞」的新题。
 
 {{学习位置}}
@@ -246,9 +228,7 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return Boolean(value && typeof value === 'object' && !Array.isArray(value))
 }
 
-export function sanitizeAttackPackConfig(
-  raw: Partial<AttackPackConfig> | null | undefined,
-): AttackPackConfig {
+export function sanitizeAttackPackConfig(raw: Partial<AttackPackConfig> | null | undefined): AttackPackConfig {
   const input = raw ?? {}
   const materialScope: AttackPackMaterialScope =
     input.materialScope === 'wrong_only' || input.materialScope === 'wrong_with_full_palace'
@@ -402,11 +382,7 @@ export function patchAttackPackConfig(patch: Partial<AttackPackConfig>): AttackP
 
 function subscribeAttackPackConfig(listener: () => void): () => void {
   listeners.add(listener)
-  if (typeof window === 'undefined') {
-    return () => {
-      listeners.delete(listener)
-    }
-  }
+  if (typeof window === 'undefined') { return () => { listeners.delete(listener) } }
   const onStorage = (event: StorageEvent) => {
     if (event.key === STORAGE_KEY || event.key === null) {
       cachedRaw = undefined
@@ -439,10 +415,6 @@ export function useAttackPackConfig(): [
   (patch: Partial<AttackPackConfig>) => AttackPackConfig,
   (next: AttackPackConfig) => AttackPackConfig,
 ] {
-  const config = useSyncExternalStore(
-    subscribeAttackPackConfig,
-    readAttackPackConfig,
-    () => DEFAULT_ATTACK_PACK_CONFIG,
-  )
+  const config = useSyncExternalStore(subscribeAttackPackConfig, readAttackPackConfig, () => DEFAULT_ATTACK_PACK_CONFIG)
   return [config, patchAttackPackConfig, saveAttackPackConfig]
 }

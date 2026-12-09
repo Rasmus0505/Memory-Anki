@@ -23,9 +23,7 @@ function delay(ms: number) {
 
 function loadModuleWithin<T>(importer: () => Promise<T>) {
   return new Promise<T>((resolve, reject) => {
-    const timer = setTimeout(() => {
-      reject(new Error(`Loading chunk timed out after ${CHUNK_LOAD_TIMEOUT_MS}ms`))
-    }, CHUNK_LOAD_TIMEOUT_MS)
+    const timer = setTimeout(() => { reject(new Error(`Loading chunk timed out after ${CHUNK_LOAD_TIMEOUT_MS}ms`)) }, CHUNK_LOAD_TIMEOUT_MS)
     let loading: Promise<T>
     try {
       loading = importer()
@@ -47,9 +45,7 @@ function loadModuleWithin<T>(importer: () => Promise<T>) {
   })
 }
 
-export async function loadLazyModuleWithRetry<T extends ComponentType<unknown>>(
-  importer: () => Promise<{ default: T }>,
-) {
+export async function loadLazyModuleWithRetry<T extends ComponentType<unknown>>(importer: () => Promise<{ default: T }>) {
   try {
     return await loadModuleWithin(importer)
   } catch (firstError) {
@@ -57,9 +53,7 @@ export async function loadLazyModuleWithRetry<T extends ComponentType<unknown>>(
     try {
       return await loadModuleWithin(importer)
     } catch (secondError) {
-      if (isChunkLoadError(secondError) || isChunkLoadError(firstError)) {
-        throw new ChunkLoadError(secondError)
-      }
+      if (isChunkLoadError(secondError) || isChunkLoadError(firstError)) { throw new ChunkLoadError(secondError) }
       throw secondError
     }
   }
@@ -69,8 +63,6 @@ export async function loadLazyModuleWithRetry<T extends ComponentType<unknown>>(
  * React.lazy wrapper: retries a dynamic import once after 500ms.
  * Persistent chunk-load failures are normalized for route-level refresh guidance.
  */
-export function lazyWithRetry<T extends ComponentType<unknown>>(
-  importer: () => Promise<{ default: T }>,
-) {
+export function lazyWithRetry<T extends ComponentType<unknown>>(importer: () => Promise<{ default: T }>) {
   return lazy(() => loadLazyModuleWithRetry(importer))
 }

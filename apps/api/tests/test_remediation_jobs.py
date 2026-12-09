@@ -12,18 +12,12 @@ from memory_anki.modules.study.application import remediation_doc, remediation_j
 
 @pytest.fixture()
 def round_id(db_session):
-    db_session.add(
-        StudyRound(
-            round_id="r1", workspace="primary", created_at=datetime.now(UTC).replace(tzinfo=None)
-        )
-    )
+    db_session.add(StudyRound(round_id="r1", workspace="primary", created_at=datetime.now(UTC).replace(tzinfo=None)))
     db_session.commit()
     return "r1"
 
 
-def test_job_runs_in_background_and_reports_outcome(
-    db_session, session_factory, round_id, monkeypatch
-):
+def test_job_runs_in_background_and_reports_outcome(db_session, session_factory, round_id, monkeypatch):
     monkeypatch.setattr(remediation_jobs, "_enqueue", lambda ids: None)
     calls = []
 
@@ -68,17 +62,13 @@ def test_job_runs_in_background_and_reports_outcome(
         db_session, job_id=items["R1 · 宫殿 A"]["job_id"], count=4, note="插入 4 题"
     )
     assert done["imported_count"] == 4
-    again = remediation_jobs.mark_imported(
-        db_session, job_id=items["R1 · 宫殿 A"]["job_id"], count=9, note="x"
-    )
+    again = remediation_jobs.mark_imported(db_session, job_id=items["R1 · 宫殿 A"]["job_id"], count=9, note="x")
     assert again["imported_count"] == 4  # 只记第一次导入
 
 
 def test_remediation_doc_versioning(db_session, round_id):
     assert remediation_doc.read_doc(db_session, round_id) == {"version": 0, "doc": None, "legacy": None}
-    remediation_doc.write_doc(
-        db_session, round_id, base_version=0, doc={"questions": {}, "passed_unit_ids": ["u1"]}
-    )
+    remediation_doc.write_doc(db_session, round_id, base_version=0, doc={"questions": {}, "passed_unit_ids": ["u1"]})
     with pytest.raises(remediation_doc.RemediationConflict) as conflict:
         remediation_doc.write_doc(db_session, round_id, base_version=0, doc={"questions": {"x": 1}})
     assert conflict.value.current["version"] == 1

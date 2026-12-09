@@ -1,10 +1,6 @@
-
 export type DictationWordStatus = 'pending' | 'active' | 'correct' | 'wrong'
 
-export interface DictationLetter {
-  char: string
-  hinted: boolean
-}
+export interface DictationLetter { char: string; hinted: boolean }
 
 export interface DictationWord {
   lead: string
@@ -116,11 +112,6 @@ export function createDictationSession(
     usedHint: false,
   }
 }
-
-export function currentDictationWord(session: DictationSentenceSession): DictationWord | null {
-  return session.words[session.activeWordIndex] || null
-}
-
 function cloneWord(word: DictationWord): DictationWord {
   return {
     lead: word.lead,
@@ -155,17 +146,11 @@ function wordIsCorrect(word: DictationWord) {
   )
 }
 
-function settleWord(
-  session: DictationSentenceSession,
-  wordIndex: number,
-  correct: boolean,
-): DictationStep {
+function settleWord(session: DictationSentenceSession, wordIndex: number, correct: boolean): DictationStep {
   const word = session.words[wordIndex]
   if (!word) return { session, outcome: 'ignored', wordIndex }
   word.status = correct ? 'correct' : 'wrong'
-  if (!correct) {
-    return { session, outcome: 'word-wrong', wordIndex }
-  }
+  if (!correct) { return { session, outcome: 'word-wrong', wordIndex } }
   const nextIndex = wordIndex + 1
   if (nextIndex >= session.words.length) {
     session.activeWordIndex = session.words.length
@@ -173,33 +158,20 @@ function settleWord(
     return { session, outcome: 'complete', wordIndex }
   }
   session.activeWordIndex = nextIndex
-  if (session.words[nextIndex].status === 'pending') {
-    session.words[nextIndex].status = 'active'
-  }
+  if (session.words[nextIndex].status === 'pending') { session.words[nextIndex].status = 'active' }
   return { session, outcome: 'word-correct', wordIndex }
 }
 
-export function typeDictationChar(
-  session: DictationSentenceSession,
-  rawChar: string,
-): DictationStep {
-  if (session.completed || !rawChar) {
-    return { session, outcome: 'ignored', wordIndex: session.activeWordIndex }
-  }
+export function typeDictationChar(session: DictationSentenceSession, rawChar: string): DictationStep {
+  if (session.completed || !rawChar) { return { session, outcome: 'ignored', wordIndex: session.activeWordIndex } }
   const wordIndex = session.activeWordIndex
   const word = session.words[wordIndex]
-  if (!word || word.status === 'wrong' || wordIsComplete(word)) {
-    return { session, outcome: 'ignored', wordIndex }
-  }
+  if (!word || word.status === 'wrong' || wordIsComplete(word)) { return { session, outcome: 'ignored', wordIndex } }
   const next = cloneSession(session)
   const target = next.words[wordIndex]
-  if (target.chars.length >= target.answer.length) {
-    return { session, outcome: 'ignored', wordIndex }
-  }
+  if (target.chars.length >= target.answer.length) { return { session, outcome: 'ignored', wordIndex } }
   target.chars.push({ char: rawChar.slice(0, 1), hinted: false })
-  if (!wordIsComplete(target)) {
-    return { session: next, outcome: 'typing', wordIndex }
-  }
+  if (!wordIsComplete(target)) { return { session: next, outcome: 'typing', wordIndex } }
   return settleWord(next, wordIndex, wordIsCorrect(target))
 }
 
@@ -214,10 +186,7 @@ export function backspaceDictationChar(session: DictationSentenceSession): Dicta
   return next
 }
 
-export function clearWrongDictationWord(
-  session: DictationSentenceSession,
-  wordIndex: number,
-): DictationSentenceSession {
+export function clearWrongDictationWord(session: DictationSentenceSession, wordIndex: number): DictationSentenceSession {
   const word = session.words[wordIndex]
   if (!word || word.status !== 'wrong') return session
   const next = cloneSession(session)
@@ -228,25 +197,11 @@ export function clearWrongDictationWord(
   return next
 }
 
-export function completeDictationWordFail(
-  session: DictationSentenceSession,
-  wordIndex = session.activeWordIndex,
-): DictationStep {
-  const word = session.words[wordIndex]
-  if (!word || word.status === 'correct') {
-    return { session, outcome: 'ignored', wordIndex }
-  }
-  const next = cloneSession(session)
-  return settleWord(next, wordIndex, false)
-}
-
 export function revealDictationLetter(session: DictationSentenceSession): DictationStep {
   if (session.completed) return { session, outcome: 'ignored', wordIndex: session.activeWordIndex }
   const wordIndex = session.activeWordIndex
   const word = session.words[wordIndex]
-  if (!word || word.status === 'wrong' || wordIsComplete(word)) {
-    return { session, outcome: 'ignored', wordIndex }
-  }
+  if (!word || word.status === 'wrong' || wordIsComplete(word)) { return { session, outcome: 'ignored', wordIndex } }
   const next = cloneSession(session)
   const target = next.words[wordIndex]
   const answerIndex = target.chars.length
@@ -254,9 +209,7 @@ export function revealDictationLetter(session: DictationSentenceSession): Dictat
   if (answerChar == null) return { session, outcome: 'ignored', wordIndex }
   target.chars.push({ char: answerChar, hinted: true })
   next.usedHint = true
-  if (!wordIsComplete(target)) {
-    return { session: next, outcome: 'typing', wordIndex }
-  }
+  if (!wordIsComplete(target)) { return { session: next, outcome: 'typing', wordIndex } }
   return settleWord(next, wordIndex, wordIsCorrect(target))
 }
 
@@ -264,9 +217,7 @@ export function revealDictationWord(session: DictationSentenceSession): Dictatio
   if (session.completed) return { session, outcome: 'ignored', wordIndex: session.activeWordIndex }
   const wordIndex = session.activeWordIndex
   const word = session.words[wordIndex]
-  if (!word || word.status === 'wrong') {
-    return { session, outcome: 'ignored', wordIndex }
-  }
+  if (!word || word.status === 'wrong') { return { session, outcome: 'ignored', wordIndex } }
   const next = cloneSession(session)
   const target = next.words[wordIndex]
   target.chars = Array.from(target.answer).map((char) => ({ char, hinted: true }))
@@ -299,19 +250,7 @@ export function resetDictationSession(session: DictationSentenceSession): Dictat
   return next
 }
 
-export function markDictationSessionSolved(session: DictationSentenceSession): DictationSentenceSession {
-  return revealWholeDictationSession(session)
-}
-
-export function buildDictationInputText(session: DictationSentenceSession): string {
-  return session.words.map((word) => word.answer).filter(Boolean).join(' ')
-}
-
-export function getLetterState(
-  word: DictationWord,
-  index: number,
-  isActive: boolean,
-): LetterState {
+export function getLetterState(word: DictationWord, index: number, isActive: boolean): LetterState {
   const typed = word.chars[index]
   if (typed) {
     if (typed.hinted) return 'hinted'
@@ -331,35 +270,4 @@ export function getWordVisualStatus(
   if (word.status === 'correct') return 'correct'
   if (!session.completed && index === session.activeWordIndex) return 'active'
   return word.status
-}
-
-export interface DictationCounts {
-  totalWords: number
-  correctWords: number
-  totalLetters: number
-  typedLetters: number
-  hintedLetters: number
-  errorLetters: number
-}
-
-export function countDictationProgress(session: DictationSentenceSession): DictationCounts {
-  let correctWords = 0
-  let totalLetters = 0
-  let typedLetters = 0
-  let hintedLetters = 0
-  let errorLetters = 0
-  for (const word of session.words) {
-    totalLetters += word.answer.length
-    typedLetters += word.chars.length
-    if (word.status === 'correct') correctWords += 1
-    word.chars.forEach((char, index) => {
-      if (char.hinted) {
-        hintedLetters += 1
-        return
-      }
-      const expected = word.answer[index] || ''
-      if (normalizeComparableChar(char.char) !== normalizeComparableChar(expected)) errorLetters += 1
-    })
-  }
-  return { totalWords: session.words.length, correctWords, totalLetters, typedLetters, hintedLetters, errorLetters }
 }

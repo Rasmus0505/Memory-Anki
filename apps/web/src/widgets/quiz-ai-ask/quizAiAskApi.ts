@@ -79,9 +79,7 @@ export interface QuizAiThreadSummary {
   updated_at: string | null
 }
 
-export interface QuizAiThreadDetail extends QuizAiThreadSummary {
-  messages: QuizAiMessage[]
-}
+export interface QuizAiThreadDetail extends QuizAiThreadSummary { messages: QuizAiMessage[] }
 
 export interface QuizAiAttachmentPayload {
   kind: QuizAiAttachmentKind

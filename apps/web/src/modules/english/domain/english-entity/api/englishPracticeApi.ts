@@ -53,10 +53,7 @@ export function getEnglishPracticeReviewPoolApi(onlyDue = false) {
   )
 }
 
-export function rateEnglishPracticeReviewItemApi(
-  itemId: string,
-  rating: 'again' | 'good' | 'easy',
-) {
+export function rateEnglishPracticeReviewItemApi(itemId: string, rating: 'again' | 'good' | 'easy') {
   return request<{ item: EnglishReviewPoolItem; dueCount: number; totalCount: number }>(`/english/practice/review-pool/${encodeURIComponent(itemId)}/rate`, {
     method: 'POST',
     body: JSON.stringify({ rating }),

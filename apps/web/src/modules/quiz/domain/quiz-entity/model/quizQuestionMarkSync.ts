@@ -9,7 +9,5 @@ export function publishQuizQuestionMarked(questionId: number, marked: boolean) {
 
 export function subscribeQuizQuestionMarked(listener: QuizQuestionMarkListener) {
   listeners.add(listener)
-  return () => {
-    listeners.delete(listener)
-  }
+  return () => { listeners.delete(listener) }
 }

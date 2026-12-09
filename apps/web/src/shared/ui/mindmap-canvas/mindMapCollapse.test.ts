@@ -14,19 +14,8 @@ import {
   toggleCollapsedNodeId,
 } from './mindMapCollapse'
 
-function node(
-  id: string,
-  parentId: string | null,
-  label = id,
-): MindMapNode {
-  return {
-    id,
-    type: 'chapter',
-    label,
-    originalId: Number(id.replace(/\D/g, '') || 0),
-    parentId,
-    metadata: {},
-  }
+function node(id: string, parentId: string | null, label = id): MindMapNode {
+  return { id, type: 'chapter', label, originalId: Number(id.replace(/\D/g, '') || 0), parentId, metadata: {} }
 }
 
 /** root -> L1a, L1b; L1a -> L2a -> L3a; L1b -> L2b */
@@ -65,9 +54,7 @@ describe('mindMapCollapse', () => {
     expect(hidden.has('l2b')).toBe(false)
   })
 
-  it('does not auto-collapse small maps', () => {
-    expect(computeDefaultCollapsedNodeIds(sampleTree()).size).toBe(0)
-  })
+  it('does not auto-collapse small maps', () => { expect(computeDefaultCollapsedNodeIds(sampleTree()).size).toBe(0) })
 
   it('auto-collapses deep parents on large maps', () => {
     const nodes = largeDeepTree(AUTO_COLLAPSE_MIN_NODES + 10)
@@ -94,11 +81,7 @@ describe('mindMapCollapse', () => {
   })
 
   it('collapses every unflipped branch when a flip session has not started', () => {
-    const collapsed = computeRevealCollapsedNodeIds(
-      sampleTree(),
-      { root: 'revealed' },
-      { rootId: 'root' },
-    )
+    const collapsed = computeRevealCollapsedNodeIds(sampleTree(), { root: 'revealed' }, { rootId: 'root' })
     // Nothing below root has been flipped out, so every branch parent stays folded.
     expect([...collapsed].sort()).toEqual(['l1a', 'l1b', 'l2a'])
   })
@@ -141,10 +124,7 @@ describe('mindMapCollapse', () => {
       ['l2a', 'l1a'],
       ['l2b', 'l1b'],
     ])
-    const fromMap = computeRevealCollapsedNodeIdsFromParentMap(parentByUid, {
-      root: 'revealed',
-      l2a: 'placeholder',
-    }, { rootId: 'root' })
+    const fromMap = computeRevealCollapsedNodeIdsFromParentMap(parentByUid, { root: 'revealed', l2a: 'placeholder' }, { rootId: 'root' })
     // l1a's child l2a appeared → l1a opens; l1b's child never appeared → l1b folds.
     expect(fromMap.has('l1a')).toBe(false)
     expect(fromMap.has('l1b')).toBe(true)
@@ -190,12 +170,7 @@ describe('mindMapCollapse', () => {
     )
     expect(deepParent).toBeTruthy()
     const anchor = deepParent!.id
-    const extended = [
-      ...base,
-      node('new-a', anchor),
-      node('new-b', 'new-a'),
-      node('new-c', 'new-b'),
-    ]
+    const extended = [...base, node('new-a', anchor), node('new-b', 'new-a'), node('new-c', 'new-b')]
 
     const next = reconcileCollapsedNodeIds(previous, extended, { knownNodeIds })
     // Surviving parents stay expanded (expand-all).
@@ -347,8 +322,7 @@ describe('applyMindMapLayout collapse', () => {
   it('omits descendants of collapsed nodes from the positioned graph', () => {
     const graph: GraphData = { nodes: sampleTree(), edges: [] }
     // Synthesize parent-child edges like the adapter would.
-    graph.edges = graph.nodes
-      .filter((item) => item.parentId)
+    graph.edges = graph.nodes.filter((item) => item.parentId)
       .map((item) => ({
         id: `${item.parentId}->${item.id}`,
         source: item.parentId!,
@@ -357,9 +331,7 @@ describe('applyMindMapLayout collapse', () => {
       }))
 
     const full = applyMindMapLayout(graph)
-    expect(full.nodes.map((n) => n.id).sort()).toEqual(
-      ['l1a', 'l1b', 'l2a', 'l2b', 'l3a', 'root'].sort(),
-    )
+    expect(full.nodes.map((n) => n.id).sort()).toEqual(['l1a', 'l1b', 'l2a', 'l2b', 'l3a', 'root'].sort())
 
     const folded = applyMindMapLayout(graph, undefined, new Set(['l1a']))
     const ids = folded.nodes.map((n) => n.id).sort()

@@ -2,10 +2,7 @@ export type AiBlockKind =
   | 'conclusion' | 'options' | 'points' | 'wrong' | 'compare' | 'table' | 'timeline'
   | 'mindmap' | 'mnemonic' | 'exam' | 'warn' | 'other'
 
-export interface AiBlockMeta {
-  kind: AiBlockKind
-  label: string
-}
+export interface AiBlockMeta { kind: AiBlockKind; label: string }
 
 const BLOCK_META: Record<string, AiBlockMeta> = {
   结论: { kind: 'conclusion', label: '结论' },
@@ -152,10 +149,7 @@ export function parseTimelineRows(body: string): AiTimelineRow[] | null {
   return rows
 }
 
-export interface AiTable {
-  head: string[]
-  rows: string[][]
-}
+export interface AiTable { head: string[]; rows: string[][] }
 
 /** Markdown 管道表格；格式不对返回 null。 */
 export function parseTable(body: string): AiTable | null {

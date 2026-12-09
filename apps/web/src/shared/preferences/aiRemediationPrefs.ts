@@ -35,9 +35,6 @@ export const DEFAULT_AI_REMEDIATION_PREFS: AiRemediationPrefs = {
   aiRoute: null,
   aiEffort: null,
 }
-
-export const AI_REMEDIATION_MAX_AUTO_ROUND = 5
-
 export const AI_REMEDIATION_PREFS_STORAGE_KEY = 'memory_anki.ai_remediation_prefs.v1'
 const STORAGE_KEY = AI_REMEDIATION_PREFS_STORAGE_KEY
 
@@ -45,9 +42,7 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return Boolean(value && typeof value === 'object' && !Array.isArray(value))
 }
 
-export function sanitizeAiRemediationPrefs(
-  raw: Partial<AiRemediationPrefs> | null | undefined,
-): AiRemediationPrefs {
+export function sanitizeAiRemediationPrefs(raw: Partial<AiRemediationPrefs> | null | undefined): AiRemediationPrefs {
   const input = raw ?? {}
   const mode: AiRemediationMode = input.mode === 'automatic' ? 'automatic' : 'manual'
   const triggerTiming: AiRemediationTriggerTiming =
@@ -113,9 +108,7 @@ export function readAiRemediationPrefs(): AiRemediationPrefs {
   return cachedSnapshot
 }
 
-export function writeAiRemediationPrefs(
-  patch: Partial<AiRemediationPrefs>,
-): AiRemediationPrefs {
+export function writeAiRemediationPrefs(patch: Partial<AiRemediationPrefs>): AiRemediationPrefs {
   const current = readAiRemediationPrefs()
   const next = sanitizeAiRemediationPrefs({ ...current, ...patch })
   const serialized = JSON.stringify(next)
@@ -136,11 +129,7 @@ export function writeAiRemediationPrefs(
 
 function subscribe(listener: () => void): () => void {
   listeners.add(listener)
-  if (typeof window === 'undefined') {
-    return () => {
-      listeners.delete(listener)
-    }
-  }
+  if (typeof window === 'undefined') { return () => { listeners.delete(listener) } }
   const onStorage = (event: StorageEvent) => {
     if (event.key === STORAGE_KEY || event.key === null) {
       cachedRaw = undefined

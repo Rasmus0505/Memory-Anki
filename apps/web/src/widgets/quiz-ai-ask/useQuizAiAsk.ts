@@ -78,5 +78,3 @@ export function useQuizAiAsk() {
     refreshQuestionThreads: () => refreshQuizAiQuestionThreads(),
   }
 }
-
-export type QuizAiAskModel = ReturnType<typeof useQuizAiAsk>

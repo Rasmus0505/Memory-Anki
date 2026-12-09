@@ -18,22 +18,14 @@ interface UsePalaceMindMapFileTransferOptions {
   ) => Promise<void>
 }
 
-export async function copyMindMapToClipboard(
-  editorState: MindMapEditorState | null,
-  palaceTitle: string,
-) {
+export async function copyMindMapToClipboard(editorState: MindMapEditorState | null, palaceTitle: string) {
   if (!editorState?.editor_doc) throw new Error('当前脑图还没加载完成。')
   const content = serializeMindMapTransferFile({ document: editorState.editor_doc, sourceTitle: palaceTitle })
-  if (!navigator.clipboard?.writeText) {
-    throw new Error('当前环境不支持写入剪切板，请使用导出脑图。')
-  }
+  if (!navigator.clipboard?.writeText) { throw new Error('当前环境不支持写入剪切板，请使用导出脑图。') }
   await navigator.clipboard.writeText(content)
 }
 
-export function exportMindMapToFile(
-  editorState: MindMapEditorState | null,
-  palaceTitle: string,
-) {
+export function exportMindMapToFile(editorState: MindMapEditorState | null, palaceTitle: string) {
   if (!editorState?.editor_doc) throw new Error('当前脑图还没加载完成。')
   const content = serializeMindMapTransferFile({ document: editorState.editor_doc, sourceTitle: palaceTitle })
   const url = URL.createObjectURL(new Blob([content], { type: 'application/json;charset=utf-8' }))

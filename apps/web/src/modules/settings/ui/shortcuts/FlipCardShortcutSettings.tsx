@@ -19,11 +19,7 @@ import { Badge } from '@/shared/components/ui/badge'
 import { Button } from '@/shared/components/ui/button'
 import { cn } from '@/shared/lib/utils'
 
-const FLIP_ACTION_IDS: MemoryAnkiShortcutActionId[] = [
-  'flip_current_card',
-  'retract_current_card',
-  'hide_child_cards',
-]
+const FLIP_ACTION_IDS: MemoryAnkiShortcutActionId[] = ['flip_current_card', 'retract_current_card', 'hide_child_cards']
 const PAGE_ACTION_IDS: MemoryAnkiShortcutActionId[] = ['page_previous_card', 'page_next_card']
 
 // The feed owns these keys: Space / PageUp / PageDown and ←/→ always page.
@@ -35,9 +31,7 @@ function actionById(id: MemoryAnkiShortcutActionId) {
   return action
 }
 
-export interface FlipCardShortcutSettingsProps {
-  className?: string
-}
+export interface FlipCardShortcutSettingsProps { className?: string }
 
 /**
  * The 翻卡设置 → 快捷键 page. Every successful capture is written immediately:
@@ -61,9 +55,7 @@ export function FlipCardShortcutSettings({ className }: FlipCardShortcutSettings
     }
   }, [])
 
-  const applyShortcuts = (next: MemoryAnkiShortcutMap) => {
-    setShortcuts(writeMemoryAnkiShortcuts(next))
-  }
+  const applyShortcuts = (next: MemoryAnkiShortcutMap) => { setShortcuts(writeMemoryAnkiShortcuts(next)) }
 
   useEffect(() => {
     if (!recordingActionId) return undefined

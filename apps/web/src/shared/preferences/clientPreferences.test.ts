@@ -10,15 +10,9 @@ import {
   resetClientPreferenceCacheForTest,
   saveClientPreference,
 } from '@/shared/preferences/clientPreferences'
-import {
-  getClientPreferencesApi,
-  updateClientPreferencesApi,
-} from '@/modules/settings/public'
+import { getClientPreferencesApi, updateClientPreferencesApi } from '@/modules/settings/public'
 
-vi.mock('@/modules/settings/public', () => ({
-  getClientPreferencesApi: vi.fn(),
-  updateClientPreferencesApi: vi.fn(),
-}))
+vi.mock('@/modules/settings/public', () => ({ getClientPreferencesApi: vi.fn(), updateClientPreferencesApi: vi.fn() }))
 
 const mockGetClientPreferencesApi = vi.mocked(getClientPreferencesApi)
 const mockUpdateClientPreferencesApi = vi.mocked(updateClientPreferencesApi)
@@ -51,10 +45,7 @@ describe('clientPreferences', () => {
         english_practice_settings: data.english_practice_settings as Record<string, unknown>,
       },
     }))
-    window.localStorage.setItem(
-      'legacy-english',
-      JSON.stringify({ sound: { enabled: false, masterVolume: 0.25 } }),
-    )
+    window.localStorage.setItem('legacy-english', JSON.stringify({ sound: { enabled: false, masterVolume: 0.25 } }))
 
     const migrated = await migrateLocalPreferenceToBackend(
       'english_practice_settings',
@@ -124,34 +115,20 @@ describe('clientPreferences', () => {
     mockUpdateClientPreferencesApi
       .mockImplementationOnce(
         () =>
-          new Promise((resolve) => {
-            resolveFirst = resolve
-          }),
+          new Promise((resolve) => { resolveFirst = resolve }),
       )
       .mockImplementationOnce(
         () =>
-          new Promise((resolve) => {
-            resolveSecond = resolve
-          }),
+          new Promise((resolve) => { resolveSecond = resolve }),
       )
 
     const firstSave = saveClientPreference('study_goals', { enabled: true })
     const secondSave = saveClientPreference('study_goals', { enabled: false })
 
-    resolveSecond?.({
-      items: {
-        ...emptyPreferences(),
-        study_goals: { enabled: false },
-      },
-    })
+    resolveSecond?.({ items: {...emptyPreferences(), study_goals: { enabled: false } } })
     await secondSave
 
-    resolveFirst?.({
-      items: {
-        ...emptyPreferences(),
-        study_goals: { enabled: true },
-      },
-    })
+    resolveFirst?.({ items: {...emptyPreferences(), study_goals: { enabled: true } } })
     await firstSave
 
     expect(
@@ -170,19 +147,13 @@ describe('clientPreferences', () => {
     )
     const nextConfig = { specific_palace_ids: [40], subject_scope: 'english' }
     mockUpdateClientPreferencesApi.mockResolvedValue({
-      items: {
-        ...emptyPreferences(),
-        freestyle_feed_config: nextConfig,
-      },
+      items: {...emptyPreferences(), freestyle_feed_config: nextConfig },
     })
 
     const initialLoad = initializeClientPreferences()
     await saveClientPreference('freestyle_feed_config', nextConfig)
     resolveInitial?.({
-      items: {
-        ...emptyPreferences(),
-        freestyle_feed_config: { specific_palace_ids: [41], subject_scope: 'all' },
-      },
+      items: {...emptyPreferences(), freestyle_feed_config: { specific_palace_ids: [41], subject_scope: 'all' } },
     })
     await initialLoad
 
@@ -197,9 +168,7 @@ describe('clientPreferences', () => {
 
   it('applies remote preference pushes immediately and only emits changed keys', () => {
     const events: unknown[] = []
-    const handler = (event: Event) => {
-      events.push(event instanceof CustomEvent ? event.detail : null)
-    }
+    const handler = (event: Event) => { events.push(event instanceof CustomEvent ? event.detail : null) }
     window.addEventListener(CLIENT_PREFERENCES_UPDATED_EVENT, handler)
     try {
       const changed = applyRemoteClientPreferences({
@@ -207,12 +176,7 @@ describe('clientPreferences', () => {
         theme_preference: 'dark',
       })
       expect(changed).toBe(true)
-      expect(events).toEqual([
-        {
-          freestyle_quiz_batch_scope: { 'round-1': ['u1', 'u2'] },
-          theme_preference: 'dark',
-        },
-      ])
+      expect(events).toEqual([{ freestyle_quiz_batch_scope: { 'round-1': ['u1', 'u2'] }, theme_preference: 'dark' }])
 
       const unchanged = applyRemoteClientPreferences({
         freestyle_quiz_batch_scope: { 'round-1': ['u1', 'u2'] },
@@ -231,11 +195,7 @@ describe('clientPreferences', () => {
       () => new Promise((resolve) => { resolveSave = resolve }),
     )
     mockGetClientPreferencesApi.mockResolvedValue({
-      items: {
-        ...emptyPreferences(),
-        theme_preference: 'light',
-        freestyle_quiz_batch_scope: { 'round-9': ['u9'] },
-      },
+      items: {...emptyPreferences(), theme_preference: 'light', freestyle_quiz_batch_scope: { 'round-9': ['u9'] } },
     })
 
     const savePromise = saveClientPreference('theme_preference', 'dark')
@@ -257,11 +217,7 @@ describe('clientPreferences', () => {
     ).toEqual({ 'round-9': ['u9'] })
 
     resolveSave?.({
-      items: {
-        ...emptyPreferences(),
-        theme_preference: 'dark',
-        freestyle_quiz_batch_scope: { 'round-9': ['u9'] },
-      },
+      items: {...emptyPreferences(), theme_preference: 'dark', freestyle_quiz_batch_scope: { 'round-9': ['u9'] } },
     })
     await savePromise
   })

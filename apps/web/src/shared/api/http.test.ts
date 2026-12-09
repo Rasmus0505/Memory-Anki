@@ -9,9 +9,7 @@ const mutationQueueMocks = vi.hoisted(() => ({
   replayQueuedMutations: vi.fn(),
 }))
 
-vi.mock('@/shared/logs/model/appLogs', () => ({
-  logAppError: vi.fn(),
-}))
+vi.mock('@/shared/logs/model/appLogs', () => ({ logAppError: vi.fn() }))
 
 vi.mock('@/shared/persistence/mutationQueue', () => ({
   discardQueuedMutationsByCoalesceKey: mutationQueueMocks.discardQueuedMutationsByCoalesceKey,
@@ -21,17 +19,11 @@ vi.mock('@/shared/persistence/mutationQueue', () => ({
 }))
 
 function jsonResponse(body: unknown) {
-  return new Response(JSON.stringify(body), {
-    status: 200,
-    headers: { 'content-type': 'application/json' },
-  })
+  return new Response(JSON.stringify(body), { status: 200, headers: { 'content-type': 'application/json' } })
 }
 
 function textResponse(body: string) {
-  return new Response(body, {
-    status: 200,
-    headers: { 'content-type': 'text/plain' },
-  })
+  return new Response(body, { status: 200, headers: { 'content-type': 'text/plain' } })
 }
 
 function readFirstFetchInit(fetchMock: { mock: { calls: unknown[] } }) {
@@ -109,10 +101,7 @@ describe('shared api http token headers', () => {
     expect(fetchMock).toHaveBeenCalledWith(
       '/api/v1/palaces',
       expect.objectContaining({
-        headers: expect.objectContaining({
-          'Content-Type': 'application/json',
-          'X-Memory-Anki-Token': 'stored-token',
-        }),
+        headers: expect.objectContaining({ 'Content-Type': 'application/json', 'X-Memory-Anki-Token': 'stored-token' }),
       }),
     )
     const init = readFirstFetchInit(fetchMock)
@@ -128,10 +117,7 @@ describe('shared api http token headers', () => {
     await request('/palaces', {
       method: 'POST',
       body: JSON.stringify({ title: 'Memory Palace' }),
-      headers: {
-        'Content-Type': 'application/problem+json',
-        'X-Memory-Anki-Token': 'caller-token',
-      },
+      headers: { 'Content-Type': 'application/problem+json', 'X-Memory-Anki-Token': 'caller-token' },
       persistence: false,
     })
 
@@ -150,16 +136,8 @@ describe('shared api http token headers', () => {
     await expect(
       fetchWithMutationQueue(
         '/api/v1/palaces/1/editor',
-        {
-          method: 'PUT',
-          body: JSON.stringify({ editor_doc: {} }),
-          headers: { 'X-Trace-ID': 'trace-1' },
-        },
-        {
-          resourceKey: 'palace:1:editor',
-          coalesceKey: 'palace:1:editor',
-          description: '保存宫殿脑图',
-        },
+        { method: 'PUT', body: JSON.stringify({ editor_doc: {} }), headers: { 'X-Trace-ID': 'trace-1' } },
+        { resourceKey: 'palace:1:editor', coalesceKey: 'palace:1:editor', description: '保存宫殿脑图' },
       ),
     ).resolves.toBeInstanceOf(Response)
 
@@ -183,10 +161,7 @@ describe('shared api http token headers', () => {
     formData.append('file', new Blob(['mindmap']), 'mindmap.json')
 
     await expect(
-      uploadWithFormData('/imports/mindmap', formData, {
-        resourceKey: 'mindmap-import',
-        description: '导入脑图',
-      }),
+      uploadWithFormData('/imports/mindmap', formData, { resourceKey: 'mindmap-import', description: '导入脑图' }),
     ).resolves.toEqual({ uploaded: true })
 
     const init = readFirstFetchInit(fetchMock)
@@ -200,23 +175,14 @@ describe('shared api http token headers', () => {
   it('includes actionable request context in HTTP errors', async () => {
     const fetchMock = vi.fn(async () => new Response(
       JSON.stringify({ detail: '会话版本冲突，请刷新后重试' }),
-      {
-        status: 409,
-        headers: {
-          'content-type': 'application/json',
-          'X-Request-ID': 'req-session-409',
-        },
-      },
+      { status: 409, headers: { 'content-type': 'application/json', 'X-Request-ID': 'req-session-409' } },
     ))
     vi.stubGlobal('fetch', fetchMock)
 
     await expect(request('/study-sessions/session-1', {
       method: 'PATCH',
       body: JSON.stringify({ status: 'active' }),
-      persistence: {
-        resourceKey: 'session:1',
-        description: '保存学习会话',
-      },
+      persistence: { resourceKey: 'session:1', description: '保存学习会话' },
     })).rejects.toThrow(
       /会话版本冲突，请刷新后重试.*操作：保存学习会话.*请求：PATCH \/api\/v1\/study-sessions\/session-1.*HTTP 状态：409.*请求 ID：req-session-409/s,
     )
@@ -225,26 +191,19 @@ describe('shared api http token headers', () => {
   it('shows shared local service guidance for Electron network failures', async () => {
     vi.stubGlobal('navigator', {
       onLine: true,
-      userAgent:
-        'Mozilla/5.0 (Windows NT 10.0; Win64; x64) Electron/39.8.10 Safari/537.36',
+      userAgent: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) Electron/39.8.10 Safari/537.36',
     })
     vi.stubGlobal('fetch', vi.fn(async () => Promise.reject(new TypeError('Failed to fetch'))))
 
-    await expect(request('/review/session/2063')).rejects.toThrow(
-      /正在重新连上.*不用重启/s,
-    )
+    await expect(request('/review/session/2063')).rejects.toThrow(/正在重新连上.*不用重启/s)
     await expect(request('/review/session/2063')).rejects.not.toThrow(/start-all\.bat/)
     await expect(request('/review/session/2063')).rejects.not.toThrow(/8012|5173/)
     await expect(request('/review/session/2063')).rejects.not.toThrow(/手机 Tailscale/)
   })
 
   it('retries a transient local GET failure while the shared service restarts', async () => {
-    vi.stubGlobal('navigator', {
-      onLine: true,
-      userAgent: 'Electron/39.8.10',
-    })
-    const fetchMock = vi.fn()
-      .mockRejectedValueOnce(new TypeError('Failed to fetch'))
+    vi.stubGlobal('navigator', { onLine: true, userAgent: 'Electron/39.8.10' })
+    const fetchMock = vi.fn().mockRejectedValueOnce(new TypeError('Failed to fetch'))
       .mockResolvedValueOnce(jsonResponse({ ok: true }))
     vi.stubGlobal('fetch', fetchMock)
 
@@ -321,9 +280,7 @@ describe('shared api http token headers', () => {
       let bodyReadStarted = false
       let requestAborted = false
       const fetchMock = vi.fn((_url: string, init?: RequestInit) => {
-        init?.signal?.addEventListener('abort', () => {
-          requestAborted = true
-        })
+        init?.signal?.addEventListener('abort', () => { requestAborted = true })
         const response = jsonResponse({})
         Object.defineProperty(response, 'json', {
           value: () => {
@@ -387,15 +344,11 @@ describe('shared api http token headers', () => {
 })
 
 describe('shared api http error codes', () => {
-  afterEach(() => {
-    vi.unstubAllGlobals()
-  })
+  afterEach(() => { vi.unstubAllGlobals() })
 
   it('keeps the backend detail code so a terminal rejection is not retried as a network blip', async () => {
     const fetchMock = vi.fn().mockResolvedValue(new Response(
-      JSON.stringify({
-        detail: { code: 'superseded_attempt', message: '已有后续真实练习，不能修改或撤销较早的评分' },
-      }),
+      JSON.stringify({ detail: { code: 'superseded_attempt', message: '已有后续真实练习，不能修改或撤销较早的评分' } }),
       { status: 400, headers: { 'content-type': 'application/json' } },
     ))
     vi.stubGlobal('fetch', fetchMock)

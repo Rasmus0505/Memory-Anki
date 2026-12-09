@@ -42,15 +42,11 @@ export function useMindMapViewMode({
   const locateInArticle = useCallback((uid: string) => {
     setArticleLocateTarget((prev) => ({ uid, nonce: prev.nonce + 1 }))
   }, [])
-  const trackArticleReadingNode = useCallback((uid: string | null) => {
-    activeArticleReadingNodeRef.current = uid
-  }, [])
+  const trackArticleReadingNode = useCallback((uid: string | null) => { activeArticleReadingNodeRef.current = uid }, [])
 
   const switchViewMode = useCallback(
     (nextMode: 'map' | 'article', explicitFocusNodeUid?: string | null) => {
-      if (interactionRef.current.mode === 'editing') {
-        commitEditingDraft()
-      }
+      if (interactionRef.current.mode === 'editing') { commitEditingDraft() }
       if (nextMode === 'article') {
         const targetUid =
           explicitFocusNodeUid ?? selectedNodeId ?? focusRequestNodeUid ?? initialFocusNodeUid ??

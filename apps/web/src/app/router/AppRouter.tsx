@@ -43,10 +43,7 @@ function ResidentRouteHistory({ location }: { location: Location }) {
   return <AppRoutes location={location} />
 }
 
-function pruneResidentRoutes(
-  routes: Record<string, ResidentRoute>,
-  activePathname: string,
-) {
+function pruneResidentRoutes(routes: Record<string, ResidentRoute>, activePathname: string) {
   const entries = Object.entries(routes)
   // Pinned 随心 workspaces never count against the budget and are never evicted.
   const pinned = entries.filter(([pathname]) => isAlwaysResidentRoute(pathname))
@@ -88,9 +85,7 @@ export function AppRouter() {
     const pathnameChanged = previousPathnameRef.current !== activePathname
     const nextBecameActiveAt = pathnameChanged ? Date.now() : null
     const nextLastActiveOrder = pathnameChanged ? activationOrderRef.current + 1 : null
-    if (nextLastActiveOrder != null) {
-      activationOrderRef.current = nextLastActiveOrder
-    }
+    if (nextLastActiveOrder != null) { activationOrderRef.current = nextLastActiveOrder }
     setResidentRoutes((current) => {
       const existing = current[activePathname]
       const activeRoute = {
@@ -103,14 +98,10 @@ export function AppRouter() {
         existing?.location === location && existing.becameActiveAt === activeRoute.becameActiveAt &&
         existing.lastActiveOrder === activeRoute.lastActiveOrder &&
         Object.keys(next).length === Object.keys(current).length
-      ) {
-        return current
-      }
+      ) { return current }
       return next
     })
-    if (pathnameChanged) {
-      previousPathnameRef.current = activePathname
-    }
+    if (pathnameChanged) { previousPathnameRef.current = activePathname }
   }, [activePathname, location])
 
   const routesForRender = useMemo(

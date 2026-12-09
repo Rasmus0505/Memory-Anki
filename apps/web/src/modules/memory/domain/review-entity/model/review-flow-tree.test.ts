@@ -20,14 +20,7 @@ describe('review-flow-tree visible editor state', () => {
       root: {
         data: { text: 'Root', uid: 'root' },
         children: [
-          {
-            data: {
-              text: highlighted,
-              uid: 'child-highlight',
-              richText: true,
-            },
-            children: [],
-          },
+          { data: { text: highlighted, uid: 'child-highlight', richText: true }, children: [] },
           { data: { text: 'Plain child', uid: 'child-plain' }, children: [] },
         ],
       },
@@ -45,22 +38,14 @@ describe('review-flow-tree visible editor state', () => {
     const visibleState = buildVisibleEditorState(
       editorState,
       parsedDoc,
-      {
-        root: 'revealed',
-        'child-highlight': 'revealed',
-        'child-plain': 'placeholder',
-      },
+      { root: 'revealed', 'child-highlight': 'revealed', 'child-plain': 'placeholder' },
       nodeMap,
       'Root',
       new Set(),
     )
     const visibleDoc = visibleState.editor_doc as MindMapDoc
-    const highlightedNode = visibleDoc.root?.children?.find(
-      (node) => node.data?.uid === 'child-highlight',
-    )
-    const placeholderNode = visibleDoc.root?.children?.find(
-      (node) => node.data?.uid === 'child-plain',
-    )
+    const highlightedNode = visibleDoc.root?.children?.find((node) => node.data?.uid === 'child-highlight')
+    const placeholderNode = visibleDoc.root?.children?.find((node) => node.data?.uid === 'child-plain')
 
     expect(String(highlightedNode?.data?.text)).toContain('data-emphasis="highlight"')
     expect(String(highlightedNode?.data?.text)).toContain('重点概念')
@@ -125,12 +110,7 @@ describe('review-flow-tree visible editor state', () => {
     const visibleState = buildVisibleEditorState(
       editorState,
       parsedDoc,
-      {
-        root: 'revealed',
-        'child-1': 'placeholder',
-        'child-2': 'revealed',
-        'child-3': 'revealed',
-      },
+      { root: 'revealed', 'child-1': 'placeholder', 'child-2': 'revealed', 'child-3': 'revealed' },
       nodeMap,
       'Root',
       new Set(['child-3']),
@@ -139,11 +119,7 @@ describe('review-flow-tree visible editor state', () => {
     const rootData = visibleDoc.root?.data
     const childData = visibleDoc.root?.children?.map((node) => node.data)
 
-    expect(rootData).toMatchObject({
-      fillColor: '#18181b',
-      borderColor: '#09090b',
-      color: '#fafafa',
-    })
+    expect(rootData).toMatchObject({ fillColor: '#18181b', borderColor: '#09090b', color: '#fafafa' })
     expect(childData?.[0]).toMatchObject({
       text: '待回忆',
       fillColor: '#fffbeb',
@@ -177,10 +153,7 @@ describe('review-flow-tree visible editor state', () => {
       root: {
         data: { text: 'Root', uid: 'root' },
         children: [
-          {
-            data: { text: 'A', uid: 'a' },
-            children: [{ data: { text: 'A1', uid: 'a1' }, children: [] }],
-          },
+          { data: { text: 'A', uid: 'a' }, children: [{ data: { text: 'A1', uid: 'a1' }, children: [] }] },
           { data: { text: 'B', uid: 'b' }, children: [] },
         ],
       },
@@ -195,14 +168,7 @@ describe('review-flow-tree visible editor state', () => {
     const nodeMap = flattenNodes(root)
 
     const buildChildData = (revealMap: Record<string, 'hidden' | 'placeholder' | 'revealed'>) => {
-      const visibleState = buildVisibleEditorState(
-        editorState,
-        sourceDoc,
-        revealMap,
-        nodeMap,
-        'Root',
-        new Set(),
-      )
+      const visibleState = buildVisibleEditorState(editorState, sourceDoc, revealMap, nodeMap, 'Root', new Set())
       const visibleDoc = visibleState.editor_doc as MindMapDoc
       return visibleDoc.root?.children?.map((node) => node.data) ?? []
     }
@@ -211,31 +177,16 @@ describe('review-flow-tree visible editor state', () => {
     expect(buildChildData({ root: 'revealed', a: 'placeholder', a1: 'hidden', b: 'hidden' })[0])
       .toMatchObject({ lineColor: '#2563eb', lineWidth: 4 })
 
-    const directLevelVisible = buildChildData({
-      root: 'revealed',
-      a: 'placeholder',
-      a1: 'hidden',
-      b: 'placeholder',
-    })
+    const directLevelVisible = buildChildData({ root: 'revealed', a: 'placeholder', a1: 'hidden', b: 'placeholder' })
     expect(directLevelVisible[0]).toMatchObject({ lineColor: '#2563eb', lineWidth: 4 })
     expect(directLevelVisible[1]).toMatchObject({ lineColor: '#2563eb', lineWidth: 4 })
 
     // Sibling A fully done while B still incomplete → A green, B blue (independent edges).
-    const mixed = buildChildData({
-      root: 'revealed',
-      a: 'revealed',
-      a1: 'revealed',
-      b: 'placeholder',
-    })
+    const mixed = buildChildData({ root: 'revealed', a: 'revealed', a1: 'revealed', b: 'placeholder' })
     expect(mixed[0]).toMatchObject({ lineColor: '#059669', lineWidth: 6 })
     expect(mixed[1]).toMatchObject({ lineColor: '#2563eb', lineWidth: 4 })
 
-    const subtreeRevealed = buildChildData({
-      root: 'revealed',
-      a: 'revealed',
-      a1: 'revealed',
-      b: 'revealed',
-    })
+    const subtreeRevealed = buildChildData({ root: 'revealed', a: 'revealed', a1: 'revealed', b: 'revealed' })
     expect(subtreeRevealed[0]).toMatchObject({ lineColor: '#059669', lineWidth: 6 })
     expect(subtreeRevealed[1]).toMatchObject({ lineColor: '#059669', lineWidth: 6 })
   })
@@ -245,10 +196,7 @@ describe('review-flow-tree visible editor state', () => {
       root: {
         data: { text: 'Root', uid: 'root' },
         children: [
-          {
-            data: { text: 'A', uid: 'a' },
-            children: [{ data: { text: 'A1', uid: 'a1' }, children: [] }],
-          },
+          { data: { text: 'A', uid: 'a' }, children: [{ data: { text: 'A1', uid: 'a1' }, children: [] }] },
           { data: { text: 'B', uid: 'b' }, children: [] },
         ],
       },
@@ -256,31 +204,12 @@ describe('review-flow-tree visible editor state', () => {
     const root = buildReviewTree(sourceDoc, 'Root')
     const nodeMap = flattenNodes(root)
 
-    const initial = buildInitialRevealState(root, null, {
-      mode: 'segment-checkpoint',
-      checkpointIds: ['a', 'b'],
-    })
-    expect(initial).toEqual({
-      root: 'revealed',
-      a: 'placeholder',
-      a1: 'hidden',
-      b: 'placeholder',
-    })
+    const initial = buildInitialRevealState(root, null, { mode: 'segment-checkpoint', checkpointIds: ['a', 'b'] })
+    expect(initial).toEqual({ root: 'revealed', a: 'placeholder', a1: 'hidden', b: 'placeholder' })
 
     const checkpointOptions = { mode: 'segment-checkpoint' as const, checkpointIds: ['a', 'b'] }
-    const afterFirstRootClick = advanceRevealStateForNodeClick(
-      'root',
-      nodeMap,
-      initial,
-      checkpointOptions,
-      root,
-    )
-    expect(afterFirstRootClick).toEqual({
-      root: 'revealed',
-      a: 'revealed',
-      a1: 'hidden',
-      b: 'revealed',
-    })
+    const afterFirstRootClick = advanceRevealStateForNodeClick('root', nodeMap, initial, checkpointOptions, root)
+    expect(afterFirstRootClick).toEqual({ root: 'revealed', a: 'revealed', a1: 'hidden', b: 'revealed' })
 
     const afterSecondRootClick = advanceRevealStateForNodeClick(
       'root',
@@ -314,17 +243,13 @@ describe('review-flow-tree visible editor state', () => {
                 children: [
                   {
                     data: { text: '婴儿期', uid: 'implementation-child' },
-                    children: [
-                      { data: { text: '婴儿期内容', uid: 'implementation-deep' }, children: [] },
-                    ],
+                    children: [{ data: { text: '婴儿期内容', uid: 'implementation-deep' }, children: [] }],
                   },
                 ],
               },
               {
                 data: { text: '评价', uid: 'evaluation' },
-                children: [
-                  { data: { text: '评价内容', uid: 'evaluation-child' }, children: [] },
-                ],
+                children: [{ data: { text: '评价内容', uid: 'evaluation-child' }, children: [] }],
               },
               { data: { text: '考点延伸', uid: 'extension' }, children: [] },
             ],
@@ -360,15 +285,9 @@ describe('review-flow-tree visible editor state', () => {
 
     // A deeper implementation card waits until the whole preceding level ends.
     expect(clickRoot()['implementation-deep']).toBe('placeholder')
-    const afterLeafClick = advanceRevealStateForNodeClick(
-      'implementation-deep',
-      nodeMap,
-      revealMap,
-    )
+    const afterLeafClick = advanceRevealStateForNodeClick('implementation-deep', nodeMap, revealMap)
     expect(afterLeafClick['implementation-deep']).toBe('revealed')
-    expect(
-      advanceRevealStateForNodeClick('root', nodeMap, afterLeafClick),
-    ).toEqual(afterLeafClick)
+    expect(advanceRevealStateForNodeClick('root', nodeMap, afterLeafClick)).toEqual(afterLeafClick)
   })
 
   it('auto-reveals non-due cards for formal due-scope focusNodeIds (node review)', () => {
@@ -407,13 +326,7 @@ describe('review-flow-tree visible editor state', () => {
     })
 
     // Flip due parent content only — children stay hidden (user expands one-by-one).
-    const afterDueParent = advanceRevealStateForNodeClick(
-      'due-parent',
-      nodeMap,
-      initial,
-      options,
-      root,
-    )
+    const afterDueParent = advanceRevealStateForNodeClick('due-parent', nodeMap, initial, options, root)
     expect(afterDueParent).toEqual({
       root: 'revealed',
       branch: 'revealed',
@@ -424,13 +337,7 @@ describe('review-flow-tree visible editor state', () => {
     })
 
     // First phase: free child opens fully and due sibling becomes a placeholder.
-    const afterExpandFresh = advanceRevealStateForNodeClick(
-      'due-parent',
-      nodeMap,
-      afterDueParent,
-      options,
-      root,
-    )
+    const afterExpandFresh = advanceRevealStateForNodeClick('due-parent', nodeMap, afterDueParent, options, root)
     expect(afterExpandFresh).toEqual({
       root: 'revealed',
       branch: 'revealed',
@@ -441,24 +348,12 @@ describe('review-flow-tree visible editor state', () => {
     })
 
     // Second phase: the due child opens with the same parent click.
-    const afterExpandNestedDue = advanceRevealStateForNodeClick(
-      'due-parent',
-      nodeMap,
-      afterExpandFresh,
-      options,
-      root,
-    )
+    const afterExpandNestedDue = advanceRevealStateForNodeClick('due-parent', nodeMap, afterExpandFresh, options, root)
     expect(afterExpandNestedDue['nested-due']).toBe('revealed')
     expect(afterExpandNestedDue['nested-fresh']).toBe('revealed')
 
     // Hide from a due card must stick (not re-heal free/due children open).
-    const afterHide = hideRevealStateBranch(
-      'due-parent',
-      nodeMap,
-      afterExpandNestedDue,
-      options,
-      root,
-    )
+    const afterHide = hideRevealStateBranch('due-parent', nodeMap, afterExpandNestedDue, options, root)
     expect(afterHide['nested-fresh']).toBe('hidden')
     expect(afterHide['nested-due']).toBe('hidden')
     expect(afterHide['due-parent']).toBe('revealed')
@@ -499,13 +394,7 @@ describe('review-flow-tree visible editor state', () => {
     const nodeMap = flattenNodes(root)
 
     const initial = buildInitialRevealState(root)
-    expect(initial).toEqual({
-      root: 'revealed',
-      a: 'hidden',
-      b: 'hidden',
-      b1: 'hidden',
-      c: 'hidden',
-    })
+    expect(initial).toEqual({ root: 'revealed', a: 'hidden', b: 'hidden', b1: 'hidden', c: 'hidden' })
 
     const afterRootClick = advanceRevealStateForNodeClick('root', nodeMap, initial)
     expect(afterRootClick.a).toBe('placeholder')
@@ -536,10 +425,7 @@ describe('review-flow-tree visible editor state', () => {
       root: {
         data: { text: 'Root', uid: 'root' },
         children: [
-          {
-            data: { text: 'A', uid: 'a' },
-            children: [{ data: { text: 'A1', uid: 'a1' }, children: [] }],
-          },
+          { data: { text: 'A', uid: 'a' }, children: [{ data: { text: 'A1', uid: 'a1' }, children: [] }] },
           { data: { text: 'B', uid: 'b' }, children: [] },
         ],
       },
@@ -554,12 +440,7 @@ describe('review-flow-tree visible editor state', () => {
     }
 
     const retracted = retractRevealStateBranch('a', nodeMap, revealed)
-    expect(retracted).toEqual({
-      root: 'revealed',
-      a: 'placeholder',
-      a1: 'hidden',
-      b: 'placeholder',
-    })
+    expect(retracted).toEqual({ root: 'revealed', a: 'placeholder', a1: 'hidden', b: 'placeholder' })
     // 收卡 is repeatable: a hidden card has nothing to fold.
     expect(retractRevealStateBranch('a', nodeMap, retracted)).toEqual(retracted)
     expect(retractRevealStateBranch('missing', nodeMap, revealed)).toBe(revealed)
@@ -570,10 +451,7 @@ describe('review-flow-tree visible editor state', () => {
       root: {
         data: { text: 'Root', uid: 'root' },
         children: [
-          {
-            data: { text: 'A', uid: 'a' },
-            children: [{ data: { text: 'A1', uid: 'a1' }, children: [] }],
-          },
+          { data: { text: 'A', uid: 'a' }, children: [{ data: { text: 'A1', uid: 'a1' }, children: [] }] },
           { data: { text: 'B', uid: 'b' }, children: [] },
         ],
       },
@@ -587,19 +465,10 @@ describe('review-flow-tree visible editor state', () => {
       b: 'hidden' as const,
     }
 
-    const retracted = retractRevealStateBranch('a', nodeMap, revealed, {
-      revealStage: 'direct',
-    })
-    expect(retracted).toEqual({
-      root: 'revealed',
-      a: 'hidden',
-      a1: 'hidden',
-      b: 'hidden',
-    })
+    const retracted = retractRevealStateBranch('a', nodeMap, revealed, { revealStage: 'direct' })
+    expect(retracted).toEqual({ root: 'revealed', a: 'hidden', a1: 'hidden', b: 'hidden' })
     // Nothing left to fold: the key must not be swallowed a second time.
-    expect(retractRevealStateBranch('a', nodeMap, retracted, { revealStage: 'direct' })).toBe(
-      retracted,
-    )
+    expect(retractRevealStateBranch('a', nodeMap, retracted, { revealStage: 'direct' })).toBe(retracted)
   })
 
   it('bulk flips all descendants in two phases without resetting revealed cards', () => {
@@ -629,22 +498,10 @@ describe('review-flow-tree visible editor state', () => {
     }
 
     const phase1 = advanceBulkRevealState('a', nodeMap, initial, 'subtree')
-    expect(phase1).toEqual({
-      root: 'revealed',
-      a: 'revealed',
-      a1: 'placeholder',
-      a2: 'placeholder',
-      b: 'revealed',
-    })
+    expect(phase1).toEqual({ root: 'revealed', a: 'revealed', a1: 'placeholder', a2: 'placeholder', b: 'revealed' })
 
     const phase2 = advanceBulkRevealState('a', nodeMap, phase1, 'subtree')
-    expect(phase2).toEqual({
-      root: 'revealed',
-      a: 'revealed',
-      a1: 'revealed',
-      a2: 'revealed',
-      b: 'revealed',
-    })
+    expect(phase2).toEqual({ root: 'revealed', a: 'revealed', a1: 'revealed', a2: 'revealed', b: 'revealed' })
 
     // Already fully revealed: third press is a no-op.
     expect(advanceBulkRevealState('a', nodeMap, phase2, 'subtree')).toEqual(phase2)
@@ -658,10 +515,7 @@ describe('review-flow-tree visible editor state', () => {
           {
             data: { text: 'A', uid: 'a' },
             children: [
-              {
-                data: { text: 'A1', uid: 'a1' },
-                children: [{ data: { text: 'A1a', uid: 'a1a' }, children: [] }],
-              },
+              { data: { text: 'A1', uid: 'a1' }, children: [{ data: { text: 'A1a', uid: 'a1a' }, children: [] }] },
             ],
           },
         ],
@@ -669,28 +523,13 @@ describe('review-flow-tree visible editor state', () => {
     }
     const root = buildReviewTree(sourceDoc, 'Root')
     const nodeMap = flattenNodes(root)
-    const initial = {
-      root: 'revealed' as const,
-      a: 'revealed' as const,
-      a1: 'hidden' as const,
-      a1a: 'hidden' as const,
-    }
+    const initial = { root: 'revealed' as const, a: 'revealed' as const, a1: 'hidden' as const, a1a: 'hidden' as const }
 
     const phase1 = advanceBulkRevealState('a', nodeMap, initial, 'direct-children')
-    expect(phase1).toEqual({
-      root: 'revealed',
-      a: 'revealed',
-      a1: 'placeholder',
-      a1a: 'hidden',
-    })
+    expect(phase1).toEqual({ root: 'revealed', a: 'revealed', a1: 'placeholder', a1a: 'hidden' })
 
     const phase2 = advanceBulkRevealState('a', nodeMap, phase1, 'direct-children')
-    expect(phase2).toEqual({
-      root: 'revealed',
-      a: 'revealed',
-      a1: 'revealed',
-      a1a: 'hidden',
-    })
+    expect(phase2).toEqual({ root: 'revealed', a: 'revealed', a1: 'revealed', a1a: 'hidden' })
   })
 
   it('bulk subtree opens deep hidden descendants in one placeholder pass', () => {
@@ -701,10 +540,7 @@ describe('review-flow-tree visible editor state', () => {
           {
             data: { text: 'A', uid: 'a' },
             children: [
-              {
-                data: { text: 'A1', uid: 'a1' },
-                children: [{ data: { text: 'A1a', uid: 'a1a' }, children: [] }],
-              },
+              { data: { text: 'A1', uid: 'a1' }, children: [{ data: { text: 'A1a', uid: 'a1a' }, children: [] }] },
             ],
           },
         ],
@@ -712,19 +548,9 @@ describe('review-flow-tree visible editor state', () => {
     }
     const root = buildReviewTree(sourceDoc, 'Root')
     const nodeMap = flattenNodes(root)
-    const initial = {
-      root: 'revealed' as const,
-      a: 'revealed' as const,
-      a1: 'hidden' as const,
-      a1a: 'hidden' as const,
-    }
+    const initial = { root: 'revealed' as const, a: 'revealed' as const, a1: 'hidden' as const, a1a: 'hidden' as const }
 
     const phase1 = advanceBulkRevealState('a', nodeMap, initial, 'subtree')
-    expect(phase1).toEqual({
-      root: 'revealed',
-      a: 'revealed',
-      a1: 'placeholder',
-      a1a: 'placeholder',
-    })
+    expect(phase1).toEqual({ root: 'revealed', a: 'revealed', a1: 'placeholder', a1a: 'placeholder' })
   })
 })

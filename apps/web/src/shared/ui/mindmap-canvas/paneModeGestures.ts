@@ -25,14 +25,9 @@ export interface PaneModeGesturePoint {
   y: number
 }
 
-export interface PaneModeGestureDown extends PaneModeGesturePoint {
-  isPrimary: boolean
-  isPane: boolean
-}
+export interface PaneModeGestureDown extends PaneModeGesturePoint { isPrimary: boolean; isPane: boolean }
 
-export interface PaneModeGestureUp extends PaneModeGesturePoint {
-  isPane: boolean
-}
+export interface PaneModeGestureUp extends PaneModeGesturePoint { isPane: boolean }
 
 interface PaneModeGestureMachineOptions {
   getOnDoubleClick?: () => (() => void) | undefined

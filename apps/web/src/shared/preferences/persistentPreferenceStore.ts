@@ -40,9 +40,7 @@ export function createPersistentPreferenceStore<T>({
   updatedEvent,
   isValidCache,
 }: PersistentPreferenceStoreOptions<T>): PersistentPreferenceStore<T> {
-  const dispatchUpdate = (value: T) => {
-    emitAppEvent(updatedEvent, value)
-  }
+  const dispatchUpdate = (value: T) => { emitAppEvent(updatedEvent, value) }
 
   const ensureBridge = () => {
     if (typeof window === 'undefined') return
@@ -57,26 +55,18 @@ export function createPersistentPreferenceStore<T>({
     })
   }
 
-  const syncBackend = (value: T) => {
-    void saveClientPreference(cacheKey, value)
-  }
+  const syncBackend = (value: T) => { void saveClientPreference(cacheKey, value) }
 
   const read = () => {
     ensureBridge()
     const cached = getClientPreferenceCacheStatus(cacheKey, isValidCache)
-    if (cached.value) {
-      return sanitize(cached.value)
-    }
-    if (cached.hasEntry || hasLoadedClientPreferences()) {
-      return defaultValue
-    }
+    if (cached.value) { return sanitize(cached.value) }
+    if (cached.hasEntry || hasLoadedClientPreferences()) { return defaultValue }
 
     if (typeof window !== 'undefined') {
       try {
         const raw = window.localStorage.getItem(localStorageKey)
-        if (raw) {
-          return sanitize(JSON.parse(raw))
-        }
+        if (raw) { return sanitize(JSON.parse(raw)) }
       } catch {
         return defaultValue
       }
@@ -94,9 +84,7 @@ export function createPersistentPreferenceStore<T>({
 
   const reset = () => {
     ensureBridge()
-    if (typeof window !== 'undefined') {
-      window.localStorage.removeItem(localStorageKey)
-    }
+    if (typeof window !== 'undefined') { window.localStorage.removeItem(localStorageKey) }
     syncBackend(defaultValue)
     return defaultValue
   }

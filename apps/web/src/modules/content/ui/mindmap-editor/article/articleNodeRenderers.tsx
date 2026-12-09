@@ -498,10 +498,7 @@ export function createArticleNodeRenderers(context: ArticleNodeRenderContext) {
         onDoubleClick={(event) => handleNodeDoubleClick(node, event)}
         className={cn('group/node -mx-2 flex items-start gap-2.5 px-2 py-1', nodeHighlightClasses(node))}
       >
-        <span
-          className="mt-[0.68em] inline-block size-1.5 shrink-0 rounded-[2px] bg-muted-foreground/55"
-          aria-hidden
-        />
+        <span className="mt-[0.68em] inline-block size-1.5 shrink-0 rounded-[2px] bg-muted-foreground/55" aria-hidden />
         <div className="min-w-0 flex-1">
           <div className={cn('text-foreground/92', scale.body)}>
             {isConcealed ? (

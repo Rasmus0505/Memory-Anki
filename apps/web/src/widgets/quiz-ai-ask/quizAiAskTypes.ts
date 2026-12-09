@@ -16,15 +16,9 @@ export interface RunState {
   reconnecting: boolean
 }
 
-export interface ExtraPalaceRef {
-  id: number
-  title: string
-}
+export interface ExtraPalaceRef { id: number; title: string }
 
-export interface ExtraQuestionRef {
-  id: number
-  stem: string
-}
+export interface ExtraQuestionRef { id: number; stem: string }
 
 export interface ReplyMeta {
   thinking?: string

@@ -96,9 +96,7 @@ export function usePalacePracticeMode({
           reset()
         }
       } catch {
-        if (!cancelled) {
-          reset()
-        }
+        if (!cancelled) { reset() }
       } finally {
         if (!cancelled) {
           loadedPracticeSnapshotKeyRef.current = practiceSnapshotKey
@@ -108,9 +106,7 @@ export function usePalacePracticeMode({
     }
 
     void loadPracticeSnapshot()
-    return () => {
-      cancelled = true
-    }
+    return () => { cancelled = true }
   }, [editorState, palaceId, practiceSnapshotKey, reset, root, setRedNodeIds, setRevealMap])
 
   useEffect(() => {
@@ -134,17 +130,11 @@ export function usePalacePracticeMode({
     void persistSnapshot()
   }, [palaceId, practiceSnapshotLoaded, redNodeIds, revealMap, root])
 
-  const enterInlinePractice = useCallback(() => {
-    setEditorMode('recall')
-  }, [])
+  const enterInlinePractice = useCallback(() => { setEditorMode('recall') }, [])
 
-  const exitInlinePractice = useCallback(() => {
-    setEditorMode('edit')
-  }, [])
+  const exitInlinePractice = useCallback(() => { setEditorMode('edit') }, [])
 
-  const enterPreview = useCallback(() => {
-    setEditorMode('preview')
-  }, [])
+  const enterPreview = useCallback(() => { setEditorMode('preview') }, [])
 
   const toggleInlinePractice = useCallback(() => {
     if (editorMode === 'recall') {
@@ -167,9 +157,7 @@ export function usePalacePracticeMode({
   const restartInlinePractice = useCallback(async () => {
     reset()
     feedback.emitManualEvent('session_reset')
-    if (palaceId) {
-      await clearPracticeSessionProgressApi(palaceId)
-    }
+    if (palaceId) { await clearPracticeSessionProgressApi(palaceId) }
   }, [feedback, palaceId, reset])
 
   const activeMindMapEditorState = useMemo<MindMapEditorState | null>(

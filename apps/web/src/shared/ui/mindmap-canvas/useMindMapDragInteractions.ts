@@ -33,10 +33,7 @@ interface UseMindMapDragInteractionsInput {
   resetPreviewFeedback: () => void
 }
 
-function collectBlockedDescendants(
-  graphData: GraphData,
-  sourceIds: readonly string[],
-): Set<string> {
+function collectBlockedDescendants(graphData: GraphData, sourceIds: readonly string[]): Set<string> {
   const childrenByParent = new Map<string, string[]>()
   for (const node of graphData.nodes) {
     if (!node.parentId) continue
@@ -66,9 +63,7 @@ export function resolveDragSourceIds(
   // The root is the handle for the whole palace. Dragging it carries every
   // descendant along, matching the existing multi-select group-drag behavior.
   const primaryNode = graphData.nodes.find((node) => node.id === primaryId)
-  if (primaryNode?.parentId == null) {
-    return graphData.nodes.map((node) => node.id)
-  }
+  if (primaryNode?.parentId == null) { return graphData.nodes.map((node) => node.id) }
   const selected = selectedNodeIds?.includes(primaryId) ? selectedNodeIds.filter(Boolean) : [primaryId]
   const selectedSet = new Set(selected)
   const parentById = new Map(graphData.nodes.map((node) => [node.id, node.parentId ?? null]))
@@ -129,15 +124,11 @@ export function useMindMapDragInteractions({
     setPreviewState(next)
   }, [])
 
-  useEffect(() => {
-    isDraggingNodeRef.current = isDraggingNode
-  }, [isDraggingNode, isDraggingNodeRef])
+  useEffect(() => { isDraggingNodeRef.current = isDraggingNode }, [isDraggingNode, isDraggingNodeRef])
 
   useEffect(() => {
     return () => {
-      if (dragFrameRef.current !== null) {
-        cancelAnimationFrame(dragFrameRef.current)
-      }
+      if (dragFrameRef.current !== null) { cancelAnimationFrame(dragFrameRef.current) }
     }
   }, [])
 
@@ -240,23 +231,17 @@ export function useMindMapDragInteractions({
       const origins = new Map<string, { x: number; y: number }>()
       for (const sourceId of sourceIds) {
         const sourceNode = currentNodes.find((item) => item.id === sourceId)
-        if (sourceNode) {
-          origins.set(sourceId, { x: sourceNode.position.x, y: sourceNode.position.y })
-        }
+        if (sourceNode) { origins.set(sourceId, { x: sourceNode.position.x, y: sourceNode.position.y }) }
       }
       // Primary may already be slightly moved; prefer its start position from snapshot.
-      if (!origins.has(node.id)) {
-        origins.set(node.id, { x: node.position.x, y: node.position.y })
-      }
+      if (!origins.has(node.id)) { origins.set(node.id, { x: node.position.x, y: node.position.y }) }
       originPositionsRef.current = origins
       liveDragPositionsRef.current = new Map(origins)
       primaryOriginRef.current = origins.get(node.id) ?? { x: node.position.x, y: node.position.y }
       setLiveDragVersion((version) => version + 1)
 
       // Select for toolbar/multi-select, but drag no longer requires a prior click.
-      if (!latestSelected?.includes(node.id)) {
-        onNodeSelect(node.id)
-      }
+      if (!latestSelected?.includes(node.id)) { onNodeSelect(node.id) }
       // One sound for the whole structure-drag gesture (no hover chatter).
       dispatchGlobalFeedback('drag_start', { point: getEventFeedbackPoint(_event), origin: 'pointer' })
     },
@@ -317,15 +302,11 @@ export function useMindMapDragInteractions({
       if (pending) {
         const sourceIds = dragSourceIdsRef.current.length > 0 ? dragSourceIdsRef.current : [pending.node.id]
         const flushed = checkOverlap(pending.node.id, pending.node, pending.event, sourceIds)
-        if (flushed !== undefined) {
-          previewStateRef.current = flushed
-        }
+        if (flushed !== undefined) { previewStateRef.current = flushed }
       } else {
         const sourceIds = dragSourceIdsRef.current.length > 0 ? dragSourceIdsRef.current : [node.id]
         const flushed = checkOverlap(node.id, node, _event, sourceIds)
-        if (flushed !== undefined) {
-          previewStateRef.current = flushed
-        }
+        if (flushed !== undefined) { previewStateRef.current = flushed }
       }
 
       const activePreview = previewStateRef.current

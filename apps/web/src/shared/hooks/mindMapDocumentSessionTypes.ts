@@ -20,12 +20,6 @@ export interface MindMapDocumentSessionOptions<TResponse, TMeta> {
   onConflictResolved?: (ownerId: number) => void
 }
 export type PersistedMindMapSavePayload = MindMapEditorState & { expected_editor_fingerprint?: string | null }
-export interface ExternalStateGuard {
-  expectedFingerprint: string
-  releaseAt: number
-}
-export interface AdoptExternalStateOptions {
-  protectFromStaleLoads?: boolean
-  releaseAfterMs?: number
-}
+export interface ExternalStateGuard { expectedFingerprint: string; releaseAt: number }
+export interface AdoptExternalStateOptions { protectFromStaleLoads?: boolean; releaseAfterMs?: number }
 export type PersistedMindMapSaveStatus = 'saved' | 'saving' | 'unsaved' | 'error'

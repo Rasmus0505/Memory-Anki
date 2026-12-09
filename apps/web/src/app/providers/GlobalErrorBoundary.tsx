@@ -4,9 +4,7 @@ import { Button } from '@/shared/components/ui/button'
 import { ErrorState } from '@/shared/components/state-placeholders'
 import { logAppError } from '@/shared/logs/model/appLogs'
 
-interface ErrorBoundaryFallbackProps {
-  error: Error | null
-}
+interface ErrorBoundaryFallbackProps { error: Error | null }
 
 function GlobalErrorFallback({ error }: ErrorBoundaryFallbackProps) {
   return (
@@ -33,9 +31,7 @@ function GlobalErrorFallback({ error }: ErrorBoundaryFallbackProps) {
   )
 }
 
-interface GlobalErrorBoundaryState {
-  error: Error | null
-}
+interface GlobalErrorBoundaryState { error: Error | null }
 
 class GlobalErrorBoundaryImpl extends Component<
   PropsWithChildren<{ resetKey: string; fallback?: ReactNode }>,
@@ -58,15 +54,11 @@ class GlobalErrorBoundaryImpl extends Component<
   }
 
   componentDidUpdate(previousProps: PropsWithChildren<{ resetKey: string }>) {
-    if (this.state.error && previousProps.resetKey !== this.props.resetKey) {
-      this.setState({ error: null })
-    }
+    if (this.state.error && previousProps.resetKey !== this.props.resetKey) { this.setState({ error: null }) }
   }
 
   render() {
-    if (this.state.error) {
-      return this.props.fallback ?? <GlobalErrorFallback error={this.state.error} />
-    }
+    if (this.state.error) { return this.props.fallback ?? <GlobalErrorFallback error={this.state.error} /> }
     return this.props.children
   }
 }

@@ -1,13 +1,3 @@
-"""Product rules on top of FSRS: anchor phase, guardrails, retries.
-
-FSRS owns the intervals; these tests pin the rules the product adds on top of it:
-the two-checkpoint anchor phase for new cards, 困难 as a pass that never
-lengthens an interval, 忘记 as the only same-day retry, a pass always booking at
-least one day out, locked fill cards that do not move, and sprint mode that only
-shortens. ``INTERVAL_DAYS`` survives as a display projection, so the old stage
-arithmetic is still asserted where it is the compatibility surface rather than
-the scheduler.
-"""
 
 from datetime import date, datetime, time, timedelta
 
@@ -228,8 +218,6 @@ def test_the_recheck_passing_books_tomorrow():
 
     assert graduated.due_date == TODAY + timedelta(days=1)
     assert graduated.intraday_kind is None
-    # The re-check only closes the same-day step; the overnight check is still
-    # owed, so the card stays anchored.
     assert graduated.early_step == 0
 
 
@@ -383,11 +371,6 @@ def test_a_young_forget_does_not_enter_recovery():
 
 
 def test_a_row_without_fsrs_state_continues_from_its_legacy_position():
-    """Inherited and pre-switch rows have no FSRS checkpoint yet.
-
-    Passing an empty state must not make a mature unit look brand new: the
-    scheduler seeds from the row's stage/due date instead of booking one day.
-    """
     result = rate_unit(
         stage_index=9,
         has_passed=True,
@@ -471,12 +454,6 @@ def test_fuzz_never_produces_a_non_positive_interval():
             assert scheduled_interval_days(stage, fuzz_key=f"u{index}") >= 1
 
 
-# --- Sprint horizon -----------------------------------------------------------
-# A fixed exam date bounds the booking: nothing may be scheduled after the exam,
-# overshooting intervals are pulled into the last week, and the ladder itself
-# (landing stage, nominal interval, toolbar histogram) is untouched.
-
-
 from memory_anki.core.exam_horizon import resolve_sprint_horizon  # noqa: E402
 
 EXAM = date(2026, 12, 20)
@@ -522,10 +499,7 @@ def test_sprint_pulls_overshooting_reviews_into_the_last_week():
 def test_sprint_spreads_the_pulled_cohort():
     """A mature cohort must not all arrive on the eve of the exam."""
     horizon = _horizon()
-    days = {
-        horizon.schedule(365, today=SPRINT_TODAY, seed=f"unit-{index}")
-        for index in range(40)
-    }
+    days = {horizon.schedule(365, today=SPRINT_TODAY, seed=f"unit-{index}") for index in range(40)}
     assert len(days) >= 4, "pulled reviews collapsed onto too few days"
 
 
@@ -560,12 +534,20 @@ def test_sprint_does_not_change_the_landing_stage():
     """The cap moves the booked date only; the stage still names the grade."""
     horizon = _horizon()
     plain = rate_unit(
-        stage_index=5, has_passed=True, rating=3,
-        had_failure_in_encounter=False, today=SPRINT_TODAY, fuzz_key="unit-1",
+        stage_index=5,
+        has_passed=True,
+        rating=3,
+        had_failure_in_encounter=False,
+        today=SPRINT_TODAY,
+        fuzz_key="unit-1",
     )
     bounded = rate_unit(
-        stage_index=5, has_passed=True, rating=3,
-        had_failure_in_encounter=False, today=SPRINT_TODAY, fuzz_key="unit-1",
+        stage_index=5,
+        has_passed=True,
+        rating=3,
+        had_failure_in_encounter=False,
+        today=SPRINT_TODAY,
+        fuzz_key="unit-1",
         horizon=horizon,
     )
     assert bounded.stage_index == plain.stage_index == 6
@@ -574,11 +556,6 @@ def test_sprint_does_not_change_the_landing_stage():
 
 
 def test_locked_ahead_of_date_card_keeps_its_booked_date():
-    """A fill card proves nothing about retention, so sprint mode must not move it.
-
-    Its post-exam date is pulled by ``clamp_due_dates_for_sprint`` instead, which
-    is the one write path allowed to touch a booked due date.
-    """
     horizon = _horizon()
     booked = date(2027, 2, 18)
     result = rate_unit(
@@ -653,16 +630,12 @@ def test_replay_reproduces_the_anchor_and_the_guardrails():
         SimpleNamespace(
             created_at=datetime(2026, 9, 2, 4),
             rating=3,
-            before_state_json=before(
-                learned, early_step=0, has_passed=True, due=learned + timedelta(days=1)
-            ),
+            before_state_json=before(learned, early_step=0, has_passed=True, due=learned + timedelta(days=1)),
         ),
         SimpleNamespace(
             created_at=datetime(2026, 9, 5, 4),
             rating=3,
-            before_state_json=before(
-                learned, early_step=1, has_passed=True, due=learned + timedelta(days=4)
-            ),
+            before_state_json=before(learned, early_step=1, has_passed=True, due=learned + timedelta(days=4)),
         ),
     ]
 
@@ -671,6 +644,4 @@ def test_replay_reproduces_the_anchor_and_the_guardrails():
     assert replay.early_step == ANCHOR_GRADUATED_STEP
     assert replay.has_passed is True
     assert replay.due_date is not None
-    # Day 5 → the first FSRS booking, capped at 2.5x the three-day gap (7 days,
-    # plus at most one day of the per-unit ±5% spread).
     assert 7 <= (replay.due_date - date(2026, 9, 5)).days <= 8

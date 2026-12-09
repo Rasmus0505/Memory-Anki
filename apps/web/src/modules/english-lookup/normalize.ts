@@ -36,15 +36,6 @@ export function proxiedLookupAudioUrl(src: string | null | undefined): string | 
     trimmed.startsWith('/api/v1/english-lookup/audio') || trimmed.startsWith('/api/v1/english-lookup/voice') ||
     trimmed.startsWith('blob:') ||
     trimmed.startsWith('data:')
-  ) {
-    return trimmed
-  }
+  ) { return trimmed }
   return `/api/v1/english-lookup/audio?url=${encodeURIComponent(trimmed)}`
-}
-
-export function mergeLookupAudio(
-  current: { us: string | null; uk: string | null } | null | undefined,
-  next?: { us: string | null; uk: string | null } | null,
-): { us: string | null; uk: string | null } {
-  return { us: current?.us || next?.us || null, uk: current?.uk || next?.uk || null }
 }

@@ -43,9 +43,7 @@ function reviewEventToSceneKey(event: ReviewFeedbackEvent): FeedbackSceneKey {
 
 function shouldPlaySceneAudio(settings: ReviewFeedbackSettings, sceneKey: FeedbackSceneKey) {
   const scene = settings.scenes[sceneKey]
-  if (sceneKey === 'review' && !resolveFeedbackChannels(settings).learningSounds) {
-    return false
-  }
+  if (sceneKey === 'review' && !resolveFeedbackChannels(settings).learningSounds) { return false }
   return settings.soundEnabled && scene.enabled && scene.soundEnabled
 }
 
@@ -73,12 +71,8 @@ function deriveFxIntensity(args: { animationEnabled: boolean; reducedMotion: boo
   // 普通翻卡为轻档，避免每次小爆发过强。
   if (
     args.event === 'branch_clear' || args.event === 'all_clear_ready' || args.event === 'session_complete'
-  ) {
-    return 'full'
-  }
-  if (args.event === 'card_reveal') {
-    return 'soft'
-  }
+  ) { return 'full' }
+  if (args.event === 'card_reveal') { return 'soft' }
   return 'full'
 }
 
@@ -126,11 +120,7 @@ export function useReviewFeedback({ root, revealMap, revealedNonRootCount, total
   const milestoneCelebrationNonceRef = React.useRef(0)
 
   const getCelebrationDecision = React.useCallback(
-    (
-      kind: CelebrationEventKey,
-      nowMs: number,
-      options?: { ignoreCooldown?: boolean },
-    ): CelebrationDecision => {
+    (kind: CelebrationEventKey, nowMs: number, options?: { ignoreCooldown?: boolean }): CelebrationDecision => {
       const ignoreCooldown = options?.ignoreCooldown ?? false
       // Nothing to play or show at all. The two channel switches are the
       // whole story now that the redundant immersive/quiet mode is gone.
@@ -139,15 +129,11 @@ export function useReviewFeedback({ root, revealMap, revealedNonRootCount, total
       }
       if (
         (kind === 'milestone' || kind === 'branch_clear') && !resolveFeedbackChannels(settings).milestoneEffects
-      ) {
-        return { allowed: false, soundEnabled: false, animationEnabled: false }
-      }
+      ) { return { allowed: false, soundEnabled: false, animationEnabled: false } }
       if (
         (kind === 'all_clear_ready' || kind === 'session_complete') &&
         !resolveFeedbackChannels(settings).completionEffects
-      ) {
-        return { allowed: false, soundEnabled: false, animationEnabled: false }
-      }
+      ) { return { allowed: false, soundEnabled: false, animationEnabled: false } }
 
       const eventConfig =
         kind === 'milestone'
@@ -155,9 +141,7 @@ export function useReviewFeedback({ root, revealMap, revealedNonRootCount, total
           : kind === 'branch_clear'
             ? settings.celebration.branchClear
             : kind === 'all_clear_ready' ? settings.celebration.allClearReady : settings.celebration.sessionComplete
-      if (!eventConfig.enabled) {
-        return { allowed: false, soundEnabled: false, animationEnabled: false }
-      }
+      if (!eventConfig.enabled) { return { allowed: false, soundEnabled: false, animationEnabled: false } }
 
       const lastGlobalAtMs = lastCelebrationAtMsRef.current
       const lastEventAtMs = lastCelebrationByKindRef.current[kind]
@@ -166,9 +150,7 @@ export function useReviewFeedback({ root, revealMap, revealedNonRootCount, total
       const eventCooldownMs = kind === 'session_complete' ? 0 : (eventConfig as CooldownCelebrationConfig).cooldownMs
       const eventReady = ignoreCooldown || lastEventAtMs == null || nowMs - lastEventAtMs >= eventCooldownMs
 
-      if (!globalReady || !eventReady) {
-        return { allowed: false, soundEnabled: false, animationEnabled: false }
-      }
+      if (!globalReady || !eventReady) { return { allowed: false, soundEnabled: false, animationEnabled: false } }
 
       lastCelebrationAtMsRef.current = nowMs
       lastCelebrationByKindRef.current[kind] = nowMs
@@ -211,12 +193,8 @@ export function useReviewFeedback({ root, revealMap, revealedNonRootCount, total
 
   React.useEffect(() => {
     return () => {
-      if (flashTimerRef.current != null) {
-        window.clearTimeout(flashTimerRef.current)
-      }
-      if (completionTimerRef.current != null) {
-        window.clearTimeout(completionTimerRef.current)
-      }
+      if (flashTimerRef.current != null) { window.clearTimeout(flashTimerRef.current) }
+      if (completionTimerRef.current != null) { window.clearTimeout(completionTimerRef.current) }
     }
   }, [])
 
@@ -224,12 +202,7 @@ export function useReviewFeedback({ root, revealMap, revealedNonRootCount, total
     const previousRevealMap = previousRevealMapRef.current
     previousRevealMapRef.current = revealMap
 
-    const transition = deriveReviewFeedbackTransition({
-      previousRevealMap,
-      nextRevealMap: revealMap,
-      root,
-      revealMode,
-    })
+    const transition = deriveReviewFeedbackTransition({ previousRevealMap, nextRevealMap: revealMap, root, revealMode })
     if (transition.events.length === 0) {
       setAllClearReady(transition.allClearReady)
       rewardSnapshotRef.current = {...rewardSnapshotRef.current, allClearReady: transition.allClearReady }
@@ -273,9 +246,7 @@ export function useReviewFeedback({ root, revealMap, revealedNonRootCount, total
     const nextFlashState =
       settings.animationEnabled && !reducedMotion ? nextRewardSnapshot.feedbackFlashState : 'idle'
     setFeedbackFlashState(nextFlashState)
-    if (flashTimerRef.current != null) {
-      window.clearTimeout(flashTimerRef.current)
-    }
+    if (flashTimerRef.current != null) { window.clearTimeout(flashTimerRef.current) }
     if (nextFlashState !== 'idle') {
       flashTimerRef.current = window.setTimeout(() => {
         flashTimerRef.current = null
@@ -294,9 +265,7 @@ export function useReviewFeedback({ root, revealMap, revealedNonRootCount, total
     if (surprise) {
       lastSurpriseAtMsRef.current = nowMs
       setSurpriseText(getReviewSurpriseCopy(nextRewardSnapshot.comboCount, milestoneSteps))
-    } else if (transition.events.includes('all_clear_ready')) {
-      setSurpriseText('整张宫殿已经亮起来了。')
-    }
+    } else if (transition.events.includes('all_clear_ready')) { setSurpriseText('整张宫殿已经亮起来了。') }
 
     for (const event of transition.events) {
       if (event === 'card_reveal') continue
@@ -384,9 +353,7 @@ export function useReviewFeedback({ root, revealMap, revealedNonRootCount, total
   ])
 
   const updateSettings = React.useCallback(
-    (
-      nextSettings: | ReviewFeedbackSettings | ((current: ReviewFeedbackSettings) => ReviewFeedbackSettings),
-    ) => {
+    (nextSettings: | ReviewFeedbackSettings | ((current: ReviewFeedbackSettings) => ReviewFeedbackSettings)) => {
       setSettings((current) => {
         const candidate = typeof nextSettings === 'function' ? nextSettings(current) : nextSettings
         return writeReviewFeedbackSettings(candidate)
@@ -407,9 +374,7 @@ export function useReviewFeedback({ root, revealMap, revealedNonRootCount, total
         setComboCount(0)
         setMaxComboCount(0)
         setNextMilestone(getReviewComboMilestones(milestoneSteps)[0] ?? null)
-        setMilestoneLabel(
-          getReviewMilestoneLabel(milestoneSteps, getReviewComboMilestones(milestoneSteps)[0] ?? null),
-        )
+        setMilestoneLabel(getReviewMilestoneLabel(milestoneSteps, getReviewComboMilestones(milestoneSteps)[0] ?? null))
         setAllClearReady(false)
         setSurpriseText(null)
         setMilestoneCelebration(null)
@@ -424,9 +389,7 @@ export function useReviewFeedback({ root, revealMap, revealedNonRootCount, total
         setFeedbackFlashState('session_complete')
       } else if (
         event === 'session_reset' && settings.animationEnabled && !reducedMotion
-      ) {
-        setFeedbackFlashState('session_reset')
-      }
+      ) { setFeedbackFlashState('session_reset') }
       if (
         event === 'session_reset' ||
         (
@@ -465,12 +428,8 @@ export function useReviewFeedback({ root, revealMap, revealedNonRootCount, total
     const nowMs = Date.now()
     const celebrationDecision = getCelebrationDecision('session_complete', nowMs, { ignoreCooldown: true })
     emitManualEvent('session_complete')
-    if (celebrationDecision.animationEnabled) {
-      setCompletionCeremonyActive(true)
-    }
-    if (completionTimerRef.current != null) {
-      window.clearTimeout(completionTimerRef.current)
-    }
+    if (celebrationDecision.animationEnabled) { setCompletionCeremonyActive(true) }
+    if (completionTimerRef.current != null) { window.clearTimeout(completionTimerRef.current) }
     await new Promise<void>((resolve) => {
       completionTimerRef.current = window.setTimeout(() => {
         completionTimerRef.current = null
@@ -480,11 +439,7 @@ export function useReviewFeedback({ root, revealMap, revealedNonRootCount, total
     })
   }, [emitManualEvent, getCelebrationDecision, reducedMotion])
 
-  const progressPercent = getReviewProgressPercent(
-    allClearReady,
-    revealedNonRootCount,
-    Math.max(totalNodeCount - 1, 0),
-  )
+  const progressPercent = getReviewProgressPercent(allClearReady, revealedNonRootCount, Math.max(totalNodeCount - 1, 0))
   const progressTone = getReviewProgressTone(progressPercent)
   const animationEnabled = settings.animationEnabled && !reducedMotion
 

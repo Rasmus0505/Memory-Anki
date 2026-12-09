@@ -49,9 +49,7 @@ function effectTiming(effect: UnitRatingEffectDto): EffectTiming {
     return { kind: 'recorded', dueDate: localDateLabel(effect.target_due_date) }
   }
   if (effect.passed) {
-    if (effect.intraday_kind === 'step') {
-      return { kind: 'step', gap: retryGapLabel(effect.retry_after_minutes) }
-    }
+    if (effect.intraday_kind === 'step') { return { kind: 'step', gap: retryGapLabel(effect.retry_after_minutes) } }
     return { kind: 'pass', gapDays: passedGapDays(effect), dueDate: localDateLabel(effect.target_due_date) }
   }
   if (effect.intraday_exhausted) return { kind: 'exhausted' }
@@ -59,10 +57,7 @@ function effectTiming(effect: UnitRatingEffectDto): EffectTiming {
 }
 
 /** The consequence as one sentence: effect strip, aria-label and title. */
-export function ratingEffectLabel(
-  effect: UnitRatingEffectDto,
-  currentIntervalDays?: number | null,
-) {
+export function ratingEffectLabel(effect: UnitRatingEffectDto, currentIntervalDays?: number | null) {
   const timing = effectTiming(effect)
   const before = intervalBeforeLabel(currentIntervalDays)
   switch (timing.kind) {
@@ -77,9 +72,7 @@ export function ratingEffectLabel(
     case 'exhausted':
       return '今天已重练 3 次 · 明天再练'
     case 'retry':
-      if (before) {
-        return timing.gap ? `${before} → 今天 · ${timing.gap}重练` : `${before} → 今天`
-      }
+      if (before) { return timing.gap ? `${before} → 今天 · ${timing.gap}重练` : `${before} → 今天` }
       return timing.gap ? `${timing.gap}重练 · 今天` : '今天再练'
   }
 }
@@ -98,10 +91,7 @@ export interface RatingEffectLines {
  * so the face stacks instead of truncating the date away. Only the face drops
  * 「一次」 from the 20-minute re-check; the strip and accessible name keep it.
  */
-export function ratingEffectLines(
-  effect: UnitRatingEffectDto,
-  currentIntervalDays?: number | null,
-): RatingEffectLines {
+export function ratingEffectLines(effect: UnitRatingEffectDto, currentIntervalDays?: number | null): RatingEffectLines {
   const timing = effectTiming(effect)
   const before = intervalBeforeLabel(currentIntervalDays)
   switch (timing.kind) {

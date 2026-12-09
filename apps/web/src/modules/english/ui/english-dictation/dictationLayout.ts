@@ -40,7 +40,6 @@ function clampNumber(value: unknown, min: number, max: number, fallback: number)
   return Math.min(max, Math.max(min, value))
 }
 
-
 export type MaskDragMode = 'move' | 'n' | 's' | 'e' | 'w' | 'ne' | 'nw' | 'se' | 'sw'
 
 export function applyMaskDrag(
@@ -92,10 +91,7 @@ export function applyMaskDrag(
   return clampMaskRect({ x, y, w, h })
 }
 
-interface SyncedDictationMaskEntry {
-  rect?: Partial<MaskRect>
-  enabled?: boolean
-}
+interface SyncedDictationMaskEntry { rect?: Partial<MaskRect>; enabled?: boolean }
 
 function isMaskRecordMap(value: unknown): value is Record<string, SyncedDictationMaskEntry> {
   return Boolean(value && typeof value === 'object' && !Array.isArray(value))
@@ -168,14 +164,6 @@ export function writeMaskEnabled(courseId: number, enabled: boolean) {
   map[key] = { ...map[key], enabled }
   void saveClientPreference('english_dictation_masks', map as unknown as Record<string, unknown>)
 }
-
-export function formatClock(ms: number) {
-  const totalSeconds = Math.max(0, Math.floor((Number.isFinite(ms) ? ms : 0) / 1000))
-  const minutes = Math.floor(totalSeconds / 60)
-  const seconds = totalSeconds % 60
-  return `${minutes}:${String(seconds).padStart(2, '0')}`
-}
-
 export function formatStudyDuration(ms: number) {
   const seconds = Math.max(0, Math.round(ms / 1000))
   if (seconds < 60) return `${seconds} 秒`

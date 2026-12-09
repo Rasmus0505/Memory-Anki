@@ -15,10 +15,7 @@ import { formatDiagnosisMemoryPromptBlock, type RemediationDiagnosisEntry } from
 export type RemediationPromptStrategy =
   | 'adaptive_tiered' | 'sibling_trap' | 'exam_transfer' | 'anchor_breakdown' | 'raw_only'
 
-export interface RemediationStrategyMeta {
-  id: RemediationPromptStrategy
-  label: string
-}
+export interface RemediationStrategyMeta { id: RemediationPromptStrategy; label: string }
 
 export const REMEDIATION_PROMPT_STRATEGIES: readonly RemediationStrategyMeta[] = [
   { id: 'adaptive_tiered', label: '自适应分级' },
@@ -115,10 +112,7 @@ export interface ExamExemplar {
 }
 
 /** 一道题最近一次做错：当时误选了什么、正确答案是什么。 */
-export interface WrongAttemptRecord {
-  selected_text?: string | null
-  correct_text?: string | null
-}
+export interface WrongAttemptRecord { selected_text?: string | null; correct_text?: string | null }
 
 export function wrongHistoryBlock(
   history: Readonly<Record<string, readonly WrongAttemptRecord[]>>,
@@ -209,11 +203,7 @@ export function explanationDirective(depth: AttackPackExplanationDepth): string 
 }
 
 /** 命题人身份：按宫殿所在学科切换，而不是写死某一门课。 */
-export function examinerIdentity(
-  location: LearnerLocation | undefined,
-  examTarget: string,
-  role = '命题专家',
-): string {
+export function examinerIdentity(location: LearnerLocation | undefined, examTarget: string, role = '命题专家'): string {
   const subject = location?.subject?.trim()
   const target = examTarget.trim()
   if (subject && target) return `${subject}考研（${target}）${role}`

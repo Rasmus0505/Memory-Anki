@@ -63,10 +63,7 @@ const DialogModalContext = createContext<{ modal: boolean; open: boolean }>({ mo
 const DialogTitleTextContext = createContext<((title: string) => void) | null>(null)
 const DialogDragHandleContext = createContext< ((event: ReactPointerEvent<HTMLElement>) => void) | null >(null)
 
-function containsDialogPart(
-  children: ReactNode,
-  part: typeof DialogTitle | typeof DialogDescription,
-): boolean {
+function containsDialogPart(children: ReactNode, part: typeof DialogTitle | typeof DialogDescription): boolean {
   let found = false
   Children.forEach(children, (child) => {
     if (found || !isValidElement(child)) return
@@ -255,9 +252,7 @@ const DialogContent = forwardRef<
         })
         if (
           next.x === current.x && next.y === current.y && next.width === current.width && next.height === current.height
-        ) {
-          return current
-        }
+        ) { return current }
         return next
       })
     })
@@ -349,9 +344,7 @@ const DialogContent = forwardRef<
       if (
         !allowControlDrag && target instanceof Element &&
         target.closest('button,a,input,textarea,select,[role="button"],[data-dialog-window-control="true"]')
-      ) {
-        return
-      }
+      ) { return }
       autoCenterLockedRef.current = true
       interactionRef.current = {
         type: 'drag',

@@ -23,9 +23,7 @@ describe('dateTime timezone contract', () => {
     const iso = formatUtcApiDateTime(localOneAm)
     expect(iso.endsWith('Z')).toBe(true)
     // China CST is UTC+8 → 01:00 local is previous day 17:00 UTC
-    if (localOneAm.getTimezoneOffset() === -480) {
-      expect(iso).toBe('2026-07-21T17:00:00.000Z')
-    }
+    if (localOneAm.getTimezoneOffset() === -480) { expect(iso).toBe('2026-07-21T17:00:00.000Z') }
   })
 
   it('round-trips local datetime-local inputs without +8h skew', () => {

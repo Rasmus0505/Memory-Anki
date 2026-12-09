@@ -54,13 +54,9 @@ export function useMindMapMenusAndEdges({
   const [edgeMenu, setEdgeMenu] = useState<MindMapEdgeMenuState | null>(null)
   const [selectedEdgeId, setSelectedEdgeId] = useState<string | null>(null)
 
-  const closeNodeMenu = useCallback(() => {
-    setCtxMenu(null)
-  }, [])
+  const closeNodeMenu = useCallback(() => { setCtxMenu(null) }, [])
 
-  const closeEdgeMenu = useCallback(() => {
-    setEdgeMenu(null)
-  }, [])
+  const closeEdgeMenu = useCallback(() => { setEdgeMenu(null) }, [])
 
   const clearEdgeSelection = useCallback(() => {
     setSelectedEdgeId(null)
@@ -75,9 +71,7 @@ export function useMindMapMenusAndEdges({
       // Same rule as multi-drag: right-clicking an already-selected node keeps the multi-set.
       const alreadySelected = selectedNodeIds.includes(nodeId)
       const targetNodeIds = alreadySelected && selectedNodeIds.length > 1 ? [...selectedNodeIds] : [nodeId]
-      if (!alreadySelected) {
-        onNodeSelect(nodeId)
-      }
+      if (!alreadySelected) { onNodeSelect(nodeId) }
       if (contextActionOnly && onNodeContextAction) {
         setCtxMenu(null)
         onNodeContextAction(nodeId)
@@ -111,9 +105,7 @@ export function useMindMapMenusAndEdges({
       setEdgeMenu(null)
       const additive = !readonly && (event.ctrlKey || event.metaKey)
       onNodeSelect(node.id, additive ? { additive: true } : undefined)
-      if (!additive) {
-        onNodeActivate?.(node.id)
-      }
+      if (!additive) { onNodeActivate?.(node.id) }
       if (mobileGuidedActive && nodeClickViewportPolicy === 'guided-center' && !additive) {
         centerNodeInCanvas(node.id)
       }
@@ -123,16 +115,12 @@ export function useMindMapMenusAndEdges({
   )
 
   const handleNodeMouseEnter = useCallback(
-    (_event: MouseEvent, node: Node) => {
-      onNodeHover?.(node.id)
-    },
+    (_event: MouseEvent, node: Node) => { onNodeHover?.(node.id) },
     [onNodeHover],
   )
 
   const handleNodeMouseLeave = useCallback(
-    () => {
-      onNodeHover?.(null)
-    },
+    () => { onNodeHover?.(null) },
     [onNodeHover],
   )
 
@@ -163,13 +151,7 @@ export function useMindMapMenusAndEdges({
       event.stopPropagation()
       setCtxMenu(null)
       setSelectedEdgeId(edge.id)
-      setEdgeMenu({
-        x: event.clientX,
-        y: event.clientY,
-        edgeId: edge.id,
-        sourceId: edge.source,
-        targetId: edge.target,
-      })
+      setEdgeMenu({ x: event.clientX, y: event.clientY, edgeId: edge.id, sourceId: edge.source, targetId: edge.target })
       onNodeSelect(null)
       dispatchGlobalFeedback('node_select', {
         point: { x: event.clientX, y: event.clientY },

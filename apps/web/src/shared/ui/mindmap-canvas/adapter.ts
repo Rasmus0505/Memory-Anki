@@ -68,10 +68,7 @@ export interface MindMapEdge {
   renderStyle?: { stroke: string; strokeWidth: number }
 }
 
-export interface GraphData {
-  nodes: MindMapNode[]
-  edges: MindMapEdge[]
-}
+export interface GraphData { nodes: MindMapNode[]; edges: MindMapEdge[] }
 
 export interface TreeNodeLike {
   id: number

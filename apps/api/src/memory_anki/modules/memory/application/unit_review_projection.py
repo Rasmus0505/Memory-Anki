@@ -398,21 +398,6 @@ def _unit_hashes_lag(
     return False
 
 
-def _reconcile_if_unit_hashes_lag(session: Session, palace_id: int) -> bool:
-    """Flush-only reconcile when hashes lag. Does not commit (caller owns txn)."""
-    from .unit_reconcile import reconcile_palace_units
-
-    try:
-        _tree, definitions = resolve_unit_definitions(session, palace_id)
-    except ValueError:
-        return False
-    states = _active_states(session, palace_id)
-    if not _unit_hashes_lag(states, definitions):
-        return False
-    reconcile_palace_units(session, palace_id)
-    return True
-
-
 def get_palace_unit_projection(
     session: Session,
     palace_id: int,

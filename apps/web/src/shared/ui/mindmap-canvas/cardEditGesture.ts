@@ -30,12 +30,7 @@ export function isCardEditControlTarget(target: EventTarget | null): boolean {
   return Boolean(element?.closest(CARD_EDIT_CONTROL_SELECTOR))
 }
 
-export function pointInsideCardRect(
-  x: number,
-  y: number,
-  rect: CardEditPressRect,
-  slop = FELL_THROUGH_SLOP_PX,
-): boolean {
+export function pointInsideCardRect(x: number, y: number, rect: CardEditPressRect, slop = FELL_THROUGH_SLOP_PX): boolean {
   return x >= rect.left - slop && x <= rect.right + slop && y >= rect.top - slop && y <= rect.bottom + slop
 }
 
@@ -69,13 +64,6 @@ export function registerCardEditCompleter(nodeId: string, completer: Completer) 
     if (completers.size === 0) removeFellThroughListener()
   }
 }
-
-export function resetCardEditGestureState() {
-  armedPresses.clear()
-  editGestureEpoch += 1
-  suppressPaneDblClickUntil = 0
-}
-
 function ensureFellThroughListener() {
   if (listening || typeof window === 'undefined') return
   listening = true

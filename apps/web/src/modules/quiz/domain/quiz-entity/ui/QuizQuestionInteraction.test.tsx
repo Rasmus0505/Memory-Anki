@@ -1,9 +1,6 @@
 import { fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import {
-  QuizQuestionInteraction,
-  type QuizRuntimeState,
-} from '@/modules/quiz/domain/quiz-entity'
+import { QuizQuestionInteraction, type QuizRuntimeState } from '@/modules/quiz/domain/quiz-entity'
 import type { PalaceQuizQuestionDraft } from '@/shared/api/contracts'
 import { resetClientPreferenceCacheForTest } from '@/shared/preferences/clientPreferences'
 import { saveQuizAnswerMode } from '@/modules/quiz/domain/quiz-entity/model/quizAnswerModeSettings'
@@ -17,9 +14,7 @@ function renderInteraction(question: PalaceQuizQuestionDraft, initialState: Quiz
       <QuizQuestionInteraction
         question={question}
         state={latestState}
-        onStateChange={(updater) => {
-          latestState = updater(latestState)
-        }}
+        onStateChange={(updater) => { latestState = updater(latestState) }}
       />
     )
   }
@@ -33,9 +28,7 @@ function renderInteraction(question: PalaceQuizQuestionDraft, initialState: Quiz
         <QuizQuestionInteraction
           question={question}
           state={latestState}
-          onStateChange={(updater) => {
-            latestState = updater(latestState)
-          }}
+          onStateChange={(updater) => { latestState = updater(latestState) }}
         />,
       ),
   }
@@ -68,10 +61,7 @@ describe('QuizQuestionInteraction', () => {
       question_type: 'true_false',
       stem: 'DNA 复制只发生在分裂后期。',
       options: [],
-      answer_payload: {
-        correct_answer: false,
-        false_explanation: 'DNA 复制发生在间期。',
-      },
+      answer_payload: { correct_answer: false, false_explanation: 'DNA 复制发生在间期。' },
       analysis: '复制在细胞分裂前完成准备。',
       source_meta: {
         source_kind: 'manual',
@@ -95,12 +85,7 @@ describe('QuizQuestionInteraction', () => {
     const { rerenderWithLatestState } = renderInteraction({
       question_type: 'multiple_choice',
       stem: '下列属于细胞结构的有？',
-      options: [
-        { id: 'A', text: '细胞膜' },
-        { id: 'B', text: '细胞核' },
-        { id: 'C', text: '细胞壁' },
-        { id: 'D', text: '核糖体' },
-      ],
+      options: [{ id: 'A', text: '细胞膜' }, { id: 'B', text: '细胞核' }, { id: 'C', text: '细胞壁' }, { id: 'D', text: '核糖体' }],
       answer_payload: { correct_option_id: 'A', correct_option_ids: ['A', 'B', 'D'] },
       analysis: '细胞膜、细胞核和核糖体都属于细胞结构。',
       source_meta: MANUAL_SOURCE,
@@ -124,16 +109,12 @@ describe('QuizQuestionInteraction', () => {
       question_type: 'fill_blank',
       stem: '写出细胞中的供能结构。',
       options: [],
-      answer_payload: {
-        blanks: [{ id: '空1', answer: '线粒体', aliases: ['mitochondria'] }],
-      },
+      answer_payload: { blanks: [{ id: '空1', answer: '线粒体', aliases: ['mitochondria'] }] },
       analysis: '线粒体是细胞主要供能结构。',
       source_meta: MANUAL_SOURCE,
     })
 
-    fireEvent.change(screen.getByPlaceholderText('先写下你的答案，再点击提交'), {
-      target: { value: '线粒体' },
-    })
+    fireEvent.change(screen.getByPlaceholderText('先写下你的答案，再点击提交'), { target: { value: '线粒体' } })
     rerenderWithLatestState()
     fireEvent.click(screen.getByRole('button', { name: '提交答案' }))
     rerenderWithLatestState()
@@ -186,10 +167,7 @@ describe('QuizQuestionInteraction', () => {
       stem: '按步骤排序。',
       options: [],
       answer_payload: {
-        items: [
-          { id: 'o1', text: 'DNA 复制' },
-          { id: 'o2', text: '细胞分裂' },
-        ],
+        items: [{ id: 'o1', text: 'DNA 复制' }, { id: 'o2', text: '细胞分裂' }],
         correct_order_ids: ['o1', 'o2'],
       },
       analysis: '先复制遗传物质，再进入分裂。',
@@ -219,14 +197,8 @@ describe('QuizQuestionInteraction', () => {
       stem: '把结构归到对应系统。',
       options: [],
       answer_payload: {
-        categories: [
-          { id: 'c1', name: '细胞器' },
-          { id: 'c2', name: '细胞结构' },
-        ],
-        items: [
-          { id: 'i1', text: '线粒体', category_id: 'c1' },
-          { id: 'i2', text: '细胞膜', category_id: 'c2' },
-        ],
+        categories: [{ id: 'c1', name: '细胞器' }, { id: 'c2', name: '细胞结构' }],
+        items: [{ id: 'i1', text: '线粒体', category_id: 'c1' }, { id: 'i2', text: '细胞膜', category_id: 'c2' }],
       },
       analysis: '线粒体属于细胞器，细胞膜属于细胞结构。',
       source_meta: {
@@ -261,10 +233,7 @@ describe('QuizQuestionInteraction', () => {
     const question = {
       question_type: 'multiple_choice' as const,
       stem: '细胞的供能结构是？',
-      options: [
-        { id: 'A', text: '细胞膜' },
-        { id: 'B', text: '线粒体' },
-      ],
+      options: [{ id: 'A', text: '细胞膜' }, { id: 'B', text: '线粒体' }],
       answer_payload: { correct_option_id: 'B' },
       analysis: '线粒体是主要供能结构。',
       source_meta: MANUAL_SOURCE,
@@ -307,10 +276,7 @@ describe('QuizQuestionInteraction', () => {
     const question = {
       question_type: 'multiple_choice' as const,
       stem: '细胞的供能结构是？',
-      options: [
-        { id: 'A', text: '细胞膜' },
-        { id: 'B', text: '线粒体' },
-      ],
+      options: [{ id: 'A', text: '细胞膜' }, { id: 'B', text: '线粒体' }],
       answer_payload: { correct_option_id: 'B' },
       analysis: '线粒体是主要供能结构。',
       source_meta: MANUAL_SOURCE,
@@ -340,10 +306,7 @@ describe('QuizQuestionInteraction', () => {
     const { rerenderWithLatestState } = renderInteraction({
       question_type: 'multiple_choice',
       stem: '细胞的供能结构是？',
-      options: [
-        { id: 'A', text: '细胞膜' },
-        { id: 'B', text: '线粒体' },
-      ],
+      options: [{ id: 'A', text: '细胞膜' }, { id: 'B', text: '线粒体' }],
       answer_payload: { correct_option_id: 'B' },
       analysis: '线粒体是主要供能结构。',
       source_meta: MANUAL_SOURCE,
@@ -377,10 +340,7 @@ describe('QuizQuestionInteraction', () => {
     const { rerenderWithLatestState } = renderInteraction({
       question_type: 'multiple_choice',
       stem: '细胞的供能结构是？',
-      options: [
-        { id: 'A', text: '细胞膜' },
-        { id: 'B', text: '线粒体' },
-      ],
+      options: [{ id: 'A', text: '细胞膜' }, { id: 'B', text: '线粒体' }],
       answer_payload: { correct_option_id: 'B' },
       analysis: '线粒体是主要供能结构。',
       source_meta: MANUAL_SOURCE,
@@ -390,9 +350,7 @@ describe('QuizQuestionInteraction', () => {
     expect(screen.getByPlaceholderText('先写下你的答案，再点击提交')).toBeTruthy()
     expect(screen.queryByRole('button', { name: /线粒体/ })).toBeNull()
 
-    fireEvent.change(screen.getByPlaceholderText('先写下你的答案，再点击提交'), {
-      target: { value: '线粒体负责供能' },
-    })
+    fireEvent.change(screen.getByPlaceholderText('先写下你的答案，再点击提交'), { target: { value: '线粒体负责供能' } })
     rerenderWithLatestState()
     fireEvent.click(screen.getByRole('button', { name: '提交答案' }))
     rerenderWithLatestState()
@@ -426,23 +384,14 @@ describe('QuizQuestionInteraction', () => {
     expect(screen.getByText('B. 教育的最终目的在于满足社会的要求')).toBeTruthy()
     expect(screen.queryByText('B. 教育的最终目的在于满足社会的要求（原题例外项）')).toBeNull()
     expect(screen.queryByText('B. 教育的最终目的在于满足社会的要求（正确答案）')).toBeNull()
-    expect(
-      screen.getByText(
-        (_, node) =>
-          node?.textContent ===
-          '答案：教育应培养全面和谐发展的个人；教学要适应儿童的年龄特征\n其余选项符合其观点。',
-      ),
-    ).toBeTruthy()
+    expect(screen.getByText((_, node) => node?.textContent === '答案：教育应培养全面和谐发展的个人；教学要适应儿童的年龄特征\n其余选项符合其观点。')).toBeTruthy()
   })
 
   it('submits a converted multiple-choice recall with Enter', () => {
     const { rerenderWithLatestState } = renderInteraction({
       question_type: 'multiple_choice',
       stem: '细胞的供能结构是？',
-      options: [
-        { id: 'A', text: '细胞膜' },
-        { id: 'B', text: '线粒体' },
-      ],
+      options: [{ id: 'A', text: '细胞膜' }, { id: 'B', text: '线粒体' }],
       answer_payload: { correct_option_id: 'B' },
       analysis: '线粒体是主要供能结构。',
       source_meta: MANUAL_SOURCE,
@@ -473,9 +422,7 @@ describe('QuizQuestionInteraction', () => {
     const textarea = screen.getByPlaceholderText('先写下你的答案，再点击提交')
     fireEvent.change(textarea, { target: { value: '保证传递' } })
     rerenderWithLatestState()
-    fireEvent.keyDown(screen.getByPlaceholderText('先写下你的答案，再点击提交'), {
-      key: 'Enter',
-    })
+    fireEvent.keyDown(screen.getByPlaceholderText('先写下你的答案，再点击提交'), { key: 'Enter' })
     rerenderWithLatestState()
     expect(screen.getByText('保证遗传信息稳定传递。')).toBeTruthy()
   })

@@ -10,9 +10,7 @@ interface UsePalaceListCardActionsOptions {
 }
 
 export function palaceReviewPath(palaceId: number, subjectId?: string | null) {
-  if (subjectId && /^\d+$/.test(subjectId)) {
-    return `/palaces/${palaceId}/review?subjectId=${subjectId}`
-  }
+  if (subjectId && /^\d+$/.test(subjectId)) { return `/palaces/${palaceId}/review?subjectId=${subjectId}` }
   return `/palaces/${palaceId}/review`
 }
 

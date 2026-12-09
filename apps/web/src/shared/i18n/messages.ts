@@ -18,18 +18,6 @@ export const APP_MESSAGES = {
 
 export type AppMessageKey = keyof typeof APP_MESSAGES
 
-function normalizeLocale(locale: string | null | undefined): AppLocale {
-  return SUPPORTED_LOCALES.includes(locale as AppLocale) ? (locale as AppLocale) : DEFAULT_LOCALE
-}
-
-export function getAppLocale(rawLocale?: string | null): AppLocale {
-  if (rawLocale) return normalizeLocale(rawLocale)
-  if (typeof navigator !== 'undefined') {
-    return normalizeLocale(navigator.language)
-  }
-  return DEFAULT_LOCALE
-}
-
 export function translateAppMessage(
   key: AppMessageKey,
   params?: Record<string, string | number>,

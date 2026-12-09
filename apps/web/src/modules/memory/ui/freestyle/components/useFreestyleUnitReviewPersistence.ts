@@ -68,10 +68,7 @@ export function useFreestyleUnitReviewPersistence({
 
   useEffect(() => () => clearSaveStatusTimer(), [clearSaveStatusTimer])
 
-  const persistEdit = useCallback(async (
-    state: MindMapEditorState,
-    options?: PersistPalaceEditorOptions,
-  ) => {
+  const persistEdit = useCallback(async (state: MindMapEditorState, options?: PersistPalaceEditorOptions) => {
     pendingPersistRef.current = {
       state,
       persistOptions: options && Object.keys(options).length > 0 ? options : undefined,
@@ -100,9 +97,7 @@ export function useFreestyleUnitReviewPersistence({
               editEditorStateRef.current = adopted
               onEditorStateSaved?.(adopted)
             }
-            if (job.persistOptions?.reconcileUnits || job.persistOptions?.syncReason) {
-              void onReconcile?.(result)
-            }
+            if (job.persistOptions?.reconcileUnits || job.persistOptions?.syncReason) { void onReconcile?.(result) }
             lastResult = {
               state: isLatest
                 ? adopted

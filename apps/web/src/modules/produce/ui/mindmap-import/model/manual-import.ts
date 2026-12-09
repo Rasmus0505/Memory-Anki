@@ -65,10 +65,7 @@ export interface ManualImportParseSuccess {
   warnings: string[]
 }
 
-export interface ManualImportParseFailure {
-  ok: false
-  error: string
-}
+export interface ManualImportParseFailure { ok: false; error: string }
 
 export type ManualImportParseResult = ManualImportParseSuccess | ManualImportParseFailure
 
@@ -142,29 +139,19 @@ function childrenFromUnknown(value: unknown): unknown[] {
 }
 
 function normalizeSourceNode(value: unknown, counter: { count: number }): MindMapImportSourceNode {
-  if (!isRecord(value)) {
-    throw new Error('节点结构非法：期望对象。')
-  }
+  if (!isRecord(value)) { throw new Error('节点结构非法：期望对象。') }
   const text = nodeTextFromUnknown(value)
-  if (!text) {
-    throw new Error('存在空节点文本（每个节点需要 text）。')
-  }
+  if (!text) { throw new Error('存在空节点文本（每个节点需要 text）。') }
   counter.count += 1
-  if (counter.count > MAX_NODE_COUNT) {
-    throw new Error(`节点过多（超过 ${MAX_NODE_COUNT}），请拆分后再导入。`)
-  }
+  if (counter.count > MAX_NODE_COUNT) { throw new Error(`节点过多（超过 ${MAX_NODE_COUNT}），请拆分后再导入。`) }
   const children = childrenFromUnknown(value).map((child) => normalizeSourceNode(child, counter))
   return { text, children }
 }
 
 function normalizeSourceTree(value: unknown): MindMapImportSourceTree {
-  if (!isRecord(value)) {
-    throw new Error('顶层结构不是对象。')
-  }
+  if (!isRecord(value)) { throw new Error('顶层结构不是对象。') }
   const title = nodeTextFromUnknown(value) || (typeof value.title === 'string' ? value.title.trim() : '')
-  if (!title) {
-    throw new Error('缺少根标题 title。')
-  }
+  if (!title) { throw new Error('缺少根标题 title。') }
   const rawChildren = Array.isArray(value.children) ? value.children : Array.isArray(value.nodes) ? value.nodes : []
   if (!Array.isArray(value.children) && !Array.isArray(value.nodes) && !isRecord(value.root)) {
     // allow title-only object with children later
@@ -176,13 +163,9 @@ function normalizeSourceTree(value: unknown): MindMapImportSourceTree {
 
 function docNodeToSourceNode(node: MindMapDocNode, counter: { count: number }): MindMapImportSourceNode {
   const text = nodeTextFromUnknown(node)
-  if (!text) {
-    throw new Error('编辑器文档中存在空节点文本。')
-  }
+  if (!text) { throw new Error('编辑器文档中存在空节点文本。') }
   counter.count += 1
-  if (counter.count > MAX_NODE_COUNT) {
-    throw new Error(`节点过多（超过 ${MAX_NODE_COUNT}），请拆分后再导入。`)
-  }
+  if (counter.count > MAX_NODE_COUNT) { throw new Error(`节点过多（超过 ${MAX_NODE_COUNT}），请拆分后再导入。`) }
   const children = (Array.isArray(node.children) ? node.children : []).map((child) =>
     docNodeToSourceNode(child as MindMapDocNode, counter),
   )
@@ -191,9 +174,7 @@ function docNodeToSourceNode(node: MindMapDocNode, counter: { count: number }): 
 
 export function sourceTreeFromEditorDoc(doc: MindMapDoc): MindMapImportSourceTree {
   const root = doc.root
-  if (!root) {
-    throw new Error('编辑器文档缺少 root。')
-  }
+  if (!root) { throw new Error('编辑器文档缺少 root。') }
   const title = nodeTextFromUnknown(root) || '未命名宫殿'
   const counter = { count: 0 }
   const children = (Array.isArray(root.children) ? root.children : []).map((child) =>
@@ -228,19 +209,14 @@ function tryParseJsonCandidates(content: string): unknown[] {
 }
 
 function parseOutlineText(content: string): MindMapImportSourceTree {
-  const lines = content.replace(/\r\n/g, '\n').replace(/\r/g, '\n').split('\n')
-    .map((line) => line.replace(/\t/g, '  '))
+  const lines = content.replace(/\r\n/g, '\n').replace(/\r/g, '\n').split('\n').map((line) => line.replace(/\t/g, '  '))
     .filter((line) => line.trim().length > 0)
 
-  if (lines.length === 0) {
-    throw new Error('文本为空，无法解析为脑图。')
-  }
+  if (lines.length === 0) { throw new Error('文本为空，无法解析为脑图。') }
 
   type OutlineNode = { text: string; children: OutlineNode[]; level: number }
   const rootTitle = lines[0].replace(/^#+\s*/, '').replace(/^[-*+]\s+/, '').replace(/^\d+[.)]\s+/, '').trim()
-  if (!rootTitle) {
-    throw new Error('第一行不能作为根标题。')
-  }
+  if (!rootTitle) { throw new Error('第一行不能作为根标题。') }
 
   let lastHeadingLevel = 0
   const measureLevel = (line: string) => {
@@ -272,9 +248,7 @@ function parseOutlineText(content: string): MindMapImportSourceTree {
   const counter = { count: 0 }
   const toSource = (node: OutlineNode): MindMapImportSourceNode => {
     counter.count += 1
-    if (counter.count > MAX_NODE_COUNT) {
-      throw new Error(`节点过多（超过 ${MAX_NODE_COUNT}），请拆分后再导入。`)
-    }
+    if (counter.count > MAX_NODE_COUNT) { throw new Error(`节点过多（超过 ${MAX_NODE_COUNT}），请拆分后再导入。`) }
     return { text: node.text, children: node.children.map(toSource) }
   }
 
@@ -282,15 +256,11 @@ function parseOutlineText(content: string): MindMapImportSourceTree {
 }
 
 function parseJsonObject(value: unknown): ManualImportParseSuccess {
-  if (!isRecord(value)) {
-    throw new Error('JSON 顶层必须是对象。')
-  }
+  if (!isRecord(value)) { throw new Error('JSON 顶层必须是对象。') }
 
   // Memory Anki transfer file
   if (value.format === TRANSFER_FORMAT) {
-    if (!isRecord(value.document) || !isRecord(value.document.root)) {
-      throw new Error('脑图导出文件缺少 document.root。')
-    }
+    if (!isRecord(value.document) || !isRecord(value.document.root)) { throw new Error('脑图导出文件缺少 document.root。') }
     const editorDoc = value.document as MindMapDoc
     const sourceTree = sourceTreeFromEditorDoc(editorDoc)
     return {
@@ -341,9 +311,7 @@ function parseJsonObject(value: unknown): ManualImportParseSuccess {
 
 export function parseManualMindMapImport(content: string): ManualImportParseResult {
   const raw = String(content || '').trim()
-  if (!raw) {
-    return { ok: false, error: '请先粘贴 JSON 或大纲文本，或选择可解析文件。' }
-  }
+  if (!raw) { return { ok: false, error: '请先粘贴 JSON 或大纲文本，或选择可解析文件。' } }
 
   const jsonCandidates = tryParseJsonCandidates(raw)
   const errors: string[] = []

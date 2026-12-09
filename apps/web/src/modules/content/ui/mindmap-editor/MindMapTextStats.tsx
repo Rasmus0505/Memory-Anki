@@ -9,9 +9,7 @@ import type { MindMapEditingStatsStore } from './mindMapEditingStatsStore'
 
 const countFormatter = new Intl.NumberFormat('zh-CN')
 
-export function useMindMapTextStats(
-  document: { root?: MindMapNode } | null | undefined,
-): MindMapTextMetricsSnapshot {
+export function useMindMapTextStats(document: { root?: MindMapNode } | null | undefined): MindMapTextMetricsSnapshot {
   const cacheRef = useRef<MindMapTextMetricsCache | null>(null)
   if (!cacheRef.current) cacheRef.current = new Map()
   return useMemo(() => collectMindMapTextMetrics(document, cacheRef.current ?? undefined), [document])

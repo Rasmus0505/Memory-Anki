@@ -128,11 +128,7 @@ export function ReviewLevelBar({
       targetChangeRef.current?.(null)
       return
     }
-    targetChangeRef.current?.({
-      level: target,
-      intervalDays: Math.max(0, Math.round(targetDays)),
-      dueDate: targetDate,
-    })
+    targetChangeRef.current?.({ level: target, intervalDays: Math.max(0, Math.round(targetDays)), dueDate: targetDate })
   }, [draft, target, targetDate, targetDays])
   useEffect(() => () => targetChangeRef.current?.(null), [])
 

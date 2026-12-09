@@ -48,9 +48,7 @@ function clampMindmapZoom(value: number) {
 }
 
 function sanitizeMindmapZoom(value: unknown): number {
-  if (typeof value !== 'number' || !Number.isFinite(value)) {
-    return DEFAULT_FREESTYLE_DISPLAY_SETTINGS.mindmap_zoom
-  }
+  if (typeof value !== 'number' || !Number.isFinite(value)) { return DEFAULT_FREESTYLE_DISPLAY_SETTINGS.mindmap_zoom }
   return clampMindmapZoom(value)
 }
 
@@ -90,8 +88,6 @@ export function readFreestyleDisplaySettings() {
   return displaySettingsStore.read()
 }
 
-export function saveFreestyleDisplaySettings(
-  settings: Partial<FreestyleDisplaySettings>,
-) {
+export function saveFreestyleDisplaySettings(settings: Partial<FreestyleDisplaySettings>) {
   return displaySettingsStore.write({...readFreestyleDisplaySettings(),...settings })
 }

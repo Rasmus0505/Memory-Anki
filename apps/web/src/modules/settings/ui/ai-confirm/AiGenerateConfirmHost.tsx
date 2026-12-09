@@ -50,9 +50,7 @@ export function AiGenerateConfirmHost() {
       setPicked(route ? routeId(route) : '')
       setEffort(last?.effort ?? next.default_effort ?? 'off')
     }).catch(() => alive && setFailed(true))
-    return () => {
-      alive = false
-    }
+    return () => { alive = false }
   }, [request])
 
   const routes = settings?.routes ?? []

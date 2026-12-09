@@ -9,9 +9,7 @@ export function usePalaceQuizQuestionBrowser({ questions, segmentIds }: { questi
 
   const filteredQuestions = useMemo(() => {
     const scoped = (() => {
-      if (questionScope === 'palace') {
-        return questions.filter((question) => !(question.segment_ids?.length))
-      }
+      if (questionScope === 'palace') { return questions.filter((question) => !(question.segment_ids?.length)) }
       if (questionScope.startsWith('segment:')) {
         const segmentId = Number(questionScope.slice(8))
         return questions.filter((question) => question.segment_ids?.includes(segmentId))
@@ -43,9 +41,7 @@ export function usePalaceQuizQuestionBrowser({ questions, segmentIds }: { questi
   useEffect(() => {
     if (questionScope === 'all' || questionScope === 'palace') return
     const segmentId = Number(questionScope.slice(8))
-    if (!segmentIds.includes(segmentId)) {
-      setQuestionScope('all')
-    }
+    if (!segmentIds.includes(segmentId)) { setQuestionScope('all') }
   }, [segmentIds, questionScope])
 
   return {

@@ -21,9 +21,7 @@ export function isBusyResponseError(error: unknown): boolean {
 }
 
 function sleep(ms: number) {
-  return new Promise<void>((resolve) => {
-    window.setTimeout(resolve, ms)
-  })
+  return new Promise<void>((resolve) => { window.setTimeout(resolve, ms) })
 }
 
 export async function retryWhileBusy<T>(

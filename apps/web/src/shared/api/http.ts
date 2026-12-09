@@ -38,9 +38,7 @@ export interface PersistedRequestInit extends RequestInit {
 }
 
 function generateMutationId() {
-  if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
-    return crypto.randomUUID()
-  }
+  if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') { return crypto.randomUUID() }
   return `${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 10)}`
 }
 
@@ -48,15 +46,11 @@ function normalizeHeaders(headers?: HeadersInit) {
   const result: Record<string, string> = {}
   if (!headers) return result
   if (headers instanceof Headers) {
-    headers.forEach((value, key) => {
-      result[key] = value
-    })
+    headers.forEach((value, key) => { result[key] = value })
     return result
   }
   if (Array.isArray(headers)) {
-    headers.forEach(([key, value]) => {
-      result[key] = value
-    })
+    headers.forEach(([key, value]) => { result[key] = value })
     return result
   }
   return { ...headers }
@@ -85,9 +79,7 @@ function hasHeader(headers: Record<string, string>, name: string) {
  * that is what turns "three failed attempts" into one traceable story.
  */
 function ensureRequestId(headers: Record<string, string>) {
-  if (!hasHeader(headers, REQUEST_ID_HEADER)) {
-    headers[REQUEST_ID_HEADER] = generateMutationId()
-  }
+  if (!hasHeader(headers, REQUEST_ID_HEADER)) { headers[REQUEST_ID_HEADER] = generateMutationId() }
   for (const [key, value] of Object.entries(headers)) {
     if (key.toLowerCase() === REQUEST_ID_HEADER.toLowerCase()) return value
   }
@@ -95,9 +87,7 @@ function ensureRequestId(headers: Record<string, string>) {
 }
 
 function readBrowserRuntimeSummary() {
-  if (typeof window === 'undefined') {
-    return { currentUrl: '', onlineStatus: 'unknown', userAgent: '' }
-  }
+  if (typeof window === 'undefined') { return { currentUrl: '', onlineStatus: 'unknown', userAgent: '' } }
   return {
     currentUrl: window.location.href,
     onlineStatus:
@@ -231,9 +221,7 @@ async function fetchWithTransientRetry(
         || !isLocalDesktopRuntime(runtime.currentUrl, runtime.userAgent)
         || !isLowInformationNetworkError(rawMessage)
         || attempt >= LOCAL_GET_RETRY_DELAYS_MS.length
-      ) {
-        throw normalized
-      }
+      ) { throw normalized }
       await new Promise((resolve) => window.setTimeout(resolve, LOCAL_GET_RETRY_DELAYS_MS[attempt]))
     }
   }
@@ -277,9 +265,7 @@ function buildNetworkFailureMessage(input: { method: string; requestUrl: string;
     }
   }
 
-  if (runtime.userAgent) {
-    lines.push(`浏览器：${runtime.userAgent}`)
-  }
+  if (runtime.userAgent) { lines.push(`浏览器：${runtime.userAgent}`) }
 
   return lines.join('\n')
 }
@@ -339,9 +325,7 @@ async function enqueueFailedRequest(input: {
     })
     return null
   })
-  if (queued && queued.replayMode === 'auto' && queued.status === 'pending') {
-    void replayQueuedMutations()
-  }
+  if (queued && queued.replayMode === 'auto' && queued.status === 'pending') { void replayQueuedMutations() }
   return queued
 }
 
@@ -367,13 +351,9 @@ export async function fetchWithMutationQueue(
   const replayRequest = isQueuedReplayRequest(options.headers)
   const headers = normalizeHeaders(options.headers)
   const apiToken = getApiToken()
-  if (apiToken && !headers['X-Memory-Anki-Token']) {
-    headers['X-Memory-Anki-Token'] = apiToken
-  }
+  if (apiToken && !headers['X-Memory-Anki-Token']) { headers['X-Memory-Anki-Token'] = apiToken }
   const mutationId = getMutationId(headers) ?? generateMutationId()
-  if (method.toUpperCase() !== 'GET' && !hasMutationId(headers)) {
-    headers[MUTATION_ID_HEADER] = mutationId
-  }
+  if (method.toUpperCase() !== 'GET' && !hasMutationId(headers)) { headers[MUTATION_ID_HEADER] = mutationId }
   ensureRequestId(headers)
   const body = options.body
   const requestStartedAt = new Date().toISOString()
@@ -450,9 +430,7 @@ export async function request<T>(url: string, options?: PersistedRequestInit): P
     ...normalizeHeaders(fetchOptions.headers),
   }
   const mutationId = getMutationId(headers) ?? generateMutationId()
-  if (isWrite && !hasMutationId(headers)) {
-    headers[MUTATION_ID_HEADER] = mutationId
-  }
+  if (isWrite && !hasMutationId(headers)) { headers[MUTATION_ID_HEADER] = mutationId }
   ensureRequestId(headers)
   let timedResponse: TimedFetchResponse
   const requestStartedAt = new Date().toISOString()
@@ -616,9 +594,7 @@ export async function uploadWithFormData<T>(
         parsed.detail && typeof parsed.detail === 'object' && 'message' in parsed.detail
         && typeof parsed.detail.message === 'string'
         && parsed.detail.message.trim()
-      ) {
-        message = parsed.detail.message
-      }
+      ) { message = parsed.detail.message }
     } catch {
       // Ignore JSON parse failures and use the raw text body.
     }

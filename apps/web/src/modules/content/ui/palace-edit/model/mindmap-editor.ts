@@ -1,7 +1,6 @@
-﻿import { countEditorDocNodes, fingerprintEditorDoc } from '@/shared/lib/applyProgrammaticEditorState'
+import { countEditorDocNodes, fingerprintEditorDoc } from '@/shared/lib/applyProgrammaticEditorState'
 import type { MindMapDoc, MindMapDocNode, MindMapEditorState } from '@/shared/api/contracts'
 
-export type RangeTarget = number | 'new' | null
 export type MindMapDisplayMode = 'edit' | 'preview' | 'recall'
 export type EditorMode = MindMapDisplayMode
 
@@ -23,9 +22,7 @@ export function buildMindMapImportValidationFingerprint(
   palaceTitle: string,
 ) {
   const parsedDoc = parseMindMapDoc(editorDoc)
-  if (!parsedDoc?.root || typeof parsedDoc.root !== 'object') {
-    return fingerprintEditorDoc(editorDoc)
-  }
+  if (!parsedDoc?.root || typeof parsedDoc.root !== 'object') { return fingerprintEditorDoc(editorDoc) }
 
   try {
     const comparableDoc = structuredClone(parsedDoc) as MindMapDoc
@@ -37,9 +34,7 @@ export function buildMindMapImportValidationFingerprint(
       delete nextData.uid
       delete nextData.memoryAnkiId
       delete nextData.memoryAnkiNodeType
-      if (nextData.note == null || nextData.note === '') {
-        delete nextData.note
-      }
+      if (nextData.note == null || nextData.note === '') { delete nextData.note }
       if (isRoot) {
         nextData.text = palaceTitle || String(nextData.text ?? '')
         nextData.memoryAnkiRootKind = 'palace'

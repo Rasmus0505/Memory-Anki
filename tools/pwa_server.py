@@ -360,8 +360,7 @@ def _stop_service_unlocked() -> bool:
             return True
         time.sleep(0.2)
     print(
-        "[!] The shared service did not stop within 30 seconds. "
-        f"Still listening: {remaining}.",
+        f"[!] The shared service did not stop within 30 seconds. Still listening: {remaining}.",
         flush=True,
     )
     return False
@@ -384,9 +383,7 @@ def _validate_web_release() -> bool:
         release_id = str(release.get("releaseId") or "")
         index_html = (WEB_DIST / "index.html").read_text(encoding="utf-8")
         service_worker = (WEB_DIST / "sw.js").read_text(encoding="utf-8")
-        release_manifest = json.loads(
-            (WEB_DIST / "releases" / f"{release_id}.json").read_text(encoding="utf-8")
-        )
+        release_manifest = json.loads((WEB_DIST / "releases" / f"{release_id}.json").read_text(encoding="utf-8"))
     except (OSError, ValueError, TypeError) as exc:
         print(f"[!] PWA release metadata is invalid: {exc}")
         return False
@@ -590,13 +587,13 @@ def _pick_runtime_folder(error: Exception) -> bool:
         return False
     print(f"[!] 运行时数据库目录不可用: {error}")
     print("[i] 请在随后弹出的窗口中选择数据库文件夹；取消则保持启动失败。")
-    script = r'''
+    script = r"""
 Add-Type -AssemblyName System.Windows.Forms
 $dialog = New-Object System.Windows.Forms.FolderBrowserDialog
 $dialog.Description = '选择 Memory Anki 数据库文件夹'
 $dialog.ShowNewFolderButton = $true
 if ($dialog.ShowDialog() -eq [System.Windows.Forms.DialogResult]::OK) { Write-Output $dialog.SelectedPath }
-'''
+"""
     result = subprocess.run(
         ["powershell.exe", "-NoProfile", "-STA", "-ExecutionPolicy", "Bypass", "-Command", script],
         capture_output=True,
@@ -782,10 +779,7 @@ def _request_daily_backup_check() -> None:
     if os.environ.get("PYTEST_CURRENT_TEST"):
         return
     request = Request(
-        (
-            f"http://{dev_server.BACKEND_HOST}:{dev_server.BACKEND_PORT}"
-            "/api/v1/backups/daily-check"
-        ),
+        (f"http://{dev_server.BACKEND_HOST}:{dev_server.BACKEND_PORT}/api/v1/backups/daily-check"),
         data=b"{}",
         method="POST",
         headers={"Content-Type": "application/json", "Accept": "application/json"},
@@ -812,10 +806,7 @@ def _prepare_study_text_library() -> bool:
     )
     started = time.perf_counter()
     request = Request(
-        (
-            f"http://{dev_server.BACKEND_HOST}:{dev_server.BACKEND_PORT}"
-            "/api/v1/study-text-library/prepare"
-        ),
+        (f"http://{dev_server.BACKEND_HOST}:{dev_server.BACKEND_PORT}/api/v1/study-text-library/prepare"),
         data=b"{}",
         method="POST",
         headers={"Content-Type": "application/json", "Accept": "application/json"},
@@ -1076,9 +1067,7 @@ def prepare(*, build: bool = True) -> int:
         )
         backend_changed = not previous or current["backend"] != previous.get("backend")
         migrations_changed = (
-            not previous
-            or current["migrations"] != previous.get("migrations")
-            or not _database_at_alembic_head()
+            not previous or current["migrations"] != previous.get("migrations") or not _database_at_alembic_head()
         )
 
         if not frontend_changed and not backend_changed and not migrations_changed:

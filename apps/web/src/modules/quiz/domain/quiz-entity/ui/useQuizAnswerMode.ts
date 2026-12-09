@@ -22,9 +22,7 @@ export function useQuizAnswerMode() {
     return () => window.removeEventListener(QUIZ_ANSWER_MODE_UPDATED_EVENT, handleUpdate)
   }, [])
 
-  const updateMode = useCallback((next: QuizAnswerMode) => {
-    setMode(saveQuizAnswerMode(next).mcqMode)
-  }, [])
+  const updateMode = useCallback((next: QuizAnswerMode) => { setMode(saveQuizAnswerMode(next).mcqMode) }, [])
 
   return { mode, updateMode }
 }

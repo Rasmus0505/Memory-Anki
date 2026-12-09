@@ -13,13 +13,8 @@ import { playPwaJellyPress } from './pwaQuizJellyAudio'
 import { PwaSwipeNeighborCard } from './PwaSwipeNeighborCard'
 import { useDouyinSwipePhysics } from './useDouyinSwipePhysics'
 
-export function resolvePwaQuestionAccent(
-  question: PalaceQuizQuestion | null,
-  state: QuizRuntimeState,
-): string {
-  if (state.resolved) {
-    return state.correct === false ? 'var(--color-qf-bad)' : 'var(--color-qf-ok)'
-  }
+export function resolvePwaQuestionAccent(question: PalaceQuizQuestion | null, state: QuizRuntimeState): string {
+  if (state.resolved) { return state.correct === false ? 'var(--color-qf-bad)' : 'var(--color-qf-ok)' }
   if (!question) return 'var(--color-qf-sky)'
   if (question.marked) return 'var(--color-qf-rose)'
   if (question.question_type === 'multiple_choice') {
@@ -281,10 +276,7 @@ export function PwaQuizSwipeStage({
                     color: question.marked ? 'var(--color-qf-rose)' : 'var(--color-qf-muted)',
                   }}
                 >
-                  <Bookmark
-                    className="size-3.5"
-                    style={{ fill: question.marked ? 'var(--color-qf-rose)' : 'none' }}
-                  />
+                  <Bookmark className="size-3.5" style={{ fill: question.marked ? 'var(--color-qf-rose)' : 'none' }} />
                   {question.marked ? '已标' : '标记'}
                 </button>
                 {onDeleteQuestion ? (

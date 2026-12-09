@@ -155,12 +155,7 @@ export function PalaceCatalogTree({
               </span>
               <DueCount count={summary?.due_now_count ?? 0} />
               <DueCount count={summary?.due_later_today_count ?? 0} tone="later" />
-              <Button
-                asChild
-                size="icon"
-                variant="ghost"
-                className={cn('size-7 text-muted-foreground', HOVER_REVEAL)}
-              >
+              <Button asChild size="icon" variant="ghost" className={cn('size-7 text-muted-foreground', HOVER_REVEAL)} >
                 <Link to={`/palaces/list?subjectId=${subject.id}`} aria-label={`打开 ${subject.name} 书架`} title="打开这本书：记忆阶梯与按间隔筛选">
                   <ListTree />
                 </Link>

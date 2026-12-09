@@ -104,9 +104,7 @@ class SubjectEditorStateSyncTests(RouterTestCase):
                     {"palace_id": palace.id},
                 ).fetchall()
             ]
-            chapters = (
-                session.query(Chapter).filter_by(subject_id=subject.id).order_by(Chapter.id).all()
-            )
+            chapters = session.query(Chapter).filter_by(subject_id=subject.id).order_by(Chapter.id).all()
 
             self.assertEqual([chapter.id for chapter in chapters], [parent.id, child.id])
             self.assertEqual(sorted(linked_ids), [parent.id, child.id])
@@ -121,8 +119,7 @@ class SubjectEditorStateSyncTests(RouterTestCase):
                 "root": {
                     "data": {"text": "古罗马教育", "memoryAnkiRootKind": "palace"},
                     "children": [
-                        {"data": {"text": f"节点{i}", "uid": f"node-{i}"}, "children": []}
-                        for i in range(1, 9)
+                        {"data": {"text": f"节点{i}", "uid": f"node-{i}"}, "children": []} for i in range(1, 9)
                     ],
                 }
             }
@@ -130,8 +127,7 @@ class SubjectEditorStateSyncTests(RouterTestCase):
                 "root": {
                     "data": {"text": "古罗马教育", "memoryAnkiRootKind": "palace"},
                     "children": [
-                        {"data": {"text": f"节点{i}", "uid": f"node-{i}"}, "children": []}
-                        for i in range(1, 4)
+                        {"data": {"text": f"节点{i}", "uid": f"node-{i}"}, "children": []} for i in range(1, 4)
                     ],
                 }
             }
@@ -160,8 +156,7 @@ class SubjectEditorStateSyncTests(RouterTestCase):
                 "root": {
                     "data": {"text": "古罗马教育", "memoryAnkiRootKind": "palace"},
                     "children": [
-                        {"data": {"text": f"节点{i}", "uid": f"node-{i}"}, "children": []}
-                        for i in range(1, 9)
+                        {"data": {"text": f"节点{i}", "uid": f"node-{i}"}, "children": []} for i in range(1, 9)
                     ],
                 }
             }
@@ -169,8 +164,7 @@ class SubjectEditorStateSyncTests(RouterTestCase):
                 "root": {
                     "data": {"text": "古罗马教育", "memoryAnkiRootKind": "palace"},
                     "children": [
-                        {"data": {"text": f"节点{i}", "uid": f"node-{i}"}, "children": []}
-                        for i in range(1, 5)
+                        {"data": {"text": f"节点{i}", "uid": f"node-{i}"}, "children": []} for i in range(1, 5)
                     ],
                 }
             }
@@ -187,9 +181,7 @@ class SubjectEditorStateSyncTests(RouterTestCase):
             )
 
             self.assertEqual(len(result["editor_doc"]["root"]["children"]), 4)
-            self.assertEqual(
-                result["editor_doc"]["root"]["children"][0]["data"]["text"], "节点1"
-            )
+            self.assertEqual(result["editor_doc"]["root"]["children"][0]["data"]["text"], "节点1")
 
     def test_save_palace_editor_state_allows_import_apply_explicit_overwrite(self):
         with self.SessionLocal() as session:
@@ -201,8 +193,7 @@ class SubjectEditorStateSyncTests(RouterTestCase):
                 "root": {
                     "data": {"text": "古罗马教育", "memoryAnkiRootKind": "palace"},
                     "children": [
-                        {"data": {"text": f"节点{i}", "uid": f"node-{i}"}, "children": []}
-                        for i in range(1, 9)
+                        {"data": {"text": f"节点{i}", "uid": f"node-{i}"}, "children": []} for i in range(1, 9)
                     ],
                 }
             }
@@ -231,9 +222,7 @@ class SubjectEditorStateSyncTests(RouterTestCase):
                 },
             )
 
-            self.assertEqual(
-                result["editor_doc"]["root"]["children"][0]["data"]["text"], "导入节点1"
-            )
+            self.assertEqual(result["editor_doc"]["root"]["children"][0]["data"]["text"], "导入节点1")
 
     def test_save_palace_editor_state_rejects_stale_bypass_from_normal_editor(self):
         with self.SessionLocal() as session:
@@ -272,17 +261,13 @@ class SubjectEditorStateSyncTests(RouterTestCase):
             newer_doc = {
                 "root": {
                     "data": {"text": "古罗马教育", "memoryAnkiRootKind": "palace"},
-                    "children": [
-                        {"data": {"text": "服务端新节点", "uid": "node-server"}, "children": []}
-                    ],
+                    "children": [{"data": {"text": "服务端新节点", "uid": "node-server"}, "children": []}],
                 }
             }
             local_doc = {
                 "root": {
                     "data": {"text": "古罗马教育", "memoryAnkiRootKind": "palace"},
-                    "children": [
-                        {"data": {"text": "本地离线节点", "uid": "node-local"}, "children": []}
-                    ],
+                    "children": [{"data": {"text": "本地离线节点", "uid": "node-local"}, "children": []}],
                 }
             }
 
@@ -341,11 +326,7 @@ class PalaceEditorReconcileGateTests(RouterTestCase):
         session.expire_all()
         palace = session.get(Palace, palace.id)
         assert palace is not None
-        unit = (
-            session.query(ReviewUnitState)
-            .filter_by(palace_id=palace.id, active=True)
-            .one()
-        )
+        unit = session.query(ReviewUnitState).filter_by(palace_id=palace.id, active=True).one()
         unit.stage_index = stage_index
         unit.has_passed = True
         unit.due_date = due_date or (local_day() + timedelta(days=14))
@@ -354,7 +335,6 @@ class PalaceEditorReconcileGateTests(RouterTestCase):
         return palace, unit
 
     def test_autosave_text_change_skips_reconcile_and_keeps_stage(self):
-
         from memory_anki.infrastructure.db._tables.unit_reviews import ReviewUnitState
 
         with self.SessionLocal() as session:
@@ -382,7 +362,6 @@ class PalaceEditorReconcileGateTests(RouterTestCase):
             self.assertGreater(unit.due_date, local_day())
 
     def test_reconcile_flag_or_editor_leave_preserves_schedule_and_returns_changes(self):
-
         from memory_anki.infrastructure.db._tables.unit_reviews import (
             ReviewUnitScheduleBatch,
             ReviewUnitState,
@@ -524,9 +503,7 @@ class PalaceEditorShortCircuitTests(RouterTestCase):
             palace = session.get(Palace, palace.id)
             assert palace is not None
 
-            self.assertEqual(
-                session.query(Peg).filter_by(palace_id=palace.id).count(), peg_count
-            )
+            self.assertEqual(session.query(Peg).filter_by(palace_id=palace.id).count(), peg_count)
             self.assertEqual(
                 session.query(PalaceVersion).filter_by(palace_id=palace.id).count(),
                 version_count,
@@ -582,8 +559,6 @@ class PalaceEditorReturnToReviewTests(PalaceEditorReconcileGateTests):
             version_count = session.query(PalaceVersion).filter_by(palace_id=palace.id).count()
             stored_before = palace.editor_doc
 
-            # The token predates the successful text save, but the replayed document
-            # is byte-for-byte identical to the stored document.
             result = save_palace_editor_state(
                 session,
                 palace,
@@ -601,9 +576,7 @@ class PalaceEditorReturnToReviewTests(PalaceEditorReconcileGateTests):
             reconcile = result.get("unit_reconcile") or {}
             changes = reconcile.get("changes") or []
 
-            self.assertEqual(
-                session.query(Peg).filter_by(palace_id=palace.id).count(), peg_count
-            )
+            self.assertEqual(session.query(Peg).filter_by(palace_id=palace.id).count(), peg_count)
             self.assertEqual(
                 session.query(PalaceVersion).filter_by(palace_id=palace.id).count(),
                 version_count,
@@ -787,11 +760,7 @@ class PalaceEditorBindingRehomeTests(RouterTestCase):
 
     def _doc(self, *, with_child: bool) -> dict:
         root_data = {"uid": "root", "text": "细胞", "memoryAnkiRootKind": "palace"}
-        children = (
-            [{"data": {"uid": "node-a", "text": "线粒体"}, "children": []}]
-            if with_child
-            else []
-        )
+        children = [{"data": {"uid": "node-a", "text": "线粒体"}, "children": []}] if with_child else []
         return {"root": {"data": root_data, "children": children}}
 
     def test_removing_a_card_moves_its_question_to_root(self):
@@ -868,9 +837,7 @@ class PalaceEditorBindingRehomeTests(RouterTestCase):
                 "children": [
                     {
                         "data": {"uid": "node-parent", "text": "细胞器"},
-                        "children": [
-                            {"data": {"uid": "node-child", "text": "线粒体"}, "children": []}
-                        ],
+                        "children": [{"data": {"uid": "node-child", "text": "线粒体"}, "children": []}],
                     }
                 ],
             }
@@ -878,9 +845,7 @@ class PalaceEditorBindingRehomeTests(RouterTestCase):
         after_doc = {
             "root": {
                 "data": {"uid": "root", "text": "细胞", "memoryAnkiRootKind": "palace"},
-                "children": [
-                    {"data": {"uid": "node-parent", "text": "细胞器"}, "children": []}
-                ],
+                "children": [{"data": {"uid": "node-parent", "text": "细胞器"}, "children": []}],
             }
         }
 

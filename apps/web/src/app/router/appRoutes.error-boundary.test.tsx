@@ -4,37 +4,22 @@ import { MemoryRouter, useLocation } from 'react-router-dom'
 import { AppRoutes } from './appRoutes'
 
 vi.mock('@/pages/library/PalaceLibraryPage', () => ({
-  default: (): never => {
-    throw new Error('palaces boom')
-  },
+  default: (): never => { throw new Error('palaces boom') },
 }))
 vi.mock('@/modules/content/ui/palace-catalog/PalaceListPage', () => ({ default: () => <div /> }))
 
 function AppRoutesHarness() {
   const location = useLocation()
-  return (
-    <div>
-      <aside>shell chrome</aside>
-      <AppRoutes location={location} />
-    </div>
-  )
+  return (<div> <aside>shell chrome</aside> <AppRoutes location={location} /> </div>)
 }
 
 describe('AppRoutes route error boundary', () => {
-  beforeEach(() => {
-    vi.spyOn(console, 'error').mockImplementation(() => {})
-  })
+  beforeEach(() => { vi.spyOn(console, 'error').mockImplementation(() => {}) })
 
-  afterEach(() => {
-    vi.restoreAllMocks()
-  })
+  afterEach(() => { vi.restoreAllMocks() })
 
   it('contains route render failures inside the route content area', async () => {
-    render(
-      <MemoryRouter initialEntries={['/palaces']}>
-        <AppRoutesHarness />
-      </MemoryRouter>,
-    )
+    render(<MemoryRouter initialEntries={['/palaces']}> <AppRoutesHarness /> </MemoryRouter>)
 
     expect(screen.getByText('shell chrome')).toBeTruthy()
     expect(await screen.findByText('这个页面出了点问题')).toBeTruthy()

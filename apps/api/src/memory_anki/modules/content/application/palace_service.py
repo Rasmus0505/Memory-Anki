@@ -41,18 +41,6 @@ def list_deleted_palaces(session: Session) -> list[Palace]:
     return _repo(session).list_deleted_palaces()
 
 
-def list_palaces_by_subject(session: Session, subject_id: int | None, search: str = ""):
-    palaces = list_palaces(session, search)
-    if subject_id is None:
-        return palaces
-
-    return [
-        palace
-        for palace in palaces
-        if any(subject.id == subject_id for subject in (getattr(palace, "subjects", []) or []))
-    ]
-
-
 def list_catalog_palaces_by_subject(session: Session, subject_id: int | None, search: str = ""):
     palaces = list_catalog_palaces(session, search)
     if subject_id is None:

@@ -9,9 +9,7 @@ vi.mock('@/modules/content/domain/palace-entity/api', () => ({
   prefetchPalacesGroupedSummaryApi: vi.fn(),
 }))
 
-vi.mock('@/modules/search/public', () => ({
-  globalSearchApi: vi.fn(),
-}))
+vi.mock('@/modules/search/public', () => ({ globalSearchApi: vi.fn() }))
 
 vi.mock('@/app/router/appRoutes', () => ({
   preloadPracticeRoutes: vi.fn(),
@@ -30,11 +28,7 @@ function LocationEcho() {
 
 function NavigationButton({ to }: { to: string }) {
   const navigate = useNavigate()
-  return (
-    <button type="button" onClick={() => navigate(to)}>
-      go {to}
-    </button>
-  )
+  return (<button type="button" onClick={() => navigate(to)}> go {to} </button>)
 }
 
 function renderPalette(initialPath = '/freestyle/quiz') {
@@ -106,18 +100,14 @@ describe('GlobalCommandPalette', () => {
     const quizFlow = await screen.findAllByText('刷题流')
     expect(quizFlow.length).toBeGreaterThan(0)
     fireEvent.click(quizFlow[0])
-    await waitFor(() => {
-      expect(screen.getByTestId('location').textContent).toBe('/freestyle/quiz')
-    })
+    await waitFor(() => { expect(screen.getByTestId('location').textContent).toBe('/freestyle/quiz') })
   })
 
   it('shows recent visits and filters out the current route', async () => {
     renderPalette('/palaces')
 
     fireEvent.click(screen.getByRole('button', { name: 'go /freestyle' }))
-    await waitFor(() => {
-      expect(screen.getByTestId('location').textContent).toBe('/freestyle')
-    })
+    await waitFor(() => { expect(screen.getByTestId('location').textContent).toBe('/freestyle') })
 
     openPalette()
 
@@ -155,24 +145,14 @@ describe('GlobalCommandPalette', () => {
     const [shortcutItem] = await screen.findAllByText('隐藏/取消子级知识点显示')
     fireEvent.click(shortcutItem)
 
-    await waitFor(() => {
-      expect(screen.getByTestId('location').textContent).toBe('/profile')
-    })
+    await waitFor(() => { expect(screen.getByTestId('location').textContent).toBe('/profile') })
   })
 
   it('queries remote search after two characters and navigates search hits', async () => {
     vi.mocked(globalSearchApi).mockResolvedValue({
       query: '线粒体',
       palaces: [{ id: 12, title: '线粒体宫殿', snippet: '含线粒体呼吸链' }],
-      pegs: [
-        {
-          id: 301,
-          palace_id: 12,
-          palace_title: '线粒体宫殿',
-          name: '厨房灶台',
-          snippet: '灶台上的火等于线粒体产能',
-        },
-      ],
+      pegs: [{ id: 301, palace_id: 12, palace_title: '线粒体宫殿', name: '厨房灶台', snippet: '灶台上的火等于线粒体产能' }],
       questions: [{ id: 88, palace_id: 12, palace_title: '线粒体宫殿', snippet: '线粒体内膜上进行的是？' }],
       chapters: [{ id: 5, name: '线粒体与能量代谢', subject_name: '生物' }],
     })
@@ -196,8 +176,6 @@ describe('GlobalCommandPalette', () => {
 
     fireEvent.click(screen.getByText('厨房灶台'))
 
-    await waitFor(() => {
-      expect(screen.getByTestId('location').textContent).toBe('/palaces/12/edit')
-    })
+    await waitFor(() => { expect(screen.getByTestId('location').textContent).toBe('/palaces/12/edit') })
   })
 })

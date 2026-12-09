@@ -19,9 +19,7 @@ export function preloadMindMapCanvas() {
   void loadCanvasModule().catch(() => undefined)
 }
 
-const MindMapCanvasView = lazyWithRetry(() =>
-  loadCanvasModule().then((module) => ({ default: module.MindMapCanvas })),
-)
+const MindMapCanvasView = lazyWithRetry(() => loadCanvasModule().then((module) => ({ default: module.MindMapCanvas })))
 
 export function MindMapCanvas(props: MindMapCanvasProps) {
   return (

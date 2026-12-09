@@ -13,10 +13,7 @@ import type { GraphData } from './adapter'
 describe('mind map layout sizing', () => {
   it('grows node height for long labels', () => {
     const shortSize = getNodeSize('branch', '短节点')
-    const longSize = getNodeSize(
-      'branch',
-      '路德提出应由国家普及义务教育，实施强迫义务教育。加尔文要求国家开办公立学校，实行免费教育；使所有儿童都有机会受到教育。',
-    )
+    const longSize = getNodeSize('branch', '路德提出应由国家普及义务教育，实施强迫义务教育。加尔文要求国家开办公立学校，实行免费教育；使所有儿童都有机会受到教育。')
 
     expect(longSize.width).toBeGreaterThan(shortSize.width)
     expect(shortSize.width).toBe(78)
@@ -101,14 +98,8 @@ describe('mind map layout sizing', () => {
     const longWord = getNodeSize('branch', 'responsibility')
     const phrase = getNodeSize('leaf', 'responsibility and accountability')
     // ~45 Latin letters → weighted length past the soft 20-fullwidth budget.
-    const veryLongWord = getNodeSize(
-      'branch',
-      'pneumonoultramicroscopicsilicovolcanoconiosis',
-    )
-    const softMax = getNodeSize(
-      'branch',
-      '一二三四五六七八九十一二三四五六七八九十',
-    ).width
+    const veryLongWord = getNodeSize('branch', 'pneumonoultramicroscopicsilicovolcanoconiosis')
+    const softMax = getNodeSize('branch', '一二三四五六七八九十一二三四五六七八九十').width
 
     expect(longWord.width).toBeGreaterThan(short.width)
     expect(phrase.width).toBeGreaterThanOrEqual(longWord.width)
@@ -124,54 +115,28 @@ describe('mind map layout sizing', () => {
 
   it('restricts node dragging to the dedicated drag handle', () => {
     const graphData: GraphData = {
-      nodes: [
-        {
-          id: 'root',
-          type: 'peg',
-          label: '可编辑节点',
-          originalId: 1,
-          parentId: null,
-          metadata: {},
-        },
-      ],
+      nodes: [{ id: 'root', type: 'peg', label: '可编辑节点', originalId: 1, parentId: null, metadata: {} }],
       edges: [],
     }
 
     const { nodes } = applyMindMapLayout(graphData)
 
-    expect(nodes[0]).toMatchObject({
-      draggable: false,
-    })
+    expect(nodes[0]).toMatchObject({ draggable: false })
   })
 
   it('keeps sibling nodes vertically separated when labels wrap', () => {
     const graphData: GraphData = {
       nodes: [
-        {
-          id: 'root',
-          type: 'peg',
-          label: '主题',
-          originalId: 1,
-          parentId: null,
-          metadata: {},
-        },
+        { id: 'root', type: 'peg', label: '主题', originalId: 1, parentId: null, metadata: {} },
         {
           id: 'child-a',
           type: 'peg',
-          label:
-            '路德提出应由国家普及义务教育，实施强迫义务教育。加尔文要求国家开办公立学校，实行免费教育；使所有儿童都有机会受到教育。',
+          label: '路德提出应由国家普及义务教育，实施强迫义务教育。加尔文要求国家开办公立学校，实行免费教育；使所有儿童都有机会受到教育。',
           originalId: 2,
           parentId: 'root',
           metadata: {},
         },
-        {
-          id: 'child-b',
-          type: 'peg',
-          label: '短节点',
-          originalId: 3,
-          parentId: 'root',
-          metadata: {},
-        },
+        { id: 'child-b', type: 'peg', label: '短节点', originalId: 3, parentId: 'root', metadata: {} },
       ],
       edges: [
         { id: 'root->child-a', source: 'root', target: 'child-a', type: 'parent-child' },
@@ -180,8 +145,7 @@ describe('mind map layout sizing', () => {
     }
 
     const { nodes } = applyMindMapLayout(graphData)
-    const siblings = nodes
-      .filter((node) => node.id === 'child-a' || node.id === 'child-b')
+    const siblings = nodes.filter((node) => node.id === 'child-a' || node.id === 'child-b')
       .sort((a, b) => a.position.y - b.position.y)
     const [topNode, bottomNode] = siblings
     const topSize = getNodeSize(topNode)
@@ -191,18 +155,10 @@ describe('mind map layout sizing', () => {
   })
 
   it('keeps multiple long-text children separated by the minimum visual gap', () => {
-    const longLabel =
-      '这是一段非常长的文本，用于测试节点高度估算和碰撞检测的正确性，包含中文内容以模拟实际使用场景，确保多个长文本节点连续排列时不会出现遮挡。'
+    const longLabel = '这是一段非常长的文本，用于测试节点高度估算和碰撞检测的正确性，包含中文内容以模拟实际使用场景，确保多个长文本节点连续排列时不会出现遮挡。'
     const graphData: GraphData = {
       nodes: [
-        {
-          id: 'root',
-          type: 'peg',
-          label: '长文本重叠测试',
-          originalId: 1,
-          parentId: null,
-          metadata: {},
-        },
+        { id: 'root', type: 'peg', label: '长文本重叠测试', originalId: 1, parentId: null, metadata: {} },
         ...Array.from({ length: 5 }, (_, index) => ({
           id: `child-${index + 1}`,
           type: 'peg' as const,
@@ -221,57 +177,29 @@ describe('mind map layout sizing', () => {
     }
 
     const { nodes } = applyMindMapLayout(graphData)
-    const children = nodes
-      .filter((node) => node.id.startsWith('child-'))
-      .sort((a, b) => a.position.y - b.position.y)
+    const children = nodes.filter((node) => node.id.startsWith('child-')).sort((a, b) => a.position.y - b.position.y)
 
     expect(children).toHaveLength(5)
     for (let index = 0; index < children.length - 1; index += 1) {
       const upper = children[index]
       const lower = children[index + 1]
-      expect(lower.position.y).toBeGreaterThanOrEqual(
-        upper.position.y + getNodeSize(upper).height + NODE_SAFE_GAP,
-      )
+      expect(lower.position.y).toBeGreaterThanOrEqual(upper.position.y + getNodeSize(upper).height + NODE_SAFE_GAP)
     }
   })
 
   it('uses measured node heights to separate sibling nodes', () => {
     const graphData: GraphData = {
       nodes: [
-        {
-          id: 'root',
-          type: 'peg',
-          label: '主题',
-          originalId: 1,
-          parentId: null,
-          metadata: {},
-        },
-        {
-          id: 'child-a',
-          type: 'peg',
-          label: '视觉上更高的节点',
-          originalId: 2,
-          parentId: 'root',
-          metadata: {},
-        },
-        {
-          id: 'child-b',
-          type: 'peg',
-          label: '短节点',
-          originalId: 3,
-          parentId: 'root',
-          metadata: {},
-        },
+        { id: 'root', type: 'peg', label: '主题', originalId: 1, parentId: null, metadata: {} },
+        { id: 'child-a', type: 'peg', label: '视觉上更高的节点', originalId: 2, parentId: 'root', metadata: {} },
+        { id: 'child-b', type: 'peg', label: '短节点', originalId: 3, parentId: 'root', metadata: {} },
       ],
       edges: [
         { id: 'root->child-a', source: 'root', target: 'child-a', type: 'parent-child' },
         { id: 'root->child-b', source: 'root', target: 'child-b', type: 'parent-child' },
       ],
     }
-    const measuredSizes = new Map([
-      ['child-a', { width: 152, height: 128 }],
-      ['child-b', { width: 152, height: 36 }],
-    ])
+    const measuredSizes = new Map([['child-a', { width: 152, height: 128 }], ['child-b', { width: 152, height: 36 }]])
 
     const { nodes } = applyMindMapLayout(graphData, measuredSizes)
     const upper = nodes.find((node) => node.id === 'child-a')
@@ -285,46 +213,11 @@ describe('mind map layout sizing', () => {
   it('uses measured descendant heights when spacing sibling subtrees', () => {
     const graphData: GraphData = {
       nodes: [
-        {
-          id: 'root',
-          type: 'peg',
-          label: '主题',
-          originalId: 1,
-          parentId: null,
-          metadata: {},
-        },
-        {
-          id: 'branch-a',
-          type: 'peg',
-          label: '带高子节点的分支',
-          originalId: 2,
-          parentId: 'root',
-          metadata: {},
-        },
-        {
-          id: 'grand-a',
-          type: 'peg',
-          label: '高孙节点 A',
-          originalId: 3,
-          parentId: 'branch-a',
-          metadata: {},
-        },
-        {
-          id: 'grand-b',
-          type: 'peg',
-          label: '高孙节点 B',
-          originalId: 4,
-          parentId: 'branch-a',
-          metadata: {},
-        },
-        {
-          id: 'branch-b',
-          type: 'peg',
-          label: '下一个分支',
-          originalId: 5,
-          parentId: 'root',
-          metadata: {},
-        },
+        { id: 'root', type: 'peg', label: '主题', originalId: 1, parentId: null, metadata: {} },
+        { id: 'branch-a', type: 'peg', label: '带高子节点的分支', originalId: 2, parentId: 'root', metadata: {} },
+        { id: 'grand-a', type: 'peg', label: '高孙节点 A', originalId: 3, parentId: 'branch-a', metadata: {} },
+        { id: 'grand-b', type: 'peg', label: '高孙节点 B', originalId: 4, parentId: 'branch-a', metadata: {} },
+        { id: 'branch-b', type: 'peg', label: '下一个分支', originalId: 5, parentId: 'root', metadata: {} },
       ],
       edges: [
         { id: 'root->branch-a', source: 'root', target: 'branch-a', type: 'parent-child' },
@@ -432,11 +325,7 @@ describe('mind map layout sizing', () => {
     }
 
     const original = applyMindMapLayout(graphData)
-    const preview = buildPreviewGraph(graphData, {
-      sourceId: 'a',
-      targetId: 'a-child',
-      mode: 'inside',
-    })
+    const preview = buildPreviewGraph(graphData, { sourceId: 'a', targetId: 'a-child', mode: 'inside' })
 
     expect(preview.nodes.map((node) => [node.id, node.position])).toEqual(
       original.nodes.map((node) => [node.id, node.position]),
@@ -465,12 +354,7 @@ describe('mind map layout sizing', () => {
     expect(layout.edges[0]).toMatchObject({
       type: 'default',
       pathOptions: { curvature: 0.32 },
-      style: {
-        stroke: '#059669',
-        strokeWidth: 6,
-        strokeLinecap: 'round',
-        strokeLinejoin: 'round',
-      },
+      style: { stroke: '#059669', strokeWidth: 6, strokeLinecap: 'round', strokeLinejoin: 'round' },
     })
   })
 
@@ -528,9 +412,7 @@ describe('layout metadata identity', () => {
 
     // Every node still present outside the collapsed branch keeps its identity.
     const survivingIds = new Set(second.nodes.map((node) => node.id))
-    const untouched = first.nodes.filter(
-      (node) => survivingIds.has(node.id) && node.id !== 'node-1',
-    )
+    const untouched = first.nodes.filter((node) => survivingIds.has(node.id) && node.id !== 'node-1')
     expect(untouched.length).toBeGreaterThan(0)
     for (const before of untouched) {
       const after = second.nodes.find((node) => node.id === before.id)!
@@ -547,13 +429,7 @@ describe('layout metadata identity', () => {
       ...graphData,
       nodes: graphData.nodes.map((node) =>
         node.id === 'node-4'
-          ? {
-              ...node,
-              metadata: {
-                ...node.metadata,
-                visual: { revealState: 'revealed' as const, muted: false },
-              },
-            }
+          ? {...node, metadata: {...node.metadata, visual: { revealState: 'revealed' as const, muted: false } } }
           : node,
       ),
     }
@@ -643,12 +519,8 @@ describe('resolveStructureDropMode', () => {
   })
 
   it('keeps an active inside preview sticky inside the leave zone', () => {
-    expect(
-      isWithinStructureDropLeaveZone(160, 185, rect, 'inside', { leaveExtraPx: 24 }),
-    ).toBe(true)
-    expect(
-      isWithinStructureDropLeaveZone(160, 80, rect, 'inside', { leaveExtraPx: 24 }),
-    ).toBe(false)
+    expect(isWithinStructureDropLeaveZone(160, 185, rect, 'inside', { leaveExtraPx: 24 })).toBe(true)
+    expect(isWithinStructureDropLeaveZone(160, 80, rect, 'inside', { leaveExtraPx: 24 })).toBe(false)
   })
 })
 

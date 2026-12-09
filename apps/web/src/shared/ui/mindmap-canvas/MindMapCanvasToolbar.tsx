@@ -263,12 +263,7 @@ export function MindMapCanvasToolbar({
             </button>
           ) : null}
           {onCollapseDeepBranches ? (
-            <button
-              type="button"
-              onClick={onCollapseDeepBranches}
-              className={plainToolbarButtonClass()}
-              title="折叠深层"
-            >
+            <button type="button" onClick={onCollapseDeepBranches} className={plainToolbarButtonClass()} title="折叠深层" >
               <ChevronsDownUp className="size-4" />
             </button>
           ) : null}

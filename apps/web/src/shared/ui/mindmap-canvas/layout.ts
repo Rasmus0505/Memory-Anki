@@ -51,17 +51,11 @@ interface LayoutBounds {
 
 type LayoutBoundsMap = ReadonlyMap<string, LayoutBounds>
 
-export interface NodeSize {
-  width: number
-  height: number
-}
+export interface NodeSize { width: number; height: number }
 
 export type NodeSizeMap = ReadonlyMap<string, NodeSize>
 
-export interface PositionedGraph {
-  nodes: Node[]
-  edges: Edge[]
-}
+export interface PositionedGraph { nodes: Node[]; edges: Edge[] }
 
 export interface PreviewState {
   sourceId: string
@@ -187,10 +181,7 @@ export interface NodeSizeConstraints {
   maxWidth?: number
 }
 
-function widthForVisualCharacters(
-  base: ReturnType<typeof getBaseNodeSize>,
-  characters: number,
-): number {
+function widthForVisualCharacters(base: ReturnType<typeof getBaseNodeSize>, characters: number): number {
   return Math.ceil(characters * base.averageCharWidth + base.horizontalChrome + NODE_WIDTH_SAFETY_PX)
 }
 
@@ -204,11 +195,7 @@ function splitHardLines(label: string): string[] {
   return lines.length > 0 ? lines : ['']
 }
 
-function predictLineCount(
-  label: string,
-  width: number,
-  base: ReturnType<typeof getBaseNodeSize>,
-): number {
+function predictLineCount(label: string, width: number, base: ReturnType<typeof getBaseNodeSize>): number {
   const contentWidth = Math.max(width - base.horizontalChrome - NODE_WIDTH_SAFETY_PX, base.averageCharWidth)
   // Compare pixel widths, not whole "chars per line": flooring made short Latin
   // labels (e.g. "child") predict a phantom second line and inflate min-height.
@@ -271,11 +258,7 @@ export function getNodeSize(
   return size
 }
 
-function computeNodeSize(
-  role: LayoutRole,
-  label: string,
-  constraints?: NodeSizeConstraints,
-): NodeSize {
+function computeNodeSize(role: LayoutRole, label: string, constraints?: NodeSizeConstraints): NodeSize {
   const base = getBaseNodeSize(role)
   const longestLineLength = splitHardLines(label).reduce(
     (longest, line) => Math.max(longest, getWeightedTextLength(line)),
@@ -312,9 +295,7 @@ export function getResolvedNodeSize(
   const nodeId = getNodeId(source)
   const measured = nodeId ? measuredSizes?.get(nodeId) : undefined
 
-  if (!measured || measured.width <= 0 || measured.height <= 0) {
-    return fallback
-  }
+  if (!measured || measured.width <= 0 || measured.height <= 0) { return fallback }
 
   return {
     width: Math.max(fallback.width, Math.ceil(measured.width)),
@@ -326,9 +307,7 @@ function getTreeNodeSize(node: LayoutTreeNode, measuredSizes?: NodeSizeMap): Nod
   const measured = measuredSizes?.get(node.node.id)
   const fallback = getNodeSize(getTypographicRole(node.depth), node.node.label)
 
-  if (!measured || measured.width <= 0 || measured.height <= 0) {
-    return fallback
-  }
+  if (!measured || measured.width <= 0 || measured.height <= 0) { return fallback }
 
   return {
     width: Math.max(fallback.width, Math.ceil(measured.width)),
@@ -336,11 +315,7 @@ function getTreeNodeSize(node: LayoutTreeNode, measuredSizes?: NodeSizeMap): Nod
   }
 }
 
-export function isDescendant(
-  nodes: MindMapNode[],
-  sourceId: string,
-  targetId: string,
-): boolean {
+export function isDescendant(nodes: MindMapNode[], sourceId: string, targetId: string): boolean {
   let current = nodes.find((node) => node.id === targetId)
 
   const seen = new Set<string>()
@@ -365,16 +340,10 @@ function buildLayoutForest(graphData: GraphData): LayoutTreeNode[] {
   }
 
   const seen = new Set<string>()
-  const buildNode = (
-    node: MindMapNode,
-    depth: number,
-    inheritedColor: string,
-  ): LayoutTreeNode => {
+  const buildNode = (node: MindMapNode, depth: number, inheritedColor: string): LayoutTreeNode => {
     // Duplicate ids can put one node on two parent lists. Walking that again
     // is a stack overflow, and a phone reload of the same graph dies the same way.
-    if (seen.has(node.id)) {
-      return { node, depth, layoutRole: 'leaf', branchColor: inheritedColor, children: [] }
-    }
+    if (seen.has(node.id)) { return { node, depth, layoutRole: 'leaf', branchColor: inheritedColor, children: [] } }
     seen.add(node.id)
     const rawChildren = byParent.get(node.id) ?? []
     const layoutRole: LayoutRole = depth === 0 ? 'root' : rawChildren.length > 0 ? 'branch' : 'leaf'
@@ -413,9 +382,7 @@ function measureTree(
     return bounds
   }
 
-  const childBounds = node.children.map((child) =>
-    measureTree(child, measuredSizes, boundsByNodeId, collapsedNodeIds),
-  )
+  const childBounds = node.children.map((child) => measureTree(child, measuredSizes, boundsByNodeId, collapsedNodeIds))
   const childrenHeight =
     childBounds.reduce((sum, bound) => sum + bound.subtreeHeight, 0) +
     CHILD_GAP_Y * Math.max(0, node.children.length - 1)
@@ -443,10 +410,7 @@ function measureTree(
  * walk that only descends into plain objects and arrays, which is exactly what
  * these view models are; anything else falls back to reference equality.
  */
-function reuseUnchangedMetadata(
-  next: Record<string, unknown>,
-  nodeId: string,
-): Record<string, unknown> {
+function reuseUnchangedMetadata(next: Record<string, unknown>, nodeId: string): Record<string, unknown> {
   const previous = lastMetadataByNodeId.get(nodeId)
   if (previous && isDeeplyEqualPlain(previous, next)) return previous
   lastMetadataByNodeId.set(nodeId, next)
@@ -567,12 +531,7 @@ function getNodeParentId(node: Node): string | null {
   return typeof data.parentId === 'string' ? data.parentId : null
 }
 
-function nodesOverlap(
-  first: Node,
-  second: Node,
-  measuredSizes: NodeSizeMap | undefined,
-  minGap: number,
-): boolean {
+function nodesOverlap(first: Node, second: Node, measuredSizes: NodeSizeMap | undefined, minGap: number): boolean {
   const firstSize = getResolvedNodeSize(first, undefined, measuredSizes)
   const secondSize = getResolvedNodeSize(second, undefined, measuredSizes)
   return !(
@@ -583,11 +542,7 @@ function nodesOverlap(
   )
 }
 
-function hasNodeOverlaps(
-  nodes: Node[],
-  measuredSizes: NodeSizeMap | undefined,
-  minGap: number,
-): boolean {
+function hasNodeOverlaps(nodes: Node[], measuredSizes: NodeSizeMap | undefined, minGap: number): boolean {
   const sortedNodes = [...nodes].sort((a, b) => a.position.y - b.position.y)
   const activeNodes: Node[] = []
 
@@ -596,23 +551,15 @@ function hasNodeOverlaps(
     for (let index = activeNodes.length - 1; index >= 0; index--) {
       const active = activeNodes[index]
       const activeBottom = active.position.y + getResolvedNodeSize(active, undefined, measuredSizes).height + minGap
-      if (activeBottom <= nodeTop) {
-        activeNodes.splice(index, 1)
-      }
+      if (activeBottom <= nodeTop) { activeNodes.splice(index, 1) }
     }
-    if (activeNodes.some((active) => nodesOverlap(active, node, measuredSizes, minGap))) {
-      return true
-    }
+    if (activeNodes.some((active) => nodesOverlap(active, node, measuredSizes, minGap))) { return true }
     activeNodes.push(node)
   }
   return false
 }
 
-function stackNodesWithoutOverlap(
-  nodes: Node[],
-  measuredSizes: NodeSizeMap | undefined,
-  minGap: number,
-): Node[] {
+function stackNodesWithoutOverlap(nodes: Node[], measuredSizes: NodeSizeMap | undefined, minGap: number): Node[] {
   let currentTop = Math.min(...nodes.map((node) => node.position.y), ROOT_Y)
   // Original order, resolved once. Looking each id up with `findIndex` inside the
   // comparator below rescanned the array on every comparison, which is O(N^2 log N)
@@ -628,12 +575,7 @@ function stackNodesWithoutOverlap(
     .sort((a, b) => originalIndexOf(a) - originalIndexOf(b))
 }
 
-function resolveOverlaps(
-  nodes: Node[],
-  measuredSizes?: NodeSizeMap,
-  minGap = NODE_SAFE_GAP,
-  maxIterations = 8,
-): Node[] {
+function resolveOverlaps(nodes: Node[], measuredSizes?: NodeSizeMap, minGap = NODE_SAFE_GAP, maxIterations = 8): Node[] {
   const nodeMap = new Map<string, Node>(nodes.map((node) => [node.id, { ...node }]))
   const childrenByParent = new Map<string, string[]>()
 
@@ -795,12 +737,7 @@ function cloneTreeNodes(nodes: MindMapNode[]): MindMapNode[] {
   return structuredClone(nodes)
 }
 
-function movePreviewNode(
-  nodes: MindMapNode[],
-  sourceId: string,
-  targetId: string,
-  mode: DropMode,
-): MindMapNode[] {
+function movePreviewNode(nodes: MindMapNode[], sourceId: string, targetId: string, mode: DropMode): MindMapNode[] {
   const cloned = cloneTreeNodes(nodes)
   const sourceIndex = cloned.findIndex((node) => node.id === sourceId)
   const targetIndex = cloned.findIndex((node) => node.id === targetId)
@@ -833,22 +770,11 @@ export function buildPreviewGraph(
   for (const sourceId of sourceIds) {
     const source = nodes.find((node) => node.id === sourceId)
     if (!source || source.id === target.id) continue
-    if (isDescendant(nodes, source.id, target.id)) {
-      return applyMindMapLayout(graphData, measuredSizes)
-    }
+    if (isDescendant(nodes, source.id, target.id)) { return applyMindMapLayout(graphData, measuredSizes) }
     nodes = movePreviewNode(nodes, sourceId, preview.targetId, preview.mode)
   }
   return applyMindMapLayout({ ...graphData, nodes }, measuredSizes)
 }
-
-export function resolveDropMode(relativeY: number, height: number): DropMode {
-  if (height <= 0) return 'inside'
-  const ratio = relativeY / height
-  if (ratio < DROP_MODE_BEFORE_RATIO) return 'before'
-  if (ratio > DROP_MODE_AFTER_RATIO) return 'after'
-  return 'inside'
-}
-
 /**
  * Structure-drag drop mode:
  * - pointer on the card body → always become a child (`inside`)

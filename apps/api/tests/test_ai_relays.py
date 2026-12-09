@@ -32,8 +32,12 @@ def client(make_client):
 
 def _runtime(name: str, model: str = "m", protocol: str = "openai") -> ResolvedAiRuntime:
     return ResolvedAiRuntime(
-        model=model, protocol=protocol, api_key=f"key-{name}", base_url=f"https://{name}.example",
-        relay_id=name, relay_name=name,
+        model=model,
+        protocol=protocol,
+        api_key=f"key-{name}",
+        base_url=f"https://{name}.example",
+        relay_id=name,
+        relay_name=name,
     )
 
 
@@ -63,8 +67,10 @@ def _key(kid, secret, models, **extra):
 class TestProviderSettings:
     def test_legacy_single_relay_becomes_first_provider_key(self, client, db_session):
         for key, value in {
-            "ai.base_url": "https://old.example/v1beta", "ai.api_key": "sk-old-secret-9999",
-            "ai.model": "gpt-6.1-sol", "ai.protocol": "gemini",
+            "ai.base_url": "https://old.example/v1beta",
+            "ai.api_key": "sk-old-secret-9999",
+            "ai.model": "gpt-6.1-sol",
+            "ai.protocol": "gemini",
         }.items():
             db_session.add(Config(key=key, value=value))
         db_session.commit()
@@ -76,25 +82,53 @@ class TestProviderSettings:
         assert "sk-old-secret" not in json.dumps(body)
 
     def test_keys_of_one_provider_serve_different_models(self, client, db_session):
-        saved = client.put("/api/v1/settings/ai", json={"providers": [_provider("p", [
-            _key("k1", "sk-aaaa-1111", ["fast", "shared"]),
-            _key("k2", "sk-bbbb-2222", ["deep", "shared"]),
-        ])], "default_effort": "low"}).json()
+        saved = client.put(
+            "/api/v1/settings/ai",
+            json={
+                "providers": [
+                    _provider(
+                        "p",
+                        [
+                            _key("k1", "sk-aaaa-1111", ["fast", "shared"]),
+                            _key("k2", "sk-bbbb-2222", ["deep", "shared"]),
+                        ],
+                    )
+                ],
+                "default_effort": "low",
+            },
+        ).json()
         assert saved["default_effort"] == "low"
         models = [(r["key_id"], r["model"]) for r in saved["routes"]]
         assert models == [("k1", "fast"), ("k1", "shared"), ("k2", "deep"), ("k2", "shared")]
         assert all(r["key_name"] for r in saved["routes"])  # several keys: picker shows which one
         # Resaving without resending secrets keeps them attached to their key.
-        resaved = client.put("/api/v1/settings/ai", json={"providers": [_provider("p", [
-            {"id": "k2", "models": ["deep"]}, {"id": "k1", "models": ["fast"]},
-        ])]}).json()
+        resaved = client.put(
+            "/api/v1/settings/ai",
+            json={
+                "providers": [
+                    _provider(
+                        "p",
+                        [
+                            {"id": "k2", "models": ["deep"]},
+                            {"id": "k1", "models": ["fast"]},
+                        ],
+                    )
+                ]
+            },
+        ).json()
         assert [k["api_key_hint"] for k in resaved["providers"][0]["keys"]] == ["2222", "1111"]
 
     def test_default_route_and_chain_prefers_same_model_elsewhere(self, client, db_session):
-        client.put("/api/v1/settings/ai", json={"providers": [
-            _provider("a", [_key("k1", "sk-aaaa-1111", ["shared", "solo"])]),
-            _provider("b", [_key("k1", "sk-bbbb-2222", ["shared"]), _key("k2", "sk-cccc-3333", ["other"])]),
-        ], "default_route": {"provider_id": "b", "key_id": "k2", "model": "other"}})
+        client.put(
+            "/api/v1/settings/ai",
+            json={
+                "providers": [
+                    _provider("a", [_key("k1", "sk-aaaa-1111", ["shared", "solo"])]),
+                    _provider("b", [_key("k1", "sk-bbbb-2222", ["shared"]), _key("k2", "sk-cccc-3333", ["other"])]),
+                ],
+                "default_route": {"provider_id": "b", "key_id": "k2", "model": "other"},
+            },
+        )
         pick = {"provider_id": "a", "key_id": "k1", "model": "shared"}
         chain = ai_settings.resolve_ai_runtime_chain(db_session, pick, "high")
         assert [(r.relay_id, r.model) for r in chain] == [("a:k1", "shared"), ("b:k1", "shared"), ("b:k2", "other")]
@@ -104,10 +138,15 @@ class TestProviderSettings:
         assert chain[0].relay_id == "b:k2" and chain[0].effort == "off" and chain[0].thinking_enabled is False
 
     def test_disabled_provider_key_or_missing_secret_are_skipped(self, client, db_session):
-        saved = client.put("/api/v1/settings/ai", json={"providers": [
-            _provider("a", [_key("k1", "sk-aaaa-1111", ["m"])], enabled=False),
-            _provider("b", [_key("k1", "sk-bbbb-2222", ["m"], enabled=False), _key("k2", "", ["m"])]),
-        ]}).json()
+        saved = client.put(
+            "/api/v1/settings/ai",
+            json={
+                "providers": [
+                    _provider("a", [_key("k1", "sk-aaaa-1111", ["m"])], enabled=False),
+                    _provider("b", [_key("k1", "sk-bbbb-2222", ["m"], enabled=False), _key("k2", "", ["m"])]),
+                ]
+            },
+        ).json()
         assert saved["configured"] is False and saved["routes"] == []
         with pytest.raises(ai_settings.AiSettingsError):
             ai_settings.resolve_ai_runtime_chain(db_session)
@@ -130,9 +169,14 @@ class TestProviderSettings:
             return [{"id": "zeta", "display_name": "zeta"}, {"id": "Alpha", "display_name": "Alpha"}]
 
         monkeypatch.setattr(ai_settings, "discover_models", fake_discover)
-        body = client.post("/api/v1/settings/ai/models", json={
-            "provider_id": "a", "key_id": "k1", "base_url": "https://draft.example",
-        }).json()
+        body = client.post(
+            "/api/v1/settings/ai/models",
+            json={
+                "provider_id": "a",
+                "key_id": "k1",
+                "base_url": "https://draft.example",
+            },
+        ).json()
         assert [item["id"] for item in body["items"]] == ["Alpha", "zeta"]
         assert seen == {"base_url": "https://draft.example", "api_key": "sk-aaaa-1111", "protocol": "openai"}
 
@@ -163,9 +207,15 @@ class TestRemediationFallback:
 
         monkeypatch.setattr(generation, "call_chat_completion_text", fake_call)
         provider = ChainProvider("first", "second")
-        assert generation.generate_remediation(provider, prompt="palace", scene="preview", label="预习 · 宫") == '{"q": []}'
+        assert (
+            generation.generate_remediation(provider, prompt="palace", scene="preview", label="预习 · 宫")
+            == '{"q": []}'
+        )
         assert calls == ["https://first.example", "https://second.example"]
-        assert [(r["relay"], r["ok"], r["attempt"]) for r in provider.records] == [("first", False, 1), ("second", True, 2)]
+        assert [(r["relay"], r["ok"], r["attempt"]) for r in provider.records] == [
+            ("first", False, 1),
+            ("second", True, 2),
+        ]
         assert provider.records[1]["scene"] == "preview" and provider.records[1]["label"] == "预习 · 宫"
 
     def test_all_relays_failing_reports_each(self, monkeypatch):
@@ -213,10 +263,14 @@ class TestAskFallbackAndStyle:
             yield "备用答案"
 
         monkeypatch.setattr(chat, "stream_chat_completion_text", fake_stream)
-        res = chat_client.post("/api/v1/quiz-ai-chat/ask", json={
-            "message": "为什么选B", "style": "detailed",
-            "location": {"subject": "教育学", "chapter": "教育与社会", "palace": "教育的社会制约"},
-        })
+        res = chat_client.post(
+            "/api/v1/quiz-ai-chat/ask",
+            json={
+                "message": "为什么选B",
+                "style": "detailed",
+                "location": {"subject": "教育学", "chapter": "教育与社会", "palace": "教育的社会制约"},
+            },
+        )
         events = _events(res.text)
         assert ("status", "switching") in [(name, data.get("stage")) for name, data in events]
         assert events[-1][0] == "done" and events[-1][1]["message"]["content"] == "备用答案"
@@ -249,10 +303,18 @@ class TestAskFallbackAndStyle:
 
     def test_single_relay_fake_provider_still_works(self, chat_client, monkeypatch):
         runtime = SimpleNamespace(
-            protocol="openai", base_url="http://x", api_key="k", model="fake",
-            supports_temperature=True, thinking_enabled=False, extra_payload={}, prompt_override="",
+            protocol="openai",
+            base_url="http://x",
+            api_key="k",
+            model="fake",
+            supports_temperature=True,
+            thinking_enabled=False,
+            extra_payload={},
+            prompt_override="",
         )
-        monkeypatch.setattr(ai_chat_router, "SettingsAiRuntimeProvider", lambda session: SimpleNamespace(resolve=lambda: runtime))
+        monkeypatch.setattr(
+            ai_chat_router, "SettingsAiRuntimeProvider", lambda session: SimpleNamespace(resolve=lambda: runtime)
+        )
         monkeypatch.setattr(chat, "stream_chat_completion_text", lambda **_: iter(["好"]))
         events = _events(chat_client.post("/api/v1/quiz-ai-chat/ask", json={"message": "讲讲"}).text)
         assert events[-1][0] == "done"
@@ -272,7 +334,9 @@ def test_ask_passes_picked_route_and_effort(chat_client, monkeypatch):
     monkeypatch.setattr(ai_chat_router, "SettingsAiRuntimeProvider", lambda session: Provider())
     monkeypatch.setattr(chat, "stream_chat_completion_text", lambda **_: iter(["好"]))
     pick = {"provider_id": "a", "key_id": "k1", "model": "m"}
-    events = _events(chat_client.post("/api/v1/quiz-ai-chat/ask", json={"message": "讲讲", "route": pick, "effort": "high"}).text)
+    events = _events(
+        chat_client.post("/api/v1/quiz-ai-chat/ask", json={"message": "讲讲", "route": pick, "effort": "high"}).text
+    )
     assert events[-1][0] == "done" and seen == {"route": pick, "effort": "high"}
 
 
@@ -298,7 +362,9 @@ def test_ask_looks_up_subject_and_chapter_from_palace(chat_client, monkeypatch, 
         yield "好"
 
     monkeypatch.setattr(chat, "stream_chat_completion_text", fake_stream)
-    chat_client.post("/api/v1/quiz-ai-chat/ask", json={"message": "讲讲", "palace_id": palace.id, "palace_title": "建构主义"})
+    chat_client.post(
+        "/api/v1/quiz-ai-chat/ask", json={"message": "讲讲", "palace_id": palace.id, "palace_title": "建构主义"}
+    )
     assert "教育心理学 › 学习理论 › 建构主义" in seen["system"]
 
 
@@ -337,14 +403,26 @@ class TestMessageActions:
         return _events(client.post("/api/v1/quiz-ai-chat/ask", json=body).text)
 
     def test_edit_rewinds_and_resends_keeping_context(self, chat_client, monkeypatch):
-        first = self._ask(chat_client, monkeypatch, message="问一", attachments=[{"kind": "question", "label": "题目+选项", "text": "1+1=?"}])
+        first = self._ask(
+            chat_client,
+            monkeypatch,
+            message="问一",
+            attachments=[{"kind": "question", "label": "题目+选项", "text": "1+1=?"}],
+        )
         thread_id = first[0][1]["thread"]["id"]
         self._ask(chat_client, monkeypatch, thread_id=thread_id, message="问二")
         detail = chat_client.get(f"/api/v1/quiz-ai-chat/threads/{thread_id}").json()
         assert [m["role"] for m in detail["messages"]] == ["user", "assistant", "user", "assistant"]
         first_user_id = detail["messages"][0]["id"]
         seen: list = []
-        events = self._ask(chat_client, monkeypatch, thread_id=thread_id, message="改写的问一", edit_message_id=first_user_id, _seen=seen)
+        events = self._ask(
+            chat_client,
+            monkeypatch,
+            thread_id=thread_id,
+            message="改写的问一",
+            edit_message_id=first_user_id,
+            _seen=seen,
+        )
         assert events[-1][0] == "done"
         detail = chat_client.get(f"/api/v1/quiz-ai-chat/threads/{thread_id}").json()
         assert [m["content"] for m in detail["messages"] if m["role"] == "user"] == ["改写的问一"]
@@ -355,9 +433,13 @@ class TestMessageActions:
         first = self._ask(chat_client, monkeypatch, message="问一")
         thread_id = first[0][1]["thread"]["id"]
         assistant_id = chat_client.get(f"/api/v1/quiz-ai-chat/threads/{thread_id}").json()["messages"][1]["id"]
-        res = chat_client.post("/api/v1/quiz-ai-chat/ask", json={"thread_id": thread_id, "message": "x", "edit_message_id": assistant_id})
+        res = chat_client.post(
+            "/api/v1/quiz-ai-chat/ask", json={"thread_id": thread_id, "message": "x", "edit_message_id": assistant_id}
+        )
         assert res.status_code == 400
-        res = chat_client.post("/api/v1/quiz-ai-chat/ask", json={"thread_id": thread_id, "message": "x", "edit_message_id": 999999})
+        res = chat_client.post(
+            "/api/v1/quiz-ai-chat/ask", json={"thread_id": thread_id, "message": "x", "edit_message_id": 999999}
+        )
         assert res.status_code == 400
 
     def test_withdraw_removes_message_and_everything_after(self, chat_client, monkeypatch):

@@ -1,8 +1,5 @@
 import * as React from 'react'
-import {
-  useMindMapFeedbackAudio,
-  useMindMapFeedbackSettings,
-} from '@/shared/feedback/mindmap-audio/useMindMapFeedback'
+import { useMindMapFeedbackAudio, useMindMapFeedbackSettings } from '@/shared/feedback/mindmap-audio/useMindMapFeedback'
 import { getReviewFeedbackEffectiveVolume } from '@/shared/feedback/reviewFeedbackSettings'
 import {
   buildFeedbackStyle,
@@ -44,17 +41,13 @@ export function GlobalFeedbackProvider({ children }: React.PropsWithChildren) {
       burstIdRef.current += 1
       const burstId = burstIdRef.current
       setBursts((current) => [...current, { id: burstId, x: point.x, y: point.y, descriptor }])
-      window.setTimeout(() => {
-        setBursts((current) => current.filter((item) => item.id !== burstId))
-      }, getBurstTtlMs(descriptor))
+      window.setTimeout(() => { setBursts((current) => current.filter((item) => item.id !== burstId)) }, getBurstTtlMs(descriptor))
 
       if (!descriptor.screenPulse) return
       pulseIdRef.current += 1
       const pulseId = pulseIdRef.current
       setScreenPulse({ id: pulseId, kind: descriptor.screenPulse })
-      window.setTimeout(() => {
-        setScreenPulse((current) => (current?.id === pulseId ? null : current))
-      }, PULSE_TTL_MS)
+      window.setTimeout(() => { setScreenPulse((current) => (current?.id === pulseId ? null : current)) }, PULSE_TTL_MS)
     },
     [playEvent, reducedMotion, settings.animationEnabled, settings.soundEnabled],
   )
@@ -78,9 +71,7 @@ export function GlobalFeedbackProvider({ children }: React.PropsWithChildren) {
 
   React.useEffect(() => installIosTapHaptics(), [])
 
-  React.useEffect(() => {
-    syncIosHapticsEnabled(settings.hapticsEnabled !== false && !reducedMotion)
-  }, [reducedMotion, settings.hapticsEnabled])
+  React.useEffect(() => { syncIosHapticsEnabled(settings.hapticsEnabled !== false && !reducedMotion) }, [reducedMotion, settings.hapticsEnabled])
 
   return (
     <>

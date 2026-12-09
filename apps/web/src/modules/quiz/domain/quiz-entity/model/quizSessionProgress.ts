@@ -60,9 +60,7 @@ function blockedAt(questionId: number, palaceId: number | null | undefined) {
 }
 
 function rememberPalace(questionId: number, palaceId?: number | null) {
-  if (palaceId != null && Number.isInteger(palaceId) && palaceId > 0) {
-    palaceIds[questionId] = palaceId
-  }
+  if (palaceId != null && Number.isInteger(palaceId) && palaceId > 0) { palaceIds[questionId] = palaceId }
 }
 
 function wipeMemory() {
@@ -86,11 +84,7 @@ export function readQuizPracticeProgressSnapshot(): QuizPracticeProgressSnapshot
   const items: QuizPracticeProgressSnapshot['items'] = {}
   for (const [rawId, state] of Object.entries(questionStates)) {
     const questionId = Number(rawId)
-    items[rawId] = {
-      palaceId: palaceIds[questionId] ?? null,
-      state,
-      updatedAt: updatedAtByQuestion[questionId] || '',
-    }
+    items[rawId] = { palaceId: palaceIds[questionId] ?? null, state, updatedAt: updatedAtByQuestion[questionId] || '' }
   }
   return { items, clears: { all: clears.all, palaces: { ...clears.palaces }, questions: { ...clears.questions } } }
 }
@@ -172,16 +166,12 @@ function mergeStampMap(left: Record<string, string>, right: Record<string, strin
 
 export function subscribeQuizSessionProgress(listener: () => void) {
   listeners.add(listener)
-  return () => {
-    listeners.delete(listener)
-  }
+  return () => { listeners.delete(listener) }
 }
 
 export function subscribeQuizPracticeProgressPersist(listener: () => void) {
   persistListeners.add(listener)
-  return () => {
-    persistListeners.delete(listener)
-  }
+  return () => { persistListeners.delete(listener) }
 }
 
 export function readQuizSessionCompletedIds() {
@@ -191,16 +181,7 @@ export function readQuizSessionCompletedIds() {
 export function readQuizSessionStates() {
   return { ...questionStates }
 }
-
-export function readQuizSessionState(questionId: number): QuizRuntimeState {
-  return questionStates[questionId] ?? {}
-}
-
-export function writeQuizSessionState(
-  questionId: number,
-  next: QuizRuntimeState,
-  palaceId?: number | null,
-) {
+export function writeQuizSessionState(questionId: number, next: QuizRuntimeState, palaceId?: number | null) {
   if (!Number.isInteger(questionId) || questionId <= 0) return
   questionStates[questionId] = next
   updatedAtByQuestion[questionId] = nowStamp()
@@ -238,37 +219,5 @@ export function removeQuizSessionQuestions(questionIds: readonly number[]) {
   notifyPersist()
 }
 
-export function clearQuizSessionProgress() {
-  const stamp = nowStamp()
-  wipeMemory()
-  clears = { all: stamp, palaces: {}, questions: {} }
-  notify()
-  notifyPersist()
-}
-
-export function clearQuizSessionProgressForPalaces(palaceIdList: readonly number[]) {
-  const stamp = nowStamp()
-  const drop = new Set(palaceIdList.filter((id) => Number.isInteger(id) && id > 0))
-  if (drop.size === 0) return
-  for (const palaceId of drop) clears.palaces[String(palaceId)] = stamp
-  const removeIds = Object.entries(palaceIds).filter(([, palaceId]) => drop.has(palaceId))
-    .map(([questionId]) => Number(questionId))
-  for (const questionId of removeIds) {
-    delete questionStates[questionId]
-    delete palaceIds[questionId]
-    delete updatedAtByQuestion[questionId]
-    completedIds.delete(questionId)
-  }
-  notify()
-  notifyPersist()
-}
-
-export function isQuestionDue(dueOn: string | null | undefined, now = new Date()) {
-  if (!dueOn) return false
-  const stamp = Date.parse(`${dueOn.slice(0, 10)}T00:00:00`)
-  if (!Number.isFinite(stamp)) return false
-  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime()
-  return stamp <= today
-}
-
 reloadQuizPracticeProgressFromStorage()
+

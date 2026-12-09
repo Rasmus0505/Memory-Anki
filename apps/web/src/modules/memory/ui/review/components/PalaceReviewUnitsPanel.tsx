@@ -54,9 +54,7 @@ function operationId() {
 function queueAbsenceNote(units: UnitRow[]) {
   if (units.length === 0) return '还没有复习单元。标记之后才会进入复习。'
   const dueCount = units.filter((unit) => unit.due).length
-  if (dueCount > 0) {
-    return `有 ${dueCount} 个已经到期。如果今天的复习里还没有，重新开始一轮就会出现。`
-  }
+  if (dueCount > 0) { return `有 ${dueCount} 个已经到期。如果今天的复习里还没有，重新开始一轮就会出现。` }
   const next = units.map((unit) => unit.due_date).filter(Boolean).sort()[0]
   return next
     ? `还没到复习日（${formatDueLabel(next)}），所以今天不会出现。`

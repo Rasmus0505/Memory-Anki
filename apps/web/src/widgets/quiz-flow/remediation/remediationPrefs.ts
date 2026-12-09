@@ -3,9 +3,6 @@ import type { RemediationDoc } from './remediationModel'
 
 export type RemediationSettingKey = 'mode' | 'trigger' | 'placement' | 'continuation' | 'batch_mode' | 'batch_value'
 export type RemediationSettings = Pick<RemediationDoc, RemediationSettingKey>
-
-export const SETTING_KEYS: readonly RemediationSettingKey[] = ['mode', 'trigger', 'placement', 'continuation', 'batch_mode', 'batch_value']
-
 export function settingsFromPrefs(prefs: AiRemediationPrefs = readAiRemediationPrefs()): RemediationSettings {
   return {
     mode: prefs.mode === 'automatic' ? 'ai' : 'manual',

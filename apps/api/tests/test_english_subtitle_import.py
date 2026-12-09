@@ -130,9 +130,7 @@ class SubtitleParsingTests(RouterTestCase):
 然后暴风雨来了。
 """
         english, _ = subtitle_import.parse_subtitle_text(SRT_EN)
-        chinese, _ = subtitle_import.parse_subtitle_text(
-            chinese_mixed, allow_chinese_only=True
-        )
+        chinese, _ = subtitle_import.parse_subtitle_text(chinese_mixed, allow_chinese_only=True)
         sentences = subtitle_import.build_imported_sentences(english, chinese)
         self.assertEqual(len(sentences), 3)
         self.assertEqual(sentences[0].text_zh, "今夜大海寂静，我能听见心跳。")

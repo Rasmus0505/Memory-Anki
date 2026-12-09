@@ -166,7 +166,9 @@ def iter_files(root: Path, suffixes: tuple[str, ...]) -> Iterable[Path]:
 
 
 def is_frontend_test_file(name: str) -> bool:
-    return ".test." in name or ".spec." in name or "test-support" in name or "testHelpers" in name or "testUtils" in name
+    return (
+        ".test." in name or ".spec." in name or "test-support" in name or "testHelpers" in name or "testUtils" in name
+    )
 
 
 def count_color_literals(text: str) -> int:
@@ -194,10 +196,7 @@ def check_color_literal_ratchet(errors: list[str]) -> None:
     try:
         baseline = json.loads(COLOR_LITERAL_BASELINE_PATH.read_text(encoding="utf-8"))
         if not isinstance(baseline, dict) or any(
-            not isinstance(relative, str)
-            or not relative.strip()
-            or type(count) is not int
-            or count <= 0
+            not isinstance(relative, str) or not relative.strip() or type(count) is not int or count <= 0
             for relative, count in baseline.items()
         ):
             raise ValueError("expected a path-to-positive-integer object")
@@ -303,7 +302,9 @@ def check_tool_personal_paths(errors: list[str]) -> None:
         return
     for path in iter_files(tools_dir, (".py", ".ps1", ".bat")):
         rel = path.relative_to(REPO_ROOT).as_posix()
-        if rel in {"tools/check_architecture.py", "tools/test_check_architecture.py"} or rel.startswith("tools/_local/"):
+        if rel in {"tools/check_architecture.py", "tools/test_check_architecture.py"} or rel.startswith(
+            "tools/_local/"
+        ):
             continue
         text = path.read_text(encoding="utf-8", errors="ignore")
         if PERSONAL_PATH_RE.search(text):

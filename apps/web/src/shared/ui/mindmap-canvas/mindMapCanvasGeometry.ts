@@ -10,11 +10,7 @@ export function getEventFeedbackPoint(event: unknown) {
     : undefined
 }
 
-export function hasMeaningfulSizeChange(
-  sizes: NodeSizeMap,
-  nodeId: string,
-  nextSize: NodeSize,
-) {
+export function hasMeaningfulSizeChange(sizes: NodeSizeMap, nodeId: string, nextSize: NodeSize) {
   const previousSize = sizes.get(nodeId)
   return (
     !previousSize || Math.abs(previousSize.width - nextSize.width) > 1 ||
@@ -23,13 +19,8 @@ export function hasMeaningfulSizeChange(
 }
 
 /** Flow-space point currently shown at the canvas center under a React Flow viewport. */
-export function getViewportCenterFlowPoint(
-  viewport: Viewport,
-  canvasSize: { width: number; height: number },
-) {
-  if (canvasSize.width <= 0 || canvasSize.height <= 0 || viewport.zoom === 0) {
-    return null
-  }
+export function getViewportCenterFlowPoint(viewport: Viewport, canvasSize: { width: number; height: number }) {
+  if (canvasSize.width <= 0 || canvasSize.height <= 0 || viewport.zoom === 0) { return null }
   return {
     x: (canvasSize.width / 2 - viewport.x) / viewport.zoom,
     y: (canvasSize.height / 2 - viewport.y) / viewport.zoom,
@@ -67,9 +58,7 @@ export function nodeIntersectsViewport(
   measuredSizes?: NodeSizeMap,
   marginPx = 0,
 ): boolean {
-  if (canvasSize.width <= 0 || canvasSize.height <= 0 || viewport.zoom === 0) {
-    return false
-  }
+  if (canvasSize.width <= 0 || canvasSize.height <= 0 || viewport.zoom === 0) { return false }
   const size = getResolvedNodeSize(node, undefined, measuredSizes)
   const left = node.position.x * viewport.zoom + viewport.x
   const top = node.position.y * viewport.zoom + viewport.y
@@ -118,10 +107,7 @@ export interface RevealIntoViewShift {
   dy: number
 }
 
-function revealInnerRect(
-  canvasSize: { width: number; height: number },
-  paddingPx: number,
-) {
+function revealInnerRect(canvasSize: { width: number; height: number }, paddingPx: number) {
   const padX = Math.max(0, Math.min(paddingPx, Math.max(0, (canvasSize.width - 1) / 2)))
   const padY = Math.max(0, Math.min(paddingPx, Math.max(0, (canvasSize.height - 1) / 2)))
   return { left: padX, top: padY, right: canvasSize.width - padX, bottom: canvasSize.height - padY }
@@ -154,11 +140,7 @@ function axisShift(start: number, end: number, innerStart: number, innerEnd: num
   return Math.abs(alignStart) <= Math.abs(alignEnd) ? alignStart : alignEnd
 }
 
-function screenRectForNode(
-  node: Node,
-  viewport: Viewport,
-  measuredSizes?: NodeSizeMap,
-) {
+function screenRectForNode(node: Node, viewport: Viewport, measuredSizes?: NodeSizeMap) {
   const size = getResolvedNodeSize(node, undefined, measuredSizes)
   const left = node.position.x * viewport.zoom + viewport.x
   const top = node.position.y * viewport.zoom + viewport.y
@@ -187,20 +169,4 @@ export function pickMostOutOfViewNodeId(
     bestMagnitude = magnitude
   }
   return best
-}
-
-/** True when at least one laid-out card intersects the current camera. */
-export function anyNodeIntersectsViewport(
-  nodes: readonly Node[],
-  viewport: Viewport,
-  canvasSize: { width: number; height: number },
-  measuredSizes?: NodeSizeMap,
-  marginPx = 0,
-): boolean {
-  for (const node of nodes) {
-    if (nodeIntersectsViewport(node, viewport, canvasSize, measuredSizes, marginPx)) {
-      return true
-    }
-  }
-  return false
 }

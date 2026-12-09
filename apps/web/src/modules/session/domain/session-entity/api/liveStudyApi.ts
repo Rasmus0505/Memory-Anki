@@ -18,9 +18,7 @@ export interface LivePreferencesUpdatedEvent {
   projection?: LiveStudyProjection
 }
 
-export async function publishLiveStudyCommand(
-  input: LiveStudyCommandInput,
-): Promise<LiveStudyCommandResponse> {
+export async function publishLiveStudyCommand(input: LiveStudyCommandInput): Promise<LiveStudyCommandResponse> {
   const raw = await request<Record<string, unknown>>('/session/live/commands', {
     method: 'POST',
     body: JSON.stringify(encodeLiveStudyCommand(input)),
@@ -44,9 +42,7 @@ export async function consumeLiveStudyStream(
     `${API_BASE}/session/live/stream?client_id=${encodeURIComponent(clientId)}`,
     { method: 'GET', headers: apiToken ? { 'X-Memory-Anki-Token': apiToken } : undefined, signal },
   )
-  if (!response.ok || !response.body) {
-    throw new Error(`live study stream failed: ${response.status}`)
-  }
+  if (!response.ok || !response.body) { throw new Error(`live study stream failed: ${response.status}`) }
   for await (const block of iterateSseBlocks(response.body, signal)) {
     if (block.event === 'preferences_updated') {
       if (!onPreferencesUpdated) continue

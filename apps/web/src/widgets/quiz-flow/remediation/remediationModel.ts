@@ -395,12 +395,6 @@ export function carryOver(doc: RemediationDoc, chains: readonly ChainView[], roo
     settings_v: 1,
   }
 }
-
-/** 「重来」能作用到的链：已经有补漏题的（去掉的是它最新的一级）。 */
-export function redoableChains(chains: readonly ChainView[]) {
-  return chains.filter((chain) => chain.levels.length > 0)
-}
-
 export interface LevelRemoval {
   /** 去掉后的文档 */
   doc: RemediationDoc

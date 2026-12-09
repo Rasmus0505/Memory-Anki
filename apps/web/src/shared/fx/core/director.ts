@@ -14,10 +14,7 @@ export interface FxStage {
   gateOf: (scene: FxScene) => FxGate
 }
 
-export interface FxRecipe<P> {
-  scene: FxScene
-  play: (payload: P, stage: FxStage) => void
-}
+export interface FxRecipe<P> { scene: FxScene; play: (payload: P, stage: FxStage) => void }
 
 export interface FxCueOptions {
   /** Owner identity; retiring it cancels every pending step of this cue. */
@@ -41,8 +38,4 @@ export function cue<N extends FxCueName>(name: N, payload: FxCueMap[N], options:
   // Recipes that only perform synchronous work should not leave an idle owner entry.
   playback.finish()
   return playback
-}
-
-export function __clearCuesForTests() {
-  recipes.clear()
 }

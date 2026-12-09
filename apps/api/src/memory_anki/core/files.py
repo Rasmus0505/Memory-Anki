@@ -9,13 +9,6 @@ from contextlib import contextmanager
 from pathlib import Path
 
 
-def safe_filename_part(value: object, *, fallback: str = "item") -> str:
-    text = str(value or "").strip()
-    safe = "".join(ch if ch.isalnum() or ch in {"-", "_"} else "-" for ch in text)
-    safe = safe.strip("-_")
-    return safe or fallback
-
-
 def make_shared_temp_dir(*, prefix: str, dir: str | os.PathLike[str] | None = None) -> Path:
     parent = Path(dir) if dir is not None else Path(tempfile.gettempdir())
     parent.mkdir(parents=True, exist_ok=True)

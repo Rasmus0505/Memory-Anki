@@ -35,10 +35,7 @@ function loadParentTotals() {
   return parentTotalsCache
 }
 
-export function usePalaceParentQuestionTotal(
-  palaceId: number | null | undefined,
-  enabled = true,
-): number | null {
+export function usePalaceParentQuestionTotal(palaceId: number | null | undefined, enabled = true): number | null {
   const [totals, setTotals] = useState<ReadonlyMap<number, number>>(() => new Map())
 
   useEffect(() => {

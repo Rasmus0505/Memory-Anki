@@ -49,26 +49,6 @@ def _optional_int(value: object) -> int | None:
     return int(value) if isinstance(value, int) and value > 0 else None
 
 
-def copy_question_content(
-    source: PalaceQuizQuestion,
-    target: PalaceQuizQuestion,
-) -> PalaceQuizQuestion:
-    target.question_type = source.question_type
-    target.stem = source.stem
-    target.options_json = source.options_json
-    target.answer_payload_json = source.answer_payload_json
-    target.analysis = source.analysis
-    target.source_meta_json = source.source_meta_json
-    target.lifecycle_status = source.lifecycle_status
-    target.evidence_json = source.evidence_json
-    target.knowledge_tags_json = source.knowledge_tags_json
-    target.cognitive_level = source.cognitive_level
-    target.difficulty = source.difficulty
-    target.quality_score = source.quality_score
-    target.quality_review_json = source.quality_review_json
-    return target
-
-
 def merge_question_attempt_counters(
     target: PalaceQuizQuestion,
     source: PalaceQuizQuestion,
@@ -104,18 +84,6 @@ def apply_updated_question_row(
 ) -> PalaceQuizQuestion:
     apply_normalized_question_to_row(row, normalized)
     row.updated_at = utc_now_naive()
-    return row
-
-
-def upsert_classified_question_copy_row(
-    session: Session,
-    *,
-    row: PalaceQuizQuestion,
-    source_question: PalaceQuizQuestion,
-) -> PalaceQuizQuestion:
-    copy_question_content(source_question, row)
-    row.updated_at = utc_now_naive()
-    session.flush()
     return row
 
 
@@ -293,8 +261,6 @@ __all__ = [
     "commit_recorded_choice_attempt",
     "commit_restored_question",
     "commit_updated_question",
-    "copy_question_content",
     "merge_question_attempt_counters",
     "replace_question_with_duplicate",
-    "upsert_classified_question_copy_row",
 ]

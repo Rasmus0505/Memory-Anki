@@ -31,11 +31,7 @@ export function DictationMask({ rect, blur, opacity, isPlaying, onChange, onComm
   const latestRectRef = useRef(rect)
   latestRectRef.current = rect
 
-  useEffect(() => {
-    return () => {
-      dragRef.current = null
-    }
-  }, [])
+  useEffect(() => { return () => { dragRef.current = null } }, [])
 
   const beginDrag = (event: ReactPointerEvent, mode: DragMode) => {
     const container = containerRef.current

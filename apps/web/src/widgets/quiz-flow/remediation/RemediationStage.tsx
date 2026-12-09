@@ -113,9 +113,7 @@ export function RemediationStage({
   }, [activeRootOrder, doc.questions, practicing, sessionOrder])
 
   useEffect(() => {
-    if (practicing && mergedOrder.appended.length > 0) {
-      setSessionOrder(mergedOrder.order)
-    }
+    if (practicing && mergedOrder.appended.length > 0) { setSessionOrder(mergedOrder.order) }
   }, [mergedOrder.appended.length, mergedOrder.order, practicing])
 
   const fullList = useMemo(() => (
@@ -143,13 +141,9 @@ export function RemediationStage({
     setActiveQuestionId(list[target] ?? null)
   }, [list, safeCursor])
 
-  const goPrev = useCallback(() => {
-    goTo(safeCursor - 1)
-  }, [goTo, safeCursor])
+  const goPrev = useCallback(() => { goTo(safeCursor - 1) }, [goTo, safeCursor])
 
-  const goNext = useCallback(() => {
-    goTo(safeCursor + 1)
-  }, [goTo, safeCursor])
+  const goNext = useCallback(() => { goTo(safeCursor + 1) }, [goTo, safeCursor])
 
   // ↑ 标记：与真题一致，标记写进补漏文档里这道题（题号条上会显示标记角标）。
   const toggleMark = useCallback(() => {
@@ -269,9 +263,7 @@ export function RemediationStage({
   })
 
   const rootIds = useMemo(() => chains.map((chain) => chain.rootId).filter((id) => id > 0), [chains])
-  useEffect(() => {
-    void store.ensureQuestions(rootIds)
-  }, [rootIds, store])
+  useEffect(() => { void store.ensureQuestions(rootIds) }, [rootIds, store])
   const questionOf = (id: number): PalaceQuizQuestion | undefined => (id < 0 ? doc.questions[id]?.question : snapshot.questions.get(id))
   const unitTitle = (unitId: string) => session?.map.units.find((unit) => unit.unit_id === unitId)?.title ?? '整座宫殿'
   const { palaceTitle } = controller

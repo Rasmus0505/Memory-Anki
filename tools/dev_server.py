@@ -50,6 +50,7 @@ FRONTEND_URL = f"http://{BACKEND_HOST}:{FRONTEND_PORT}/"
 # 进程/端口工具
 # ---------------------------------------------------------------------------
 
+
 def _creation_flags() -> int:
     flags = 0
     for name in ("DETACHED_PROCESS", "CREATE_NEW_PROCESS_GROUP", "CREATE_NO_WINDOW"):
@@ -433,8 +434,7 @@ def kill_process_tree(pid: int) -> None:
             failed.append(target)
     if failed:
         print(
-            f"[!] Could not terminate process(es) {failed}. "
-            "The shared service may still be listening.",
+            f"[!] Could not terminate process(es) {failed}. The shared service may still be listening.",
             flush=True,
         )
 
@@ -514,9 +514,7 @@ def process_command_lines() -> dict[int, str]:
             if pid > 0:
                 # LIMITED_INFORMATION is enough for the image path and is granted
                 # even for processes whose full handle would be denied.
-                handle = kernel32.OpenProcess(
-                    _WINDOWS_PROCESS_QUERY_LIMITED_INFORMATION, False, pid
-                )
+                handle = kernel32.OpenProcess(_WINDOWS_PROCESS_QUERY_LIMITED_INFORMATION, False, pid)
                 if handle:
                     try:
                         result[pid] = _image_path(handle, entry.szExeFile)
@@ -612,9 +610,7 @@ def process_command_line(pid: int) -> str:
             inline = block.raw[header_size : header_size + length]
             if inline and any(inline):
                 return inline.decode("utf-16le", errors="replace")
-        remote_buffer = ctypes.cast(
-            ctypes.addressof(block) + pointer_offset, ctypes.POINTER(ctypes.c_void_p)
-        )[0]
+        remote_buffer = ctypes.cast(ctypes.addressof(block) + pointer_offset, ctypes.POINTER(ctypes.c_void_p))[0]
         if not remote_buffer:
             return ""
 
@@ -646,6 +642,7 @@ def free_port(port: int, label: str) -> None:
 # ---------------------------------------------------------------------------
 # 健康检查
 # ---------------------------------------------------------------------------
+
 
 def http_get_json(url: str, timeout: float = 2.0):
     try:
@@ -688,6 +685,7 @@ def wait_for_frontend(timeout_seconds: int = 40) -> bool:
 # ---------------------------------------------------------------------------
 # 数据就绪检查（复用后端 runtime_prepare 逻辑）
 # ---------------------------------------------------------------------------
+
 
 def ensure_backend_runtime_prepared(env: dict | None = None) -> None:
     """确保数据库已初始化。若库不存在则跑一次 runtime_prepare。"""
@@ -773,8 +771,7 @@ def _ensure_app_home_available(app_home: Path) -> Path:
         resolved = resolved.resolve(strict=False)
     except OSError as exc:
         raise RuntimeError(
-            f"无法解析运行时数据目录: {app_home}\n"
-            f"若数据库在 U 盘，请先插入 U 盘再启动。原始错误: {exc}"
+            f"无法解析运行时数据目录: {app_home}\n若数据库在 U 盘，请先插入 U 盘再启动。原始错误: {exc}"
         ) from exc
 
     # Drive/volume must exist; do not silently create a new empty home on C: when
@@ -791,8 +788,7 @@ def _ensure_app_home_available(app_home: Path) -> Path:
         probe.unlink(missing_ok=True)
     except OSError as exc:
         raise RuntimeError(
-            f"运行时数据目录不可写: {resolved}\n"
-            f"请确认 U 盘已插入且未被写保护。原始错误: {exc}"
+            f"运行时数据目录不可写: {resolved}\n请确认 U 盘已插入且未被写保护。原始错误: {exc}"
         ) from exc
     return resolved
 
@@ -827,6 +823,7 @@ def _backend_env() -> dict:
 # 启动器
 # ---------------------------------------------------------------------------
 
+
 def _resolve_node() -> str:
     node = shutil.which("node")
     if node:
@@ -848,14 +845,20 @@ def start_backend() -> subprocess.Popen:
     api_log = LOGS_DIR / "api.log"
     env = _backend_env()
     cmd = [
-        sys.executable, "-m", "uvicorn",
-        "--app-dir", str(API_SRC),
+        sys.executable,
+        "-m",
+        "uvicorn",
+        "--app-dir",
+        str(API_SRC),
         "memory_anki.app.main:app",
-        "--host", BACKEND_HOST,
-        "--port", str(BACKEND_PORT),
+        "--host",
+        BACKEND_HOST,
+        "--port",
+        str(BACKEND_PORT),
         # 改 Python 代码后自动重启后端，学习时不用手动重跑脚本。
         "--reload",
-        "--reload-dir", str(API_SRC),
+        "--reload-dir",
+        str(API_SRC),
     ]
     log_file = api_log.open("ab")
     proc = subprocess.Popen(

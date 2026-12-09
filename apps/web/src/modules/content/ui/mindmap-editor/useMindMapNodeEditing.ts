@@ -48,9 +48,7 @@ export function useMindMapNodeEditing({
       if (
         !isEditorDocRootNode(currentEditorDoc, current.nodeId)
         && !isBlankMindMapText(getEditorDocStoredText(currentEditorDoc, current.nodeId))
-      ) {
-        commitEditorDoc(deleteEditorDocNodeOnly(currentEditorDoc, current.nodeId))
-      }
+      ) { commitEditorDoc(deleteEditorDocNodeOnly(currentEditorDoc, current.nodeId)) }
     }
     replaceInteraction(selectedInteraction(current.nodeId))
   }, [commitEditorDoc, commitEditorDocFrom, getCurrentEditorDoc, interactionRef, replaceInteraction])

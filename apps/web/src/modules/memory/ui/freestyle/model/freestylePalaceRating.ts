@@ -1,16 +1,4 @@
-export interface PalaceRatingSettleCard {
-  cardId: string
-  unitId: string
-}
-
-export interface PalaceRatingTarget {
-  palaceId: number
-  dueCount: number
-  excludeUnitIds: string[]
-  includeUnitIds: string[]
-  settleCards: PalaceRatingSettleCard[]
-}
-
+export interface PalaceRatingSettleCard { cardId: string; unitId: string }
 export function palaceRatingPreviewLabel(dueCount: number, kind: 'pass' | 'fail' | 'locked') {
   const count = Math.max(1, Math.round(dueCount) || 1)
   if (kind === 'locked') return `${count}小节不改期`

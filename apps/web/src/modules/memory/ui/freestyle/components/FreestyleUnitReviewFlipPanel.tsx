@@ -93,9 +93,7 @@ export function FreestyleUnitReviewFlipPanel({
   const isEditMode = displayMode === 'edit'
   const [fullPalaceEdit, setFullPalaceEdit] = useState(false)
   const scopedEdit = isEditMode && flipCardRevealSettings.settings.editScope !== 'palace' && !fullPalaceEdit
-  useEffect(() => {
-    setFullPalaceEdit(false)
-  }, [isEditMode, unit.anchor_uid, flipCardRevealSettings.settings.editScope])
+  useEffect(() => { setFullPalaceEdit(false) }, [isEditMode, unit.anchor_uid, flipCardRevealSettings.settings.editScope])
   // A 进入编辑 tap received while this panel is still a read-only preview.
   const pendingEditRef = useRef(false)
   editEditorStateRef.current = editEditorState
@@ -186,14 +184,10 @@ export function FreestyleUnitReviewFlipPanel({
     editBaselineRef.current = editorState
   }, [editorState, isEditMode])
 
-  useEffect(() => {
-    onEditingChange?.(isEditMode)
-  }, [isEditMode, onEditingChange])
+  useEffect(() => { onEditingChange?.(isEditMode) }, [isEditMode, onEditingChange])
 
   const showQuietStatus = useCallback((message: string) => {
-    if (quietStatusTimerRef.current != null) {
-      window.clearTimeout(quietStatusTimerRef.current)
-    }
+    if (quietStatusTimerRef.current != null) { window.clearTimeout(quietStatusTimerRef.current) }
     setQuietStatus(message)
     quietStatusTimerRef.current = window.setTimeout(() => {
       quietStatusTimerRef.current = null
@@ -203,9 +197,7 @@ export function FreestyleUnitReviewFlipPanel({
 
   useEffect(() => {
     return () => {
-      if (quietStatusTimerRef.current != null) {
-        window.clearTimeout(quietStatusTimerRef.current)
-      }
+      if (quietStatusTimerRef.current != null) { window.clearTimeout(quietStatusTimerRef.current) }
     }
   }, [])
 

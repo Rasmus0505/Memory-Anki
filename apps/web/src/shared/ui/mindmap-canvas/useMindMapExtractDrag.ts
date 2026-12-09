@@ -142,9 +142,7 @@ export function useMindMapExtractDrag({ nodeId, editValue, inputRef, onExtractSe
       setExtractGhost({ x: clientX, y: clientY, text: session.selectedText })
       const dx = clientX - session.startX
       const dy = clientY - session.startY
-      if (!session.active && Math.hypot(dx, dy) < EXTRACT_DRAG_THRESHOLD_PX) {
-        return
-      }
+      if (!session.active && Math.hypot(dx, dy) < EXTRACT_DRAG_THRESHOLD_PX) { return }
       session.active = true
       publishHover(resolveExtractDropTarget(clientX, clientY))
     }

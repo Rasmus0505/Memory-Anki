@@ -38,10 +38,7 @@ export function useExportWrongQuestions() {
   const [exporting, setExporting] = useState<WrongQuestionsExportMode | null>(null)
   const requestRef = useRef(0)
 
-  const loadPalaceSections = useCallback(async (
-    palaceIds: readonly number[],
-    attackPack = false,
-  ) => {
+  const loadPalaceSections = useCallback(async (palaceIds: readonly number[], attackPack = false) => {
     const loaded = await Promise.all(palaceIds.map(async (palaceId): Promise<(PalaceExportSection & { editorDoc: unknown }) | null> => {
       try {
         const [editor, questions] = await Promise.all([

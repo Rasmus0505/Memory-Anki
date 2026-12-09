@@ -53,10 +53,7 @@ function makeHarness() {
     },
   }
 
-  const mainWrong = [
-    { id: 101, unitId: 'u1', palaceId: 1 },
-    { id: 102, unitId: 'u1', palaceId: 1 },
-  ]
+  const mainWrong = [{ id: 101, unitId: 'u1', palaceId: 1 }, { id: 102, unitId: 'u1', palaceId: 1 }]
   const snapshot = {
     status: 'ready',
     sync: 'idle',
@@ -69,15 +66,10 @@ function makeHarness() {
       progress: { question_ids: [101, 102], completed_ids: [101, 102], current_index: 0, states: {} },
     },
     progress: { question_ids: [101, 102], completed_ids: [101, 102], current_index: 0, states: {} },
-    questions: new Map<number, PalaceQuizQuestion>([
-      [101, makeMcq(101, '原错题一')],
-      [102, makeMcq(102, '原错题二')],
-    ]),
+    questions: new Map<number, PalaceQuizQuestion>([[101, makeMcq(101, '原错题一')], [102, makeMcq(102, '原错题二')]]),
   } as unknown as QuizFlowSnapshot
 
-  const store = {
-    ensureQuestions: vi.fn().mockResolvedValue(undefined),
-  } as unknown as QuizFlowStore
+  const store = { ensureQuestions: vi.fn().mockResolvedValue(undefined) } as unknown as QuizFlowStore
 
   function buildController(onChange: () => void): RemediationController {
     const chains = buildChains(doc, mainWrong, [])
@@ -156,27 +148,19 @@ describe('RemediationStage', () => {
 
     // 快捷键 Space（作答后固定翻页键）正常翻到下一题
     fireEvent.keyDown(window, { key: ' ', code: 'Space' })
-    await waitFor(() => {
-      expect(screen.getByText('补漏题二')).toBeTruthy()
-    })
+    await waitFor(() => { expect(screen.getByText('补漏题二')).toBeTruthy() })
 
     // 快捷键 ArrowLeft 正常翻回上一题
     fireEvent.keyDown(window, { key: 'ArrowLeft', code: 'ArrowLeft' })
-    await waitFor(() => {
-      expect(screen.getByText('补漏题一')).toBeTruthy()
-    })
+    await waitFor(() => { expect(screen.getByText('补漏题一')).toBeTruthy() })
 
     // 快捷键 ArrowRight 正常翻到下一题
     fireEvent.keyDown(window, { key: 'ArrowRight', code: 'ArrowRight' })
-    await waitFor(() => {
-      expect(screen.getByText('补漏题二')).toBeTruthy()
-    })
+    await waitFor(() => { expect(screen.getByText('补漏题二')).toBeTruthy() })
 
     // 点击题号条第 1 题直接跳转
     fireEvent.click(screen.getByRole('button', { name: /第 1 题/ }))
-    await waitFor(() => {
-      expect(screen.getByText('补漏题一')).toBeTruthy()
-    })
+    await waitFor(() => { expect(screen.getByText('补漏题一')).toBeTruthy() })
   })
 
   it('做题时嵌在刷题流里（不是全屏浮层），列表让位给题目；还没开始做时点结束直接退出', () => {
@@ -241,9 +225,7 @@ describe('RemediationStage', () => {
     rerenderSelf = () => view.rerender(renderStage())
     fireEvent.click(screen.getByRole('button', { name: '开始补漏' }))
     fireEvent.keyDown(window, { key: 'Backspace', code: 'Backspace' })
-    await waitFor(() => {
-      expect(getDoc().questions['-1']).toBeUndefined()
-    })
+    await waitFor(() => { expect(getDoc().questions['-1']).toBeUndefined() })
     expect(getDoc().questions['-2']).toBeDefined()
     expect(screen.getByText('补漏题二')).toBeTruthy()
   })
@@ -258,13 +240,9 @@ describe('RemediationStage', () => {
     rerenderSelf = () => view.rerender(renderStage())
     fireEvent.click(screen.getByRole('button', { name: '开始补漏' }))
     fireEvent.keyDown(window, { key: 'ArrowUp', code: 'ArrowUp' })
-    await waitFor(() => {
-      expect(getDoc().questions['-1'].question.marked).toBe(true)
-    })
+    await waitFor(() => { expect(getDoc().questions['-1'].question.marked).toBe(true) })
     fireEvent.keyDown(window, { key: 'ArrowUp', code: 'ArrowUp' })
-    await waitFor(() => {
-      expect(getDoc().questions['-1'].question.marked).toBe(false)
-    })
+    await waitFor(() => { expect(getDoc().questions['-1'].question.marked).toBe(false) })
   })
 })
 
@@ -413,9 +391,7 @@ describe('RemediationStage 后台 AI 生成不打乱当前做题顺序', () => {
     fireEvent.click(screen.getByRole('button', { name: '开始补漏' }))
     expect(screen.getByText('已有补漏题-102-R1')).toBeTruthy()
     fireEvent.keyDown(window, { key: 'ArrowRight', code: 'ArrowRight' })
-    await waitFor(() => {
-      expect(screen.getByText('已有补漏题-103-R2')).toBeTruthy()
-    })
+    await waitFor(() => { expect(screen.getByText('已有补漏题-103-R2')).toBeTruthy() })
 
     // 模拟后台 AI 第一波完成：为更靠前的 root 101 生成 R1（按旧逻辑会插到第 1 位，把当前题挤走）
     doc = {

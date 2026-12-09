@@ -40,12 +40,6 @@ export function upsertAiTask(task: Partial<AiTask> & { id: string }) {
   emit()
   return next
 }
-
-export function removeAiTask(id: string) {
-  tasks = tasks.filter((item) => item.id !== id)
-  emit()
-}
-
 export function clearFinishedAiTasks() {
   tasks = tasks.filter((item) => item.status === 'queued' || item.status === 'running')
   emit()

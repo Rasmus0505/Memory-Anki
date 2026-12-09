@@ -23,9 +23,7 @@ import './mindMapAxisLock.css'
 /** Keep a rapid second click on a card from also zooming the canvas. */
 function stopReadonlyNodeDoubleClickZoom(event: { target: EventTarget | null; stopPropagation: () => void }) {
   const target = event.target
-  if (target instanceof Element && target.closest('.react-flow__node')) {
-    event.stopPropagation()
-  }
+  if (target instanceof Element && target.closest('.react-flow__node')) { event.stopPropagation() }
 }
 
 interface MindMapCanvasViewportProps {

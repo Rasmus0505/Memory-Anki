@@ -35,18 +35,14 @@ export function usePalaceQuizNodeBindings({ palaceId, editorDoc, enabled = true 
   const [loading, setLoading] = useState(false)
   const parentQuestionTotal = usePalaceParentQuestionTotal(palaceId, enabled)
   const [completedQuestionIds, setCompletedQuestionIds] = useState<Set<number>>(() => readQuizSessionCompletedIds())
-  const [questionStates, setQuestionStates] = useState<Record<number, QuizRuntimeState>>(
-    () => readQuizSessionStates(),
-  )
+  const [questionStates, setQuestionStates] = useState<Record<number, QuizRuntimeState>>(() => readQuizSessionStates())
   const refreshGenerationRef = useRef(0)
   const roundWrongQuestionIds = useQuizFlowWrongQuestions()
   const wrongQuestionIds = useMemo(() => {
     const next = new Set(roundWrongQuestionIds)
     for (const [rawId, state] of Object.entries(questionStates)) {
       const questionId = Number(rawId)
-      if (Number.isInteger(questionId) && questionId > 0 && isWrongQuizRuntimeState(state)) {
-        next.add(questionId)
-      }
+      if (Number.isInteger(questionId) && questionId > 0 && isWrongQuizRuntimeState(state)) { next.add(questionId) }
     }
     return next
   }, [questionStates, roundWrongQuestionIds])
@@ -136,9 +132,7 @@ export function usePalaceQuizNodeBindings({ palaceId, editorDoc, enabled = true 
     [editorDoc, parentQuestionTotal, subtreeQuestions, unitPassStates],
   )
 
-  const markQuestionCompleted = useCallback((questionId: number) => {
-    markQuizSessionCompleted(questionId, palaceId)
-  }, [palaceId])
+  const markQuestionCompleted = useCallback((questionId: number) => { markQuizSessionCompleted(questionId, palaceId) }, [palaceId])
 
   const updateQuestionState = useCallback((questionId: number, next: QuizRuntimeState) => {
     writeQuizSessionState(questionId, next, palaceId)

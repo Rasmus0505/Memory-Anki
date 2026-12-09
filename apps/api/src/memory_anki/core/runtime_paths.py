@@ -35,13 +35,6 @@ def default_app_home() -> Path:
     return Path.home() / ".memory-anki"
 
 
-def default_device_storage() -> Path:
-    local_app_data = os.environ.get("LOCALAPPDATA")
-    return (_expand_path(local_app_data) if local_app_data else Path.home()) / (
-        APP_HOME_DIR_NAME if local_app_data else ".memory-anki"
-    )
-
-
 def resolve_app_home() -> AppHomeResolution:
     configured = os.environ.get(APP_HOME_ENV)
     if configured and configured.strip():
@@ -122,7 +115,6 @@ __all__ = [
     "STORAGE_ROOT_LEARNING",
     "database_file_path",
     "default_app_home",
-    "default_device_storage",
     "get_app_home",
     "resolve_app_home",
     "resolve_database_file",

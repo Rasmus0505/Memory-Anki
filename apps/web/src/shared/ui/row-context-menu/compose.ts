@@ -23,7 +23,3 @@ export function menuItem(
 ): RowMenuEntry {
   return { kind: 'item', label, icon, onSelect, ...options }
 }
-
-export function menuLabel(label: string): RowMenuEntry {
-  return { kind: 'label', label }
-}

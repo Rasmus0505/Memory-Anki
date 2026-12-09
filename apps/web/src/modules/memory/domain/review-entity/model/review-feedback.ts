@@ -76,10 +76,7 @@ export function getReviewComboMilestones(steps: number[] | null | undefined) {
   return Array.isArray(steps) && steps.length > 0 ? steps : REVIEW_COMBO_MILESTONES
 }
 
-export function getReviewMilestoneLabel(
-  steps: number[] | null | undefined,
-  milestone: number | null,
-) {
+export function getReviewMilestoneLabel(steps: number[] | null | undefined, milestone: number | null) {
   if (milestone == null) return null
   const normalizedSteps = getReviewComboMilestones(steps)
   const index = normalizedSteps.indexOf(milestone)
@@ -148,13 +145,9 @@ export function deriveReviewFeedbackTransition({ previousRevealMap, nextRevealMa
     events.push(expandedNode)
   }
 
-  if (revealedNodeIds.length > 0) {
-    events.push('card_reveal')
-  }
+  if (revealedNodeIds.length > 0) { events.push('card_reveal') }
 
-  if (branchClearNodeIds.length > 0) {
-    events.push('branch_clear')
-  }
+  if (branchClearNodeIds.length > 0) { events.push('branch_clear') }
 
   const allClearReady =
     nonRootIds.length > 0 && nonRootIds.every((id) => (nextRevealMap[id] ?? 'hidden') === 'revealed')
@@ -162,9 +155,7 @@ export function deriveReviewFeedbackTransition({ previousRevealMap, nextRevealMa
   const previousAllClearReady =
     nonRootIds.length > 0 && nonRootIds.every((id) => (previousRevealMap[id] ?? 'hidden') === 'revealed')
 
-  if (allClearReady && !previousAllClearReady) {
-    events.push('all_clear_ready')
-  }
+  if (allClearReady && !previousAllClearReady) { events.push('all_clear_ready') }
 
   const primaryEvent =
     events.find((event) =>
@@ -270,9 +261,7 @@ export function getReviewSurpriseCopy(comboCount: number, milestoneSteps?: numbe
   if (milestoneIndex >= 0) {
     return REVIEW_SURPRISE_COPY_BY_MILESTONE[milestoneIndex] ?? REVIEW_SURPRISE_COPY_BY_MILESTONE.at(-1)
   }
-  if (comboCount >= (normalizedSteps.at(-1) ?? 0)) {
-    return REVIEW_SURPRISE_COPY_BY_MILESTONE.at(-1)
-  }
+  if (comboCount >= (normalizedSteps.at(-1) ?? 0)) { return REVIEW_SURPRISE_COPY_BY_MILESTONE.at(-1) }
   return DEFAULT_REVIEW_SURPRISE_COPY
 }
 

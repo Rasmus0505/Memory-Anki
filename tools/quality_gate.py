@@ -88,9 +88,7 @@ def build_steps(*, area: str, full: bool, launchers: bool = False) -> list[Quali
     if area in {"all", "frontend"}:
         steps.extend(_frontend_steps(full=full))
     if launchers:
-        steps.append(
-            QualityStep("Windows launcher smoke", _python("tools/launcher_smoke.py"), REPO_ROOT)
-        )
+        steps.append(QualityStep("Windows launcher smoke", _python("tools/launcher_smoke.py"), REPO_ROOT))
     return steps
 
 

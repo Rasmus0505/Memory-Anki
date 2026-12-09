@@ -27,10 +27,7 @@ export interface MemoryLookupResizeState {
   y: number
   width: number
   height: number
-}
-
-export const MEMORY_LOOKUP_LAYOUT_STORAGE_KEY = 'memory-anki-quiz-memory-lookup-layout'
-export const MEMORY_LOOKUP_MIN_WIDTH = 360
+}export const MEMORY_LOOKUP_MIN_WIDTH = 360
 export const MEMORY_LOOKUP_MIN_HEIGHT = 280
 export const MEMORY_LOOKUP_VIEWPORT_MARGIN = 12
 export const MEMORY_LOOKUP_VISIBLE_EDGE = 44
@@ -123,10 +120,7 @@ export function resolveMemoryLookupLayout(
   return clampMemoryLookupLayoutToViewport(sanitizeMemoryLookupLayout(value, fallback), viewportWidth, viewportHeight)
 }
 
-export interface MemoryLookupChrome {
-  pinned: boolean
-  listCollapsed: boolean
-}
+export interface MemoryLookupChrome { pinned: boolean; listCollapsed: boolean }
 
 export interface MemoryLookupCommitOptions {
   /** User dragged the window. Viewport resizes must not set this. */
@@ -158,10 +152,7 @@ export function readMemoryLookupLayout() {
   return resolveMemoryLookupLayout(memoryToLayout(memory))
 }
 
-export function saveMemoryLookupLayout(
-  layout: MemoryLookupLayout,
-  options: MemoryLookupCommitOptions = {},
-) {
+export function saveMemoryLookupLayout(layout: MemoryLookupLayout, options: MemoryLookupCommitOptions = {}) {
   const display = resolveMemoryLookupLayout(layout)
   const viewport = currentViewportSize()
   const previous = readPalaceLookupMemory()

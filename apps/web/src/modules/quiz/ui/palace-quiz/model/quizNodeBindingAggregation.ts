@@ -12,9 +12,7 @@ export function isSubjectiveQuestionType(questionType: string | null | undefined
 }
 
 /** One fact row per question. Marked wins if any edge says the question is marked. */
-export function buildBoundQuestionFacts(
-  bindings: QuizNodeBindingEdge[],
-): Map<number, BoundQuestionFacts> {
+export function buildBoundQuestionFacts(bindings: QuizNodeBindingEdge[]): Map<number, BoundQuestionFacts> {
   const map = new Map<number, BoundQuestionFacts>()
   for (const edge of bindings) {
     const questionId = Number(edge.question_id)
@@ -55,21 +53,6 @@ export function buildDirectBindingMap(bindings: QuizNodeBindingEdge[]): Map<stri
   }
   return map
 }
-
-/** Owner-palace label for a question edge (本宫 / 来自·他宫). */
-export function ownerPalaceLabel(
-  edge: QuizNodeBindingEdge,
-  currentPalaceId: number | null | undefined,
-): string {
-  const ownerId = edge.question_owner_palace_id
-  const ownerTitle = String(edge.question_owner_palace_title || '').trim()
-  if (ownerId == null) return ownerTitle || '未知归属'
-  if (currentPalaceId != null && Number(ownerId) === Number(currentPalaceId)) {
-    return '本宫'
-  }
-  return ownerTitle ? `来自·${ownerTitle}` : `来自·宫殿${ownerId}`
-}
-
 /** For each node, union of own + all descendant question ids. */
 export function buildSubtreeQuestionMap(
   editorDoc: MindMapDocumentInput,
@@ -268,9 +251,7 @@ export function buildNodeProgressByNodeUid(
     const uid = getMindMapNodeUid(node, indexPath.join('-') || 'root')
     const members = [uid]
     const children = Array.isArray(node.children) ? node.children : []
-    children.forEach((child, childIndex) => {
-      members.push(...walk(child, [...indexPath, childIndex]))
-    })
+    children.forEach((child, childIndex) => { members.push(...walk(child, [...indexPath, childIndex])) })
     subtreeUids.set(uid, members)
     return members
   }

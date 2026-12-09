@@ -11,10 +11,7 @@ export interface PalaceShelfViewSettings {
   densityMode: PalaceShelfDensityMode
 }
 
-export interface PalaceListViewSettings {
-  layoutMode: PalaceListLayoutMode
-  densityMode: PalaceListDensityMode
-}
+export interface PalaceListViewSettings { layoutMode: PalaceListLayoutMode; densityMode: PalaceListDensityMode }
 
 export const PALACE_SHELF_VIEW_SETTINGS_KEY = 'palace_shelf_view_settings'
 export const PALACE_LIST_VIEW_SETTINGS_KEY = 'palace_list_view_settings'

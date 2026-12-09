@@ -65,9 +65,7 @@ export function useMindMapImport({ entityKey, editorState, setEditorState, apply
     return true
   }
 
-  const handleManualImportParse = () => {
-    applyParsedManualImport(parseManualMindMapImport(manualImportText))
-  }
+  const handleManualImportParse = () => { applyParsedManualImport(parseManualMindMapImport(manualImportText)) }
 
   const openManualJsonPreview = (text: string) => {
     const content = String(text ?? '')

@@ -10,10 +10,6 @@ export type ThemePreference = 'light' | 'dark' | 'system'
 
 export const THEME_STORAGE_KEY = 'memory-anki-theme'
 export const THEME_UPDATED_EVENT = 'memory-anki-theme-updated'
-
-export const LIGHT_THEME_COLOR = '#f8f9fb'
-export const DARK_THEME_COLOR = '#101114'
-
 let themePreferenceBridgeRegistered = false
 
 export function isThemePreference(value: unknown): value is ThemePreference {
@@ -40,9 +36,7 @@ export function resolveTheme(preference: ThemePreference): 'light' | 'dark' {
 
 function updateThemeColorMeta(theme: 'light' | 'dark') {
   const meta = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]')
-  if (meta) {
-    meta.content = themeColorFor(theme)
-  }
+  if (meta) { meta.content = themeColorFor(theme) }
 }
 
 export function applyThemePreference(preference: ThemePreference) {
@@ -82,15 +76,11 @@ export function initializeTheme() {
         return
       }
       const next = (detail as { theme_preference?: unknown }).theme_preference
-      if (isThemePreference(next)) {
-        applyMirroredThemePreference(next)
-      }
+      if (isThemePreference(next)) { applyMirroredThemePreference(next) }
     })
   }
   const media = window.matchMedia('(prefers-color-scheme: dark)')
   media.addEventListener('change', () => {
-    if (getStoredThemePreference() === 'system') {
-      applyThemePreference('system')
-    }
+    if (getStoredThemePreference() === 'system') { applyThemePreference('system') }
   })
 }

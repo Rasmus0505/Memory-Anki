@@ -30,10 +30,6 @@ export async function saveSessionProgressApi(
   return { progress }
 }
 
-export async function clearSessionProgressApi(
-  _mode: SessionProgressMode,
-  _id: number,
-  _description?: string,
-) {
+export async function clearSessionProgressApi(_mode: SessionProgressMode, _id: number, _description?: string) {
   return { ok: true }
 }

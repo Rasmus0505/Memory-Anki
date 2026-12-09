@@ -102,16 +102,12 @@ function withStore<T>(mode: IDBTransactionMode, action: (store: IDBObjectStore) 
 async function putMutation(item: PersistedMutation) {
   const result = await withStore('readwrite', (store) => store.put(item))
   // null means IndexedDB is unavailable, not that the write failed.
-  if (result === null) {
-    memoryStore.set(item.id, item)
-  }
+  if (result === null) { memoryStore.set(item.id, item) }
 }
 
 async function deleteMutationFromStore(id: string) {
   const result = await withStore('readwrite', (store) => store.delete(id))
-  if (result === null) {
-    memoryStore.delete(id)
-  }
+  if (result === null) { memoryStore.delete(id) }
 }
 
 export async function readQueuedMutations() {
@@ -158,17 +154,10 @@ export function buildMutationSummary(items: PersistedMutation[]): MutationQueueS
     if (
       item.replayMode === 'auto' && (item.status === 'pending' || item.status === 'failed') &&
       item.nextAttemptAt <= now
-    ) {
-      summary.autoRunnable += 1
-    }
+    ) { summary.autoRunnable += 1 }
   }
   return summary
 }
-
-export async function getMutationQueueSummary() {
-  return buildMutationSummary(await readQueuedMutations())
-}
-
 function normalizeHeaders(headers: Record<string, string> | undefined) {
   const result: Record<string, string> = {}
   for (const [key, value] of Object.entries(headers ?? {})) {
@@ -258,12 +247,8 @@ function buildReplayHeaders(item: PersistedMutation) {
   headers.set(MUTATION_HEADER, item.mutationId)
   headers.set(REPLAY_HEADER, 'true')
   const apiToken = getApiToken()
-  if (apiToken) {
-    headers.set('X-Memory-Anki-Token', apiToken)
-  }
-  if (item.bodyKind === 'formData') {
-    headers.delete('Content-Type')
-  }
+  if (apiToken) { headers.set('X-Memory-Anki-Token', apiToken) }
+  if (item.bodyKind === 'formData') { headers.delete('Content-Type') }
   return headers
 }
 
@@ -280,13 +265,9 @@ function parseRetryAfterMs(response: Response): number | null {
   const raw = response.headers.get('Retry-After')
   if (!raw) return null
   const seconds = Number(raw)
-  if (Number.isFinite(seconds) && seconds >= 0) {
-    return Math.min(30_000, Math.max(500, seconds * 1000))
-  }
+  if (Number.isFinite(seconds) && seconds >= 0) { return Math.min(30_000, Math.max(500, seconds * 1000)) }
   const at = Date.parse(raw)
-  if (Number.isFinite(at)) {
-    return Math.min(30_000, Math.max(500, at - Date.now()))
-  }
+  if (Number.isFinite(at)) { return Math.min(30_000, Math.max(500, at - Date.now())) }
   return null
 }
 
@@ -398,16 +379,9 @@ export async function replayQueuedMutations(options: { forceIds?: string[] } = {
         console.error('[mutation-queue] replay failed for entry', item.id, error)
       }
     }
-  })().finally(() => {
-    replayInFlight = null
-  })
+  })().finally(() => { replayInFlight = null })
   return replayInFlight
 }
-
-export async function discardQueuedMutation(id: string) {
-  await deleteMutationFromStore(id)
-}
-
 /**
  * Retry one parked mindmap save with the fingerprint the server reports *now*.
  *
@@ -461,17 +435,6 @@ export async function discardQueuedMutationsByCoalesceKey(
       })),
   )
 }
-
-export async function markQueuedMutationManual(id: string, message?: string) {
-  const item = await readQueuedMutation(id)
-  if (!item) return null
-  return updateMutation(item, {
-    status: 'manual',
-    errorMessage: message ?? item.errorMessage,
-    nextAttemptAt: Number.POSITIVE_INFINITY,
-  })
-}
-
 export async function confirmQueuedMutationOverwrite(id: string) {
   const item = await readQueuedMutation(id)
   if (!item || item.bodyKind !== 'json' || !item.body) return null
@@ -506,9 +469,7 @@ export async function confirmQueuedMutationOverwrite(id: string) {
   body.expected_editor_fingerprint = currentFingerprint
   body.confirm_dangerous_change = true
   delete body.allow_stale_overwrite
-  if (!body.editor_source || body.editor_source === 'palace_edit_autosave') {
-    body.editor_source = 'palace_edit'
-  }
+  if (!body.editor_source || body.editor_source === 'palace_edit_autosave') { body.editor_source = 'palace_edit' }
   return updateMutation(item, {
     body: JSON.stringify(body),
     status: 'pending',

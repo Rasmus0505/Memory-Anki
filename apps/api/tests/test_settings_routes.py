@@ -1,4 +1,5 @@
 """settings routes direct coverage for config, preferences, and AI registry."""
+
 import pytest
 
 from memory_anki.core.config import DEFAULTS
@@ -48,9 +49,7 @@ class TestSettings:
 
 
 class TestReviewSettings:
-    def test_review_settings_apply_without_legacy_schedule_rebuild(
-        self, client, session_factory
-    ):
+    def test_review_settings_apply_without_legacy_schedule_rebuild(self, client, session_factory):
         # FSRS settings apply immediately; legacy stage rebuild was removed.
         response = client.put(
             "/api/v1/settings/review",
@@ -89,9 +88,7 @@ class TestClientPreferences:
         response = client.get("/api/v1/profile/client-preferences")
 
         assert response.status_code == 200
-        assert response.json()["items"] == {
-            group: None for group in settings_router.CLIENT_PREFERENCE_GROUPS
-        }
+        assert response.json()["items"] == {group: None for group in settings_router.CLIENT_PREFERENCE_GROUPS}
 
     def test_put_roundtrip(self, client):
         response = client.put(
@@ -101,9 +98,9 @@ class TestClientPreferences:
 
         assert response.status_code == 200
         assert response.json()["items"]["review_feedback_settings"] == {"a": 1}
-        assert client.get("/api/v1/profile/client-preferences").json()["items"][
-            "review_feedback_settings"
-        ] == {"a": 1}
+        assert client.get("/api/v1/profile/client-preferences").json()["items"]["review_feedback_settings"] == {
+            "a": 1
+        }
 
     def test_wrong_priority_boolean_roundtrip(self, client):
         for enabled in (True, False):
@@ -113,9 +110,10 @@ class TestClientPreferences:
             )
             assert response.status_code == 200
             assert response.json()["items"]["freestyle_wrong_priority"] is enabled
-            assert client.get("/api/v1/profile/client-preferences").json()["items"][
-                "freestyle_wrong_priority"
-            ] is enabled
+            assert (
+                client.get("/api/v1/profile/client-preferences").json()["items"]["freestyle_wrong_priority"]
+                is enabled
+            )
 
     def test_quiz_rating_settings_roundtrip(self, client):
         payload = {"auto_sync": True, "strict": True}
@@ -125,9 +123,10 @@ class TestClientPreferences:
         )
         assert response.status_code == 200
         assert response.json()["items"]["freestyle_quiz_rating_settings"] == payload
-        assert client.get("/api/v1/profile/client-preferences").json()["items"][
-            "freestyle_quiz_rating_settings"
-        ] == payload
+        assert (
+            client.get("/api/v1/profile/client-preferences").json()["items"]["freestyle_quiz_rating_settings"]
+            == payload
+        )
 
     def test_freestyle_display_settings_roundtrip(self, client):
         response = client.put(
@@ -139,9 +138,9 @@ class TestClientPreferences:
         assert response.json()["items"]["freestyle_display_settings"] == {
             "rating_mode": False,
         }
-        assert client.get("/api/v1/profile/client-preferences").json()["items"][
-            "freestyle_display_settings"
-        ] == {"rating_mode": False}
+        assert client.get("/api/v1/profile/client-preferences").json()["items"]["freestyle_display_settings"] == {
+            "rating_mode": False
+        }
 
     def test_quiz_answer_mode_roundtrip(self, client):
         response = client.put(
@@ -151,9 +150,9 @@ class TestClientPreferences:
 
         assert response.status_code == 200
         assert response.json()["items"]["quiz_answer_mode"] == {"mcqMode": "subjective"}
-        assert client.get("/api/v1/profile/client-preferences").json()["items"][
-            "quiz_answer_mode"
-        ] == {"mcqMode": "subjective"}
+        assert client.get("/api/v1/profile/client-preferences").json()["items"]["quiz_answer_mode"] == {
+            "mcqMode": "subjective"
+        }
 
     def test_quiz_font_scale_roundtrip(self, client):
         response = client.put(
@@ -163,9 +162,7 @@ class TestClientPreferences:
 
         assert response.status_code == 200
         assert response.json()["items"]["quiz_font_scale"] == {"percent": 130}
-        assert client.get("/api/v1/profile/client-preferences").json()["items"][
-            "quiz_font_scale"
-        ] == {"percent": 130}
+        assert client.get("/api/v1/profile/client-preferences").json()["items"]["quiz_font_scale"] == {"percent": 130}
 
     def test_quiz_shortcuts_roundtrip(self, client):
         response = client.put(
@@ -175,9 +172,10 @@ class TestClientPreferences:
 
         assert response.status_code == 200
         assert response.json()["items"]["quiz_shortcuts"]["toggle_mark"]["code"] == "ArrowUp"
-        assert client.get("/api/v1/profile/client-preferences").json()["items"][
-            "quiz_shortcuts"
-        ]["toggle_mark"]["key"] == "arrowup"
+        assert (
+            client.get("/api/v1/profile/client-preferences").json()["items"]["quiz_shortcuts"]["toggle_mark"]["key"]
+            == "arrowup"
+        )
 
     def test_window_layouts_roundtrip(self, client):
         payload = {
@@ -198,9 +196,7 @@ class TestClientPreferences:
 
         assert response.status_code == 200
         assert response.json()["items"]["window_layouts"] == payload
-        assert client.get("/api/v1/profile/client-preferences").json()["items"][
-            "window_layouts"
-        ] == payload
+        assert client.get("/api/v1/profile/client-preferences").json()["items"]["window_layouts"] == payload
 
     def test_study_goals_roundtrip(self, client):
         response = client.put(
@@ -236,9 +232,7 @@ class TestClientPreferences:
 
         assert response.status_code == 200
         assert response.json()["items"]["review_feedback_settings"] is None
-        assert client.get("/api/v1/profile/client-preferences").json()["items"][
-            "review_feedback_settings"
-        ] is None
+        assert client.get("/api/v1/profile/client-preferences").json()["items"]["review_feedback_settings"] is None
 
 
 class TestSingleAiSetting:
@@ -279,5 +273,3 @@ class TestSingleAiSetting:
     def test_removed_ai_routes_are_gone(self, client):
         for path in ("/api/v1/settings/ai-models", "/api/v1/ai-call-logs", "/api/v1/settings/ai-prompt-blocks"):
             assert client.get(path).status_code == 404
-
-

@@ -15,9 +15,7 @@ import { ExamSettingsCard } from '@/modules/settings/ui/profile/ExamSettingsCard
 import { getRuntimeInfoApi, updateRuntimeConfigApi } from '@/modules/settings/domain/runtime-entity/api'
 import { Input } from '@/shared/components/ui/input'
 
-interface ProfileSettingsPageProps {
-  shortcutsSettings: ReactNode
-}
+interface ProfileSettingsPageProps { shortcutsSettings: ReactNode }
 
 export default function ProfileSettingsPage({ shortcutsSettings }: ProfileSettingsPageProps) {
   const [tab, setTab] = useState<'config' | 'shortcuts' | 'runtime'>('config')
@@ -33,9 +31,7 @@ export default function ProfileSettingsPage({ shortcutsSettings }: ProfileSettin
       .finally(() => setLoading(false))
   }, [])
 
-  useEffect(() => {
-    void getRuntimeInfoApi().then((info) => setAppHome(info.app_home ?? '')).catch(() => undefined)
-  }, [])
+  useEffect(() => { void getRuntimeInfoApi().then((info) => setAppHome(info.app_home ?? '')).catch(() => undefined) }, [])
 
   const handleSaveAppHome = async () => {
     if (!appHome.trim()) return
@@ -65,10 +61,7 @@ export default function ProfileSettingsPage({ shortcutsSettings }: ProfileSettin
     }
   }
 
-
-  if (loading) {
-    return (<ProfileSkeleton />)
-  }
+  if (loading) { return (<ProfileSkeleton />) }
 
   return (
     <ProfileLayout title="复习与偏好" >

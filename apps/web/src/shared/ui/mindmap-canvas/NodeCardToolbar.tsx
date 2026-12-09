@@ -7,9 +7,7 @@ export function AdaptiveNodeToolbar({ nodeId, children, preferPosition = 'auto',
   const placement = useStore(
     useCallback((state) => {
       const internalNode = state.nodeLookup.get(nodeId)
-      if (!internalNode) {
-        return preferPosition === 'bottom' ? 'bottom:center' : 'top:center'
-      }
+      if (!internalNode) { return preferPosition === 'bottom' ? 'bottom:center' : 'top:center' }
       const [translateX, translateY, zoom] = state.transform
       const absolute = internalNode.internals.positionAbsolute
       const measuredWidth = internalNode.measured.width ?? 220

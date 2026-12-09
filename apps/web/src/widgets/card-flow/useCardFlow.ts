@@ -84,9 +84,7 @@ export function useCardFlow(focus: CardFocusRequest = {}) {
   const sending = useRef(false)
   const focusKey = `${focus.palaceIds?.join(',') ?? ''}|${focus.chapterId ?? ''}`
   const focusRef = useRef(focus)
-  useEffect(() => {
-    focusRef.current = focus
-  })
+  useEffect(() => { focusRef.current = focus })
 
   const visible = useMemo(() => visibleIndexes(session, focusOn), [focusOn, session])
 
@@ -94,9 +92,7 @@ export function useCardFlow(focus: CardFocusRequest = {}) {
     try {
       const next = await getCardSessionApi(focusRef.current)
       setSession(next)
-      if (!options.keepIndex) {
-        setIndex(firstOpen(next.queue, visibleIndexes(next, true), next.open_index))
-      }
+      if (!options.keepIndex) { setIndex(firstOpen(next.queue, visibleIndexes(next, true), next.open_index)) }
       setError(null)
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : '读取失败')

@@ -258,9 +258,7 @@ let recordingDepth = 0
 
 export function beginQuizShortcutRecording() {
   recordingDepth += 1
-  return () => {
-    recordingDepth = Math.max(0, recordingDepth - 1)
-  }
+  return () => { recordingDepth = Math.max(0, recordingDepth - 1) }
 }
 
 export function isQuizShortcutRecording() {

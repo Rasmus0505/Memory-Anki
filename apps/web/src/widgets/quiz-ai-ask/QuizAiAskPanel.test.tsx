@@ -88,11 +88,7 @@ describe('quizAiAskContext', () => {
 })
 
 async function openPanel(props: Partial<Parameters<typeof QuizAiAskButton>[0]> = {}) {
-  render(
-    <MemoryRouter>
-      <QuizAiAskButton target={target()} {...props} />
-    </MemoryRouter>,
-  )
+  render(<MemoryRouter> <QuizAiAskButton target={target()} {...props} /> </MemoryRouter>)
   fireEvent.click(screen.getByTestId('quiz-ai-ask-button'))
   return screen.findByTestId('quiz-ai-ask-panel')
 }
@@ -123,9 +119,7 @@ describe('QuizAiAskPanel', () => {
     })
     await openPanel()
     fireEvent.change(screen.getByPlaceholderText('想问这道题什么？'), { target: { value: '讲讲' } })
-    await act(async () => {
-      fireEvent.click(screen.getByRole('button', { name: '发送' }))
-    })
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: '发送' })) })
     expect(await screen.findByText('AI 思考中')).toBeTruthy()
     expect(screen.getByRole('button', { name: /看思考过程/ })).toBeTruthy()
 
@@ -136,9 +130,7 @@ describe('QuizAiAskPanel', () => {
     expect(api.stopQuizAiReply).not.toHaveBeenCalled()
 
     fireEvent.click(screen.getByTestId('quiz-ai-ask-button'))
-    await act(async () => {
-      fireEvent.click(await screen.findByRole('button', { name: '停止生成' }))
-    })
+    await act(async () => { fireEvent.click(await screen.findByRole('button', { name: '停止生成' })) })
     expect(api.stopQuizAiReply).toHaveBeenCalledWith(2)
     expect(await screen.findByText(/已停止/)).toBeTruthy()
     expect(getQuizAiState().runs).toEqual({})
@@ -156,9 +148,7 @@ describe('QuizAiAskPanel', () => {
     })
     await openPanel()
     fireEvent.change(screen.getByPlaceholderText('想问这道题什么？'), { target: { value: '讲讲' } })
-    await act(async () => {
-      fireEvent.click(screen.getByRole('button', { name: '发送' }))
-    })
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: '发送' })) })
     expect(await screen.findByText(/密钥无效或已过期/)).toBeTruthy()
     expect(screen.getAllByText(/密钥无效或已过期/)).toHaveLength(1)
     expect(screen.getByRole('button', { name: /重试/ })).toBeTruthy()
@@ -199,9 +189,7 @@ describe('QuizAiAskPanel', () => {
 
     const input = screen.getByPlaceholderText('想问这道题什么？')
     fireEvent.change(input, { target: { value: '为什么是 B' } })
-    await act(async () => {
-      fireEvent.keyDown(input, { key: 'Enter' })
-    })
+    await act(async () => { fireEvent.keyDown(input, { key: 'Enter' }) })
 
     const body = api.streamQuizAiAsk.mock.calls[0][0]
     expect(body.question_id).toBe(42)
@@ -209,9 +197,7 @@ describe('QuizAiAskPanel', () => {
     expect(await screen.findByText('叶绿体', { selector: 'strong' })).toBeTruthy()
     expect(screen.getByText('题目+选项', { selector: 'span' })).toBeTruthy()
 
-    await act(async () => {
-      fireEvent.click(screen.getByRole('button', { name: /追加到解析/ }))
-    })
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: /追加到解析/ })) })
     expect(api.appendQuizAiAnswerToAnalysis).toHaveBeenCalledWith(42, '因为**叶绿体**是场所')
     expect(onQuestionUpdated).toHaveBeenCalledWith(expect.objectContaining({ id: 42, analysis: expect.stringContaining('AI 问答补充') }))
     expect(await screen.findByRole('button', { name: /已追加到解析/ })).toBeTruthy()
@@ -224,9 +210,7 @@ describe('QuizAiAskPanel', () => {
     fireEvent.click(screen.getByRole('switch', { name: /附带本宫殿导图/ }))
     expect(window.localStorage.getItem('memory_anki.quiz_ai_ask.include_mindmap.v1')).toBe('true')
     fireEvent.change(screen.getByPlaceholderText('想问这道题什么？'), { target: { value: '讲讲' } })
-    await act(async () => {
-      fireEvent.click(screen.getByRole('button', { name: '发送' }))
-    })
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: '发送' })) })
     await waitFor(() => expect(api.streamQuizAiAsk).toHaveBeenCalled())
     const kinds = api.streamQuizAiAsk.mock.calls[0][0].attachments.map((a: { kind: string }) => a.kind)
     expect(kinds).toEqual(['question', 'mindmap'])
@@ -265,9 +249,7 @@ describe('QuizAiAskPanel', () => {
     }))
     await openPanel({ target: target({ bankQuestionId: null, question: question({ id: -3 }) }) })
     fireEvent.change(screen.getByPlaceholderText('想问这道题什么？'), { target: { value: '讲讲' } })
-    await act(async () => {
-      fireEvent.click(screen.getByRole('button', { name: '发送' }))
-    })
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: '发送' })) })
     expect(await screen.findByText('解释')).toBeTruthy()
     expect(screen.queryByRole('button', { name: /追加到解析/ })).toBeNull()
     expect(api.streamQuizAiAsk.mock.calls[0][0].question_id).toBeNull()
@@ -289,15 +271,9 @@ describe('QuizAiAskPanel', () => {
     fireEvent.click(screen.getByRole('button', { name: '关闭参考选择器' }))
 
     fireEvent.change(screen.getByPlaceholderText('想问这道题什么？'), { target: { value: '对比一下' } })
-    await act(async () => {
-      fireEvent.click(screen.getByRole('button', { name: '发送' }))
-    })
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: '发送' })) })
     await waitFor(() => expect(api.streamQuizAiAsk).toHaveBeenCalled())
     const body = api.streamQuizAiAsk.mock.calls[0][0]
-    expect(body.extra_context).toEqual({
-      auto_recall: true,
-      palace_ids: [99],
-      question_ids: [77],
-    })
+    expect(body.extra_context).toEqual({ auto_recall: true, palace_ids: [99], question_ids: [77] })
   })
 })

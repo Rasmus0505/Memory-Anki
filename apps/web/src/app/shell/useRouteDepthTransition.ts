@@ -61,9 +61,7 @@ export function useRouteDepthTransition(args: {
 
   useEffect(() => {
     lastScrollY.current = window.scrollY
-    const onScroll = () => {
-      lastScrollY.current = window.scrollY
-    }
+    const onScroll = () => { lastScrollY.current = window.scrollY }
     window.addEventListener('scroll', onScroll, { passive: true })
     return () => window.removeEventListener('scroll', onScroll)
   }, [])

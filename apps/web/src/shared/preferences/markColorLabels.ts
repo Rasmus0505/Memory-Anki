@@ -1,28 +1,14 @@
-
 export const MARK_COLOR_LABELS_STORAGE_KEY = 'memory-anki.mark-color-labels'
 export const MARK_COLOR_LABELS_UPDATED_EVENT = 'memory-anki-mark-color-labels-change'
-export const MARK_COLOR_LABELS_PREFERENCE_KEY = 'mark_color_labels' as const
-
 export interface MarkColorLabel {
   id: string
   name: string
   color: string
 }
 
-export interface MarkColorLabelsSettings {
-  labels: MarkColorLabel[]
-  lastUsedColor: string | null
-}
+export interface MarkColorLabelsSettings { labels: MarkColorLabel[]; lastUsedColor: string | null }
 
-export const DEFAULT_MARK_COLOR_PRESETS = [
-  '#fecaca',
-  '#fed7aa',
-  '#fef08c',
-  '#bbf7d0',
-  '#bfdbfe',
-  '#ddd6fe',
-  '#fbcfe8',
-] as const
+export const DEFAULT_MARK_COLOR_PRESETS = ['#fecaca', '#fed7aa', '#fef08c', '#bbf7d0', '#bfdbfe', '#ddd6fe', '#fbcfe8'] as const
 
 export const DEFAULT_MARK_COLOR_LABELS_SETTINGS: MarkColorLabelsSettings = { labels: [], lastUsedColor: null }
 
@@ -30,9 +16,7 @@ function normalizeHexColor(value: unknown): string | null {
   if (typeof value !== 'string') return null
   const trimmed = value.trim()
   if (!trimmed) return null
-  if (/^#([0-9a-f]{3}|[0-9a-f]{4}|[0-9a-f]{6}|[0-9a-f]{8})$/i.test(trimmed)) {
-    return trimmed.toLowerCase()
-  }
+  if (/^#([0-9a-f]{3}|[0-9a-f]{4}|[0-9a-f]{6}|[0-9a-f]{8})$/i.test(trimmed)) { return trimmed.toLowerCase() }
   if (/^(rgb|hsl)a?\(\s*[\d.]+%?\s*,\s*[\d.]+%?\s*,\s*[\d.]+%?(?:\s*,\s*[\d.]+%?\s*)?\)$/i.test(trimmed)) {
     return trimmed.replace(/\s+/g, ' ')
   }
@@ -40,9 +24,7 @@ function normalizeHexColor(value: unknown): string | null {
 }
 
 function createLabelId() {
-  if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
-    return crypto.randomUUID()
-  }
+  if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') { return crypto.randomUUID() }
   return `mark-color-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`
 }
 
@@ -72,19 +54,6 @@ export function sanitizeMarkColorLabelsSettings(value: unknown): MarkColorLabels
   }
   return { labels, lastUsedColor: normalizeHexColor(raw.lastUsedColor) }
 }
-
-export function isMarkColorLabelsSettings(value: unknown): value is MarkColorLabelsSettings {
-  if (!value || typeof value !== 'object') return false
-  const candidate = value as MarkColorLabelsSettings
-  if (!Array.isArray(candidate.labels)) return false
-  if (candidate.lastUsedColor != null && typeof candidate.lastUsedColor !== 'string') return false
-  return candidate.labels.every(
-    (label) =>
-      label && typeof label === 'object' && typeof label.id === 'string' && typeof label.name === 'string' &&
-      typeof label.color === 'string',
-  )
-}
-
 function emitUpdated(value: MarkColorLabelsSettings) {
   if (typeof window === 'undefined') return
   window.dispatchEvent(new CustomEvent(MARK_COLOR_LABELS_UPDATED_EVENT, { detail: value }))

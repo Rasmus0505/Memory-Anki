@@ -1,11 +1,6 @@
 const RELEASE_CHECK_MS = 60_000
 
 function requestSkipWaiting(worker: ServiceWorker | null) { worker?.postMessage({ type: 'SKIP_WAITING' }) }
-
-export function shouldAutoReloadForControllerChange(_input: { pathname?: string; userInteracted: boolean }): boolean {
-  return false
-}
-
 async function checkRelease(registration: ServiceWorkerRegistration) {
   try {
     const response = await fetch('/release.json', { cache: 'no-store' })

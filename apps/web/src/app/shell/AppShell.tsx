@@ -138,9 +138,7 @@ function SidebarContent({ collapsed, onToggleCollapsed, courier }: { collapsed: 
 
   useEffect(() => {
     if (pathname !== '/') return
-    return scheduleIdleWarmup(() => {
-      void preloadPalaceEditPage()
-    })
+    return scheduleIdleWarmup(() => { void preloadPalaceEditPage() })
   }, [pathname])
 
   return (
@@ -367,9 +365,7 @@ function ShellFrame({ children }: PropsWithChildren) {
   const { status: courierStatus, setStatus: setCourierStatus } = useCourierStatus()
   const courierDecision = useCourierDecisionPrompt(courierStatus)
   // 首屏外壳挂载即视为「应用打开」的终点，配合入口打点显示整段启动耗时。
-  useEffect(() => {
-    markBoot('shell')
-  }, [])
+  useEffect(() => { markBoot('shell') }, [])
   const immersiveRef = useRef(immersiveFeed)
   immersiveRef.current = immersiveFeed
   useEffect(() => installUiSounds(() => immersiveRef.current), [])

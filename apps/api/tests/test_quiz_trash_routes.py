@@ -14,9 +14,6 @@ class QuizTrashRouteTests(RouterTestCase):
 
     def setUp(self):
         super().setUp()
-        # The app engine turns FK enforcement on at connect time (see
-        # infrastructure/db/_tables/_base.py); mirror it so ON DELETE CASCADE
-        # behaves the same under the test engine's StaticPool connection.
         with self.engine.connect() as connection:
             connection.exec_driver_sql("PRAGMA foreign_keys=ON")
             connection.commit()
@@ -63,11 +60,7 @@ class QuizTrashRouteTests(RouterTestCase):
 
     def _question_ids(self):
         with self.SessionLocal() as session:
-            rows = (
-                session.query(PalaceQuizQuestion)
-                .order_by(PalaceQuizQuestion.sort_order.asc())
-                .all()
-            )
+            rows = session.query(PalaceQuizQuestion).order_by(PalaceQuizQuestion.sort_order.asc()).all()
             return [row.id for row in rows]
 
     def _soft_delete(self, question_id):

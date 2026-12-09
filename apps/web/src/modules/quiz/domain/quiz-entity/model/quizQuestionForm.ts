@@ -66,21 +66,15 @@ export function buildQuestionFormFromQuestion(question: PalaceQuizQuestion): Qui
 
 export function buildDraftFromForm(form: QuizQuestionFormState): PalaceQuizQuestionDraft {
   const stem = form.stem.trim()
-  if (!stem) {
-    throw new Error('题干不能为空。')
-  }
+  if (!stem) { throw new Error('题干不能为空。') }
   if (form.question_type === 'multiple_choice') {
     const options = form.options
       .map((option, index) => ({ id: option.id || String.fromCharCode(65 + index), text: option.text.trim() }))
       .filter((option) => option.text)
-    if (options.length < 2) {
-      throw new Error('选择题至少需要 2 个选项。')
-    }
+    if (options.length < 2) { throw new Error('选择题至少需要 2 个选项。') }
     const correctIds = options.filter((option) => form.correct_option_ids.includes(option.id))
       .map((option) => option.id)
-    if (correctIds.length === 0) {
-      throw new Error('请选择至少一个正确选项。')
-    }
+    if (correctIds.length === 0) { throw new Error('请选择至少一个正确选项。') }
     return {
       question_type: 'multiple_choice',
       stem,
@@ -95,9 +89,7 @@ export function buildDraftFromForm(form: QuizQuestionFormState): PalaceQuizQuest
     }
   }
   const referenceAnswer = form.reference_answer.trim()
-  if (!referenceAnswer) {
-    throw new Error('简答题必须填写参考答案。')
-  }
+  if (!referenceAnswer) { throw new Error('简答题必须填写参考答案。') }
   return {
     question_type: 'short_answer',
     stem,
