@@ -8,7 +8,6 @@ import re
 _TOKEN_RE = re.compile(r"[A-Za-z]+(?:[-'][A-Za-z]+)*")
 _WHITESPACE_RE = re.compile(r"\s+")
 _MAX_WORDS = 5
-_MAX_TRANSLATION_CHARS = 1000
 
 
 def normalize_lookup_query(raw: str) -> str:
@@ -42,23 +41,6 @@ def validate_lookup_query(raw: str) -> tuple[str, int]:
 
 def is_valid_lookup_query(normalized: str, word_count: int) -> bool:
     return bool(normalized) and 1 <= word_count <= _MAX_WORDS
-
-
-def normalize_translation_query(raw: str) -> str:
-    """Keep sentence punctuation while normalizing whitespace for translation."""
-    return _WHITESPACE_RE.sub(" ", str(raw or "").strip())
-
-
-def is_valid_translation_query(text: str) -> bool:
-    return bool(text) and len(text) <= _MAX_TRANSLATION_CHARS
-
-
-def encode_cambridge_path(text: str) -> str:
-    """Saladict: spaces → hyphens, then URI-encode."""
-    from urllib.parse import quote
-
-    path = _WHITESPACE_RE.sub("-", text.strip())
-    return quote(path, safe="-")
 
 
 def absolute_url(host: str, link: str | None) -> str:

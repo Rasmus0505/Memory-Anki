@@ -9,7 +9,6 @@ from .application.unit_review_projection import (
 from .application.unit_review_queue_read import (
     list_palace_unit_pass_states,
     list_round_unit_ratings,
-    list_unit_node_members,
 )
 from .application.unit_review_service import (
     LaterAttemptExistsError,
@@ -61,7 +60,6 @@ __all__ = [
     "list_latest_unit_ratings",
     "list_palace_unit_pass_states",
     "list_round_unit_ratings",
-    "list_unit_node_members",
     "normalize_rating",
     "project_palace_review_summaries",
     "rate_review_unit",

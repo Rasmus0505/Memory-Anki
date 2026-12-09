@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 from memory_anki.modules.quiz.api import (
-    list_node_bindings_for_palaces,
     list_published_questions_for_palaces,
     list_study_text_bindings,
     project_palace_question_sets,
@@ -13,7 +12,6 @@ from memory_anki.modules.quiz.api import (
 )
 
 __all__ = [
-    "list_node_bindings_for_palaces",
     "list_published_questions_for_palaces",
     "list_study_text_bindings",
     "project_palace_question_sets",

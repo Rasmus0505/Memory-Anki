@@ -95,55 +95,6 @@ export function parseDiagnosisEntryRecord(
   }
 }
 
-export function mergeDiagnosisEntries(
-  existing: readonly RemediationDiagnosisEntry[],
-  incoming: readonly RemediationDiagnosisEntry[],
-): RemediationDiagnosisEntry[] {
-  if (incoming.length === 0) return [...existing]
-  const next = existing.map((entry) => ({
-    ...entry,
-    stuckPoints: [...entry.stuckPoints],
-    fixedPoints: [...entry.fixedPoints],
-  }))
-
-  for (const item of incoming) {
-    const key = item.unitId || normalizeUnitKey(item.unitTitle)
-    const idx = next.findIndex((entry) => {
-      if (item.unitId && entry.unitId && entry.unitId === item.unitId) return true
-      return normalizeUnitKey(entry.unitTitle) === normalizeUnitKey(item.unitTitle) || entry.id === item.id
-    })
-    if (idx < 0) {
-      next.push({
-        ...item,
-        id: item.id || `diag:${key}`,
-        stuckPoints: item.stuckPoints.slice(0, 2),
-        fixedPoints: item.fixedPoints.slice(0, 4),
-      })
-      continue
-    }
-    const prev = next[idx]
-    const mergedFixed = [...new Set([...prev.fixedPoints, ...item.fixedPoints])].slice(-4)
-    const nextStuck = item.stuckPoints.length > 0 ? item.stuckPoints.slice(0, 2) : prev.stuckPoints
-    next[idx] = {
-      ...prev,
-      unitId: item.unitId ?? prev.unitId,
-      unitTitle: item.unitTitle || prev.unitTitle,
-      palaceId: item.palaceId ?? prev.palaceId,
-      rootCause: item.rootCause,
-      stuckPoints: nextStuck,
-      fixedPoints: mergedFixed,
-      nextAngle: item.nextAngle || prev.nextAngle,
-      updatedRound: Math.max(prev.updatedRound, item.updatedRound),
-      userEdited: item.userEdited ?? false,
-    }
-  }
-  return next
-}
-
-export function countDiagnosisStuckPoints(entries: readonly RemediationDiagnosisEntry[]): number {
-  return entries.reduce((sum, entry) => sum + entry.stuckPoints.length, 0)
-}
-
 export function formatDiagnosisMemoryPromptBlock(
   entries: readonly RemediationDiagnosisEntry[],
 ): string {

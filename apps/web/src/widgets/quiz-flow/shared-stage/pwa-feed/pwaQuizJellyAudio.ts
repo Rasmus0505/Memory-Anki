@@ -19,18 +19,6 @@ function currentVolume(): number {
   return getReviewFeedbackEffectiveVolume(settings)
 }
 
-/** 五声音阶充能步进：每多答对一格音高抬升一级。 */
-const LADDER_SEMITONES = [0, 2, 4, 7, 9, 12, 14] as const
-
-export function chargeStepRate(stepIndex: number): number {
-  const semis = LADDER_SEMITONES[Math.max(0, Math.min(LADDER_SEMITONES.length - 1, stepIndex - 1))] ?? 0
-  return 2 ** (semis / 12)
-}
-
-/* -------------------------------------------------------------------------- */
-/* L1: 刷题流触感（果冻，干声）                                                 */
-/* -------------------------------------------------------------------------- */
-
 export function playPwaJellyPress() {
   triggerHaptic('tap')
   const volume = currentVolume()
@@ -38,16 +26,6 @@ export function playPwaJellyPress() {
   playLayeredSound(SOUND_LAYERS.touch('bubble'), 'micro', volume, (p) => {
     p.fx.thump(0, 150, 0.25)
     p.n(-5, 0, 0.35, 0.05)
-  })
-}
-
-export function playPwaSwipeTick() {
-  triggerHaptic('select')
-  const volume = currentVolume()
-  if (volume <= 0) return
-  playLayeredSound(SOUND_LAYERS.touch('bubble'), 'micro', volume, (p) => {
-    p.fx.whoosh(0, 110, 'up', 0.4)
-    p.n(3, 60, 0.25, 0.05)
   })
 }
 
@@ -205,28 +183,6 @@ export function playPwaChargeBurst({
       sparkle.forEach((d, i) => p.n(d, 220 + i * 55, 0.42, 0.6))
       p.fx.shimmer(400, 0.28)
     }
-  })
-}
-
-/* -------------------------------------------------------------------------- */
-/* 错题石块：生成 / 探出 / 变硬（温木）→ 敲碎（R1/R2 结果，R3 庆祝）              */
-/* -------------------------------------------------------------------------- */
-
-export function playStoneBirth() {
-  triggerHaptic('tap')
-  const volume = currentVolume()
-  if (volume <= 0) return
-  playLayeredSound(SOUND_LAYERS.act('marimba'), 'action', volume, (p) => {
-    p.fx.thump(0, 120, 0.6)
-    p.fx.crack(10, 0.25, 0.6)
-  })
-}
-
-export function playStoneProtrude() {
-  const volume = currentVolume()
-  if (volume <= 0) return
-  playLayeredSound(SOUND_LAYERS.touch('marimba'), 'micro', volume, (p) => {
-    p.fx.tok(0, 0.3, 1100)
   })
 }
 

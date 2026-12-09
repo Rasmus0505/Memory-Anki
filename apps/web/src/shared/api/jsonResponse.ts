@@ -1,5 +1,3 @@
-import { logAppError } from '@/shared/logs/model/appLogs'
-
 export function getResponseRequestId(response: Response) {
   return response.headers.get('X-Request-ID') || ''
 }
@@ -39,16 +37,6 @@ export function buildRequestError(message: string, requestId: string, context?: 
   error.url = context?.url
   error.detailCode = context?.code
   return error
-}
-
-export function attachRequestId<T>(payload: T, requestId: string): T {
-  if (!requestId || !payload || typeof payload !== 'object' || Array.isArray(payload)) {
-    return payload
-  }
-  return {
-    ...(payload as Record<string, unknown>),
-    request_id: requestId,
-  } as T
 }
 
 export function extractResponseMessage(
@@ -104,75 +92,5 @@ export function extractResponseCode(body: string): string | undefined {
     return typeof code === 'string' && code.trim() ? code : undefined
   } catch {
     return undefined
-  }
-}
-
-export interface ReadJsonResponseOptions {
-  feature: string
-  httpStage?: string
-  parseStage?: string
-  nonJsonErrorMessage?: string
-}
-
-export async function readJsonResponse<T>(
-  response: Response,
-  options: ReadJsonResponseOptions,
-): Promise<T> {
-  const body = await response.text().catch(() => '')
-  const requestId = getResponseRequestId(response)
-  const httpStage = options.httpStage || 'http_error'
-  const parseStage = options.parseStage || 'json_parse_error'
-  const nonJsonErrorMessage = options.nonJsonErrorMessage || `HTTP ${response.status}`
-
-  if (!response.ok) {
-    const message = extractResponseMessage(
-      response.status,
-      body,
-      `HTTP ${response.status}`,
-      nonJsonErrorMessage,
-    )
-    logAppError({
-      feature: options.feature,
-      stage: httpStage,
-      error: message,
-      responseSummary: body.slice(0, 1200),
-      requestId,
-      meta: {
-        status: response.status,
-        requestId,
-      },
-    })
-    throw buildRequestError(message, requestId, {
-      feature: options.feature,
-      status: response.status,
-      code: extractResponseCode(body),
-    })
-  }
-
-  try {
-    return attachRequestId(JSON.parse(body) as T, requestId)
-  } catch (error) {
-    const message = extractResponseMessage(
-      response.status,
-      body,
-      `HTTP ${response.status}`,
-      nonJsonErrorMessage,
-    )
-    logAppError({
-      feature: options.feature,
-      stage: parseStage,
-      error,
-      responseSummary: body.slice(0, 1200),
-      requestId,
-      meta: {
-        status: response.status,
-        requestId,
-      },
-    })
-    throw buildRequestError(message, requestId, {
-      feature: options.feature,
-      status: response.status,
-      code: extractResponseCode(body),
-    })
   }
 }

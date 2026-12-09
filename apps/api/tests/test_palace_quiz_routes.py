@@ -6,7 +6,6 @@ from fastapi.testclient import TestClient
 
 from memory_anki.infrastructure.db._tables.knowledge import Chapter, Subject
 from memory_anki.infrastructure.db._tables.palaces import (
-    FreestyleQuizAttempt,
     Palace,
     PalaceMiniPalace,
     PalaceQuizOcrSource,

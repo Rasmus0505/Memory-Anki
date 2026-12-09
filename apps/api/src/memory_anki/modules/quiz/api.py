@@ -2,7 +2,6 @@
 
 from .application.ai_remediation_generation import clean_route, generate_remediation
 from .application.freestyle_projection import (
-    list_node_bindings_for_palaces,
     list_published_questions_for_palaces,
     list_study_text_bindings,
 )
@@ -26,7 +25,6 @@ def read_questions_by_ids(session, question_ids: list[int]) -> list[dict]:
 __all__ = [
     "clean_route",
     "generate_remediation",
-    "list_node_bindings_for_palaces",
     "list_published_questions_for_palaces",
     "list_study_text_bindings",
     "project_palace_question_sets",

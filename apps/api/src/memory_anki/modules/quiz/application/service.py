@@ -18,10 +18,6 @@ from .questions.commands import (
     set_question_marked,
     update_question,
 )
-from .questions.dedup import (
-    dedupe_chapter_questions,
-    dedupe_palace_questions,
-)
 from .questions.queries import (
     get_palace_or_raise,
     get_question_or_raise,
@@ -68,8 +64,6 @@ __all__ = [
     "batch_delete_questions",
     "build_question_dedup_key",
     "create_question",
-    "dedupe_chapter_questions",
-    "dedupe_palace_questions",
     "delete_question",
     "find_duplicate_question",
     "get_chapter_or_raise",

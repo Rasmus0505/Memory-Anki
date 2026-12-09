@@ -28,8 +28,6 @@ import {
   SheetTitle,
 } from '@/shared/components/ui/sheet'
 import { OPEN_APP_NAV_EVENT } from '@/shared/lib/appNav'
-import { useRunningTaskCountBySection, type BackgroundTaskSection } from '@/shared/background-tasks/backgroundTaskRegistry'
-import { BackgroundTaskBar } from '@/shared/background-tasks/BackgroundTaskBar'
 import { cn } from '@/shared/lib/utils'
 import {
   UsbCourierButton,
@@ -113,9 +111,6 @@ function NavSectionLink({
   const { to, label, icon: Icon } = section
   const isActive = section.matches(pathname)
   const target = resolveNavSectionTarget(section, isActive)
-  const runningCount = useRunningTaskCountBySection(
-    section.key as BackgroundTaskSection,
-  )
   return (
     <NavLink
       to={target}
@@ -139,21 +134,7 @@ function NavSectionLink({
     >
       <Icon className="size-4" />
       {!collapsed ? <span className="max-w-full truncate">{label}</span> : null}
-      {runningCount > 0 ? (
-        <span
-          className={cn(
-            'inline-flex h-5 min-w-5 items-center justify-center rounded-full px-1.5 text-[11px] font-semibold tabular-nums',
-            collapsed ? 'absolute right-1 top-1' : 'absolute right-1 top-1 lg:static lg:ml-auto',
-            isActive
-              ? 'bg-primary-foreground/20 text-primary-foreground'
-              : 'bg-info text-info-foreground',
-          )}
-          title={`${runningCount} 个后台任务进行中`}
-        >
-          {runningCount}
-        </span>
-      ) : null}
-      {!collapsed && runningCount === 0 ? (
+      {!collapsed ? (
         <ChevronRight
           className={cn(
             'ml-auto hidden size-4 transition-transform lg:block',
@@ -524,7 +505,6 @@ function ShellFrame({ children }: PropsWithChildren) {
                 : 'px-2 py-2 sm:px-5 sm:py-5 lg:px-7 lg:py-6 xl:px-9'),
             )}
           >
-            <BackgroundTaskBar />
             {children}
           </div>
         </main>

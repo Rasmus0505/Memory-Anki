@@ -6,7 +6,6 @@ from typing import Any
 
 from sqlalchemy.orm import Session
 
-from memory_anki.core.time import utc_now_naive
 from memory_anki.infrastructure.db._tables.palaces import PalaceQuizQuestion
 
 from ..question_contracts import json_load
@@ -43,50 +42,6 @@ def find_duplicate_question(
         if build_question_dedup_key(question_to_dedup_payload(candidate)) == duplicate_key:
             return candidate
     return None
-
-
-def _dedupe_questions(
-    session: Session,
-    *,
-    rows: list[PalaceQuizQuestion],
-) -> int:
-    from .writes import merge_question_attempt_counters
-
-    kept_by_key: dict[str, PalaceQuizQuestion] = {}
-    removed_count = 0
-    for row in rows:
-        dedup_key = build_question_dedup_key(question_to_dedup_payload(row))
-        existing = kept_by_key.get(dedup_key)
-        if existing is None:
-            kept_by_key[dedup_key] = row
-            continue
-        merge_question_attempt_counters(existing, row)
-        now = utc_now_naive()
-        existing.updated_at = now
-        row.deleted_at = now
-        row.updated_at = now
-        removed_count += 1
-    if removed_count:
-        session.commit()
-    return removed_count
-
-
-def dedupe_palace_questions(session: Session, palace_id: int) -> int:
-    from .queries import list_palace_dedup_rows
-
-    return _dedupe_questions(
-        session,
-        rows=list_palace_dedup_rows(session, palace_id=palace_id),
-    )
-
-
-def dedupe_chapter_questions(session: Session, chapter_id: int) -> int:
-    from .queries import list_chapter_dedup_rows
-
-    return _dedupe_questions(
-        session,
-        rows=list_chapter_dedup_rows(session, chapter_id=chapter_id),
-    )
 
 
 def _normalize_import_text(value: Any) -> str:
@@ -157,34 +112,10 @@ def build_existing_import_dedup_keys(
     }
 
 
-def filter_global_duplicate_import_questions(
-    session: Session,
-    questions: list[dict[str, Any]],
-    warnings: list[str] | None = None,
-) -> tuple[list[dict[str, Any]], int]:
-    existing_keys = build_existing_import_dedup_keys(session)
-    seen_keys: set[str] = set()
-    filtered: list[dict[str, Any]] = []
-    skipped_count = 0
-    resolved_warnings = warnings if warnings is not None else []
-    for index, question in enumerate(questions, start=1):
-        key = build_import_dedup_key(question)
-        if key in existing_keys or key in seen_keys:
-            skipped_count += 1
-            resolved_warnings.append(f"第 {index} 题与现有题库重复，已按题干和选项跳过。")
-            continue
-        seen_keys.add(key)
-        filtered.append(question)
-    return filtered, skipped_count
-
-
 __all__ = [
     "build_existing_import_dedup_keys",
     "build_import_dedup_key",
     "build_question_dedup_key",
-    "dedupe_chapter_questions",
-    "dedupe_palace_questions",
-    "filter_global_duplicate_import_questions",
     "find_duplicate_question",
     "question_row_to_import_dedup_key",
     "question_to_dedup_payload",

@@ -1,5 +1,2 @@
-export { ComboMilestoneBurst, CompletionCelebration } from './LazyCelebrations'
-export type { ComboMilestoneBurstProps } from './ComboMilestoneBurst'
-export type { CompletionCelebrationProps } from './CompletionCelebration'
 export { emitReviewCelebration } from './reviewCelebration'
 export type { ReviewCelebrationKind } from './reviewCelebration'

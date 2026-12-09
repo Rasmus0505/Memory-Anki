@@ -84,14 +84,6 @@ def proxied_audio_url(url: str | None) -> str | None:
     return f"{_AUDIO_ROUTE}?url={quote(trimmed, safe='')}"
 
 
-def proxied_audio_pair(audio: dict[str, str | None] | None) -> dict[str, str | None]:
-    audio = audio or {}
-    return {
-        "us": proxied_audio_url(audio.get("us")),
-        "uk": proxied_audio_url(audio.get("uk")),
-    }
-
-
 def rewrite_speaker_urls(markup: str, query: str | None = None) -> str:
     def replace(match: re.Match[str]) -> str:
         raw = html.unescape(match.group(1) or "")

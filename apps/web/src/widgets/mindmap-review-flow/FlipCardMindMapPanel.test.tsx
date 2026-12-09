@@ -1,13 +1,98 @@
+import * as React from 'react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { fireEvent, screen } from '@testing-library/react'
-import {
-  editorState,
-  getLatestMindMapEditorSurfaceProps,
-  renderInRouter,
-  setupMindMapReviewFlowTest,
-} from './MindMapReviewFlow.test-support'
+import { fireEvent, render, screen } from '@testing-library/react'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { MemoryRouter } from 'react-router-dom'
 import { FlipCardMindMapPanel } from './FlipCardMindMapPanel'
 import type { MindMapEditorState } from '@/shared/api/contracts'
+
+const mindMapFrameMock = vi.fn()
+
+vi.mock('@/modules/content/ui/mindmap-editor', () => ({
+  MindMapEditorSurface: React.forwardRef((props: Record<string, unknown>, ref) => {
+    React.useImperativeHandle(ref, () => ({
+      setUiCleared: vi.fn((next: boolean) => {
+        (props.onUiClearedChange as ((active: boolean) => void) | undefined)?.(next)
+      }),
+      toggleUiCleared: vi.fn(() => {
+        (props.onUiClearedChange as ((active: boolean) => void) | undefined)?.(true)
+      }),
+      focusNode: vi.fn(),
+      fitView: vi.fn(),
+      enterFullscreen: vi.fn(async () => {
+        (props.onFullscreenChange as ((active: boolean) => void) | undefined)?.(true)
+      }),
+      exitFullscreen: vi.fn(async () => {
+        (props.onFullscreenChange as ((active: boolean) => void) | undefined)?.(false)
+      }),
+      enterNativeFullscreen: vi.fn(async () => {
+        (props.onFullscreenChange as ((active: boolean) => void) | undefined)?.(true)
+      }),
+      exitNativeFullscreen: vi.fn(async () => {
+        (props.onFullscreenChange as ((active: boolean) => void) | undefined)?.(false)
+      }),
+    }))
+    mindMapFrameMock(props)
+    const fullscreen = Boolean(props.immersiveModeActive)
+    return (
+      <div data-testid="mind-map-frame" className="relative">
+        <div>{`frame-${props.readonly ? 'readonly' : 'editable'}-${fullscreen ? 'immersive' : 'plain'}`}</div>
+        {props.toolbarContent as React.ReactNode}
+        {props.frameOverlay as React.ReactNode}
+        <button type="button" onClick={() => (props.onFullscreenToggle as ((active?: boolean) => void) | undefined)?.()}>
+          宿主半屏切换
+        </button>
+        <button type="button" onClick={() => (props.onFullscreenChange as ((active: boolean) => void) | undefined)?.(false)}>
+          退出原生全屏
+        </button>
+      </div>
+    )
+  }),
+  MindMapPageToolbar: ({
+    ratingAction, modeToggle, textAction, quizAction, miniPalaceAction,
+    immersiveAction, nativeFullscreenAction, clearUiAction, moreActions = [],
+  }: Record<string, any>) => (
+    <div data-testid="mind-map-toolbar">
+      {[ratingAction, modeToggle, textAction, quizAction, miniPalaceAction, ...moreActions, immersiveAction, nativeFullscreenAction, clearUiAction]
+        .filter(Boolean)
+        .map((action: { label: string; onClick: () => void; active?: boolean }) => (
+          <button key={action.label} type="button" aria-pressed={action.active != null ? Boolean(action.active) : undefined} onClick={action.onClick}>
+            {action.label}
+          </button>
+        ))}
+    </div>
+  ),
+}))
+
+const editorState: MindMapEditorState = {
+  editor_doc: {
+    root: {
+      data: { text: 'Root', uid: 'root' },
+      children: [{ data: { text: 'Child', uid: 'child' }, children: [{ data: { text: 'Grandchild', uid: 'grandchild' }, children: [] }] }],
+    },
+  },
+  editor_config: {},
+  editor_local_config: {},
+  lang: 'zh',
+}
+
+const getLatestMindMapEditorSurfaceProps = () => mindMapFrameMock.mock.calls.at(-1)?.[0] as Record<string, any> | undefined
+
+function renderInRouter(node: React.ReactNode) {
+  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+  return render(<QueryClientProvider client={queryClient}><MemoryRouter>{node}</MemoryRouter></QueryClientProvider>)
+}
+
+function setupMindMapReviewFlowTest() {
+  mindMapFrameMock.mockClear()
+  window.localStorage.clear()
+  Object.defineProperty(window, 'matchMedia', {
+    writable: true,
+    value: vi.fn().mockImplementation(() => ({
+      matches: false, addEventListener: vi.fn(), removeEventListener: vi.fn(), addListener: vi.fn(), removeListener: vi.fn(),
+    })),
+  })
+}
 
 const baseProps = {
   fullscreen: false,
