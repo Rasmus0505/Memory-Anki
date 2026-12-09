@@ -141,7 +141,6 @@ COLOR_TOKEN_SOURCE = "apps/web/src/styles/foundation.css"
 
 PERSONAL_PATH_RE = re.compile(r"(?:[A-Za-z]:[/\\]{1,2}(?:Users|GITHUB|MemoryAnkiRebuild)[/\\]|/Users/[^/\s]+/)")
 SHARED_FORBIDDEN_IMPORTS = ("@/app/", "@/pages/", "@/widgets/", "@/modules/", "@/features/", "@/entities/")
-WEBGL_PACKAGES = ("three", "gsap", "canvas-confetti")
 STUDY_ENGINE_FORBIDDEN_IMPORTS = (
     "sqlalchemy",
     "fastapi",
@@ -311,17 +310,6 @@ def check_tool_personal_paths(errors: list[str]) -> None:
             errors.append(f"{rel}: hardcoded personal filesystem path is forbidden.")
 
 
-def check_no_webgl_in_react_bundle(errors: list[str]) -> None:
-    pkg_path = WEB_ROOT / "package.json"
-    if not pkg_path.exists():
-        return
-    pkg = json.loads(pkg_path.read_text(encoding="utf-8"))
-    deps = {**pkg.get("dependencies", {}), **pkg.get("devDependencies", {})}
-    for banned in WEBGL_PACKAGES:
-        if banned in deps:
-            errors.append(f"apps/web/package.json: banned visual dependency `{banned}` must not be installed.")
-
-
 def check_shared_layer_purity(errors: list[str]) -> None:
     shared_dir = WEB_SRC / "shared"
     if not shared_dir.exists():
@@ -388,7 +376,6 @@ def main() -> int:
     check_e2e_hermetic(errors)
     check_runtime_data_ignored(errors)
     check_tool_personal_paths(errors)
-    check_no_webgl_in_react_bundle(errors)
     check_shared_layer_purity(errors)
     check_storage_layout_contract(errors)
     check_file_sizes(errors)

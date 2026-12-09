@@ -8,9 +8,11 @@
 
 ## 1. 项目定位
 
-Memory Anki 是一个自用的本地学习产品，核心是“记忆宫殿 + 间隔重复 + AI 辅助知识生产”。PWA 使用完整桌面端前端，默认入口是 `/freestyle/quiz`（刷题流），不再维护单独移动端应用或 `/m` 功能面。主导航首项与默认首页为「刷题流」。
+**终极形态**：一套以学习科学为地基、以全学科知识拓扑为骨架、以 AI 动态探针为核心交互的**通用自适应学习引擎**——开放学科地图 × 抖音式无限刷题流，FSRS + 隐式涟漪调度，错因基因库，Boss 试炼关，白盒提示词工坊，果冻手感与游戏化丰富反馈，“20% 感官 + 80% 掌控”的游戏化。产品、设计、架构决策一律以 [`doc/产品终极形态.md`](doc/产品终极形态.md) 为北极星。新功能按“任何学科、任何起点的学习者”设计，不要再按“只给一个考研用户”收窄。
 
-它不是公开 SaaS，不面向多用户，也不需要把数据上传到云服务。主要运行在两台 Windows 电脑上，运行时数据（数据库与附件）放在每台电脑**本机固定硬盘**上；两台电脑之间靠卷标为 `MemoryAnki` 的 U 盘「搬运箱」自动传递最新一份数据（`core/usb_courier.py`，见 2.3）。**不要**使用固定盘符、`MemoryAnki-Sync` 或百度同步目录作为运行时约束，也**绝不**让在用数据库直接跑在 U 盘上。PWA 通过本机后端和 Tailscale 私有网络访问，不是独立后端或公网服务。因此代码修改时最重要的隐含约束是：**不能写出只能在当前电脑运行的路径、配置或数据假设**。
+**当前形态**：本地运行的学习产品，核心是“记忆宫殿 + 间隔重复 + AI 刷题流”。PWA 使用完整桌面端前端，默认入口是 `/freestyle/quiz`（刷题流），不再维护单独移动端应用或 `/m` 功能面。主导航首项与默认首页为「刷题流」。
+
+目前只有一名真实用户（教育学考研），数据不上云。主要运行在两台 Windows 电脑上，运行时数据（数据库与附件）放在每台电脑**本机固定硬盘**上；两台电脑之间靠卷标为 `MemoryAnki` 的 U 盘「搬运箱」自动传递最新一份数据（`core/usb_courier.py`，见 2.3）。**不要**使用固定盘符、`MemoryAnki-Sync` 或百度同步目录作为运行时约束，也**绝不**让在用数据库直接跑在 U 盘上。PWA 通过本机后端和 Tailscale 私有网络访问，不是独立后端或公网服务。因此代码修改时最重要的隐含约束是：**不能写出只能在当前电脑运行的路径、配置或数据假设**。
 
 当前产品能力大致包括：
 
@@ -22,15 +24,15 @@ Memory Anki 是一个自用的本地学习产品，核心是“记忆宫殿 + �
 | 随心刷卡 `freestyle`（`/freestyle`） | 与刷题流共用同一轮范围的刷卡流：一次一张导图卡，1–4 评分，重练队列由引擎 `card_queue` 计算。宫殿/章节/记忆阶梯入口可限定只看某几座宫殿 |
 | 一轮进度（新核心）| 一轮刷题/刷卡的进度只在服务器存一份（`study_round` + `study_round_event`，事件编号全局唯一，重发只算一次）；前端是唯一状态仓库 + 离线发件箱，先在界面生效、后台送达 |
 | 做题记录 `question_attempt` | 统一的做题记录（替代旧 `quiz_attempt_events` / `freestyle_quiz_attempts`）；错题、历史战绩基于此表 |
-| 旧后端层（过渡期） | `practice` / 旧 `memory` 轮次与评分层仍在，`review_unit_states` 与 `legacy_op_mirror` 镜像仍为考试总览、导出、复习汇总的读数来源；计划把这些读数改读新表后撤镜像、删旧后端（见核心重构方案第九节）|
+| 旧后端层（过渡期） | 2026-12-08 瘦身已退役旧 `practice` 后端与 `legacy_op_mirror` 镜像；旧 `memory` 模块与 `review_unit_states` 表仍被 `study`（迁移导入、排期读数等）引用 |
 | 测验 `quiz` | 选择题、简答题、手动增删改查、答题与做题叠加层 |
 | 思维导图导入 `produce` | 手动 JSON、Markdown、整库导入导出；“文字转脑图”走 JSON 路径 |
 | 知识体系 `knowledge` | 学科、章节树、知识导入、章节与宫殿/题目联动 |
 | 英语学习 `english` / `english_lookup` | 英语刷题流（`/english/practice` 独立导航入口，含二刷、盲标与独立卡点回访池）；听力课程（只能导入自带字幕创建，AI 转写/翻译已删除）与看视频敲字幕、完形阅读（`/english/listening`、`/english/cloze`）；查词翻译。英语刷题流的 AI 补漏（攻坚包/导入/自动生成/R 轮）已删除 |
 | 学习会话 `session` | 复习等会话进度；开始页每次进入显示概览，每天第一次另附昨天的回顾 |
-| 仪表盘 `dashboard` | 今日复习、近期状态、新宫殿概览；不统计学习时长 |
-| 反馈导演 `shared/fx` | 统一反馈运行时：`cue()` → 配方 → 声音 / 震动 / CSS 果冻动效 / DOM 小动效，owner 作用域取消。无粒子、无 WebGL、无 FX Lab |
-| 主题包 `shared/theme` | 单一 `study` 主题（纸墨书房），只含翻页/翻开时长与 `theme-color`；不随成长解锁 |
+| 仪表盘 / 考试总览 | 2026-12-08 瘦身已删除（后端 `dashboard`、`exam` 模块与进度、考试页面），考试设置移到个人资料页；终极形态里的认知战报与地图视觉编码将取代它们 |
+| 反馈导演 `shared/fx` | 统一反馈运行时：`cue()` → 配方 → 声音 / 震动 / CSS 果冻动效 / DOM 小动效，owner 作用域取消。目前还没有粒子与 WebGL 效果；终极形态要求的游戏化丰富反馈（粒子、连击、暴击演出、星图点亮等）都从这里扩展 |
+| 主题包 `shared/theme` | 单一 `study` 主题（纸墨书房），只含翻页/翻开时长与 `theme-color` |
 | PWA `pwa` | 通过 Tailscale 访问完整桌面端前端，默认进入 `/freestyle` |
 | 设置 `settings` | 唯一的 AI 设置（中转站地址 + 密钥 + 模型名，默认 gpt-6.1-sol）、复习参数、客户端偏好 |
 | 备份 `backups` | 启动/关闭/周期备份、宫殿版本、数据库恢复 |
@@ -100,6 +102,7 @@ Memory Anki/
 │   ├── web/                    React + Vite 前端
 │   └── shared/                 跨应用静态数据
 ├── tools/                      启动、停止、配置、自启、备份、迁移、架构检查、内容处理脚本
+├── doc/                       产品终极形态（北极星）、用户手册、对话记录与学习科学资料
 ├── docs/                      架构门禁资产（见 docs/architecture/README.md）
 ├── local-config/               每台电脑自己的本地配置
 ├── runtime-data/               本地运行数据目录，原则上不提交用户数据
@@ -292,7 +295,7 @@ apps/web/src/
 - `shared/fx`：`cue()` / 配方 / owner 取消 / 声音、震动与 CSS 果冻动效（原 `docs/architecture/fx-director.md` 已随 2026-11-04 清理删除，契约以代码与检查脚本为准）。
 - `shared/feedback/mindmap-audio`：程序化合成音数据源、音色池、`AudioContext` 生命周期、静音分区与场景音量门。
 - `shared/theme`：单一 `study` 主题包（翻页/翻开时长、`theme-color`）。
-- 硬规则：业务组件不得直接实例化 WebGL / WebAudio，不做粒子或 canvas 特效；带延迟的步骤必须挂在 cue 的 `FxPlayback` owner 上。React 包不导入 three/gsap，不实例化 WebGL。
+- 规则：业务组件只调用 `cue()`，不自己直接实例化 WebAudio / WebGL / Canvas 特效；粒子、连击与暴击演出、光晕、Three.js / PixiJS / GSAP / Framer Motion 等效果实现都放进 `shared/fx`（或专门的渲染层）由配方调用；带延迟的步骤必须挂在 cue 的 `FxPlayback` owner 上；所有效果在 `prefers-reduced-motion` 与静音设置下降级，在中端笔记本和手机上保持流畅。
 
 ### 5.7 统一质量入口
 
@@ -470,7 +473,7 @@ npm run openapi:types
 
 ## 10. AI 功能与配置线索
 
-**2026-12-01 起全应用只保留一个 AI 模型（gpt-6.1-sol），只服务刷题流**；旧的 AI 设计（模型目录、多厂商、按场景选模型、提示词库与版本、AI 调用日志、质量统计、记忆桩联想、英语听力 ASR/翻译、英语刷题 AI 补漏、随心 AI 讲解、简答 AI 点评）已整体删除，数据库由迁移 `0094_single_ai_model` 清掉。用户之后会重新设计，不要从历史提交恢复旧设计；`tools/check_architecture.py` 的 `REMOVED_AI_ENTRY_FILES` 会拦截。
+**2026-12-01 起全应用只保留一个 AI 模型（gpt-6.1-sol），只服务刷题流**；旧的 AI 设计（模型目录、多厂商、按场景选模型、提示词库与版本、AI 调用日志、质量统计、记忆桩联想、英语听力 ASR/翻译、英语刷题 AI 补漏、随心 AI 讲解、简答 AI 点评）已整体删除，数据库由迁移 `0094_single_ai_model` 清掉。不要从历史提交恢复旧设计（`tools/check_architecture.py` 的 `REMOVED_ENTRY_PATHS` 会拦截旧文件路径）；新的 AI 架构按 `doc/产品终极形态.md` 第 6 节设计：三层金字塔上下文、错因基因库 + 导演 / 演员分离、真理核 / 理解壳双轨、出题 / 质检解耦、异步热队列、白盒提示词工坊。
 
 - 配置：Config 表 `ai.base_url` / `ai.api_key` / `ai.model` / `ai.protocol`（`gemini` 或 `openai`）/ `ai.thinking_enabled`；读写只走 `/settings/ai`（密钥只写不读，`/settings` 通用接口跳过 `ai.` 前缀）。前端设置页 `/profile/ai` 只有一张卡片（地址、模型名、接口格式、密钥、深度思考、测试连接）。
 - 运行时：`platform.application.ResolvedAiRuntime` + `AiRuntimeProvider.resolve()`（无参数），实现是 `settings/infrastructure/ai_runtime_provider.py`；调用层 `infrastructure/llm/openai_compatible.py`、`gemini_compatible.py`（含 `stream_gemini_text` 流式）。
@@ -513,7 +516,7 @@ npm run openapi:types
 - 2026-07-10：本机指纹驱动的智能增量更新已合并到 `start-all.bat`，不再保留独立 `update.bat` 或分开的桌面/PWA 启动入口；Desktop/PWA 共用单实例后台托盘。
 - 2026-10：反馈统一为 `shared/fx` 导演运行时（`cue()` → 配方 → 粒子/声音/触觉/DOM，owner 作用域取消、锚点注册、皮肤、稀有演出、`/lab/fx` 实验室）；移除 canvas-confetti。新增 `progression` 成长层（后端只读投影 + `/growth` 星图与印章册 + 随心 HUD/结算）。
   - 后续已移除（当前状态以上文表格与 `docs/architecture/` 为准）：粒子、皮肤、稀有演出、`/lab/fx`、前端成长界面（`/growth`、等级环、委托、印章演出）与主题外观解锁。
-- 2026-10-03：撤回随心模式 juiciness 前端（果冻翻卡舞台 `JellyMindmapStage`、`parentCharge`、配套动效/粒子改造）。`apps/web` 回到 `44ce4bb9`。不要把果冻舞台当作当前架构补回。
+- 2026-10-03：撤回随心模式 juiciness 前端（果冻翻卡舞台 `JellyMindmapStage`、`parentCharge`、配套动效/粒子改造）。`apps/web` 回到 `44ce4bb9`。（历史记录；果冻手感已在刷题流重新实现，终极形态见 `doc/产品终极形态.md`。）
 - 2026-11-03：整宫标记（根节点永久标记生成 `unit_kind=palace` 单元）；做题错题快照与单元红/绿；选项打乱、打乱题库、`Ctrl+Z` 重新作答；反馈中心精简为试听 + 音色池 + 全局音量；复习单元收藏只完成后端字段/接口/投影，前端星标尚未接入。
 - 2026-11-04：文档清理——删除 40 份旧架构说明与旧交付物，只保留 `tools/check_architecture.py` 直接消费的 10 份门禁资产；新增 `docs/README.md` 文档索引与用户视角介绍；复习排期文档核对（±5% 抖动后真实上限约 383 天、睡前卡惰性清理、整宫单元、考试冲刺落在考前 1–8 天）。
 - 2026-11-22：移除题库顺序与选项乱序——「打乱题库」按钮、`overlay-quiz/shuffle` 接口、`shuffle_nonce`、`quizShuffleOrder` / `quiz_shuffle_orders`、`quizOptionShuffle` / `quiz_option_shuffle` 与对应门禁和测试全部删除；随心的跨宫殿随机抽题与单元随机顺序保留。
