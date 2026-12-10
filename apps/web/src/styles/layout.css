@@ -141,3 +141,23 @@
   box-sizing: border-box !important;
   padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px) !important;
 }
+
+/* The rail takes the colour of the page it sits beside: paper on management pages,
+   the dark stage on quiz / card / review pages, so the stage reads as one surface. */
+.ma-rail { transition: background-color var(--duration-switch) var(--ease-smooth), border-color var(--duration-switch) var(--ease-smooth); }
+.ma-rail[data-rail-tone='stage'] {
+  --color-card: var(--color-qf-bg);
+  --color-foreground: var(--color-qf-ink);
+  --color-muted-foreground: var(--color-qf-muted);
+  --color-accent: var(--color-qf-glass-hover);
+  --color-accent-foreground: var(--color-qf-ink);
+  --color-border: var(--color-qf-border);
+  --color-primary: var(--color-qf-amber);
+  --color-primary-foreground: var(--color-qf-ink-on-accent);
+  --color-primary-soft: var(--color-qf-glass-hover);
+  --color-primary-strong: var(--color-qf-amber);
+  background: var(--color-qf-bg); box-shadow: none; color: var(--color-qf-ink);
+}
+.ma-rail-item { transition: background-color var(--duration-press) var(--ease-smooth), color var(--duration-press) var(--ease-smooth), transform var(--duration-switch) var(--ease-spring-soft); }
+.ma-rail-item:active { transform: scale(0.94); transition-duration: 70ms; }
+@media (prefers-reduced-motion: reduce) { .ma-rail-item:active { transform: none; } }

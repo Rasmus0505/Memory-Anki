@@ -24,7 +24,7 @@ export function synthUiSound(sound: UiSound, volume: number) {
       })
       break
     case 'paper':
-      playLayeredSound(SOUND_LAYERS.touch('tick'), 'action', volume, (p) => {
+      playLayeredSound(SOUND_LAYERS.touch('tick'), 'micro', volume, (p) => {
         p.fx.paper(0, 'fwd', 0.6)
         p.n(4, 70, 0.2, 0.05)
       })

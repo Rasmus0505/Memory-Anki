@@ -41,7 +41,8 @@ export const SOUND_LAYERS = {
 } as const
 
 /** 四档响度系数：保证 L1 触感 < L2 动作 < L3 结果 < L4 庆祝 的清晰层级。 */
-export const TIER_GAIN: Record<SoundTier, number> = { micro: 0.24, action: 0.48, result: 0.74, celebrate: 1.0 }
+/** Four rungs of loudness: taps stay in the background, celebrations stand clearly above everything else. */
+export const TIER_GAIN: Record<SoundTier, number> = { micro: 0.2, action: 0.42, result: 0.7, celebrate: 1.0 }
 
 /* Shared AudioContext & iOS Safari PWA unlock                                */
 

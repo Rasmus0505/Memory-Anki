@@ -671,11 +671,15 @@ function DialogFooter({ children, className }: PropsWithChildren<{ className?: s
 }
 
 function DialogClose({ onClick, className }: { onClick?: () => void; className?: string }) {
+  // The header stacks its children in a column; pin the close button to the window's control row instead of
+  // letting it fall under the title (left of 置顶/缩小 when the dialog floats).
+  const floating = useContext(DialogDragHandleContext) != null
   return (
     <DialogPrimitive.Close
       onClick={onClick}
       className={cn(
-        'rounded-md p-2 text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground',
+        'absolute top-3 z-20 rounded-md p-2 text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground',
+        floating ? 'right-[5.25rem]' : 'right-3',
         className,
       )}
       aria-label="关闭弹窗"

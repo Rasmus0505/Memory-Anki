@@ -216,16 +216,9 @@
   --color-qf-neutral: rgb(127 127 127 / 0.16);
   --color-qf-neutral-strong: rgb(127 127 127 / 0.4);
 
-  /* App shell geometry: md rail, lg sidebar and its collapsed rail, the floating inset, and the content gutter. */
-  --spacing-shell-rail: 5.5rem;
-  --spacing-shell-sidebar: 15.5rem;
-  --spacing-shell-sidebar-collapsed: 3.75rem;
-  --spacing-shell-inset: 0rem;
-  --spacing-shell-gutter: 1.5rem;
+  /* App shell geometry: one slim rail on every desktop page, one tab bar on phones. */
+  --spacing-shell-rail: 4.5rem;
   --spacing-shell-bottom-nav: 4.5rem;
-  --spacing-shell-main-rail: calc(var(--spacing-shell-inset) + var(--spacing-shell-rail) + var(--spacing-shell-gutter));
-  --spacing-shell-main-sidebar: calc(var(--spacing-shell-inset) + var(--spacing-shell-sidebar) + var(--spacing-shell-gutter));
-  --spacing-shell-main-collapsed: calc(var(--spacing-shell-inset) + var(--spacing-shell-sidebar-collapsed) + var(--spacing-shell-gutter));
 
   /* 4 / 6 / 8 / 12 / 18 px: a printer's corner, not a bubble. */
   --radius-sm: calc(var(--color-radius) - 4px);
@@ -252,6 +245,14 @@
   --duration-fast: 160ms;
   --duration-base: 240ms;
   --duration-slow: 420ms;
+
+  /* The motion grammar every surface shares: three speeds, two curves.
+     press = a finger going down and coming back; switch = a tab, panel or card changing;
+     enter = something arriving on screen. smooth decelerates, jelly overshoots and settles. */
+  --duration-press: 120ms;
+  --duration-switch: 220ms;
+  --duration-enter: 420ms;
+  --ease-smooth: cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 /* Real spring curves where the engine supports linear() easing. */

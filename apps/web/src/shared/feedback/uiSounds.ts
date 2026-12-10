@@ -8,7 +8,7 @@ import { synthUiSound, type UiSound } from '@/shared/feedback/uiSoundSynth'
 
 export type { UiSound }
 
-const MIN_GAP_MS = 45
+const MIN_GAP_MS = 70
 /** Surfaces with their own sound design never get the generic interface sounds. */
 const SILENT_SCOPE = '[data-ui-sound="off"], .freestyle-stage, [data-freestyle-stage]'
 
@@ -31,7 +31,7 @@ export function playUiSound(sound: UiSound, now = performance.now()) {
   if (!uiSoundsAllowed(active)) return false
   if (now - lastPlayed < MIN_GAP_MS) return false
   lastPlayed = now
-  synthUiSound(sound, getReviewFeedbackEffectiveVolume(active) * 0.8)
+  synthUiSound(sound, getReviewFeedbackEffectiveVolume(active) * 0.7)
   return true
 }
 
