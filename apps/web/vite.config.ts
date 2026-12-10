@@ -8,6 +8,12 @@ import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 const srcDir = fileURLToPath(new URL('./src', import.meta.url))
+// Linux VM (tools/linux_dev.py) runs its own backend on another port and serves
+// the repo from a VMware shared folder that sends no file-change events.
+const apiTarget = process.env.MEMORY_ANKI_API_TARGET || 'http://127.0.0.1:8012'
+const watchPolling = process.env.MEMORY_ANKI_WATCH_POLLING === '1'
+// Keep the VM's pre-bundle cache off the shared node_modules/.vite Windows uses.
+const viteCacheDir = process.env.MEMORY_ANKI_VITE_CACHE_DIR || undefined
 const stableChunkNames = new Set(['PalaceEditPage', 'useMindMapImport'])
 const releaseId = `${new Date().toISOString().replace(/[-:.TZ]/g, '').slice(0, 14)}-${createHash('sha256')
   .update(`${Date.now()}-${Math.random()}`)
@@ -234,6 +240,7 @@ function releaseArtifactsPlugin() {
 }
 
 export default defineConfig({
+  cacheDir: viteCacheDir,
   plugins: [
     {
       name: 'memory-anki-manual-refresh-guard',
@@ -335,12 +342,13 @@ export default defineConfig({
     // （Invalid hook call）。源码热更新仍由 memory-anki-manual-refresh-guard
     // 拦下来，保持“改代码要手动刷新才生效”。
     hmr: true,
+    watch: watchPolling ? { usePolling: true, interval: 1000 } : undefined,
     // E2E must never reach the live service on 8012 (real synced data).
     proxy: process.env.MEMORY_ANKI_E2E === '1'
       ? {}
       : {
           '/api': {
-            target: 'http://127.0.0.1:8012',
+            target: apiTarget,
             changeOrigin: true,
           },
         },
@@ -350,7 +358,7 @@ export default defineConfig({
       ? {}
       : {
           '/api': {
-            target: 'http://127.0.0.1:8012',
+            target: apiTarget,
             changeOrigin: true,
           },
         },
