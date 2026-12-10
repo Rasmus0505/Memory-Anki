@@ -1,10 +1,31 @@
-import type { ReactNode, Ref } from 'react'
-import { BookOpen, CloudOff, Crosshair, LoaderCircle, Settings2, X } from 'lucide-react'
+import { useEffect, useState, type ReactNode, type Ref } from 'react'
+import { BookOpen, CloudOff, Crosshair, LayoutGrid, ListChecks, ListTree, LoaderCircle, Settings2, Volume2, VolumeX, X } from 'lucide-react'
+import {
+  readReviewFeedbackSettings,
+  REVIEW_FEEDBACK_SETTINGS_UPDATED_EVENT,
+  writeReviewFeedbackSettings,
+} from '@/shared/feedback/reviewFeedbackSettings'
 import type { SyncState } from '@/modules/quiz-flow/public'
 import { AiTaskCenterButton } from '@/shared/ai-tasks/AiTaskCenterButton'
 import { QuizFlowCoins } from './QuizFlowCoins'
 import { cn } from '@/shared/lib/utils'
 import { PopMenu, useStageSlider, type PopMenuItem } from './QuizFlowMotion'
+
+/** The same switch as 设置 → 反馈与音效: one tap mutes every sound in the app. */
+export function useQuizSoundToggle(): [boolean, () => void] {
+  const [on, setOn] = useState(() => readReviewFeedbackSettings().soundEnabled)
+  useEffect(() => {
+    const sync = () => setOn(readReviewFeedbackSettings().soundEnabled)
+    window.addEventListener(REVIEW_FEEDBACK_SETTINGS_UPDATED_EVENT, sync)
+    return () => window.removeEventListener(REVIEW_FEEDBACK_SETTINGS_UPDATED_EVENT, sync)
+  }, [])
+  const toggle = () => {
+    const next = !readReviewFeedbackSettings().soundEnabled
+    writeReviewFeedbackSettings({ ...readReviewFeedbackSettings(), soundEnabled: next })
+    setOn(next)
+  }
+  return [on, toggle]
+}
 
 export type QuizStage = 'preview' | 'main' | 'remediation'
 
@@ -85,13 +106,17 @@ export function QuizFlowTopBar({
   pending,
   onLookup,
   onSettings,
+  onList,
+  onToggleMap,
+  onSettle,
+  mapOpen,
   menu,
   scope,
   onClearScope,
-  aiSlot,
+  statusSlot,
 }: {
-  /** 「AI 问」 for the question on screen (真题 stage only). */
-  aiSlot?: ReactNode
+  /** Quiet chips that only speak up when something needs attention (sprint pace behind, …). */
+  statusSlot?: ReactNode
   scope?: { label: string; all: boolean } | null
   onClearScope?: () => void
   stage: QuizStage
@@ -101,30 +126,39 @@ export function QuizFlowTopBar({
   pending: number
   onLookup: () => void
   onSettings: () => void
+  onList: () => void
+  onToggleMap: () => void
+  onSettle: () => void
+  mapOpen: boolean
   menu: MenuItem[]
 }) {
   const slider = useStageSlider(stage)
-  // 低频的「查看宫殿 / 做题配置」收进 ⋯，顶栏只留每题都可能用到的东西。
+  const [soundOn, toggleSound] = useQuizSoundToggle()
+  // 顶栏只留三段切换、金豆和 ⋯：题单、地图、配置、结算、音效等低频操作都收进 ⋯，并标出快捷键。
   const items: PopMenuItem[] = [
+    { label: '题单', icon: <LayoutGrid className="size-4" />, hint: 'L', onSelect: onList },
+    { label: mapOpen ? '收起章节地图' : '章节地图', icon: <ListTree className="size-4" />, hint: 'M', onSelect: onToggleMap },
     { label: '查看宫殿', icon: <BookOpen className="size-4" />, onSelect: onLookup },
     { label: '做题配置', icon: <Settings2 className="size-4" />, onSelect: onSettings },
+    { label: '结算本轮', icon: <ListChecks className="size-4" />, onSelect: onSettle },
+    { label: soundOn ? '关闭音效' : '打开音效', icon: soundOn ? <Volume2 className="size-4" /> : <VolumeX className="size-4" />, onSelect: toggleSound },
     ...menu,
   ]
   return (
     <header className="flex min-h-10 items-center gap-2">
-      <h1 className="mr-1 shrink-0 font-serif text-lg font-semibold tracking-wide text-qf-ink-strong">刷题流</h1>
       <nav className="relative flex shrink-0 items-center gap-1 rounded-2xl bg-qf-glass p-1" aria-label="学习阶段">
         <span aria-hidden className="qf-m-slider rounded-xl bg-qf-elevated shadow-[inset_0_1px_0_var(--color-qf-highlight),0_6px_16px_-8px_var(--color-qf-shadow)]" style={slider.style} />
         <Stage ref={slider.register('preview')} active={stage === 'preview'} onClick={() => onStage('preview')} tone="bg-qf-sky">预习 {counts.preview}</Stage>
         <Stage ref={slider.register('main')} active={stage === 'main'} onClick={() => onStage('main')} tone="bg-qf-amber">真题 {counts.main}</Stage>
         <Stage ref={slider.register('remediation')} active={stage === 'remediation'} onClick={() => onStage('remediation')} tone="bg-qf-bad">补漏 {counts.remediation}</Stage>
       </nav>
-      {scope ? <ScopeChip label={scope.label} scoped={!scope.all} onClear={() => onClearScope?.()} /> : null}
+      {/* 范围只在缩小时出现：默认做全部，不用占地方。 */}
+      {scope && !scope.all ? <ScopeChip label={scope.label} scoped onClear={() => onClearScope?.()} /> : null}
       <span className="min-w-0 flex-1" />
       <SyncChip sync={sync} pending={pending} />
+      {statusSlot}
       <QuizFlowCoins />
-      <AiTaskCenterButton />
-      {aiSlot}
+      <AiTaskCenterButton hideWhenIdle />
       <PopMenu items={items} buttonClassName="qf-press flex size-9 items-center justify-center rounded-xl border border-qf-border text-qf-muted hover:text-qf-ink" />
     </header>
   )

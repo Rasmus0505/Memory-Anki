@@ -81,7 +81,8 @@ export function PalaceQuizPracticePanel({
         <Button
           type="button"
           size="sm"
-          variant="outline"
+          variant="ghost"
+          className="ml-auto text-muted-foreground"
           disabled={filteredQuestions.length === 0 || resetAttemptsLoading}
           onClick={onResetVisibleAttempts}
         >
@@ -115,12 +116,19 @@ export function PalaceQuizPracticePanel({
           </section>
           <ol className="space-y-2">
             {visibleQuestions.map((question) => (
-              <li key={question.id} className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border/70 bg-card/90 px-4 py-3">
-                <Button type="button" variant="ghost" className="min-h-10 grow justify-start whitespace-normal text-left" onClick={() => onStartPractice(question.id)}>
+              <li key={question.id} className="group/row flex items-center gap-2 rounded-lg border border-border/70 bg-card/90 py-1 pl-1 pr-2 transition-colors hover:border-border">
+                <Button type="button" variant="ghost" className="min-h-10 min-w-0 flex-1 justify-start whitespace-normal text-left" onClick={() => onStartPractice(question.id)}>
                   <span className="mr-2 text-xs text-muted-foreground">{getQuestionTypeLabel(question.question_type)}</span>
                   <QuizStemText stem={question.stem} />
                 </Button>
-                <Button type="button" size="sm" variant="outline" onClick={() => onViewKnowledge(question)}>
+                {/* 整行点开就是做这道题；查看知识点是次要动作，悬停才出现（触屏常驻）。 */}
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="ghost"
+                  className="h-8 shrink-0 px-2 text-xs text-muted-foreground transition-opacity pointer-fine:opacity-0 pointer-fine:group-hover/row:opacity-100 pointer-fine:group-focus-within/row:opacity-100"
+                  onClick={() => onViewKnowledge(question)}
+                >
                   查看知识点
                 </Button>
               </li>

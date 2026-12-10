@@ -11,8 +11,8 @@ const QuizAiAskPanel = lazy(() => import('./QuizAiAskPanel').then((m) => ({ defa
 export function QuizAiAskButton({ target, onQuestionUpdated, variant = 'icon', className }: {
   target: QuizAiAskTarget | null
   onQuestionUpdated?: (question: PalaceQuizQuestion) => void
-  /** icon: square icon button; pill: icon + 「AI 问」 label. */
-  variant?: 'icon' | 'pill'
+  /** icon: square icon button; pill: icon + 「AI 问」 label; fab: round floating button over the card. */
+  variant?: 'icon' | 'pill' | 'fab'
   className?: string
 }) {
   const [slot, setSlot] = useState<number | null>(null)
@@ -43,11 +43,14 @@ export function QuizAiAskButton({ target, onQuestionUpdated, variant = 'icon', c
           'relative flex shrink-0 items-center justify-center gap-1.5 text-qf-amber transition active:scale-95 disabled:opacity-40',
           variant === 'pill'
             ? 'h-9 rounded-xl border border-qf-amber/40 bg-qf-amber/10 px-3 text-xs font-semibold hover:-translate-y-px hover:bg-qf-amber/15'
-            : 'size-9 rounded-xl border border-qf-amber/35 bg-qf-amber/10',
+            : variant === 'fab'
+              ? 'size-11 rounded-full border border-qf-amber/40 bg-qf-sheet shadow-[0_12px_28px_-12px_var(--color-qf-shadow)] hover:-translate-y-0.5 hover:bg-qf-elevated'
+              : 'size-9 rounded-xl border border-qf-amber/35 bg-qf-amber/10',
           className,
         )}
       >
         <MessageCircleQuestion className={variant === 'pill' ? 'size-4' : 'size-5'} />
+        {variant === 'fab' ? <span className="sr-only">问 AI</span> : null}
         {variant === 'pill' ? 'AI 问' : null}
         {running || unread ? (
           <span

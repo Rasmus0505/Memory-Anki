@@ -1,5 +1,8 @@
-import { useState } from 'react'
-import { ChevronDown, Clock, LoaderCircle, Trophy } from 'lucide-react'
+import { useEffect, useState } from 'react'
+import { ChevronDown, Clock, LayoutGrid, Trophy } from 'lucide-react'
+import { openAppNav } from '@/shared/lib/appNav'
+import { Skeleton } from '@/shared/components/ui/skeleton'
+import { stripMindMapHtml } from '@/shared/lib/mindmapRichText'
 import { cn } from '@/shared/lib/utils'
 import type { CardOverview, CardRoundSummary } from './cardFlowApi'
 
@@ -13,55 +16,110 @@ function clock(iso: string | null) {
   return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`
 }
 
-function Big({ label, value, tone }: { label: string; value: string; tone?: 'amber' | 'ok' | 'sky' }) {
-  return (
-    <div className="flex flex-col gap-1 px-5 py-4">
-      <span className="text-[11px] text-qf-muted">{label}</span>
-      <span
-        className={cn(
-          'font-serif text-3xl font-semibold tabular-nums',
-          tone === 'amber' ? 'text-qf-amber' : tone === 'ok' ? 'text-qf-ok' : tone === 'sky' ? 'text-qf-sky' : 'text-qf-ink-strong',
-        )}
-      >
-        {value}
-      </span>
-    </div>
-  )
-}
-
 /**
- * 开始概览：每次进来先看到——本轮几宫几张、其中第一次学几张；今天总共到期多少。
- * 每天第一次打开再加「昨天的回顾」（学了多少、哪几张最常忘）。
+ * 刷卡开场页：一个大数字（今天还要刷几张）和一个「开始刷卡」（空格也行）。
+ * 其余信息压成一行小字；「昨天的回顾」收成一行，点开才看最常忘的几张。
  */
 export function CardFlowGate({ overview, showYesterday, onStart }: { overview: CardOverview | null; showYesterday: boolean; onStart: () => void }) {
+  const [yesterdayOpen, setYesterdayOpen] = useState(false)
   const round = overview?.round.counts
   const weak = overview?.yesterday.weak_units.slice(0, 3) ?? []
   const milestones = overview?.milestones?.groups ?? []
   const hasWork = !overview || (round?.remaining ?? 0) > 0 || (round?.waiting ?? 0) > 0
+  const remaining = round?.remaining ?? 0
+
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key !== ' ' && event.key !== 'Enter') return
+      const target = event.target as HTMLElement | null
+      if (target?.closest('input, textarea, [contenteditable="true"], button, a')) return
+      event.preventDefault()
+      onStart()
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [onStart])
+
+  const facts = round ? [
+    round.palaces ? `${round.palaces} 个宫殿` : '',
+    round.new ? `${round.new} 张第一次学` : '',
+    round.done ? `已评 ${round.done} 张` : '',
+    round.waiting ? `${round.waiting} 张重练在等时间` : '',
+    round.sprint ? `含新宫冲刺 ${round.sprint} 张` : '',
+  ].filter(Boolean) : []
+
   return (
-    <div className="absolute inset-0 z-30 flex flex-col overflow-y-auto bg-qf-bg/95 px-3 pb-[calc(var(--safe-bottom)+1rem)] pt-[calc(var(--safe-top)+3rem)] backdrop-blur-sm">
-      <div className="m-auto flex w-full max-w-2xl flex-col gap-3">
-        <div className="flex items-baseline justify-between px-1">
-          <h2 className="font-serif text-2xl font-semibold text-qf-ink-strong">今天的刷卡</h2>
-          <span className="text-xs tabular-nums text-qf-muted">
-            {new Intl.DateTimeFormat('zh-CN', { month: 'long', day: 'numeric', weekday: 'short' }).format(new Date())}
-          </span>
-        </div>
+    <div className="qf-m-banner absolute inset-0 z-30 flex flex-col overflow-y-auto bg-qf-bg px-4 pb-[calc(var(--safe-bottom)+1rem)] pt-[calc(var(--safe-top)+1rem)]">
+      {/* 沉浸页在手机上没有底栏：开场页留一个出口。 */}
+      <button
+        type="button"
+        onClick={openAppNav}
+        aria-label="切换页面"
+        title="切换页面"
+        className="qf-press absolute left-3 top-[calc(var(--safe-top)+0.75rem)] grid size-10 place-items-center rounded-full text-qf-muted hover:bg-qf-glass-hover hover:text-qf-ink md:hidden"
+      >
+        <LayoutGrid className="size-5" />
+      </button>
+      <div className="m-auto flex w-full max-w-md flex-col items-center gap-6 text-center">
+        <span className="text-xs tabular-nums text-qf-muted">
+          {new Intl.DateTimeFormat('zh-CN', { month: 'long', day: 'numeric', weekday: 'short' }).format(new Date())}
+        </span>
+        {overview ? (
+          <div className="flex flex-col items-center gap-2">
+            <span className="font-serif text-[88px] font-semibold leading-none tabular-nums text-qf-amber">{hasWork ? remaining : 0}</span>
+            <span className="text-base text-qf-ink-soft">{hasWork ? '张卡今天要刷' : '今天的卡都刷完了'}</span>
+            {facts.length ? <span className="text-xs text-qf-muted">{facts.join(' · ')}</span> : null}
+          </div>
+        ) : (
+          <div aria-label="正在读今天的安排" className="flex flex-col items-center gap-3">
+            <Skeleton className="h-[88px] w-40 rounded-2xl bg-qf-glass" />
+            <Skeleton className="h-4 w-28 bg-qf-glass" />
+          </div>
+        )}
+
+        <button
+          type="button"
+          data-testid="card-flow-start"
+          onClick={onStart}
+          className="qf-press flex h-14 w-full max-w-xs items-center justify-center gap-2 rounded-2xl bg-qf-amber text-base font-semibold text-qf-ink-on-accent shadow-[0_12px_32px_-12px_var(--color-qf-amber)]"
+        >
+          {hasWork ? '开始刷卡' : '看看这一轮'}
+          <kbd className="qf-kbd">空格</kbd>
+        </button>
+
+        {milestones.length ? (
+          <div className="flex flex-col items-center gap-1.5">
+            {milestones.slice(0, 2).map((group) => (
+              <div key={group.date} className="flex flex-wrap items-baseline justify-center gap-2 text-xs text-qf-ink-soft">
+                <span className="rounded-md bg-qf-amber/15 px-1.5 py-0.5 font-semibold tabular-nums text-qf-amber">
+                  {group.days_left === 0 ? '今天' : `${group.days_left} 天后`}
+                </span>
+                {group.items.map((item) => <span key={item.id}>{stripMindMapHtml(item.title)}</span>)}
+              </div>
+            ))}
+          </div>
+        ) : null}
 
         {showYesterday && overview ? (
-          <section className="rounded-[22px] border border-qf-border bg-qf-sheet px-5 py-4" aria-label="昨天的回顾">
-            <p className="text-xs font-semibold text-qf-muted">昨天的回顾</p>
-            <p className="mt-1 text-sm text-qf-ink">
-              学了 <b className="tabular-nums text-qf-ink-strong">{pu(overview.yesterday.learned_palace_count, overview.yesterday.learned_units)}</b>
-              {overview.yesterday.learned_units === 0 ? '（昨天休息了）' : ''}
-            </p>
-            {weak.length ? (
-              <ul className="mt-2 flex flex-col divide-y divide-qf-border/60">
+          <section aria-label="昨天的回顾" className="w-full">
+            <button
+              type="button"
+              onClick={() => setYesterdayOpen((open) => !open)}
+              aria-expanded={yesterdayOpen}
+              disabled={!weak.length}
+              className="mx-auto flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs text-qf-muted transition-colors hover:bg-qf-glass-hover hover:text-qf-ink disabled:hover:bg-transparent"
+            >
+              昨天学了 {pu(overview.yesterday.learned_palace_count, overview.yesterday.learned_units)}
+              {overview.yesterday.learned_units === 0 ? '（休息了）' : weak.length ? ` · ${weak.length} 张最常忘` : ''}
+              {weak.length ? <ChevronDown className={cn('size-3.5 transition-transform', yesterdayOpen && 'rotate-180')} /> : null}
+            </button>
+            {yesterdayOpen ? (
+              <ul className="qf-m-pop mt-2 flex flex-col divide-y divide-qf-border/60 rounded-2xl border border-qf-border bg-qf-sheet px-4 text-left">
                 {weak.map((unit) => (
-                  <li key={unit.unit_id} className="flex items-baseline justify-between gap-3 py-1.5 text-xs">
+                  <li key={unit.unit_id} className="flex items-baseline justify-between gap-3 py-2 text-xs">
                     <span className="min-w-0 truncate text-qf-ink-soft">
-                      {unit.name}
-                      <span className="text-qf-muted"> · {unit.palace_name}</span>
+                      {stripMindMapHtml(unit.name)}
+                      <span className="text-qf-muted"> · {stripMindMapHtml(unit.palace_name)}</span>
                     </span>
                     <span className="shrink-0 tabular-nums text-qf-bad">忘记 {Math.round(unit.again_ratio * 100)}%</span>
                   </li>
@@ -70,49 +128,6 @@ export function CardFlowGate({ overview, showYesterday, onStart }: { overview: C
             ) : null}
           </section>
         ) : null}
-
-        <section className="overflow-hidden rounded-[22px] border border-qf-border bg-qf-sheet" aria-label="开始概览">
-          {overview ? (
-            <>
-              <div className="grid grid-cols-2 divide-x divide-qf-border/60 border-b border-qf-border/60">
-                <Big label="本轮要刷" value={pu(round?.palaces ?? 0, round?.units ?? 0)} tone="amber" />
-                <Big label="其中第一次学" value={String(round?.new ?? 0)} tone="ok" />
-              </div>
-              <div className="flex flex-wrap gap-x-4 gap-y-1 px-5 py-3 text-xs text-qf-muted">
-                <span>已评 {round?.done ?? 0} 张，还剩 {round?.remaining ?? 0} 张</span>
-                {round?.waiting ? <span className="text-qf-violet">{round.waiting} 张重练在等时间</span> : null}
-                {round?.sprint ? <span className="text-qf-ok">含新宫冲刺 {round.sprint} 张（自动加入）</span> : null}
-                <span>今天总共到期 {overview.today.due_count} 张 · 新学 {overview.today.new_unit_count} 张</span>
-              </div>
-              {milestones.length ? (
-                <div className="flex flex-col gap-1.5 border-t border-qf-border/60 px-5 py-3">
-                  {milestones.slice(0, 2).map((group) => (
-                    <div key={group.date} className="flex flex-wrap items-baseline gap-2 text-xs text-qf-ink-soft">
-                      <span className="rounded-md bg-qf-amber/15 px-1.5 py-0.5 font-semibold tabular-nums text-qf-amber">
-                        {group.days_left === 0 ? '今天' : `${group.days_left} 天后`}
-                      </span>
-                      {group.items.map((item) => <span key={item.id}>{item.title}</span>)}
-                    </div>
-                  ))}
-                </div>
-              ) : null}
-            </>
-          ) : (
-            <div className="flex items-center justify-center gap-2 px-5 py-8 text-sm text-qf-muted">
-              <LoaderCircle className="size-4 animate-spin" /> 正在读今天的安排…
-            </div>
-          )}
-          <div className="border-t border-qf-border/60 p-3">
-            <button
-              type="button"
-              data-testid="card-flow-start"
-              onClick={onStart}
-              className="h-11 w-full rounded-2xl bg-qf-amber text-sm font-semibold text-qf-ink-on-accent shadow-[0_8px_24px_-10px_var(--color-qf-amber)] transition hover:brightness-110"
-            >
-              {hasWork ? '开始刷卡' : '看看这一轮'}
-            </button>
-          </div>
-        </section>
       </div>
     </div>
   )

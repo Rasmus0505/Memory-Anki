@@ -236,27 +236,6 @@ export function PwaQuizSwipeStage({
               </button>
             ) : (
               <>
-                {onResetAnswer ? (
-                  <button
-                    type="button"
-                    aria-label="撤销本题作答"
-                    title="撤销作答（PC 快捷键 Ctrl+Z）"
-                    disabled={!answered && Object.keys(state).length === 0}
-                    onClick={() => {
-                      playPwaJellyPress()
-                      onResetAnswer()
-                    }}
-                    className="inline-flex h-7 shrink-0 items-center gap-1 rounded-full border px-2.5 text-[11.5px] font-medium transition-colors disabled:opacity-40"
-                    style={{
-                      borderColor: 'var(--color-qf-border)',
-                      backgroundColor: 'var(--color-qf-glass)',
-                      color: 'var(--color-qf-muted)',
-                    }}
-                  >
-                    <Undo2 className="size-3.5" />
-                    撤销
-                  </button>
-                ) : null}
                 <button
                   type="button"
                   aria-label={question.marked ? '取消标记' : '标记本题'}
@@ -265,7 +244,7 @@ export function PwaQuizSwipeStage({
                     playPwaJellyPress()
                     onToggleMark(!question.marked)
                   }}
-                  className="inline-flex h-7 shrink-0 items-center gap-1 rounded-full border px-2.5 text-[11.5px] font-medium transition-colors"
+                  className="inline-flex size-7 shrink-0 items-center justify-center rounded-full border transition-colors"
                   style={{
                     borderColor: question.marked
                       ? 'color-mix(in srgb, var(--color-qf-rose) 48%, transparent)'
@@ -277,7 +256,6 @@ export function PwaQuizSwipeStage({
                   }}
                 >
                   <Bookmark className="size-3.5" style={{ fill: question.marked ? 'var(--color-qf-rose)' : 'none' }} />
-                  {question.marked ? '已标' : '标记'}
                 </button>
                 {onDeleteQuestion ? (
                   <button
@@ -353,7 +331,21 @@ export function PwaQuizSwipeStage({
 
         {/* Card footer: jelly next CTA when answered */}
         {!editingQuestion && answered ? (
-          <div className="relative z-10 shrink-0 px-3.5 pb-2.5 pt-1.5">
+          <div className="relative z-10 flex shrink-0 items-center gap-2 px-3.5 pb-2.5 pt-1.5">
+            {onResetAnswer ? (
+              <button
+                type="button"
+                aria-label="撤销本题作答"
+                title="撤销作答（PC 快捷键 Ctrl+Z）"
+                onClick={() => {
+                  playPwaJellyPress()
+                  onResetAnswer()
+                }}
+                className="flex size-11 shrink-0 items-center justify-center rounded-2xl border border-[var(--color-qf-border)] bg-[var(--color-qf-glass)] text-[var(--color-qf-muted)] transition active:scale-95"
+              >
+                <Undo2 className="size-[18px]" />
+              </button>
+            ) : null}
             <button
               type="button"
               data-tone={ctaTone}
@@ -362,7 +354,7 @@ export function PwaQuizSwipeStage({
                 if (hasNext) onSwipeNext()
                 else onFinish()
               }}
-              className="qf-cta flex h-11 w-full items-center justify-between px-4 text-[14px]"
+              className="qf-cta flex h-11 min-w-0 flex-1 items-center justify-between px-4 text-[14px]"
             >
               <span>{hasNext ? '下一题' : finishLabel}</span>
               {hasNext ? (<ArrowDown className="qf-nudge size-4" />) : (<Check className="size-4" />)}

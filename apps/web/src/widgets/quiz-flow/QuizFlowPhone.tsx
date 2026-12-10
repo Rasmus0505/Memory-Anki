@@ -13,7 +13,7 @@ import { QuizFlowCharge } from './QuizFlowCharge'
 import { QuizAiAskButton, QuizAiSheetSpacer } from '@/widgets/quiz-ai-ask'
 import { mainStageAiTarget } from './quizFlowAiTarget'
 import { BatchDoneBanner, InlineWaitBanner, InterludeCard, SettledStrip, SprintPaceChip } from './QuizFlowPieces'
-import { ScopeChip, type MenuItem, type QuizStage } from './QuizFlowTopBar'
+import { ScopeChip, useQuizSoundToggle, type MenuItem, type QuizStage } from './QuizFlowTopBar'
 import { PreviewStage } from './remediation/PreviewStage'
 import { RemediationStage } from './remediation/RemediationStage'
 import type { QuizFlowWorkspaceModel } from './useQuizFlowWorkspace'
@@ -44,6 +44,7 @@ export function QuizFlowPhone({ vm }: { vm: QuizFlowWorkspaceModel }) {
   const { session, progress, snapshot, answering, current, currentState, position, visible } = vm
   usePhoneOverlayLock(vm.panel !== null)
   const slider = useStageSlider(vm.stage)
+  const [soundOn, toggleSound] = useQuizSoundToggle()
   if (!session || !progress) return null
   const flow = session.settings.flow
   const stages: { key: QuizStage; name: string; detail: string; badge?: number }[] = [
@@ -56,7 +57,8 @@ export function QuizFlowPhone({ vm }: { vm: QuizFlowWorkspaceModel }) {
     { label: '做题配置', onSelect: () => vm.setPanel('settings') },
     ...vm.menu,
     { label: '结算本轮', onSelect: () => vm.setPanel('settle') },
-    { label: '切换页面（思维导图、英语…）', onSelect: openAppNav },
+    { label: soundOn ? '关闭音效' : '打开音效', onSelect: toggleSound },
+    { label: '切换页面', onSelect: openAppNav },
   ]
   const prevId = visible[position - 1]
   const nextId = visible[position + 1]
@@ -76,7 +78,7 @@ export function QuizFlowPhone({ vm }: { vm: QuizFlowWorkspaceModel }) {
             <CloudOff className="size-3.5" />{snapshot.pendingCount}
           </span>
         ) : null}
-        <SprintPaceChip vm={vm} />
+        <SprintPaceChip vm={vm} onlyWhenBehind />
         <AiTaskCenterButton compact hideWhenIdle />
         {vm.stage === 'main' ? (
           <QuizAiAskButton target={mainStageAiTarget(vm)} onQuestionUpdated={(question) => vm.store.putQuestion(question)} />
@@ -113,7 +115,7 @@ export function QuizFlowPhone({ vm }: { vm: QuizFlowWorkspaceModel }) {
                 aria-label={vm.resumeAt == null ? '没有未做的题' : `接着做第 ${vm.resumeAt + 1} 题`}
                 disabled={vm.resumeAt == null || (vm.resumeAt === position && !vm.interludeItem)}
                 onClick={() => vm.resumeAt != null && vm.jumpTo(vm.resumeAt)}
-                className="flex h-9 shrink-0 items-center gap-0.5 rounded-xl bg-qf-amber px-2.5 text-xs font-semibold text-qf-ink-on-accent active:scale-95 disabled:bg-qf-glass disabled:text-qf-faint"
+                className="flex h-9 shrink-0 items-center gap-0.5 rounded-xl bg-qf-glass px-2.5 text-xs font-semibold text-qf-amber active:scale-95 disabled:text-qf-faint"
               >
                 接着做 <ChevronsRight className="size-4" />
               </button>

@@ -48,6 +48,34 @@ const VERDICT_CLASS: Record<FeelVerdict, string> = {
   idle: 'border-border/60 bg-background/60 text-muted-foreground',
 }
 
+const SECTION_LINE = /^(\s*)【([^】]{1,12})】(.*)$/
+const KEY_SECTIONS = new Set(['核心解析', '答案', '结论', '要点', '核心'])
+
+/**
+ * 解析按行排：【题型】【核心解析】这类小标题加粗，核心那一行整句加粗，
+ * 其余行保持正文对比度——深色题卡上一眼能扫到重点。
+ */
+function AnalysisText({ text }: { text: string }) {
+  return (
+    <>
+      {text.split('\n').map((line, index, lines) => {
+        const br = index < lines.length - 1 ? '\n' : ''
+        const match = line.match(SECTION_LINE)
+        const key = `${index}:${line.length}`
+        if (!match) return <span key={key}>{line}{br}</span>
+        const [, indent, label, rest] = match
+        return (
+          <span key={key}>
+            {indent}<b className="font-semibold">【{label}】</b>
+            {KEY_SECTIONS.has(label) ? <b className="font-semibold">{rest}</b> : rest}
+            {br}
+          </span>
+        )
+      })}
+    </>
+  )
+}
+
 export function renderResolvedFeedback(
   correct: boolean | undefined,
   analysis: string,
@@ -72,8 +100,8 @@ export function renderResolvedFeedback(
           {answerLine ? <span className="ml-1 font-medium text-foreground/80">· {answerLine}</span> : null}
         </div>
       )}
-      <div className={cn('whitespace-pre-wrap leading-relaxed', minimal ? 'text-foreground/90' : 'mt-1.5 text-foreground/80')}>
-        {analysis || '暂无解析'}
+      <div className={cn('whitespace-pre-wrap leading-relaxed text-foreground', !minimal && 'mt-1.5')}>
+        {analysis ? <AnalysisText text={analysis} /> : <span className="text-muted-foreground">暂无解析</span>}
       </div>
     </div>
   )

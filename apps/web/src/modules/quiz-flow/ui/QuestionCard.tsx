@@ -1,10 +1,11 @@
 import type { ReactNode, RefObject } from 'react'
-import { Pencil, Trash2 } from 'lucide-react'
+import { Bookmark, Pencil, Trash2 } from 'lucide-react'
 import { QuizQuestionAnswerSurface, QuizQuestionEditForm, type QuizRuntimeState } from '@/modules/quiz/public'
 import type { QuizQuestionFormState } from '@/modules/quiz/public'
 import { getQuestionTypeLabel } from '@/modules/quiz/public'
 import type { PalaceQuizQuestion } from '@/shared/api/contracts'
 import { cn } from '@/shared/lib/utils'
+import { PopMenu, type PopMenuItem } from './PopMenu'
 
 export function QuestionCard({
   question,
@@ -58,6 +59,10 @@ export function QuestionCard({
   accent?: 'default' | 'remediation'
 }) {
   const resolved = state?.resolved === true
+  const menuItems: PopMenuItem[] = [
+    ...(onEdit ? [{ label: '编辑本题', icon: <Pencil className="size-4" />, onSelect: onEdit }] : []),
+    { label: '删除本题', icon: <Trash2 className="size-4" />, hint: '⌫', danger: true, onSelect: onDelete },
+  ]
   return (
     <article
       data-testid="quiz-flow-card"
@@ -81,24 +86,25 @@ export function QuestionCard({
           </span>
         ) : null}
         <span className="flex-1" />
-        {onEdit ? (
-          <button
-            type="button"
-            aria-label="编辑本题"
-            onClick={onEdit}
-            className="rounded-lg p-1.5 text-qf-muted transition hover:-translate-y-px hover:bg-qf-glass-hover hover:text-qf-ink"
-          >
-            <Pencil className="size-4" />
-          </button>
-        ) : null}
         <button
           type="button"
-          aria-label="删除本题"
-          onClick={onDelete}
-          className="rounded-lg p-1.5 text-qf-muted transition hover:-translate-y-px hover:bg-qf-glass-hover hover:text-qf-bad"
+          aria-label={question.marked ? '取消标记' : '标记本题'}
+          aria-pressed={Boolean(question.marked)}
+          title={question.marked ? '取消标记（↑）' : '标记本题（↑）'}
+          onClick={() => onToggleMark(!question.marked)}
+          className={cn(
+            'qf-press flex size-8 items-center justify-center rounded-lg hover:bg-qf-glass-hover',
+            question.marked ? 'text-qf-rose' : 'text-qf-muted hover:text-qf-ink',
+          )}
         >
-          <Trash2 className="size-4" />
+          <Bookmark className="size-4" style={{ fill: question.marked ? 'currentColor' : 'none' }} />
         </button>
+        <PopMenu
+          label="本题操作"
+          top="top-9"
+          items={menuItems}
+          buttonClassName="qf-press flex size-8 items-center justify-center rounded-lg text-qf-muted hover:bg-qf-glass-hover hover:text-qf-ink"
+        />
       </header>
       <div className="min-h-0 flex-1 overflow-y-auto px-5 pb-5 pt-3 text-qf-ink">
         {topSlot}
@@ -123,7 +129,6 @@ export function QuestionCard({
             getDurationMs={getDurationMs}
             comboScopeKey={comboScopeKey}
             hideModeToggle
-            mark={{ marked: Boolean(question.marked), onToggle: onToggleMark }}
           />
         )}
         {editing ? null : afterSlot}

@@ -12,7 +12,8 @@ import type { QuizFlowWorkspaceModel } from './useQuizFlowWorkspace'
 
 const shortDay = (day: string) => day.slice(5).replace('-', '/')
 
-export function SprintPaceChip({ vm }: { vm: QuizFlowWorkspaceModel }) {
+/** onlyWhenBehind: the chip stays silent while the sprint is on track and only appears to warn. */
+export function SprintPaceChip({ vm, onlyWhenBehind = false }: { vm: QuizFlowWorkspaceModel; onlyWhenBehind?: boolean }) {
   const pace = vm.session?.sprint
   const [open, setOpen] = useState(false)
   const ref = useRef<HTMLDivElement | null>(null)
@@ -26,6 +27,7 @@ export function SprintPaceChip({ vm }: { vm: QuizFlowWorkspaceModel }) {
   }, [open])
   if (!pace || !pace.total_questions) return null
   const done = pace.remaining_questions === 0 || Boolean(pace.ended)
+  if (onlyWhenBehind && !open && (done || pace.on_track)) return null
   const tone = done || pace.on_track ? 'text-qf-ok' : 'text-qf-amber'
   return (
     <div ref={ref} className="relative shrink-0">

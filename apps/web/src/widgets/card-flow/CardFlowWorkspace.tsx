@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
-import { ArrowLeft, ArrowRight, Clock, CloudOff, LayoutGrid, LoaderCircle, X } from 'lucide-react'
-import { Link, useNavigate } from 'react-router-dom'
+import { ArrowLeft, ArrowRight, Clock, CloudOff, LayoutGrid, X } from 'lucide-react'
+import { useNavigate } from 'react-router-dom'
 import { getPalaceEditorApi } from '@/modules/content/public'
 import { FreestyleUnitReviewFlipPanel } from '@/modules/memory/ui/freestyle/components/FreestyleUnitReviewFlipPanel'
 import { NumberStrip, type StripTone } from '@/modules/quiz-flow/public'
@@ -145,7 +145,11 @@ export function CardFlowWorkspace({ focus = {} }: { focus?: CardFocusRequest }) 
       </div>
     )
   }
-  if (!session) return <div className="flex h-full items-center justify-center bg-qf-bg text-qf-muted"><LoaderCircle className="size-5 animate-spin" /></div>
+  if (!session) {
+    return gateOpen
+      ? <div className="relative h-full bg-qf-bg"><CardFlowGate overview={overview} showYesterday={recapPending} onStart={startStudy} /></div>
+      : <div className="h-full bg-qf-bg" aria-busy="true" />
+  }
 
   const toneOf = (position: number): StripTone => {
     const card = session.queue[visible[position]]
@@ -164,7 +168,6 @@ export function CardFlowWorkspace({ focus = {} }: { focus?: CardFocusRequest }) 
         <button type="button" aria-label="切换页面" onClick={openAppNav} className="-ml-1 flex size-9 items-center justify-center rounded-xl text-qf-muted md:hidden">
           <LayoutGrid className="size-5" />
         </button>
-        <h1 className="font-serif text-lg font-semibold text-qf-ink-strong">思维导图</h1>
         <span className="text-xs tabular-nums text-qf-muted">已评 {rated} / {visible.length}</span>
         {flow.focus ? (
           <button
@@ -190,7 +193,6 @@ export function CardFlowWorkspace({ focus = {} }: { focus?: CardFocusRequest }) 
         {flow.pendingCount ? (
           <span className="flex items-center gap-1 text-[11px] text-qf-bad"><CloudOff className="size-3.5" /> {flow.pendingCount} 条待送达</span>
         ) : null}
-        <Link to="/freestyle/quiz" className="rounded-xl border border-qf-border px-3 py-1.5 text-xs text-qf-ink-soft hover:bg-qf-glass-hover">去刷题</Link>
       </header>
       <NumberStrip
         count={visible.length}
@@ -270,7 +272,7 @@ export function CardFlowWorkspace({ focus = {} }: { focus?: CardFocusRequest }) 
                 />
               </div>
             ) : (
-              <div className="flex flex-1 items-center justify-center text-qf-muted"><LoaderCircle className="size-5 animate-spin" /></div>
+              <div aria-label="正在读导图" className="m-6 flex-1 rounded-2xl ma-skeleton bg-qf-glass opacity-50" />
             )}
           </>
         ) : (

@@ -1,6 +1,7 @@
-import { useState } from 'react'
-import { ChevronsLeft, LayoutGrid, LoaderCircle } from 'lucide-react'
-import { ChapterRail, NumberStrip, QuestionCard, questionOutcome } from '@/modules/quiz-flow/public'
+import { useEffect, useState } from 'react'
+import { ChevronsLeft } from 'lucide-react'
+import { ChapterRail, QuestionCard } from '@/modules/quiz-flow/public'
+import { Skeleton } from '@/shared/components/ui/skeleton'
 import { QuizFlowCharge } from './QuizFlowCharge'
 import { QuizFlowFooter } from './QuizFlowFooter'
 import { QuizFlowListPanel } from './QuizFlowListPanel'
@@ -14,13 +15,13 @@ import type { QuizFlowWorkspaceModel } from './useQuizFlowWorkspace'
 
 const RAIL_COLLAPSED_KEY = 'memory_anki.quiz_flow.rail_collapsed.v1'
 
-/** 章节地图收起与否：记住学习者的选择，默认展开（保持原来的布局）。 */
+/** 章节地图收起与否：记住学习者的选择；默认收成右边缘的把手，把宽度让给题目。 */
 function useRailCollapsed(): [boolean, () => void] {
   const [collapsed, setCollapsed] = useState(() => {
     try {
-      return window.localStorage.getItem(RAIL_COLLAPSED_KEY) === '1'
+      return window.localStorage.getItem(RAIL_COLLAPSED_KEY) !== '0'
     } catch {
-      return false
+      return true
     }
   })
   const toggle = () => {
@@ -38,10 +39,34 @@ function useRailCollapsed(): [boolean, () => void] {
 export function QuizFlowDesktop({ vm }: { vm: QuizFlowWorkspaceModel }) {
   const { session, progress, snapshot, answering, current, currentState, position, visible } = vm
   const [railCollapsed, toggleRail] = useRailCollapsed()
+  const { setPanel, panel, stage } = vm
+  // L 开关题单，M 开关章节地图（输入框里、带修饰键时不触发）。
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if (event.ctrlKey || event.metaKey || event.altKey || event.repeat) return
+      const target = event.target as HTMLElement | null
+      if (target && (target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName))) return
+      const key = event.key.toLowerCase()
+      if (key === 'l' && stage === 'main' && (panel === null || panel === 'list')) {
+        event.preventDefault()
+        setPanel(panel === 'list' ? null : 'list')
+      } else if (key === 'm' && panel === null) {
+        event.preventDefault()
+        toggleRail()
+      }
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [panel, setPanel, stage, toggleRail])
   if (!session || !progress) return null
   const flow = session.settings.flow
   const nextDisabled = position >= visible.length - 1 && vm.interlude == null && !vm.pendingInterludes.length
   const answeredHere = !vm.interludeItem && currentState?.resolved === true
+  const canResume = vm.resumeAt != null && (vm.resumeAt !== position || Boolean(vm.interludeItem))
+  const doneInScope = visible.filter((id) => progress.states[id]?.resolved).length
+  const progressLabel = vm.scope?.all === false
+    ? `范围内 ${doneInScope} / ${visible.length} 已做 · 全部 ${progress.completed_ids.length} / ${progress.question_ids.length}`
+    : `${progress.completed_ids.length} / ${progress.question_ids.length} 已做`
   return (
     // While the AI 问 dock is open on the right, the page gives up its width (--qf-ai-dock-w).
     <div
@@ -56,41 +81,28 @@ export function QuizFlowDesktop({ vm }: { vm: QuizFlowWorkspaceModel }) {
         pending={snapshot.pendingCount}
         onLookup={() => vm.setPanel('lookup')}
         onSettings={() => vm.setPanel('settings')}
+        onList={() => vm.setPanel('list')}
+        onToggleMap={toggleRail}
+        onSettle={() => vm.setPanel('settle')}
+        mapOpen={!railCollapsed}
         menu={vm.menu}
         scope={vm.scope}
         onClearScope={vm.railActions.onClearBatch}
-        aiSlot={(
-          <>
-            <SprintPaceChip vm={vm} />
-            {vm.stage === 'main' ? (
-              <QuizAiAskButton variant="pill" target={mainStageAiTarget(vm)} onQuestionUpdated={(question) => vm.store.putQuestion(question)} />
-            ) : null}
-          </>
-        )}
+        statusSlot={<SprintPaceChip vm={vm} onlyWhenBehind />}
       />
       <div className="flex min-h-0 flex-1 gap-4">
-        <main className="flex min-h-0 min-w-0 flex-1 flex-col gap-2">
+        <main className="relative mx-auto flex min-h-0 w-full min-w-0 max-w-[980px] flex-1 flex-col gap-2">
           {vm.stage === 'preview' ? (
             <PreviewStage controller={vm.remediation} session={session} onEnterMain={() => vm.setStage('main')} shortcutsDisabled={vm.panel !== null} fontScalePercent={vm.fontScale.percent} />
           ) : vm.stage === 'remediation' ? (
             <RemediationStage controller={vm.remediation} store={vm.store} snapshot={snapshot} onBackToMain={() => vm.setStage('main')} shortcutsDisabled={vm.panel !== null} fontScalePercent={vm.fontScale.percent} />
           ) : (
             <>
-              <QuizFlowCharge activeId={vm.currentId} activeState={currentState} questionIds={progress.question_ids} states={progress.states} roundId={session.round.round_id} />
-              <div className="flex items-center gap-2">
-                <button type="button" aria-label="题单" title="题单与做题配置" onClick={() => vm.setPanel('list')} className="qf-press flex h-8 shrink-0 items-center gap-1 rounded-xl border border-qf-border px-2.5 text-xs font-semibold text-qf-ink-soft hover:text-qf-ink">
-                  <LayoutGrid className="size-3.5" /> 题单
-                </button>
-                <div className="min-w-0 flex-1">
-                  <NumberStrip
-                    count={visible.length}
-                    current={position}
-                    toneOf={(index) => questionOutcome(progress, visible[index])}
-                    markedOf={(index) => Boolean(snapshot.questions.get(visible[index])?.marked)}
-                    onJump={vm.jumpTo}
-                  />
-                </div>
-              </div>
+              <QuizFlowProgressLine
+                done={doneInScope}
+                total={visible.length}
+                label={progressLabel}
+              />
               <SettledStrip vm={vm} />
               <BatchDoneBanner vm={vm} />
               <InlineWaitBanner vm={vm} />
@@ -105,7 +117,7 @@ export function QuizFlowDesktop({ vm }: { vm: QuizFlowWorkspaceModel }) {
                   position={position + 1}
                   total={visible.length}
                   palaceTitle={vm.palaceTitle.get(current.palace_id ?? 0) ?? ''}
-                  fontScalePercent={vm.fontScale.percent}
+                  fontScalePercent={Math.round(vm.fontScale.percent * 1.08)}
                   interactionRef={vm.interactionRef}
                   editing={answering.editingId === current.id}
                   saving={answering.saving}
@@ -123,7 +135,7 @@ export function QuizFlowDesktop({ vm }: { vm: QuizFlowWorkspaceModel }) {
                 </div>
               ) : (
                 <div className="flex flex-1 flex-col items-center justify-center gap-2 rounded-[22px] border border-qf-border text-qf-muted">
-                  {visible.length ? <LoaderCircle className="size-5 animate-spin" /> : (
+                  {visible.length ? <QuestionSkeleton /> : (
                     <>
                       {vm.settledScopes.length ? (
                         <>
@@ -140,15 +152,21 @@ export function QuizFlowDesktop({ vm }: { vm: QuizFlowWorkspaceModel }) {
                   )}
                 </div>
               )}
+              {vm.stage === 'main' ? (
+                <QuizAiAskButton
+                  variant="fab"
+                  className="absolute bottom-[68px] right-3 z-10"
+                  target={mainStageAiTarget(vm)}
+                  onQuestionUpdated={(question) => vm.store.putQuestion(question)}
+                />
+              ) : null}
               <QuizFlowFooter
-                status={vm.scope?.all === false
-                  ? `范围内 ${visible.filter((id) => progress.states[id]?.resolved).length} / ${visible.length} 已做 · 全部 ${progress.completed_ids.length} / ${progress.question_ids.length}`
-                  : `${progress.completed_ids.length} / ${progress.question_ids.length} 已做`}
-                extra={(
-                  <button type="button" onClick={() => vm.resumeAt != null && vm.jumpTo(vm.resumeAt)} disabled={vm.resumeAt == null || (vm.resumeAt === position && !vm.interludeItem)} className="qf-press rounded-xl border border-qf-amber/50 px-4 py-2 text-sm text-qf-amber disabled:opacity-40">
+                lead={<QuizFlowCharge size="compact" activeId={vm.currentId} activeState={currentState} questionIds={progress.question_ids} states={progress.states} roundId={session.round.round_id} />}
+                extra={canResume ? (
+                  <button type="button" onClick={() => vm.resumeAt != null && vm.jumpTo(vm.resumeAt)} title="跳到第一道还没做的题" className="qf-press h-10 rounded-xl px-3 text-sm font-medium text-qf-amber hover:bg-qf-amber/10">
                     接着做
                   </button>
-                )}
+                ) : null}
                 canUndo={Boolean(vm.interludeItem ? vm.remediation.doc.states[vm.interludeItem.question.id]?.resolved : currentState && Object.keys(currentState).length)}
                 onUndo={vm.resetCurrentAnswer}
                 canPrev={position > 0}
@@ -171,11 +189,11 @@ export function QuizFlowDesktop({ vm }: { vm: QuizFlowWorkspaceModel }) {
             onClick={toggleRail}
             aria-label="展开章节地图"
             title="展开章节地图"
-            className="qf-m-rail flex w-11 shrink-0 flex-col items-center gap-3 rounded-[22px] border border-qf-border bg-qf-sheet py-3 text-qf-muted transition-colors hover:bg-qf-glass-hover hover:text-qf-ink"
+            className="qf-m-rail -mr-3 flex w-8 shrink-0 flex-col items-center gap-2 self-center rounded-l-2xl border border-r-0 border-qf-border bg-qf-sheet py-4 text-qf-muted transition-colors hover:bg-qf-glass-hover hover:text-qf-ink"
           >
             <ChevronsLeft className="size-4" />
             <span className="text-xs font-semibold [writing-mode:vertical-rl]">章节地图</span>
-            <span className="text-[11px] tabular-nums text-qf-faint [writing-mode:vertical-rl]">{progress.completed_ids.length}/{progress.question_ids.length}</span>
+            <kbd className="qf-kbd">M</kbd>
           </button>
         ) : (
           <div className="qf-m-rail flex w-[320px] shrink-0 rounded-[22px] border border-qf-border bg-qf-sheet p-3">
@@ -195,6 +213,27 @@ export function QuizFlowDesktop({ vm }: { vm: QuizFlowWorkspaceModel }) {
       </div>
       <QuizAiSheetSpacer />
       {vm.panel === 'list' || vm.panel === 'settings' ? <QuizFlowListPanel key={vm.panel} vm={vm} variant="drawer" /> : null}
+    </div>
+  )
+}
+
+/** 一根细进度线：本范围已做多少，悬停看具体数字。 */
+function QuizFlowProgressLine({ done, total, label }: { done: number; total: number; label: string }) {
+  const ratio = total > 0 ? Math.min(1, done / total) : 0
+  return (
+    <div role="progressbar" aria-label={label} title={label} aria-valuemin={0} aria-valuemax={total} aria-valuenow={done} className="h-1 shrink-0 overflow-hidden rounded-full bg-qf-glass">
+      <div className="h-full rounded-full bg-qf-amber transition-[width] duration-(--duration-enter) ease-(--ease-smooth)" style={{ width: `${ratio * 100}%` }} />
+    </div>
+  )
+}
+
+/** 题目还在路上时先摆出题卡的骨架，不转圈。 */
+function QuestionSkeleton() {
+  return (
+    <div aria-label="正在读取题目" className="flex w-full max-w-[720px] flex-col gap-3 self-stretch px-6 opacity-60">
+      <Skeleton className="h-5 w-2/3 bg-qf-glass" />
+      <Skeleton className="h-4 w-1/2 bg-qf-glass" />
+      {[0, 1, 2, 3].map((index) => <Skeleton key={index} className="h-12 w-full rounded-2xl bg-qf-glass" />)}
     </div>
   )
 }

@@ -80,7 +80,7 @@
 
 /* 统一的按下手感：所有刷题流按钮按下去都会微微缩一下。 */
 .qf-press {
-  transition: transform 160ms var(--ease-spring-soft), background-color 160ms ease, color 160ms ease, opacity 160ms ease;
+  transition: transform var(--duration-switch) var(--ease-spring-soft), background-color var(--duration-switch) var(--ease-smooth), color var(--duration-switch) var(--ease-smooth), opacity var(--duration-switch) var(--ease-smooth);
 }
 .qf-press:hover:not(:disabled) { transform: translateY(-1px); }
 .qf-press:active:not(:disabled) { transform: scale(0.95); transition-duration: 70ms; }

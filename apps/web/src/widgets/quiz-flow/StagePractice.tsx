@@ -228,7 +228,7 @@ export function StagePractice(props: StagePracticeProps) {
         </div>
       </QuizFeelProvider>
       <QuizFlowFooter
-        status={`已做 ${done} / ${count}${wrong ? ` · 做错 ${wrong}` : ''}`}
+        lead={<span className="truncate text-xs tabular-nums text-qf-faint">{`已做 ${done} / ${count}${wrong ? ` · 做错 ${wrong}` : ''}`}</span>}
         canUndo={Boolean(state && Object.keys(state).length)}
         onUndo={props.onReset}
         canPrev={cursor > 0}

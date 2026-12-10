@@ -128,22 +128,8 @@ export function PwaSwipeNeighborCard({
               </span>
             ) : (
               <>
-                {showResetAction ? (
-                  <span
-                    className="inline-flex h-7 shrink-0 items-center gap-1 rounded-full border px-2.5 text-[11.5px] font-medium"
-                    style={{
-                      opacity: !answered && Object.keys(state).length === 0 ? 0.4 : 1,
-                      borderColor: 'var(--color-qf-border)',
-                      backgroundColor: 'var(--color-qf-glass)',
-                      color: 'var(--color-qf-muted)',
-                    }}
-                  >
-                    <Undo2 className="size-3.5" />
-                    撤销
-                  </span>
-                ) : null}
                 <span
-                  className="inline-flex h-7 shrink-0 items-center gap-1 rounded-full border px-2.5 text-[11.5px] font-medium"
+                  className="inline-flex size-7 shrink-0 items-center justify-center rounded-full border"
                   style={{
                     borderColor: question.marked
                       ? 'color-mix(in srgb, var(--color-qf-rose) 48%, transparent)'
@@ -155,7 +141,6 @@ export function PwaSwipeNeighborCard({
                   }}
                 >
                   <Bookmark className="size-3.5" style={{ fill: question.marked ? 'var(--color-qf-rose)' : 'none' }} />
-                  {question.marked ? '已标' : '标记'}
                 </span>
                 {showDeleteAction ? (
                   <span
@@ -243,8 +228,13 @@ export function PwaSwipeNeighborCard({
         </div>
 
         {answered ? (
-          <div className="relative z-10 shrink-0 px-3.5 pb-2.5 pt-1.5">
-            <div data-tone={ctaTone} className="qf-cta flex h-11 w-full items-center justify-between px-4 text-[14px]" >
+          <div className="relative z-10 flex shrink-0 items-center gap-2 px-3.5 pb-2.5 pt-1.5">
+            {showResetAction ? (
+              <span className="flex size-11 shrink-0 items-center justify-center rounded-2xl border border-[var(--color-qf-border)] bg-[var(--color-qf-glass)] text-[var(--color-qf-muted)]">
+                <Undo2 className="size-[18px]" />
+              </span>
+            ) : null}
+            <div data-tone={ctaTone} className="qf-cta flex h-11 min-w-0 flex-1 items-center justify-between px-4 text-[14px]" >
               <span>{hasNextForCard ? '下一题' : finishLabel}</span>
               {hasNextForCard ? <ArrowDown className="size-4" /> : <Check className="size-4" />}
             </div>
