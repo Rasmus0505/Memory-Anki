@@ -1,3 +1,4 @@
+import '@/styles/english-dictation.css'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { LoaderCircle } from 'lucide-react'

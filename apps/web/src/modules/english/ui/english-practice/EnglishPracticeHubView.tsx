@@ -105,7 +105,7 @@ export default function EnglishPracticeHubView() {
   }, [overview, activeYear, statusFilter])
 
   return (
-    <EnglishZoneLayout zone="hub" title="英语刷题流" description="" showZoneNav={false}>
+    <EnglishZoneLayout zone="practice" title="英语刷题" description="">
       <div className="flex flex-col gap-5" data-testid="english-practice-hub">
         {/* Top quick-start row */}
         <div className="grid gap-3 md:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">

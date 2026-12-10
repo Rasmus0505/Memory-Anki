@@ -151,6 +151,10 @@
 
 .ed-video__speed { color: var(--ed-amber); }
 
+/* Theater: the video sits under the header, which already shows the sentence count. */
+.ed-theater .ed-video__label { display: none; }
+.ed-theater .ed-video__topline { top: 4.6rem; }
+
 .ed-video__loading {
   position: absolute; inset: 0; z-index: 3;
   background: linear-gradient(100deg, transparent 20%, hsl(38 51% 80% / 0.05) 45%, transparent 70%);
@@ -944,14 +948,13 @@
   box-shadow: none !important;
 }
 
-.ed-zone-nav a { min-height: 2.3rem !important; color: var(--ed-muted) !important; }
+.ed-zone-nav a { min-height: 2.3rem !important; color: var(--ed-muted) !important; background: transparent !important; box-shadow: none !important; }
+.ed-zone-nav a:hover { color: hsl(44 11% 88%) !important; }
 
-.ed-zone-nav a:first-child {
+.ed-zone-nav a[aria-current='page'] {
   color: var(--ed-amber-soft) !important; background: hsl(38 60% 62% / 0.14) !important;
   box-shadow: inset 0 0 0 1px hsl(38 70% 62% / 0.3) !important;
 }
-
-.ed-zone-nav a:last-child { background: transparent !important; }
 
 .ed-library__hero {
   display: flex; align-items: flex-end; justify-content: space-between; gap: 1.5rem; padding: 1rem 0.4rem 0.3rem;
@@ -1372,7 +1375,7 @@
 }
 
 @media (max-width: 767px) {
- .ed-page--theater { height: auto; min-height: calc(100dvh - 8.5rem); overflow-y: auto; }
+  .ed-page--theater { height: auto; min-height: calc(100dvh - 3.75rem - env(safe-area-inset-bottom)); overflow-y: auto; }
   .ed-page--theater .ed-header { position: relative; inset: auto; background: hsl(44 8.8% 7% / 0.9); }
   .ed-page--theater .ed-theater { display: flex; flex-direction: column; }
 
@@ -1387,6 +1390,11 @@
     min-height: 0; padding: 0.7rem; border: 1px solid var(--ed-line); border-radius: 1rem;
     background: hsl(44 8.2% 9% / 0.92);
   }
+}
+
+/* Touch screens have no keyboard to press these with. */
+@media (pointer: coarse) {
+  .ed-hints { display: none; }
 }
 
 @media (prefers-reduced-motion: reduce) {
