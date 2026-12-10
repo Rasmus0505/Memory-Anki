@@ -84,6 +84,9 @@ class EnglishCourseProgress(Base):
     current_sentence_index: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
     completed_sentence_indexes_json: Mapped[str] = mapped_column(Text, default="[]")
     is_completed: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    # Shadowing (影子跟读) progress lives beside dictation progress: same course, separate pass set.
+    shadow_current_index: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    shadow_passed_indexes_json: Mapped[str] = mapped_column(Text, nullable=False, default="[]")
     updated_at: Mapped[datetime | None] = mapped_column(
         DateTime,
         default=utc_now_naive,
@@ -91,6 +94,68 @@ class EnglishCourseProgress(Base):
     )
 
     course: Mapped[EnglishCourse] = relationship("EnglishCourse", back_populates="progress")
+
+
+class EnglishPracticeAttempt(Base):
+    """One take on one subtitle sentence: a shadowing recording or a finished dictation.
+
+    Append-only. Recordings are kept forever (learner's choice) under
+    ``学习数据/english/recordings`` so the USB courier carries them with the database.
+    """
+
+    __tablename__ = "english_practice_attempts"
+    __table_args__ = (
+        Index("ix_english_attempts_course_sentence", "course_id", "sentence_index", "created_at"),
+        Index("ix_english_attempts_study_day", "study_day"),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    course_id: Mapped[int] = mapped_column(
+        Integer,
+        ForeignKey("english_courses.id", ondelete="CASCADE"),
+        nullable=False,
+    )
+    sentence_index: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    # shadow | dictation
+    mode: Mapped[str] = mapped_column(String(16), nullable=False, default="shadow")
+    # echo (listen, then speak) | overlap (speak along) — shadow only
+    rhythm: Mapped[str] = mapped_column(String(16), nullable=False, default="echo")
+    study_day: Mapped[date] = mapped_column(Date, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime, nullable=False, default=utc_now_naive)
+    active_ms: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    take_ms: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    errors: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    hints: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    recording_relative_path: Mapped[str] = mapped_column(String(600), nullable=False, default="")
+    recording_mime_type: Mapped[str] = mapped_column(String(120), nullable=False, default="")
+    recording_bytes: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    # {"mine": {"env": [...], "pitch": [...]}, "original": {...}} — small (≈100 points each)
+    features_json: Mapped[str] = mapped_column(Text, nullable=False, default="{}")
+
+
+class EnglishHardSentence(Base):
+    """难句本: one row per (course, sentence) ever starred by hand or caught automatically.
+
+    ``cleared_at`` set means the learner took it out; an auto rule never re-adds a cleared row.
+    """
+
+    __tablename__ = "english_hard_sentences"
+    __table_args__ = (
+        Index("ux_english_hard_sentences_course_sentence", "course_id", "sentence_index", unique=True),
+        Index("ix_english_hard_sentences_cleared", "cleared_at"),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    course_id: Mapped[int] = mapped_column(
+        Integer,
+        ForeignKey("english_courses.id", ondelete="CASCADE"),
+        nullable=False,
+    )
+    sentence_index: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    # manual | auto
+    source: Mapped[str] = mapped_column(String(16), nullable=False, default="manual")
+    created_at: Mapped[datetime] = mapped_column(DateTime, nullable=False, default=utc_now_naive)
+    cleared_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
 
 
 class EnglishTopicPattern(Base):

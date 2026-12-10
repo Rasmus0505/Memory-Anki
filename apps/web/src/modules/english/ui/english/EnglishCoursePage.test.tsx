@@ -3,11 +3,13 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import type { EnglishCourseDetail, EnglishCourseProgress } from '@/shared/api/contracts'
 import { resetClientPreferenceCacheForTest } from '@/shared/preferences/clientPreferences'
+import { readEnglishPracticeSettings, writeEnglishPracticeSettings } from '@/modules/settings/public'
 import EnglishCoursePage from '@/modules/english/ui/english/EnglishCoursePage'
 
 const mocks = vi.hoisted(() => ({
   getEnglishCourseApiMock: vi.fn(),
   updateEnglishCourseProgressApiMock: vi.fn(),
+  recordEnglishAttemptApiMock: vi.fn(),
   toastErrorMock: vi.fn(),
   playMock: vi.fn().mockResolvedValue(undefined),
   pauseMock: vi.fn(),
@@ -18,6 +20,11 @@ vi.mock('@/modules/english/domain/english-entity/api', () => ({
   buildEnglishCourseMediaUrl: (courseId: number) => `/media/${courseId}.mp4`,
   getEnglishCourseApi: mocks.getEnglishCourseApiMock,
   updateEnglishCourseProgressApi: mocks.updateEnglishCourseProgressApiMock,
+  recordEnglishAttemptApi: mocks.recordEnglishAttemptApiMock,
+  listEnglishAttemptsApi: vi.fn().mockResolvedValue({ attempts: [] }),
+  listEnglishHardSentencesApi: vi.fn().mockResolvedValue({ items: [] }),
+  setEnglishHardSentenceApi: vi.fn().mockResolvedValue({}),
+  updateEnglishShadowProgressApi: vi.fn().mockResolvedValue({}),
 }))
 
 vi.mock('@/modules/english/ui/english/useEnglishTypingFeedbackSounds', () => ({
@@ -27,7 +34,15 @@ vi.mock('@/modules/english/ui/english/useEnglishTypingFeedbackSounds', () => ({
 vi.mock('sonner', () => ({ toast: { error: mocks.toastErrorMock, success: vi.fn() } }))
 
 function buildProgress(overrides: Partial<EnglishCourseProgress> = {}): EnglishCourseProgress {
-  return { currentSentenceIndex: 0, completedSentenceIndexes: [], completed: false, updatedAt: null,...overrides }
+  return {
+    shadowCurrentIndex: 0,
+    shadowPassedIndexes: [],
+    currentSentenceIndex: 0,
+    completedSentenceIndexes: [],
+    completed: false,
+    updatedAt: null,
+    ...overrides,
+  }
 }
 
 function buildCourse(overrides: Partial<EnglishCourseDetail> = {}): EnglishCourseDetail {
@@ -37,6 +52,8 @@ function buildCourse(overrides: Partial<EnglishCourseDetail> = {}): EnglishCours
     originalFilename: 'test.mp4',
     sentenceCount: 2,
     completedSentenceCount: 0,
+    shadowPassedCount: 0,
+    shadowCurrentIndex: 0,
     durationSeconds: 8,
     status: 'unfinished',
     currentSentenceIndex: 0,
@@ -56,6 +73,8 @@ function buildCourse(overrides: Partial<EnglishCourseDetail> = {}): EnglishCours
       },
     ],
     progress: buildProgress(),
+    hardSentenceIndexes: [],
+    takeCounts: {},
     ...overrides,
   }
 }
@@ -95,6 +114,10 @@ describe('EnglishCoursePage', () => {
     vi.useRealTimers()
     window.localStorage.clear()
     resetClientPreferenceCacheForTest()
+    // These scenarios exercise the dictation desk; shadowing has its own tests.
+    writeEnglishPracticeSettings({ ...readEnglishPracticeSettings(), mode: 'dictation' })
+    mocks.recordEnglishAttemptApiMock.mockReset()
+    mocks.recordEnglishAttemptApiMock.mockResolvedValue({ hardAdded: false })
     mocks.getEnglishCourseApiMock.mockReset()
     mocks.updateEnglishCourseProgressApiMock.mockReset()
     mocks.updateEnglishCourseProgressApiMock.mockResolvedValue(buildProgress())
@@ -344,5 +367,28 @@ describe('EnglishCoursePage', () => {
       expect(screen.getByTestId('english-word-0').getAttribute('data-active-word')).toBe('true')
       expect(screen.getByTestId('english-word-0').getAttribute('data-status')).toBe('active')
     })
+  })
+
+  it('logs each finished sentence as a dictation attempt with its slips', async () => {
+    await loadCourse()
+    press('ArrowUp', 'ArrowUp')
+    typeWord('ello')
+    typeWord('world')
+    await waitFor(() => { expect(mocks.recordEnglishAttemptApiMock).toHaveBeenCalledTimes(1) })
+    expect(mocks.recordEnglishAttemptApiMock.mock.calls[0][0]).toMatchObject({
+      courseId: 1,
+      sentenceIndex: 0,
+      mode: 'dictation',
+      errors: 0,
+      hints: 1,
+    })
+  })
+
+  it('Tab hands the same sentence over to shadowing and remembers the choice', async () => {
+    await loadCourse(buildCourse({ progress: buildProgress({ currentSentenceIndex: 1 }) }))
+    press('Tab', 'Tab')
+    expect(await screen.findByTestId('english-shadow-workbench')).toBeTruthy()
+    expect(screen.getByText('how are you')).toBeTruthy()
+    expect(readEnglishPracticeSettings().mode).toBe('shadow')
   })
 })

@@ -35,6 +35,22 @@ export type EnglishPracticeShortcutMap = Record<EnglishShortcutActionId, Shortcu
 export type EnglishDictationLayout = 'theater' | 'classic' | 'immersive'
 export type EnglishPlaybackMode = 'single' | 'continuous'
 
+/** 跟读 = 影子跟读（开口）；听写 = 逐句拼写（静音场景）。同一部片子、同一个练习台。 */
+export type EnglishPracticeMode = 'shadow' | 'dictation'
+/** 自动挡：听完自动录、说完自动停、回放后倒计时进下一句；手动挡：只听你的按键。 */
+export type EnglishShadowGear = 'auto' | 'manual'
+/** echo：听完再说；overlap：跟着原声同步说（真正的“影子”）。 */
+export type EnglishShadowRhythm = 'echo' | 'overlap'
+/** show：字幕常显；after：录过一遍才显示；hide：始终隐藏（纯听音模仿）。 */
+export type EnglishShadowTextMode = 'show' | 'after' | 'hide'
+
+export interface EnglishShadowSettings {
+  gear: EnglishShadowGear
+  rhythm: EnglishShadowRhythm
+  text: EnglishShadowTextMode
+  translation: boolean
+}
+
 export interface EnglishMaskSettings {
   enabled: boolean
   blur: number
@@ -42,6 +58,8 @@ export interface EnglishMaskSettings {
 }
 
 export interface EnglishPracticeSettings {
+  mode: EnglishPracticeMode
+  shadow: EnglishShadowSettings
   shortcuts: EnglishPracticeShortcutMap
   sound: { enabled: boolean; masterVolume: number }
   flow: { autoAdvanceOnPass: boolean }
@@ -110,6 +128,8 @@ export const ENGLISH_DICTATION_SHORTCUT_OPTIONS = {
 } as const
 
 export const DEFAULT_ENGLISH_PRACTICE_SETTINGS: EnglishPracticeSettings = {
+  mode: 'shadow',
+  shadow: { gear: 'auto', rhythm: 'echo', text: 'show', translation: false },
   shortcuts: DEFAULT_ENGLISH_SHORTCUTS,
   sound: { enabled: true, masterVolume: 0.5 },
   flow: { autoAdvanceOnPass: false },
@@ -199,7 +219,18 @@ export function sanitizeEnglishPracticeSettings(value: unknown): EnglishPractice
   const rawPlayback = raw.playback && typeof raw.playback === 'object' ? (raw.playback as Record<string, unknown>) : {}
   const rawStage = raw.stage && typeof raw.stage === 'object' ? (raw.stage as Record<string, unknown>) : {}
   const rawMask = rawStage.mask && typeof rawStage.mask === 'object' ? (rawStage.mask as Record<string, unknown>) : {}
+  const rawShadow = raw.shadow && typeof raw.shadow === 'object' ? (raw.shadow as Record<string, unknown>) : {}
+  const shadowDefaults = DEFAULT_ENGLISH_PRACTICE_SETTINGS.shadow
   return {
+    mode: raw.mode === 'dictation' || raw.mode === 'shadow' ? raw.mode : DEFAULT_ENGLISH_PRACTICE_SETTINGS.mode,
+    shadow: {
+      gear: rawShadow.gear === 'manual' || rawShadow.gear === 'auto' ? rawShadow.gear : shadowDefaults.gear,
+      rhythm: rawShadow.rhythm === 'overlap' || rawShadow.rhythm === 'echo' ? rawShadow.rhythm : shadowDefaults.rhythm,
+      text: rawShadow.text === 'after' || rawShadow.text === 'hide' || rawShadow.text === 'show'
+        ? rawShadow.text
+        : shadowDefaults.text,
+      translation: sanitizeBoolean(rawShadow.translation, shadowDefaults.translation),
+    },
     shortcuts: sanitizeEnglishShortcutMap(raw.shortcuts),
     sound: {
       enabled: sanitizeBoolean(rawSound.enabled, DEFAULT_ENGLISH_PRACTICE_SETTINGS.sound.enabled),
