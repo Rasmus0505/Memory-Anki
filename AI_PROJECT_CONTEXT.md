@@ -28,7 +28,7 @@
 | 测验 `quiz` | 选择题、简答题、手动增删改查、答题与做题叠加层 |
 | 思维导图导入 `produce` | 手动 JSON、Markdown、整库导入导出；“文字转脑图”走 JSON 路径 |
 | 知识体系 `knowledge` | 学科、章节树、知识导入、章节与宫殿/题目联动 |
-| 英语学习 `english` / `english_lookup` | 英语刷题流（`/english/practice` 独立导航入口，含二刷、盲标与独立卡点回访池）；听力课程（只能导入自带字幕创建，AI 转写/翻译已删除）与看视频敲字幕、完形阅读（`/english/listening`、`/english/cloze`）；查词翻译。英语刷题流的 AI 补漏（攻坚包/导入/自动生成/R 轮）已删除 |
+| 英语学习 `english` / `english_lookup` | 英语刷题流（`/english/practice` 独立导航入口，含二刷、盲标与独立卡点回访池）；听力课程（只能导入自带字幕创建，AI 转写/翻译已删除）：影子跟读（默认，录音对比 + 难句本 + 打卡）与看视频敲字幕、完形阅读（`/english/listening`、`/english/cloze`）；查词翻译。英语刷题流的 AI 补漏（攻坚包/导入/自动生成/R 轮）已删除 |
 | 学习会话 `session` | 复习等会话进度；开始页每次进入显示概览，每天第一次另附昨天的回顾 |
 | 仪表盘 / 考试总览 | 2026-12-08 瘦身已删除（后端 `dashboard`、`exam` 模块与进度、考试页面），考试设置移到个人资料页；终极形态里的认知战报与地图视觉编码将取代它们 |
 | 反馈导演 `shared/fx` | 统一反馈运行时：`cue()` → 配方 → 声音 / 震动 / CSS 果冻动效 / DOM 小动效，owner 作用域取消。目前还没有粒子与 WebGL 效果；终极形态要求的游戏化丰富反馈（粒子、连击、暴击演出、星图点亮等）都从这里扩展 |
@@ -208,7 +208,7 @@ modules/<feature>/
 | `produce` | JSON、Markdown、整库导入导出 |
 | `settings` | 唯一的 AI 设置 `application/ai_settings.py`（`/settings/ai`）、复习设置 |
 | `dashboard` | 聚合页面数据 |
-| `english` | 英语听写课程、本地字幕导入与句级拼写（不再调用任何 AI） |
+| `english` | 英语听力课程：影子跟读（录音、难句本、练习打卡）、听写、本地字幕导入（不调用任何 AI） |
 | `english_lookup` | 词典查词与翻译引擎 |
 | `exam` | 考试日期、星级权重、导图抽查 |
 | `backups` | 启停备份、版本快照、恢复 |

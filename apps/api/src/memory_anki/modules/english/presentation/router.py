@@ -7,12 +7,13 @@ from pathlib import Path
 from urllib.parse import quote
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, UploadFile
-from fastapi.responses import Response, StreamingResponse
+from fastapi.responses import FileResponse, Response, StreamingResponse
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
 from memory_anki.core.concurrency_limits import concurrency_slot
 from memory_anki.infrastructure.db.deps import session_dep
+from memory_anki.modules.english.application import shadow_service
 from memory_anki.modules.english.application.cloze_corpus import load_cloze_corpus
 from memory_anki.modules.english.application.course_service import (
     delete_course,
@@ -50,6 +51,15 @@ router = APIRouter(tags=["english"])
 class EnglishProgressUpdateRequest(BaseModel):
     currentSentenceIndex: int
     completedSentenceIndexes: list[int] = Field(default_factory=list)
+
+
+class EnglishShadowProgressRequest(BaseModel):
+    currentSentenceIndex: int
+    passedSentenceIndexes: list[int] = Field(default_factory=list)
+
+
+class EnglishHardSentenceRequest(BaseModel):
+    starred: bool
 
 
 @router.get("/english")
@@ -390,3 +400,108 @@ def api_rate_english_practice_review_item(item_id: str, body: EnglishPracticeRev
         return rate_review_pool_item(item_id, body.rating)
     except EnglishCourseError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
+
+
+# ── 影子跟读 ──────────────────────────────────────────────────────────────────
+
+
+@router.post("/english/courses/{course_id}/sentences/{sentence_index}/attempts")
+async def api_record_english_attempt(
+    course_id: int,
+    sentence_index: int,
+    mode: str = Form(default="shadow"),
+    rhythm: str = Form(default="echo"),
+    active_ms: int = Form(default=0),
+    take_ms: int = Form(default=0),
+    errors: int = Form(default=0),
+    hints: int = Form(default=0),
+    features: str = Form(default="{}"),
+    audio: UploadFile | None = File(default=None),
+    session: Session = Depends(session_dep),
+):
+    try:
+        audio_bytes: bytes | None = None
+        audio_mime = ""
+        if audio is not None:
+            audio_bytes = await audio.read(shadow_service.MAX_RECORDING_BYTES + 1)
+            audio_mime = str(audio.content_type or "")
+        return shadow_service.record_attempt(
+            session,
+            course_id=course_id,
+            sentence_index=sentence_index,
+            mode=mode,
+            rhythm=rhythm,
+            active_ms=active_ms,
+            take_ms=take_ms,
+            errors=errors,
+            hints=hints,
+            features=features,
+            audio=audio_bytes or None,
+            audio_mime_type=audio_mime,
+        )
+    except EnglishCourseError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    finally:
+        if audio is not None:
+            await audio.close()
+
+
+@router.get("/english/courses/{course_id}/sentences/{sentence_index}/attempts")
+def api_list_english_attempts(course_id: int, sentence_index: int, session: Session = Depends(session_dep)):
+    try:
+        return shadow_service.list_sentence_attempts(session, course_id, sentence_index)
+    except EnglishCourseError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+
+
+@router.get("/english/attempts/{attempt_id}/audio")
+def api_get_english_attempt_audio(attempt_id: int, session: Session = Depends(session_dep)):
+    try:
+        recording = shadow_service.get_attempt_recording(session, attempt_id)
+    except EnglishCourseError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    return FileResponse(
+        recording["path"],
+        media_type=recording["media_type"],
+        headers={"cache-control": "private, max-age=31536000, immutable"},
+    )
+
+
+@router.put("/english/courses/{course_id}/sentences/{sentence_index}/hard")
+def api_set_english_hard_sentence(
+    course_id: int,
+    sentence_index: int,
+    data: EnglishHardSentenceRequest,
+    session: Session = Depends(session_dep),
+):
+    try:
+        return shadow_service.set_hard_sentence(session, course_id, sentence_index, starred=data.starred)
+    except EnglishCourseError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+@router.get("/english/hard-sentences")
+def api_list_english_hard_sentences(session: Session = Depends(session_dep)):
+    return shadow_service.list_hard_sentences(session)
+
+
+@router.put("/english/courses/{course_id}/shadow-progress")
+def api_update_english_shadow_progress(
+    course_id: int,
+    data: EnglishShadowProgressRequest,
+    session: Session = Depends(session_dep),
+):
+    try:
+        return shadow_service.update_shadow_progress(
+            session,
+            course_id=course_id,
+            current_sentence_index=data.currentSentenceIndex,
+            passed_sentence_indexes=data.passedSentenceIndexes,
+        )
+    except EnglishCourseError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+@router.get("/english/practice-stats")
+def api_get_english_practice_stats(days: int = 140, session: Session = Depends(session_dep)):
+    return shadow_service.get_practice_stats(session, days=days)

@@ -21,6 +21,8 @@ interface DictationHeaderProps {
   onToggleSound: () => void
   onOpenShortcuts: () => void
   shortcutsLabel: string
+  /** present when the page can switch to shadowing (Tab) */
+  onSwitchMode?: () => void
 }
 
 export function DictationHeader({
@@ -40,6 +42,7 @@ export function DictationHeader({
   onToggleSound,
   onOpenShortcuts,
   shortcutsLabel,
+  onSwitchMode,
 }: DictationHeaderProps) {
   const progress = sentenceCount > 0 ? Math.min(1, completedCount / sentenceCount) : 0
   return (
@@ -65,6 +68,16 @@ export function DictationHeader({
       </div>
 
       <div className="ed-header__actions">
+        {onSwitchMode ? (
+          <div className="sh-modes" role="tablist" aria-label="练习方式（Tab 切换）">
+            <button type="button" role="tab" aria-selected={false} onClick={onSwitchMode} title="Tab 切到跟读">
+              跟读
+            </button>
+            <button type="button" role="tab" aria-selected className="is-on">
+              听写
+            </button>
+          </div>
+        ) : null}
         <button
           type="button"
           className="ed-icon-button"

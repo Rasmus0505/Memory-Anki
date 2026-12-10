@@ -16,6 +16,8 @@ export const preloadFreestyleQuizPage = () => import('@/pages/today/FreestyleQui
 export const preloadKnowledgePage = () => import('@/pages/library/KnowledgeLibraryPage')
 export const preloadEnglishWorkspacePage = () => import('@/pages/library/EnglishLibraryPage')
 export const preloadEnglishCoursePage = () => import('@/pages/library/EnglishCoursePage')
+export const preloadEnglishHardBookPage = () => import('@/pages/library/EnglishHardBookPage')
+export const preloadEnglishDrillPage = () => import('@/pages/library/EnglishDrillPage')
 export const preloadEnglishClozePage = () => import('@/pages/library/EnglishClozePage')
 export const preloadEnglishPracticeHubPage = () => import('@/pages/library/EnglishPracticeHubPage')
 export const preloadEnglishPracticeSessionPage = () => import('@/pages/library/EnglishPracticeSessionPage')
@@ -39,6 +41,8 @@ const FreestylePage = lazyWithRetry(preloadFreestylePage)
 const FreestyleQuizPage = lazyWithRetry(preloadFreestyleQuizPage)
 const EnglishWorkspacePage = lazyWithRetry(preloadEnglishWorkspacePage)
 const EnglishCoursePage = lazyWithRetry(preloadEnglishCoursePage)
+const EnglishHardBookPage = lazyWithRetry(preloadEnglishHardBookPage)
+const EnglishDrillPage = lazyWithRetry(preloadEnglishDrillPage)
 const EnglishClozePage = lazyWithRetry(preloadEnglishClozePage)
 const EnglishPracticeHubPage = lazyWithRetry(preloadEnglishPracticeHubPage)
 const EnglishPracticeSessionPage = lazyWithRetry(preloadEnglishPracticeSessionPage)
@@ -114,6 +118,8 @@ function AppRouteTable({ location }: { location: Location }) {
           <Route path="/english/practice/review" element={<EnglishPracticeReviewPage />} />
           <Route path="/english/practice/:passageId" element={<EnglishPracticeSessionPage />} />
           <Route path="/english/listening/courses/:id" element={<EnglishCoursePage />} />
+          <Route path="/english/listening/hard" element={<EnglishHardBookPage />} />
+          <Route path="/english/listening/drill" element={<EnglishDrillPage />} />
           <Route path="/palaces/list" element={<PalaceListPage />} />
           <Route path="/palaces/new" element={<PalaceEditPage />} />
           {/* 保留：若删除此行，/palaces/quiz 会被下面的 /palaces/:id 捕获并落到 NaN 坏页。 */}

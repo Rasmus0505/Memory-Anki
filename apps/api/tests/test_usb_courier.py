@@ -18,7 +18,7 @@ from memory_anki.core.usb_courier import (
     usb_fingerprint,
 )
 
-REVISION = "0094_single_ai_model"
+REVISION = "0095_english_shadowing"
 
 
 def _make_db(path: Path, answers: int, *, revision: str = REVISION) -> None:

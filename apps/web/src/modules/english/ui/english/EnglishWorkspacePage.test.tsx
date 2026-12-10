@@ -27,6 +27,8 @@ function buildCourse(overrides: Partial<EnglishCourseSummary> = {}): EnglishCour
     originalFilename: 'ocean.mp4',
     sentenceCount: 12,
     completedSentenceCount: 3,
+    shadowPassedCount: 2,
+    shadowCurrentIndex: 2,
     durationSeconds: 180,
     status: 'unfinished',
     currentSentenceIndex: 3,
@@ -51,6 +53,21 @@ function buildWorkspace(overrides: Partial<EnglishWorkspaceResponse> = {}): Engl
       }),
     ],
     stats: { total_courses: 2, unfinished_courses: 1, completed_courses: 1 },
+    practice: {
+      today: { day: '2026-12-10', minutes: 12.4, takes: 31, dictations: 4, sentences: 18 },
+      streakDays: 5,
+      bestStreakDays: 9,
+      practiceDays: 20,
+      totalMinutes: 300,
+      totalTakes: 900,
+      totalDictations: 120,
+      recordingBytes: 1024,
+      hardCount: 6,
+      heatmap: [
+        { day: '2026-12-09', minutes: 20, takes: 40, dictations: 0 },
+        { day: '2026-12-10', minutes: 12.4, takes: 31, dictations: 4 },
+      ],
+    },
     ...overrides,
   }
 }
@@ -92,6 +109,9 @@ describe('EnglishWorkspacePage', () => {
     expect(screen.getAllByText('The Quiet Ocean').length).toBeGreaterThan(0)
     expect(screen.getByText('Night Train')).toBeTruthy()
     expect(screen.getByText('片库')).toBeTruthy()
+    // Practice pulse: today, streak, and the way into the 难句本.
+    expect(screen.getByText('连续天数')).toBeTruthy()
+    expect(screen.getByRole('button', { name: /难句本\s*6/ })).toBeTruthy()
   })
 
   it('does not claim the shelf is empty when every course is completed', async () => {

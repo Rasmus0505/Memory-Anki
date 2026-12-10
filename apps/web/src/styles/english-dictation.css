@@ -1,5 +1,6 @@
 .ed-page,
-.ed-library {
+.ed-library,
+.sh-layer {
   --ed-amber: hsl(38 82% 62%);
   --ed-amber-soft: hsl(38 78% 70%);
   --ed-amber-strong: hsl(38 78% 52%);

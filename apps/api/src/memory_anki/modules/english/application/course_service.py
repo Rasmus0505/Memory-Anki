@@ -16,6 +16,7 @@ from memory_anki.infrastructure.db._tables.english import (
     EnglishSentence,
 )
 from memory_anki.infrastructure.db._tables.misc import StudySession
+from memory_anki.modules.english.application import shadow_service
 from memory_anki.modules.english.domain.errors import EnglishCourseError
 from memory_anki.modules.english.infrastructure.media import probe_media_duration_seconds
 
@@ -31,6 +32,7 @@ def get_workspace_summary(session: Session) -> dict[str, Any]:
         "continueCourse": get_recent_unfinished_course_payload(session),
         "recentCourses": list_recent_courses(session),
         "stats": get_english_study_stats(session),
+        "practice": shadow_service.get_practice_stats(session),
     }
 
 
@@ -68,6 +70,8 @@ def get_course_detail(session: Session, course_id: int) -> dict[str, Any]:
         "mediaUrl": f"/api/v1/english/courses/{course.id}/media",
         "sentences": [serialize_sentence(sentence) for sentence in course.sentences],
         "progress": serialize_progress(progress, sentence_count=course.sentence_count),
+        "hardSentenceIndexes": shadow_service.active_hard_indexes(session, course.id),
+        "takeCounts": shadow_service.take_counts(session, course.id),
     }
 
 
@@ -125,6 +129,7 @@ def delete_course(session: Session, course_id: int) -> None:
     session.commit()
     if course_path is not None:
         shutil.rmtree(course_path, ignore_errors=True)
+    shadow_service.remove_course_recordings(course_id)
 
 
 def resolve_course_media_path(course: EnglishCourse) -> Path:
@@ -167,12 +172,15 @@ def serialize_course_summary(course: EnglishCourse) -> dict[str, Any]:
             )
         except (TypeError, ValueError):
             completed_sentence_count = 0
+    shadow = shadow_service.read_shadow_progress(progress, int(course.sentence_count or 0))
     return {
         "id": course.id,
         "title": course.title,
         "originalFilename": course.original_filename,
         "sentenceCount": int(course.sentence_count or 0),
         "completedSentenceCount": completed_sentence_count,
+        "shadowPassedCount": len(shadow["shadowPassedIndexes"]),
+        "shadowCurrentIndex": shadow["shadowCurrentIndex"],
         "durationSeconds": int(course.duration_seconds or 0),
         "status": status,
         "currentSentenceIndex": current_sentence_index,
@@ -187,6 +195,7 @@ def serialize_progress(progress: EnglishCourseProgress, *, sentence_count: int) 
         sentence_count=sentence_count,
     )
     return {
+        **shadow_service.read_shadow_progress(progress, sentence_count),
         "currentSentenceIndex": int(progress.current_sentence_index or 0),
         "completedSentenceIndexes": completed_indexes,
         "completed": bool(progress.is_completed),
@@ -260,5 +269,3 @@ def normalize_completed_indexes(values: list[Any], *, sentence_count: int) -> li
         if 0 <= index <= max_index:
             result.add(index)
     return sorted(result)
-
-
