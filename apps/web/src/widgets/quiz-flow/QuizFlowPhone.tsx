@@ -139,7 +139,7 @@ export function QuizFlowPhone({ vm }: { vm: QuizFlowWorkspaceModel }) {
               {/* 引擎一行 + 今日达标环：手机顶栏放不下，放在题卡正上方 */}
               <div className="flex min-h-8 shrink-0 items-center gap-2 px-1">
                 <QuizFlowEngineStrip vm={vm} className="min-w-0 flex-1" />
-                <span className="ml-auto"><QuizFlowGoal vm={vm} /></span>
+                <span className="ml-auto"><QuizFlowGoal vm={vm} phone /></span>
               </div>
               <PwaQuizSwipeStage
                 question={current}

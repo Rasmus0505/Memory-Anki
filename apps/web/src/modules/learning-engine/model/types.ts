@@ -75,6 +75,35 @@ export interface GrowthReport {
   cured: { name: string; error_type: string; label: string }[]
   watch: { name: string; error_type: string; label: string; weight: number }[]
   ripple_total: number
+  coach?: EngineCoachNote[]
+}
+
+/** 教练的一句话：结论 + 依据（白皮书 4.3）。 */
+export interface EngineCoachNote { kind: string; text: string; basis: string }
+
+/** 「今日达标」卡。 */
+export interface EngineTodayCard {
+  day: string
+  answers: number
+  correct: number
+  lines: { kind: 'memory' | 'depth' | 'cured' | 'new'; text: string }[]
+  regions: { palace_id: number; title: string; points: number }[]
+  coach: string
+}
+
+/** 首页周报提醒：本周 vs 上周。 */
+export interface EngineWeekly {
+  week: string
+  answers: number
+  last_answers: number
+  accuracy: number | null
+  last_accuracy: number | null
+  milestones: number
+  new_points: number
+  cured: number
+  avg_seconds: number | null
+  last_avg_seconds: number | null
+  notes: EngineCoachNote[]
 }
 
 export interface ReplayGate { value: unknown; need: unknown; ok: boolean }
@@ -144,8 +173,9 @@ export interface PalaceGraph {
     stability_days: number | null
     suspicion: number
     genes: string[]
+    status: PointStatus
   }[]
-  edges: { src: string; dst: string; kind: string }[]
+  edges: PointEdge[]
   external: { id: string; name: string; palace_id: number }[]
 }
 
@@ -158,3 +188,13 @@ export interface PalaceStructure {
   questions: number
   ai_tagged: number
 }
+
+/** 「学习科学」宫殿：科普卡做成的题。 */
+export interface SciencePalaceStatus { palace_id: number | null; questions: number; cards: number }
+
+/** 地图颜色：灰雾 未学 / 初识 / 琥珀 黄金抢救期 / 红 已过期 / 常绿 稳固 / 鎏金 精通。 */
+export type PointStatus = 'fog' | 'fresh' | 'amber' | 'red' | 'green' | 'gold'
+
+export type EditableEdgeKind = 'prereq_hard' | 'prereq_soft' | 'confusable' | 'contrast' | 'causal'
+
+export interface PointEdge { id: number; src: string; dst: string; kind: string; reason: string; source: string }

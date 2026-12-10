@@ -20,7 +20,7 @@ export interface MindMapNodeVisual {
   outlineTones?: Array<'danger' | 'info'>
   highlighted?: boolean
   muted?: boolean
-  badge?: { tone: 'danger' | 'success' | 'warning' | 'neutral'; title: string } | null
+  badge?: { tone: MindMapBadgeTone; title: string } | null
   /** Compact labels above the card; host-owned content, generic rendering only. */
   statusChips?: MindMapNodeStatusChip[] | null
   /** Numeric corner badge (e.g. bottom-right count). Host-owned; canvas only renders. */
@@ -29,6 +29,11 @@ export interface MindMapNodeVisual {
   countBadges?: MindMapCountBadge[] | null
   progress?: MindMapNodeProgress | null
 }
+
+/** 卡片左上角的小圆点。knowledge-* 是学习引擎的记忆着色（未学 / 初识 / 抢救期 / 过期 / 稳固 / 精通）。 */
+export type MindMapBadgeTone =
+  | 'danger' | 'success' | 'warning' | 'neutral'
+  | 'knowledge-fog' | 'knowledge-fresh' | 'knowledge-amber' | 'knowledge-red' | 'knowledge-green' | 'knowledge-gold'
 
 export interface MindMapNodeProgress {
   ratio: number

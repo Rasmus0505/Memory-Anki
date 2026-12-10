@@ -536,7 +536,21 @@ def post_events(
         "unit_ratings": ratings,
         "moments": _moments(session, applied),
         "engine_goal": _engine_goal(session, now),
+        "coach": _coach(session, round_id, applied, now),
     }
+
+
+def _coach(session: Session, round_id: str, applied: list[RoundEvent], now: datetime) -> dict[str, Any] | None:
+    """刷题中的教练提醒（D11）：只在明显疲劳时说，一轮最多一次。"""
+    if not any(e.kind == "answered" for e in applied):
+        return None
+    from memory_anki.modules.learning_engine.public.queries import coach_in_session
+
+    try:
+        return coach_in_session(session, round_id=round_id, now=now)
+    except Exception:  # noqa: BLE001
+        logger.exception("learning engine coach failed")
+        return None
 
 
 def _engine_goal(session: Session, now: datetime) -> dict[str, Any] | None:

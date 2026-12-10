@@ -130,6 +130,41 @@ def growth(session: Session, *, now: datetime, days: int = 7) -> dict[str, Any]:
     }
 
 
+def weekly(session: Session, *, now: datetime, notes: list[dict[str, str]], week: str) -> dict[str, Any]:
+    """首页周报提醒：本周 vs 上周的四种变化，各一个数。"""
+    state = snapshot(session).state
+    today = date.fromisoformat(study_day(as_utc(now)))
+
+    def span(start: int, end: int) -> dict[str, float]:
+        out: dict[str, float] = {}
+        for i in range(start, end):
+            for key, value in state.daily.get((today - timedelta(days=i)).isoformat(), {}).items():
+                out[key] = out.get(key, 0.0) + value
+        return out
+
+    this, last = span(0, 7), span(7, 14)
+
+    def rate(d: dict[str, float]) -> float | None:
+        return round(d["correct"] / d["answers"], 3) if d.get("answers") else None
+
+    def seconds(d: dict[str, float]) -> float | None:
+        return round(d["ms_sum"] / d["ms_n"] / 1000, 1) if d.get("ms_n") else None
+
+    return {
+        "week": week,
+        "answers": int(this.get("answers", 0)),
+        "last_answers": int(last.get("answers", 0)),
+        "accuracy": rate(this),
+        "last_accuracy": rate(last),
+        "milestones": int(this.get("milestone", 0)),
+        "new_points": int(this.get("new", 0)),
+        "cured": int(this.get("cured", 0)),
+        "avg_seconds": seconds(this),
+        "last_avg_seconds": seconds(last),
+        "notes": notes,
+    }
+
+
 # —— 引擎体检 ——
 
 
@@ -210,6 +245,25 @@ def replay_report(session: Session) -> dict[str, Any] | None:
 # —— 宫殿关系网（导图着色 + 关系面板） ——
 
 
+TARGET_RECALL = 0.9
+RESCUE_FLOOR = 0.8
+
+
+def point_status(memory: Any, recall: float | None) -> str:
+    """地图颜色（白皮书 6.5）：灰雾 未学 / 初识 / 琥珀 黄金抢救期 / 红 已过期 / 常绿 稳固 / 鎏金 精通。"""
+    if memory is None or not memory.learned or recall is None:
+        return "fog"
+    if recall < RESCUE_FLOOR:
+        return "red"
+    if recall < TARGET_RECALL:
+        return "amber"
+    if memory.depth >= 3 and memory.stability_days >= 90:
+        return "gold"
+    if memory.stability_days >= 21:
+        return "green"
+    return "fresh"
+
+
 def palace_graph(session: Session, palace_id: int, *, now: datetime) -> dict[str, Any]:
     snap = snapshot(session)
     at = as_utc(now)
@@ -242,14 +296,24 @@ def palace_graph(session: Session, palace_id: int, *, now: datetime) -> dict[str
                 "stability_days": round(memory.stability_days, 1) if memory and memory.learned else None,
                 "suspicion": round(memory.suspicion, 2) if memory else 0.0,
                 "genes": genes,
+                "status": point_status(memory, recall),
             }
         )
     edges = [
-        {"src": e.src, "dst": e.dst, "kind": e.kind}
-        for e in snap.graph.edges
-        if e.src in ids or e.dst in ids
+        {"id": int(r.id), "src": str(r.src), "dst": str(r.dst), "kind": str(r.kind), "reason": str(r.reason or ""), "source": str(r.source)}
+        for r in session.execute(
+            text(
+                """
+                SELECT e.id, e.src, e.dst, e.kind, e.reason, e.source FROM point_edge e
+                WHERE e.status = 'active' AND e.kind != 'contains'
+                  AND (e.src IN (SELECT id FROM knowledge_point WHERE palace_id = :p AND status = 'active')
+                    OR e.dst IN (SELECT id FROM knowledge_point WHERE palace_id = :p AND status = 'active'))
+                """
+            ),
+            {"p": int(palace_id)},
+        ).all()
     ]
-    outside = {pid for e in edges for pid in (e.src, e.dst) if pid not in ids}
+    outside = {pid for e in edges for pid in (e["src"], e["dst"]) if pid not in ids}
     return {
         "palace_id": int(palace_id),
         "points": points,

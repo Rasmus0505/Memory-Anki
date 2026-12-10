@@ -109,6 +109,27 @@ export function GrowthReportView() {
         </Card>
       </div>
 
+      {report.coach?.length ? (
+        <Card>
+          <CardContent className="flex flex-col gap-3 p-4">
+            <h3 className="text-sm font-semibold">教练点评</h3>
+            <ul className="flex flex-col gap-2.5">
+              {report.coach.map((note) => (
+                <li key={note.kind} className="text-sm leading-relaxed">
+                  <details className="group">
+                    <summary className="cursor-pointer list-none marker:hidden">
+                      {note.text}
+                      <span className="ml-1.5 text-xs text-muted-foreground group-open:hidden">依据 ›</span>
+                    </summary>
+                    <p className="mt-1 text-xs text-muted-foreground">{note.basis}</p>
+                  </details>
+                </li>
+              ))}
+            </ul>
+          </CardContent>
+        </Card>
+      ) : null}
+
       <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
         {['metacognition', 'spacing'].map((id) => {
           const card = scienceCard(id)

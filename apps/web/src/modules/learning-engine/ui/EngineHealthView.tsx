@@ -1,9 +1,11 @@
 import { useCallback, useEffect, useState } from 'react'
-import { BookOpen, Check, Cpu, FlaskConical, Network, RotateCcw, Wand2, X } from 'lucide-react'
+import { Check, Cpu, FlaskConical, Network, RotateCcw, Wand2, X } from 'lucide-react'
 import { Button } from '@/shared/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/shared/components/ui/card'
 import { Input } from '@/shared/components/ui/input'
 import { Switch } from '@/shared/components/ui/switch'
+import { getAiSettingsApi } from '@/modules/settings/public'
+import type { AiRouteOption } from '@/shared/api/contracts'
 import { toast } from '@/shared/feedback/toast'
 import { cn } from '@/shared/lib/utils'
 import {
@@ -17,9 +19,8 @@ import {
   retryEngineJobApi,
   runReplayApi,
 } from '../api/learningEngineApi'
-import { SCIENCE_CARDS } from '../model/science'
-import type { EngineHealth, EngineJob, EngineJobKind, EngineSettings, PalaceStructure, ReplayReport } from '../model/types'
-import { ScienceCardView } from './ScienceCardView'
+import type { EngineHealth, EngineJob, EngineJobKind, EngineRoute, EngineSettings, PalaceStructure, ReplayReport } from '../model/types'
+import { ScienceLibrary } from './ScienceLibrary'
 
 const GATE_TEXT: Record<string, { title: string; plain: (r: ReplayReport) => string }> = {
   log_loss: {
@@ -62,7 +63,7 @@ export function EngineHealthView() {
   const [palaces, setPalaces] = useState<PalaceStructure[]>([])
   const [jobs, setJobs] = useState<EngineJob[]>([])
   const [replaying, setReplaying] = useState(false)
-  const [showCards, setShowCards] = useState(false)
+  const [routes, setRoutes] = useState<AiRouteOption[]>([])
 
   const reload = useCallback(async () => {
     const [h, s, p, j] = await Promise.all([getEngineHealthApi(), getEngineSettingsApi(), listPalaceStructureApi(), listEngineJobsApi()])
@@ -74,6 +75,7 @@ export function EngineHealthView() {
 
   useEffect(() => {
     void reload().catch((error: unknown) => toast.error(error instanceof Error ? error.message : '引擎状态读取失败'))
+    void getAiSettingsApi().then((ai) => setRoutes(ai.routes ?? [])).catch(() => undefined)
   }, [reload])
 
   // 有任务在跑时每 4 秒刷新一次任务列表
@@ -212,8 +214,14 @@ export function EngineHealthView() {
         <CardContent className="space-y-3 text-sm">
           <p className="text-muted-foreground">
             今天 {health.usage_today.calls} 次调用，约 {health.usage_today.tokens.toLocaleString()} tokens
-            {health.usage_today.spent_yuan != null ? `，约 ¥${health.usage_today.spent_yuan}` : ''}。线路沿用「AI」设置里的默认模型。
+            {health.usage_today.spent_yuan != null ? `，约 ¥${health.usage_today.spent_yuan}` : ''}。
           </p>
+          {routes.length > 1 ? (
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <RouteField label="划点 / 连关系 / 补题（要聪明）" routes={routes} value={settings.route_strong} onSave={(route) => void save({ route_strong: route })} />
+              <RouteField label="标注 / 质检（要便宜）" routes={routes} value={settings.route_cheap} onSave={(route) => void save({ route_cheap: route })} />
+            </div>
+          ) : null}
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <NumberField label="每日上限（元）" value={settings.daily_budget_yuan} onSave={(value) => void save({ daily_budget_yuan: value })} />
             <NumberField label="单价（元 / 百万 tokens）" value={settings.price_per_mtok} onSave={(value) => void save({ price_per_mtok: value })} />
@@ -236,20 +244,7 @@ export function EngineHealthView() {
         </CardContent>
       </Card>
 
-      <Card>
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2 text-base"><BookOpen className="size-4 text-muted-foreground" />它背后的学习科学</CardTitle>
-        </CardHeader>
-        <CardContent className="space-y-3">
-          {showCards ? (
-            <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
-              {SCIENCE_CARDS.map((card) => <ScienceCardView key={card.id} card={card} variant="page" />)}
-            </div>
-          ) : (
-            <Button size="sm" variant="outline" onClick={() => setShowCards(true)}>展开 {SCIENCE_CARDS.length} 张科普卡</Button>
-          )}
-        </CardContent>
-      </Card>
+      <ScienceLibrary enabled={settings.science_cards} onToggle={(on) => void save({ science_cards: on })} />
     </div>
   )
 }
@@ -267,6 +262,34 @@ function JobResult({ job }: { job: EngineJob }) {
     r.failed ? `${r.failed} 题不合格已进回收站` : null,
   ].filter(Boolean)
   return parts.length ? <span className="text-muted-foreground"> · {parts.join('，')}</span> : null
+}
+
+function routeKey(route: EngineRoute | null) {
+  return route ? `${route.provider_id}|${route.key_id}|${route.model}` : ''
+}
+
+/** 选模型线路：空 = 跟随「AI」设置里的默认线路。 */
+function RouteField({ label, routes, value, onSave }: { label: string; routes: AiRouteOption[]; value: EngineRoute | null; onSave: (route: EngineRoute | null) => void }) {
+  return (
+    <label className="flex flex-col gap-1">
+      <span className="text-xs text-muted-foreground">{label}</span>
+      <select
+        className="h-9 rounded-md border bg-background px-2 text-sm"
+        value={routeKey(value)}
+        onChange={(event) => {
+          const picked = routes.find((r) => routeKey(r) === event.target.value)
+          onSave(picked ? { provider_id: picked.provider_id, key_id: picked.key_id, model: picked.model } : null)
+        }}
+      >
+        <option value="">跟随默认线路</option>
+        {routes.map((r) => (
+          <option key={routeKey(r)} value={routeKey(r)}>
+            {r.provider_name}{r.key_name ? ` · ${r.key_name}` : ''} · {r.model}
+          </option>
+        ))}
+      </select>
+    </label>
+  )
 }
 
 function NumberField({ label, value, onSave }: { label: string; value: number | null; onSave: (value: number | null) => void }) {

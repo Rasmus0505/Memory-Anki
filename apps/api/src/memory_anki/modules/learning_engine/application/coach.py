@@ -6,6 +6,7 @@
 
 from __future__ import annotations
 
+import re
 from collections import defaultdict
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta
@@ -38,15 +39,16 @@ class Row:
     at: datetime
 
 
-def _rows(session: Session, *, since: datetime, round_id: str | None = None) -> list[Row]:
+def _rows(session: Session, *, since: datetime, until: datetime, round_id: str | None = None) -> list[Row]:
     sql = """
         SELECT a.question_id, a.correct, a.duration_ms, a.answered_at, COALESCE(p.title, '') AS palace
         FROM question_attempt a
         LEFT JOIN palace_quiz_questions q ON q.id = a.question_id
         LEFT JOIN palaces p ON p.id = q.palace_id
-        WHERE a.correct IS NOT NULL AND a.question_id IS NOT NULL AND a.answered_at >= :since
+        WHERE a.correct IS NOT NULL AND a.question_id IS NOT NULL
+          AND a.answered_at >= :since AND a.answered_at <= :until
     """
-    params: dict[str, Any] = {"since": since.replace(tzinfo=None)}
+    params: dict[str, Any] = {"since": as_utc(since).replace(tzinfo=None), "until": as_utc(until).replace(tzinfo=None)}
     if round_id is not None:
         sql += " AND a.round_id = :rid"
         params["rid"] = round_id
@@ -76,10 +78,10 @@ def in_session(session: Session, *, round_id: str, now: datetime) -> dict[str, A
         return None
     at = as_utc(now)
     today_start = at - timedelta(hours=12)
-    recent = _rows(session, since=today_start, round_id=round_id)[-WINDOW:]
+    recent = _rows(session, since=today_start, until=at, round_id=round_id)[-WINDOW:]
     if len(recent) < WINDOW:
         return None
-    history = [r for r in _rows(session, since=at - timedelta(days=BASELINE_DAYS)) if r.at < recent[0].at]
+    history = [r for r in _rows(session, since=at - timedelta(days=BASELINE_DAYS), until=at) if r.at < recent[0].at]
     if len(history) < BASELINE_MIN:
         return None
     usual, now_acc = _acc(history), _acc(recent)
@@ -113,7 +115,7 @@ def _bucket(at: datetime) -> str:
 
 def weekly_notes(session: Session, *, now: datetime) -> list[dict[str, str]]:
     at = as_utc(now)
-    month = _rows(session, since=at - timedelta(days=BASELINE_DAYS))
+    month = _rows(session, since=at - timedelta(days=BASELINE_DAYS), until=at)
     week = [r for r in month if r.at >= at - timedelta(days=7)]
     if len(week) < 30:
         return []
@@ -178,8 +180,8 @@ def weekly_notes(session: Session, *, now: datetime) -> list[dict[str, str]]:
         )
 
     # 蒙的比例
-    days = sorted(snap.state.daily)[-14:]
-    this_week = [snap.state.daily[d] for d in days[-7:]]
+    today = date.fromisoformat(study_day(at))
+    this_week = [snap.state.daily.get((today - timedelta(days=i)).isoformat(), {}) for i in range(7)]
     answered = sum(d.get("answers", 0) for d in this_week)
     guessed = sum(d.get("guess", 0) for d in this_week)
     if answered >= 50 and guessed / answered >= 0.08:
@@ -204,7 +206,7 @@ def today_card(session: Session, *, now: datetime) -> dict[str, Any]:
 
     def name(pid: str) -> str:
         point = names.get(pid)
-        return point.name if point else "某个点"
+        return short_name(point.name) if point else "某个点"
 
     highlights = state.highlights.get(day, [])
     milestone = max((h for h in highlights if h["kind"] == "milestone"), key=lambda h: h["to_days"], default=None)
@@ -243,8 +245,10 @@ def today_card(session: Session, *, now: datetime) -> dict[str, Any]:
         coach = f"今天比引擎预计的多对了 {round(correct - expected)} 题——你比它以为的更扎实。"
     elif answers and correct <= expected - 3:
         coach = "今天比预计少对了几题，多半是新点或久没见的点，明天它们会回来。"
-    else:
+    elif answers:
         coach = "节奏很稳：该记牢的记牢了，没浪费一道题。"
+    else:
+        coach = "今天还没开始，先来几道热热身。"
     return {
         "day": day,
         "answers": answers,
@@ -255,10 +259,16 @@ def today_card(session: Session, *, now: datetime) -> dict[str, Any]:
     }
 
 
+def short_name(name: str, limit: int = 16) -> str:
+    """卡片里的点名：去掉导图标记（[解题关键] 之类），太长就截断。"""
+    clean = re.sub(r"\s*[\[【][^\]】]{1,8}[\]】]\s*$", "", name).strip()
+    return clean if len(clean) <= limit else clean[: limit - 1] + "…"
+
+
 def week_of(now: datetime) -> str:
     local: date = as_utc(now).astimezone(BEIJING).date()
     year, week, _ = local.isocalendar()
     return f"{year}-W{week:02d}"
 
 
-__all__ = ["in_session", "today_card", "week_of", "weekly_notes"]
+__all__ = ["in_session", "short_name", "today_card", "week_of", "weekly_notes"]

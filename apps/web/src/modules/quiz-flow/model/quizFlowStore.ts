@@ -8,7 +8,7 @@ import {
 } from '../api/quizFlowApi'
 import { applyQuizFlowEvents } from './roundReducer'
 import { newEventId, readOutbox, writeOutbox } from './outbox'
-import type { EngineGoal, EngineMoment } from '@/modules/learning-engine/public'
+import type { EngineCoachNote, EngineGoal, EngineMoment } from '@/modules/learning-engine/public'
 import type {
   QuizFlowEvent,
   QuizFlowEventsResponse,
@@ -34,6 +34,8 @@ export interface QuizFlowSnapshot {
   moments: ReadonlyMap<number, EngineMoment>
   /** 最新的今日达标进度（答题后由服务器带回；没有就用会话里的） */
   engineGoal: EngineGoal | null
+  /** 最近一次教练提醒；界面显示过一次就不再理会。 */
+  coachNote: EngineCoachNote | null
   version: number
 }
 
@@ -55,6 +57,7 @@ export class QuizFlowStore {
     questions: new Map(),
     moments: new Map(),
     engineGoal: null,
+    coachNote: null,
     version: 0,
   }
   private serverProgress: QuizFlowProgress | null = null
@@ -222,6 +225,7 @@ export class QuizFlowStore {
       patch.moments = moments
     }
     if (response.engine_goal) patch.engineGoal = response.engine_goal
+    if (response.coach) patch.coachNote = response.coach
     return patch
   }
 

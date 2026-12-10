@@ -1,7 +1,7 @@
 import type { KeyboardEvent, MouseEvent, PointerEvent, ReactNode } from 'react'
 import { stripMindMapHtml } from '@/shared/lib/mindmapRichText'
 import { scheduleEditableWordClick } from './cardEditGesture'
-import type { MindMapCountBadge, MindMapNodeVisual } from './adapter'
+import type { MindMapBadgeTone, MindMapCountBadge, MindMapNodeVisual } from './adapter'
 import { statusChipClassName } from './NodeCardToolbar'
 import { NodeCountBadgeCluster, withRatioBadge } from './NodeCountBadge'
 import { RichDocument } from '@/shared/ui/rich-document/RichDocument'
@@ -68,19 +68,26 @@ export function NodeCardStatusChrome({ visual, isRoot, nodeId, onCountBadgeClick
         </div>
       ) : visual.badge && !isRoot ? (
         <span
-          className={`absolute -left-2 -top-2 z-20 size-3 rounded-full border-2 border-background ${
-            visual.badge.tone === 'danger'
-              ? 'bg-destructive'
-              : visual.badge.tone === 'success'
-                ? 'bg-success'
-                : visual.badge.tone === 'warning' ? 'bg-warning' : 'bg-muted-foreground/40'
-          }`}
+          className={`absolute -left-2 -top-2 z-20 size-3 rounded-full border-2 border-background ${BADGE_TONE_CLASS[visual.badge.tone]}`}
           title={visual.badge.title}
         />
       ) : null}
       <NodeCountBadgeCluster countBadges={countBadges} onBadgeClick={(kind) => onCountBadgeClick?.(nodeId, kind)} />
     </>
   )
+}
+
+const BADGE_TONE_CLASS: Record<MindMapBadgeTone, string> = {
+  danger: 'bg-destructive',
+  success: 'bg-success',
+  warning: 'bg-warning',
+  neutral: 'bg-muted-foreground/40',
+  'knowledge-fog': 'bg-muted-foreground/25',
+  'knowledge-fresh': 'bg-sky-400',
+  'knowledge-amber': 'bg-amber-400',
+  'knowledge-red': 'bg-destructive',
+  'knowledge-green': 'bg-emerald-500',
+  'knowledge-gold': 'bg-gradient-to-br from-yellow-200 via-amber-400 to-amber-600 shadow-[0_0_6px_rgba(245,158,11,0.6)]',
 }
 
 const ENGLISH_WORD_SPLIT = /(\b[A-Za-z][A-Za-z'-]*\b)/g

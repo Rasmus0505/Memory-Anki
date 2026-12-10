@@ -14,7 +14,7 @@
   "workflows": [],
   "ports": [],
   "events": [],
-  "dependencies": [],
+  "dependencies": ["settings"],
   "invariants": ["every explanation is plain words first; terms and sources only after a tap"],
-  "requiredTests": ["src/modules/learning-engine/ui/EngineStrip.test.tsx"]
+  "requiredTests": ["src/modules/learning-engine/ui/EngineStrip.test.tsx", "src/modules/learning-engine/ui/TodayCardView.test.tsx"]
 }

@@ -1,5 +1,5 @@
 import type { PalaceQuizQuestion } from '@/shared/api/contracts'
-import type { EngineFlowPayload, EngineGoal, EngineMoment } from '@/modules/learning-engine/public'
+import type { EngineCoachNote, EngineFlowPayload, EngineGoal, EngineMoment } from '@/modules/learning-engine/public'
 import type { QuizRuntimeState } from '@/modules/quiz/public'
 
 /** 一轮刷题的进度（服务器唯一真相；本地只多一层"还没送达的事件"）。 */
@@ -191,6 +191,8 @@ export interface QuizFlowEventsResponse {
   moments?: Record<string, EngineMoment>
   /** 答题后的今日达标进度 */
   engine_goal?: EngineGoal | null
+  /** 刷题中的教练提醒（一轮最多一次）。 */
+  coach?: EngineCoachNote | null
 }
 
 export interface QuizFlowHistoryItem {

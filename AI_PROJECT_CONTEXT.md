@@ -495,6 +495,12 @@ npm run openapi:types
 - 刷题流接入点：`study/application/quiz_flow_service.py`（会话 payload 的 `engine`、事件响应的 `moments` / `engine_goal`、adaptive 时按引擎排序题池并用跳过判定代替 `skip_recent_days`）；启动预热 `study/application/warmup.py` 会先建好引擎缓存（冷启动约 9 秒 → 0.5 秒）。
 - AI：任务跑在后台线程，场景名 `learning_engine`，复用 `generate_remediation(instructions=...)`；每日预算与单价在「学习引擎」页设置。AI 出的题先进题库标为未质检，质检不过移回收站。
 - 前端：`modules/learning-engine/`（EngineStrip 题前标签 / 题后时刻 / 「不会」「蒙的」、GoalChip、成长页、引擎页、16 张学习科学卡片），页面 `/profile/growth`、`/profile/engine`（需在 `shared/routing/routeManifest.ts` 登记，否则会被兜底重定向）。
+- 教练（`application/coach.py`）：只用规则，每句附依据。刷题中只在「最近 15 题正确率比平时低 15 个百分点且越答越慢」时由 `post_events` 返回 `coach` 一次（每轮一次，记在 `adaptive_cache` 的 `coach.round:<id>`）；周报 / 成长页的点评有过度自信、时段、后程疲劳、综合题太少、蒙的偏多五条规则。
+- 今日达标卡 `/learning-engine/today`（当天高光由折叠时记在 `EngineState.highlights`）、首页周报提醒 `/learning-engine/weekly`（每周第一次打开刷题流弹一次，`widgets/quiz-flow/QuizFlowGoal.tsx`）。
+- 作答状态里新增 `hesitation_ms`（第一次动手前的犹豫）与 `changes`（判定前撤掉已选选项的次数，>0 时评分降为「困难」）。
+- 「学习科学」宫殿：`application/science.py` 用 16 张卡（`science_cards.py`，测试核对与前端 `science.ts` 一致）确定地生成导图 + 16 个单元 + 32 道题，引擎页一键建；设置 `science_cards=false` 时这些题和标错的题一样不出。
+- 地图：`/learning-engine/palaces/{id}/graph` 给每个点 `status`（fog / fresh / amber / red / green / gold），宫殿查看页通过 `masteryByNodeUid` 的 `knowledge-*` 状态在卡片左上角画圆点；侧栏「知识点」可看 / 删 / 改类型 / 补关系（`/learning-engine/edges`，删除记为 `user_deleted`，前置关系拒绝成环）。
+- AI 线路：引擎页可分别给「划点 / 连关系 / 补题」和「标注 / 质检」选模型线路（空 = 默认线路）。
 
 ## 11. 数据与运行时目录
 
@@ -539,3 +545,4 @@ npm run openapi:types
 - 2026-12-04：刷题流「近期答对的题不再重出」——复习单元到期不再整组重出：最近一次作答（其他轮次）答对且不到 `skip_recent_days` 个学习日（默认 3，做题配置可选 都出/当天/3 天/7 天，改了立即重算本轮）的题跳过，单元全被跳过时抽最久没见的 2 道；本轮已作答的题永远留在题池（`study_engine/quiz_freshness.py`，输入由 `quiz_flow_inputs.load_question_history` 读 `question_attempt`）。补漏：分批进度不再因改分批 / 切出题方式重置（`currentBatch` 编号累积），同一错题同一级的 AI 任务服务器去重，任务导入按 `jobId` 幂等、按内容指纹去重（`questionSignature`），读入时清掉早先重复导入的题与选项自带字母；出题提示词加「命题质量硬约束」（任何模板都会带上）与「已有题目」清单。补漏、预习做题界面与真题共用组件（`widgets/quiz-flow/StagePractice.tsx`：手机 `PwaQuizSwipeStage`、电脑 `QuestionCard` + `QuizFlowFooter`，都有撤销）。
 - 注意：分段、迷你宫殿、睡前复习已彻底删除（数据与功能），不要再引用 `bedtime` 字段或相关入口。
 - 2026-12-10：刷题流引擎（白皮书 D1–D14）落地——`study_engine/adaptive/` + `modules/learning_engine/` + 前端 `modules/learning-engine/`；默认旁听模式。首次回放：预测误差只比现行规则低 0.6%（门槛 5%），校准、跳过、捕获三项达标，所以仍在旁听；接管开关由后端门槛把守。
+- 2026-12-11：引擎补齐——教练（疲劳提醒 + 周报点评）、今日达标卡、首页周报提醒、犹豫时长与改选次数、强 / 便宜模型线路、「学习科学」宫殿、宫殿导图记忆着色与关系面板。迁移链为直线：`0094_single_ai_model` → `0095_english_shadowing` → `0096_adaptive_engine`。

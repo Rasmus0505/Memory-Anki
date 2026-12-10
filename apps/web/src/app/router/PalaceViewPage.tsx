@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useParams } from 'react-router-dom'
 import { FileText } from 'lucide-react'
 import { useQuizLauncher } from '@/widgets/quiz-launcher'
@@ -22,6 +22,7 @@ import {
 import { detectClientSource } from '@/shared/lib/clientSource'
 import { useRouteResidency } from '@/shared/routing/RouteResidency'
 import { usePalacePracticeMode } from '@/modules/content/public'
+import { KnowledgeLegend, PointRelationsPanel, usePalaceKnowledge } from '@/modules/learning-engine/public'
 
 interface PalaceMeta {
   id: number
@@ -62,6 +63,19 @@ export default function PalaceView() {
   const palace = (meta as PalaceMeta | null) ?? (preparedEditor?.palace as PalaceMeta | null) ?? null
   const editorState = sessionEditorState ?? (preparedEditor ? readMindMapEditorState(preparedEditor) : null)
   const [currentNodeUid, setCurrentNodeUid] = useState<string | null>(null)
+  // 学习引擎：导图记忆着色 + 选中卡片看关系（白皮书 6.5 / D14）
+  const [knowledgeColors, setKnowledgeColors] = useState(readKnowledgeColors)
+  const [focusRequest, setFocusRequest] = useState<{ uid: string; nonce: number } | null>(null)
+  const knowledge = usePalaceKnowledge(palaceId, true)
+  const currentPoint = currentNodeUid ? knowledge.pointByNode.get(currentNodeUid) ?? null : null
+  const { relatedNodeUids } = knowledge
+  const relatedUids = useMemo(() => (currentPoint ? relatedNodeUids(currentPoint.id) : []), [currentPoint, relatedNodeUids])
+  const toggleKnowledgeColors = () => {
+    setKnowledgeColors((on) => {
+      writeKnowledgeColors(!on)
+      return !on
+    })
+  }
   const handlePracticeCurrentNodeUid = useCallback((uid: string | null) => { setCurrentNodeUid(uid) }, [])
   const practice = usePalacePracticeMode({
     palaceId,
@@ -139,6 +153,12 @@ export default function PalaceView() {
         ...(isPwaClient ? [] : [{ label: mindMapFullscreen ? '退出沉浸' : '沉浸查看', active: mindMapFullscreen, onClick: () => { void handleImmersiveToolbarToggle() } }]),
         { label: mindMapNativeFullscreen ? '退出全屏' : '全屏', active: mindMapNativeFullscreen, onClick: () => { void handleNativeFullscreenToolbarToggle() } },
         { label: mindMapUiCleared ? '显示工具' : '清屏', active: mindMapUiCleared, onClick: () => mindMapFrameRef.current?.toggleUiCleared() },
+        ...(knowledge.graph?.points.length
+          ? [
+              { label: '记忆着色', active: knowledgeColors, onClick: toggleKnowledgeColors },
+              { label: '知识点关系', active: !sidePanelCollapsed, onClick: () => setSidePanelCollapsed((v) => !v) },
+            ]
+          : []),
       ]}
     />
   )
@@ -169,6 +189,24 @@ export default function PalaceView() {
               <SplitPanelToggle />
               <span className="pl-1 text-xs font-medium tracking-wide text-muted-foreground">宫殿信息</span>
             </div>
+            {knowledge.graph?.points.length ? (
+              <section className="flex flex-col gap-2 border-b border-border/70 px-4 py-4">
+                <h3 className="text-xs font-medium text-muted-foreground">知识点</h3>
+                {currentPoint ? (
+                  <PointRelationsPanel
+                    graph={knowledge.graph}
+                    point={currentPoint}
+                    onChanged={() => void knowledge.reload()}
+                    onFocusNode={(uid) => {
+                      setCurrentNodeUid(uid)
+                      setFocusRequest((prev) => ({ uid, nonce: (prev?.nonce ?? 0) + 1 }))
+                    }}
+                  />
+                ) : (
+                  <KnowledgeLegend />
+                )}
+              </section>
+            ) : null}
             <section className="flex flex-col gap-2 border-b border-border/70 px-4 py-4">
               <h3 className="text-xs font-medium text-muted-foreground">概要</h3>
               <p className="whitespace-pre-wrap text-sm leading-relaxed text-foreground/90">
@@ -236,6 +274,10 @@ export default function PalaceView() {
                   viewMemoryScope={`palace:${palace.id}`}
                   editorState={displayedEditorState || editorState}
                   nodeProgressByNodeUid={quizNodeBindings.nodeProgressByNodeUid}
+                  masteryByNodeUid={knowledgeColors ? knowledge.masteryByNodeUid : undefined}
+                  highlightedNodeUids={relatedUids.length ? relatedUids : undefined}
+                  focusRequestNodeUid={focusRequest?.uid ?? null}
+                  focusRequestNonce={focusRequest?.nonce}
                   readonly={Boolean(pendingConflict) || practice.editorMode !== 'recall'}
                   presentationStrategy={isPwaClient ? 'viewport-only' : 'native-preferred'}
                   mobileViewPolicy="map"
@@ -269,4 +311,22 @@ export default function PalaceView() {
       </MindMapSplitLayout>
     </div>
   )
+}
+
+const KNOWLEDGE_COLORS_KEY = 'memory_anki.palace.knowledge_colors.v1'
+
+function readKnowledgeColors(): boolean {
+  try {
+    return window.localStorage.getItem(KNOWLEDGE_COLORS_KEY) !== '0'
+  } catch {
+    return true
+  }
+}
+
+function writeKnowledgeColors(on: boolean) {
+  try {
+    window.localStorage.setItem(KNOWLEDGE_COLORS_KEY, on ? '1' : '0')
+  } catch {
+    // 无痕模式：只在本次有效
+  }
 }

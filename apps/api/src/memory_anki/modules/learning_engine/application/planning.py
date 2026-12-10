@@ -95,12 +95,16 @@ def flagged_ids(session: Session) -> set[int]:
     """标错 / 质检没过的题：不管哪种模式都不再出（本轮已作答的除外）。"""
     from sqlalchemy import text
 
-    return {
+    from . import settings as engine_settings
+    from .science import hidden_ids
+
+    flagged = {
         int(r[0])
         for r in session.execute(
             text("SELECT question_id FROM question_meta WHERE check_status IN ('flagged', 'failed')")
         ).all()
     }
+    return flagged | hidden_ids(session, enabled=bool(engine_settings.read(session).get("science_cards", True)))
 
 
 _LAST_TOTAL: dict[tuple[int, str], int] = {}

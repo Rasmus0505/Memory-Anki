@@ -3,6 +3,7 @@
 from .application.editor_state_service import (
     mark_palace_branches_permanent,
     mark_palace_root_permanent,
+    save_palace_editor_state,
 )
 from .application.import_export_service import (
     export_json,
@@ -33,4 +34,5 @@ __all__ = [
     "parse_segment_node_uids",
     "resolve_palace_subject",
     "resolve_palace_title",
+    "save_palace_editor_state",
 ]

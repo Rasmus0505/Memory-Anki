@@ -38,7 +38,7 @@ import {
   type MindMapRelocateMode,
 } from '@/modules/content/domain/mindmap-document-entity'
 import { hasHighlightMarkup } from '@/shared/lib/mindmapRichText'
-import type { GraphData, MindMapCountBadge, MindMapNode, MindMapNodeProgress } from '@/shared/ui/mindmap-canvas/adapter'
+import type { GraphData, MindMapBadgeTone, MindMapCountBadge, MindMapNode, MindMapNodeProgress } from '@/shared/ui/mindmap-canvas/adapter'
 import { BRANCH_COLORS } from '@/shared/ui/mindmap-canvas/branchColors'
 
 type RevealState = 'hidden' | 'placeholder' | 'revealed'
@@ -262,9 +262,12 @@ function buildNodeVisual(options: {
     'rating-good': { tone: 'info' as const, title: '记得' },
     'rating-easy': { tone: 'success' as const, title: '轻松' },
   }[masteryStatus as 'rating-forgot' | 'rating-hard' | 'rating-good' | 'rating-easy']
+  const knowledgeBadge = masteryStatus.startsWith('knowledge-')
+    ? { tone: masteryStatus as MindMapBadgeTone, title: options.mastery?.manualLabel || '记忆状态' }
+    : null
   const badge = options.statusChips?.length
     ? null
-    : ratingBadge ?? (manualLabel === 'weak' || masteryStatus === 'weak'
+    : knowledgeBadge ?? ratingBadge ?? (manualLabel === 'weak' || masteryStatus === 'weak'
     ? { tone: 'danger' as const, title: manualLabel === 'weak' ? '手动标记薄弱' : masteryStatus }
     : manualLabel === 'mastered' || masteryStatus === 'stable'
       ? { tone: 'success' as const, title: manualLabel === 'mastered' ? '手动标记已掌握' : masteryStatus }

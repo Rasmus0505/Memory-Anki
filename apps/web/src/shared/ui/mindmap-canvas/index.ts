@@ -7,7 +7,7 @@ export type {
   MindMapNodeClickViewportPolicy,
 } from './MindMapCanvas'
 export type { ContextMenuAction } from './NodeContextMenu'
-export type { MindMapNode, MindMapEdge, GraphData, TreeNodeLike, MindMapNodeStatusChip, MindMapNodeVisual } from './adapter'
+export type { MindMapNode, MindMapEdge, GraphData, TreeNodeLike, MindMapNodeStatusChip, MindMapNodeVisual, MindMapBadgeTone } from './adapter'
 export type {
   SelectionToolbarAction,
   SelectionToolbarActionVariant,

@@ -9,7 +9,14 @@ from fastapi import APIRouter, Body, Depends, HTTPException, Query
 from sqlalchemy.orm import Session
 
 from memory_anki.infrastructure.db.deps import session_dep
-from memory_anki.modules.learning_engine.application import engine, jobs, reports
+from memory_anki.modules.learning_engine.application import (
+    coach,
+    edges,
+    engine,
+    jobs,
+    reports,
+    science,
+)
 from memory_anki.modules.learning_engine.application import settings as engine_settings
 from memory_anki.modules.learning_engine.application.questions import (
     flag_question,
@@ -51,7 +58,60 @@ def api_update_settings(data: dict[str, Any] = Body(...), session: Session = Dep
 
 @router.get("/learning-engine/growth")
 def api_growth(days: int = Query(7, ge=1, le=90), session: Session = Depends(session_dep)) -> dict[str, Any]:
-    return reports.growth(session, now=_now(), days=days)
+    return {**reports.growth(session, now=_now(), days=days), "coach": coach.weekly_notes(session, now=_now())}
+
+
+@router.get("/learning-engine/today")
+def api_today(session: Session = Depends(session_dep)) -> dict[str, Any]:
+    return coach.today_card(session, now=_now())
+
+
+@router.get("/learning-engine/weekly")
+def api_weekly(session: Session = Depends(session_dep)) -> dict[str, Any]:
+    return reports.weekly(session, now=_now(), notes=coach.weekly_notes(session, now=_now()), week=coach.week_of(_now()))
+
+
+@router.get("/learning-engine/science")
+def api_science(session: Session = Depends(session_dep)) -> dict[str, Any]:
+    return science.status(session)
+
+
+@router.post("/learning-engine/science")
+def api_create_science(session: Session = Depends(session_dep)) -> dict[str, Any]:
+    return science.create_palace(session)
+
+
+@router.post("/learning-engine/edges")
+def api_add_edge(data: dict[str, Any] = Body(...), session: Session = Depends(session_dep)) -> dict[str, Any]:
+    try:
+        return edges.add_edge(
+            session,
+            src=str(data.get("src") or ""),
+            dst=str(data.get("dst") or ""),
+            kind=str(data.get("kind") or ""),
+            reason=str(data.get("reason") or ""),
+        )
+    except edges.EdgeError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+@router.patch("/learning-engine/edges/{edge_id}")
+def api_update_edge(edge_id: int, data: dict[str, Any] = Body(...), session: Session = Depends(session_dep)) -> dict[str, Any]:
+    try:
+        return edges.update_edge(
+            session,
+            edge_id,
+            kind=str(data["kind"]) if data.get("kind") else None,
+            reason=str(data["reason"]) if "reason" in data else None,
+        )
+    except edges.EdgeError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+@router.delete("/learning-engine/edges/{edge_id}")
+def api_delete_edge(edge_id: int, session: Session = Depends(session_dep)) -> dict[str, Any]:
+    edges.delete_edge(session, edge_id)
+    return {"deleted": True}
 
 
 @router.get("/learning-engine/health")

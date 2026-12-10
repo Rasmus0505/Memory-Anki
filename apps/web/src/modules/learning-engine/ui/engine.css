@@ -45,8 +45,12 @@
 
 .le-goal-ring { transition: stroke-dashoffset 600ms var(--ease-smooth, ease-out); }
 
+/* 今日达标卡：徽章弹一下，变化逐行浮现（总时长 < 1 秒） */
+.le-today-badge { animation: le-big 520ms var(--ease-smooth, ease-out) both; }
+.le-today-line { animation: le-in 360ms ease-out both; }
+
 @media (prefers-reduced-motion: reduce) {
-  .le-moment, .le-moment-big, .le-pop, .le-ripple::after { animation: none; }
+  .le-moment, .le-moment-big, .le-pop, .le-ripple::after, .le-today-badge, .le-today-line { animation: none; }
   .le-goal-ring { transition: none; }
 }
 
