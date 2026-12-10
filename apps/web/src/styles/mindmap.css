@@ -432,7 +432,8 @@
 }
 
 @media (max-width: 639px) {
-  .memory-anki-mindmap-text-stats { right: 0.5rem; font-size: 0.62rem; }
+  /* Phones dock the toolbar at the bottom; the word count would sit on top of it. */
+  .memory-anki-mindmap-text-stats { display: none; }
 }
 
 .mindmap-article-surface { background-image: var(--ma-grain); }

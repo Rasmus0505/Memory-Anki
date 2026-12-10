@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { useNavigate, useSearchParams } from 'react-router-dom'
-import { LayoutTemplate, LoaderCircle } from 'lucide-react'
+import { Navigate, useNavigate, useSearchParams } from 'react-router-dom'
 import { PageHeader } from '@/shared/components/layout/PageHeader'
 import { MindMapDocumentConflictDialog } from '@/shared/components/mindmap-document-conflict'
 import { MindMapSplitLayout } from '@/shared/components/layout/MindMapSplitLayout'
@@ -9,8 +8,6 @@ import {
   type MindMapEditorSurfaceHandle,
   type MindMapPageToolbarProps,
 } from '@/modules/content/public'
-import { Button } from '@/shared/components/ui/button'
-import { Badge } from '@/shared/components/ui/badge'
 import { Card, CardContent } from '@/shared/components/ui/card'
 import { cn } from '@/shared/lib/utils'
 import { PalaceDirectoryTree } from '@/modules/content/public'
@@ -19,13 +16,13 @@ import { PalaceTemplateDialog } from '@/modules/content/public'
 import { FreestyleReturnButton } from './components/FreestyleReturnButton'
 import { PALACE_EDITOR_DIRECTORY_COLLAPSED_STORAGE_KEY, isNarrowViewport } from './model/palaceEditorPage'
 import { SaveStatusBadge } from './components/SaveStatusBadge'
+import { PalaceModeSwitch } from '@/shared/components/layout/PalaceModeSwitch'
 import { PalaceVersionDialog } from './PalaceVersionDialog'
 import { usePalaceMindMapFileTransfer } from '@/modules/content/public'
 import { MindMapImportDrawer, readClipboardTextForMindMapImport, useMindMapImport } from '@/modules/produce/public'
 import { usePalaceEditPage } from '@/modules/content/public'
 import { usePalaceMenuActions } from '@/modules/content/public'
 import type { ChapterTarget } from '@/modules/content/public'
-import { PalaceCreateSetup } from './PalaceCreateSetup'
 import { isStoredBoolean, useLocalStorageState } from '@/shared/lib/localStorage'
 import { useQuizLauncher } from '@/widgets/quiz-launcher'
 import { PalaceMemoryLookupDialog } from '@/widgets/palace-memory-lookup'
@@ -355,8 +352,11 @@ export default function PalaceEdit() {
       onClick: handleTogglePermanentMarkMode,
     },
     moreActions: [
+      ...(showTemplateCreateAction ? [{ label: '从模板创建', onClick: () => setTemplateDialogOpen(true), opensOverlay: true }] : []),
+      { label: templateSaving ? '正在存为模板…' : '存为模板', disabled: templateSaving, onClick: () => { void handleSaveTemplate() } },
       {
         label: '恢复点',
+        separatorBefore: true,
         onClick: () => { void page.handleOpenVersions() },
         opensOverlay: true,
       },
@@ -391,27 +391,8 @@ export default function PalaceEdit() {
     void mindMapFrameRef.current?.exitFullscreen()
   }, [isActive, mindMapNativeFullscreen])
 
-  if (!page.palaceId) {
-    return (
-      <div className="mx-auto flex w-full max-w-3xl flex-col gap-4 sm:gap-6">
-        <PageHeader
-          title="新建宫殿"
-          actions={
-            <Button variant="outline" size="sm" onClick={() => setTemplateDialogOpen(true)}>
-              <LayoutTemplate />
-              从模板创建
-            </Button>
-          }
-        />
-        <PalaceCreateSetup busy={page.isCreatingDraft} onCreate={page.handleCreateBlankPalace} />
-        <PalaceTemplateDialog
-          open={templateDialogOpen}
-          onOpenChange={setTemplateDialogOpen}
-          onCreated={(palaceId) => navigate(`/palaces/${palaceId}/edit`, { replace: true })}
-        />
-      </div>
-    )
-  }
+  // 新建宫殿在知识库里用弹窗完成；旧的 /palaces/new 入口直接打开那个弹窗。
+  if (!page.palaceId) return <Navigate to="/palaces?new=1" replace />
 
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-2">
@@ -431,31 +412,8 @@ export default function PalaceEdit() {
           leading={fromFreestyle ? <FreestyleReturnButton /> : undefined}
           actions={
             <>
-              {page.palace ? (
-                <>
-                  {showTemplateCreateAction ? (
-                    <Button variant="outline" size="sm" onClick={() => setTemplateDialogOpen(true)} >
-                      <LayoutTemplate className="mr-2 size-4" />
-                      从模板创建
-                    </Button>
-                  ) : null}
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    disabled={templateSaving}
-                    onClick={() => void handleSaveTemplate()}
-                  >
-                    {templateSaving ? (
-                      <LoaderCircle className="mr-2 size-4 animate-spin" />
-                    ) : (
-                      <LayoutTemplate className="mr-2 size-4" />
-                    )}
-                    存为模板
-                  </Button>
-                </>
-              ) : null}
-              <Badge variant={page.statusBadge.variant}>{page.statusBadge.label}</Badge>
               {!page.isLoadError ? <SaveStatusBadge status={page.saveStatus} error={page.saveError} /> : null}
+              {page.palaceId ? <PalaceModeSwitch palaceId={page.palaceId} mode="edit" /> : null}
             </>
           }
         />

@@ -117,7 +117,7 @@ export function PalaceCatalogTree({
         viewStateKey={viewStateKey}
         emptyState={emptyState}
         highlight={highlight}
-        onSelectPalace={(palaceId) => navigate(`/palaces/${palaceId}/edit`)}
+        onSelectPalace={(palaceId) => navigate(`/palaces/${palaceId}`)}
         palaceMenu={(palace, { beginRename }) => rowMenus.palaceMenu(palace, {
           rename: { onSelect: beginRename },
           isFavorite: palacesById.get(palace.id)?.is_favorite,
@@ -143,7 +143,7 @@ export function PalaceCatalogTree({
         onRenameSubject={rowMenus.renameSubjectTo}
         renderBucketMeta={(bucketKey) => (bucketKey === 'root:ungrouped' && !hideSubjectRows ? (
           <Button asChild size="icon" variant="ghost" className={cn('size-7 text-muted-foreground', HOVER_REVEAL)}>
-            <Link to="/palaces/list?uncategorized=true" aria-label="打开 未分类 书架" title="打开未分类的宫殿列表"><ListTree /></Link>
+            <Link to="/palaces?uncategorized=true" aria-label="打开 未分类 书架" title="打开未分类的宫殿列表"><ListTree /></Link>
           </Button>
         ) : null)}
         renderSubjectMeta={(subject) => {
@@ -156,7 +156,7 @@ export function PalaceCatalogTree({
               <DueCount count={summary?.due_now_count ?? 0} />
               <DueCount count={summary?.due_later_today_count ?? 0} tone="later" />
               <Button asChild size="icon" variant="ghost" className={cn('size-7 text-muted-foreground', HOVER_REVEAL)} >
-                <Link to={`/palaces/list?subjectId=${subject.id}`} aria-label={`打开 ${subject.name} 书架`} title="打开这本书：记忆阶梯与按间隔筛选">
+                <Link to={`/palaces?subjectId=${subject.id}`} aria-label={`打开 ${subject.name} 书架`} title="打开这本书：记忆阶梯与按间隔筛选">
                   <ListTree />
                 </Link>
               </Button>
@@ -176,8 +176,7 @@ export function PalaceCatalogTree({
           const palace = palacesById.get(node.id)
           if (!palace) return null
           const status = palace.review_status
-          const hasReviewStatus = status === 'marking_required' || status === 'due' || status === 'scheduled'
-          const title = palace.resolved_title || palace.title
+                  const title = palace.resolved_title || palace.title
           const questions = palace.quiz_question_total ?? 0
           const questionHint = (palace.quiz_count_badges ?? []).map((badge) => badge.title).filter(Boolean).join('，')
           return (
@@ -187,27 +186,21 @@ export function PalaceCatalogTree({
                 className={cn('size-7', !palace.is_favorite && HOVER_REVEAL)}
                 iconClassName="size-3.5"
               />
-              {palace.review_unit_count > 0 ? (
-                <span className="hidden w-16 text-right text-xs tabular-nums text-ink-faint md:inline">
-                  {palace.due_review_unit_count > 0 ? `${palace.due_review_unit_count}/` : ''}{palace.review_unit_count} 单元
-                </span>
+              {/* 行尾常驻的只有单元数（到期的用主色标出）；复习 / 做题悬停才出现，整行点开进宫殿。 */}
+              {status === 'marking_required' || status === 'due' ? (
+                <button
+                  type="button"
+                  title={whyNotToday(palace) ?? undefined}
+                  onClick={() => onPalaceReview(palace)}
+                  className={cn(
+                    'ma-pressable inline-flex h-7 shrink-0 items-center justify-center rounded-md px-2.5 text-xs font-medium',
+                    status === 'marking_required' ? 'text-mark hover:bg-mark-soft' : 'text-primary hover:bg-primary-soft',
+                    HOVER_REVEAL,
+                  )}
+                >
+                  {status === 'marking_required' ? '开始标记' : '复习'}
+                </button>
               ) : null}
-              {hasReviewStatus ? <button
-                type="button"
-                title={whyNotToday(palace) ?? undefined}
-                disabled={status === 'scheduled'}
-                onClick={() => onPalaceReview(palace)}
-                className={cn(
-                  'ma-pressable inline-flex h-7 min-w-[4.5rem] shrink-0 items-center justify-center rounded-md border px-2.5 text-xs font-medium tabular-nums',
-                  status === 'marking_required'
-                    ?  'border-mark/25 bg-mark-soft text-mark hover:bg-mark/10'
-                    : status === 'due'
-                      ? 'border-transparent bg-primary text-primary-foreground shadow-soft hover:bg-primary/90'
-                      : 'border-transparent bg-transparent text-ink-faint',
-                )}
-              >
-                {status === 'marking_required' ? '开始标记' : status === 'due' ? '立即复习' : formatReviewDate(palace.next_review_date)}
-              </button> : null}
               <Button
                 asChild
                 size="sm"
@@ -218,6 +211,15 @@ export function PalaceCatalogTree({
                   做题{questions > 0 ? <span className="tabular-nums text-ink-faint">{questions}</span> : null}
                 </Link>
               </Button>
+              {palace.review_unit_count > 0 || status === 'scheduled' ? (
+                <span
+                  className="hidden min-w-16 text-right text-xs tabular-nums text-ink-faint sm:inline"
+                  title={status === 'scheduled' ? `下次复习 ${formatReviewDate(palace.next_review_date)}` : undefined}
+                >
+                  {palace.due_review_unit_count > 0 ? <b className="font-semibold text-primary">{palace.due_review_unit_count}/</b> : null}
+                  {palace.review_unit_count > 0 ? `${palace.review_unit_count} 单元` : formatReviewDate(palace.next_review_date)}
+                </span>
+              ) : null}
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
                   <Button

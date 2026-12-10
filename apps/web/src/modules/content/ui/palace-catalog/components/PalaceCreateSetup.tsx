@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Check, ExternalLink, LoaderCircle, Plus, Search } from 'lucide-react'
-import { createSubjectApi, getSubjectsApi, type SubjectSummary } from '@/modules/content/public'
+import { createSubjectApi, getSubjectsApi, type SubjectSummary } from '@/modules/content/domain/knowledge-entity/api'
 import { toast } from '@/shared/feedback/toast'
 import { Button } from '@/shared/components/ui/button'
 import { Card, CardContent } from '@/shared/components/ui/card'
@@ -12,12 +12,16 @@ import { cn } from '@/shared/lib/utils'
 interface PalaceCreateSetupProps {
   busy: boolean
   onCreate: (options: { title: string; subjectIds: number[] }) => Promise<void> | void
+  /** Preselect the subject the learner is looking at. */
+  initialSubjectIds?: number[]
+  /** Inside a dialog: no card frame of its own. */
+  bare?: boolean
 }
 
-export function PalaceCreateSetup({ busy, onCreate }: PalaceCreateSetupProps) {
+export function PalaceCreateSetup({ busy, onCreate, initialSubjectIds = [], bare = false }: PalaceCreateSetupProps) {
   const [title, setTitle] = useState('')
   const [subjects, setSubjects] = useState<SubjectSummary[]>([])
-  const [selectedIds, setSelectedIds] = useState<number[]>([])
+  const [selectedIds, setSelectedIds] = useState<number[]>(initialSubjectIds)
   const [search, setSearch] = useState('')
   const [newSubjectName, setNewSubjectName] = useState('')
   const [loading, setLoading] = useState(true)
@@ -64,9 +68,8 @@ export function PalaceCreateSetup({ busy, onCreate }: PalaceCreateSetupProps) {
     void onCreate({ title: nextTitle, subjectIds: selectedIds })
   }
 
-  return (
-    <Card>
-      <CardContent className="flex flex-col gap-6 p-5 sm:p-6">
+  const body = (
+      <div className={cn('flex flex-col gap-6', bare ? 'p-5 sm:p-6' : 'p-5 sm:p-6')}>
         <div className="flex flex-col gap-2">
           <Label htmlFor="new-palace-title">宫殿名</Label>
           <Input id="new-palace-title" value={title} onChange={(event) => setTitle(event.target.value)} placeholder="例如：教育心理学核心理论" autoFocus className="h-10 text-[15px]" />
@@ -79,7 +82,7 @@ export function PalaceCreateSetup({ busy, onCreate }: PalaceCreateSetupProps) {
               <span className="ml-1.5 font-normal tabular-nums text-muted-foreground">已选 {selectedIds.length}</span>
             </Label>
             <Button asChild type="button" size="sm" variant="ghost" className="-mr-2 text-muted-foreground">
-              <Link to="/knowledge"><ExternalLink className="size-3.5" />管理学科思维导图</Link>
+              <Link to="/knowledge"><ExternalLink className="size-3.5" />编辑知识结构</Link>
             </Button>
           </div>
           <div className="relative"><Search className="absolute left-3 top-2.5 size-4 text-muted-foreground" /><Input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="搜索学科" className="pl-9" /></div>
@@ -137,7 +140,7 @@ export function PalaceCreateSetup({ busy, onCreate }: PalaceCreateSetupProps) {
         <Button size="lg" className="w-full" disabled={busy || !title.trim() || selectedIds.length === 0} onClick={submit}>
           {busy ? <LoaderCircle className="animate-spin" /> : null}创建并进入编辑器
         </Button>
-      </CardContent>
-    </Card>
+      </div>
   )
+  return bare ? body : <Card><CardContent className="p-0">{body}</CardContent></Card>
 }

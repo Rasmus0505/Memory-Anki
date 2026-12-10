@@ -256,12 +256,13 @@ export function PalaceDirectoryTreeView({
         style={{ paddingLeft: metrics.base + depth * metrics.indent + (pageList ? 28 : 20) }}
         role="img"
         aria-label={`题目占比 ${percent}%`}
+        title={`题目占比 ${percent}%`}
         data-question-share={percent}
       >
-        <span className="block h-0.5 min-w-0 flex-1 overflow-hidden rounded-full bg-border/60" aria-hidden="true">
-          <span className="block h-full rounded-full bg-muted-foreground/35" style={{ width: `${percent}%` }} />
+        {/* A hairline is enough to compare rows; the exact figure lives in the tooltip. */}
+        <span className="block h-0.5 min-w-0 flex-1 overflow-hidden rounded-full bg-border/50" aria-hidden="true">
+          <span className="block h-full rounded-full bg-muted-foreground/30" style={{ width: `${percent}%` }} />
         </span>
-        <span className="shrink-0 text-[10px] font-medium leading-none tabular-nums text-muted-foreground">{percent}%</span>
       </div>
     )
   }
@@ -565,7 +566,7 @@ export function PalaceDirectoryTreeView({
         <div className="flex h-7 items-center gap-0.5">
           <span className="mr-auto pl-1 text-xs font-medium tracking-wide text-muted-foreground">记忆宫殿</span>
           <Link
-            to="/palaces/new"
+            to="/palaces?new=1"
             aria-label="新建宫殿"
             title="新建宫殿"
             className="inline-flex size-7 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"

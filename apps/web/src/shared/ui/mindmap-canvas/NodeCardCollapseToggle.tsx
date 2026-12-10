@@ -52,9 +52,10 @@ export function NodeCardCollapseToggle({ nodeId, collapsed, descendantCount, onT
           ? `展开分支（${descendantCount} 个节点）；双击展开整棵子树`
           : '折叠分支；双击展开整棵子树'
       }
+      // A folded branch hangs its count pill just outside the card so it never covers the node name.
       // `touch-manipulation` stops the browser holding a phone tap for double-tap
       // zoom, which is what used to swallow the second tap of a double tap.
-      className="nodrag nopan touch-manipulation absolute -right-2 top-1/2 z-30 flex h-6 min-w-6 -translate-y-1/2 items-center justify-center gap-0.5 mindmap-collapse-toggle rounded-full border border-paper-line-strong bg-paper-card px-1 text-[10px] font-semibold text-paper-muted shadow-sm hover:border-primary hover:text-primary-strong sm:h-5 sm:min-w-5"
+      className={`nodrag nopan touch-manipulation absolute ${collapsed ? 'left-full -ml-1.5' : '-right-2'} top-1/2 z-30 flex h-6 min-w-6 -translate-y-1/2 items-center justify-center gap-0.5 mindmap-collapse-toggle rounded-full border border-paper-line-strong bg-paper-card px-1 text-[10px] font-semibold text-paper-muted shadow-sm hover:border-primary hover:text-primary-strong sm:h-5 sm:min-w-5`}
       onPointerDown={(event) => {
         event.stopPropagation()
         lastPointerTypeRef.current = event.pointerType || 'mouse'

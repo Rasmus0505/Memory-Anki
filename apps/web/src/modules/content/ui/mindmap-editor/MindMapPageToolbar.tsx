@@ -42,7 +42,7 @@ const OVERFLOW_MENU_MARGIN = 8
 function MindMapOverflowMenu({ actions }: { actions: OverflowAction[] }) {
   const menu = useDropdownMenuActionCoordinator()
   const [anchor, setAnchor] = useState<HTMLButtonElement | null>(null)
-  const [box, setBox] = useState<{ top: number; left: number } | null>(null)
+  const [box, setBox] = useState<{ top: number; left: number; up: boolean } | null>(null)
   const menuRef = useRef<HTMLDivElement | null>(null)
 
   const menuOpen = menu.open
@@ -59,8 +59,10 @@ function MindMapOverflowMenu({ actions }: { actions: OverflowAction[] }) {
     )
     const maxLeft = Math.max(OVERFLOW_MENU_MARGIN, viewportWidth - OVERFLOW_MENU_MARGIN - menuWidth)
     const left = Math.round(Math.min(Math.max(rect.right - menuWidth, OVERFLOW_MENU_MARGIN), maxLeft))
-    const top = Math.round(rect.bottom + 4)
-    setBox((current) => (current && current.top === top && current.left === left ? current : { top, left }))
+    // The phone toolbar sits at the bottom of the screen: open upward from there.
+    const up = rect.top > window.innerHeight / 2
+    const top = Math.round(up ? window.innerHeight - rect.top + 4 : rect.bottom + 4)
+    setBox((current) => (current && current.top === top && current.left === left && current.up === up ? current : { top, left, up }))
   }, [anchor])
 
   useEffect(() => {
@@ -123,7 +125,7 @@ function MindMapOverflowMenu({ actions }: { actions: OverflowAction[] }) {
           className="z-[250] min-w-48 overflow-y-auto rounded-md border bg-popover p-1 text-popover-foreground shadow-md"
           style={{
             position: 'fixed',
-            top: box.top,
+            ...(box.up ? { bottom: box.top } : { top: box.top }),
             left: box.left,
             maxWidth: `calc(100vw - ${OVERFLOW_MENU_MARGIN * 2}px)`,
             maxHeight: `calc(100dvh - ${box.top + OVERFLOW_MENU_MARGIN}px)`,
@@ -191,8 +193,8 @@ export interface MindMapPageToolbarProps {
   clearUiAction?: MindMapToolbarToggleAction | null
 }
 
-/** Square icon button below xl so the row fits beside the canvas tools; labelled from xl up. */
-const COMPACT_TOGGLE_CLASS = 'max-xl:size-9 max-xl:gap-0 max-xl:px-0 max-sm:size-8'
+/** Square icon button until the row is very wide, so it never runs into the canvas tools; labelled from 2xl up. */
+const COMPACT_TOGGLE_CLASS = 'shrink-0 max-2xl:size-9 max-2xl:gap-0 max-2xl:px-0 max-sm:size-8'
 
 function resolveSegmentTargetLabel(control: MindMapToolbarSegmentControl) {
   if (!control.active) return '学习组'
@@ -220,10 +222,9 @@ export function MindMapPageToolbar(props: MindMapPageToolbarProps) {
   // Embedded: this group is the one that yields width (its search box shrinks),
   // so the canvas tools after it stay on the row instead of scrolling off.
   return (
-    <div className={cn(embedded ? cn('flex flex-wrap items-center gap-1 sm:min-w-0 sm:flex-1 sm:flex-nowrap sm:gap-2', searchControl ? 'min-w-0 flex-1' : 'shrink-0') : 'rounded-2xl border border-border/70 bg-background/90 p-3', !embedded && (compact ? 'space-y-2.5' : 'space-y-3'), className)}>
-      {/* Phones wrap the embedded flip-card strip instead of hiding scrollable
-          tools; from sm up it stays one line beside the canvas tools. */}
-      <div className={cn('flex min-w-0 items-center gap-1 sm:gap-2', embedded ? cn('sm:flex-nowrap', searchControl ? 'flex-wrap' : 'flex-nowrap') : 'flex-wrap')}>
+    <div className={cn(embedded ? cn('flex flex-nowrap items-center gap-1 sm:min-w-0 sm:flex-1 sm:gap-2', searchControl ? 'shrink-0 sm:min-w-0 sm:flex-1' : 'shrink-0') : 'rounded-2xl border border-border/70 bg-background/90 p-3', !embedded && (compact ? 'space-y-2.5' : 'space-y-3'), className)}>
+      {/* Embedded strips are always one line: on phones the canvas toolbar docks at the bottom and scrolls sideways. */}
+      <div className={cn('flex min-w-0 items-center gap-1 sm:gap-2', embedded ? 'flex-nowrap' : 'flex-wrap')}>
         {quizAction ? (
           <Button
             type="button"
@@ -240,10 +241,10 @@ export function MindMapPageToolbar(props: MindMapPageToolbarProps) {
         ) : null}
         {ratingAction ? <Button type="button" variant={ratingAction.active ? 'default' : 'outline'} onClick={ratingAction.onClick} disabled={ratingAction.disabled}><Brain className="size-4" />{ratingAction.label}</Button> : null}
         {taskControl ? (
-          <div className="inline-flex rounded-lg border border-border/70 bg-background p-1">
+          <div className="inline-flex shrink-0 rounded-lg border border-border/70 bg-background p-0.5">
             {([{ value: 'build', label: '构建', icon: PenLine }, { value: 'learn', label: '学习', icon: Brain }] as const).map(({ value, label, icon: Icon }) => (
-              <button key={value} type="button" disabled={taskControl.disabled} onClick={() => taskControl.onChange(value)} className={cn('inline-flex min-h-10 items-center gap-1.5 rounded-md px-3 text-sm font-medium', taskControl.value === value ? 'bg-foreground text-background' : 'text-muted-foreground hover:bg-muted')}>
-                <Icon className="size-4" />{label}
+              <button key={value} type="button" disabled={taskControl.disabled} onClick={() => taskControl.onChange(value)} aria-pressed={taskControl.value === value} title={label} className={cn('inline-flex h-8 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-md px-2.5 text-sm font-medium transition-colors', taskControl.value === value ? 'bg-foreground text-background' : 'text-muted-foreground hover:bg-muted')}>
+                <Icon className="size-4" /><span className="max-lg:hidden">{label}</span>
               </button>
             ))}
           </div>
@@ -265,7 +266,7 @@ export function MindMapPageToolbar(props: MindMapPageToolbarProps) {
                 <Search aria-hidden />
               </Button>
               {/* Shrinks first so the canvas tools beside it never scroll off the row. */}
-              <div className="relative hidden min-w-36 flex-1 sm:block sm:max-w-sm">
+              <div className="relative hidden min-w-28 flex-1 sm:block sm:max-w-xs">
                 <Search className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
                 <Input
                   value={searchControl.value}
@@ -280,7 +281,7 @@ export function MindMapPageToolbar(props: MindMapPageToolbarProps) {
               </div>
             </>
           ) : (
-            <div className="relative min-w-0 flex-1 basis-full sm:basis-auto sm:min-w-36 sm:max-w-sm">
+            <div className="relative w-44 shrink-0 sm:w-auto sm:min-w-36 sm:max-w-sm sm:flex-1 sm:shrink">
               <Search className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
               <Input
                 value={searchControl.value}
@@ -344,8 +345,8 @@ export function MindMapPageToolbar(props: MindMapPageToolbarProps) {
             className={COMPACT_TOGGLE_CLASS}
           >
             {/* Icon until the row is wide enough for words; the name stays in title/aria-label. */}
-            <TextSelect className="xl:hidden" aria-hidden />
-            <span className="hidden xl:inline">{textAction.label}</span>
+            <TextSelect className="2xl:hidden" aria-hidden />
+            <span className="hidden whitespace-nowrap 2xl:inline">{textAction.label}</span>
           </Button>
         ) : null}
         {permanentMarkAction ? (
@@ -360,7 +361,7 @@ export function MindMapPageToolbar(props: MindMapPageToolbarProps) {
             className={COMPACT_TOGGLE_CLASS}
           >
             <MapPin className="size-4" aria-hidden />
-            <span className="hidden xl:inline">{permanentMarkAction.label}</span>
+            <span className="hidden whitespace-nowrap 2xl:inline">{permanentMarkAction.label}</span>
           </Button>
         ) : null}
         {!modern ? legacyActions.map((action) => <Button key={action.label} type="button" variant="outline" disabled={action.disabled} onClick={action.onClick}>{action.label}</Button>) : null}

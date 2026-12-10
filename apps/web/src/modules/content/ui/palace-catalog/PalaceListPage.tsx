@@ -1,16 +1,12 @@
-import { ChevronLeft, ChevronsDownUp, Plus, Search, X } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { Link, useNavigate, useSearchParams } from 'react-router-dom'
+import { Navigate, useLocation, useNavigate } from 'react-router-dom'
 import { useRouteResidency } from '@/shared/routing/RouteResidency'
 import { PalaceCatalogTree } from '@/modules/content/ui/palace-catalog/components/PalaceCatalogTree'
 import { getPalacesGroupedApi, PALACE_CATALOG_INVALIDATED_EVENT } from '@/modules/content/domain/palace-entity/api'
 import { Button } from '@/shared/components/ui/button'
 import { Card } from '@/shared/components/ui/card'
 import { EmptyState } from '@/shared/components/state-placeholders'
-import { Input } from '@/shared/components/ui/input'
-import { PageHeader } from '@/shared/components/layout/PageHeader'
-import { PageContainer } from '@/shared/components/layout/PageLayout'
 import {
   SubjectMemoryLadder,
   stageLabel,
@@ -19,7 +15,7 @@ import {
 } from '@/modules/memory/public'
 import { ErrorState } from '@/shared/components/state-placeholders'
 import { onAppEvent } from '@/shared/events/appEvents'
-import { PalaceListSkeleton } from './components/PalaceListSkeleton'
+import { SkeletonListRows } from '@/shared/components/ui/skeleton-layout'
 import { usePalaceListCardActions } from '@/modules/content/ui/palace-catalog/components/palace-list/usePalaceListCardActions'
 import {
   PALACE_CATALOG_GROUPED_QUERY_KEY,
@@ -30,19 +26,28 @@ import {
   filterGroupedPalacesBySearch,
   filterGroupedPalacesByScope,
   flattenGroupedPalaces,
-  getPalaceCatalogScopeTitle,
 } from '@/modules/content/ui/palace-catalog/model/palaceCatalog'
 
+/** Old bookmark: the subject list now lives inside 知识库 (`/palaces?subjectId=…`). */
 export default function PalaceList() {
+  const { search } = useLocation()
+  return <Navigate to={`/palaces${search}`} replace />
+}
+
+/**
+ * 知识库右栏（选中一个学科时）：记忆阶梯 + 这本书的宫殿树。
+ * 搜索框和「全部收起」由知识库页头统一提供。
+ */
+export function SubjectPalacePanel({ selectedSubjectId, showUncategorizedOnly, search, collapseSignal }: {
+  selectedSubjectId: string | null
+  showUncategorizedOnly: boolean
+  search: string
+  collapseSignal: number
+}) {
   const navigate = useNavigate()
   const queryClient = useQueryClient()
   const { isActive, becameActiveAt } = useRouteResidency()
   const seenActiveAtRef = useRef<number | null>(null)
-  const [searchParams, setSearchParams] = useSearchParams()
-  const search = searchParams.get('search') || ''
-  const selectedSubjectId = searchParams.get('subjectId')
-  const showUncategorizedOnly = searchParams.get('uncategorized') === 'true'
-  const [collapseSignal, setCollapseSignal] = useState(0)
   const catalogScope = useMemo(
     () => ({ selectedSubjectId, showUncategorizedOnly }),
     [selectedSubjectId, showUncategorizedOnly],
@@ -99,10 +104,6 @@ export default function PalaceList() {
   )
   const hasVisiblePalaces = useMemo(() => flattenGroupedPalaces(visibleGroupedData).length > 0, [visibleGroupedData])
 
-  const currentSubjectTitle = useMemo(() => {
-    return getPalaceCatalogScopeTitle(groupedData, { selectedSubjectId, showUncategorizedOnly })
-  }, [groupedData, selectedSubjectId, showUncategorizedOnly])
-
   useEffect(() => {
     return onAppEvent(PALACE_CATALOG_INVALIDATED_EVENT, () => {
       void queryClient.invalidateQueries({ queryKey: PALACE_CATALOG_GROUPED_QUERY_KEY })
@@ -120,7 +121,7 @@ export default function PalaceList() {
 
   const cardActions = usePalaceListCardActions({ fetchData, navigate, subjectId: selectedSubjectId })
 
-  if (isInitialLoading) { return <PalaceListSkeleton /> }
+  if (isInitialLoading) { return <SkeletonListRows rows={6} withTrailing framed trailingClassName="h-5 w-14 rounded-full" /> }
 
   if (loadError && !hasLoaded) {
     return (
@@ -137,21 +138,7 @@ export default function PalaceList() {
   }
 
   return (
-    <PageContainer wide>
-      <PageHeader
-        title={currentSubjectTitle ? `${currentSubjectTitle}` : '记忆宫殿'}
-        actions={
-          <div className="flex flex-wrap items-center gap-2">
-            {selectedSubjectId || showUncategorizedOnly ? (
-              <Link to="/palaces">
-                <Button size="sm" variant="outline"><ChevronLeft className="size-4" />返回书架</Button>
-              </Link>
-            ) : null}
-            <Link to="/palaces/new"><Button size="sm"><Plus className="size-4" />新建宫殿</Button></Link>
-          </div>
-        }
-      />
-
+    <div className="flex flex-col gap-4">
       {subjectKey != null && (
         <SubjectMemoryLadder
           subjectKey={subjectKey}
@@ -160,52 +147,6 @@ export default function PalaceList() {
           onStageSelect={setStageFilter}
         />
       )}
-
-      <div className="flex items-center gap-2">
-        <div className="relative min-w-0 flex-1 sm:max-w-sm">
-          <Search className="absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
-          <Input
-            placeholder="搜索标题..."
-            value={search}
-            onChange={(event) =>
-              setSearchParams((params) => {
-                if (event.target.value) params.set('search', event.target.value)
-                else params.delete('search')
-                return params
-              })
-            }
-            className="pl-9 pr-9"
-          />
-          {search ? (
-            <button
-              type="button"
-              aria-label="清除搜索"
-              title="清除搜索"
-              onClick={() =>
-                setSearchParams((params) => {
-                  params.delete('search')
-                  return params
-                })
-              }
-              className="absolute right-1.5 top-1/2 flex size-7 -translate-y-1/2 items-center justify-center rounded-full text-muted-foreground hover:bg-accent hover:text-foreground"
-            >
-              <X className="size-4" />
-            </button>
-          ) : null}
-        </div>
-        <Button
-          type="button"
-          variant="ghost"
-          size="icon"
-          className="ml-auto text-muted-foreground"
-          aria-label="全部收起"
-          title="全部收起"
-          disabled={Boolean(search) || Boolean(activeStage)}
-          onClick={() => setCollapseSignal((value) => value + 1)}
-        >
-          <ChevronsDownUp />
-        </Button>
-      </div>
 
       {loadError ? (
         <ErrorState
@@ -270,23 +211,20 @@ export default function PalaceList() {
                 description={
                   activeStage
                     ? (search ? '换一个关键词，或查看全部宫殿。' : '这一段间隔暂时没有宫殿；换一段，或查看全部宫殿。')
-                    : search ? '换一个关键词，或清除搜索后查看全部宫殿。' : '新建一个宫殿，或回到学科书架选择其他分类。'
+                    : search ? '换一个关键词，或清除搜索后查看全部宫殿。' : '用右上角「新建宫殿」建第一座，或在左边换一本书。'
                 }
                 action={
                   activeStage ? (
                     <Button type="button" variant="outline" size="sm" onClick={() => setStageFilter(null)}>
                       查看全部宫殿
                     </Button>
-                  ) : (
-                    <Button asChild variant="outline" size="sm"><Link to="/palaces/new"><Plus />新建宫殿</Link></Button>
-                  )
+                  ) : null
                 }
               />
             </Card>
           )}
         </>
       )}
-
-    </PageContainer>
+    </div>
   )
 }

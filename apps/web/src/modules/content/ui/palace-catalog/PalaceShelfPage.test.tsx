@@ -1,5 +1,5 @@
 import * as React from 'react'
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import PalaceShelfPage from '@/modules/content/ui/palace-catalog/PalaceShelfPage'
@@ -14,6 +14,9 @@ const getPalacesGroupedApi = vi.fn()
 
 vi.mock('react-router-dom', () => ({
   Link: ({ children, to, ...rest }: { children: React.ReactNode; to: string } & Record<string, unknown>) => <a href={to} {...rest}>{children}</a>,
+  Navigate: () => null,
+  useInRouterContext: () => false,
+  useLocation: () => ({ pathname: '/palaces', search: '', hash: '', key: 'test', state: null }),
   useNavigate: () => navigate,
   useSearchParams: () => [searchParams, setSearchParams],
 }))
@@ -203,23 +206,40 @@ describe('PalaceShelfPage', () => {
   it('lists subjects as tree rows with their due counts and the way into the subject', async () => {
     renderShelfPage()
 
-    expect(await screen.findByText('中国近代史')).toBeTruthy()
+    // 学科在左栏一列，书架树里也有一行。
+    expect((await screen.findAllByText('中国近代史')).length).toBe(2)
+    expect(screen.getByRole('navigation', { name: '学科' })).toBeTruthy()
     expect(screen.getByTestId('shelf-tree')).toBeTruthy()
     expect(screen.getByText('3 座宫殿')).toBeTruthy()
     expect(screen.getByTitle('1 个现在可以复习')).toBeTruthy()
-    expect(screen.getByRole('link', { name: '打开 中国近代史 书架' }).getAttribute('href')).toBe('/palaces/list?subjectId=1')
+    expect(screen.getByRole('link', { name: '打开 中国近代史 书架' }).getAttribute('href')).toBe('/palaces?subjectId=1')
     // Folded by default: palaces show once their subject is opened.
     expect(screen.queryByText('中国教育史宫殿')).toBeNull()
   })
 
-  it('opens a subject to show its chapters and palaces, and a palace opens its editor', async () => {
+  it('opens a subject to show its chapters and palaces, and a palace row opens the palace', async () => {
     renderShelfPage()
 
     fireEvent.click(await screen.findByRole('button', { name: '展开中国近代史' }))
     // A chapter holding a single palace is shown as that palace's row.
     expect(screen.queryByRole('button', { name: '展开第一章' })).toBeNull()
     fireEvent.click(screen.getByRole('button', { name: '中国教育史宫殿' }))
-    expect(navigate).toHaveBeenCalledWith('/palaces/101/edit')
+    expect(navigate).toHaveBeenCalledWith('/palaces/101')
+  })
+
+  it('opens one subject in place from the left column', async () => {
+    renderShelfPage()
+
+    const nav = await screen.findByRole('navigation', { name: '学科' })
+    fireEvent.click(within(nav).getByRole('button', { name: /中国近代史/ }))
+    expect(setSearchParams).toHaveBeenCalled()
+  })
+
+  it('opens the 新建宫殿 dialog from the one primary button', async () => {
+    renderShelfPage()
+
+    fireEvent.click(await screen.findByRole('button', { name: /新建宫殿/ }))
+    expect(setSearchParams).toHaveBeenCalled()
   })
 
   it('starts marking from the palace row and keeps 做题 and the row menu beside it', async () => {
@@ -248,8 +268,8 @@ describe('PalaceShelfPage', () => {
 
     renderShelfPage()
 
-    expect(await screen.findByText('未分类')).toBeTruthy()
-    expect(screen.getByRole('link', { name: '打开 未分类 书架' }).getAttribute('href')).toBe('/palaces/list?uncategorized=true')
+    expect((await screen.findAllByText('未分类')).length).toBeGreaterThan(0)
+    expect(screen.getByRole('link', { name: '打开 未分类 书架' }).getAttribute('href')).toBe('/palaces?uncategorized=true')
   })
 
   it('passes search text to both shelf apis and opens every fold for the results', async () => {
@@ -262,14 +282,14 @@ describe('PalaceShelfPage', () => {
     const marks = screen.getAllByText('教育').filter((node) => node.tagName === 'MARK')
     expect(marks.length).toBeGreaterThan(0)
 
-    fireEvent.change(screen.getByPlaceholderText('搜索学科或宫殿...'), { target: { value: '历史' } })
+    fireEvent.change(screen.getAllByPlaceholderText('搜索宫殿…')[0], { target: { value: '历史' } })
     await waitFor(() => expect(setSearchParams).toHaveBeenCalled())
   })
 
   it('refreshes shelf and palace data when the catalog is invalidated', async () => {
     renderShelfPage()
 
-    await screen.findByText('中国近代史')
+    await screen.findAllByText('中国近代史')
     await waitFor(() => expect(getPalacesGroupedApi).toHaveBeenCalledTimes(1))
     window.dispatchEvent(new CustomEvent('palace-catalog:invalidated'))
 
@@ -284,7 +304,9 @@ describe('PalaceShelfPage', () => {
 
     fireEvent.click(await screen.findByRole('button', { name: '展开中国近代史' }))
     expect(screen.getByRole('button', { name: '中国教育史宫殿' })).toBeTruthy()
-    fireEvent.click(screen.getByRole('button', { name: '全部收起' }))
+    // 「全部收起」收在页头的 ⋯ 里。
+    fireEvent.keyDown(screen.getByRole('button', { name: '更多' }), { key: 'Enter' })
+    fireEvent.click(await screen.findByRole('menuitem', { name: '全部收起' }))
     expect(screen.queryByRole('button', { name: '中国教育史宫殿' })).toBeNull()
   })
 })

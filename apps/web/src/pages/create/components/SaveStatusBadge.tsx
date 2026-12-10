@@ -17,5 +17,6 @@ export function SaveStatusBadge({ status, error }: { status: 'saved' | 'saving' 
     )
   }
 
-  return (<Badge variant="success" title="最近的编辑内容已保存"> <CheckCircle2 className="size-3" /> 已保存 </Badge>)
+  // Saved is the normal state: a quiet line of text, not another badge competing with the title.
+  return (<span className="inline-flex items-center gap-1 text-xs text-muted-foreground" title="最近的编辑内容已保存"><CheckCircle2 className="size-3" />已保存</span>)
 }

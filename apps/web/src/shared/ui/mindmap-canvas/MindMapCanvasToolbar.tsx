@@ -116,7 +116,15 @@ export function MindMapCanvasToolbar({
   const isArticleMode = viewMode === 'article'
 
   return (
-    <div className="flex min-h-10 shrink-0 flex-wrap items-center gap-1 border-b border-border bg-background px-2 py-1.5 sm:h-10 sm:flex-nowrap sm:gap-2 sm:overflow-x-auto sm:px-3">
+    <div
+      data-mindmap-toolbar
+      className={
+        // Phones: a thumb dock under the canvas, one row that scrolls sideways (M2).
+        'flex min-h-10 shrink-0 flex-nowrap items-center gap-1 overflow-x-auto border-border bg-background px-2 py-1.5 [scrollbar-width:none] '
+        + 'max-sm:order-last max-sm:border-t max-sm:pb-[max(0.375rem,env(safe-area-inset-bottom))] '
+        + 'sm:h-10 sm:gap-2 sm:border-b sm:px-3'
+      }
+    >
       {leadingContent}
       {leadingContent ? <div className="h-5 w-px shrink-0 bg-border" /> : null}
       {onViewModeChange ? (
@@ -227,7 +235,7 @@ export function MindMapCanvasToolbar({
         <>
           {/* Recovery tool for a blank canvas. Phones keep it too: a stranded PWA has
               no other way back, and the row wraps instead of scrolling a tool off. */}
-          <button type="button" onClick={onRefreshHost} className={plainToolbarButtonClass()} title="刷新脑图" >
+          <button type="button" onClick={onRefreshHost} className={plainToolbarButtonClass("max-sm:hidden")} title="刷新脑图" >
             <RefreshCw className="size-4" />
           </button>
           {onFitWholeTree ? (

@@ -2,19 +2,19 @@ import * as React from 'react'
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import PalaceListPage from '@/modules/content/ui/palace-catalog/PalaceListPage'
+import { SubjectPalacePanel } from '@/modules/content/ui/palace-catalog/PalaceListPage'
 import { resetClientPreferenceCacheForTest } from '@/shared/preferences/clientPreferences'
 import { resetPalaceDirectoryViewState } from '@/modules/content/ui/palace-edit/model/palaceDirectoryViewState'
 import { buildPalaceCatalogGroupedQueryKey } from '@/modules/content/ui/palace-catalog/model/palaceCatalog'
 
 const navigate = vi.fn()
 const searchParams = new URLSearchParams()
-const setSearchParams = vi.fn()
 
 vi.mock('react-router-dom', () => ({
   Link: ({ children, to, ...rest }: { children: React.ReactNode; to: string } & Record<string, unknown>) => <a href={to} {...rest}>{children}</a>,
+  Navigate: () => null,
+  useLocation: () => ({ pathname: '/palaces', search: '', hash: '', key: 'test', state: null }),
   useNavigate: () => navigate,
-  useSearchParams: () => [searchParams, setSearchParams],
 }))
 
 vi.mock('sonner', () => ({
@@ -158,12 +158,20 @@ const reviewedPalace = {
 
 const RealDate = Date
 
-function renderPalaceListPage() {
-  queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
-  return render(<QueryClientProvider client={queryClient}> <PalaceListPage /> </QueryClientProvider>)
+function panel(collapseSignal = 0) {
+  return (
+    <QueryClientProvider client={queryClient}>
+      <SubjectPalacePanel selectedSubjectId="1" showUncategorizedOnly={false} search={searchParams.get('search') ?? ''} collapseSignal={collapseSignal} />
+    </QueryClientProvider>
+  )
 }
 
-describe('PalaceListPage', () => {
+function renderPalaceListPage() {
+  queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+  return render(panel())
+}
+
+describe('SubjectPalacePanel (知识库右栏)', () => {
   beforeEach(() => {
     const fixedNow = new RealDate('2026-05-11T10:00:00Z')
     class MockDate extends RealDate {
@@ -226,11 +234,9 @@ describe('PalaceListPage', () => {
     expect(queryClient.getQueryData(buildPalaceCatalogGroupedQueryKey({ subject_id: '1' }))).toMatchObject({
       subjects: [{ subject: { id: 1, name: '中国近代史' } }],
     })
-    // 选中书架时页面标题显示书架名（无书架时才回退为「记忆宫殿」）。
-    expect(screen.getAllByRole('heading', { name: '中国近代史' }).length).toBeGreaterThan(0)
     expect(screen.queryByText('第 1 部分')).toBeNull()
     expect(screen.queryByText(/预计 1分 40秒/)).toBeNull()
-    expect(screen.getByRole('button', { name: '立即复习' })).toBeTruthy()
+    expect(screen.getByRole('button', { name: '复习' })).toBeTruthy()
     expect(screen.getByRole('link', { name: /做题/ })).toBeTruthy()
     // Inside one subject the tree starts at its chapters: no subject row.
     expect(screen.queryByRole('button', { name: /展开中国近代史|收起中国近代史/ })).toBeNull()
@@ -263,11 +269,11 @@ describe('PalaceListPage', () => {
   it('refreshes palace cards when the catalog invalidation event fires', async () => {
     renderPalaceListPage()
 
-    expect(await screen.findByRole('button', { name: '立即复习' })).toBeTruthy()
+    expect(await screen.findByRole('button', { name: '复习' })).toBeTruthy()
     window.dispatchEvent(new CustomEvent('palace-catalog:invalidated'))
 
     await waitFor(() => expect(getPalacesGroupedApi).toHaveBeenCalledTimes(2))
-    await waitFor(() => expect(screen.queryByRole('button', { name: '立即复习' })).toBeNull())
+    await waitFor(() => expect(screen.queryByRole('button', { name: '复习' })).toBeNull())
     expect(queryClient.getQueryState(buildPalaceCatalogGroupedQueryKey({ subject_id: '1' }))?.dataUpdateCount).toBe(2)
   })
 
@@ -321,22 +327,20 @@ describe('PalaceListPage', () => {
         ungrouped_palaces: [],
       }],
     })
-    renderPalaceListPage()
+    const view = renderPalaceListPage()
 
     expect(await screen.findByRole('button', { name: '另一座宫殿' })).toBeTruthy()
-    fireEvent.click(screen.getByRole('button', { name: '全部收起' }))
+    // 「全部收起」在知识库页头的 ⋯ 里，传进来的是一次收起信号。
+    view.rerender(panel(1))
     expect(screen.queryByRole('button', { name: '另一座宫殿' })).toBeNull()
     expect(screen.getByRole('button', { name: '展开第四节' })).toBeTruthy()
   })
 
-  it('clears search without dropping current subject context', async () => {
+  it('highlights the search text from the 知识库 header', async () => {
     searchParams.set('search', '教育')
     renderPalaceListPage()
 
     const highlights = await screen.findAllByText('教育')
     expect(highlights.some((highlight) => highlight.tagName === 'MARK')).toBe(true)
-    fireEvent.click(screen.getByRole('button', { name: '清除搜索' }))
-
-    await waitFor(() => { expect(setSearchParams).toHaveBeenCalled() })
   })
 })

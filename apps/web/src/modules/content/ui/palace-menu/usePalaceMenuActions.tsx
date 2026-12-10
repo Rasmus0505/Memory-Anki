@@ -348,7 +348,7 @@ export function usePalaceMenuActions(options: PalaceMenuActionsOptions = {}) {
     return buildSubjectMenu({
       openShelf: omit.has('openShelf')
         ? undefined
-        : { onSelect: () => navigate(`/palaces/list?subjectId=${subject.id}`) },
+        : { onSelect: () => navigate(`/palaces?subjectId=${subject.id}`) },
       openKnowledge: omit.has('openKnowledge')
         ? undefined
         : { onSelect: () => navigate(`/knowledge?subjectId=${subject.id}`) },

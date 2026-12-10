@@ -3,7 +3,7 @@ import type { MindMapNode } from './adapter'
 /** Auto-collapse deep branches once a palace exceeds this many nodes. */
 export const AUTO_COLLAPSE_MIN_NODES = 36
 
-export const AUTO_COLLAPSE_MAX_EXPANDED_DEPTH = 1
+export const AUTO_COLLAPSE_MAX_EXPANDED_DEPTH = 2
 
 export interface CollapseTreeIndex {
   byId: Map<string, MindMapNode>
