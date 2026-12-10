@@ -72,7 +72,7 @@ export default function ProfileFeedbackPage() {
   const reset = React.useCallback(() => { setDraftSettings(cloneSettings(DEFAULT_REVIEW_FEEDBACK_SETTINGS)) }, [])
 
   return (
-    <ProfileLayout title="反馈中心">
+    <ProfileLayout title="声音与反馈">
       <div className="space-y-6 pb-24">
         <Card className="overflow-hidden border-primary/25 bg-gradient-to-br from-primary/[0.08] via-card to-card">
           <CardHeader className="pb-4">

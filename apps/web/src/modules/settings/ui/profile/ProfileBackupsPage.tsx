@@ -28,7 +28,7 @@ import { getRuntimeInfoApi } from '@/modules/settings/domain/runtime-entity/api'
 import { Button } from '@/shared/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/shared/components/ui/card'
 import { Input } from '@/shared/components/ui/input'
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/shared/components/ui/tabs'
+import { Tabs, TabsContent } from '@/shared/components/ui/tabs'
 import { EmptyState } from '@/shared/components/state-placeholders'
 import { appConfirm } from '@/shared/components/ui/native-dialog'
 import { QuizTrashPanel } from '@/modules/settings/ui/profile/components/QuizTrashPanel'
@@ -177,15 +177,6 @@ export default function ProfileBackupsPage() {
   return (
     <ProfileLayout title="数据与备份" >
       <Tabs value={tab} onValueChange={(value) => setTab(normalizeTab(value))} className="space-y-4">
-        <TabsList className="h-auto flex-wrap rounded-lg border border-border/70 bg-background/90 p-1">
-          {DATA_TABS.map((item) => (
-            <TabsTrigger key={item.key} value={item.key} className="gap-2 rounded-xl px-4 py-2">
-              {item.key === 'danger' ? <AlertTriangle className="size-4" /> : null}
-              {item.label}
-            </TabsTrigger>
-          ))}
-        </TabsList>
-
         <TabsContent value="backups" className="space-y-4">
           <Card>
             <CardHeader><CardTitle className="text-base">数据库备份</CardTitle></CardHeader>

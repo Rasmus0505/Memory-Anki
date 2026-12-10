@@ -1,7 +1,7 @@
 import { useEffect, useState, type ReactNode } from 'react'
-import { Link } from 'react-router-dom'
+import { useSearchParams } from 'react-router-dom'
 import { ProfileSkeleton } from './ProfileSkeleton'
-import { HardDriveDownload, Keyboard, RefreshCw, Settings, Save } from 'lucide-react'
+import { RefreshCw, Save } from 'lucide-react'
 
 import { toast } from '@/shared/feedback/toast'
 import { ProfileLayout } from '@/modules/settings/ui/profile/ProfileLayout'
@@ -18,7 +18,9 @@ import { Input } from '@/shared/components/ui/input'
 interface ProfileSettingsPageProps { shortcutsSettings: ReactNode }
 
 export default function ProfileSettingsPage({ shortcutsSettings }: ProfileSettingsPageProps) {
-  const [tab, setTab] = useState<'config' | 'shortcuts' | 'runtime'>('config')
+  const [searchParams] = useSearchParams()
+  const section = searchParams.get('section')
+  const tab = section === 'shortcuts' || section === 'runtime' ? section : 'config'
   const [loading, setLoading] = useState(true)
   const [clientPreferencesReady, setClientPreferencesReady] = useState(false)
   const [pwaResetting, setPwaResetting] = useState(false)
@@ -64,31 +66,7 @@ export default function ProfileSettingsPage({ shortcutsSettings }: ProfileSettin
   if (loading) { return (<ProfileSkeleton />) }
 
   return (
-    <ProfileLayout title="复习与偏好" >
-
-      <div className="inline-flex h-9 items-center self-start rounded-lg bg-muted p-1 shadow-[inset_0_0_0_1px_var(--color-border)]" role="tablist" aria-label="复习与偏好分区">
-        {[
-          { key: 'config', label: '复习与调度', icon: Settings },
-          { key: 'shortcuts', label: '快捷键', icon: Keyboard },
-          { key: 'runtime', label: '本机运行时', icon: RefreshCw },
-        ].map(({ key, label, icon: Icon }) => (
-          <button
-            key={key}
-            type="button"
-            role="tab"
-            aria-selected={tab === key}
-            onClick={() => setTab(key as 'config' | 'shortcuts' | 'runtime')}
-            className={`flex h-7 items-center gap-1.5 rounded-md px-3 text-sm font-medium transition-[color,background-color,box-shadow] duration-200 ${
-              tab === key
-                ? 'bg-card text-foreground shadow-[0_0_0_1px_var(--color-border),0_1px_3px_rgb(0_0_0/0.08)]'
-                : 'text-muted-foreground hover:text-foreground'
-            }`}
-          >
-            <Icon className="size-4" />
-            {label}
-          </button>
-        ))}
-      </div>
+    <ProfileLayout title="考试与外观">
 
       {tab === 'shortcuts' ? (
         shortcutsSettings
@@ -143,18 +121,6 @@ export default function ProfileSettingsPage({ shortcutsSettings }: ProfileSettin
                 <RefreshCw className="size-4" />
                 手动更新 PWA
               </Button>
-            </CardContent>
-          </Card>
-          <Card>
-            <CardHeader>
-              <CardTitle className="flex items-center gap-2 text-base">
-                <HardDriveDownload className="size-4" />
-                数据迁移入口已移动
-              </CardTitle>
-            </CardHeader>
-            <CardContent className="space-y-3 text-sm text-muted-foreground">
-              <p>JSON、Markdown、全库 ZIP 与宫殿导入统一放在“数据与备份”，安全操作与清库操作已物理分离。</p>
-              <Button asChild variant="outline"><Link to="/profile/backups?tab=transfer">打开迁移与导入导出</Link></Button>
             </CardContent>
           </Card>
         </div>
