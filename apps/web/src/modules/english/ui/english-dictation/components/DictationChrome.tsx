@@ -45,7 +45,7 @@ export function DictationHeader({
   return (
     <header className="ed-header" data-testid="english-dictation-header">
       <div className="ed-header__left">
-        <button type="button" className="ed-icon-button" onClick={onBack} aria-label="返回英语片库">
+        <button type="button" className="ed-icon-button" onClick={onBack} aria-label="返回" title="返回上一页（Esc）">
           <ArrowLeft className="size-4" />
         </button>
         <div className="ed-header__title">

@@ -3,6 +3,7 @@ import { ChevronsLeft } from 'lucide-react'
 import { ChapterRail, QuestionCard } from '@/modules/quiz-flow/public'
 import { Skeleton } from '@/shared/components/ui/skeleton'
 import { QuizFlowCharge } from './QuizFlowCharge'
+import { QuizFlowEngineStrip, QuizFlowGoal } from './QuizFlowEngine'
 import { QuizFlowFooter } from './QuizFlowFooter'
 import { QuizFlowListPanel } from './QuizFlowListPanel'
 import { BatchDoneBanner, InlineWaitBanner, InterludeCard, SettledStrip, SprintPaceChip } from './QuizFlowPieces'
@@ -12,6 +13,7 @@ import { mainStageAiTarget } from './quizFlowAiTarget'
 import { PreviewStage } from './remediation/PreviewStage'
 import { RemediationStage } from './remediation/RemediationStage'
 import type { QuizFlowWorkspaceModel } from './useQuizFlowWorkspace'
+import { useRouteActiveRef } from '@/shared/routing/RouteResidency'
 
 const RAIL_COLLAPSED_KEY = 'memory_anki.quiz_flow.rail_collapsed.v1'
 
@@ -41,8 +43,10 @@ export function QuizFlowDesktop({ vm }: { vm: QuizFlowWorkspaceModel }) {
   const [railCollapsed, toggleRail] = useRailCollapsed()
   const { setPanel, panel, stage } = vm
   // L 开关题单，M 开关章节地图（输入框里、带修饰键时不触发）。
+  const routeActiveRef = useRouteActiveRef()
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
+      if (!routeActiveRef.current) return // 页面在后台常驻时不响应键盘
       if (event.ctrlKey || event.metaKey || event.altKey || event.repeat) return
       const target = event.target as HTMLElement | null
       if (target && (target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName))) return
@@ -57,7 +61,7 @@ export function QuizFlowDesktop({ vm }: { vm: QuizFlowWorkspaceModel }) {
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [panel, setPanel, stage, toggleRail])
+  }, [routeActiveRef, panel, setPanel, stage, toggleRail])
   if (!session || !progress) return null
   const flow = session.settings.flow
   const nextDisabled = position >= visible.length - 1 && vm.interlude == null && !vm.pendingInterludes.length
@@ -88,7 +92,7 @@ export function QuizFlowDesktop({ vm }: { vm: QuizFlowWorkspaceModel }) {
         menu={vm.menu}
         scope={vm.scope}
         onClearScope={vm.railActions.onClearBatch}
-        statusSlot={<SprintPaceChip vm={vm} onlyWhenBehind />}
+        statusSlot={<><QuizFlowGoal vm={vm} /><SprintPaceChip vm={vm} onlyWhenBehind /></>}
       />
       <div className="flex min-h-0 flex-1 gap-4">
         <main className="relative mx-auto flex min-h-0 w-full min-w-0 max-w-[980px] flex-1 flex-col gap-2">
@@ -131,6 +135,7 @@ export function QuizFlowDesktop({ vm }: { vm: QuizFlowWorkspaceModel }) {
                   onSaveEdit={(form) => void answering.saveEdit(current, form)}
                   onDelete={() => void answering.deleteQuestion(current)}
                   comboScopeKey={`quiz-flow:${session.round.round_id}`}
+                  topSlot={<QuizFlowEngineStrip vm={vm} className="-mt-1 mb-2" />}
                 />
                 </div>
               ) : (

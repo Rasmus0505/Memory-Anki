@@ -18,6 +18,7 @@ import {
 import { useQuizFeelConfig } from '@/modules/quiz/domain/quiz-entity/feel/QuizFeelContext'
 import { soundKeywordHit, soundKeywordMiss, soundSelfRate } from '@/modules/quiz/domain/quiz-entity/feel/quizFeelSound'
 import { flourish } from '@/modules/quiz/domain/quiz-entity/feel/quizFeelFx'
+import { useRouteActiveRef } from '@/shared/routing/RouteResidency'
 
 type SelfRating = NonNullable<QuizRuntimeState['selfRating']>
 const SELF_RATINGS: { value: SelfRating; label: string; hint: string }[] = [
@@ -181,9 +182,11 @@ export function ShortAnswerBlock({
     },
     [flavor, onStateChange],
   )
+  const routeActiveRef = useRouteActiveRef()
   useEffect(() => {
     if (!needsRating || !captureShortcuts) return
     const handleKeyDown = (event: KeyboardEvent) => {
+      if (!routeActiveRef.current) return // 页面在后台常驻时不响应键盘
       if (event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey) return
       const target = event.target
       if (target instanceof HTMLElement && (target.isContentEditable || TEXT_ENTRY_TAGS.has(target.tagName))) return
@@ -195,11 +198,12 @@ export function ShortAnswerBlock({
     }
     window.addEventListener('keydown', handleKeyDown)
     return () => window.removeEventListener('keydown', handleKeyDown)
-  }, [captureShortcuts, needsRating, rate])
+  }, [routeActiveRef, captureShortcuts, needsRating, rate])
 
   useEffect(() => {
     if (submitted || !captureShortcuts) return
     const handleKeyDown = (event: KeyboardEvent) => {
+      if (!routeActiveRef.current) return // 页面在后台常驻时不响应键盘
       if (event.defaultPrevented || !isShortcutSubmitKey(event)) return
       const target = event.target
       if (!(target instanceof HTMLElement)) {
@@ -218,7 +222,7 @@ export function ShortAnswerBlock({
     }
     window.addEventListener('keydown', handleKeyDown)
     return () => window.removeEventListener('keydown', handleKeyDown)
-  }, [captureShortcuts, submitted, submit])
+  }, [routeActiveRef, captureShortcuts, submitted, submit])
 
   return (
     <div ref={rootRef} className="space-y-3" data-quiz-question-interaction="short-answer">

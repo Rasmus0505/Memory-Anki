@@ -1,4 +1,5 @@
 import { useEffect, useRef, type RefObject } from 'react'
+import { useRouteActiveRef } from '@/shared/routing/RouteResidency'
 
 export function useJellyKeyboard(
   enabled: boolean,
@@ -8,9 +9,11 @@ export function useJellyKeyboard(
   const handlerRef = useRef(onKey)
   handlerRef.current = onKey
 
+  const routeActiveRef = useRouteActiveRef()
   useEffect(() => {
     if (!enabled) return undefined
     const listener = (event: KeyboardEvent) => {
+      if (!routeActiveRef.current) return // 页面在后台常驻时不响应键盘
       if (event.ctrlKey || event.metaKey || event.altKey || event.isComposing) return
       const target = event.target
       if (target instanceof HTMLElement && (target.isContentEditable || target.closest('input, textarea, select'))) return
@@ -24,7 +27,7 @@ export function useJellyKeyboard(
     }
     window.addEventListener('keydown', listener)
     return () => window.removeEventListener('keydown', listener)
-  }, [enabled, rootRef])
+  }, [routeActiveRef, enabled, rootRef])
 }
 
 /** 按下 Enter 时点击本题的提交按钮（未禁用时）。 */

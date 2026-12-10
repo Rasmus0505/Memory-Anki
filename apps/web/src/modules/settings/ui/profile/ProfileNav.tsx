@@ -1,4 +1,4 @@
-import { Archive, Bot, Cpu, GraduationCap, HardDriveDownload, Keyboard, Trash2, TriangleAlert, Volume2 } from 'lucide-react'
+import { Archive, Bot, BrainCircuit, Cpu, GraduationCap, HardDriveDownload, Keyboard, Sprout, Trash2, TriangleAlert, Volume2 } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
 import { Link, useLocation } from 'react-router-dom'
 import { cn } from '@/shared/lib/utils'
@@ -13,10 +13,12 @@ const GROUPS: { label: string; items: NavItem[] }[] = [
   {
     label: '学习',
     items: [
+      { href: '/profile/growth', label: '成长', icon: Sprout },
       { href: '/profile', label: '考试与外观', icon: GraduationCap },
       { href: '/profile/feedback', label: '声音与反馈', icon: Volume2 },
       { href: '/profile?section=shortcuts', label: '快捷键', icon: Keyboard },
       { href: '/profile/ai', label: 'AI', icon: Bot },
+      { href: '/profile/engine', label: '学习引擎', icon: BrainCircuit },
     ],
   },
   {

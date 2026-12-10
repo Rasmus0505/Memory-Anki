@@ -21,4 +21,10 @@ export interface QuizRuntimeState {
   selfRating?: 'remembered' | 'fuzzy' | 'forgot'
   skipped?: boolean
   rating?: number
+  /** 诚实键（学习引擎）：作答前按「不会」= unknown；答对后按「蒙的」= guess。引擎据此不给记忆加分。 */
+  honest?: 'guess' | 'unknown'
+  /** 第一次动手（选第一个选项 / 敲第一个字）前的犹豫时长。 */
+  hesitation_ms?: number
+  /** 判定前撤掉已选选项的次数（改主意）。 */
+  changes?: number
 }

@@ -1,15 +1,16 @@
 from __future__ import annotations
 
 import json
+import logging
 import uuid
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import datetime
 from typing import Any
 
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
-from memory_anki.core.time import utc_now_naive
+from memory_anki.core.time import utc_now, utc_now_naive
 from memory_anki.infrastructure.db._tables.study import QuestionAttempt, ReviewLog, StudyRound
 from memory_anki.modules.study_engine import as_utc
 from memory_anki.modules.study_engine.calendar import DEFAULT_CALENDAR
@@ -60,6 +61,7 @@ WINDOW = 12
 # phase), not the learner's preferences. They must never leak into the next round.
 ROUND_ONLY_FLOW_KEYS = frozenset({"batch_unit_ids", "deferred_unit_ids", "manual_ratings", "stage", "settled_scopes"})
 DEFAULT_SETTINGS_KEY = "client_preferences.quiz_flow_defaults"
+logger = logging.getLogger(__name__)
 
 
 def _preference_part(stored: dict[str, Any]) -> dict[str, Any]:
@@ -147,13 +149,21 @@ def _sprint_ids(session: Session, row: StudyRound, now: datetime) -> list[int]:
 
 
 def compute(session: Session, row: StudyRound, now: datetime) -> Computed:
+    from memory_anki.modules.learning_engine.public.queries import (
+        engine_mode,
+        flagged_ids,
+        order_pool,
+    )
+
     state, last_seq = load_quiz_round(session, row.round_id)
     settings = quiz_settings(row)
     progress = state.progress
+    adaptive = engine_mode(session) == "adaptive"
     inputs = load_flow_inputs(
         session,
         scope=round_scope(row),
-        settings=settings,
+        # 接管模式下“近期答对过就跳过”由引擎按记忆状态决定，不再按固定天数
+        settings=replace(settings, skip_recent_days=0) if adaptive else settings,
         sprint_ids=_sprint_ids(session, row, now),
         skipped_palace_ids=progress.skipped_palace_ids,
         round_id=row.round_id,
@@ -164,6 +174,13 @@ def compute(session: Session, row: StudyRound, now: datetime) -> Computed:
         ),
     )
     pool = build_pool(inputs.request)
+    flagged = flagged_ids(session) - inputs.request.pinned_ids
+    if flagged:
+        pool = replace(pool, question_ids=[q for q in pool.question_ids if q not in flagged])
+    if adaptive:
+        ordered = order_pool(session, list(pool.question_ids), now=now, pinned=inputs.request.pinned_ids)
+        if ordered is not None:
+            pool = replace(pool, question_ids=ordered)
     progress = rescope(state.progress, pool, settings)
     return Computed(inputs, pool, settings, progress, state, last_seq)
 
@@ -250,7 +267,19 @@ def _payload(session: Session, row: StudyRound, c: Computed, *, with_questions: 
         "questions": _questions_window(session, c.progress) if with_questions else [],
         "today": DEFAULT_CALENDAR.study_day_of(as_utc(utc_now_naive())).isoformat(),
         "sprint": _sprint_pace(session, row),
+        "engine": _engine_payload(session, c),
     }
+
+
+def _engine_payload(session: Session, c: Computed) -> dict[str, Any] | None:
+    """自适应引擎：模式、今日达标、每题小标签。引擎出错不影响刷题。"""
+    from memory_anki.modules.learning_engine.public.queries import flow_payload
+
+    try:
+        return flow_payload(session, list(c.progress.question_ids), now=utc_now())
+    except Exception:  # noqa: BLE001 — 引擎是附加信息，任何问题都不能挡住刷题
+        logger.exception("learning engine payload failed")
+        return None
 
 
 def _sprint_pace(session: Session, row: StudyRound) -> dict[str, Any] | None:
@@ -505,7 +534,34 @@ def post_events(
         "last_seq": last_seq,
         "progress": encode_progress(state.progress),
         "unit_ratings": ratings,
+        "moments": _moments(session, applied),
+        "engine_goal": _engine_goal(session, now),
     }
+
+
+def _engine_goal(session: Session, now: datetime) -> dict[str, Any] | None:
+    from memory_anki.modules.learning_engine.public.queries import goal_now
+
+    try:
+        return goal_now(session, now=now)
+    except Exception:  # noqa: BLE001
+        logger.exception("learning engine goal failed")
+        return None
+
+
+def _moments(session: Session, applied: list[RoundEvent]) -> dict[str, Any]:
+    """答后瞬间（涟漪 / 当场诊断 / 解锁 / 里程碑），按客户端事件号返回。"""
+    from memory_anki.modules.learning_engine.public.queries import moments_for
+
+    ids = [e.event_id for e in applied if e.kind == "answered" and e.state.get("resolved") is True]
+    if not ids:
+        return {}
+    try:
+        found = moments_for(session, [f"attempt:{eid}" for eid in ids])
+    except Exception:  # noqa: BLE001
+        logger.exception("learning engine moments failed")
+        return {}
+    return {eid: found[f"attempt:{eid}"] for eid in ids if f"attempt:{eid}" in found}
 
 
 def update_settings(

@@ -107,6 +107,16 @@ export function getSectionHierarchyChain(fullPath: string): string[] {
   if (chain[0] !== root) { chain.unshift(root) }
   return chain
 }
+/**
+ * 两个页面是不是「上下级」（一个在另一个的层级链上）。
+ * 上下级之间切换用纵深动画；平级切换（换区、英语三块之间）直接换，不做动画。
+ */
+export function isHierarchicalMove(fromPathname: string, toPathname: string): boolean {
+  if (fromPathname === toPathname) return false
+  const chainOf = (path: string) => getSectionHierarchyChain(path).map(readNavigationPathname)
+  return chainOf(toPathname).includes(fromPathname) || chainOf(fromPathname).includes(toPathname)
+}
+
 /** Human-readable label for a full path (tooltips / history chrome). */
 export function describeNavigationPath(fullPath: string): string {
   const pathname = readNavigationPathname(fullPath)
@@ -126,6 +136,13 @@ export function describeNavigationPath(fullPath: string): string {
   if (/^\/palaces\/\d+\/quiz$/.test(pathname)) return '配套习题'
   if (/^\/palaces\/\d+\/review$/.test(pathname)) return '宫殿复习'
   if (/^\/palaces\/\d+$/.test(pathname)) return '宫殿'
+  if (pathname === '/profile') return '设置'
+  if (pathname === '/profile/ai') return 'AI 设置'
+  if (pathname === '/profile/backups') return '备份'
+  if (pathname === '/profile/feedback') return '反馈'
+  if (pathname === '/profile/growth') return '成长'
+  if (pathname === '/profile/engine') return '学习引擎'
+  if (/^\/palaces\/\d+\/units$/.test(pathname)) return '单元评分'
   if (pathname === '/progress') return '学习进度'
   if (pathname === '/exam') return '考试作战室'
   if (pathname === '/dashboard' || pathname === '/') return '今日学案'

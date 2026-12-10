@@ -1,4 +1,5 @@
 from . import (  # noqa: F401
+    adaptive,
     english,
     english_reading,
     knowledge,

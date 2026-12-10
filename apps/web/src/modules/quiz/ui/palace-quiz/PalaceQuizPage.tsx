@@ -25,6 +25,7 @@ import {
   palaceQuizSameInteraction,
   type PalaceQuizLiveView,
 } from '@/modules/quiz/ui/palace-quiz/model/palaceQuizLiveView'
+import { useUnfinishedWork } from '@/shared/navigation/unfinishedWork'
 
 export interface PalaceQuizAnswerWindowProps {
   open: boolean
@@ -43,6 +44,7 @@ export default function PalaceQuizPage({ AnswerWindow }: { AnswerWindow?: Compon
   const { id } = useParams()
   const [searchParams, setSearchParams] = useSearchParams()
   const [answerLaunch, setAnswerLaunch] = useState<{ questionId?: number } | null>(null)
+  useUnfinishedWork(answerLaunch ? '宫殿习题' : null)
   const parsedPalaceId = id ? Number(id) : null
   const palaceId =
     parsedPalaceId != null && Number.isFinite(parsedPalaceId) && parsedPalaceId > 0 ? parsedPalaceId : null

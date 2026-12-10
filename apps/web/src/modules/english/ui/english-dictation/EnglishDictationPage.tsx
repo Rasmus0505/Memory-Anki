@@ -1,6 +1,6 @@
 import '@/styles/english-dictation.css'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { useNavigate, useParams } from 'react-router-dom'
+import { useParams } from 'react-router-dom'
 import { LoaderCircle } from 'lucide-react'
 import { toast } from 'sonner'
 import type { EnglishCourseDetail, EnglishCourseSentence } from '@/shared/api/contracts'
@@ -50,6 +50,9 @@ import {
 } from './dictationControllerUtils'
 import { useDictationSettings } from './useDictationSettings'
 import { useDictationPlayback } from './useDictationPlayback'
+import { useRouteActiveRef } from '@/shared/routing/RouteResidency'
+import { useUnfinishedWork } from '@/shared/navigation/unfinishedWork'
+import { useBackOr } from '@/shared/navigation/appHistory'
 
 const WRONG_CLEAR_DELAY_MS = 480
 const SUMMARY_DELAY_MS = 900
@@ -58,7 +61,7 @@ const AUTO_ADVANCE_DELAY_MS = 1_100
 export function EnglishDictationPage() {
   const { id } = useParams<{ id: string }>()
   const courseId = Number(id)
-  const navigate = useNavigate()
+  const backToLibrary = useBackOr('/english/listening')
 
   const [course, setCourse] = useState<EnglishCourseDetail | null>(null)
   const [loading, setLoading] = useState(true)
@@ -73,6 +76,8 @@ export function EnglishDictationPage() {
   const [flash, setFlash] = useState<string | null>(null)
   const [roundStartedAt, setRoundStartedAt] = useState(() => Date.now())
   const [summaryDurationMs, setSummaryDurationMs] = useState(0)
+  // 这一轮写了几句还没写完：离开时提醒，并让这一页常驻（句子进度已存到服务器）。
+  useUnfinishedWork(course && roundCompleted.size > 0 && !summaryOpen ? `听写 · ${course.title}` : null)
 
   const videoRef = useRef<HTMLVideoElement>(null)
   const typingInputRef = useRef<HTMLInputElement>(null)
@@ -547,7 +552,7 @@ export function EnglishDictationPage() {
         } else if (event.key === 'Escape') {
           event.preventDefault()
           event.stopPropagation()
-          navigate('/english/listening')
+          backToLibrary()
         }
         return
       }
@@ -587,21 +592,22 @@ export function EnglishDictationPage() {
         typeChar(event.key)
       }
     },
-    [handleKeyAction, navigate, resetSentence, restartRound, settingsRef, typeChar],
+    [backToLibrary, handleKeyAction, resetSentence, restartRound, settingsRef, typeChar],
   )
 
   handlerRef.current = handleGlobalKeyDown
 
+  const routeActiveRef = useRouteActiveRef()
   useEffect(() => {
-    const listener = (event: KeyboardEvent) => handlerRef.current(event)
+    const listener = (event: KeyboardEvent) => { if (routeActiveRef.current) handlerRef.current(event) }
     window.addEventListener('keydown', listener, true)
     return () => window.removeEventListener('keydown', listener, true)
-  }, [])
+  }, [routeActiveRef])
 
   const handleBack = useCallback(() => {
     videoRef.current?.pause()
-    navigate('/english/listening')
-  }, [navigate, videoRef])
+    backToLibrary()
+  }, [backToLibrary, videoRef])
 
   const summaryStats = useMemo(
     () => buildSummaryStats(course, roundCompleted, statsByIndex, summaryDurationMs),

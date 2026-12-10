@@ -19,6 +19,9 @@ import type {
 } from '../../domain/english-practice/types'
 import { EnglishQuestionPane } from './EnglishQuestionPane'
 import { InteractivePassageArticle } from './InteractivePassageArticle'
+import { useRouteActiveRef } from '@/shared/routing/RouteResidency'
+import { useUnfinishedWork } from '@/shared/navigation/unfinishedWork'
+import { useBackOr } from '@/shared/navigation/appHistory'
 
 /** 做得最靠后那题之后的第一道空题；后面没空题就回到最早漏掉的；全做完回第 1 题。 */
 function resumeQuestionIndex(questions: readonly { id: string }[], answers: Record<string, string>) {
@@ -31,9 +34,12 @@ function resumeQuestionIndex(questions: readonly { id: string }[], answers: Reco
 }
 
 export default function EnglishPracticeStageView() {
+  const backToList = useBackOr('/english/practice')
   const { passageId = '' } = useParams()
   const [passage, setPassage] = useState<EnglishPracticePassage | null>(null)
   const [attempt, setAttempt] = useState<EnglishPassageAttempt | null>(null)
+  // 答了几题还没交卷：离开时提醒「进度已保存」，并让这一页常驻（答案已逐题存到服务器）。
+  useUnfinishedWork(attempt && !attempt.graded && passage && Object.keys(attempt.answers).length > 0 ? `英语真题 · ${passage.title}` : null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
 
@@ -181,8 +187,10 @@ export default function EnglishPracticeStageView() {
     void persistAttempt(nextAttempt, { graded: true, elapsedMs })
   }, [attempt, currentElapsedMs, persistAttempt])
 
+  const routeActiveRef = useRouteActiveRef()
   useEffect(() => {
     function onKeyDown(e: KeyboardEvent) {
+      if (!routeActiveRef.current) return // 页面在后台常驻时不响应键盘
       const tag = (e.target as HTMLElement | null)?.tagName
       if (tag === 'INPUT' || tag === 'TEXTAREA') return
       if (e.key === 'ArrowLeft') {
@@ -200,7 +208,7 @@ export default function EnglishPracticeStageView() {
     }
     window.addEventListener('keydown', onKeyDown)
     return () => window.removeEventListener('keydown', onKeyDown)
-  }, [attempt, currentQuestion, handleSelectOption, handleSubmitAll, questions.length])
+  }, [routeActiveRef, attempt, currentQuestion, handleSelectOption, handleSubmitAll, questions.length])
 
   function startSplitDrag(axis: 'vertical' | 'horizontal', e: ReactPointerEvent<HTMLDivElement>) {
     e.preventDefault()
@@ -253,13 +261,14 @@ export default function EnglishPracticeStageView() {
     <div className="flex h-dvh flex-col overflow-hidden bg-background" data-testid="english-practice-stage" >
       <header className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-border/70 bg-card px-3 pb-2 pt-[calc(var(--safe-top)+0.5rem)] sm:px-4">
         <div className="flex min-w-0 items-center gap-2">
-          <Link
-            to="/english/practice"
+          <button
+            type="button"
+            onClick={backToList}
             className="inline-flex size-9 shrink-0 items-center justify-center rounded-lg border border-border bg-background text-muted-foreground hover:text-foreground"
-            aria-label="返回列表"
+            aria-label="返回" title="返回上一页"
           >
             <ArrowLeft className="size-4" />
-          </Link>
+          </button>
           <div className="min-w-0 truncate text-sm font-semibold text-foreground">{passage.title}</div>
         </div>
 

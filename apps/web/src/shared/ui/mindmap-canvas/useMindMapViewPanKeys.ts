@@ -4,6 +4,7 @@ import {
   isKeyboardOverlayTarget,
   isKeyboardShortcutSuspended,
 } from '@/shared/keyboard/keyboardTargets'
+import { useRouteActiveRef } from '@/shared/routing/RouteResidency'
 
 export const MINDMAP_KEYBOARD_PAN_SPEED_PX_PER_SEC = 600
 
@@ -69,6 +70,7 @@ export interface MindMapViewPanKeysOptions {
 }
 
 export function useMindMapViewPanKeys({ enabled, panBy, endPan }: MindMapViewPanKeysOptions) {
+  const routeActiveRef = useRouteActiveRef()
   useEffect(() => {
     if (!enabled || typeof window === 'undefined') return undefined
     const pressed = new Set<PanKeyCode>()
@@ -93,6 +95,7 @@ export function useMindMapViewPanKeys({ enabled, panBy, endPan }: MindMapViewPan
     }
 
     const handleKeyDown = (event: KeyboardEvent) => {
+      if (!routeActiveRef.current) return // 页面在后台常驻时不响应键盘
       if (!isPanKeyEvent(event)) return
       // The key belongs to the camera even when the pan is already running:
       // otherwise the browser turns it into caret/history navigation.
@@ -131,7 +134,7 @@ export function useMindMapViewPanKeys({ enabled, panBy, endPan }: MindMapViewPan
       if (pressed.size > 0) endPan()
       pressed.clear()
     }
-  }, [enabled, endPan, panBy])
+  }, [routeActiveRef, enabled, endPan, panBy])
 }
 
 function nowMs() {

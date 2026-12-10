@@ -3,9 +3,9 @@ import { useLocation, useNavigate } from 'react-router-dom'
 import { readLastPageHistoryWorkspacePath } from './pageHistoryStore'
 import { getPageHistoryWorkspaceId, startPageHistoryWorkspaceHeartbeat } from './pageHistoryWorkspace'
 
-const LAUNCH_RESTORED_KEY = 'memory-anki.page-history.launch-restored'
+export const LAUNCH_RESTORED_KEY = 'memory-anki.page-history.launch-restored'
 
-function isStandalonePwa() {
+export function isStandalonePwa() {
   const standaloneNavigator = navigator as Navigator & { standalone?: boolean }
   return standaloneNavigator.standalone === true || window.matchMedia?.('(display-mode: standalone)').matches === true
 }

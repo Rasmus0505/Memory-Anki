@@ -6,6 +6,7 @@ import { resolvePageHistoryKey, resolvePageHistorySection } from './pageHistoryR
 import { createPageHistorySnapshot, readPageHistorySnapshot, savePageHistorySnapshot } from './pageHistoryStore'
 import type { PageHistoryCapture, PageHistorySnapshot } from './pageHistoryTypes'
 import { getPageHistoryWorkspaceId } from './pageHistoryWorkspace'
+import { readResidentScroll } from '@/shared/navigation/residentScroll'
 
 export interface PageHistoryAdapterOptions {
   location: Location
@@ -29,14 +30,30 @@ function captureMarkedScrollPositions(pathname: string, windowScrollY: number) {
   return positions
 }
 
+/**
+ * 重开后恢复滚动：页面内容往往是异步加载的，第一帧高度不够，滚动会被夹到顶部。
+ * 这里在 2 秒内逐帧重试，直到滚到位；用户自己一动滚轮/手指就立刻停手。
+ */
 function restoreMarkedScrollPositions(pathname: string, positions: Record<string, number>) {
-  requestAnimationFrame(() => {
-    if (!navigator.userAgent.includes('jsdom')) { window.scrollTo({ top: positions.window ?? 0, behavior: 'auto' }) }
+  const targetWindow = positions.window ?? 0
+  const startedAt = performance.now()
+  let cancelled = false
+  const cancel = () => { cancelled = true }
+  const userEvents = ['wheel', 'touchstart', 'keydown', 'pointerdown'] as const
+  for (const type of userEvents) window.addEventListener(type, cancel, { once: true, passive: true })
+  const stop = () => { for (const type of userEvents) window.removeEventListener(type, cancel) }
+  const step = () => {
+    if (cancelled) { stop(); return }
+    if (!navigator.userAgent.includes('jsdom')) window.scrollTo({ top: targetWindow, behavior: 'auto' })
     routeRoot(pathname)?.querySelectorAll<HTMLElement>('[data-page-history-scroll-key]').forEach((element) => {
       const key = element.dataset.pageHistoryScrollKey
       if (key && Number.isFinite(positions[key])) element.scrollTop = positions[key]
     })
-  })
+    const reached = navigator.userAgent.includes('jsdom') || Math.abs(window.scrollY - targetWindow) < 2
+    if (reached || performance.now() - startedAt > 2000) { stop(); return }
+    requestAnimationFrame(step)
+  }
+  requestAnimationFrame(step)
 }
 
 export function usePageHistoryAdapter({ location, ready = true, capture, restore, validate }: PageHistoryAdapterOptions) {
@@ -63,7 +80,7 @@ export function usePageHistoryAdapter({ location, ready = true, capture, restore
       locationKey: location.key,
       workspaceId: getPageHistoryWorkspaceId(),
       scrollPositions: {
-        ...captureMarkedScrollPositions(location.pathname, activeWindowScrollRef.current),
+        ...captureMarkedScrollPositions(location.pathname, readResidentScroll(location.pathname) ?? activeWindowScrollRef.current),
         ...captured.scrollPositions,
       },
       uiState: captured.uiState ?? {},
@@ -74,7 +91,11 @@ export function usePageHistoryAdapter({ location, ready = true, capture, restore
 
   useLayoutEffect(() => {
     if (!isActive || !ready || restoredKeyRef.current === location.key) return
+    // 已经挂着的常驻页面再次出现时，页面本身原样还在，整窗滚动由 AppRouter 还原；
+    // 只有第一次挂载（重开、被放掉后重新打开）才需要从快照恢复。
+    const firstActivation = restoredKeyRef.current === null
     restoredKeyRef.current = location.key
+    if (!firstActivation) return
     const snapshot = readPageHistorySnapshot(location.key, pageKey)
     if (!snapshot) return
     if (validateRef.current && !validateRef.current(snapshot)) {

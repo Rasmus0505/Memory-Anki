@@ -17,6 +17,7 @@ import type { QuizFlowStore, QuizFlowSnapshot } from '@/modules/quiz-flow/public
 import type { PalaceQuizQuestion } from '@/shared/api/contracts'
 import { dispatchGlobalFeedback } from '@/shared/feedback/globalFeedbackModel'
 import { toast } from '@/shared/feedback/toast'
+import { markHonestApi } from '@/modules/learning-engine/public'
 
 export function useQuizFlowAnswering(store: QuizFlowStore, snapshot: QuizFlowSnapshot) {
   const [drafts, setDrafts] = useState<Record<number, QuizRuntimeState>>({})
@@ -31,12 +32,34 @@ export function useQuizFlowAnswering(store: QuizFlowStore, snapshot: QuizFlowSna
     return saved ? { ...saved, ...drafts[id] } : drafts[id] ?? {}
   }, [drafts])
 
+  // 学习引擎的行为信号：犹豫多久才动手、判定前改了几次主意。只在本题判定时一并写进作答。
+  const behaviorRef = useRef(new Map<number, { hesitationMs?: number; changes: number }>())
+
   const updateState = useCallback((id: number, updater: (current: QuizRuntimeState) => QuizRuntimeState) => {
     const before = readState(id)
     const next = updater(before)
+    if (!before.resolved) {
+      const behavior = behaviorRef.current.get(id) ?? { changes: 0 }
+      const touched = touchedSomething(before, next)
+      if (touched && behavior.hesitationMs == null) behavior.hesitationMs = dwell.elapsedMs(id) ?? undefined
+      behavior.changes += removedSelections(before, next)
+      behaviorRef.current.set(id, behavior)
+    }
     if (next.resolved && !before.resolved) {
+      const behavior = behaviorRef.current.get(id)
+      behaviorRef.current.delete(id)
+      const durationMs = dwell.elapsedMs(id) ?? undefined
       store.dispatch(
-        { kind: 'answered', question_id: id, state: { ...next, duration_ms: dwell.elapsedMs(id) ?? undefined } as QuizRuntimeState },
+        {
+          kind: 'answered',
+          question_id: id,
+          state: {
+            ...next,
+            duration_ms: durationMs,
+            hesitation_ms: behavior?.hesitationMs ?? durationMs,
+            ...(behavior?.changes ? { changes: behavior.changes } : {}),
+          } as QuizRuntimeState,
+        },
         { immediate: true },
       )
       setDrafts((current) => {
@@ -122,6 +145,29 @@ export function useQuizFlowAnswering(store: QuizFlowStore, snapshot: QuizFlowSna
     }
   }, [store])
 
+  /** 作答前「不会」：直接判为没答出（看答案），记 honest=unknown。 */
+  const markUnknown = useCallback((question: PalaceQuizQuestion) => {
+    updateState(question.id, (current) => ({ ...current, resolved: true, correct: false, honest: 'unknown' }))
+  }, [updateState])
+
+  /** 答对后「蒙的」：本地先显示，作答送达后再告诉引擎（不重新计一次作答）。 */
+  const markGuess = useCallback(async (question: PalaceQuizQuestion, guess: boolean) => {
+    setDrafts((current) => {
+      const next = { ...(current[question.id] ?? {}) }
+      if (guess) next.honest = 'guess'
+      else delete next.honest
+      return { ...current, [question.id]: next }
+    })
+    const roundId = snapshotRef.current.session?.round.round_id
+    if (!roundId) return
+    try {
+      await store.flush()
+      await markHonestApi(roundId, question.id, guess ? 'guess' : null)
+    } catch {
+      toast.error('“蒙的”没记上，稍后再按一次')
+    }
+  }, [store])
+
   const stateOf = useCallback((id: number): QuizRuntimeState | undefined => {
     const saved = snapshot.progress?.states[id]
     return saved ? { ...saved, ...drafts[id] } : drafts[id]
@@ -139,5 +185,25 @@ export function useQuizFlowAnswering(store: QuizFlowStore, snapshot: QuizFlowSna
     saving,
     saveEdit,
     deleteQuestion,
+    markUnknown,
+    markGuess,
   }
+}
+
+function selectionOf(state: QuizRuntimeState): string[] {
+  if (state.selectedOptionIds?.length) return state.selectedOptionIds
+  return state.selectedOptionId ? [state.selectedOptionId] : []
+}
+
+/** 这次更新是否算「动手了」：选了选项，或答案文本从空变成有字。 */
+function touchedSomething(before: QuizRuntimeState, next: QuizRuntimeState): boolean {
+  if (selectionOf(next).length > selectionOf(before).length) return true
+  if (!before.shortAnswerText && next.shortAnswerText) return true
+  return Boolean(next.resolved)
+}
+
+/** 撤掉了几个之前选中的选项（单选换选项也算一次）。 */
+function removedSelections(before: QuizRuntimeState, next: QuizRuntimeState): number {
+  const kept = new Set(selectionOf(next))
+  return selectionOf(before).filter((id) => !kept.has(id)).length
 }

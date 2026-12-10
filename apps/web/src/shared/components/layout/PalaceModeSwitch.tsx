@@ -3,6 +3,7 @@ import { Eye, PenLine } from 'lucide-react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { isEditableKeyboardTarget, isKeyboardOverlayTarget, isKeyboardShortcutSuspended } from '@/shared/keyboard/keyboardTargets'
 import { cn } from '@/shared/lib/utils'
+import { useRouteActiveRef } from '@/shared/routing/RouteResidency'
 
 /**
  * 宫殿只有一页：查看 / 编辑 两种状态，用这个开关切换（E 键也行）。
@@ -12,8 +13,10 @@ export function PalaceModeSwitch({ palaceId, mode }: { palaceId: number; mode: '
   const navigate = useNavigate()
   const { search } = useLocation()
 
+  const routeActiveRef = useRouteActiveRef()
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
+      if (!routeActiveRef.current) return // 页面在后台常驻时不响应键盘
       if (event.key.toLowerCase() !== 'e' || event.ctrlKey || event.metaKey || event.altKey || event.shiftKey || event.repeat) return
       if (isEditableKeyboardTarget(event.target) || isKeyboardOverlayTarget(event.target) || isKeyboardShortcutSuspended()) return
       event.preventDefault()
@@ -21,7 +24,7 @@ export function PalaceModeSwitch({ palaceId, mode }: { palaceId: number; mode: '
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [mode, navigate, palaceId, search])
+  }, [routeActiveRef, mode, navigate, palaceId, search])
 
   const item = (value: 'view' | 'edit', label: string, Icon: typeof Eye) => (
     <button

@@ -40,6 +40,7 @@ import type {
   LookupHistoryItem,
 } from './types'
 import { LOOKUP_PANEL_MIN_HEIGHT, LOOKUP_PANEL_MIN_WIDTH, LOOKUP_PANEL_WIDTH } from './types'
+import { useRouteActiveRef } from '@/shared/routing/RouteResidency'
 
 export type LookupResizeDirection = 'n' | 'e' | 's' | 'w' | 'nw' | 'ne' | 'se' | 'sw'
 
@@ -116,6 +117,7 @@ export function useEnglishLookup({ isActive }: UseEnglishLookupOptions) {
     if (!isActive) reset()
   }, [isActive, reset])
 
+  const routeActiveRef = useRouteActiveRef()
   useEffect(() => {
     if (!isActive || !panel.open) return
 
@@ -133,6 +135,7 @@ export function useEnglishLookup({ isActive }: UseEnglishLookupOptions) {
     }
 
     const onKeyDown = (event: KeyboardEvent) => {
+      if (!routeActiveRef.current) return // 页面在后台常驻时不响应键盘
       if (event.key === 'Escape') { closePanel() }
     }
 
@@ -162,7 +165,7 @@ export function useEnglishLookup({ isActive }: UseEnglishLookupOptions) {
       document.removeEventListener('keydown', onKeyDown)
       window.removeEventListener('resize', onResize)
     }
-  }, [closePanel, isActive, panel.open])
+  }, [routeActiveRef, closePanel, isActive, panel.open])
 
   const pushHistory = useCallback((item: LookupHistoryItem) => {
     const stack = historyRef.current.slice(0, historyIndexRef.current + 1)

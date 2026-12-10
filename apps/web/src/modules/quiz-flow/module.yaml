@@ -12,7 +12,7 @@
   "workflows": [],
   "ports": [],
   "events": [],
-  "dependencies": ["quiz"],
+  "dependencies": ["quiz", "learning-engine"],
   "invariants": [],
   "requiredTests": ["src/modules/quiz-flow/model/quizFlowStore.test.ts"]
 }

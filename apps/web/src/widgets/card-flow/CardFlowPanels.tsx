@@ -1,10 +1,11 @@
 import { useEffect, useState } from 'react'
-import { ChevronDown, Clock, LayoutGrid, Trophy } from 'lucide-react'
+import { ChevronDown, Clock, Menu, Trophy } from 'lucide-react'
 import { openAppNav } from '@/shared/lib/appNav'
 import { Skeleton } from '@/shared/components/ui/skeleton'
 import { stripMindMapHtml } from '@/shared/lib/mindmapRichText'
 import { cn } from '@/shared/lib/utils'
 import type { CardOverview, CardRoundSummary } from './cardFlowApi'
+import { useRouteActiveRef } from '@/shared/routing/RouteResidency'
 
 function pu(palaces: number, units: number) {
   return units ? `${palaces} 宫 · ${units} 张` : '0'
@@ -28,8 +29,10 @@ export function CardFlowGate({ overview, showYesterday, onStart }: { overview: C
   const hasWork = !overview || (round?.remaining ?? 0) > 0 || (round?.waiting ?? 0) > 0
   const remaining = round?.remaining ?? 0
 
+  const routeActiveRef = useRouteActiveRef()
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
+      if (!routeActiveRef.current) return // 页面在后台常驻时不响应键盘
       if (event.key !== ' ' && event.key !== 'Enter') return
       const target = event.target as HTMLElement | null
       if (target?.closest('input, textarea, [contenteditable="true"], button, a')) return
@@ -38,7 +41,7 @@ export function CardFlowGate({ overview, showYesterday, onStart }: { overview: C
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [onStart])
+  }, [routeActiveRef, onStart])
 
   const facts = round ? [
     round.palaces ? `${round.palaces} 个宫殿` : '',
@@ -58,7 +61,7 @@ export function CardFlowGate({ overview, showYesterday, onStart }: { overview: C
         title="切换页面"
         className="qf-press absolute left-3 top-[calc(var(--safe-top)+0.75rem)] grid size-10 place-items-center rounded-full text-qf-muted hover:bg-qf-glass-hover hover:text-qf-ink md:hidden"
       >
-        <LayoutGrid className="size-5" />
+        <Menu className="size-5" />
       </button>
       <div className="m-auto flex w-full max-w-md flex-col items-center gap-6 text-center">
         <span className="text-xs tabular-nums text-qf-muted">

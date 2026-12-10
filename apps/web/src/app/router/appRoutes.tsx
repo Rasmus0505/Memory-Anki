@@ -6,6 +6,7 @@ import { lazyWithRetry } from '@/shared/lib/lazyWithRetry'
 import { readLastPageHistoryWorkspacePath } from '@/shared/page-history/pageHistoryStore'
 import { resolveRouteFallbackTarget } from '@/shared/routing/routeManifest'
 import { readLastEnglishZoneTarget } from '@/shared/routing/englishZone'
+import { resolveStartupRedirectTarget } from '@/shared/routing/routeRedirects'
 
 export const preloadPalaceViewPage = () => import('@/app/router/PalaceViewPage')
 export const preloadPalaceListPage = () => import('@/pages/library/PalaceListPage')
@@ -53,6 +54,8 @@ const ProfilePage = lazyWithRetry(preloadProfilePage)
 const ProfileFeedbackPage = lazyWithRetry(() => import('@/pages/settings/FeedbackSettingsPage'))
 const ProfileAiPage = lazyWithRetry(() => import('@/pages/settings/AiSettingsPage'))
 const ProfileBackupsPage = lazyWithRetry(() => import('@/pages/settings/BackupSettingsPage'))
+const ProfileGrowthPage = lazyWithRetry(() => import('@/pages/settings/GrowthPage'))
+const ProfileEnginePage = lazyWithRetry(() => import('@/pages/settings/LearningEnginePage'))
 
 function RouteFallback() {
   return <LoadingState text="正在加载页面…" />
@@ -67,10 +70,7 @@ function RouteNotFound({ pathname }: { pathname: string }) {
   return <Navigate to={target} replace />
 }
 
-export function resolveStartupRedirectTarget(lastWorkspacePath: string | null) {
-  const pathname = lastWorkspacePath?.split(/[?#]/, 1)[0]
-  return pathname && pathname !== '/' ? lastWorkspacePath : '/freestyle/quiz'
-}
+export { resolveStartupRedirectTarget }
 
 function StartupRedirect() {
   return <Navigate to={resolveStartupRedirectTarget(readLastPageHistoryWorkspacePath())} replace />
@@ -86,6 +86,8 @@ function LiveLocationRouteTable() {
   return <AppRouteTable location={location} />
 }
 
+// 别名路由（下面这些 <Navigate>）正常情况下由 AppRouter 在渲染前解析掉，
+// 不会走到这里；保留它们只是给直接渲染 AppRoutes 的测试和兜底用。
 function AppRouteTable({ location }: { location: Location }) {
   const fallbackPathname = location.pathname || '/'
   return (
@@ -128,6 +130,8 @@ function AppRouteTable({ location }: { location: Location }) {
           <Route path="/profile/feedback" element={<ProfileFeedbackPage />} />
           <Route path="/profile/ai" element={<ProfileAiPage />} />
           <Route path="/profile/backups" element={<ProfileBackupsPage />} />
+          <Route path="/profile/growth" element={<ProfileGrowthPage />} />
+          <Route path="/profile/engine" element={<ProfileEnginePage />} />
           <Route path="*" element={<RouteNotFound pathname={fallbackPathname} />} />
         </Routes>
       </RouteErrorBoundary>

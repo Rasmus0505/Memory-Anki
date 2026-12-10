@@ -11,7 +11,13 @@ from memory_anki.core.config import CACHE_DIR
 
 KEEP_LINES = 800
 TRIM_AT_LINES = 1_200
-SCENES = {"remediation": "补漏出题", "preview": "预习出题", "ask": "AI 问", "test": "测试连接"}
+SCENES = {
+    "remediation": "补漏出题",
+    "preview": "预习出题",
+    "ask": "AI 问",
+    "test": "测试连接",
+    "learning_engine": "学习引擎",
+}
 
 _lock = threading.Lock()
 _line_count: int | None = None

@@ -1,0 +1,20 @@
+{
+  "name": "learning-engine",
+  "owns": [
+    "learning engine API client and contracts",
+    "engine tag chip, honest key, after-answer moments, daily goal chip",
+    "science cards",
+    "growth report and engine health panels"
+  ],
+  "forbids": [
+    "private cross-module imports",
+    "deciding question order on the client (the server engine decides)"
+  ],
+  "publicEntry": "src/modules/learning-engine/public.ts",
+  "workflows": [],
+  "ports": [],
+  "events": [],
+  "dependencies": [],
+  "invariants": ["every explanation is plain words first; terms and sources only after a tap"],
+  "requiredTests": ["src/modules/learning-engine/ui/EngineStrip.test.tsx"]
+}

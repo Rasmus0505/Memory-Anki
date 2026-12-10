@@ -9,11 +9,13 @@ import { registerServiceWorker } from './pwa/registerServiceWorker'
 import { initApiTokenFromUrl } from '@/shared/api/apiToken'
 import { initializeTheme } from './shared/theme/themePreference'
 import { markBoot, summarizeBoot } from '@/shared/lib/bootTiming'
+import { seedHistoryForDeepLanding } from '@/shared/navigation/appHistory'
 
 markBoot('entry')
 
 initApiTokenFromUrl()
 initializeTheme()
+seedHistoryForDeepLanding()
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode><AppErrorBoundary><App /></AppErrorBoundary></StrictMode>,

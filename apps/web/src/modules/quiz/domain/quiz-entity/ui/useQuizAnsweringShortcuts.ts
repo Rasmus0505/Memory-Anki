@@ -5,6 +5,7 @@ import {
   readQuizShortcuts,
 } from '@/modules/quiz/domain/quiz-entity/model/quizShortcutSettings'
 import { sanitizeQuizShortcutMap } from '@/modules/quiz/domain/quiz-entity/model/quizShortcuts'
+import { useRouteActiveRef } from '@/shared/routing/RouteResidency'
 
 function isEditableTarget(target: EventTarget | null) {
   if (!(target instanceof HTMLElement)) return false
@@ -127,9 +128,11 @@ export function useQuizAnsweringShortcuts({
     return () => window.removeEventListener(QUIZ_SHORTCUTS_UPDATED_EVENT, handleUpdate)
   }, [])
 
+  const routeActiveRef = useRouteActiveRef()
   useEffect(() => {
     if (!enabled) return undefined
     const onKeyDown = (event: KeyboardEvent) => {
+      if (!routeActiveRef.current) return // 页面在后台常驻时不响应键盘
       const target = event.target
       if (target instanceof HTMLElement && target.closest('[data-quiz-shortcut-settings]')) return
       // Confirmation dialogs own Enter. Yield the whole key so this capture
@@ -221,5 +224,5 @@ export function useQuizAnsweringShortcuts({
     }
     window.addEventListener('keydown', onKeyDown, true)
     return () => window.removeEventListener('keydown', onKeyDown, true)
-  }, [enabled])
+  }, [routeActiveRef, enabled])
 }

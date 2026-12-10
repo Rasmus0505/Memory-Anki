@@ -54,6 +54,8 @@ export const EXACT_ROUTES: ExactRouteEntry[] = [
   { path: '/profile/feedback', nav: null, history: 'profile', historyKey: 'profile:feedback' },
   { path: '/profile/ai', nav: null, history: 'profile', historyKey: 'profile:ai' },
   { path: '/profile/backups', nav: null, history: 'profile', historyKey: 'profile:backups' },
+  { path: '/profile/growth', nav: null, history: 'profile', historyKey: 'profile:growth', commandLabel: '成长报告' },
+  { path: '/profile/engine', nav: null, history: 'profile', historyKey: 'profile:engine', commandLabel: '学习引擎' },
 ]
 
 export const DYNAMIC_ROUTES: DynamicRouteEntry[] = [

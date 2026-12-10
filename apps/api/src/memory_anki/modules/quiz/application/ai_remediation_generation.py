@@ -127,7 +127,9 @@ def generate_remediation(
     scene: str = "remediation",
     label: str = "",
     route: dict[str, Any] | None = None,
+    instructions: str | None = None,
 ) -> str:
+    """``instructions`` 为空用出题专家指令；学习引擎的划点 / 挖关系 / 质检任务传自己的指令。"""
     if not prompt.strip() or len(prompt) > 120_000:
         raise ValueError("攻坚素材不能为空，且每个宫殿不能超过 120000 字符；请缩小素材范围。")
     if reasoning_effort not in {None, "off", "low", "medium", "high"}:
@@ -137,13 +139,13 @@ def generate_remediation(
         release_db()
     errors: list[tuple[str, BaseException]] = []
     for attempt, runtime in enumerate(chain, start=1):
-        instructions = INSTRUCTIONS
+        system = instructions or INSTRUCTIONS
         if runtime.prompt_override:
-            instructions += "\n" + runtime.prompt_override
+            system += "\n" + runtime.prompt_override
         level = thinking_level(runtime, reasoning_effort)
         started = time.monotonic()
         try:
-            text = _call_once(runtime, prompt=prompt, instructions=instructions, reasoning_effort=reasoning_effort)
+            text = _call_once(runtime, prompt=prompt, instructions=system, reasoning_effort=reasoning_effort)
             if not str(text or "").strip():
                 raise ValueError("模型返回了空内容")
         except Exception as exc:  # noqa: BLE001 - try the next relay, report all at the end

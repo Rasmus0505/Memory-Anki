@@ -108,3 +108,10 @@ def _to_library(card: FsrsCard) -> Card:
         due=as_utc(card.due_at) if card.due_at else None,
         last_review=as_utc(card.last_review) if card.last_review else None,
     )
+
+
+def retrievability(card: FsrsCard, *, at: datetime, scheduler: Scheduler | None = None) -> float:
+    """此刻想起它的把握（FSRS 可提取性 R）。从没复习过的卡返回 0。"""
+    if card.stability is None or card.last_review is None:
+        return 0.0
+    return float((scheduler or default_scheduler()).get_card_retrievability(_to_library(card), as_utc(at)))

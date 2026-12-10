@@ -16,6 +16,7 @@ import {
 } from '@/shared/keyboard/keyboardTargets'
 import { createPersistentPreferenceStore } from '@/shared/preferences/persistentPreferenceStore'
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { useRouteActiveRef } from '@/shared/routing/RouteResidency'
 
 export type { ShortcutBinding }
 export { getShortcutLabel, getShortcutSignature, isShortcutPressed, normalizeShortcutBindingValue }
@@ -247,9 +248,11 @@ export function useMemoryAnkiShortcuts(
 
   const sceneActions = useMemo(() => MEMORY_ANKI_SHORTCUT_ACTIONS.filter((action) => action.scene === scene), [scene])
 
+  const routeActiveRef = useRouteActiveRef()
   useEffect(() => {
     if (!enabled) return undefined
     const onKeyDown = (event: KeyboardEvent) => {
+      if (!routeActiveRef.current) return // 页面在后台常驻时不响应键盘
       if (
         event.defaultPrevented || isEditableKeyboardTarget(event.target) ||
         isKeyboardOverlayTarget(event.target, { allowDialog: allowOverlayTarget }) ||
@@ -269,7 +272,7 @@ export function useMemoryAnkiShortcuts(
     }
     window.addEventListener('keydown', onKeyDown, true)
     return () => window.removeEventListener('keydown', onKeyDown, true)
-  }, [allowOverlayTarget, enabled, sceneActions])
+  }, [routeActiveRef, allowOverlayTarget, enabled, sceneActions])
 
   return shortcuts
 }

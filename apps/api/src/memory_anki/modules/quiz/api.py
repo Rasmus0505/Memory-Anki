@@ -1,5 +1,6 @@
 """Public Palace Quiz read contracts."""
 
+from .application.ai_remediation_generation import INSTRUCTIONS as QUESTION_WRITER_INSTRUCTIONS
 from .application.ai_remediation_generation import clean_route, generate_remediation
 from .application.freestyle_projection import (
     list_published_questions_for_palaces,
@@ -13,7 +14,7 @@ from .application.palace_count_badges import (
 )
 from .application.question_contracts import sort_questions_for_bank_display
 from .application.question_schema import serialize_question, serialize_question_rows
-from .application.questions.commands import set_question_marked
+from .application.questions.commands import create_question, delete_question, set_question_marked
 from .application.questions.queries import list_question_rows_by_ids
 
 
@@ -23,7 +24,10 @@ def read_questions_by_ids(session, question_ids: list[int]) -> list[dict]:
 
 
 __all__ = [
+    "QUESTION_WRITER_INSTRUCTIONS",
     "clean_route",
+    "create_question",
+    "delete_question",
     "generate_remediation",
     "list_published_questions_for_palaces",
     "list_study_text_bindings",

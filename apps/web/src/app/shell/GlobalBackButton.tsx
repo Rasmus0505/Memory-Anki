@@ -1,14 +1,14 @@
 import { useEffect, useState } from 'react'
 import { ArrowLeft, ArrowRight } from 'lucide-react'
-import { useNavigationHistory } from '@/shared/page-history/useNavigationHistory'
+import { useAppHistory } from '@/shared/navigation/appHistory'
 import { cn } from '@/shared/lib/utils'
 
 /**
- * Two small arrows at the top of the desktop rail: back / forward inside the current section
- * (Alt+← / Alt+→ do the same). Phones have no global bar; deeper pages carry their own back arrow.
+ * 侧栏顶部的后退 / 前进（Alt+← / Alt+→ 同效）：和浏览器、手机返回手势是同一条历史，
+ * 永远回到刚才待的那个页面，跨区也一样；没有上一页时回到所在区的上一级。
  */
 export function GlobalBackButton() {
-  const { canGoBack, canGoForward, goBack, goForward, sectionLabel, backTargetLabel, forwardTargetLabel } = useNavigationHistory()
+  const { canGoBack, canGoForward, goBack, goForward, backTargetLabel, forwardTargetLabel } = useAppHistory()
   // System fullscreen (mind map / flip card) hides the rail; never float arrows over the stage.
   const [isSystemFullscreen, setIsSystemFullscreen] = useState(() => Boolean(document.fullscreenElement))
 
@@ -30,9 +30,8 @@ export function GlobalBackButton() {
 
   if (isSystemFullscreen) return null
 
-  const section = sectionLabel ? `${sectionLabel}内` : ''
-  const backTitle = canGoBack ? `${section}返回${backTargetLabel ? `「${backTargetLabel}」` : '上一页'}（Alt+←）` : '已在起点'
-  const forwardTitle = canGoForward ? `${section}前进${forwardTargetLabel ? `到「${forwardTargetLabel}」` : ''}（Alt+→）` : '没有可前进的页面'
+  const backTitle = canGoBack ? `返回${backTargetLabel ? `「${backTargetLabel}」` : '上一页'}（Alt+←）` : '已在起点'
+  const forwardTitle = canGoForward ? `前进${forwardTargetLabel ? `到「${forwardTargetLabel}」` : ''}（Alt+→）` : '没有可前进的页面'
   const arrow = 'flex size-7 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-accent hover:text-foreground disabled:pointer-events-none disabled:opacity-30'
 
   return (

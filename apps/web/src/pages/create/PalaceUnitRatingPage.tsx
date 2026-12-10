@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
+import { useParams, useSearchParams } from 'react-router-dom'
 import { ArrowLeft, Brain, LoaderCircle } from 'lucide-react'
 import { MindMapEditorSurface } from '@/modules/content/public'
 import { filterMindMapDocumentToNodeUids } from '@/modules/content/public'
@@ -26,6 +26,7 @@ import { Button } from '@/shared/components/ui/button'
 import { Card, CardContent } from '@/shared/components/ui/card'
 import { MindMapSplitLayout, SplitPanelToggle } from '@/shared/components/layout/MindMapSplitLayout'
 import { cn } from '@/shared/lib/utils'
+import { useBackOr } from '@/shared/navigation/appHistory'
 
 function operationId() {
   return (
@@ -70,7 +71,7 @@ interface ActiveEncounter {
 export default function PalaceUnitRatingPage() {
   const { id } = useParams<{ id: string }>()
   const palaceId = Number(id)
-  const navigate = useNavigate()
+  const backToEditor = useBackOr(`/palaces/${palaceId}/edit`)
   const [searchParams] = useSearchParams()
   const today = useMemo(() => toIsoDate(studyDayStart()), [])
 
@@ -289,7 +290,7 @@ export default function PalaceUnitRatingPage() {
           type="button"
           variant="ghost"
           size="sm"
-          onClick={() => navigate(`/palaces/${palaceId}/edit`)}
+          onClick={backToEditor}
         >
           <ArrowLeft className="mr-1 size-4" aria-hidden />
           返回编辑

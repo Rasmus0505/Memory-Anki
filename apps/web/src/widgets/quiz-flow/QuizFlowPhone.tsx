@@ -1,6 +1,6 @@
 import { createPortal } from 'react-dom'
 import type { Ref } from 'react'
-import { ArrowRight, ChevronsRight, CloudOff, LayoutGrid, ListTree, X } from 'lucide-react'
+import { ArrowRight, ChevronsRight, CloudOff, LayoutGrid, ListTree, Menu, X } from 'lucide-react'
 import { ChapterRail } from '@/modules/quiz-flow/public'
 import { QuizFlowListPanel } from './QuizFlowListPanel'
 import { QuizFlowCoins } from './QuizFlowCoins'
@@ -12,6 +12,7 @@ import { PwaQuizSwipeStage } from '@/widgets/quiz-flow/shared-stage/pwa-feed/Pwa
 import { QuizFlowCharge } from './QuizFlowCharge'
 import { QuizAiAskButton, QuizAiSheetSpacer } from '@/widgets/quiz-ai-ask'
 import { mainStageAiTarget } from './quizFlowAiTarget'
+import { QuizFlowEngineStrip, QuizFlowGoal } from './QuizFlowEngine'
 import { BatchDoneBanner, InlineWaitBanner, InterludeCard, SettledStrip, SprintPaceChip } from './QuizFlowPieces'
 import { ScopeChip, useQuizSoundToggle, type MenuItem, type QuizStage } from './QuizFlowTopBar'
 import { PreviewStage } from './remediation/PreviewStage'
@@ -58,7 +59,6 @@ export function QuizFlowPhone({ vm }: { vm: QuizFlowWorkspaceModel }) {
     ...vm.menu,
     { label: '结算本轮', onSelect: () => vm.setPanel('settle') },
     { label: soundOn ? '关闭音效' : '打开音效', onSelect: toggleSound },
-    { label: '切换页面', onSelect: openAppNav },
   ]
   const prevId = visible[position - 1]
   const nextId = visible[position + 1]
@@ -66,7 +66,11 @@ export function QuizFlowPhone({ vm }: { vm: QuizFlowWorkspaceModel }) {
   return (
     <div className="flex h-full min-h-0 flex-col bg-qf-bg text-qf-ink" style={{ paddingTop: 'var(--safe-top)' }}>
       {/* 右侧留出位置给全局悬浮录制按钮 */}
-      <header className="flex items-center gap-1 py-1.5 pl-2 pr-12">
+      <header className="flex items-center gap-1 py-1.5 pl-1 pr-12">
+        {/* 沉浸页没有底栏：左上角固定一个出口，和刷卡页同一位置、同一图标 */}
+        <button type="button" aria-label="切换页面" title="切换页面" onClick={openAppNav} className="flex size-8 shrink-0 items-center justify-center rounded-xl text-qf-muted transition active:scale-90">
+          <Menu className="size-5" />
+        </button>
         <nav className="relative flex min-w-0 flex-1 items-center gap-1 overflow-x-auto rounded-full bg-qf-glass p-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" aria-label="学习阶段">
           <span aria-hidden className="qf-m-slider rounded-full bg-qf-elevated" style={slider.style} />
           {stages.map((item) => (
@@ -131,6 +135,12 @@ export function QuizFlowPhone({ vm }: { vm: QuizFlowWorkspaceModel }) {
                 </button>
               </div>
             ) : current ? (
+              <>
+              {/* 引擎一行 + 今日达标环：手机顶栏放不下，放在题卡正上方 */}
+              <div className="flex min-h-8 shrink-0 items-center gap-2 px-1">
+                <QuizFlowEngineStrip vm={vm} className="min-w-0 flex-1" />
+                <span className="ml-auto"><QuizFlowGoal vm={vm} /></span>
+              </div>
               <PwaQuizSwipeStage
                 question={current}
                 state={currentState ?? {}}
@@ -164,6 +174,7 @@ export function QuizFlowPhone({ vm }: { vm: QuizFlowWorkspaceModel }) {
                 finishLabel={vm.unfinishedCount > 0 ? `去未完成（剩 ${vm.unfinishedCount} 题）` : '完成'}
                 showPalaceSubtitle
               />
+              </>
             ) : (
               <div className="flex flex-1 flex-col items-center justify-center gap-2 text-center text-sm text-qf-muted">
                 {visible.length ? '读取题目…' : vm.settledScopes.length ? (

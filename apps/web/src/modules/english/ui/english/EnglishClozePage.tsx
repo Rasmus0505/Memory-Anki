@@ -2,6 +2,7 @@ import '@/styles/english-dictation.css'
 import { useEffect, useMemo, useState, type MouseEvent } from 'react'
 import { BookOpen, Copy, Search } from 'lucide-react'
 import { cn } from '@/shared/lib/utils'
+import { isStoredBoolean, useLocalStorageState } from '@/shared/lib/localStorage'
 import { EnglishLookupPanel, useEnglishLookup } from '@/modules/english-lookup/public'
 import { getEnglishClozeApi } from '../../domain/english-entity/api'
 import { useClozeMarks } from './hooks/useClozeMarks'
@@ -70,11 +71,16 @@ function WordButton({ token, suggested, marked, lookupMode, onMark, onLookup }: 
   )
 }
 
+const CLOZE_YEAR_KEY = 'memory-anki:english-cloze-year'
+const CLOZE_OPTIONS_OPEN_KEY = 'memory-anki:english-cloze-options-open'
+const isStoredYear = (value: unknown): value is number | null => value === null || (typeof value === 'number' && Number.isInteger(value))
+
 export default function EnglishClozePage() {
   const [corpus, setCorpus] = useState<ClozeCorpus | null>(null)
   const [error, setError] = useState('')
-  const [year, setYear] = useState<number | null>(null)
-  const [optionsOpen, setOptionsOpen] = useState(true)
+  // 读到哪一年、选项栏开没开：离开、重开 App 都原样。
+  const [year, setYear] = useLocalStorageState<number | null>(CLOZE_YEAR_KEY, null, isStoredYear)
+  const [optionsOpen, setOptionsOpen] = useLocalStorageState<boolean>(CLOZE_OPTIONS_OPEN_KEY, true, isStoredBoolean)
   const [lookupMode, setLookupMode] = useState(false)
   const [copyMenu, setCopyMenu] = useState(false)
   const [copied, setCopied] = useState('')
@@ -87,13 +93,15 @@ export default function EnglishClozePage() {
       .then((data) => {
         if (cancelled) return
         setCorpus(data)
-        setYear((current) => current ?? data.years[0]?.year ?? null)
+        setYear((current) => (
+          current != null && data.years.some((item) => item.year === current) ? current : data.years[0]?.year ?? null
+        ))
       })
       .catch(() => {
         if (!cancelled) setError('完形文章暂时打不开，过一会儿再试。')
       })
     return () => { cancelled = true }
-  }, [])
+  }, [setYear])
 
   const current = corpus?.years.find((item) => item.year === year) ?? null
   const hardKeys = useMemo(() => (corpus ? buildHardKeys(corpus.years) : new Set<string>()), [corpus])

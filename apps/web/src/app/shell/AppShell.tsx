@@ -28,7 +28,9 @@ import { installUiSounds, playUiSound } from '@/shared/feedback/uiSounds'
 import { installPointerLight } from '@/shared/ambient/pointerLight'
 import { GlobalBackButton } from '@/app/shell/GlobalBackButton'
 import { navSections, type NavSectionDefinition } from '@/app/shell/navSections'
-import { resolveNavSectionTarget, useRememberNavSectionVisit, warmNavSection } from '@/app/shell/navSectionMemory'
+import { describeNavigationPath } from '@/shared/page-history/sectionRouteHierarchy'
+import { resolveConcreteTarget } from '@/shared/routing/routeRedirects'
+import { handleNavClickOnCurrentPage, resolveNavSectionTarget, useRememberNavSectionVisit, warmNavSection } from '@/app/shell/navSectionMemory'
 
 // One slim rail on every page: the same width whether you are on the quiz stage or the shelf,
 // so switching pages never makes the layout jump. Labels sit under the icons.
@@ -48,14 +50,21 @@ function scheduleIdleWarmup(callback: () => void) {
   return () => window.clearTimeout(timeout)
 }
 
+function useCurrentFullPath() {
+  const { pathname, search, hash } = useLocation()
+  return `${pathname}${search}${hash}`
+}
+
 function NavSectionLink({ section, pathname }: { section: NavSectionDefinition; pathname: string }) {
   const { to, label, icon: Icon } = section
+  const currentFullPath = useCurrentFullPath()
   const isActive = section.matches(pathname)
-  const target = resolveNavSectionTarget(section, isActive)
+  const target = resolveNavSectionTarget(section, isActive, currentFullPath)
   return (
     <NavLink
       to={target}
       end={to === '/'}
+      onClick={(event) => handleNavClickOnCurrentPage(event, target, currentFullPath)}
       className={cn(
         'ma-rail-item group relative flex w-full flex-col items-center justify-center gap-1 rounded-xl px-1 py-2 text-[11px] font-medium',
         isActive ? 'ma-nav-current ma-tab-active' : 'text-muted-foreground hover:bg-accent hover:text-foreground',
@@ -73,6 +82,7 @@ function NavSectionLink({ section, pathname }: { section: NavSectionDefinition; 
 
 function RailContent({ courier }: { courier?: ReactNode }) {
   const { pathname } = useLocation()
+  const currentFullPath = useCurrentFullPath()
 
   useRememberNavSectionVisit()
 
@@ -115,6 +125,7 @@ function RailContent({ courier }: { courier?: ReactNode }) {
         {courier}
         <NavLink
           to="/profile"
+          onClick={(event) => handleNavClickOnCurrentPage(event, '/profile', currentFullPath)}
           onPointerEnter={() => void preloadProfilePage()}
           onFocus={() => void preloadProfilePage()}
           className={cn(
@@ -133,9 +144,11 @@ function RailContent({ courier }: { courier?: ReactNode }) {
 }
 
 function MobileNavItem({ to, label, icon: Icon, isActive, onWarm }: { to: string; label: string; icon: NavSectionDefinition['icon']; isActive: boolean; onWarm: () => void }) {
+  const currentFullPath = useCurrentFullPath()
   return (
     <NavLink
       to={to}
+      onClick={(event) => handleNavClickOnCurrentPage(event, to, currentFullPath)}
       className={cn(
         'ma-pressable flex min-w-0 flex-1 flex-col items-center justify-center gap-0.5 rounded-xl px-1 py-1.5 text-[11px] font-medium transition-colors',
         isActive
@@ -156,6 +169,7 @@ function MobileNavItem({ to, label, icon: Icon, isActive, onWarm }: { to: string
 const MOBILE_SECTION_KEYS = ['freestyle-quiz', 'freestyle', 'palaces', 'english'] as const
 
 function SwitchPageSheet({ open, onOpenChange }: { open: boolean; onOpenChange: (open: boolean) => void }) {
+  const { pathname, search } = useLocation()
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
       <SheetContent
@@ -168,7 +182,7 @@ function SwitchPageSheet({ open, onOpenChange }: { open: boolean; onOpenChange: 
           <SheetTitle>切换页面</SheetTitle>
         </SheetHeader>
         <nav className="flex max-h-[70dvh] flex-col gap-1 overflow-y-auto px-3 py-3" aria-label="全部页面">
-          {[...navSections.map((section) => ({ key: section.key, to: section.to, label: section.label, icon: section.icon, warm: () => warmNavSection(section) })),
+          {[...navSections.map((section) => ({ key: section.key, to: resolveNavSectionTarget(section, section.matches(pathname), `${pathname}${search}`), label: section.label, icon: section.icon, warm: () => warmNavSection(section) })),
             { key: 'profile', to: '/profile', label: '我的 · 设置与数据', icon: Settings, warm: () => void preloadProfilePage() }].map((item) => {
             const Icon = item.icon
             return (
@@ -195,6 +209,7 @@ function SwitchPageSheet({ open, onOpenChange }: { open: boolean; onOpenChange: 
 
 function MobileBottomNav({ layoutMode }: { layoutMode: AppLayoutMode }) {
   const { pathname } = useLocation()
+  const currentFullPath = useCurrentFullPath()
   const [sheetOpen, setSheetOpen] = useState(false)
 
   useRememberNavSectionVisit()
@@ -209,7 +224,6 @@ function MobileBottomNav({ layoutMode }: { layoutMode: AppLayoutMode }) {
   if (layoutMode === 'immersive') return <SwitchPageSheet open={sheetOpen} onOpenChange={setSheetOpen} />
 
   const sections = navSections.filter((section) => (MOBILE_SECTION_KEYS as readonly string[]).includes(section.key))
-  const englishActive = pathname.startsWith('/english')
   const profileActive = pathname === '/profile' || pathname.startsWith('/profile/')
 
   return (
@@ -219,11 +233,11 @@ function MobileBottomNav({ layoutMode }: { layoutMode: AppLayoutMode }) {
         aria-label="移动端主导航"
       >
         {sections.map((section) => {
-          const active = section.key === 'english' ? englishActive : section.matches(pathname)
+          const active = section.matches(pathname)
           return (
             <MobileNavItem
               key={section.key}
-              to={resolveNavSectionTarget(section, active)}
+              to={resolveNavSectionTarget(section, active, currentFullPath)}
               label={section.label}
               icon={section.icon}
               isActive={active}
@@ -238,12 +252,24 @@ function MobileBottomNav({ layoutMode }: { layoutMode: AppLayoutMode }) {
   )
 }
 
+const APP_TITLE = '记忆宫殿复习系统'
+
+/** 窗口 / 标签页标题写明当前在哪一页（桌面窗口的标题栏、任务栏、手机多任务里都能看到）。 */
+function useDocumentTitle(pathname: string) {
+  useEffect(() => {
+    if (resolveConcreteTarget(pathname) !== pathname) return
+    const label = describeNavigationPath(pathname)
+    document.title = label && !label.startsWith('/') ? `${label} · ${APP_TITLE}` : APP_TITLE
+  }, [pathname])
+}
+
 function ShellFrame({ children }: PropsWithChildren) {
   // Start the one text prepare during render so the first card and later pages
   // join the same promise. A failed prepare falls through to the old page loads.
   void ensureStudyTextLibrary().catch(() => undefined)
   const { pathname } = useLocation()
   const layoutMode = resolveAppLayoutMode(pathname)
+  useDocumentTitle(pathname)
   const immersiveFeed = layoutMode === 'immersive'
   const mindMapHost = layoutMode !== 'standard'
   const contentRef = useRef<HTMLDivElement>(null)

@@ -1,5 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, type RefObject } from 'react'
 import { prefersReducedMotion } from '@/shared/lib/prefersReducedMotion'
+import { resolveRouteRedirect } from '@/shared/routing/routeRedirects'
+import { isHierarchicalMove } from '@/shared/page-history/sectionRouteHierarchy'
 
 const DURATION_MS = 540
 const EASE_RISE = 'cubic-bezier(0.2, 0.85, 0.25, 1)'
@@ -67,6 +69,8 @@ export function useRouteDepthTransition(args: {
   }, [])
 
   useLayoutEffect(() => {
+    // 别名地址马上会被换成真实页面：不算一次切换，等真实页面再说。
+    if (resolveRouteRedirect(pathname)) return
     const fromPath = previousPath.current
     const wasEnabled = previousEnabled.current
     const scrollBefore = lastScrollY.current
@@ -79,6 +83,10 @@ export function useRouteDepthTransition(args: {
     const root = rootRef.current
     const content = contentRef.current
     if (!enabled || !root || !content || typeof content.animate !== 'function' || prefersReducedMotion()) return
+
+    // 平级切换（换区、英语三块之间）：像手机标签栏一样直接换，不做纵深动画。
+    // 纵深动画要克隆整页、做模糊，大页面上会拖慢切换。
+    if (!isHierarchicalMove(fromPath, pathname)) return
 
     const current = findRoute(content, pathname)
     const previous = wasEnabled ? findRoute(content, fromPath) : null

@@ -1,0 +1,56 @@
+/* 学习引擎的小动效：全部 ≤ 1.2 秒；系统开了“减少动态效果”就只显示静态文字。 */
+
+@keyframes le-in {
+  from { opacity: 0; transform: translateY(4px); }
+  to { opacity: 1; transform: none; }
+}
+
+@keyframes le-big {
+  0% { opacity: 0; transform: scale(0.92); }
+  60% { opacity: 1; transform: scale(1.04); }
+  100% { transform: none; }
+}
+
+@keyframes le-ring {
+  from { transform: scale(0.4); opacity: 0.9; }
+  to { transform: scale(2.2); opacity: 0; }
+}
+
+@keyframes le-pop {
+  from { opacity: 0; transform: translateY(-4px) scale(0.98); }
+  to { opacity: 1; transform: none; }
+}
+
+.le-moment { animation: le-in 260ms var(--ease-smooth, ease-out) both; }
+.le-moment-big { animation: le-big 520ms var(--ease-smooth, ease-out) both; }
+.le-pop { animation: le-pop 160ms ease-out both; }
+
+/* 涟漪：一个点向外扩一圈（答对后顺带巩固了别的点） */
+.le-ripple {
+  position: relative;
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  border-radius: 999px;
+  background: currentColor;
+}
+.le-ripple::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  border: 1.5px solid currentColor;
+  animation: le-ring 900ms ease-out 2 both;
+}
+
+.le-goal-ring { transition: stroke-dashoffset 600ms var(--ease-smooth, ease-out); }
+
+@media (prefers-reduced-motion: reduce) {
+  .le-moment, .le-moment-big, .le-pop, .le-ripple::after { animation: none; }
+  .le-goal-ring { transition: none; }
+}
+
+/* 科普卡放在普通页面（成长报告 / 引擎页）时改用全站配色 */
+.le-sci-page .text-qf-ink { color: var(--color-foreground); }
+.le-sci-page .text-qf-muted { color: var(--color-muted-foreground); }
+.le-sci-page .text-qf-faint { color: var(--color-ink-faint); }

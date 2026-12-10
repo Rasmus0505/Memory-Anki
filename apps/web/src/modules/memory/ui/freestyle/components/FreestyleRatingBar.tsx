@@ -20,6 +20,7 @@ import {
 import { cn } from '@/shared/lib/utils'
 import { showRatingBubble } from './ratingBubble'
 import { FreestyleComboChip } from './LazyFreestyleMotion'
+import { useRouteActiveRef } from '@/shared/routing/RouteResidency'
 
 export type FreestyleRatingTone = 'again' | 'hard' | 'good' | 'easy'
 
@@ -163,9 +164,11 @@ export function FreestyleRatingBar({
   }, [disarmRemove, pendingRating])
 
   // Only a modal (isFreestyleShortcutBlocked) suspends 1-4. A save on the wire does not.
+  const routeActiveRef = useRouteActiveRef()
   useEffect(() => {
     if (!shortcutsActive) return
     const handleKeyDown = (event: globalThis.KeyboardEvent) => {
+      if (!routeActiveRef.current) return // 页面在后台常驻时不响应键盘
       if (event.defaultPrevented || isFreestyleShortcutBlocked(event.target)) return
       if (onRemoveFromQueue && isFreestyleRemoveFromQueueShortcut(event.key)) {
         event.preventDefault()
@@ -197,6 +200,7 @@ export function FreestyleRatingBar({
     window.addEventListener('keydown', handleKeyDown, true)
     return () => window.removeEventListener('keydown', handleKeyDown, true)
   }, [
+    routeActiveRef,
     baselineDays,
     busy,
     disarmRemove,

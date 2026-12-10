@@ -60,6 +60,7 @@ from memory_anki.modules.quiz.presentation import router as palace_quiz_router
 from memory_anki.modules.search.presentation import router as search_router
 from memory_anki.modules.session.presentation import router as sessions_router
 from memory_anki.modules.settings.presentation import router as settings_router
+from memory_anki.modules.learning_engine.presentation import router as learning_engine_router
 from memory_anki.modules.study.presentation import router as study_router
 from memory_anki.platform.persistence import (
     start_mutation_response_purge_loop,
@@ -231,6 +232,7 @@ app.include_router(english_router.router, prefix="/api/v1")
 app.include_router(english_lookup_router, prefix="/api/v1")
 app.include_router(search_router.router, prefix="/api/v1")
 app.include_router(study_router.router, prefix="/api/v1")
+app.include_router(learning_engine_router.router, prefix="/api/v1")
 
 if WEB_DIST_DIR and WEB_DIST_DIR.exists():
     app.mount("/", SinglePageAppStaticFiles(directory=str(WEB_DIST_DIR), html=True), name="web")

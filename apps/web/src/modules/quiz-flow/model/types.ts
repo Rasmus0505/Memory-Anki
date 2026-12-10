@@ -1,4 +1,5 @@
 import type { PalaceQuizQuestion } from '@/shared/api/contracts'
+import type { EngineFlowPayload, EngineGoal, EngineMoment } from '@/modules/learning-engine/public'
 import type { QuizRuntimeState } from '@/modules/quiz/public'
 
 /** 一轮刷题的进度（服务器唯一真相；本地只多一层"还没送达的事件"）。 */
@@ -135,6 +136,8 @@ export interface QuizFlowSession {
   today?: string
   /** 新宫殿冲刺：按现在的速度能否在截止日前学完 */
   sprint?: QuizFlowSprintPace | null
+  /** 学习引擎：模式、今日达标、每题小标签（引擎出错时为 null，不影响刷题） */
+  engine?: EngineFlowPayload | null
 }
 
 export interface QuizFlowSprintPace {
@@ -184,6 +187,10 @@ export interface QuizFlowEventsResponse {
   last_seq: number
   progress: QuizFlowProgress
   unit_ratings: QuizFlowUnitRatingChange[]
+  /** 客户端事件号 → 答后瞬间（涟漪 / 当场诊断 / 解锁 / 里程碑） */
+  moments?: Record<string, EngineMoment>
+  /** 答题后的今日达标进度 */
+  engine_goal?: EngineGoal | null
 }
 
 export interface QuizFlowHistoryItem {

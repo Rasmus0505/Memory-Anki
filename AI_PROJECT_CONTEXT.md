@@ -197,6 +197,7 @@ modules/<feature>/
 |---|---|
 | `study_engine` | 纯计算核心（零依赖）：排期规则、到期集合、做题池组题与排序、一轮事件归约、卡片队列、新宫殿冲刺排期。单文件 ≤ 400 行，由架构检查强制 |
 | `study` | 新核心的持久化与接口：单元排期、`review_log`、一轮事件流、做题记录；刷题流与随心刷卡的唯一后端入口 |
+| `learning_engine` | 刷题流引擎（白皮书 `doc/刷题流引擎设计白皮书.md`）的持久化与接口：知识点层起步与挂题、作答折叠缓存、选题与跳过、回放考核、AI 结构流水线（划点/连关系/标注/补题/质检）、成长报告；纯计算在 `study_engine/adaptive/` |
 | `legacy_import` | 一次性从旧库导入新表（旧表只读，可重复运行） |
 | `content` | 宫殿、挂钩、导入导出、标题同步、宫殿编辑器（分段/迷你宫殿已删除） |
 | `quiz` | 题目手动增删改查、答题、做题叠加层 |
@@ -486,6 +487,15 @@ npm run openapi:types
 
 做题时点「AI 问」（电脑顶栏药丸按钮；手机顶栏问号气泡；预习/补漏的全屏做题顶栏也有）：电脑右侧抽屉、手机底部弹层（贴着键盘、系统返回键先关弹层）。输入框上方两个开关：「题目+选项」（默认开，含答案、解析和我的作答）与「附带本宫殿导图」（记住选择）；同一段对话里相同背景只发一次（显示「已在对话中」）。一键提问按钮（我错在哪/讲透这题/其他选项错在哪/记忆口诀/举个例子/对应导图哪里/出道变式题）。流式回答，可停止、重试/重新回答、复制、「追加到解析」（只对题库里的题，写进 `analysis` 末尾「【AI 问答补充】」）。对话存服务器（`quiz_ai_chat_thread` / `quiz_ai_chat_message`），打开同一道题自动接上最近一段；历史记录可按本题/全部题目查看、搜索（问题、题干、宫殿、回答内容）、逐条删除或清空。面板带 `data-quiz-shortcut-settings`，输入时做题快捷键（如 Backspace 删除本题）不会触发。
 
+### 刷题流引擎（学习引擎）
+
+- 纯计算：`study_engine/adaptive/`（知识点模型、FSRS 记忆轴 + 深度 0–4、涟漪三通道〔覆盖 / 前置 / 导图上级〕、错因基因、回马枪复测、在线校准器、选题器、回放、图体检 `graph_check.py`）。一切状态都由 `question_attempt` 折叠得到，可随时重算。
+- 持久化与接口：`modules/learning_engine/`，路由前缀 `/learning-engine/*`（settings、growth、health、replay、palaces、jobs、questions/{id}/flag、honest）。设置存 Config `adaptive.settings`。
+- **模式**：默认 `shadow`（旁听：只算、只展示标签和时刻，出题顺序仍是原规则）。切 `adaptive` 必须最近一次回放四项门槛全过（接口返回 409），之后任何一次回放不过会自动退回 `shadow`。
+- 刷题流接入点：`study/application/quiz_flow_service.py`（会话 payload 的 `engine`、事件响应的 `moments` / `engine_goal`、adaptive 时按引擎排序题池并用跳过判定代替 `skip_recent_days`）；启动预热 `study/application/warmup.py` 会先建好引擎缓存（冷启动约 9 秒 → 0.5 秒）。
+- AI：任务跑在后台线程，场景名 `learning_engine`，复用 `generate_remediation(instructions=...)`；每日预算与单价在「学习引擎」页设置。AI 出的题先进题库标为未质检，质检不过移回收站。
+- 前端：`modules/learning-engine/`（EngineStrip 题前标签 / 题后时刻 / 「不会」「蒙的」、GoalChip、成长页、引擎页、16 张学习科学卡片），页面 `/profile/growth`、`/profile/engine`（需在 `shared/routing/routeManifest.ts` 登记，否则会被兜底重定向）。
+
 ## 11. 数据与运行时目录
 
 关键原则：源码仓库和运行数据分离。
@@ -528,3 +538,4 @@ npm run openapi:types
 - 2026-11-30：刷题流「做题范围」统一——右侧章节地图勾选的宫殿/单元（`flow.batch_unit_ids`，前端 `studyScope`）同时约束预习、真题、补漏（出题、分批、计数）；范围外错题结算时照常带走。补漏按宫殿分组、题头标明宫殿/单元/第几批；从「外部 AI」切到「AI 自动出题」时清掉 `preexisting_roots`，手动期没出题的错题自动补出。预习支持无单元的整座宫殿。
 - 2026-12-04：刷题流「近期答对的题不再重出」——复习单元到期不再整组重出：最近一次作答（其他轮次）答对且不到 `skip_recent_days` 个学习日（默认 3，做题配置可选 都出/当天/3 天/7 天，改了立即重算本轮）的题跳过，单元全被跳过时抽最久没见的 2 道；本轮已作答的题永远留在题池（`study_engine/quiz_freshness.py`，输入由 `quiz_flow_inputs.load_question_history` 读 `question_attempt`）。补漏：分批进度不再因改分批 / 切出题方式重置（`currentBatch` 编号累积），同一错题同一级的 AI 任务服务器去重，任务导入按 `jobId` 幂等、按内容指纹去重（`questionSignature`），读入时清掉早先重复导入的题与选项自带字母；出题提示词加「命题质量硬约束」（任何模板都会带上）与「已有题目」清单。补漏、预习做题界面与真题共用组件（`widgets/quiz-flow/StagePractice.tsx`：手机 `PwaQuizSwipeStage`、电脑 `QuestionCard` + `QuizFlowFooter`，都有撤销）。
 - 注意：分段、迷你宫殿、睡前复习已彻底删除（数据与功能），不要再引用 `bedtime` 字段或相关入口。
+- 2026-12-10：刷题流引擎（白皮书 D1–D14）落地——`study_engine/adaptive/` + `modules/learning_engine/` + 前端 `modules/learning-engine/`；默认旁听模式。首次回放：预测误差只比现行规则低 0.6%（门槛 5%），校准、跳过、捕获三项达标，所以仍在旁听；接管开关由后端门槛把守。

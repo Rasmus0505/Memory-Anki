@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { ArrowLeft, ArrowRight, Clock, CloudOff, LayoutGrid, X } from 'lucide-react'
+import { ArrowLeft, ArrowRight, Clock, CloudOff, Menu, X } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
 import { getPalaceEditorApi } from '@/modules/content/public'
 import { FreestyleUnitReviewFlipPanel } from '@/modules/memory/ui/freestyle/components/FreestyleUnitReviewFlipPanel'
@@ -14,6 +14,7 @@ import { CardFlowFinish, CardFlowGate } from './CardFlowPanels'
 import { CardRatingBar } from './CardRatingBar'
 import { getCardOverviewApi, type CardFocusRequest, type CardItem, type CardOverview, type CardUnit } from './cardFlowApi'
 import { useCardFlow } from './useCardFlow'
+import { useRouteActiveRef } from '@/shared/routing/RouteResidency'
 
 const KIND: Record<CardItem['kind'], string> = { source: '', step: '复查', retry: '重练' }
 
@@ -90,8 +91,10 @@ export function CardFlowWorkspace({ focus = {} }: { focus?: CardFocusRequest }) 
     }
   }, [editors, index, session, visible])
 
+  const routeActiveRef = useRouteActiveRef()
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
+      if (!routeActiveRef.current) return // 页面在后台常驻时不响应键盘
       const target = event.target as HTMLElement | null
       // 导图编辑器打开、或焦点在输入框里时，快捷键让路。
       if (isKeyboardShortcutSuspended() || target?.closest('input, textarea, [contenteditable="true"]')) return
@@ -108,7 +111,7 @@ export function CardFlowWorkspace({ focus = {} }: { focus?: CardFocusRequest }) 
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [flow, prefs.autoAdvance])
+  }, [routeActiveRef, flow, prefs.autoAdvance])
 
   useEffect(() => {
     if (!gateOpen) return
@@ -165,8 +168,8 @@ export function CardFlowWorkspace({ focus = {} }: { focus?: CardFocusRequest }) 
     <div className="relative flex h-full min-h-0 flex-col gap-2 bg-qf-bg px-3 pb-[max(var(--safe-bottom),0.75rem)] pt-[calc(var(--safe-top)+0.5rem)] text-qf-ink lg:px-6">
       {gateOpen ? <CardFlowGate overview={overview} showYesterday={recapPending} onStart={startStudy} /> : null}
       <header className="flex flex-wrap items-center gap-2 pr-12 lg:pr-0">
-        <button type="button" aria-label="切换页面" onClick={openAppNav} className="-ml-1 flex size-9 items-center justify-center rounded-xl text-qf-muted md:hidden">
-          <LayoutGrid className="size-5" />
+        <button type="button" aria-label="切换页面" title="切换页面" onClick={openAppNav} className="-ml-1 flex size-9 items-center justify-center rounded-xl text-qf-muted md:hidden">
+          <Menu className="size-5" />
         </button>
         <span className="text-xs tabular-nums text-qf-muted">已评 {rated} / {visible.length}</span>
         {flow.focus ? (

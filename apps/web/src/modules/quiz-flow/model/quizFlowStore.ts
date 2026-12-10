@@ -8,8 +8,10 @@ import {
 } from '../api/quizFlowApi'
 import { applyQuizFlowEvents } from './roundReducer'
 import { newEventId, readOutbox, writeOutbox } from './outbox'
+import type { EngineGoal, EngineMoment } from '@/modules/learning-engine/public'
 import type {
   QuizFlowEvent,
+  QuizFlowEventsResponse,
   QuizFlowProgress,
   QuizFlowSession,
   QuizFlowSettings,
@@ -28,6 +30,10 @@ export interface QuizFlowSnapshot {
   pendingCount: number
   sync: SyncState
   questions: ReadonlyMap<number, PalaceQuizQuestion>
+  /** 本次打开以来每道题最近一次作答的“答后瞬间” */
+  moments: ReadonlyMap<number, EngineMoment>
+  /** 最新的今日达标进度（答题后由服务器带回；没有就用会话里的） */
+  engineGoal: EngineGoal | null
   version: number
 }
 
@@ -47,6 +53,8 @@ export class QuizFlowStore {
     pendingCount: 0,
     sync: 'idle',
     questions: new Map(),
+    moments: new Map(),
+    engineGoal: null,
     version: 0,
   }
   private serverProgress: QuizFlowProgress | null = null
@@ -106,7 +114,7 @@ export class QuizFlowStore {
       this.serverProgress = session.progress
       this.serverSeq = session.last_seq
     }
-    this.snapshot = { ...this.snapshot, session, questions }
+    this.snapshot = { ...this.snapshot, session, questions, engineGoal: session.engine?.goal ?? this.snapshot.engineGoal }
     this.recompute({ status: 'ready', error: null })
     if (this.pending.length) this.scheduleFlush(0)
   }
@@ -132,6 +140,16 @@ export class QuizFlowStore {
     const base = event.kind === 'moved' && this.pending.at(-1)?.kind === 'moved' ? this.pending.slice(0, -1) : this.pending
     this.pending = [...base, { ...event, event_id: newEventId() }]
     writeOutbox(roundId, this.pending)
+    const stale = event.kind === 'cleared' ? this.snapshot.moments.size > 0
+      : event.kind === 'answer_undone' && event.question_id != null && this.snapshot.moments.has(event.question_id)
+    if (stale) {
+      const moments = new Map(this.snapshot.moments)
+      if (event.kind === 'cleared') moments.clear()
+      else moments.delete(event.question_id as number)
+      this.recompute({ moments })
+      this.scheduleFlush(options.immediate ? 0 : 400)
+      return
+    }
     this.recompute()
     this.scheduleFlush(options.immediate ? 0 : 400)
   }
@@ -162,7 +180,7 @@ export class QuizFlowStore {
           this.serverSeq = response.last_seq
         }
         this.retryIndex = 0
-        this.recompute({ sync: 'idle' })
+        this.recompute({ sync: 'idle', ...this.engineUpdates(batch, response) })
         if (response.unit_ratings.length) {
           for (const listener of this.ratingListeners) listener(response.unit_ratings)
         }
@@ -192,6 +210,19 @@ export class QuizFlowStore {
       this.inflight = null
     }
     if (this.pending.length && this.snapshot.sync === 'idle') this.scheduleFlush(0)
+  }
+
+  private engineUpdates(batch: QuizFlowEvent[], response: QuizFlowEventsResponse): Partial<QuizFlowSnapshot> {
+    const patch: Partial<QuizFlowSnapshot> = {}
+    const found = response.moments ?? {}
+    const hits = batch.filter((event) => event.question_id != null && found[event.event_id])
+    if (hits.length) {
+      const moments = new Map(this.snapshot.moments)
+      for (const event of hits) moments.set(event.question_id as number, found[event.event_id])
+      patch.moments = moments
+    }
+    if (response.engine_goal) patch.engineGoal = response.engine_goal
+    return patch
   }
 
   async ensureQuestions(ids: readonly number[]) {
