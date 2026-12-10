@@ -73,6 +73,7 @@ export function resolveSectionHierarchicalParent(fullPath: string): string | nul
   // ── 英语：一个入口，刷题 / 听写 / 完形 三块平级（顶部切换），各自往下一层 ──
   if (section === 'english') {
     if (pathname === '/english/practice' || pathname === '/english/listening' || pathname === '/english/cloze') return null
+    if (pathname === '/english/listening/drill') return '/english/listening/hard'
     if (pathname.startsWith('/english/practice/')) return '/english/practice'
     if (pathname.startsWith('/english/listening/')) return '/english/listening'
     return root
@@ -127,6 +128,8 @@ export function describeNavigationPath(fullPath: string): string {
   if (pathname.startsWith('/english/practice/')) return '英语真题练习'
   if (pathname === '/english') return '英语总览'
   if (pathname === '/english/listening') return '听写'
+  if (pathname === '/english/listening/hard') return '难句本'
+  if (pathname === '/english/listening/drill') return '难句重练'
   if (pathname === '/english/cloze') return '完形阅读'
   if (/^\/english\/listening\/courses\/\d+$/.test(pathname)) { return '听力课程' }
   if (pathname === '/freestyle/quiz') return '刷题'

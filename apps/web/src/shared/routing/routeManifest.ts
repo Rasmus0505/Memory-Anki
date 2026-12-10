@@ -47,6 +47,8 @@ export const EXACT_ROUTES: ExactRouteEntry[] = [
   { path: '/knowledge', nav: 'palaces', history: 'knowledge', historyKey: 'knowledge:workspace', commandLabel: '编辑知识结构' },
   { path: '/english', nav: 'english', history: 'english', historyKey: 'english:hub' },
   { path: '/english/listening', nav: 'english', history: 'english', historyKey: 'english:listening', commandLabel: '英语听力' },
+  { path: '/english/listening/hard', nav: 'english', history: 'english', historyKey: 'english:listening:hard', commandLabel: '英语难句本' },
+  { path: '/english/listening/drill', nav: 'english', history: 'english', historyKey: 'english:listening:drill', commandLabel: '难句集中重练' },
   { path: '/english/cloze', nav: 'english', history: 'english', historyKey: 'english:cloze', commandLabel: '英语完形' },
   { path: '/english/practice', nav: 'english', history: 'english', historyKey: 'english:practice', commandLabel: '英语刷题' },
   { path: '/english/practice/review', nav: 'english', history: 'english', historyKey: 'english:practice:review', commandLabel: '英语卡点回访' },

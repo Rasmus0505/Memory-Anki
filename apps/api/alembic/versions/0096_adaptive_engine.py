@@ -1,10 +1,9 @@
 """自适应刷题引擎：知识点、关系、题-点覆盖、题目元数据、后台 AI 任务、用量与派生缓存。
 
 全部是新表，不改动任何现有表的含义；downgrade 直接删表（状态都能从 question_attempt 重算）。
-编号跳过 0095：0095 留给尚未合并的英语跟读分支（feat/shadowing），两边合并时需补一个合并迁移。
 
 Revision ID: 0096_adaptive_engine
-Revises: 0094_single_ai_model
+Revises: 0095_english_shadowing
 """
 
 from __future__ import annotations
@@ -13,7 +12,7 @@ import sqlalchemy as sa
 from alembic import op
 
 revision = "0096_adaptive_engine"
-down_revision = "0094_single_ai_model"
+down_revision = "0095_english_shadowing"
 branch_labels = None
 depends_on = None
 

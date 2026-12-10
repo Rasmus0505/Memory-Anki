@@ -1,4 +1,5 @@
 import '@/styles/english-dictation.css'
+import '@/styles/english-shadow.css'
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useNavigate } from 'react-router-dom'
 import {
@@ -14,6 +15,7 @@ import {
   Plus,
   Search,
   Sparkles,
+  Star,
   Trash2,
   Upload,
   X,
@@ -21,7 +23,7 @@ import {
 import { toast } from 'sonner'
 import { RowContextMenu } from '@/shared/ui/row-context-menu/RowContextMenu'
 import { composeMenu, menuItem } from '@/shared/ui/row-context-menu/compose'
-import type { EnglishCourseSummary, EnglishWorkspaceResponse } from '@/shared/api/contracts'
+import type { EnglishCourseSummary, EnglishPracticeStats, EnglishWorkspaceResponse } from '@/shared/api/contracts'
 import {
   deleteEnglishCourseApi,
   getEnglishWorkspaceApi,
@@ -76,6 +78,11 @@ function courseProgress(course: EnglishCourseSummary) {
   if (course.sentenceCount <= 0) return 0
   const completed = course.completedSentenceCount ?? course.currentSentenceIndex
   return Math.max(0, Math.min(1, completed / course.sentenceCount))
+}
+
+function shadowProgress(course: EnglishCourseSummary) {
+  if (course.sentenceCount <= 0) return 0
+  return Math.max(0, Math.min(1, (course.shadowPassedCount ?? 0) / course.sentenceCount))
 }
 
 function errorMessage(value: unknown) {
@@ -159,7 +166,7 @@ export function EnglishDictationLibrary() {
         <EnglishZoneNav zone="listening" className="ed-zone-nav" />
 
         <header className="ed-library__hero">
-          <div className="ed-library__hero-copy"><h1>听写剧场</h1><p>上传视频与英文字幕，一句一句把台词拼出来。中文字幕可选，全键盘操作，鼠标可以完全不碰。</p></div>
+          <div className="ed-library__hero-copy"><h1>跟读剧场</h1><p>一句一句跟着原声说，录下来和原声对比；不方便出声时按 Tab 改成听写。</p></div>
           <div className="ed-library__hero-actions">
             <span className="ed-library__formats"><Captions className="size-4" /> SRT · VTT · ASS</span>
             <button type="button" className="ed-cta ed-cta--primary ed-cta--lg" onClick={() => setImportOpen(true)}>
@@ -168,6 +175,10 @@ export function EnglishDictationLibrary() {
             </button>
           </div>
         </header>
+
+        {workspace?.practice ? (
+          <PracticePulse stats={workspace.practice} onOpenHard={() => navigate('/english/listening/hard')} />
+        ) : null}
 
         {continueCourse ? (
           <ContinueCard
@@ -272,9 +283,7 @@ function ContinueCard({ course, onContinue, onImport }: { course: EnglishCourseS
       <div className="ed-continue__body">
         <h2>{course.title}</h2>
         <p>
-          {course.completedSentenceCount > 0
-            ? `已完成 ${course.completedSentenceCount} / ${course.sentenceCount} 句`
-            : `共 ${course.sentenceCount} 句`}
+          {`跟读 ${course.shadowPassedCount ?? 0} · 听写 ${course.completedSentenceCount} / ${course.sentenceCount} 句`}
           {' · '}
           {formatDuration(course.durationSeconds)}
         </p>
@@ -283,7 +292,7 @@ function ContinueCard({ course, onContinue, onImport }: { course: EnglishCourseS
         </div>
         <div className="ed-continue__actions">
           <button type="button" className="ed-cta ed-cta--primary ed-cta--lg" onClick={onContinue}>
-            继续听写 <ArrowRight className="size-4" />
+            继续练 <ArrowRight className="size-4" />
           </button>
           <button type="button" className="ed-cta" onClick={onImport}><Plus className="size-4" /> 导入新的</button>
         </div>
@@ -323,6 +332,9 @@ function CourseCard({ course, index, deleting, onOpen, onDelete }: { course: Eng
             <span><Clock3 className="size-3.5" /> {formatDuration(course.durationSeconds)}</span>
             <span>{formatDate(course.updatedAt)}</span>
           </div>
+          <div className="ed-course-card__progress ed-course-card__progress--shadow" aria-hidden>
+            <span style={{ width: `${shadowProgress(course) * 100}%` }} />
+          </div>
           <div className="ed-course-card__progress" aria-hidden>
             <span style={{ width: `${progress * 100}%` }} />
           </div>
@@ -343,6 +355,46 @@ function CourseCard({ course, index, deleting, onOpen, onDelete }: { course: Eng
       </div>
     </article>
     </RowContextMenu>
+  )
+}
+
+/** Today, the streak, and 20 weeks of practice at a glance; the 难句本 one click away. */
+function PracticePulse({ stats, onOpenHard }: { stats: EnglishPracticeStats; onOpenHard: () => void }) {
+  const weeks = stats.heatmap.slice(-140)
+  const peak = Math.max(1, ...weeks.map((day) => day.minutes))
+  const level = (minutes: number) => (minutes <= 0 ? 0 : Math.min(4, Math.ceil((minutes / peak) * 4)))
+  const offset = weeks.length ? (new Date(`${weeks[0].day}T00:00:00`).getDay() + 6) % 7 : 0
+  return (
+    <section className="sh-pulse" aria-label="练习记录">
+      <div className="sh-pulse__figures">
+        <div>
+          <strong>{Math.round(stats.today.minutes)}</strong>
+          <span>今日分钟</span>
+        </div>
+        <div>
+          <strong>{stats.today.takes}</strong>
+          <span>今日跟读</span>
+        </div>
+        <div className="is-streak">
+          <strong>{stats.streakDays}</strong>
+          <span>连续天数</span>
+        </div>
+      </div>
+      <div className="sh-heat" role="img" aria-label={`近 20 周练习了 ${stats.practiceDays} 天，最长连续 ${stats.bestStreakDays} 天`}>
+        {Array.from({ length: offset }, (_, index) => <i key={`pad-${index}`} style={{ visibility: 'hidden' }} />)}
+        {weeks.map((day) => (
+          <i
+            key={day.day}
+            data-level={level(day.minutes)}
+            className={cn(day.day === stats.today.day && 'is-today')}
+            title={`${day.day} · ${day.minutes} 分钟 · 跟读 ${day.takes} · 听写 ${day.dictations}`}
+          />
+        ))}
+      </div>
+      <button type="button" className="sh-hardlink" onClick={onOpenHard}>
+        <Star className="size-4" /> 难句本 <strong>{stats.hardCount}</strong>
+      </button>
+    </section>
   )
 }
 

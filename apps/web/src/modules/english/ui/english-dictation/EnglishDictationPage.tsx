@@ -53,12 +53,20 @@ import { useDictationPlayback } from './useDictationPlayback'
 import { useRouteActiveRef } from '@/shared/routing/RouteResidency'
 import { useUnfinishedWork } from '@/shared/navigation/unfinishedWork'
 import { useBackOr } from '@/shared/navigation/appHistory'
+import { useDictationAttemptLog } from './useDictationAttemptLog'
 
 const WRONG_CLEAR_DELAY_MS = 480
 const SUMMARY_DELAY_MS = 900
 const AUTO_ADVANCE_DELAY_MS = 1_100
 
-export function EnglishDictationPage() {
+interface EnglishDictationPageProps {
+  /** sentence to open on (switching from shadowing keeps the place) */
+  initialIndex?: number | null
+  /** Tab: back to shadowing on the same sentence */
+  onSwitchMode?: (sentenceIndex: number) => void
+}
+
+export function EnglishDictationPage({ initialIndex = null, onSwitchMode }: EnglishDictationPageProps = {}) {
   const { id } = useParams<{ id: string }>()
   const courseId = Number(id)
   const backToLibrary = useBackOr('/english/listening')
@@ -97,6 +105,9 @@ export function EnglishDictationPage() {
   const autoTimerRef = useRef<number | null>(null)
   const summaryTimerRef = useRef<number | null>(null)
   const handlerRef = useRef<(event: KeyboardEvent) => void>(() => {})
+  const initialIndexRef = useRef(initialIndex)
+  const switchModeRef = useRef(onSwitchMode)
+  switchModeRef.current = onSwitchMode
 
   const showFlash = useCallback((message: string, duration = WRONG_SOUND_FLASH_MS) => {
     clearTimer(flashTimerRef)
@@ -106,6 +117,7 @@ export function EnglishDictationPage() {
       setFlash(null)
     }, duration)
   }, [])
+  const { restartClock, logSentence } = useDictationAttemptLog(() => showFlash('这句错得有点多，已收进难句本'))
 
   const {
     settings,
@@ -223,7 +235,10 @@ export function EnglishDictationPage() {
         const candidates = [firstUnfinished, savedIndex].filter(
           (index) => index >= 0 && index < data.sentences.length && !serverDone.has(index),
         )
-        const startIndex = allDone ? 0 : candidates.length > 0 ? Math.max(...candidates) : 0
+        const requested = initialIndexRef.current
+        const handedOver = requested != null && requested >= 0 && requested < data.sentences.length
+        const startIndex = handedOver ? requested : allDone ? 0 : Math.max(0, ...candidates)
+        restartClock()
         indexRef.current = startIndex
         setCurrentIndex(startIndex)
         setSessions({})
@@ -236,10 +251,10 @@ export function EnglishDictationPage() {
         completedRef.current = initialCompleted
         setRoundStartedAt(Date.now())
         setTranslationVisible(true)
-        setSummaryOpen(allDone)
+        setSummaryOpen(allDone && !handedOver)
         setLoading(false)
         resetPlayback()
-        armAutoplay(!allDone)
+        armAutoplay(!allDone || handedOver)
       })
       .catch((error) => {
         if (cancelled) return
@@ -247,7 +262,7 @@ export function EnglishDictationPage() {
         setLoadError(errorMessage(error))
       })
     return () => { cancelled = true }
-  }, [armAutoplay, courseId, resetPlayback])
+  }, [armAutoplay, courseId, resetPlayback, restartClock])
 
   const bumpStats = useCallback((index: number, patch: Partial<SentenceStats>) => {
     const previous = statsRef.current[index] || { errors: 0, hints: 0 }
@@ -292,6 +307,7 @@ export function EnglishDictationPage() {
       setTranslationVisible(true)
       sound.playSentenceComplete()
       persistProgress(nextCompleted, snapshot, index + 1)
+      logSentence(snapshot.id, index, statsRef.current[index])
 
       const finishedAll = nextCompleted.size >= snapshot.sentences.length
       if (finishedAll) {
@@ -319,7 +335,7 @@ export function EnglishDictationPage() {
         }, AUTO_ADVANCE_DELAY_MS)
       }
     },
-    [persistProgress, playback, settingsRef, sound],
+    [logSentence, persistProgress, playback, settingsRef, sound],
   )
 
   const applyStep = useCallback(
@@ -559,6 +575,13 @@ export function EnglishDictationPage() {
 
       if (!courseRef.current) return
       if (isEditableTarget(event.target, typingInputRef.current)) return
+      if (event.key === 'Tab' && switchModeRef.current && !event.ctrlKey && !event.altKey && !event.metaKey) {
+        event.preventDefault()
+        event.stopPropagation()
+        videoRef.current?.pause()
+        switchModeRef.current(indexRef.current)
+        return
+      }
 
       const shortcuts = settingsRef.current.shortcuts
       for (const action of Object.keys(shortcuts) as EnglishShortcutActionId[]) {
@@ -672,6 +695,7 @@ export function EnglishDictationPage() {
         onToggleSound={toggleSound}
         onOpenShortcuts={openShortcuts}
         shortcutsLabel={buildShortcutsLabel(settings)}
+        onSwitchMode={onSwitchMode ? () => { videoRef.current?.pause(); onSwitchMode(indexRef.current) } : undefined}
       />
 
       <DictationStageLayouts
