@@ -24,15 +24,16 @@ vi.mock('@/app/shell/UsbCourier', () => ({
 vi.mock('@/app/providers/useClientPreferenceBootstrap', () => ({ useClientPreferenceBootstrap: () => undefined }))
 
 describe('AppShell', () => {
-  it('renders core navigation sections including English and Settings without removed progress/debug chrome', () => {
+  it('renders the four study areas plus settings, without removed chrome', () => {
     render(<MemoryRouter initialEntries={['/palaces']}><AppShell><div>main content</div></AppShell></MemoryRouter>)
 
-    expect(screen.getAllByText('刷题流').length).toBeGreaterThan(0)
-    expect(screen.getAllByText('思维导图').length).toBeGreaterThan(0)
-    expect(screen.getAllByText('知识').length).toBeGreaterThan(0)
-    expect(screen.getAllByText('英语刷题流').length).toBeGreaterThan(0)
-    expect(screen.getAllByText('英语').length).toBeGreaterThan(0)
-    expect(screen.getAllByText('创建').length).toBeGreaterThan(0)
+    for (const label of ['刷题', '刷卡', '知识库', '英语']) {
+      expect(screen.getAllByText(label).length).toBeGreaterThan(0)
+    }
+    // 创建 lives inside 知识库 now, and 英语刷题流 inside 英语.
+    expect(screen.queryByText('创建')).toBeNull()
+    expect(screen.queryByText('英语刷题流')).toBeNull()
+    expect(screen.getAllByText('我的').length).toBeGreaterThan(0)
     expect(screen.getAllByText('设置').length).toBeGreaterThan(0)
     expect(screen.queryByText('进度')).toBeNull()
     expect(screen.queryByText('调用与错误日志')).toBeNull()

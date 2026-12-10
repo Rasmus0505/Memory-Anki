@@ -1,4 +1,4 @@
-import { BookCheck, BookOpen, ListChecks, FolderTree, Languages, Shuffle, type LucideIcon } from 'lucide-react'
+import { BookOpen, Layers, ListChecks, Languages, type LucideIcon } from 'lucide-react'
 import {
   preloadEnglishPracticeHubPage,
   preloadEnglishWorkspacePage,
@@ -7,7 +7,6 @@ import {
   preloadKnowledgePage,
   preloadPalaceListPage,
   preloadPalaceShelfPage,
-  preloadPalaceEditPage,
   preloadPracticeRoutes,
 } from '@/app/router/appRoutes'
 // 路径归属规则统一由 routeManifest 派生（新增路由请在 manifest 登记）。
@@ -30,7 +29,7 @@ export const navSections: NavSectionDefinition[] = [
   {
     key: 'freestyle-quiz',
     to: '/freestyle/quiz',
-    label: '刷题流',
+    label: '刷题',
     icon: ListChecks,
     rememberLastVisited: false,
     matches: createNavSectionMatcher('freestyle-quiz'),
@@ -39,8 +38,8 @@ export const navSections: NavSectionDefinition[] = [
   {
     key: 'freestyle',
     to: '/freestyle',
-    label: '思维导图',
-    icon: Shuffle,
+    label: '刷卡',
+    icon: Layers,
     // Restore last freestyle/practice URL when switching back from another section.
     // Clicking 思维导图 again while already active still returns to /freestyle (section root).
     rememberLastVisited: true,
@@ -54,7 +53,7 @@ export const navSections: NavSectionDefinition[] = [
   {
     key: 'palaces',
     to: '/palaces',
-    label: '知识',
+    label: '知识库',
     icon: BookOpen,
     rememberLastVisited: true,
     matches: createNavSectionMatcher('palaces'),
@@ -65,32 +64,15 @@ export const navSections: NavSectionDefinition[] = [
     },
   },
   {
-    key: 'english-practice',
-    to: '/english/practice',
-    label: '英语刷题流',
-    icon: BookCheck,
-    rememberLastVisited: true,
-    matches: createNavSectionMatcher('english-practice'),
-    warmup: () => { void preloadEnglishPracticeHubPage() },
-  },
-  {
     key: 'english',
-    to: '/english/listening',
+    to: '/english',
     label: '英语',
     icon: Languages,
     rememberLastVisited: true,
     matches: createNavSectionMatcher('english'),
-    warmup: () => { void preloadEnglishWorkspacePage() },
-  },
-  {
-    key: 'knowledge',
-    to: '/palaces/new',
-    label: '创建',
-    icon: FolderTree,
-    // Remember the last create/edit/quiz URL when leaving this section.
-    // Clicking 创建 again while already active returns to /palaces/new for a fresh draft.
-    rememberLastVisited: true,
-    matches: createNavSectionMatcher('knowledge'),
-    warmup: () => { void preloadPalaceEditPage() },
+    warmup: () => {
+      void preloadEnglishPracticeHubPage()
+      void preloadEnglishWorkspacePage()
+    },
   },
 ]

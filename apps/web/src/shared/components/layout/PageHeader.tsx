@@ -1,6 +1,28 @@
 import { useState, type ReactNode } from 'react'
-import { ChevronsDown, ChevronsUp } from 'lucide-react'
+import { ChevronLeft, ChevronsDown, ChevronsUp } from 'lucide-react'
+import { useInRouterContext, useLocation, useNavigate } from 'react-router-dom'
 import { cn } from '@/shared/lib/utils'
+import { describeNavigationPath, resolveSectionHierarchicalParent } from '@/shared/page-history/sectionRouteHierarchy'
+
+/** Phones have no global back bar: a page below its section root carries one arrow up a level. */
+function MobileUpArrow() {
+  const location = useLocation()
+  const navigate = useNavigate()
+  const parent = resolveSectionHierarchicalParent(`${location.pathname}${location.search}`)
+  if (!parent) return null
+  const label = describeNavigationPath(parent)
+  return (
+    <button
+      type="button"
+      onClick={() => navigate(parent)}
+      className="ma-pressable -ml-2 inline-flex size-9 shrink-0 items-center justify-center rounded-xl text-muted-foreground hover:bg-accent hover:text-foreground md:hidden"
+      aria-label={`返回${label}`}
+      title={`返回${label}`}
+    >
+      <ChevronLeft className="size-5" />
+    </button>
+  )
+}
 
 interface PageHeaderProps {
   eyebrow?: string
@@ -26,6 +48,7 @@ export function PageHeader({
   hideDescriptionOnMobile = false,
 }: PageHeaderProps) {
   const [collapsed, setCollapsed] = useState(false)
+  const inRouter = useInRouterContext()
 
   if (collapsible && collapsed) {
     return (
@@ -57,6 +80,7 @@ export function PageHeader({
       )}
     >
       <div className="flex min-w-0 items-center gap-2">
+        {inRouter ? <MobileUpArrow /> : null}
         {leading}
         <div className="min-w-0 space-y-1">
           {eyebrow ? (<div className="text-xs font-medium text-muted-foreground">{eyebrow}</div>) : null}

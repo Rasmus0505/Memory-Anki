@@ -74,13 +74,13 @@ describe('GlobalCommandPalette', () => {
     // longer than the 1s Testing Library default before the dialog appears.
     expect(await screen.findByText('操作', {}, { timeout: 5_000 })).toBeTruthy()
     expect(screen.getByText('页面')).toBeTruthy()
-    expect(screen.getByText('开始思维导图复习')).toBeTruthy()
+    expect(screen.getByText('开始刷卡')).toBeTruthy()
     expect(screen.queryByText('打开随心 2')).toBeNull()
     expect(screen.queryByText('打开今日工作台')).toBeNull()
     expect(screen.getByText('新建宫殿')).toBeTruthy()
     expect(screen.getByText('搜索宫殿')).toBeTruthy()
 
-    for (const label of ['刷题流', '思维导图', '知识', '英语', '创建']) {
+    for (const label of ['刷题', '刷卡', '知识库', '英语']) {
       expect(screen.getAllByText(label).length).toBeGreaterThan(0)
     }
     expect(screen.queryByText('洞察')).toBeNull()
@@ -97,7 +97,7 @@ describe('GlobalCommandPalette', () => {
     renderPalette('/palaces')
     openPalette()
 
-    const quizFlow = await screen.findAllByText('刷题流')
+    const quizFlow = await screen.findAllByText('刷题')
     expect(quizFlow.length).toBeGreaterThan(0)
     fireEvent.click(quizFlow[0])
     await waitFor(() => { expect(screen.getByTestId('location').textContent).toBe('/freestyle/quiz') })
@@ -112,8 +112,8 @@ describe('GlobalCommandPalette', () => {
     openPalette()
 
     expect(await screen.findByText('最近访问')).toBeTruthy()
-    expect(screen.getByText('知识 · /palaces')).toBeTruthy()
-    expect(screen.queryByText('思维导图 · /freestyle')).toBeNull()
+    expect(screen.getByText('知识库 · /palaces')).toBeTruthy()
+    expect(screen.queryByText('刷卡 · /freestyle')).toBeNull()
   })
 
   it('does not trigger global shortcuts from editable fields', async () => {

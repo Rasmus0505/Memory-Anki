@@ -1,7 +1,7 @@
 import type { PageHistorySectionKey } from '@/shared/page-history/pageHistoryTypes'
 
 export type NavSectionKey =
-  | 'freestyle' | 'freestyle-quiz' | 'palaces' | 'english' | 'english-practice' | 'knowledge'
+  | 'freestyle' | 'freestyle-quiz' | 'palaces' | 'english'
 
 export interface ExactRouteEntry {
   path: string
@@ -42,14 +42,14 @@ export const EXACT_ROUTES: ExactRouteEntry[] = [
   { path: '/freestyle-legacy', nav: 'freestyle', history: 'freestyle', historyKey: 'freestyle' },
   { path: '/freestyle/quiz-legacy', nav: 'freestyle-quiz', history: 'freestyle', historyKey: 'freestyle:quiz' },
   { path: '/palaces', nav: 'palaces', history: 'palaces', historyKey: 'palace:shelf' },
-  { path: '/palaces/list', nav: 'palaces', history: 'palaces', historyKey: 'palace:list', commandLabel: '宫殿列表' },
-  { path: '/palaces/new', nav: 'knowledge', history: 'palaces', historyKey: 'palace:new' },
-  { path: '/knowledge', nav: 'palaces', history: 'knowledge', historyKey: 'knowledge:workspace', commandLabel: '知识树' },
+  { path: '/palaces/list', nav: 'palaces', history: 'palaces', historyKey: 'palace:list' },
+  { path: '/palaces/new', nav: 'palaces', history: 'palaces', historyKey: 'palace:new' },
+  { path: '/knowledge', nav: 'palaces', history: 'knowledge', historyKey: 'knowledge:workspace', commandLabel: '编辑知识结构' },
   { path: '/english', nav: 'english', history: 'english', historyKey: 'english:hub' },
   { path: '/english/listening', nav: 'english', history: 'english', historyKey: 'english:listening', commandLabel: '英语听力' },
   { path: '/english/cloze', nav: 'english', history: 'english', historyKey: 'english:cloze', commandLabel: '英语完形' },
-  { path: '/english/practice', nav: 'english-practice', history: 'english', historyKey: 'english:practice', commandLabel: '英语刷题流' },
-  { path: '/english/practice/review', nav: 'english-practice', history: 'english', historyKey: 'english:practice:review', commandLabel: '英语卡点回访' },
+  { path: '/english/practice', nav: 'english', history: 'english', historyKey: 'english:practice', commandLabel: '英语刷题' },
+  { path: '/english/practice/review', nav: 'english', history: 'english', historyKey: 'english:practice:review', commandLabel: '英语卡点回访' },
   { path: '/profile', nav: null, history: 'profile', historyKey: 'profile:overview', commandLabel: '设置' },
   { path: '/profile/feedback', nav: null, history: 'profile', historyKey: 'profile:feedback' },
   { path: '/profile/ai', nav: null, history: 'profile', historyKey: 'profile:ai' },
@@ -65,13 +65,13 @@ export const DYNAMIC_ROUTES: DynamicRouteEntry[] = [
   },
   {
     pattern: /^\/palaces\/(\d+)\/edit$/,
-    nav: 'knowledge',
+    nav: 'palaces',
     history: 'palaces',
     historyKey: (match) => `palace:edit:${match[1]}`,
   },
   {
     pattern: /^\/palaces\/(\d+)\/units$/,
-    nav: 'knowledge',
+    nav: 'palaces',
     history: 'palaces',
     historyKey: (match) => `palace:units:${match[1]}`,
   },
@@ -83,7 +83,7 @@ export const DYNAMIC_ROUTES: DynamicRouteEntry[] = [
   },
   {
     pattern: /^\/palaces\/(\d+)\/quiz$/,
-    nav: 'knowledge',
+    nav: 'palaces',
     history: 'palaces',
     historyKey: (match) => `palace:quiz:${match[1]}`,
   },
@@ -95,7 +95,7 @@ export const DYNAMIC_ROUTES: DynamicRouteEntry[] = [
   },
   {
     pattern: /^\/english\/practice\/([^/]+)$/,
-    nav: 'english-practice',
+    nav: 'english',
     history: 'english',
     historyKey: (match) => `english:practice:${match[1]}`,
   },
@@ -123,7 +123,7 @@ export const PREFIX_RULES: PrefixRule[] = [
   { prefix: '/knowledge/', nav: 'palaces', history: 'knowledge', fallbackTarget: '/knowledge' },
   { prefix: '/freestyle/', nav: null, history: 'other', fallbackTarget: '/freestyle' },
   { prefix: '/profile/', nav: null, history: 'profile', fallbackTarget: '/profile' },
-  { prefix: '/english/practice/', nav: 'english-practice', history: 'english', fallbackTarget: '/english/practice' },
+  { prefix: '/english/practice/', nav: 'english', history: 'english', fallbackTarget: '/english/practice' },
   { prefix: '/english/', nav: 'english', history: 'english', fallbackTarget: '/english/listening' },
   { prefix: '/palaces/', nav: null, history: 'palaces', fallbackTarget: '/palaces' },
 ]
@@ -133,9 +133,7 @@ export const NAV_SECTION_ROOTS: Record<NavSectionKey, string> = {
   freestyle: '/freestyle',
   'freestyle-quiz': '/freestyle/quiz',
   palaces: '/palaces',
-  english: '/english/listening',
-  'english-practice': '/english/practice',
-  knowledge: '/palaces/new',
+  english: '/english',
 }
 
 /** 命令面板"页面"组的可发现页面清单（manifest 驱动）。 */

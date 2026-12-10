@@ -5,6 +5,7 @@ import { LoadingState } from '@/shared/components/state-placeholders'
 import { lazyWithRetry } from '@/shared/lib/lazyWithRetry'
 import { readLastPageHistoryWorkspacePath } from '@/shared/page-history/pageHistoryStore'
 import { resolveRouteFallbackTarget } from '@/shared/routing/routeManifest'
+import { readLastEnglishZoneTarget } from '@/shared/routing/englishZone'
 
 export const preloadPalaceViewPage = () => import('@/app/router/PalaceViewPage')
 export const preloadPalaceListPage = () => import('@/pages/library/PalaceListPage')
@@ -106,7 +107,7 @@ function AppRouteTable({ location }: { location: Location }) {
           <Route path="/freestyle-2" element={<Navigate to="/freestyle" replace />} />
           <Route path="/today" element={<Navigate to="/freestyle/quiz" replace />} />
           <Route path="/palaces" element={<PalaceShelfPage />} />
-          <Route path="/english" element={<Navigate to="/english/listening" replace />} />
+          <Route path="/english" element={<Navigate to={readLastEnglishZoneTarget()} replace />} />
           <Route path="/english/listening" element={<EnglishWorkspacePage />} />
           <Route path="/english/cloze" element={<EnglishClozePage />} />
           <Route path="/english/practice" element={<EnglishPracticeHubPage />} />

@@ -8,7 +8,7 @@ import { PageHeader } from '@/shared/components/layout/PageHeader'
 import { MindMapSplitLayout, SplitPanelToggle } from '@/shared/components/layout/MindMapSplitLayout'
 import { LoadingState } from '@/shared/components/state-placeholders'
 import { MindMapEditorSurface, MindMapPageToolbar, type MindMapEditorSurfaceHandle } from '@/modules/content/public'
-import { Badge } from '@/shared/components/ui/badge'
+import { PalaceModeSwitch } from '@/shared/components/layout/PalaceModeSwitch'
 import { Card, CardContent } from '@/shared/components/ui/card'
 import { useMindMapDocumentSession } from '@/shared/hooks/useMindMapDocumentSession'
 import { MindMapDocumentConflictDialog } from '@/shared/components/mindmap-document-conflict'
@@ -43,10 +43,8 @@ export default function PalaceView() {
   const [mindMapFullscreen, setMindMapFullscreen] = useState(false)
   const [mindMapNativeFullscreen, setMindMapNativeFullscreen] = useState(false)
   const [mindMapUiCleared, setMindMapUiCleared] = useState(false)
-  // Below md the panel overlays the map, so phones open on the map itself.
-  const [sidePanelCollapsed, setSidePanelCollapsed] = useState(
-    () => typeof window.matchMedia === 'function' && window.matchMedia('(max-width: 767px)').matches,
-  )
+  // 宫殿信息默认收起：打开宫殿先看到整张导图，需要时再展开。
+  const [sidePanelCollapsed, setSidePanelCollapsed] = useState(true)
   const [shouldMountMindMap, setShouldMountMindMap] = useState(false)
   const [hostReadyTimedOut, setHostReadyTimedOut] = useState(false)
 
@@ -132,6 +130,19 @@ export default function PalaceView() {
 
   const handleOpenQuizPage = () => { openQuizLauncher({ palaceId: palace.id, scene: 'practice' }) }
 
+  // One toolbar over the canvas: 做题 up front, the rarely used view modes behind ⋯.
+  const pageToolbar = (
+    <MindMapPageToolbar
+      embedded
+      quizAction={{ label: '做题', onClick: handleOpenQuizPage }}
+      moreActions={[
+        ...(isPwaClient ? [] : [{ label: mindMapFullscreen ? '退出沉浸' : '沉浸查看', active: mindMapFullscreen, onClick: () => { void handleImmersiveToolbarToggle() } }]),
+        { label: mindMapNativeFullscreen ? '退出全屏' : '全屏', active: mindMapNativeFullscreen, onClick: () => { void handleNativeFullscreenToolbarToggle() } },
+        { label: mindMapUiCleared ? '显示工具' : '清屏', active: mindMapUiCleared, onClick: () => mindMapFrameRef.current?.toggleUiCleared() },
+      ]}
+    />
+  )
+
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-2">
       <MindMapDocumentConflictDialog pendingConflict={pendingConflict} resolveConflict={resolveConflict} />
@@ -139,9 +150,8 @@ export default function PalaceView() {
         <PageHeader
           compact
           collapsible
-          eyebrow="宫殿详情"
           title={palace.title}
-          actions={<Badge variant="secondary">只读脑图</Badge>}
+          actions={<PalaceModeSwitch palaceId={palace.id} mode="view" />}
         />
       ) : null}
 
@@ -214,24 +224,6 @@ export default function PalaceView() {
         >
           <CardContent className={cn('flex min-h-0 flex-1 flex-col p-0', mindMapFullscreen && 'h-full')}>
             <div className="flex h-full min-h-0 flex-col gap-2">
-              <MindMapPageToolbar
-                quizAction={{ label: '做题', onClick: handleOpenQuizPage }}
-                immersiveAction={isPwaClient ? null : {
-                  label: '半屏编辑',
-                  active: mindMapFullscreen,
-                  onClick: () => { void handleImmersiveToolbarToggle() },
-                }}
-                nativeFullscreenAction={{
-                  label: isPwaClient ? mindMapNativeFullscreen ? '退出全屏' : '全屏编辑' : '全屏编辑',
-                  active: mindMapNativeFullscreen,
-                  onClick: () => { void handleNativeFullscreenToolbarToggle() },
-                }}
-                clearUiAction={{
-                  label: '清屏',
-                  active: mindMapUiCleared,
-                  onClick: () => mindMapFrameRef.current?.toggleUiCleared(),
-                }}
-              />
               {hostReadyTimedOut ? (
                 <div className="rounded-lg border border-warning/30 bg-warning/10 px-4 py-3 text-sm text-warning">
                   脑图宿主初始化偏慢，已继续等待。若长时间不显示，可先返回列表后重新打开该宫殿。
@@ -262,6 +254,7 @@ export default function PalaceView() {
                   onUiClearedChange={setMindMapUiCleared}
                   onReady={() => setHostReadyTimedOut(false)}
                   onReadyTimeout={() => setHostReadyTimedOut(true)}
+                  toolbarContent={pageToolbar}
                   className="h-full min-h-0 w-full flex-1"
                 />
               ) : (

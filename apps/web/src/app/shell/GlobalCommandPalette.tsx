@@ -40,9 +40,9 @@ export function GlobalCommandPalette() {
 
   const actions = useMemo(
     () => [
-      { label: '开始思维导图复习', shortcut: '', icon: Brain, run: () => navigate('/freestyle') },
-      { label: '新建宫殿', shortcut: 'Ctrl+N', icon: Plus, run: () => navigate('/palaces/new') },
-      { label: '搜索宫殿', shortcut: '/', icon: Search, run: () => navigate('/palaces/list?focusSearch=true') },
+      { label: '开始刷卡', shortcut: '', icon: Brain, run: () => navigate('/freestyle') },
+      { label: '新建宫殿', shortcut: 'Ctrl+N', icon: Plus, run: () => navigate('/palaces?new=1') },
+      { label: '搜索宫殿', shortcut: '/', icon: Search, run: () => navigate('/palaces?focusSearch=true') },
     ],
     [navigate],
   )
@@ -65,12 +65,12 @@ export function GlobalCommandPalette() {
       }
       if (event.ctrlKey && !event.metaKey && key === 'n') {
         event.preventDefault()
-        navigate('/palaces/new')
+        navigate('/palaces?new=1')
         return
       }
       if (!event.ctrlKey && !event.metaKey && !event.altKey && !event.shiftKey && event.key === '/') {
         event.preventDefault()
-        navigate('/palaces/list?focusSearch=true')
+        navigate('/palaces?focusSearch=true')
       }
     }
 
