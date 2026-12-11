@@ -20,7 +20,8 @@ export const LAYOUT_LABELS: Record<EnglishDictationLayout, string> = {
 
 export const LAYOUT_ORDER: EnglishDictationLayout[] = ['theater', 'classic', 'immersive']
 
-export const PLAYBACK_SPEEDS = [0.75, 1, 1.25, 1.5, 2] as const
+/** 0.25× to 1.5× in steps of 0.25. Shared by the shadow and dictation pages. */
+export const PLAYBACK_SPEEDS = [0.25, 0.5, 0.75, 1, 1.25, 1.5] as const
 
 export function nextDictationLayout(current: EnglishDictationLayout): EnglishDictationLayout {
   const index = LAYOUT_ORDER.indexOf(current)

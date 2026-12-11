@@ -1,8 +1,9 @@
 import { ArrowLeft, CircleDot, Eye, EyeOff, Keyboard, LayoutPanelTop, Repeat, Volume2, VolumeX } from 'lucide-react'
-import { getShortcutLabel, type EnglishPlaybackMode, type EnglishPracticeSettings } from '@/modules/settings/public'
+import { getShortcutLabel, type EnglishPlaybackMode, type EnglishPracticeMode, type EnglishPracticeSettings } from '@/modules/settings/public'
 import { cn } from '@/shared/lib/utils'
 import { LAYOUT_LABELS } from '../dictationLayout'
 import type { EnglishDictationLayout } from '@/modules/settings/public'
+import { PracticeModeTabs } from './PracticeModeTabs'
 
 interface DictationHeaderProps {
   title: string
@@ -16,13 +17,16 @@ interface DictationHeaderProps {
   soundEnabled: boolean
   onBack: () => void
   onCycleLayout: () => void
-  onTogglePlaybackMode: () => void
+  /** absent in mixed mode, which always stops at the sentence end */
+  onTogglePlaybackMode?: () => void
   onToggleMask: () => void
   onToggleSound: () => void
   onOpenShortcuts: () => void
   shortcutsLabel: string
-  /** present when the page can switch to shadowing (Tab) */
-  onSwitchMode?: () => void
+  /** which practice this desk is running: 听写 or 混合 here */
+  practiceMode: EnglishPracticeMode
+  /** present when the page can switch practice modes (Tab / the tabs) */
+  onPickMode?: (mode: EnglishPracticeMode) => void
 }
 
 export function DictationHeader({
@@ -42,7 +46,8 @@ export function DictationHeader({
   onToggleSound,
   onOpenShortcuts,
   shortcutsLabel,
-  onSwitchMode,
+  practiceMode,
+  onPickMode,
 }: DictationHeaderProps) {
   const progress = sentenceCount > 0 ? Math.min(1, completedCount / sentenceCount) : 0
   return (
@@ -52,7 +57,7 @@ export function DictationHeader({
           <ArrowLeft className="size-4" />
         </button>
         <div className="ed-header__title">
-          <span className="ed-header__eyebrow">DICTATION · 逐句拼写</span>
+          <span className="ed-header__eyebrow">{practiceMode === 'mixed' ? 'MIXED · 听写＋跟读' : 'DICTATION · 逐句拼写'}</span>
           <h1 title={title}>{title}</h1>
         </div>
       </div>
@@ -68,19 +73,10 @@ export function DictationHeader({
       </div>
 
       <div className="ed-header__actions">
-        {onSwitchMode ? (
-          <div className="sh-modes" role="tablist" aria-label="练习方式（Tab 切换）">
-            <button type="button" role="tab" aria-selected={false} onClick={onSwitchMode} title="Tab 切到跟读">
-              跟读
-            </button>
-            <button type="button" role="tab" aria-selected className="is-on">
-              听写
-            </button>
-          </div>
-        ) : null}
+        {onPickMode ? <PracticeModeTabs mode={practiceMode} onPick={onPickMode} /> : null}
         <button
           type="button"
-          className="ed-icon-button"
+          className="ed-icon-button ed-icon-button--layout"
           onClick={onCycleLayout}
           title={`切换布局 · ${LAYOUT_LABELS[layout]}`}
           aria-label={`切换布局，当前${LAYOUT_LABELS[layout]}`}
@@ -99,7 +95,7 @@ export function DictationHeader({
         </button>
         <button
           type="button"
-          className={cn('ed-icon-button', !soundEnabled && 'ed-icon-button--muted')}
+          className={cn('ed-icon-button ed-icon-button--sound', !soundEnabled && 'ed-icon-button--muted')}
           onClick={onToggleSound}
           title={soundEnabled ? '关闭反馈音' : '开启反馈音'}
           aria-pressed={soundEnabled}
@@ -117,20 +113,22 @@ export function DictationHeader({
           <Keyboard className="size-4" />
           <span>{shortcutsLabel}</span>
         </button>
-        <button
-          type="button"
-          className={cn(
-            'ed-icon-button ed-icon-button--wide ed-icon-button--mode',
-            playbackMode === 'continuous' && 'ed-icon-button--on',
-          )}
-          onClick={onTogglePlaybackMode}
-          title={`播放模式：${playbackMode === 'continuous' ? '连播' : '单句'} · ${playbackShortcutLabel}`}
-          aria-label={`播放模式：${playbackMode === 'continuous' ? '连播' : '单句'}`}
-          data-playback-mode={playbackMode}
-        >
-          {playbackMode === 'continuous' ? (<Repeat className="size-4" />) : (<CircleDot className="size-4" />)}
-          <span>{playbackMode === 'continuous' ? '连播' : '单句'}</span>
-        </button>
+        {onTogglePlaybackMode ? (
+          <button
+            type="button"
+            className={cn(
+              'ed-icon-button ed-icon-button--wide ed-icon-button--mode',
+              playbackMode === 'continuous' && 'ed-icon-button--on',
+            )}
+            onClick={onTogglePlaybackMode}
+            title={`播放模式：${playbackMode === 'continuous' ? '连播' : '单句'} · ${playbackShortcutLabel}`}
+            aria-label={`播放模式：${playbackMode === 'continuous' ? '连播' : '单句'}`}
+            data-playback-mode={playbackMode}
+          >
+            {playbackMode === 'continuous' ? (<Repeat className="size-4" />) : (<CircleDot className="size-4" />)}
+            <span>{playbackMode === 'continuous' ? '连播' : '单句'}</span>
+          </button>
+        ) : null}
       </div>
     </header>
   )

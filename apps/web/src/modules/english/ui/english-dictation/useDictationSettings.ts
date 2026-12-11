@@ -96,6 +96,16 @@ export function useDictationSettings({ courseId, videoRef, showFlash }: Params) 
     [applySettings, showFlash],
   )
 
+  /** 手机一键变速：0.25→…→1.5 循环，最慢之后回到最快之外的下一档不会"卡住"。 */
+  const cycleSpeed = useCallback(() => {
+    const current = settingsRef.current.stage.playbackSpeed
+    const currentIndex = PLAYBACK_SPEEDS.indexOf(current as (typeof PLAYBACK_SPEEDS)[number])
+    const safeIndex = currentIndex >= 0 ? currentIndex : PLAYBACK_SPEEDS.indexOf(1)
+    const speed = PLAYBACK_SPEEDS[(safeIndex + 1) % PLAYBACK_SPEEDS.length]
+    applySettings({...settingsRef.current, stage: { ...settingsRef.current.stage, playbackSpeed: speed } })
+    showFlash(`播放速度 ${speed}×`)
+  }, [applySettings, showFlash])
+
   const openShortcuts = useCallback(() => {
     videoRef.current?.pause()
     setShortcutsOpen(true)
@@ -150,6 +160,7 @@ export function useDictationSettings({ courseId, videoRef, showFlash }: Params) 
     togglePlaybackMode,
     toggleSound,
     changeSpeed,
+    cycleSpeed,
     openShortcuts,
     closeShortcuts,
     saveSettings,

@@ -1,4 +1,5 @@
 import '@/styles/english-dictation.css'
+import '@/styles/english-shadow.css'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useParams } from 'react-router-dom'
 import { LoaderCircle } from 'lucide-react'
@@ -21,10 +22,21 @@ import {
   type DictationSentenceSession,
   type DictationStep,
 } from '@/modules/english/domain/english-dictation/model'
-import { isShortcutPressed, type EnglishShortcutActionId } from '@/modules/settings/public'
+import {
+  isShortcutPressed,
+  nextEnglishPracticeMode,
+  type EnglishPracticeMode,
+  type EnglishShortcutActionId,
+} from '@/modules/settings/public'
 import { useEnglishTypingFeedbackSounds } from '@/modules/english/ui/english/useEnglishTypingFeedbackSounds'
 import { cn } from '@/shared/lib/utils'
 import { DictationHeader } from './components/DictationChrome'
+import { DictationTouchBar } from './components/DictationTouchBar'
+import { ShadowDeck } from '@/modules/english/ui/english-shadow/components/ShadowDeck'
+import { useShadowSpeak, type ShadowSpeak, type SpeakTarget } from '@/modules/english/ui/english-shadow/useShadowSpeak'
+import { useDictationTextInput } from './useDictationTextInput'
+import { useKeyboardInset } from './useKeyboardInset'
+import { useDictationKeyboardFocus } from './useDictationKeyboardFocus'
 import {
   DictationFlash,
   DictationPageMessage,
@@ -33,7 +45,6 @@ import {
 } from './components/DictationOverlays'
 import { DictationStageLayouts } from './components/DictationStageLayouts'
 import { DictationShortcutPanel } from './components/DictationShortcutPanel'
-import { isTouchPrimaryInput } from './dictationLayout'
 import { buildDictationVideoProps } from './dictationVideoProps'
 import {
   EMPTY_SESSION,
@@ -59,14 +70,23 @@ const WRONG_CLEAR_DELAY_MS = 480
 const SUMMARY_DELAY_MS = 900
 const AUTO_ADVANCE_DELAY_MS = 1_100
 
+/** Mixed mode: let the "sentence done" chime finish before the original plays. */
+const SPEAK_AUTOPLAY_DELAY_MS = 450
+
 interface EnglishDictationPageProps {
   /** sentence to open on (switching from shadowing keeps the place) */
   initialIndex?: number | null
-  /** Tab: back to shadowing on the same sentence */
-  onSwitchMode?: (sentenceIndex: number) => void
+  /** which practice this desk runs: dictation, or mixed (spell a sentence, then speak it right here) */
+  practiceMode?: EnglishPracticeMode
+  /** switch practice mode (Tab or the tabs) on the given sentence */
+  onPickMode?: (mode: EnglishPracticeMode, sentenceIndex: number) => void
 }
 
-export function EnglishDictationPage({ initialIndex = null, onSwitchMode }: EnglishDictationPageProps = {}) {
+export function EnglishDictationPage({
+  initialIndex = null,
+  practiceMode = 'dictation',
+  onPickMode,
+}: EnglishDictationPageProps = {}) {
   const { id } = useParams<{ id: string }>()
   const courseId = Number(id)
   const backToLibrary = useBackOr('/english/listening')
@@ -93,6 +113,7 @@ export function EnglishDictationPage({ initialIndex = null, onSwitchMode }: Engl
   const sentenceRef = useRef<EnglishCourseSentence | null>(null)
   const courseRef = useRef<EnglishCourseDetail | null>(null)
   const indexRef = useRef(0)
+  const pageRef = useRef<HTMLDivElement>(null)
   const completedRef = useRef<Set<number>>(new Set())
   const roundCompletedRef = useRef<Set<number>>(new Set())
   const statsRef = useRef<Record<number, SentenceStats>>({})
@@ -105,9 +126,17 @@ export function EnglishDictationPage({ initialIndex = null, onSwitchMode }: Engl
   const autoTimerRef = useRef<number | null>(null)
   const summaryTimerRef = useRef<number | null>(null)
   const handlerRef = useRef<(event: KeyboardEvent) => void>(() => {})
+  const advanceRef = useRef<() => void>(() => undefined)
   const initialIndexRef = useRef(initialIndex)
-  const switchModeRef = useRef(onSwitchMode)
-  switchModeRef.current = onSwitchMode
+  const pickModeRef = useRef(onPickMode)
+  pickModeRef.current = onPickMode
+  const practiceModeRef = useRef(practiceMode)
+  practiceModeRef.current = practiceMode
+  const mixed = practiceMode === 'mixed'
+  const mixedRef = useRef(mixed)
+  mixedRef.current = mixed
+  const speedRef = useRef(1)
+  const speakRef = useRef<ShadowSpeak | null>(null)
 
   const showFlash = useCallback((message: string, duration = WRONG_SOUND_FLASH_MS) => {
     clearTimer(flashTimerRef)
@@ -130,6 +159,7 @@ export function EnglishDictationPage({ initialIndex = null, onSwitchMode }: Engl
     togglePlaybackMode,
     toggleSound,
     changeSpeed,
+    cycleSpeed,
     openShortcuts,
     closeShortcuts,
     saveSettings,
@@ -161,6 +191,7 @@ export function EnglishDictationPage({ initialIndex = null, onSwitchMode }: Engl
   const handleBeforeNavigate = useCallback(() => {
     clearTimer(wrongTimerRef)
     clearTimer(autoTimerRef)
+    speakRef.current?.stop()
     let next = sessionRef.current
     next.words.forEach((word, index) => {
       if (word.status === 'wrong') next = clearWrongDictationWord(next, index)
@@ -180,6 +211,7 @@ export function EnglishDictationPage({ initialIndex = null, onSwitchMode }: Engl
     settingsRef,
     blockedRef,
     layout: settings.stage.layout,
+    strictRef: mixedRef,
     onBeforeNavigate: handleBeforeNavigate,
     onSentenceChange: handleSentenceChange,
   })
@@ -198,6 +230,40 @@ export function EnglishDictationPage({ initialIndex = null, onSwitchMode }: Engl
 
   sessionRef.current = activeSession
   sentenceRef.current = sentence
+  speedRef.current = settings.stage.playbackSpeed
+
+  // ── mixed mode: the speaking half, on this same screen ─────────────────────
+  const speakTarget = useMemo<SpeakTarget | null>(() => {
+    if (!course || !sentence) return null
+    return {
+      key: `${course.id}:${sentence.index}`,
+      courseId: course.id,
+      sentenceIndex: sentence.index,
+      url: course.mediaUrl || buildEnglishCourseMediaUrl(course.id),
+      startMs: sentence.startMs,
+      endMs: sentence.endMs,
+    }
+  }, [course, sentence])
+  const speak = useShadowSpeak({
+    videoRef,
+    speedRef,
+    target: speakTarget,
+    onHardAdded: () => showFlash('这句练了好几遍，已收进难句本'),
+  })
+  speakRef.current = speak
+  const speaking = mixed && activeSession.completed && !summaryOpen
+  const speakingRef = useRef(speaking)
+  speakingRef.current = speaking
+
+  /** The one automatic step of the speaking half: the original, once, right after the spelling. */
+  const startSpeaking = useCallback(() => {
+    clearTimer(autoTimerRef)
+    typingInputRef.current?.blur()
+    autoTimerRef.current = window.setTimeout(() => {
+      autoTimerRef.current = null
+      void speakRef.current?.playOriginal()
+    }, SPEAK_AUTOPLAY_DELAY_MS)
+  }, [])
 
   useEffect(() => {
     return () => {
@@ -309,6 +375,11 @@ export function EnglishDictationPage({ initialIndex = null, onSwitchMode }: Engl
       persistProgress(nextCompleted, snapshot, index + 1)
       logSentence(snapshot.id, index, statsRef.current[index])
 
+      if (mixedRef.current) {
+        // Mixed: no summary yet — the learner still speaks this sentence; "完成" on the deck ends the round.
+        startSpeaking()
+        return
+      }
       const finishedAll = nextCompleted.size >= snapshot.sentences.length
       if (finishedAll) {
         setSummaryDurationMs(Date.now() - roundStartedAtRef.current)
@@ -335,7 +406,7 @@ export function EnglishDictationPage({ initialIndex = null, onSwitchMode }: Engl
         }, AUTO_ADVANCE_DELAY_MS)
       }
     },
-    [logSentence, persistProgress, playback, settingsRef, sound],
+    [logSentence, persistProgress, playback, settingsRef, sound, startSpeaking],
   )
 
   const applyStep = useCallback(
@@ -445,13 +516,37 @@ export function EnglishDictationPage({ initialIndex = null, onSwitchMode }: Engl
     showFlash('本句已重置，可以重新拼写。')
   }, [showFlash])
 
+  /** Mixed: skip the spelling — show the sentence and go straight to speaking it. */
+  const skipToSpeak = useCallback(() => {
+    const active = sentenceRef.current
+    if (!active || sessionRef.current.completed) return
+    clearTimer(wrongTimerRef)
+    const revealed = revealWholeDictationSession(sessionRef.current)
+    sessionRef.current = revealed
+    setSessions((previous) => ({ ...previous, [active.index]: revealed }))
+    setTranslationVisible(true)
+    startSpeaking()
+  }, [startSpeaking])
+
   const toggleTranslation = useCallback(() => {
     if (!sessionRef.current.completed) {
+      if (mixedRef.current) {
+        skipToSpeak()
+        return
+      }
       showFlash('完成本句后才会显示译文。')
       return
     }
     setTranslationVisible((previous) => !previous)
-  }, [showFlash])
+  }, [showFlash, skipToSpeak])
+
+  const openSummary = useCallback(() => {
+    clearTimer(autoTimerRef)
+    speakRef.current?.stop()
+    videoRef.current?.pause()
+    setSummaryDurationMs(Date.now() - roundStartedAtRef.current)
+    setSummaryOpen(true)
+  }, [])
 
   const restartRound = useCallback(() => {
     clearTimer(wrongTimerRef)
@@ -500,13 +595,15 @@ export function EnglishDictationPage({ initialIndex = null, onSwitchMode }: Engl
           playback.goToSentence(indexRef.current - 1)
           break
         case 'next_sentence':
-          playback.goToSentence(indexRef.current + 1)
+          if (mixedRef.current) advanceRef.current()
+          else playback.goToSentence(indexRef.current + 1)
           break
         case 'pause_session':
           playback.toggleUserPause()
           break
         case 'toggle_playback_mode':
-          togglePlaybackMode()
+          if (mixedRef.current) showFlash('混合模式固定单句播放')
+          else togglePlaybackMode()
           break
         case 'reveal_letter':
           revealLetter()
@@ -548,6 +645,7 @@ export function EnglishDictationPage({ initialIndex = null, onSwitchMode }: Engl
       resetSentence,
       revealLetter,
       revealWord,
+      showFlash,
       toggleMask,
       togglePlaybackMode,
       toggleSound,
@@ -575,11 +673,45 @@ export function EnglishDictationPage({ initialIndex = null, onSwitchMode }: Engl
 
       if (!courseRef.current) return
       if (isEditableTarget(event.target, typingInputRef.current)) return
-      if (event.key === 'Tab' && switchModeRef.current && !event.ctrlKey && !event.altKey && !event.metaKey) {
+
+      // Mixed, speaking half: the deck's keys come first (Space here is "hold to record", not "replay").
+      if (speakingRef.current && !event.ctrlKey && !event.altKey && !event.metaKey) {
+        const live = speakRef.current
+        const consume = () => {
+          event.preventDefault()
+          event.stopPropagation()
+        }
+        if (live?.recording && event.code !== 'Space') {
+          consume()
+          return
+        }
+        if (live && event.code === 'Space') {
+          consume()
+          if (!event.repeat) void live.pressRecord()
+          return
+        }
+        if (live && event.code === 'KeyJ') {
+          consume()
+          if (!event.repeat) live.toggleOriginal()
+          return
+        }
+        if (live && event.code === 'KeyK') {
+          consume()
+          if (!event.repeat) live.toggleMine()
+          return
+        }
+        if (event.key === 'Enter') {
+          consume()
+          if (!event.repeat) advanceRef.current()
+          return
+        }
+      }
+
+      if (event.key === 'Tab' && pickModeRef.current && !event.ctrlKey && !event.altKey && !event.metaKey) {
         event.preventDefault()
         event.stopPropagation()
         videoRef.current?.pause()
-        switchModeRef.current(indexRef.current)
+        pickModeRef.current(nextEnglishPracticeMode(practiceModeRef.current), indexRef.current)
         return
       }
 
@@ -593,12 +725,15 @@ export function EnglishDictationPage({ initialIndex = null, onSwitchMode }: Engl
         }
       }
       if (event.ctrlKey || event.metaKey || event.altKey) return
+      // From the spelling input itself, letters and Backspace arrive as input events (see useDictationTextInput).
+      if (event.target === typingInputRef.current && (event.key.length === 1 || event.key === 'Backspace' || event.key === 'Unidentified' || event.keyCode === 229)) return
 
       if (event.key === 'Backspace') {
         event.preventDefault(); event.stopPropagation()
         if (sessionRef.current.completed) { resetSentence(); return }
         const next = backspaceDictationChar(sessionRef.current)
         if (next !== sessionRef.current) {
+          sound.playDeleteSound()
           sessionRef.current = next
           setSessions((previous) => ({ ...previous, [next.sentenceIndex]: next }))
         }
@@ -615,7 +750,7 @@ export function EnglishDictationPage({ initialIndex = null, onSwitchMode }: Engl
         typeChar(event.key)
       }
     },
-    [backToLibrary, handleKeyAction, resetSentence, restartRound, settingsRef, typeChar],
+    [backToLibrary, handleKeyAction, resetSentence, restartRound, settingsRef, sound, typeChar],
   )
 
   handlerRef.current = handleGlobalKeyDown
@@ -623,8 +758,19 @@ export function EnglishDictationPage({ initialIndex = null, onSwitchMode }: Engl
   const routeActiveRef = useRouteActiveRef()
   useEffect(() => {
     const listener = (event: KeyboardEvent) => { if (routeActiveRef.current) handlerRef.current(event) }
+    const up = (event: KeyboardEvent) => {
+      if (routeActiveRef.current && event.code === 'Space') speakRef.current?.releaseRecord()
+    }
+    // A window blur mid-hold (alt-tab) never delivers the keyup.
+    const blur = () => speakRef.current?.releaseRecord()
     window.addEventListener('keydown', listener, true)
-    return () => window.removeEventListener('keydown', listener, true)
+    window.addEventListener('keyup', up, true)
+    window.addEventListener('blur', blur)
+    return () => {
+      window.removeEventListener('keydown', listener, true)
+      window.removeEventListener('keyup', up, true)
+      window.removeEventListener('blur', blur)
+    }
   }, [routeActiveRef])
 
   const handleBack = useCallback(() => {
@@ -637,9 +783,50 @@ export function EnglishDictationPage({ initialIndex = null, onSwitchMode }: Engl
     [course, roundCompleted, statsByIndex, summaryDurationMs],
   )
 
-  const handleStagePointerDown = useCallback(() => {
-    if (isTouchPrimaryInput()) typingInputRef.current?.focus({ preventScroll: true })
-  }, [])
+
+  const pageReady = !loading && !loadError && Boolean(course)
+  useKeyboardInset(pageRef, pageReady)
+  const focusKeyboard = useDictationKeyboardFocus({
+    inputRef: typingInputRef,
+    pageRef,
+    suspended: summaryOpen || shortcutsOpen || speaking,
+    active: pageReady,
+  })
+
+  /** Mixed: leave the speaking half for the next sentence's spelling (or end the round on the last one). */
+  const advanceMixed = useCallback(() => {
+    const snapshot = courseRef.current
+    if (!snapshot) return
+    speakRef.current?.stop()
+    const next = indexRef.current + 1
+    if (next >= snapshot.sentences.length) {
+      openSummary()
+      return
+    }
+    // Inside the tap: the only moment iOS lets us bring the keyboard back.
+    focusKeyboard()
+    playback.goToSentence(next)
+  }, [focusKeyboard, openSummary, playback])
+  advanceRef.current = advanceMixed
+
+  const typeFromInput = useDictationTextInput({
+    onChar: (char) => {
+      if (speakingRef.current) return
+      typeChar(char)
+    },
+    onBackspace: () => {
+      if (sessionRef.current.completed) {
+        resetSentence()
+        return
+      }
+      const next = backspaceDictationChar(sessionRef.current)
+      if (next !== sessionRef.current) {
+        sound.playDeleteSound()
+        sessionRef.current = next
+        setSessions((previous) => ({ ...previous, [next.sentenceIndex]: next }))
+      }
+    },
+  })
 
   if (!Number.isFinite(courseId) || courseId <= 0) {
     return <DictationPageMessage title="无效的课程编号" description="回到片库重新选择一部课程。" onBack={handleBack} />
@@ -674,8 +861,11 @@ export function EnglishDictationPage({ initialIndex = null, onSwitchMode }: Engl
 
   return (
     <div
+      ref={pageRef}
       className={cn('ed-page', `ed-page--${layout}`)}
       data-testid="english-course-workbench"
+      data-mode={practiceMode}
+      data-speaking={speaking || undefined}
     >
       <div className="ed-page__ambient" aria-hidden />
       <DictationHeader
@@ -690,12 +880,13 @@ export function EnglishDictationPage({ initialIndex = null, onSwitchMode }: Engl
         soundEnabled={settings.sound.enabled}
         onBack={handleBack}
         onCycleLayout={cycleLayout}
-        onTogglePlaybackMode={togglePlaybackMode}
+        onTogglePlaybackMode={mixed ? undefined : togglePlaybackMode}
         onToggleMask={toggleMask}
         onToggleSound={toggleSound}
         onOpenShortcuts={openShortcuts}
         shortcutsLabel={buildShortcutsLabel(settings)}
-        onSwitchMode={onSwitchMode ? () => { videoRef.current?.pause(); onSwitchMode(indexRef.current) } : undefined}
+        practiceMode={practiceMode}
+        onPickMode={onPickMode ? (next) => { videoRef.current?.pause(); onPickMode(next, indexRef.current) } : undefined}
       />
 
       <DictationStageLayouts
@@ -711,20 +902,34 @@ export function EnglishDictationPage({ initialIndex = null, onSwitchMode }: Engl
         onToggleTranslation={toggleTranslation}
         onOpenShortcuts={openShortcuts}
         onGoToSentence={playback.goToSentence}
-        onActivateInput={handleStagePointerDown}
-      />
-
-      <input
-        ref={typingInputRef}
-        className="ed-hidden-input"
-        aria-label="英语拼写输入"
-        inputMode="text"
-        autoComplete="off"
-        autoCapitalize="none"
-        autoCorrect="off"
-        spellCheck={false}
-        value=""
-        onChange={() => undefined}
+        typingInput={
+          <input
+            ref={typingInputRef}
+            className="ed-type-input"
+            aria-label="英语拼写输入"
+            type="text"
+            inputMode="text"
+            autoComplete="off"
+            autoCapitalize="none"
+            autoCorrect="off"
+            spellCheck={false}
+            tabIndex={speaking ? -1 : 0}
+            {...typeFromInput}
+          />
+        }
+        speakPanel={
+          speaking ? (
+            <ShadowDeck
+              speak={speak}
+              speed={settings.stage.playbackSpeed}
+              onCycleSpeed={cycleSpeed}
+              canPrev={currentIndex > 0}
+              onPrev={() => playback.goToSentence(indexRef.current - 1)}
+              onNext={advanceMixed}
+              nextLabel={currentIndex >= course.sentences.length - 1 ? '完成' : '下一句'}
+            />
+          ) : null
+        }
       />
 
       <DictationPauseOverlay
@@ -751,6 +956,17 @@ export function EnglishDictationPage({ initialIndex = null, onSwitchMode }: Engl
         maskRect={maskRect}
       />
       <DictationFlash message={flash} />
+      {speaking ? null : (
+        <DictationTouchBar
+          speed={settings.stage.playbackSpeed}
+          onPrevious={() => handleKeyAction('previous_sentence')}
+          onReplay={() => handleKeyAction('replay_sentence')}
+          onHint={() => handleKeyAction('reveal_word')}
+          onCycleSpeed={cycleSpeed}
+          onNext={() => handleKeyAction('next_sentence')}
+          onSpeak={mixed ? skipToSpeak : undefined}
+        />
+      )}
     </div>
   )
 }

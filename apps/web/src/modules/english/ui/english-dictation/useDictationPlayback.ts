@@ -11,6 +11,8 @@ interface Params {
   settingsRef: RefObject<EnglishPracticeSettings>
   blockedRef: RefObject<boolean>
   layout: EnglishDictationLayout
+  /** mixed mode: always stop at the sentence end and never loop — only the learner replays */
+  strictRef?: RefObject<boolean>
   onBeforeNavigate: () => void
   onSentenceChange: (index: number, persist?: boolean) => void
 }
@@ -23,9 +25,18 @@ export function useDictationPlayback({
   settingsRef,
   blockedRef,
   layout,
+  strictRef,
   onBeforeNavigate,
   onSentenceChange,
 }: Params) {
+  const playbackMode = useCallback(
+    () => (strictRef?.current ? 'single' : settingsRef.current.playback.mode),
+    [settingsRef, strictRef],
+  )
+  const loopEnabled = useCallback(
+    () => !strictRef?.current && playbackMode() === 'single' && settingsRef.current.replay.singleSentenceLoopEnabled,
+    [playbackMode, settingsRef, strictRef],
+  )
   const [isPlaying, setIsPlaying] = useState(false)
   const [userPaused, setUserPaused] = useState(false)
   const pendingAutoplayRef = useRef(true)
@@ -158,16 +169,14 @@ export function useDictationPlayback({
 
   const handleEnded = useCallback(() => {
     setIsPlaying(false)
-    if (
-      settingsRef.current.playback.mode === 'single' && settingsRef.current.replay.singleSentenceLoopEnabled
-    ) {
+    if (loopEnabled()) {
       clearTimer(loopTimerRef)
       loopTimerRef.current = window.setTimeout(() => {
         loopTimerRef.current = null
         replayCurrentSentence()
       }, 320)
     }
-  }, [replayCurrentSentence, settingsRef])
+  }, [loopEnabled, replayCurrentSentence])
 
   useEffect(() => {
     if (!isPlaying) return
@@ -180,7 +189,7 @@ export function useDictationPlayback({
       const snapshot = courseRef.current
       if (!video || !active || !snapshot) return
 
-      const mode = settingsRef.current.playback.mode
+      const mode = playbackMode()
       const boundary = resolvePlaybackBoundary(snapshot.sentences, active.index, video.currentTime * 1000, mode)
 
       if (boundary.kind === 'advance') {
@@ -197,7 +206,7 @@ export function useDictationPlayback({
       if (boundary.kind === 'pause') {
         video.pause()
         setIsPlaying(false)
-        if (mode === 'single' && settingsRef.current.replay.singleSentenceLoopEnabled) {
+        if (loopEnabled()) {
           clearTimer(loopTimerRef)
           loopTimerRef.current = window.setTimeout(() => {
             loopTimerRef.current = null
@@ -217,11 +226,12 @@ export function useDictationPlayback({
     courseRef,
     indexRef,
     isPlaying,
+    loopEnabled,
     onBeforeNavigate,
     onSentenceChange,
+    playbackMode,
     replayCurrentSentence,
     sentenceRef,
-    settingsRef,
     videoRef,
   ])
   useEffect(() => { return () => clearTimer(loopTimerRef) }, [])

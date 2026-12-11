@@ -1,3 +1,4 @@
+import { isTouchPrimaryInput } from './dictationLayout'
 import type { EnglishCourseDetail, EnglishCourseSentence } from '@/shared/api/contracts'
 import type { DictationSentenceSession } from '@/modules/english/domain/english-dictation/model'
 import { getShortcutLabel, type EnglishPlaybackMode, type EnglishPracticeSettings } from '@/modules/settings/public'
@@ -82,6 +83,7 @@ export function buildResumeHint(settings: EnglishPracticeSettings) {
 }
 
 export function buildPlayHint(settings: EnglishPracticeSettings) {
+  if (isTouchPrimaryInput()) return '点按播放'
   const replayLabel = settings.shortcuts.replay_sentence ? getShortcutLabel(settings.shortcuts.replay_sentence) : ''
   return replayLabel ? `${replayLabel} 播放` : '点击播放'
 }

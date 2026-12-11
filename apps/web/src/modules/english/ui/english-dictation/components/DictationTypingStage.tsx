@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react'
 import { Languages } from 'lucide-react'
 import { cn } from '@/shared/lib/utils'
 import type { EnglishCourseSentence } from '@/shared/api/contracts'
@@ -40,7 +41,8 @@ interface DictationTypingStageProps {
   sentenceNumber: number
   translationVisible: boolean
   onToggleTranslation: () => void
-  onActivateInput?: () => void
+  /** the real text input, laid over the sentence so a tap on the sentence opens the phone keyboard */
+  input?: ReactNode
   completedHint?: string
   compact?: boolean
   className?: string
@@ -52,7 +54,7 @@ export function DictationTypingStage({
   sentenceNumber,
   translationVisible,
   onToggleTranslation,
-  onActivateInput,
+  input,
   completedHint,
   compact = false,
   className,
@@ -60,7 +62,7 @@ export function DictationTypingStage({
   const touchMode = isTouchPrimaryInput()
   const statusCopy = session.completed
     ? completedHint || '本句完成'
-    : session.usedHint ? '正在使用提示 · 输完整个单词才会判定' : touchMode ? '轻触句子区域唤起键盘 · 整词判定' : '逐词拼写 · 整词输错会自动清空重来'
+    : session.usedHint ? '正在使用提示 · 输完整个单词才会判定' : touchMode ? '轻触句子打字 · 整词判定' : '逐词拼写 · 整词输错会自动清空重来'
 
   return (
     <section
@@ -73,8 +75,9 @@ export function DictationTypingStage({
         <span className={cn('ed-typing__status', session.completed && 'is-done')}>{statusCopy}</span>
       </div>
 
-      <div className="ed-typing__canvas" onPointerDown={onActivateInput}>
+      <div className="ed-typing__canvas">
         <DictationWords session={session} active compact={compact} />
+        {input}
       </div>
 
       <DictationTranslation
