@@ -13,7 +13,7 @@ const mocks = vi.hoisted(() => ({
   toastErrorMock: vi.fn(),
   playMock: vi.fn().mockResolvedValue(undefined),
   pauseMock: vi.fn(),
-  sound: { playKeySound: vi.fn(), playWrongSound: vi.fn(), playCorrectSound: vi.fn(), playSentenceComplete: vi.fn() },
+  sound: { playKeySound: vi.fn(), playDeleteSound: vi.fn(), playWrongSound: vi.fn(), playCorrectSound: vi.fn(), playSentenceComplete: vi.fn() },
 }))
 
 vi.mock('@/modules/english/domain/english-entity/api', () => ({
@@ -384,11 +384,109 @@ describe('EnglishCoursePage', () => {
     })
   })
 
-  it('Tab hands the same sentence over to shadowing and remembers the choice', async () => {
+  it('Tab cycles dictation, mixed and shadowing on the same sentence and remembers the choice', async () => {
     await loadCourse(buildCourse({ progress: buildProgress({ currentSentenceIndex: 1 }) }))
+    press('Tab', 'Tab')
+    expect(await screen.findByTestId('english-course-spelling-panel')).toBeTruthy()
+    expect(readEnglishPracticeSettings().mode).toBe('mixed')
+    expect(screen.getByText('SENTENCE 02')).toBeTruthy()
     press('Tab', 'Tab')
     expect(await screen.findByTestId('english-shadow-workbench')).toBeTruthy()
     expect(screen.getByText('how are you')).toBeTruthy()
     expect(readEnglishPracticeSettings().mode).toBe('shadow')
+  })
+
+  it('mixed: a spelled sentence turns into the speaking deck on the same screen, Enter moves on to spell the next', async () => {
+    writeEnglishPracticeSettings({ ...readEnglishPracticeSettings(), mode: 'mixed' })
+    await loadCourse()
+    expect(screen.queryByTestId('shadow-deck')).toBeNull()
+
+    typeWord('hello')
+    typeWord('world')
+
+    expect(await screen.findByTestId('shadow-deck')).toBeTruthy()
+    // Still the same desk: the spelled sentence stays on screen above the deck.
+    expect(screen.getByTestId('english-course-spelling-panel')).toBeTruthy()
+    expect(screen.getByTestId('english-course-workbench').getAttribute('data-speaking')).toBe('true')
+    expect(screen.queryByTestId('english-dictation-touchbar')).toBeNull()
+
+    press('Enter', 'Enter')
+    await waitFor(() => expect(screen.getByText('SENTENCE 02')).toBeTruthy())
+    expect(screen.queryByTestId('shadow-deck')).toBeNull()
+    expect(screen.getByTestId('english-word-0').getAttribute('data-active-word')).toBe('true')
+    expect(screen.getByTestId('english-word-0').getAttribute('data-status')).toBe('active')
+  })
+
+  it('mixed: the touch bar can skip the spelling and go straight to speaking', async () => {
+    writeEnglishPracticeSettings({ ...readEnglishPracticeSettings(), mode: 'mixed' })
+    await loadCourse()
+    fireEvent.click(screen.getByRole('button', { name: '跳过拼写，直接跟读' }))
+    expect(await screen.findByTestId('shadow-deck')).toBeTruthy()
+    // Skipping is not spelling: nothing is saved as done.
+    expect(mocks.updateEnglishCourseProgressApiMock).not.toHaveBeenCalledWith(1, expect.objectContaining({ completedSentenceIndexes: [0] }))
+  })
+
+  it('mixed: the last sentence ends the round from the deck, not by itself', async () => {
+    writeEnglishPracticeSettings({ ...readEnglishPracticeSettings(), mode: 'mixed' })
+    await loadCourse(buildCourse({ progress: buildProgress({ currentSentenceIndex: 1 }) }))
+    typeWord('how')
+    typeWord('are')
+    typeWord('you')
+    expect(await screen.findByTestId('shadow-deck')).toBeTruthy()
+    await new Promise((resolve) => setTimeout(resolve, 1100))
+    expect(screen.queryByText('CURTAIN CALL')).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: '完成（Enter）' }))
+    expect(await screen.findByText('CURTAIN CALL')).toBeTruthy()
+  })
+
+  it('spells from a phone keyboard: letters and Backspace arrive as input events, IME commits are ignored', async () => {
+    await loadCourse()
+    const input = screen.getByLabelText('英语拼写输入') as HTMLInputElement
+    const sentinel = input.value
+    const typeIntoInput = (value: string) => {
+      input.value = value
+      fireEvent.input(input)
+    }
+    typeIntoInput(`${sentinel}h`)
+    typeIntoInput(`${sentinel}e`)
+    typeIntoInput(`${sentinel}x`)
+    expect(screen.getByTestId('english-word-0').querySelectorAll('[data-letter-state="wrong"]')).toHaveLength(1)
+    // Backspace deletes one sentinel character.
+    typeIntoInput(sentinel.slice(1))
+    expect(screen.getByTestId('english-word-0').querySelectorAll('[data-letter-state="wrong"]')).toHaveLength(0)
+    // A composing keyboard types several letters into one growing value.
+    fireEvent.compositionStart(input)
+    typeIntoInput(`${sentinel}l`)
+    typeIntoInput(`${sentinel}ll`)
+    typeIntoInput(`${sentinel}llo`)
+    // …and a Chinese keyboard committing 你 must not undo them.
+    typeIntoInput(`${sentinel}你`)
+    fireEvent.compositionEnd(input)
+    await waitFor(() => expect(screen.getByTestId('english-word-0').getAttribute('data-status')).toBe('correct'))
+  })
+
+  it('shadow: one flow — the deck, hold-to-talk, and only the user moves on', async () => {
+    writeEnglishPracticeSettings({ ...readEnglishPracticeSettings(), mode: 'shadow' })
+    mocks.getEnglishCourseApiMock.mockResolvedValue(buildCourse())
+    renderPage()
+    expect(await screen.findByTestId('english-shadow-workbench')).toBeTruthy()
+    expect(screen.getByTestId('shadow-deck')).toBeTruthy()
+    expect(screen.getByText('hello world')).toBeTruthy()
+    // The old gears are gone: no auto/manual or speak-along switches anywhere.
+    expect(screen.queryByRole('button', { name: /自动挡|手动挡|同步跟说|听完再说/ })).toBeNull()
+    expect(screen.getByRole('button', { name: '还没有录音' })).toHaveProperty('disabled', true)
+
+    // jsdom has no microphone: holding the button says so instead of failing silently.
+    const record = screen.getByTestId('shadow-record')
+    fireEvent.pointerDown(record, { button: 0, pointerId: 1 })
+    fireEvent.pointerUp(record, { button: 0, pointerId: 1 })
+    expect(await screen.findByText('这个浏览器不能录音')).toBeTruthy()
+
+    // Nothing advances by itself.
+    await new Promise((resolve) => setTimeout(resolve, 600))
+    expect(screen.getByText('hello world')).toBeTruthy()
+    press('Enter', 'Enter')
+    expect(await screen.findByText('how are you')).toBeTruthy()
+    expect(screen.getByRole('button', { name: '完成（Enter）' })).toBeTruthy()
   })
 })

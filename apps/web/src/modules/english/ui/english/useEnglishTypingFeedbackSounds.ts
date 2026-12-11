@@ -18,6 +18,15 @@ export function useEnglishTypingFeedbackSounds(sound: { enabled: boolean; master
     })
   }, [sound.enabled, sound.masterVolume])
 
+  /** Backspace: a short downward swish, softer than a wrong answer so erasing never feels like a penalty. */
+  const playDeleteSound = useCallback(() => {
+    if (!sound.enabled || sound.masterVolume <= 0) return
+    playLayeredSound(SOUND_LAYERS.touch('bubble'), 'micro', sound.masterVolume, (p) => {
+      p.fx.whoosh(0, 110, 'down', 0.5)
+      p.n(-1, 20, 0.35, 0.05)
+    })
+  }, [sound.enabled, sound.masterVolume])
+
   const playCorrectSound = useCallback(() => {
     if (!sound.enabled || sound.masterVolume <= 0) return
     playLayeredSound(SOUND_LAYERS.act('kalimba'), 'action', sound.masterVolume, (p) => {
@@ -41,5 +50,5 @@ export function useEnglishTypingFeedbackSounds(sound: { enabled: boolean; master
     })
   }, [sound.enabled, sound.masterVolume])
 
-  return { playKeySound, playWrongSound, playCorrectSound, playSentenceComplete }
+  return { playKeySound, playDeleteSound, playWrongSound, playCorrectSound, playSentenceComplete }
 }

@@ -36,17 +36,20 @@ export type EnglishDictationLayout = 'theater' | 'classic' | 'immersive'
 export type EnglishPlaybackMode = 'single' | 'continuous'
 
 /** 跟读 = 影子跟读（开口）；听写 = 逐句拼写（静音场景）。同一部片子、同一个练习台。 */
-export type EnglishPracticeMode = 'shadow' | 'dictation'
-/** 自动挡：听完自动录、说完自动停、回放后倒计时进下一句；手动挡：只听你的按键。 */
-export type EnglishShadowGear = 'auto' | 'manual'
-/** echo：听完再说；overlap：跟着原声同步说（真正的“影子”）。 */
-export type EnglishShadowRhythm = 'echo' | 'overlap'
+/** shadow: speak only · dictation: type only · mixed: type a sentence, then shadow it, then the next */
+export type EnglishPracticeMode = 'shadow' | 'dictation' | 'mixed'
+
+/** Tab order: 跟读 → 听写 → 混合 → 跟读 */
+export function nextEnglishPracticeMode(mode: EnglishPracticeMode): EnglishPracticeMode {
+  if (mode === 'shadow') return 'dictation'
+  if (mode === 'dictation') return 'mixed'
+  return 'shadow'
+}
 /** show：字幕常显；after：录过一遍才显示；hide：始终隐藏（纯听音模仿）。 */
 export type EnglishShadowTextMode = 'show' | 'after' | 'hide'
 
+/** 跟读只有一种玩法：进句自动放一遍原音，其余（录音、回放、下一句）都由你点。 */
 export interface EnglishShadowSettings {
-  gear: EnglishShadowGear
-  rhythm: EnglishShadowRhythm
   text: EnglishShadowTextMode
   translation: boolean
 }
@@ -111,8 +114,8 @@ export const DEFAULT_ENGLISH_SHORTCUTS: EnglishPracticeShortcutMap = {
   toggle_translation: binding('Enter', 'enter'),
   toggle_mask: binding('Backquote', '`'),
   cycle_layout: binding('F2', 'f2'),
-  speed_up: binding('PageUp', 'pageup'),
-  speed_down: binding('PageDown', 'pagedown'),
+  speed_up: binding('Equal', '='),
+  speed_down: binding('Minus', '-'),
   toggle_sound: binding('F8', 'f8'),
   open_shortcuts: binding('F1', 'f1'),
 }
@@ -129,7 +132,7 @@ export const ENGLISH_DICTATION_SHORTCUT_OPTIONS = {
 
 export const DEFAULT_ENGLISH_PRACTICE_SETTINGS: EnglishPracticeSettings = {
   mode: 'shadow',
-  shadow: { gear: 'auto', rhythm: 'echo', text: 'show', translation: false },
+  shadow: { text: 'show', translation: true },
   shortcuts: DEFAULT_ENGLISH_SHORTCUTS,
   sound: { enabled: true, masterVolume: 0.5 },
   flow: { autoAdvanceOnPass: false },
@@ -222,14 +225,14 @@ export function sanitizeEnglishPracticeSettings(value: unknown): EnglishPractice
   const rawShadow = raw.shadow && typeof raw.shadow === 'object' ? (raw.shadow as Record<string, unknown>) : {}
   const shadowDefaults = DEFAULT_ENGLISH_PRACTICE_SETTINGS.shadow
   return {
-    mode: raw.mode === 'dictation' || raw.mode === 'shadow' ? raw.mode : DEFAULT_ENGLISH_PRACTICE_SETTINGS.mode,
+    mode: raw.mode === 'dictation' || raw.mode === 'shadow' || raw.mode === 'mixed' ? raw.mode : DEFAULT_ENGLISH_PRACTICE_SETTINGS.mode,
     shadow: {
-      gear: rawShadow.gear === 'manual' || rawShadow.gear === 'auto' ? rawShadow.gear : shadowDefaults.gear,
-      rhythm: rawShadow.rhythm === 'overlap' || rawShadow.rhythm === 'echo' ? rawShadow.rhythm : shadowDefaults.rhythm,
       text: rawShadow.text === 'after' || rawShadow.text === 'hide' || rawShadow.text === 'show'
         ? rawShadow.text
         : shadowDefaults.text,
-      translation: sanitizeBoolean(rawShadow.translation, shadowDefaults.translation),
+      // Settings saved before the one-flow redesign carry `gear`; their "translation off" was only the
+      // old default, so they get the new default (shown) once. Choices saved since then are kept.
+      translation: 'gear' in rawShadow ? shadowDefaults.translation : sanitizeBoolean(rawShadow.translation, shadowDefaults.translation),
     },
     shortcuts: sanitizeEnglishShortcutMap(raw.shortcuts),
     sound: {
@@ -258,8 +261,8 @@ export function sanitizeEnglishPracticeSettings(value: unknown): EnglishPractice
       playbackSpeed: sanitizeNumber(
         rawStage.playbackSpeed,
         DEFAULT_ENGLISH_PRACTICE_SETTINGS.stage.playbackSpeed,
-        0.5,
-        2,
+        0.25,
+        1.5,
       ),
       showFilmstrip: sanitizeBoolean(rawStage.showFilmstrip, DEFAULT_ENGLISH_PRACTICE_SETTINGS.stage.showFilmstrip),
       mask: {
