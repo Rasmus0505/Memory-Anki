@@ -14,14 +14,13 @@ export interface ShadowItem {
   mediaUrl: string
 }
 
-/** A take recorded in this session (kept as a blob URL for instant replay). */
+/** The latest take of a sentence in this sitting (a blob URL, so it replays instantly). */
 export interface ShadowTake {
   url: string
   blob: Blob
   track: VoiceTrack
-  original: VoiceTrack | null
   ms: number
-  rhythm: 'echo' | 'overlap'
+  /** time spent on the sentence before this take, for the study log */
   activeMs: number
   at: number
 }

@@ -234,12 +234,3 @@ export class SpeechGate {
     return this.state
   }
 }
-
-/** How long one auto take may last, given the original sentence length. */
-export function takeLimits(originalMs: number, rhythm: 'echo' | 'overlap'): SpeechGateOptions {
-  const length = Math.max(800, originalMs)
-  if (rhythm === 'overlap') {
-    return { silenceMs: 650, noSpeechMs: length + 2500, maxMs: Math.min(30_000, length + 3000), minEndMs: length }
-  }
-  return { silenceMs: 800, noSpeechMs: 5500, maxMs: Math.min(30_000, length * 2.2 + 2500) }
-}

@@ -1,43 +1,34 @@
 /**
- * The shadowing loop for one sentence, as pure decisions:
+ * Shadowing, as pure decisions. There is exactly one automatic step:
  *
- *   auto · echo     listen → record (auto-stop) → review (original, then you) → countdown → next
- *   auto · overlap  listen + record together → review → countdown → next
- *   manual          listen once → wait. Every later step is a key press.
+ *   entering a sentence (or, in mixed mode, finishing its spelling) plays the original once.
  *
- * The page performs the steps; this file only says which step comes next.
+ * Everything after that is the learner's: hold to record, release to stop, tap a card to
+ * hear the original or the latest take, tap next. Nothing plays or moves on by itself.
  */
 
-export type ShadowGear = 'auto' | 'manual'
-export type ShadowRhythm = 'echo' | 'overlap'
-export type ShadowPhase = 'ready' | 'listening' | 'recording' | 'reviewing' | 'deciding'
-export type ShadowStep = 'listen' | 'listen+record' | 'record' | 'review' | 'decide' | 'wait' | 'pass'
+/** A press shorter than this is a tap, not a take: we say "hold to talk" instead of saving noise. */
+export const HOLD_MIN_MS = 350
 
-export interface ShadowFlow {
-  gear: ShadowGear
-  rhythm: ShadowRhythm
+/** A take may run at most this long past the original sentence (as heard at the current speed). */
+export const TAKE_GRACE_MS = 2000
+
+/** How long a take may last: the sentence as heard at the current speed, plus a little grace. */
+export function takeCapMs(sentenceMs: number, speed: number): number {
+  const heard = Math.max(800, sentenceMs) / Math.max(0.25, speed || 1)
+  return Math.round(heard + TAKE_GRACE_MS)
 }
 
-/** Auto gear: how long the "next sentence" countdown runs after the review. */
-export const DECIDE_MS = 2600
-/** Pause between the original ending and the microphone opening (echo). */
-export const ECHO_GAP_MS = 180
+export type TakeVerdict = 'keep' | 'too-short' | 'silent'
 
-export function stepOnEnter(flow: ShadowFlow): ShadowStep {
-  if (flow.gear === 'manual') return 'listen'
-  return flow.rhythm === 'overlap' ? 'listen+record' : 'listen'
-}
-
-export function stepAfterListen(flow: ShadowFlow): ShadowStep {
-  return flow.gear === 'auto' && flow.rhythm === 'echo' ? 'record' : 'wait'
-}
-
-export function stepAfterRecord(heardSpeech: boolean): ShadowStep {
-  return heardSpeech ? 'review' : 'wait'
-}
-
-export function stepAfterReview(flow: ShadowFlow): ShadowStep {
-  return flow.gear === 'auto' ? 'decide' : 'wait'
+/**
+ * What to do with a finished take. Silence is only trusted when the level meter was
+ * really running — a suspended audio graph reads as silence and must not eat a real take.
+ */
+export function judgeTake(take: { ms: number; heardSpeech: boolean; metered: boolean }): TakeVerdict {
+  if (take.ms < HOLD_MIN_MS) return 'too-short'
+  if (take.metered && !take.heardSpeech) return 'silent'
+  return 'keep'
 }
 
 /** Where a course resumes: the saved sentence unless it is passed, else the next unpassed one. */

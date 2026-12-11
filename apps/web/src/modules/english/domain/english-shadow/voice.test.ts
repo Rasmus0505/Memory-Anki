@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { detectPitch, frameRms, SpeechGate, summarizeFrames, takeLimits, type VoiceFrame } from './voice'
-import { resumeIndex, stepAfterListen, stepAfterRecord, stepAfterReview, stepOnEnter } from './flow'
+import { detectPitch, frameRms, SpeechGate, summarizeFrames, type VoiceFrame } from './voice'
+import { HOLD_MIN_MS, judgeTake, resumeIndex, takeCapMs } from './flow'
 
 function tone(hz: number, rate = 48_000, size = 2048, amplitude = 0.4) {
   const samples = new Float32Array(size)
@@ -70,38 +70,32 @@ describe('SpeechGate', () => {
     const gate = new SpeechGate({ silenceMs: 600, noSpeechMs: 2000, maxMs: 10_000 })
     expect(run(gate, () => 0.002, 5000)).toBe('no-speech')
   })
+})
 
-  it('in speak-along mode keeps listening until the original is over', () => {
-    const gate = new SpeechGate(takeLimits(3000, 'overlap'))
-    let endedAt = -1
-    for (let t = 0; t < 8000; t += 20) {
-      if (gate.push(t, t > 300 && t < 1000 ? 0.2 : 0.002) === 'done') {
-        endedAt = t
-        break
-      }
-    }
-    expect(endedAt).toBeGreaterThanOrEqual(3000)
+describe('take length cap', () => {
+  it('ends at most two seconds after the original sentence', () => {
+    expect(takeCapMs(3000, 1)).toBe(5000)
+    expect(takeCapMs(12_000, 1)).toBe(14_000)
+  })
+
+  it('follows playback speed: a 4 s sentence at 0.25x plays for 16 s, so the take may run 18 s', () => {
+    expect(takeCapMs(4000, 0.25)).toBe(18_000)
+  })
+
+  it('a sentence at 1.5x gets a shorter take than at 1x', () => {
+    expect(takeCapMs(4000, 1.5)).toBeLessThan(takeCapMs(4000, 1))
   })
 })
 
 describe('shadow flow', () => {
-  it('auto echo listens, records, reviews, then counts down', () => {
-    const flow = { gear: 'auto', rhythm: 'echo' } as const
-    expect(stepOnEnter(flow)).toBe('listen')
-    expect(stepAfterListen(flow)).toBe('record')
-    expect(stepAfterRecord(true)).toBe('review')
-    expect(stepAfterReview(flow)).toBe('decide')
+  it('a tap is not a take', () => {
+    expect(judgeTake({ ms: HOLD_MIN_MS - 1, heardSpeech: true, metered: true })).toBe('too-short')
   })
 
-  it('manual never moves on by itself', () => {
-    const flow = { gear: 'manual', rhythm: 'echo' } as const
-    expect(stepAfterListen(flow)).toBe('wait')
-    expect(stepAfterReview(flow)).toBe('wait')
-    expect(stepAfterRecord(false)).toBe('wait')
-  })
-
-  it('speak-along records while the original plays', () => {
-    expect(stepOnEnter({ gear: 'auto', rhythm: 'overlap' })).toBe('listen+record')
+  it('drops a silent take only when the meter was really listening', () => {
+    expect(judgeTake({ ms: 2000, heardSpeech: false, metered: true })).toBe('silent')
+    expect(judgeTake({ ms: 2000, heardSpeech: false, metered: false })).toBe('keep')
+    expect(judgeTake({ ms: 2000, heardSpeech: true, metered: true })).toBe('keep')
   })
 
   it('resumes at the first unpassed sentence', () => {

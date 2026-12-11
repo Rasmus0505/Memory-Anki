@@ -1,17 +1,16 @@
-import {
-  detectPitch,
-  frameRms,
-  SpeechGate,
-  type GateState,
-  type SpeechGateOptions,
-  type VoiceFrame,
-} from '@/modules/english/domain/english-shadow/voice'
+import { frameRms, detectPitch, toDb, type VoiceFrame } from '@/modules/english/domain/english-shadow/voice'
 
 /**
- * Browser audio for shadowing: one AudioContext, the video's sound tapped for
- * the original curve, the microphone for the learner's take, and a plain
- * <audio> for playing takes back. No AI, no network — features are computed
- * here and only the finished take is uploaded.
+ * Browser audio for shadowing: the microphone for the learner's take, a plain <audio>
+ * for playing takes back, and the page's <video> for the original sentence.
+ *
+ * The video is never routed through Web Audio. A media element wired into an
+ * AudioContext goes silent whenever that context is suspended (iOS does this after a
+ * call, a lock or a trip to the background) while its clock keeps running — exactly the
+ * "it is playing but I hear nothing" bug. The original now plays straight to the speaker.
+ *
+ * Every playback has a watchdog: a stall, an outside pause or an overrun ends it, so the
+ * UI can never sit in "playing" with nothing coming out.
  */
 
 export type MicStatus = 'idle' | 'granted' | 'denied' | 'unsupported'
@@ -21,25 +20,45 @@ export interface TakeResult {
   frames: VoiceFrame[]
   ms: number
   heardSpeech: boolean
+  /** the level meter really ran (a suspended graph reads as silence) */
+  metered: boolean
+  /** stopped by the length cap rather than by the learner */
+  capped: boolean
 }
 
-interface Capture {
-  frames: VoiceFrame[]
-  startedAt: number
-}
-
-interface Take extends Capture {
+interface Take {
   recorder: MediaRecorder
   chunks: Blob[]
-  gate: SpeechGate
+  frames: VoiceFrame[]
+  startedAt: number
+  capMs: number
   speechFrames: number
-  resolve: (result: TakeResult | null) => void
+  liveFrames: number
+  capped: boolean
   discard: boolean
-  onGate?: (state: GateState) => void
+  resolve: (result: TakeResult | null) => void
+}
+
+export interface Segment {
+  url: string
+  startMs: number
+  endMs: number
+  speed: number
 }
 
 const SAMPLE_EVERY_MS = 20
 const FFT_SIZE = 2048
+/** No forward progress for this long = stalled (buffering that never recovers, a dead decoder). */
+const STALL_MS = 4000
+/** Paused by someone else (iOS interruption, the OS media controls) for this long = stopped. */
+const OUTSIDE_PAUSE_MS = 700
+const META_TIMEOUT_MS = 10_000
+/**
+ * Voice level that counts as speaking. Absolute, not learned from the first frames:
+ * with hold-to-talk people start speaking the instant they press, so "the first quarter
+ * second is room noise" would take their own voice as the noise floor.
+ */
+const SPEECH_DB = -46
 
 function pickMimeType() {
   if (typeof MediaRecorder === 'undefined') return ''
@@ -49,17 +68,39 @@ function pickMimeType() {
   return ''
 }
 
+/** Point the video at `url` and wait until it can seek. */
+export function waitForMedia(video: HTMLVideoElement, url: string) {
+  return new Promise<boolean>((resolve) => {
+    const resolved = new URL(url, window.location.href).href
+    if (video.currentSrc === resolved && video.readyState >= 1) {
+      resolve(true)
+      return
+    }
+    if (video.getAttribute('src') !== url) video.setAttribute('src', url)
+    const finish = (ok: boolean) => {
+      window.clearTimeout(timer)
+      video.removeEventListener('loadedmetadata', onReady)
+      video.removeEventListener('error', onError)
+      resolve(ok)
+    }
+    const onReady = () => finish(true)
+    const onError = () => finish(false)
+    const timer = window.setTimeout(() => finish(video.readyState >= 1), META_TIMEOUT_MS)
+    video.addEventListener('loadedmetadata', onReady)
+    video.addEventListener('error', onError)
+  })
+}
+
 export class ShadowAudioEngine {
   private ctx: AudioContext | null = null
-  private taps = new WeakMap<HTMLMediaElement, AnalyserNode>()
   private mic: { stream: MediaStream; analyser: AnalyserNode } | null = null
   private micPromise: Promise<MicStatus> | null = null
-  private original: (Capture & { analyser: AnalyserNode }) | null = null
   private take: Take | null = null
   private sampler: number | null = null
   private buffer = new Float32Array(FFT_SIZE)
   private player: HTMLAudioElement | null = null
   private playerDone: ((finished: boolean) => void) | null = null
+  private segmentDone: ((finished: boolean) => void) | null = null
   /** latest microphone level 0–1, for the live meter */
   level = 0
   micStatus: MicStatus = 'idle'
@@ -68,34 +109,27 @@ export class ShadowAudioEngine {
     return typeof window !== 'undefined' && typeof window.AudioContext !== 'undefined'
   }
 
-  /** Must be called from a user gesture the first time (autoplay policy). */
+  /** Call from a user gesture (autoplay policy). Safe to call again: it also wakes a suspended context. */
   unlock() {
     if (!this.supported) return
     if (!this.ctx) this.ctx = new AudioContext()
-    if (this.ctx.state === 'suspended') void this.ctx.resume()
+    if (this.ctx.state !== 'running') void this.ctx.resume().catch(() => undefined)
   }
 
   get unlocked() {
     return this.ctx != null
   }
 
-  /** Route the video's sound through an analyser so the original can be drawn. */
-  tapVideo(video: HTMLMediaElement) {
-    if (!this.ctx || this.taps.has(video)) return
-    try {
-      const source = this.ctx.createMediaElementSource(video)
-      const analyser = this.ctx.createAnalyser()
-      analyser.fftSize = FFT_SIZE
-      source.connect(analyser)
-      analyser.connect(this.ctx.destination)
-      this.taps.set(video, analyser)
-    } catch {
-      // Not allowed here: playback still works, the original curve just stays empty.
-    }
-  }
-
   openMic(): Promise<MicStatus> {
-    if (this.mic) return Promise.resolve('granted')
+    if (this.mic) {
+      // iOS ends the microphone track after a call or a trip to the background; a dead track records nothing.
+      if (this.mic.stream.getAudioTracks().some((track) => track.readyState === 'live')) {
+        this.unlock()
+        return Promise.resolve('granted')
+      }
+      this.mic = null
+      this.micStatus = 'idle'
+    }
     if (this.micPromise) return this.micPromise
     if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === 'undefined' || !this.supported) {
       this.micStatus = 'unsupported'
@@ -103,7 +137,9 @@ export class ShadowAudioEngine {
     }
     this.unlock()
     this.micPromise = navigator.mediaDevices
-      .getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } })
+      // Nothing plays while you record, so echo cancellation only costs voice quality
+      // (and on iOS turns the speaker down for the whole session).
+      .getUserMedia({ audio: { echoCancellation: false, noiseSuppression: true, autoGainControl: true } })
       .then((stream) => {
         const ctx = this.ctx as AudioContext
         const source = ctx.createMediaStreamSource(stream)
@@ -112,7 +148,6 @@ export class ShadowAudioEngine {
         source.connect(analyser)
         this.mic = { stream, analyser }
         this.micStatus = 'granted'
-        this.ensureSampler()
         return 'granted' as MicStatus
       })
       .catch(() => {
@@ -125,38 +160,22 @@ export class ShadowAudioEngine {
     return this.micPromise
   }
 
-  // ── original ────────────────────────────────────────────────────────────────
-
-  startOriginal(video: HTMLMediaElement) {
-    const analyser = this.taps.get(video)
-    this.original = analyser ? { analyser, frames: [], startedAt: performance.now() } : null
-    if (analyser) this.ensureSampler()
-  }
-
-  stopOriginal(): VoiceFrame[] {
-    const frames = this.original?.frames ?? []
-    this.original = null
-    return frames
-  }
-
-  get originalFrames(): readonly VoiceFrame[] {
-    return this.original?.frames ?? []
-  }
-
   // ── take ────────────────────────────────────────────────────────────────────
 
   get recording() {
     return this.take != null
   }
 
-  get takeFrames(): readonly VoiceFrame[] {
-    return this.take?.frames ?? []
+  /** ms since the current take started, or 0 */
+  get takeElapsed() {
+    return this.take ? performance.now() - this.take.startedAt : 0
   }
 
-  /** Start recording. Resolves when the speech gate ends the take, or on stop / cancel. */
-  startTake(limits: SpeechGateOptions, onGate?: (state: GateState) => void): Promise<TakeResult | null> {
+  /** Start recording. Resolves on stop, on cancel, or when the length cap is reached. */
+  startTake(capMs: number): Promise<TakeResult | null> {
     if (!this.mic) return Promise.resolve(null)
     this.finishTake(true)
+    this.unlock()
     const mimeType = pickMimeType()
     const recorder = mimeType
       ? new MediaRecorder(this.mic.stream, { mimeType, audioBitsPerSecond: 48_000 })
@@ -167,11 +186,12 @@ export class ShadowAudioEngine {
         chunks: [],
         frames: [],
         startedAt: performance.now(),
-        gate: new SpeechGate(limits),
+        capMs,
         speechFrames: 0,
-        resolve,
+        liveFrames: 0,
+        capped: false,
         discard: false,
-        onGate,
+        resolve,
       }
       recorder.ondataavailable = (event) => {
         if (event.data.size > 0) take.chunks.push(event.data)
@@ -182,10 +202,27 @@ export class ShadowAudioEngine {
           return
         }
         const blob = new Blob(take.chunks, { type: recorder.mimeType || mimeType || 'audio/webm' })
-        resolve({ blob, frames: take.frames, ms: performance.now() - take.startedAt, heardSpeech: take.speechFrames >= 4 })
+        resolve({
+          blob,
+          frames: take.frames,
+          ms: performance.now() - take.startedAt,
+          heardSpeech: take.speechFrames >= 4,
+          metered: take.liveFrames >= 8,
+          capped: take.capped,
+        })
+      }
+      recorder.onerror = () => {
+        if (this.take === take) this.take = null
+        resolve(null)
       }
       this.take = take
-      recorder.start(250)
+      try {
+        recorder.start(250)
+      } catch {
+        this.take = null
+        resolve(null)
+        return
+      }
       this.ensureSampler()
     })
   }
@@ -205,21 +242,90 @@ export class ShadowAudioEngine {
     if (!take) return
     this.take = null
     take.discard = discard
+    this.level = 0
     if (take.recorder.state !== 'inactive') take.recorder.stop()
     else take.resolve(null)
   }
 
-  // ── playback of takes ───────────────────────────────────────────────────────
+  // ── playback ────────────────────────────────────────────────────────────────
+
+  /** Play one sentence of the video. Resolves true when it reached its end, false when stopped or broken. */
+  async playSegment(video: HTMLVideoElement, segment: Segment, onProgress?: (ratio: number) => void): Promise<boolean> {
+    this.stopPlayback()
+    let cancelled = false
+    const cancel = new Promise<boolean>((resolve) => {
+      this.segmentDone = (finished) => {
+        cancelled = true
+        resolve(finished)
+      }
+    })
+    const own = this.segmentDone
+    const release = () => {
+      if (this.segmentDone === own) this.segmentDone = null
+    }
+    const ready = await Promise.race([waitForMedia(video, segment.url), cancel])
+    if (cancelled || !ready) {
+      release()
+      return false
+    }
+    video.muted = false
+    video.playbackRate = segment.speed || 1
+    try {
+      video.currentTime = segment.startMs / 1000
+    } catch {
+      release()
+      return false
+    }
+    const started = await Promise.race([
+      video.play().then(() => true, () => false),
+      cancel.then(() => false),
+    ])
+    if (cancelled || !started) {
+      if (!cancelled) video.pause()
+      release()
+      return false
+    }
+    const span = Math.max(1, segment.endMs - segment.startMs)
+    const budget = span / Math.max(0.25, segment.speed || 1) + 6000
+    const result = await new Promise<boolean>((resolve) => {
+      const begun = performance.now()
+      let lastTime = video.currentTime
+      let lastMove = begun
+      const finish = (finished: boolean) => {
+        window.clearInterval(timer)
+        if (this.segmentDone === stop) this.segmentDone = null
+        video.pause()
+        resolve(finished)
+      }
+      const stop = (finished: boolean) => finish(finished)
+      this.segmentDone = stop
+      const timer = window.setInterval(() => {
+        const now = performance.now()
+        if (video.currentTime !== lastTime) {
+          lastTime = video.currentTime
+          lastMove = now
+        }
+        const nowMs = video.currentTime * 1000
+        onProgress?.(Math.min(1, Math.max(0, (nowMs - segment.startMs) / span)))
+        if (nowMs >= segment.endMs - 25 || video.ended) finish(true)
+        else if (video.paused && !video.seeking && now - lastMove > OUTSIDE_PAUSE_MS) finish(false)
+        else if (now - lastMove > STALL_MS || now - begun > budget) finish(false)
+      }, 30)
+    })
+    return result
+  }
 
   /** Play a recording; resolves true when it ran to the end, false when stopped or failed. */
-  playClip(url: string, onProgress?: (ratio: number) => void): Promise<boolean> {
-    this.stopClip()
+  playClip(url: string, onProgress?: (ratio: number) => void, expectedMs = 0): Promise<boolean> {
+    this.stopPlayback()
     const player = new Audio(url)
     this.player = player
     return new Promise((resolve) => {
-      let timer: number | null = null
+      const begun = performance.now()
+      let lastTime = 0
+      let lastMove = begun
       const done = (finished: boolean) => {
-        if (timer != null) window.clearInterval(timer)
+        window.clearInterval(timer)
         player.onended = null
         player.onerror = null
         if (this.player === player) {
@@ -228,24 +334,40 @@ export class ShadowAudioEngine {
         }
         resolve(finished)
       }
-      this.playerDone = done
+      this.playerDone = (finished) => {
+        player.pause()
+        done(finished)
+      }
       player.onended = () => done(true)
       player.onerror = () => done(false)
-      if (onProgress) {
-        timer = window.setInterval(() => {
-          const total = Number.isFinite(player.duration) && player.duration > 0 ? player.duration : 0
-          if (total > 0) onProgress(Math.min(1, player.currentTime / total))
-        }, 40)
-      }
+      // MediaRecorder webm often reports an infinite duration; fall back to the measured length.
+      const timer = window.setInterval(() => {
+        const now = performance.now()
+        if (player.currentTime !== lastTime) {
+          lastTime = player.currentTime
+          lastMove = now
+        }
+        const total = Number.isFinite(player.duration) && player.duration > 0 ? player.duration * 1000 : expectedMs
+        if (total > 0) onProgress?.(Math.min(1, (player.currentTime * 1000) / total))
+        const budget = (total || 30_000) + 6000
+        if (now - lastMove > STALL_MS || now - begun > budget) {
+          player.pause()
+          done(false)
+        }
+      }, 40)
       void player.play().catch(() => done(false))
     })
   }
 
+  /** Stop a recording that is playing back (archive lists use this). */
   stopClip() {
-    const player = this.player
-    if (!player) return
-    player.pause()
     this.playerDone?.(false)
+  }
+
+  /** Stop whatever is sounding (original or take). Recording is left alone. */
+  stopPlayback() {
+    this.playerDone?.(false)
+    this.segmentDone?.(false)
   }
 
   // ── sampling ────────────────────────────────────────────────────────────────
@@ -255,49 +377,37 @@ export class ShadowAudioEngine {
     this.sampler = window.setInterval(() => this.sample(), SAMPLE_EVERY_MS)
   }
 
-  private read(analyser: AnalyserNode) {
+  private sample() {
+    const take = this.take
+    if (!take || !this.mic) {
+      if (this.sampler != null) window.clearInterval(this.sampler)
+      this.sampler = null
+      return
+    }
+    const t = performance.now() - take.startedAt
+    if (t >= take.capMs) {
+      take.capped = true
+      this.finishTake(false)
+      return
+    }
+    const analyser = this.mic.analyser
     analyser.getFloatTimeDomainData(this.buffer)
     const rms = frameRms(this.buffer)
-    return { rms, hz: detectPitch(this.buffer, analyser.context.sampleRate, rms) }
+    if (this.ctx?.state === 'running') take.liveFrames += 1
+    this.level = Math.min(1, rms * 6)
+    take.frames.push({ t, rms, hz: detectPitch(this.buffer, analyser.context.sampleRate, rms) })
+    if (toDb(rms) >= SPEECH_DB) take.speechFrames += 1
   }
 
-  private sample() {
-    const now = performance.now()
-    if (this.original) {
-      const { rms, hz } = this.read(this.original.analyser)
-      this.original.frames.push({ t: now - this.original.startedAt, rms, hz })
-    }
-    if (this.mic) {
-      const take = this.take
-      if (take) {
-        const { rms, hz } = this.read(this.mic.analyser)
-        this.level = Math.min(1, rms * 6)
-        const t = now - take.startedAt
-        take.frames.push({ t, rms, hz })
-        const before = take.gate.state
-        const state = take.gate.push(t, rms)
-        if (state === 'speaking') take.speechFrames += 1
-        if (state !== before) take.onGate?.(state)
-        if (state === 'done') this.finishTake(false)
-        else if (state === 'no-speech') this.finishTake(true)
-      } else {
-        this.mic.analyser.getFloatTimeDomainData(this.buffer)
-        this.level = Math.min(1, frameRms(this.buffer) * 6)
-      }
-    }
-    if (!this.original && !this.take && !this.mic && this.sampler != null) {
-      window.clearInterval(this.sampler)
-      this.sampler = null
-    }
-  }
-
-  /** Leave the page: release the microphone. The AudioContext and video taps stay —
-   *  a <video> can be wired to a context only once, so closing it would leave a
-   *  remounted page silent. */
-  dispose() {
+  /** Stop everything: playback, the take (discarded). */
+  stopAll() {
     this.cancelTake()
-    this.stopClip()
-    this.original = null
+    this.stopPlayback()
+  }
+
+  /** Leave the page: release the microphone. The AudioContext stays for the next page. */
+  dispose() {
+    this.stopAll()
     this.mic?.stream.getTracks().forEach((track) => track.stop())
     this.mic = null
     this.micStatus = 'idle'

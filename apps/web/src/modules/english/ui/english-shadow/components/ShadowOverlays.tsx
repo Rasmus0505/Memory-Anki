@@ -8,46 +8,25 @@ import type { ShadowAudioEngine } from '../shadowAudioEngine'
 import { toVoiceTrack } from '../shadowTypes'
 import { ShadowTracks } from './ShadowTracks'
 
-export const SHADOW_KEYS: Array<{ keys: string[]; label: string; short?: string }> = [
-  { keys: ['J'], label: '听原声', short: '原声' },
-  { keys: ['Space'], label: '录音 · 点按开关 / 按住说话', short: '录音' },
-  { keys: ['K'], label: '听我的', short: '我的' },
-  { keys: ['L'], label: '对比：原声 → 我的', short: '对比' },
-  { keys: ['Enter'], label: '过，下一句', short: '过' },
-  { keys: ['R'], label: '重来本句', short: '重来' },
-  { keys: ['←', '→'], label: '上一句 / 下一句' },
+export const SHADOW_KEYS: Array<{ keys: string[]; label: string }> = [
+  { keys: ['Space'], label: '按住录音，松开结束' },
+  { keys: ['J'], label: '原音：播放 / 停止' },
+  { keys: ['K'], label: '我的录音：播放 / 停止' },
+  { keys: ['Enter', '→'], label: '下一句' },
+  { keys: ['←'], label: '上一句' },
   { keys: ['S'], label: '收进 / 移出难句本' },
   { keys: ['H'], label: '本句录音档案' },
-  { keys: ['A'], label: '自动挡 / 手动挡' },
-  { keys: ['O'], label: '听完再说 / 同步跟说' },
   { keys: ['T'], label: '字幕：常显 / 录后显示 / 隐藏' },
   { keys: ['C'], label: '中文译文' },
   { keys: ['`'], label: '遮挡板（盖住视频里的字幕）' },
-  { keys: ['PgUp', 'PgDn'], label: '语速' },
-  { keys: ['Tab'], label: '切到听写（不方便出声时）' },
+  { keys: ['=', '-'], label: '语速 0.25×–1.5×（录音上限随语速变化）' },
+  { keys: ['Tab'], label: '切换 跟读 / 听写 / 混合' },
   { keys: ['Esc'], label: '停下' },
 ]
 
 /** Overlays live on <body>: inside the page they would sit under the app shell and the video. */
 function Layer({ children }: { children: ReactNode }) {
   return createPortal(<div className="sh-layer">{children}</div>, document.body)
-}
-
-export function ShadowKeyLine({ onMore }: { onMore: () => void }) {
-  return (
-    <div className="sh-keys" aria-label="主要按键">
-      {SHADOW_KEYS.filter((entry) => entry.short).map((entry) => (
-        <span key={entry.label} className="sh-key">
-          <kbd>{entry.keys[0]}</kbd>
-          <span>{entry.short}</span>
-        </span>
-      ))}
-      <button type="button" className="sh-key sh-key--more" onClick={onMore}>
-        <kbd>?</kbd>
-        <span>更多</span>
-      </button>
-    </div>
-  )
 }
 
 interface HelpProps {
@@ -100,20 +79,6 @@ export function ShadowHelp({ open, settings, onChange, onClose }: HelpProps) {
           </dl>
           <div className="sh-prefs">
             <div className="sh-pref">
-              <span>推进</span>
-              <div>
-                {choice('gear', 'auto', '自动挡')}
-                {choice('gear', 'manual', '手动挡')}
-              </div>
-            </div>
-            <div className="sh-pref">
-              <span>节奏</span>
-              <div>
-                {choice('rhythm', 'echo', '听完再说')}
-                {choice('rhythm', 'overlap', '同步跟说')}
-              </div>
-            </div>
-            <div className="sh-pref">
               <span>字幕</span>
               <div>
                 {choice('text', 'show', '常显')}
@@ -128,7 +93,7 @@ export function ShadowHelp({ open, settings, onChange, onClose }: HelpProps) {
                 {choice('translation', false, '隐藏')}
               </div>
             </div>
-            <p className="sh-note">同步跟说请戴耳机，否则原声会被录进去。录音全部保存在本机，随 U 盘搬运。</p>
+            <p className="sh-note">每句进来自动放一遍原音，之后的录音、回放、下一句都由你来点。录音全部保存在本机，随 U 盘搬运。</p>
           </div>
         </div>
       </div>
