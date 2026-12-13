@@ -27,7 +27,6 @@ import {
   highlightMindMapNodes,
   isMindMapQuestionCard,
   normalizeMindMapDocument,
-  parseMindMapDocument,
   relocateMindMapNodes,
   deleteMindMapNodes,
   moveMindMapNode,
@@ -66,10 +65,6 @@ export interface EditorDocGraphOptions {
 }
 
 export interface EditorDocCreateResult { editorDoc: MindMapDoc; nodeUid: string | null }
-
-export function parseEditorDoc(value: MindMapEditorState['editor_doc']): MindMapDoc {
-  return parseMindMapDocument(value) as MindMapDoc
-}
 
 export function normalizeEditorDocTree(value: MindMapEditorState['editor_doc']): MindMapDoc {
   return normalizeMindMapDocument(value) as MindMapDoc

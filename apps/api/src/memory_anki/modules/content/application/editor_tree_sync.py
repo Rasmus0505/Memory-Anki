@@ -10,7 +10,7 @@ from memory_anki.modules.mindmap_document.api import (
     NODE_TYPE_KEY,
     NODE_UID_KEY,
     coerce_editor_int,
-    deserialize_editor_payload,
+    collect_existing_id_map,
     ensure_editor_dict,
     plain_editor_text,
     stringify_editor_value,
@@ -21,7 +21,7 @@ def sync_palace_tree_from_doc(session: Session, palace: Palace, doc: dict[str, A
     nodes = doc["root"]["children"]
     existing = session.query(Peg).filter_by(palace_id=palace.id).all()
     by_id = {peg.id: peg for peg in existing}
-    uid_map = _collect_existing_id_map(deserialize_editor_payload(palace.editor_doc, None))
+    uid_map = collect_existing_id_map(palace.editor_doc)
     seen_ids: set[int] = set()
 
     def visit(items: list[dict[str, Any]], parent_id: int | None) -> None:
@@ -29,7 +29,6 @@ def sync_palace_tree_from_doc(session: Session, palace: Palace, doc: dict[str, A
             data = ensure_editor_dict(item.get("data"))
             item["data"] = data
             original_text = stringify_editor_value(data.get("text"))
-            original_note = stringify_editor_value(data.get("note"))
             peg_name = plain_editor_text(data.get("text"), fallback="新节点")
             peg_content = stringify_editor_value(data.get("note"))
             peg_id = coerce_editor_int(data.get(NODE_ID_KEY))
@@ -55,7 +54,7 @@ def sync_palace_tree_from_doc(session: Session, palace: Palace, doc: dict[str, A
             peg.content = peg_content
 
             data["text"] = original_text or peg_name
-            data["note"] = original_note or peg_content
+            data["note"] = peg_content
             data[NODE_ID_KEY] = peg.id
             data[NODE_TYPE_KEY] = "peg"
             seen_ids.add(peg.id)
@@ -81,26 +80,3 @@ def _delete_peg_tree(session: Session, peg: Peg) -> None:
     for child in list(peg.children or []):
         _delete_peg_tree(session, child)
     session.delete(peg)
-
-
-def _collect_existing_id_map(doc: Any) -> dict[str, int]:
-    if not isinstance(doc, dict):
-        return {}
-    result: dict[str, int] = {}
-
-    def walk(node: Any) -> None:
-        if not isinstance(node, dict):
-            return
-        data = node.get("data")
-        if isinstance(data, dict):
-            uid = stringify_editor_value(data.get(NODE_UID_KEY))
-            business_id = coerce_editor_int(data.get(NODE_ID_KEY))
-            if uid and business_id:
-                result[uid] = business_id
-        children = node.get("children")
-        if isinstance(children, list):
-            for child in children:
-                walk(child)
-
-    walk(doc.get("root"))
-    return result

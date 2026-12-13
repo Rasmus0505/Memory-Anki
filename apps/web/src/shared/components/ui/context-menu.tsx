@@ -6,9 +6,7 @@ import { resolveOverlayPortalContainer } from '@/shared/lib/overlayPortal'
 
 const ContextMenu = ContextMenuPrimitive.Root
 const ContextMenuTrigger = ContextMenuPrimitive.Trigger
-const ContextMenuGroup = ContextMenuPrimitive.Group
 const ContextMenuSub = ContextMenuPrimitive.Sub
-const ContextMenuRadioGroup = ContextMenuPrimitive.RadioGroup
 
 type ContextMenuContentProps = React.ComponentPropsWithoutRef<
   typeof ContextMenuPrimitive.Content
@@ -138,7 +136,5 @@ export {
   ContextMenuSubContent,
   ContextMenuSeparator,
   ContextMenuLabel,
-  ContextMenuGroup,
-  ContextMenuRadioGroup,
   ContextMenuShortcut,
 }

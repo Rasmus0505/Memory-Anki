@@ -1,44 +1,12 @@
-import {
-  getNavigationSectionRoot,
-  readNavigationPathname,
-  resolveNavigationSection,
-  type NavigationSectionKey,
-} from './navigationSection'
-
-const SECTION_LABELS: Record<NavigationSectionKey, string> = {
-  freestyle: '刷卡',
-  'freestyle-quiz': '刷题',
-  palaces: '知识库',
-  english: '英语',
-}
-
-export function getNavigationSectionLabel(section: NavigationSectionKey): string {
-  return SECTION_LABELS[section]
-}
-
-function stripTrailingSlash(pathname: string) {
-  if (!pathname || pathname === '/') return pathname || '/'
-  return pathname.replace(/\/+$/, '') || '/'
-}
+import { NAV_SECTION_ROOTS, normalizePathname, pathnameOf, resolveNavSection } from '@/shared/routing/routeManifest'
 
 /** Parse fullPath into pathname + search (hash ignored for hierarchy). */
-export function splitNavigationFullPath(fullPath: string): { pathname: string; search: string } {
+function splitNavigationFullPath(fullPath: string) {
   const queryIndex = fullPath.indexOf('?')
   const hashIndex = fullPath.indexOf('#')
-  let pathEnd = fullPath.length
-  if (queryIndex >= 0) pathEnd = Math.min(pathEnd, queryIndex)
-  if (hashIndex >= 0) pathEnd = Math.min(pathEnd, hashIndex)
-  const pathname = stripTrailingSlash(fullPath.slice(0, pathEnd) || '/')
-  let search = ''
-  if (queryIndex >= 0) {
-    const searchEnd = hashIndex >= 0 && hashIndex > queryIndex ? hashIndex : fullPath.length
-    search = fullPath.slice(queryIndex, searchEnd)
-  }
+  const pathname = normalizePathname(pathnameOf(fullPath))
+  const search = queryIndex < 0 ? '' : fullPath.slice(queryIndex, hashIndex > queryIndex ? hashIndex : undefined)
   return { pathname, search }
-}
-
-function withSearch(pathname: string, search = ''): string {
-  return `${pathname}${search}`
 }
 
 /**
@@ -47,10 +15,10 @@ function withSearch(pathname: string, search = ''): string {
  */
 export function resolveSectionHierarchicalParent(fullPath: string): string | null {
   const { pathname, search } = splitNavigationFullPath(fullPath)
-  const section = resolveNavigationSection(pathname)
+  const section = resolveNavSection(pathname)
   if (!section) return null
 
-  const root = getNavigationSectionRoot(section)
+  const root = NAV_SECTION_ROOTS[section]
   if (pathname === root) {
     // Query-only variants of the section home still count as "one level deep"
     // only when they meaningfully change the page (none today on roots).
@@ -62,7 +30,7 @@ export function resolveSectionHierarchicalParent(fullPath: string): string | nul
 
   // ── 知识库：一页里左学科右宫殿；宫殿页（查看/编辑同一页）回到它所在的学科 ──
   if (section === 'palaces') {
-    const subjectId = new URLSearchParams(search.startsWith('?') ? search.slice(1) : search).get('subjectId')
+    const subjectId = new URLSearchParams(search.slice(1)).get('subjectId')
     const shelf = subjectId && /^\d+$/.test(subjectId) ? `${root}?subjectId=${subjectId}` : root
     const child = pathname.match(/^\/palaces\/(\d+)\/(quiz|units)$/)
     if (child) return `/palaces/${child[1]}`
@@ -86,25 +54,21 @@ export function resolveSectionHierarchicalParent(fullPath: string): string | nul
  * Full ancestor chain from section root to the current path (inclusive).
  * Used to seed section history on deep landings so 后退 can walk levels.
  */
-export function getSectionHierarchyChain(fullPath: string): string[] {
+function getSectionHierarchyChain(fullPath: string): string[] {
   const { pathname, search } = splitNavigationFullPath(fullPath)
-  const section = resolveNavigationSection(pathname)
-  if (!section) return [withSearch(pathname, search)]
+  const section = resolveNavSection(pathname)
+  let cursor = pathname + search
+  if (!section) return [cursor]
 
-  const seen = new Set<string>()
   const chain: string[] = []
-  let cursor = withSearch(pathname, search)
-
-  for (let guard = 0; guard < 10; guard += 1) {
-    if (seen.has(cursor)) break
-    seen.add(cursor)
+  while (chain.length < 10 && !chain.includes(cursor)) {
     chain.unshift(cursor)
     const parent = resolveSectionHierarchicalParent(cursor)
     if (!parent) break
     cursor = parent
   }
 
-  const root = getNavigationSectionRoot(section)
+  const root = NAV_SECTION_ROOTS[section]
   if (chain[0] !== root) { chain.unshift(root) }
   return chain
 }
@@ -114,13 +78,13 @@ export function getSectionHierarchyChain(fullPath: string): string[] {
  */
 export function isHierarchicalMove(fromPathname: string, toPathname: string): boolean {
   if (fromPathname === toPathname) return false
-  const chainOf = (path: string) => getSectionHierarchyChain(path).map(readNavigationPathname)
+  const chainOf = (path: string) => getSectionHierarchyChain(path).map(pathnameOf)
   return chainOf(toPathname).includes(fromPathname) || chainOf(fromPathname).includes(toPathname)
 }
 
 /** Human-readable label for a full path (tooltips / history chrome). */
 export function describeNavigationPath(fullPath: string): string {
-  const pathname = readNavigationPathname(fullPath)
+  const pathname = pathnameOf(fullPath)
   if (pathname === '/palaces' || pathname === '/palaces/list') return '知识库'
   if (pathname === '/knowledge' || pathname.startsWith('/knowledge/')) return '知识结构'
   if (pathname === '/english/practice') return '英语刷题'

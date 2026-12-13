@@ -156,6 +156,30 @@ def _normalize_editor_node(node: Any, *, path: tuple[int, ...]) -> dict[str, Any
     return normalized
 
 
+def collect_existing_id_map(editor_doc: Any) -> dict[str, int]:
+    doc = deserialize_editor_payload(editor_doc, None)
+    if not isinstance(doc, dict):
+        return {}
+    result: dict[str, int] = {}
+
+    def walk(node: Any) -> None:
+        if not isinstance(node, dict):
+            return
+        data = node.get("data")
+        if isinstance(data, dict):
+            uid = stringify_editor_value(data.get(NODE_UID_KEY))
+            business_id = coerce_editor_int(data.get(NODE_ID_KEY))
+            if uid and business_id:
+                result[uid] = business_id
+        children = node.get("children")
+        if isinstance(children, list):
+            for child in children:
+                walk(child)
+
+    walk(doc.get("root"))
+    return result
+
+
 def collect_node_descendants(
     editor_doc: Any,
 ) -> tuple[dict[str, set[str]], dict[str, str]]:

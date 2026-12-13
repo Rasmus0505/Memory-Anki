@@ -1,66 +1,53 @@
 from __future__ import annotations
 
-import hashlib
 import json
 from collections.abc import Sequence
 from dataclasses import dataclass
-from datetime import UTC, date, datetime, time, timedelta
+from datetime import date, datetime, time, timedelta
 from importlib.metadata import PackageNotFoundError, version
 from typing import Any, Protocol
 
-from fsrs import Card, Rating, Scheduler, State
+from fsrs import Card, Scheduler, State
 
 from memory_anki.core.exam_horizon import SprintHorizon
 from memory_anki.core.time import ensure_utc_naive, study_day_of
+from memory_anki.modules.study_engine import as_utc, day_rules
+from memory_anki.modules.study_engine.day_rules import (
+    ANCHOR_EASY_DAYS,
+    ANCHOR_FIRST_EASY_DAYS,
+    ANCHOR_GRADUATED_STEP,
+    ANCHOR_HARD_DAYS,
+    ANCHOR_PASS_DAYS,
+    ANCHOR_PHASE_STEP,
+    ANCHOR_STEP_DAYS,
+    CAP_MAX_PREVIOUS_DAYS,
+    EASY_CAP_RATIO,
+    FUZZ_MIN_INTERVAL_DAYS,
+    GOOD_CAP_RATIO,
+    HARD_RATIO_MIN,
+    LAPSE_MIN_PREVIOUS_DAYS,
+    LAPSE_RECOVERY_RATIO,
+    MIN_PASSED_INTERVAL_DAYS,
+    MIN_PASSED_STAGE_INDEX,
+    RETRY_AFTER_CARDS,
+    lapse_recovery_days,
+    stage_for_interval,
+)
+from memory_anki.modules.study_engine.fsrs_card import (
+    DEFAULT_RETENTION,
+    FSRS_RATINGS,
+    LEGACY_STAGE_INTERVALS,
+    MAXIMUM_INTERVAL_DAYS,
+    build_scheduler,
+)
 
-# A pass always lands at least one day out.
-MIN_PASSED_INTERVAL_DAYS = 1
-RETRY_AFTER_CARDS = 3
-FUZZ_MIN_INTERVAL_DAYS = 7
-FUZZ_RATIO = 0.05
-DEFAULT_RETENTION = 0.9
-MAXIMUM_INTERVAL_DAYS = 365
+FUZZ_RATIO = day_rules.FUZZ_RATIO
 LEARNING_STEPS: tuple[timedelta, ...] = ()
 RELEARNING_STEPS: tuple[timedelta, ...] = ()
 
-# Legacy ladder bounds, kept only as the compat projection for API consumers
-# that still read `stage_index`. Nothing sorts or books from these values.
-LEGACY_STAGE_INTERVALS: tuple[int, ...] = (0, 1, 3, 7, 14, 30, 60, 120, 240, 365)
-
-ANCHOR_PHASE_STEP = 0
-ANCHOR_GRADUATED_STEP = 1
-# Closing the same-day re-check books tomorrow; that +1 IS the overnight check.
-ANCHOR_STEP_DAYS = 1
-# Overnight check outcomes: 记得 hands over with +3 days, 轻松 with +5 days.
-ANCHOR_PASS_DAYS = 3
-ANCHOR_EASY_DAYS = 5
-# 困难 on the overnight check is a pass, but only buys one more overnight.
-ANCHOR_HARD_DAYS = 1
-# 轻松 on the very first pass skips the re-check and books +3 days.
-ANCHOR_FIRST_EASY_DAYS = 3
 # Kept for callers that used the retired four-step builder.
 ANCHOR_STEPS = 2
-# `stage_index` starts at 1 for a passed unit (a pass never books today).
-MIN_PASSED_STAGE_INDEX = 1
-
-HARD_RATIO_MIN = 0.8
 HARD_RATIO_MAX = 1.0
-# Below ten days a young card may not leap too far in one step. This is a
-# ceiling only — a shorter FSRS answer still wins.
-GOOD_CAP_RATIO = 2.5
-EASY_CAP_RATIO = 3.5
-CAP_MAX_PREVIOUS_DAYS = 10
-# A lapse on a mature card keeps a fraction of the interval it had earned once
-# the overnight confirmation passes (Ebbinghaus' relearning savings).
-LAPSE_MIN_PREVIOUS_DAYS = 14
-LAPSE_RECOVERY_RATIO: dict[int, float] = {2: 0.25, 3: 0.30, 4: 0.35}
-
-FSRS_RATINGS: dict[int, Rating] = {
-    1: Rating.Again,
-    2: Rating.Hard,
-    3: Rating.Good,
-    4: Rating.Easy,
-}
 
 try:
     _FSRS_DISTRIBUTION_VERSION = version("fsrs")
@@ -98,7 +85,7 @@ class FsrsUnitState:
         has_passed: bool,
         due_date: date,
     ) -> FsrsUnitState:
-        stage = max(0, min(int(stage_index), len(LEGACY_STAGE_INTERVALS) - 1))
+        stage = day_rules.clamp_stage(stage_index)
         if not has_passed and stage == 0:
             return cls.empty()
         interval = max(1, LEGACY_STAGE_INTERVALS[stage])
@@ -164,88 +151,40 @@ class HistoryOperation(Protocol):
     before_state_json: str
 
 
-def stage_for_interval(interval_days: int) -> int:
-    """Nearest lower legacy stage for a real FSRS interval (display only)."""
-    days = max(0, int(interval_days))
-    selected = 0
-    for index, interval in enumerate(LEGACY_STAGE_INTERVALS):
-        if interval > days:
-            break
-        selected = index
-    return selected
-
-
 def infer_early_step(*, booked_gap_days: int | None) -> int | None:
     if booked_gap_days is None:
         return None
-    gap = max(0, int(booked_gap_days))
-    if gap <= 1:
-        return 0
-    if gap == 2:
-        return 1
-    if gap == 3:
-        return 2
-    return 3
+    return day_rules.infer_legacy_early_step(booked_gap_days=booked_gap_days)
 
 
 def migrate_legacy_early_step(value: int | None) -> int | None:
     """Map the retired 0..3 anchor counter onto 0 (anchored) / 1 (graduated)."""
     if value is None:
         return None
-    return ANCHOR_GRADUATED_STEP if int(value) >= 1 else ANCHOR_PHASE_STEP
+    return day_rules.migrate_legacy_early_step(value)
 
 
 def anchor_interval_days(*, rating: int, step_pending: bool, was_passed: bool) -> int:
-    if step_pending or not was_passed:
-        return ANCHOR_FIRST_EASY_DAYS if int(rating) >= 4 else ANCHOR_STEP_DAYS
-    if int(rating) >= 4:
-        return ANCHOR_EASY_DAYS
-    if int(rating) >= 3:
-        return ANCHOR_PASS_DAYS
-    return ANCHOR_HARD_DAYS
+    return day_rules.anchor_interval_days(rating=int(rating), step_pending=step_pending, was_passed=was_passed)
 
 
 def next_anchor_step(*, rating: int, early_step: int | None, step_pending: bool, was_passed: bool) -> int | None:
-    if early_step is None:
-        # No counter recorded: the caller (the scheduler or the backfill) owns
-        # the legacy inference, so do not invent a position here.
-        return None
-    step = int(early_step)
-    if step >= ANCHOR_GRADUATED_STEP:
-        return ANCHOR_GRADUATED_STEP
-    if int(rating) <= 1:
-        return ANCHOR_PHASE_STEP
-    if step_pending or not was_passed:
-        return ANCHOR_GRADUATED_STEP if int(rating) >= 4 else ANCHOR_PHASE_STEP
-    return ANCHOR_GRADUATED_STEP if int(rating) >= 3 else ANCHOR_PHASE_STEP
+    return day_rules.next_anchor_step(
+        rating=int(rating), early_step=early_step, step_pending=step_pending, was_passed=was_passed
+    )
 
 
 def hard_band_days(*, previous_interval_days: int | None) -> tuple[int, int] | None:
     if previous_interval_days is None:
         return None
-    previous = int(previous_interval_days)
-    if previous <= 0:
-        return (1, 1)
-    low = max(1, round(previous * HARD_RATIO_MIN))
-    high = max(low, previous)
-    return (low, high)
+    return day_rules.hard_band_days(previous_interval_days)
 
 
 def young_cap_days(*, rating: int, previous_interval_days: int | None) -> int | None:
     """Ceiling for a 记得/轻松 pass below ten days, or None when uncapped."""
     if previous_interval_days is None:
         return None
-    previous = int(previous_interval_days)
-    if previous <= 0 or previous >= CAP_MAX_PREVIOUS_DAYS:
-        return None
-    ratio = EASY_CAP_RATIO if int(rating) >= 4 else GOOD_CAP_RATIO
-    return max(1, int(previous * ratio))
-
-
-def lapse_recovery_days(*, rating: int, original_interval_days: int) -> int:
-    """The restored gap after a mature lapse's overnight confirmation."""
-    ratio = LAPSE_RECOVERY_RATIO.get(int(rating), LAPSE_RECOVERY_RATIO[3])
-    return max(1, round(max(0, int(original_interval_days)) * ratio))
+    return day_rules.young_cap_days(rating=int(rating), previous_interval_days=previous_interval_days)
 
 
 def project_stage_index(
@@ -255,7 +194,7 @@ def project_stage_index(
     result: FsrsScheduleResult,
 ) -> int:
     """The stored display projection after one rating (shared by live and replay)."""
-    stage = max(0, min(int(current_stage), len(LEGACY_STAGE_INTERVALS) - 1))
+    stage = day_rules.clamp_stage(current_stage)
     if not result.schedule_changed:
         return stage
     if int(rating) == 1:
@@ -264,18 +203,7 @@ def project_stage_index(
     return max(MIN_PASSED_STAGE_INDEX, stage_for_interval(interval))
 
 
-def build_unit_scheduler(
-    *,
-    retention: float = DEFAULT_RETENTION,
-    maximum_interval: int = MAXIMUM_INTERVAL_DAYS,
-) -> Scheduler:
-    return Scheduler(
-        desired_retention=retention,
-        maximum_interval=maximum_interval,
-        learning_steps=LEARNING_STEPS,
-        relearning_steps=RELEARNING_STEPS,
-        enable_fuzzing=False,
-    )
+build_unit_scheduler = build_scheduler
 
 
 def should_apply_fsrs(
@@ -308,8 +236,8 @@ def card_from_state(state: FsrsUnitState) -> Card:
         step=state.step,
         stability=state.stability,
         difficulty=state.difficulty,
-        due=_aware(state.due_at) if state.due_at else None,
-        last_review=_aware(state.last_review) if state.last_review else None,
+        due=as_utc(state.due_at) if state.due_at else None,
+        last_review=as_utc(state.last_review) if state.last_review else None,
     )
 
 
@@ -360,7 +288,7 @@ def rate_unit_with_fsrs(
         reviewed, _ = (scheduler or build_unit_scheduler()).review_card(
             card_from_state(current),
             FSRS_RATINGS[normalized],
-            review_datetime=_aware(rated_at),
+            review_datetime=as_utc(rated_at),
         )
         state = state_from_card(reviewed)
         raw_due_date = study_day_of(reviewed.due)
@@ -426,7 +354,7 @@ def rate_unit_with_fsrs(
                     interval = cap
                     guardrail_applied = True
         if fuzz_key and interval >= FUZZ_MIN_INTERVAL_DAYS:
-            offset = _fuzz_offset(interval, f"{fuzz_key}:fsrs")
+            offset = day_rules.fuzz_offset(interval, f"{fuzz_key}:fsrs")
             if offset:
                 interval = max(1, interval + offset)
                 fuzz_applied = True
@@ -481,7 +409,7 @@ def replay_history(
     lapse_started: date | None = None
     for operation in operations:
         before = _before_state(operation.before_state_json)
-        operation_day = study_day_of(_aware(operation.created_at))
+        operation_day = study_day_of(as_utc(operation.created_at))
         due_before = _parse_date(before.get("due_date"))
         if not seeded:
             seeded = True
@@ -520,7 +448,7 @@ def replay_history(
                 has_passed=bool(before.get("has_passed")),
                 rating=int(operation.rating),
                 today=operation_day,
-                rated_at=_aware(operation.created_at),
+                rated_at=as_utc(operation.created_at),
                 schedule_locked=schedule_locked,
                 locked_due_date=due_before if schedule_locked else None,
                 fuzz_key=unit_id,
@@ -576,18 +504,6 @@ def _parse_date(value: Any) -> date | None:
         return date.fromisoformat(raw)
     except ValueError:
         return None
-
-
-def _aware(value: datetime) -> datetime:
-    if value.tzinfo is None:
-        return value.replace(tzinfo=UTC)
-    return value.astimezone(UTC)
-
-
-def _fuzz_offset(interval: int, seed: str) -> int:
-    span = max(1, round(interval * FUZZ_RATIO))
-    digest = hashlib.blake2b(seed.encode("utf-8"), digest_size=8).digest()
-    return int.from_bytes(digest, "big") % (2 * span + 1) - span
 
 
 __all__ = [

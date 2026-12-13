@@ -1,18 +1,15 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { type PalaceReviewUnitChangeHighlight } from '@/modules/memory/ui/review/components/PalaceReviewUnitsPanel'
-import { toast } from '@/shared/feedback/toast'
-import { ReviewLevelBar, type ReviewLevelTargetPreview } from '@/modules/memory/ui/review/components/ReviewLevelBar'
-import type { AdjustUnitScheduleResultDto } from '@/modules/memory/ui/review/api/unitReviewApi'
-import { useRevealSession, type RevealState } from '@/modules/memory/public'
+import { triggerHaptic } from '@/shared/feedback/haptics'
+import { ReviewLevelBar } from '@/modules/memory/ui/review/components/ReviewLevelBar'
+import { useRevealSession, type FreestyleFlipMode, type RevealState } from '@/modules/memory/public'
 import { useFlipCardRevealSettings } from '@/modules/settings/public'
 import { FreestyleUnitReviewFlipDialogs, FreestyleUnitReviewStatusBanner } from './FreestyleUnitReviewFlipCanvas'
 import { buildReviewToolbarExtensions, useFreestyleUnitReviewNodeQuiz } from './freestyleUnitReviewFlipToolbar'
 import { useFreestyleTextToMindMap } from './useFreestyleTextToMindMap'
 import type { FreestyleReviewUnitCard, MindMapEditorState } from '@/shared/api/contracts'
 import type { MindMapSelection } from '@/modules/content/public'
-import type { FreestyleFlipMode, ReviewUnitDto, UnitReviewSessionDto } from '@/modules/memory/public'
-import { countUnitFlipProgress, unitFlipTargetUids } from '@/modules/memory/ui/freestyle/model/unitFlipProgress'
-import { useFreestyleFlowFeedback } from '@/modules/memory/ui/freestyle/hooks/useFreestyleFlowFeedback'
+import { unitFlipTargetUids } from '@/modules/memory/ui/freestyle/model/unitFlipProgress'
 import { useFreestyleFlipCardShortcuts } from './useFreestyleFlipCardShortcuts'
 import {
   buildEditorParentMap,
@@ -26,66 +23,33 @@ import { computeRevealCollapsedNodeIdsFromParentMap } from '@/shared/ui/mindmap-
 import { FlipCardMindMapPanel } from './freestyleBranchCardSupport'
 import { useFreestyleUnitReviewPersistence } from './useFreestyleUnitReviewPersistence'
 
+type FlipUnit = Pick<FreestyleReviewUnitCard, 'unit_id' | 'palace_id' | 'palace_title' | 'anchor_uid' | 'node_uids'> & {
+  stage_index?: number
+  interval_days?: number
+  due_date?: string | null
+  due?: boolean
+}
+
 export function FreestyleUnitReviewFlipPanel({
-  card,
-  session,
   unit,
   editorState,
-  active = true,
-  fullscreen,
-  onToggleFullscreen,
   freestyleFlipMode = 'free',
   onFreestyleFlipModeChange,
   preferredZoom,
   onUserZoomChange,
-  onEditingChange,
-  onSaveFailed,
-  onEditorStateSaved,
   onUnitsReconciled,
-  onLevelTargetChange,
-  onScheduleAdjusted,
-  onBeforeReturnReconcile,
-  onReturnReconcilePending,
-  onRevealProgressChange,
-  onOpenScopeQuiz,
-  belowToolbarSlot = null,
-  roundId = null,
-  wrongThisRound = false,
 }: {
-  card: FreestyleReviewUnitCard
-  session: UnitReviewSessionDto
-  unit: ReviewUnitDto
+  unit: FlipUnit
   editorState: MindMapEditorState
-  active?: boolean
-  fullscreen: boolean
-  onToggleFullscreen: (active?: boolean) => void
   freestyleFlipMode?: FreestyleFlipMode
   onFreestyleFlipModeChange?: (value: FreestyleFlipMode) => void
   preferredZoom?: number
   onUserZoomChange?: (zoom: number) => void
-  onEditingChange?: (editing: boolean) => void
-  onSaveFailed?: (message: string) => void
-  onUnitsReconciled?: () => void | Promise<void>
-  /** Live level draft from the toolbar bar, forwarded to the rating dock. */
-  onLevelTargetChange?: (target: ReviewLevelTargetPreview | null) => void
-  /** The toolbar bar booked a new level: the card is handled for this round. */
-  onScheduleAdjusted?: (result: AdjustUnitScheduleResultDto) => void
-  onBeforeReturnReconcile?: () => Promise<void>
-  onReturnReconcilePending?: (pending: boolean) => void
-  onRevealProgressChange?: (progress: { revealed: number; total: number }) => void
-  onEditorStateSaved?: (state: MindMapEditorState) => void
-  onOpenScopeQuiz?: () => void
-  /** Unit identity row, drawn under the map toolbar (the toolbar owns the sheet edge). */
-  belowToolbarSlot?: ReactNode
-  /** The 随心 round, so 关联题目 can badge each question with its this-round rating. */
-  roundId?: string | null
-  wrongThisRound?: boolean
+  onUnitsReconciled: () => void | Promise<void>
 }) {
+  const palaceId = unit.palace_id
+  const palaceTitle = unit.palace_title || `宫殿 ${palaceId}`
   const flipCardRevealSettings = useFlipCardRevealSettings()
-  // Sticky: once this card has been the active one, keep its ladder so swiping back
-  // doesn't blank and refetch it.
-  const [ladderEnabled, setLadderEnabled] = useState(active)
-  if (active && !ladderEnabled) setLadderEnabled(true)
   const [displayMode, setDisplayMode] = useState<'review' | 'edit'>('review')
   const [editEditorState, setEditEditorState] = useState<MindMapEditorState>(editorState)
   const editEditorStateRef = useRef(editorState)
@@ -94,8 +58,6 @@ export function FreestyleUnitReviewFlipPanel({
   const [fullPalaceEdit, setFullPalaceEdit] = useState(false)
   const scopedEdit = isEditMode && flipCardRevealSettings.settings.editScope !== 'palace' && !fullPalaceEdit
   useEffect(() => { setFullPalaceEdit(false) }, [isEditMode, unit.anchor_uid, flipCardRevealSettings.settings.editScope])
-  // A 进入编辑 tap received while this panel is still a read-only preview.
-  const pendingEditRef = useRef(false)
   editEditorStateRef.current = editEditorState
   displayModeRef.current = displayMode
 
@@ -119,7 +81,7 @@ export function FreestyleUnitReviewFlipPanel({
     return [...allowed]
   }, [editorState.editor_doc, flipTargetUids, freestyleFlipMode])
   const reveal = useRevealSession({
-    title: card.palace_title || session.title || `宫殿 ${card.palace_id}`,
+    title: palaceTitle,
     editorState: editEditorState,
     revealConfig: flipCardRevealSettings.settings,
     pendingAdvancePolicy: 'latest-only',
@@ -133,18 +95,13 @@ export function FreestyleUnitReviewFlipPanel({
     return computeRevealCollapsedNodeIdsFromParentMap(parentByUid, reveal.revealMap, { rootId: collectRootUid(doc) })
   }, [editEditorState, isEditMode, reveal.revealMap])
 
-  const { signalReveal } = useFreestyleFlowFeedback()
-  useEffect(() => onRevealProgressChange?.(countUnitFlipProgress(reveal.revealMap, flipTargetUids)), [flipTargetUids, onRevealProgressChange, reveal.revealMap])
   const revealedCount = Object.values(reveal.revealMap).filter((state) => state === 'revealed').length
-  const revealBaselineKey = `${card.id}:${unit.encounter?.id ?? 'none'}`
-  const revealBaselineRef = useRef<{ key: string; revealed: number } | null>(null)
+  const revealBaselineRef = useRef(revealedCount)
 
   useEffect(() => {
-    const baseline = revealBaselineRef.current
-    revealBaselineRef.current = { key: revealBaselineKey, revealed: revealedCount }
-    if (!active || baseline?.key !== revealBaselineKey) return
-    if (revealedCount > baseline.revealed) signalReveal()
-  }, [active, revealBaselineKey, revealedCount, signalReveal])
+    if (revealedCount > revealBaselineRef.current) triggerHaptic('tap')
+    revealBaselineRef.current = revealedCount
+  }, [revealedCount])
 
   const [modeSyncVersion, setModeSyncVersion] = useState(0)
   const [permanentMarkMode, setPermanentMarkMode] = useState(false)
@@ -158,10 +115,8 @@ export function FreestyleUnitReviewFlipPanel({
   const revealApiRef = useRef(reveal)
   revealApiRef.current = reveal
   const revealFollow = useFreestyleFlipCardShortcuts({
-    active,
     isEditMode,
-    palaceTitle: card.palace_title || '',
-    unitTitle: unit.title || '',
+    palaceTitle: unit.palace_title || '',
     anchorUid: unit.anchor_uid || '',
     revealApiRef,
     followEnabled: flipCardRevealSettings.settings.enterRevealFollow !== false,
@@ -183,8 +138,6 @@ export function FreestyleUnitReviewFlipPanel({
     setEditEditorState(editorState)
     editBaselineRef.current = editorState
   }, [editorState, isEditMode])
-
-  useEffect(() => { onEditingChange?.(isEditMode) }, [isEditMode, onEditingChange])
 
   const showQuietStatus = useCallback((message: string) => {
     if (quietStatusTimerRef.current != null) { window.clearTimeout(quietStatusTimerRef.current) }
@@ -223,7 +176,7 @@ export function FreestyleUnitReviewFlipPanel({
         )
       }
       showQuietStatus('复习进度已更新')
-      return onUnitsReconciled?.()
+      return onUnitsReconciled()
     }
   }, [onUnitsReconciled, showQuietStatus])
 
@@ -232,43 +185,16 @@ export function FreestyleUnitReviewFlipPanel({
     refreshQueue = false,
   ) => notifyUnitReconcile(result.unitReconcile, refreshQueue), [notifyUnitReconcile])
 
-  const persistence = useFreestyleUnitReviewPersistence({
-    palaceId: session.palace_id,
+  const {
+    savingEdit, saveState, persistGenerationRef, editedSinceReconcileRef,
+    persistEdit, reconcileReturn, retrySave, lastSavedFingerprintRef,
+  } = useFreestyleUnitReviewPersistence({
+    palaceId,
     editorState,
     editEditorStateRef,
     displayModeRef,
-    onEditorStateSaved,
-    onSaveFailed,
     onReconcile: handlePersistReconcile,
-    onBeforeReturnReconcile,
-    onReturnReconcilePending,
   })
-  const {
-    savingEdit, saveState, persistGenerationRef, editedSinceReconcileRef,
-    returnReconcileRef, leaveReconcileSentRef, persistEdit, reconcileReturn, retrySave,
-    flushEditorLeave, lastSavedFingerprintRef,
-  } = persistence
-  const flushEditorLeaveRef = useRef(flushEditorLeave)
-  flushEditorLeaveRef.current = flushEditorLeave
-
-  // Card deactivation and unmount are the idempotent fallback boundary.
-  useEffect(() => {
-    if (active) {
-      leaveReconcileSentRef.current = false
-      return
-    }
-    if (returnReconcileRef.current) return
-    if (!editedSinceReconcileRef.current) return
-    if (leaveReconcileSentRef.current) return
-    leaveReconcileSentRef.current = true
-    void flushEditorLeaveRef.current()
-  }, [active, editedSinceReconcileRef, leaveReconcileSentRef, returnReconcileRef])
-
-  useEffect(() => () => {
-    if (!editedSinceReconcileRef.current || returnReconcileRef.current || leaveReconcileSentRef.current) return
-    leaveReconcileSentRef.current = true
-    void flushEditorLeaveRef.current()
-  }, [editedSinceReconcileRef, leaveReconcileSentRef, returnReconcileRef])
 
   const restoreRevealSnapshot = useCallback((map: Record<string, RevealState> | null) => {
     if (!map) return
@@ -276,15 +202,6 @@ export function FreestyleUnitReviewFlipPanel({
   }, [])
 
   const handleToggleMode = useCallback(() => {
-    if (!active) {
-      // Still a read-only preview: the live glance is opening. Keep the edit tap
-      // and apply it when the glance arrives, instead of silently dropping it.
-      if (!isEditMode && !pendingEditRef.current) {
-        pendingEditRef.current = true
-        toast.message('图还在打开，打开后自动进入编辑')
-      }
-      return
-    }
     const currentReveal = revealApiRef.current.revealMap
     if (!isEditMode) {
       editRevealSnapshotRef.current = { ...currentReveal }
@@ -303,22 +220,11 @@ export function FreestyleUnitReviewFlipPanel({
       editor_fingerprint: lastSavedFingerprintRef.current || editEditorStateRef.current.editor_fingerprint || '',
     }
     editBaselineRef.current = localState
-    onEditorStateSaved?.(localState)
     displayModeRef.current = 'review'
     setDisplayMode('review')
     setModeSyncVersion((value) => value + 1)
     reconcileReturn()
-  }, [active, isEditMode, onEditorStateSaved, reconcileReturn, restoreRevealSnapshot, lastSavedFingerprintRef])
-
-  useEffect(() => {
-    if (!active) {
-      pendingEditRef.current = false
-      return
-    }
-    if (!pendingEditRef.current) return
-    pendingEditRef.current = false
-    handleToggleMode()
-  }, [active, handleToggleMode])
+  }, [isEditMode, reconcileReturn, restoreRevealSnapshot, lastSavedFingerprintRef])
 
   const handleEditorStateChange = useCallback((nextState: MindMapEditorState) => {
     persistGenerationRef.current += 1
@@ -339,17 +245,11 @@ export function FreestyleUnitReviewFlipPanel({
     const doc = editEditorStateRef.current.editor_doc as EditorDoc
     const result = togglePermanentMarkInDoc(doc, String(uid))
     if (result.doc === doc) return
-    const nextState = { ...editEditorStateRef.current, editor_doc: result.doc }
-    persistGenerationRef.current += 1
-    setEditEditorState(nextState)
-    editBaselineRef.current = nextState
-    editEditorStateRef.current = nextState
-    editedSinceReconcileRef.current = true
-    void persistEdit(nextState)
+    handleEditorStateChange({ ...editEditorStateRef.current, editor_doc: result.doc })
     // Per-node feedback: the chip on the node already shows the mark; a toast per
     // toggle turned a marking pass into a stream of interruptions.
     showQuietStatus(result.marked ? '已标记' : '已取消标记')
-  }, [editedSinceReconcileRef, persistEdit, persistGenerationRef, showQuietStatus])
+  }, [handleEditorStateChange, showQuietStatus])
 
   const handleTogglePermanentMarkMode = useCallback(() => {
     setPermanentMarkMode((current) => {
@@ -378,12 +278,11 @@ export function FreestyleUnitReviewFlipPanel({
     handleOpenNodeQuiz,
     handleQuestionDeleted,
   } = useFreestyleUnitReviewNodeQuiz({
-    palaceId: session.palace_id,
+    palaceId,
     editorDoc: (isEditMode ? editEditorState : editorState).editor_doc,
-    enabled: active,
   })
   const textToMindMap = useFreestyleTextToMindMap({
-    palaceId: session.palace_id, card, sessionTitle: session.title || '', isEditMode,
+    palaceId, palaceTitle, isEditMode,
     editorState, editEditorState, handleToggleMode, setReviewUnitsPanelOpen,
     revealApiRef,
     displayModeRef, editRevealSnapshotRef, setPermanentMarkMode, setDisplayMode,
@@ -392,25 +291,25 @@ export function FreestyleUnitReviewFlipPanel({
 
   return (
     <>
-      {active ? <span hidden data-recorder-current="true" data-recorder-context="review" data-recorder-count={flipTargetUids.length} /> : null}
+      <span hidden data-recorder-current="true" data-recorder-context="review" data-recorder-count={flipTargetUids.length} />
       <FreestyleUnitReviewStatusBanner saveState={saveState} onRetry={retrySave} quietStatus={quietStatus ?? ''} />
 
       <FlipCardMindMapPanel
-        viewMemoryScope={`palace:${session.palace_id}`}
-        fullscreen={fullscreen}
+        viewMemoryScope={`palace:${palaceId}`}
+        fullscreen={false}
         displayMode={displayMode}
-        keyboardViewPan={active}
+        keyboardViewPan
         sessionKind="review"
         chromeDensity="compact"
         hidePresentationOverflowActions
         hostFullscreenControl
         modeSyncVersion={modeSyncVersion}
-        onToggleFullscreen={onToggleFullscreen}
+        onToggleFullscreen={() => undefined}
         visibleEditorState={ isEditMode ? editEditorState : (reveal.visibleEditorState ?? editorState) }
         editableEditorState={editEditorState}
         visibleEditorSyncKey={
           isEditMode
-            ? `freestyle-edit:${session.palace_id}:${modeSyncVersion}`
+            ? `freestyle-edit:${palaceId}:${modeSyncVersion}`
             : reveal.visibleEditorSyncKey
         }
         unitScopeEditorState={editorState}
@@ -439,7 +338,7 @@ export function FreestyleUnitReviewFlipPanel({
         toolbarExtensions={buildReviewToolbarExtensions({
           moreActions: textToMindMap.moreActions, isEditMode, permanentMarkMode,
           markedCount: permanentMarkHighlights.length, savingEdit,
-          onTogglePermanentMarkMode: handleTogglePermanentMarkMode, onOpenScopeQuiz,
+          onTogglePermanentMarkMode: handleTogglePermanentMarkMode,
         })}
         textActionLabel="文字"
         revealSettings={flipCardRevealSettings}
@@ -449,23 +348,15 @@ export function FreestyleUnitReviewFlipPanel({
         preferredZoom={preferredZoom}
         onUserZoomChange={onUserZoomChange}
         toolbarCenterContent={
-          // Neighbour previews skip it (~1s fetch).
-          ladderEnabled ? (
-            <ReviewLevelBar
-              wrongThisRound={wrongThisRound}
-              unitId={unit.id}
-              stageIndex={unit.stage_index}
-              intervalDays={unit.interval_days}
-              dueDate={unit.due_date}
-              due={unit.due}
-              adjustable
-              onTargetChange={onLevelTargetChange}
-              onScheduleAdjusted={(result) => {
-                if (onScheduleAdjusted) onScheduleAdjusted(result)
-                else void onUnitsReconciled?.()
-              }}
-            />
-          ) : null
+          <ReviewLevelBar
+            unitId={unit.unit_id}
+            stageIndex={unit.stage_index ?? 0}
+            intervalDays={unit.interval_days ?? 0}
+            dueDate={unit.due_date ?? null}
+            due={unit.due ?? false}
+            adjustable
+            onScheduleAdjusted={() => void onUnitsReconciled()}
+          />
         }
         onNodeActive={textToMindMap.onNodeActive}
         onNodeHover={isEditMode ? undefined : reveal.handleNodeHover}
@@ -475,14 +366,13 @@ export function FreestyleUnitReviewFlipPanel({
         preserveViewOnSync
         initialViewPolicy="preserve"
         sceneTransitionFallbackNodeId={unit.anchor_uid || null}
-        belowToolbarSlot={belowToolbarSlot}
         className="min-h-0 flex-1"
         surfaceClassName="h-full min-h-0 freestyle-review-map-surface"
       />
       <FreestyleUnitReviewFlipDialogs
         nodeQuizOpen={nodeQuizOpen}
         setNodeQuizOpen={setNodeQuizOpen}
-        palaceId={session.palace_id}
+        palaceId={palaceId}
         nodeQuizNodeUid={nodeQuizNodeUid}
         nodeQuizQuestionIds={nodeQuizQuestionIds}
         questionStates={quizNodeBindings.questionStates}
@@ -494,7 +384,6 @@ export function FreestyleUnitReviewFlipPanel({
         lastUndoToken={lastUndoToken}
         recentUnitChanges={recentUnitChanges}
         onUnitsReconciled={onUnitsReconciled}
-        roundId={roundId}
       />
       {textToMindMap.drawer}
     </>

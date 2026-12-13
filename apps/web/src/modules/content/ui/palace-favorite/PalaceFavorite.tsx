@@ -4,17 +4,6 @@ import { cn } from '@/shared/lib/utils'
 import { toast } from '@/shared/feedback/toast'
 import { setPalaceFavorite, useIsPalaceFavorite } from './palaceFavoriteStore'
 
-/** Yellow filled star used wherever a favorited palace is listed. */
-export function PalaceFavoriteStar({ className, title = '已收藏' }: { className?: string; title?: string }) {
-  return (
-    <Star
-      aria-label={title}
-      data-testid="palace-favorite-star"
-      className={cn('size-3.5 shrink-0 fill-current text-warning', className)}
-    />
-  )
-}
-
 export function PalaceFavoriteButton({ palaceId, className, iconClassName }: { palaceId: number; className?: string; iconClassName?: string }) {
   const favorite = useIsPalaceFavorite(palaceId)
   const [pending, setPending] = useState(false)

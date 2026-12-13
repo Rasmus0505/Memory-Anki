@@ -171,7 +171,6 @@ export function StagePractice(props: StagePracticeProps) {
             onSwipePrev={props.onPrev}
             onFinish={effectiveFinish.onClick}
             finishLabel={finishAction.hasUnfinished || props.finish.label.startsWith('去未完成') ? effectiveFinish.label : '完成'}
-            showPalaceSubtitle
             topNoticeSlot={props.topSlot}
             afterAnswerSlot={props.afterSlot}
           />

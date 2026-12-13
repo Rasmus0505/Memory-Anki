@@ -16,19 +16,6 @@ export interface HtmlDictResult {
   sourceUrl: string | null
 }
 
-/** @deprecated Use HtmlDictResult */
-export type CambridgeResult = HtmlDictResult
-export interface MachineTranslateResult {
-  status: EngineStatus
-  translation: string
-  detectedLanguage: string | null
-  error: string | null
-  sourceUrl: string | null
-}
-
-/** @deprecated Use MachineTranslateResult */
-export type GoogleTranslateResult = MachineTranslateResult
-
 export interface EnglishLookupSearchResponse {
   query: string
   wordCount: number
@@ -80,5 +67,3 @@ export const LOOKUP_PANEL_MIN_HEIGHT = 220
 export const OXFORD_HALF_PX = 265
 export const BING_HALF_PX = 240
 export const COLLINS_HALF_PX = 265
-export const CAMBRIDGE_HALF_PX = OXFORD_HALF_PX
-export const MAX_LOOKUP_WORDS = 5

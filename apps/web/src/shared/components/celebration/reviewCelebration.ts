@@ -1,37 +1,17 @@
 import { cue } from '@/shared/fx'
 import { APP_EVENT_NAMES, emitAppEvent } from '@/shared/events/appEvents'
-import { triggerCelebration, type CelebrationScenario } from '@/shared/feedback/feedbackCenter'
-
-export type ReviewCelebrationKind =
-  | 'milestone' | 'branch_clear' | 'all_clear_ready' | 'session_complete' | 'quiz_correct'
-
-const SCENARIO_BY_KIND: Record<ReviewCelebrationKind, CelebrationScenario> = {
-  milestone: 'milestone',
-  branch_clear: 'review',
-  all_clear_ready: 'completion',
-  session_complete: 'completion',
-  quiz_correct: 'quiz',
-}
+import { playWebAudioFeedbackEvent } from '@/shared/feedback/mindmap-audio/webAudioFeedback'
 
 export function emitReviewCelebration(args: {
-  kind: ReviewCelebrationKind
+  kind: 'branch_clear' | 'all_clear_ready'
   reducedMotion: boolean
-  milestoneStep?: number | null
-  soundEnabled?: boolean
-  volume?: number
+  soundEnabled: boolean
+  volume: number
 }) {
-  const { kind, reducedMotion, milestoneStep = null, soundEnabled = false, volume = 1 } = args
-
-  if (kind === 'all_clear_ready' || kind === 'session_complete') {
+  if (args.kind === 'all_clear_ready') {
     emitAppEvent(APP_EVENT_NAMES.roundCompleted)
-    cue('round.complete', { quiet: reducedMotion })
-    return
+    cue('round.complete', { quiet: args.reducedMotion })
+  } else if (args.soundEnabled) {
+    playWebAudioFeedbackEvent({ event: args.kind, volume: args.volume })
   }
-
-  triggerCelebration({
-    scenario: SCENARIO_BY_KIND[kind],
-    soundEnabled,
-    volume,
-    audioCue: { kind: kind === 'quiz_correct' ? 'branch_clear' : kind, milestoneStep },
-  })
 }

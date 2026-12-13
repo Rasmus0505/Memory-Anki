@@ -222,9 +222,27 @@ export function createArticleNodeRenderers(context: ArticleNodeRenderContext) {
   }
 
   const renderNode = (node: MindMapArticleNode, depthIndex: number): ReactNode => {
-    const isEditing = editingNodeId === node.uid
     const isCollapsed = collapsedUids.has(node.uid)
-    const isConcealed = node.revealState === 'placeholder'
+    const content = node.revealState === 'placeholder' ? (
+      renderConcealedBlock(node)
+    ) : (
+      <>
+        <ArticleEditableText
+          nodeUid={node.uid}
+          plainText={node.plainText}
+          storedText={node.storedText}
+          isRichText={node.isRichText}
+          editing={editingNodeId === node.uid}
+          canEdit={canEdit}
+          englishInteractionActive={englishInteractionActive}
+          onEnglishWordClick={onEnglishWordClick}
+          onCommit={(uid, text) => onCommitEditNode?.(uid, text)}
+          onCancel={() => onCancelEditNode?.()}
+          onDraftChange={onDraftChange}
+        />
+        {renderNodeMeta(node)}
+      </>
+    )
 
     if (node.presentation === 'section') {
       return (
@@ -277,26 +295,7 @@ export function createArticleNodeRenderers(context: ArticleNodeRenderContext) {
                     scale.section,
                   )}
                 >
-                  {isConcealed ? (
-                    renderConcealedBlock(node)
-                  ) : (
-                    <>
-                      <ArticleEditableText
-                        nodeUid={node.uid}
-                        plainText={node.plainText}
-                        storedText={node.storedText}
-                        isRichText={node.isRichText}
-                        editing={isEditing}
-                        canEdit={canEdit}
-                        englishInteractionActive={englishInteractionActive}
-                        onEnglishWordClick={onEnglishWordClick}
-                        onCommit={(uid, text) => onCommitEditNode?.(uid, text)}
-                        onCancel={() => onCancelEditNode?.()}
-                        onDraftChange={onDraftChange}
-                      />
-                      {renderNodeMeta(node)}
-                    </>
-                  )}
+                  {content}
                 </h2>
               </div>
               {node.highlighted ? (
@@ -360,26 +359,7 @@ export function createArticleNodeRenderers(context: ArticleNodeRenderContext) {
             </button>
             <div className="min-w-0 flex-1">
               <h3 className={cn('font-[var(--font-display)] font-semibold text-foreground', scale.subsection)} >
-                {isConcealed ? (
-                  renderConcealedBlock(node)
-                ) : (
-                  <>
-                    <ArticleEditableText
-                      nodeUid={node.uid}
-                      plainText={node.plainText}
-                      storedText={node.storedText}
-                      isRichText={node.isRichText}
-                      editing={isEditing}
-                      canEdit={canEdit}
-                      englishInteractionActive={englishInteractionActive}
-                      onEnglishWordClick={onEnglishWordClick}
-                      onCommit={(uid, text) => onCommitEditNode?.(uid, text)}
-                      onCancel={() => onCancelEditNode?.()}
-                      onDraftChange={onDraftChange}
-                    />
-                    {renderNodeMeta(node)}
-                  </>
-                )}
+                {content}
               </h3>
               {renderNoteBlock(node)}
             </div>
@@ -416,26 +396,7 @@ export function createArticleNodeRenderers(context: ArticleNodeRenderContext) {
             <span className="mt-[0.58em] inline-block size-1.5 shrink-0 rounded-[2px] bg-primary/70" aria-hidden />
             <div className="min-w-0 flex-1">
               <div className={cn('font-semibold text-foreground', scale.lead)}>
-                {isConcealed ? (
-                  renderConcealedBlock(node)
-                ) : (
-                  <>
-                    <ArticleEditableText
-                      nodeUid={node.uid}
-                      plainText={node.plainText}
-                      storedText={node.storedText}
-                      isRichText={node.isRichText}
-                      editing={isEditing}
-                      canEdit={canEdit}
-                      englishInteractionActive={englishInteractionActive}
-                      onEnglishWordClick={onEnglishWordClick}
-                      onCommit={(uid, text) => onCommitEditNode?.(uid, text)}
-                      onCancel={() => onCancelEditNode?.()}
-                      onDraftChange={onDraftChange}
-                    />
-                    {renderNodeMeta(node)}
-                  </>
-                )}
+                {content}
               </div>
               {renderNoteBlock(node)}
             </div>
@@ -461,26 +422,7 @@ export function createArticleNodeRenderers(context: ArticleNodeRenderContext) {
         >
           <div className="min-w-0 flex-1">
             <p className={cn('text-foreground/92', scale.body)}>
-              {isConcealed ? (
-                renderConcealedBlock(node)
-              ) : (
-                <>
-                  <ArticleEditableText
-                    nodeUid={node.uid}
-                    plainText={node.plainText}
-                    storedText={node.storedText}
-                    isRichText={node.isRichText}
-                    editing={isEditing}
-                    canEdit={canEdit}
-                    englishInteractionActive={englishInteractionActive}
-                    onEnglishWordClick={onEnglishWordClick}
-                    onCommit={(uid, text) => onCommitEditNode?.(uid, text)}
-                    onCancel={() => onCancelEditNode?.()}
-                    onDraftChange={onDraftChange}
-                  />
-                  {renderNodeMeta(node)}
-                </>
-              )}
+              {content}
             </p>
             {renderNoteBlock(node)}
           </div>
@@ -501,26 +443,7 @@ export function createArticleNodeRenderers(context: ArticleNodeRenderContext) {
         <span className="mt-[0.68em] inline-block size-1.5 shrink-0 rounded-[2px] bg-muted-foreground/55" aria-hidden />
         <div className="min-w-0 flex-1">
           <div className={cn('text-foreground/92', scale.body)}>
-            {isConcealed ? (
-              renderConcealedBlock(node)
-            ) : (
-              <>
-                <ArticleEditableText
-                  nodeUid={node.uid}
-                  plainText={node.plainText}
-                  storedText={node.storedText}
-                  isRichText={node.isRichText}
-                  editing={isEditing}
-                  canEdit={canEdit}
-                  englishInteractionActive={englishInteractionActive}
-                  onEnglishWordClick={onEnglishWordClick}
-                  onCommit={(uid, text) => onCommitEditNode?.(uid, text)}
-                  onCancel={() => onCancelEditNode?.()}
-                  onDraftChange={onDraftChange}
-                />
-                {renderNodeMeta(node)}
-              </>
-            )}
+            {content}
           </div>
           {renderNoteBlock(node)}
         </div>

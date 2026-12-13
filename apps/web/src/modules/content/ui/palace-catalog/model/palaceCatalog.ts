@@ -124,16 +124,6 @@ export function filterGroupedPalacesByPalaceIds(
   }
 }
 
-export function getPalaceCatalogScopeTitle(
-  data: PalaceGroupedListResponse,
-  scope: Pick<PalaceCatalogScope, 'selectedSubjectId' | 'showUncategorizedOnly'>,
-) {
-  if (scope.showUncategorizedOnly) return '未分类'
-  return (
-    data.subjects.find((subject) => String(subject.subject?.id ?? '') === scope.selectedSubjectId)?.subject?.name ?? null
-  )
-}
-
 export function flattenGroupedPalaces(data: Pick<PalaceGroupedListResponse, 'subjects'>): PalaceGroupedItem[] {
   const list: PalaceGroupedItem[] = []
   for (const subject of data.subjects) {

@@ -1,4 +1,4 @@
-import { bodyActionName, noteApiStep } from '@/shared/api/requestOutcome'
+import { generateLocalId } from '@/shared/lib/ids'
 import { logAppError } from '@/shared/logs/model/appLogs'
 import {
   buildRequestError,
@@ -37,11 +37,6 @@ export interface PersistedRequestInit extends RequestInit {
   timeoutMs?: number
 }
 
-function generateMutationId() {
-  if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') { return crypto.randomUUID() }
-  return `${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 10)}`
-}
-
 function normalizeHeaders(headers?: HeadersInit) {
   const result: Record<string, string> = {}
   if (!headers) return result
@@ -56,34 +51,15 @@ function normalizeHeaders(headers?: HeadersInit) {
   return { ...headers }
 }
 
-function hasMutationId(headers: Record<string, string>) {
-  return Object.keys(headers).some((key) => key.toLowerCase() === MUTATION_ID_HEADER.toLowerCase())
-}
-
-function getMutationId(headers: Record<string, string>) {
-  for (const [key, value] of Object.entries(headers)) {
-    if (key.toLowerCase() === MUTATION_ID_HEADER.toLowerCase()) return value
+function ensureRequestIds(headers: Record<string, string>, isWrite: boolean) {
+  const names = Object.keys(headers)
+  const mutationKey = names.find((name) => name.toLowerCase() === MUTATION_ID_HEADER.toLowerCase())
+  const mutationId = headers[mutationKey ?? MUTATION_ID_HEADER] ?? generateLocalId()
+  if (isWrite && !mutationKey) headers[MUTATION_ID_HEADER] = mutationId
+  if (!names.some((name) => name.toLowerCase() === REQUEST_ID_HEADER.toLowerCase())) {
+    headers[REQUEST_ID_HEADER] = generateLocalId()
   }
-  return null
-}
-
-function hasHeader(headers: Record<string, string>, name: string) {
-  return Object.keys(headers).some((key) => key.toLowerCase() === name.toLowerCase())
-}
-
-/**
- * Ensure the request carries a correlation id, returning the one in use.
- *
- * A caller that already set `X-Request-ID` keeps it, so a retry of the same
- * operation can deliberately reuse the id its first attempt was logged under —
- * that is what turns "three failed attempts" into one traceable story.
- */
-function ensureRequestId(headers: Record<string, string>) {
-  if (!hasHeader(headers, REQUEST_ID_HEADER)) { headers[REQUEST_ID_HEADER] = generateMutationId() }
-  for (const [key, value] of Object.entries(headers)) {
-    if (key.toLowerCase() === REQUEST_ID_HEADER.toLowerCase()) return value
-  }
-  return ''
+  return mutationId
 }
 
 function readBrowserRuntimeSummary() {
@@ -101,7 +77,7 @@ function isLowInformationNetworkError(message: string) {
   return LOW_INFORMATION_NETWORK_ERRORS.some((pattern) => normalized.includes(pattern))
 }
 
-function isLocalDesktopRuntime(currentUrl: string, _userAgent: string) {
+function isLocalDesktopRuntime(currentUrl: string) {
   if (!currentUrl) return false
   try {
     const hostname = new URL(currentUrl).hostname
@@ -111,9 +87,9 @@ function isLocalDesktopRuntime(currentUrl: string, _userAgent: string) {
   }
 }
 
-function formatCurrentUrlForMessage(currentUrl: string, userAgent: string) {
+function formatCurrentUrlForMessage(currentUrl: string) {
   if (!currentUrl) return ''
-  if (!isLocalDesktopRuntime(currentUrl, userAgent)) return currentUrl
+  if (!isLocalDesktopRuntime(currentUrl)) return currentUrl
   try {
     const url = new URL(currentUrl)
     return `本机应用${url.pathname}${url.search}${url.hash}`
@@ -159,8 +135,7 @@ async function fetchWithTransientRetry(
   method: string,
   timeoutMs?: number,
 ): Promise<TimedFetchResponse> {
-  const isGet = method.toUpperCase() === 'GET'
-  const shouldRetry = isGet
+  const shouldRetry = method.toUpperCase() === 'GET'
   const configuredTimeoutMs = resolveRequestTimeoutMs(method, timeoutMs)
   const budgetMs = configuredTimeoutMs ?? GET_REQUEST_TIMEOUT_MS
   // 调用方自带 signal 时不接管它的生命周期，只保留原有行为。
@@ -218,7 +193,7 @@ async function fetchWithTransientRetry(
       const runtime = readBrowserRuntimeSummary()
       if (
         !shouldRetry || isRequestTimeoutError(normalized)
-        || !isLocalDesktopRuntime(runtime.currentUrl, runtime.userAgent)
+        || !isLocalDesktopRuntime(runtime.currentUrl)
         || !isLowInformationNetworkError(rawMessage)
         || attempt >= LOCAL_GET_RETRY_DELAYS_MS.length
       ) { throw normalized }
@@ -231,7 +206,7 @@ async function fetchWithTransientRetry(
 function buildNetworkFailureMessage(input: { method: string; requestUrl: string; error: unknown }) {
   const rawMessage = input.error instanceof Error ? input.error.message : String(input.error || '')
   const runtime = readBrowserRuntimeSummary()
-  const displayCurrentUrl = formatCurrentUrlForMessage(runtime.currentUrl, runtime.userAgent)
+  const displayCurrentUrl = formatCurrentUrlForMessage(runtime.currentUrl)
   const lines = [
     `网络请求失败：${input.method.toUpperCase()} ${input.requestUrl}`,
     rawMessage ? `浏览器错误：${rawMessage}` : null,
@@ -240,7 +215,7 @@ function buildNetworkFailureMessage(input: { method: string; requestUrl: string;
   ].filter(Boolean)
 
   if (isRequestTimeoutError(input.error)) {
-    if (isLocalDesktopRuntime(runtime.currentUrl, runtime.userAgent)) {
+    if (isLocalDesktopRuntime(runtime.currentUrl)) {
       lines.push('连接是通的，这一步还没完成。先继续看这张卡，软件会自己再试。', '不用重启软件。若多次都这样，用「复制给助手」把下面的内容发过来即可。')
     } else {
       // A timeout means the request reached the server and the server is slow:
@@ -255,7 +230,7 @@ function buildNetworkFailureMessage(input: { method: string; requestUrl: string;
       )
     }
   } else if (isLowInformationNetworkError(rawMessage)) {
-    if (isLocalDesktopRuntime(runtime.currentUrl, runtime.userAgent)) {
+    if (isLocalDesktopRuntime(runtime.currentUrl)) {
       lines.push('本机服务正在重新连上，软件会自己再试。', '先继续看题即可，不用重启。')
     } else {
       lines.push(
@@ -352,45 +327,27 @@ export async function fetchWithMutationQueue(
   const headers = normalizeHeaders(options.headers)
   const apiToken = getApiToken()
   if (apiToken && !headers['X-Memory-Anki-Token']) { headers['X-Memory-Anki-Token'] = apiToken }
-  const mutationId = getMutationId(headers) ?? generateMutationId()
-  if (method.toUpperCase() !== 'GET' && !hasMutationId(headers)) { headers[MUTATION_ID_HEADER] = mutationId }
-  ensureRequestId(headers)
-  const body = options.body
+  const isWrite = method.toUpperCase() !== 'GET'
+  const mutationId = ensureRequestIds(headers, isWrite)
+  const queuedRequest = { url: requestUrl, method, headers, mutationId, body: options.body, persistence }
   const requestStartedAt = new Date().toISOString()
   try {
     const response = await fetch(requestUrl, {...options, headers })
     if (
-      !replayRequest && method.toUpperCase() !== 'GET' && !response.ok &&
+      !replayRequest && isWrite && !response.ok &&
       (response.status >= 500 || isConflictResponse(response.status))
     ) {
       const message = await response.clone().text().catch(() => `HTTP ${response.status}`)
-      await enqueueFailedRequest({
-        url: requestUrl,
-        method,
-        headers,
-        mutationId,
-        body,
-        persistence,
-        status: response.status,
-        message,
-      })
+      await enqueueFailedRequest({ ...queuedRequest, status: response.status, message })
     }
     if (response.ok && persistence.coalesceKey) {
       await discardQueuedMutationsByCoalesceKey(persistence.coalesceKey, mutationId, requestStartedAt)
     }
     return response
   } catch (error) {
-    const networkMessage = buildNetworkFailureMessage({ method, requestUrl: requestUrl, error })
-    if (!replayRequest && method.toUpperCase() !== 'GET') {
-      await enqueueFailedRequest({
-        url: requestUrl,
-        method,
-        headers,
-        mutationId,
-        body,
-        persistence,
-        message: networkMessage,
-      })
+    const networkMessage = buildNetworkFailureMessage({ method, requestUrl, error })
+    if (!replayRequest && isWrite) {
+      await enqueueFailedRequest({ ...queuedRequest, message: networkMessage })
     }
     throw new Error(networkMessage, { cause: error })
   }
@@ -399,19 +356,6 @@ export async function fetchWithMutationQueue(
 export async function request<T>(url: string, options?: PersistedRequestInit): Promise<T> {
   const requestUrl = `${API_BASE}${url}`
   const method = options?.method || 'GET'
-  const startedAt = Date.now()
-  const note = (ok: boolean, status: number | null, message: string, queuedRetry: boolean) => {
-    noteApiStep({
-      method,
-      url: requestUrl,
-      ok,
-      status,
-      message,
-      queuedRetry,
-      startedAt,
-      action: bodyActionName(requestUrl, options?.body),
-    })
-  }
   const { persistence: rawPersistence, timeoutMs, ...fetchOptions } = options ?? {}
   const isWrite = method.toUpperCase() !== 'GET'
   const replayRequest = isQueuedReplayRequest(fetchOptions.headers)
@@ -429,36 +373,28 @@ export async function request<T>(url: string, options?: PersistedRequestInit): P
     ...(apiToken ? { 'X-Memory-Anki-Token': apiToken } : {}),
     ...normalizeHeaders(fetchOptions.headers),
   }
-  const mutationId = getMutationId(headers) ?? generateMutationId()
-  if (isWrite && !hasMutationId(headers)) { headers[MUTATION_ID_HEADER] = mutationId }
-  ensureRequestId(headers)
+  const mutationId = ensureRequestIds(headers, isWrite)
+  const queuedRequest = persistence && { url: requestUrl, method, headers, mutationId, body: fetchOptions.body, persistence }
   let timedResponse: TimedFetchResponse
   const requestStartedAt = new Date().toISOString()
+
+  function networkFailure(error: unknown, message: string, cause = error) {
+    logAppError({
+      feature: 'API 请求',
+      stage: 'network_failure',
+      error: message,
+      requestSummary: `${method} ${requestUrl}`,
+      meta: { method, url: requestUrl, originalError: error instanceof Error ? error.message : String(error) },
+    })
+    return new Error(message, { cause })
+  }
 
   try {
     timedResponse = await fetchWithTransientRetry(requestUrl, {...fetchOptions, headers }, method, timeoutMs)
   } catch (error) {
     const networkMessage = buildNetworkFailureMessage({ method, requestUrl, error })
-    if (persistence) {
-      await enqueueFailedRequest({
-        url: requestUrl,
-        method,
-        headers,
-        mutationId,
-        body: fetchOptions.body,
-        persistence,
-        message: networkMessage,
-      })
-    }
-    logAppError({
-      feature: 'API 请求',
-      stage: 'network_failure',
-      error: networkMessage,
-      requestSummary: `${method} ${requestUrl}`,
-      meta: { method, url: requestUrl, originalError: error instanceof Error ? error.message : String(error) },
-    })
-    note(false, null, networkMessage, Boolean(persistence))
-    throw new Error(networkMessage, { cause: error })
+    if (queuedRequest) await enqueueFailedRequest({ ...queuedRequest, message: networkMessage })
+    throw networkFailure(error, networkMessage)
   }
 
   const { response } = timedResponse
@@ -471,17 +407,8 @@ export async function request<T>(url: string, options?: PersistedRequestInit): P
       })
       const message = extractResponseMessage(response.status, body)
       const requestId = getResponseRequestId(response)
-      if (persistence && (response.status >= 500 || isConflictResponse(response.status, message))) {
-        await enqueueFailedRequest({
-          url: requestUrl,
-          method,
-          headers,
-          mutationId,
-          body: fetchOptions.body,
-          persistence,
-          status: response.status,
-          message,
-        })
+      if (queuedRequest && (response.status >= 500 || isConflictResponse(response.status, message))) {
+        await enqueueFailedRequest({ ...queuedRequest, status: response.status, message })
       }
       console.error('[API ERROR]', { url: requestUrl, method, status: response.status, body })
       logAppError({
@@ -493,12 +420,6 @@ export async function request<T>(url: string, options?: PersistedRequestInit): P
         requestId,
         meta: { method, url: requestUrl, status: response.status, requestId },
       })
-      note(
-        false,
-        response.status,
-        message,
-        Boolean(persistence && (response.status >= 500 || isConflictResponse(response.status, message))),
-      )
       throw buildRequestError(message, requestId, {
         feature: persistence?.description || 'API 请求',
         method,
@@ -515,9 +436,7 @@ export async function request<T>(url: string, options?: PersistedRequestInit): P
     const contentType = response.headers.get('content-type')
     if (contentType?.includes('application/json')) {
       try {
-        const payload = await timedResponse.readBody(() => response.json())
-        note(true, response.status, '', false)
-        return payload
+        return await timedResponse.readBody(() => response.json())
       } catch (error) {
         const normalized = timedResponse.normalizeBodyError(error)
         if (isRequestTimeoutError(normalized)) throw normalized
@@ -530,7 +449,6 @@ export async function request<T>(url: string, options?: PersistedRequestInit): P
           requestId,
           meta: { method, url: requestUrl, contentType, requestId },
         })
-        note(false, response.status, error instanceof Error ? error.message || 'JSON 解析失败' : 'JSON 解析失败', false)
         throw buildRequestError(
           error instanceof Error ? error.message || 'JSON 解析失败' : 'JSON 解析失败',
           requestId,
@@ -538,26 +456,11 @@ export async function request<T>(url: string, options?: PersistedRequestInit): P
         )
       }
     }
-    const text = await timedResponse.readBody(() => response.text())
-    note(true, response.status, '', false)
-    return text as unknown as T
+    return await timedResponse.readBody(() => response.text()) as unknown as T
   } catch (error) {
     const normalized = timedResponse.normalizeBodyError(error)
     if (!isRequestTimeoutError(normalized)) throw error
-    const networkMessage = buildNetworkFailureMessage({ method, requestUrl, error: normalized })
-    logAppError({
-      feature: 'API 请求',
-      stage: 'network_failure',
-      error: networkMessage,
-      requestSummary: `${method} ${requestUrl}`,
-      meta: {
-        method,
-        url: requestUrl,
-        originalError: normalized instanceof Error ? normalized.message : String(normalized),
-      },
-    })
-    note(false, null, networkMessage, false)
-    throw new Error(networkMessage, { cause: error })
+    throw networkFailure(normalized, buildNetworkFailureMessage({ method, requestUrl, error: normalized }), error)
   } finally {
     timedResponse.finish()
   }
@@ -568,21 +471,10 @@ export async function uploadWithFormData<T>(
   formData: FormData,
   persistence: { resourceKey: string; description: string },
 ): Promise<T> {
-  const startedAt = Date.now()
-  const requestUrl = `${API_BASE}${url}`
-  const note = (ok: boolean, status: number | null, message: string, queuedRetry: boolean) => {
-    noteApiStep({ method: 'POST', url: requestUrl, ok, status, message, queuedRetry, startedAt })
-  }
-  let response: Response
-  try {
-    response = await fetchWithMutationQueue(requestUrl, { method: 'POST', body: formData }, {
-      ...persistence,
-      replayMode: 'manual',
-    })
-  } catch (error) {
-    note(false, null, error instanceof Error ? error.message : '上传没有成功', true)
-    throw error
-  }
+  const response = await fetchWithMutationQueue(`${API_BASE}${url}`, { method: 'POST', body: formData }, {
+    ...persistence,
+    replayMode: 'manual',
+  })
   if (!response.ok) {
     const body = await response.text().catch(() => '')
     let message = body || `HTTP ${response.status}`
@@ -598,9 +490,7 @@ export async function uploadWithFormData<T>(
     } catch {
       // Ignore JSON parse failures and use the raw text body.
     }
-    note(false, response.status, message, response.status >= 500)
     throw new Error(message)
   }
-  note(true, response.status, '', false)
   return response.json() as Promise<T>
 }

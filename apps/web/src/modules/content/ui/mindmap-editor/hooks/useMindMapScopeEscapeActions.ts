@@ -128,12 +128,6 @@ export function useMindMapScopeEscapeActions({
     ),
     [escapesStructure, handleRelocateNodes, runOutsideScope],
   )
-  const reorderSiblingOutsideScope = useCallback(
-    (sourceId: string, targetId: string, position: 'before' | 'after') => (
-      relocateOutsideScope([sourceId], targetId, position)
-    ),
-    [relocateOutsideScope],
-  )
 
   return {
     runOutsideScope,
@@ -149,6 +143,5 @@ export function useMindMapScopeEscapeActions({
     moveUpOutsideScope,
     moveDownOutsideScope,
     relocateOutsideScope,
-    reorderSiblingOutsideScope,
   }
 }

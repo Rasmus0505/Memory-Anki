@@ -1,9 +1,8 @@
-export type JellyKind = 'pop' | 'press' | 'wobble'
+type JellyKind = 'pop' | 'press'
 
 const CLASS_BY_KIND: Record<JellyKind, string> = {
   pop: 'fx-jelly-pop',
   press: 'fx-jelly-press',
-  wobble: 'fx-jelly-wobble',
 }
 const ALL_CLASSES = Object.values(CLASS_BY_KIND)
 

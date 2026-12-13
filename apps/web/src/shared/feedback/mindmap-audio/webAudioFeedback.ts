@@ -1,20 +1,10 @@
 import { getReviewFeedbackEffectiveVolume, readReviewFeedbackSettings } from '@/shared/feedback/reviewFeedbackSettings'
 import type { MindMapFeedbackEvent, MindMapFeedbackOrigin } from '@/shared/feedback/feedbackEvents'
-import {
-  SOUND_LAYERS,
-  __resetSoundEngineForTests,
-  clampFeedbackVolume,
-  getSharedAudioContext,
-  playLayeredSound,
-  runWithSharedAudioContext,
-  sharedAudioOutput,
-  sharedAudioStartTime,
-} from '@/shared/feedback/soundEngine'
-
-export { getSharedAudioContext, runWithSharedAudioContext, sharedAudioOutput, sharedAudioStartTime }
+import { SOUND_LAYERS, clampFeedbackVolume, playLayeredSound } from '@/shared/feedback/soundEngine'
+import { synthUiSound } from '@/shared/feedback/uiSoundSynth'
 
 export type PopRole =
-  | 'reveal' | 'deal' | 'fold' | 'remove' | 'lift' | 'select' | 'unlink' | 'deny' | 'land' | 'close' | 'grade'
+  | 'reveal' | 'deal' | 'fold' | 'remove' | 'lift' | 'select' | 'unlink' | 'deny' | 'land' | 'grade'
 
 export interface LayeredPopOptions {
   role: PopRole
@@ -48,8 +38,6 @@ const ACTION_EVENTS = new Set<MindMapFeedbackEvent>([
   'navigation',
   'field_focus',
   'field_commit',
-  'toggle_on',
-  'toggle_off',
   'text_commit',
   'node_select',
   'node_edit_start',
@@ -93,41 +81,13 @@ export function playWebAudioFeedbackEvent(args: {
   const feedbackVolume = clampFeedbackVolume(volume)
   if (feedbackVolume <= 0) return
 
-  if (event === 'toggle_on') {
-    playLayeredSound(SOUND_LAYERS.touch('tick'), 'micro', feedbackVolume, (p) => {
-      p.n(0, 0, 0.5, 0.06)
-      p.n(3, 55, 0.6, 0.09)
-    })
-    return
-  }
-
-  if (event === 'toggle_off') {
-    playLayeredSound(SOUND_LAYERS.touch('tick'), 'micro', feedbackVolume, (p) => {
-      p.n(3, 0, 0.5, 0.06)
-      p.n(0, 55, 0.5, 0.09)
-    })
-    return
-  }
+  if (event === 'toggle_on') return synthUiSound('toggle-on', feedbackVolume)
+  if (event === 'toggle_off') return synthUiSound('toggle-off', feedbackVolume)
+  if (RESULT_EVENTS.has(event)) return synthUiSound('chime', feedbackVolume)
+  if (DENY_EVENTS.has(event)) return synthUiSound('thud', feedbackVolume)
 
   if (ACTION_EVENTS.has(event)) {
     playLayeredSound(SOUND_LAYERS.touch('tick'), 'micro', feedbackVolume, (p) => { p.n(2, 0, 0.5, 0.12) })
-    return
-  }
-
-  if (RESULT_EVENTS.has(event)) {
-    playLayeredSound(SOUND_LAYERS.result, 'result', feedbackVolume, (p) => {
-      p.n(0, 0, 0.6, 0.35)
-      p.n(2, 70, 0.6, 0.35)
-      p.n(3, 140, 0.7, 0.6)
-    })
-    return
-  }
-
-  if (DENY_EVENTS.has(event)) {
-    playLayeredSound(SOUND_LAYERS.act('marimba'), 'action', feedbackVolume, (p) => {
-      p.n(-2, 0, 0.6, 0.22)
-      p.n(-4, 90, 0.5, 0.3)
-    })
     return
   }
 
@@ -150,26 +110,13 @@ export function playWebAudioFeedbackEvent(args: {
     case 'node_create':
     case 'category_expand':
     case 'next_level_expand':
-      playLayeredSound(SOUND_LAYERS.act('kalimba'), 'action', feedbackVolume, (p) => {
-        p.n(1, 0, 0.5, 0.1)
-        p.n(3, 50, 0.6, 0.18)
-      })
-      break
+      return playWebAudioLayeredPops({ role: 'deal', volume: feedbackVolume })
     case 'node_delete':
     case 'quiz_manage_delete':
     case 'quiz_manage_batch_delete':
-      playLayeredSound(SOUND_LAYERS.act('marimba'), 'action', feedbackVolume, (p) => {
-        p.fx.whoosh(0, 120, 'down', 0.35)
-        p.n(0, 20, 0.5, 0.1)
-        p.n(-3, 80, 0.45, 0.16)
-      })
-      break
+      return playWebAudioLayeredPops({ role: 'remove', volume: feedbackVolume })
     case 'drag_drop':
-      playLayeredSound(SOUND_LAYERS.act('marimba'), 'action', feedbackVolume, (p) => {
-        p.fx.thump(0, 180, 0.4)
-        p.n(0, 8, 0.5, 0.16)
-      })
-      break
+      return playWebAudioLayeredPops({ role: 'land', volume: feedbackVolume })
     case 'grade_forget':
       playWebAudioLayeredPops({ role: 'grade', grade: 1, volume: feedbackVolume })
       break
@@ -215,39 +162,6 @@ export function playWebAudioComboMilestone(args: { milestoneStep: number; volume
   })
 }
 
-export function playWebAudioFireworkAccent(args: {
-  kind: 'milestone' | 'branch_clear' | 'all_clear_ready' | 'session_complete'
-  milestoneStep?: number | null
-  volume?: number
-}) {
-  const { kind, milestoneStep = 0, volume = 1 } = args
-  const feedbackVolume = clampFeedbackVolume(volume)
-  if (feedbackVolume <= 0) return
-
-  if (kind === 'milestone') {
-    playWebAudioComboMilestone({ milestoneStep: milestoneStep ?? 0, volume: feedbackVolume })
-    return
-  }
-  if (kind === 'branch_clear') {
-    playWebAudioFeedbackEvent({ event: 'branch_clear', volume: feedbackVolume })
-    return
-  }
-  if (kind === 'all_clear_ready') {
-    playWebAudioFeedbackEvent({ event: 'all_clear_ready', volume: feedbackVolume })
-    return
-  }
-  playWebAudioFeedbackEvent({ event: 'session_complete', volume: feedbackVolume })
-}
-
-export function playWebAudioPageTurn(args: { volume?: number; direction?: 'forward' | 'backward' }) {
-  const feedbackVolume = clampFeedbackVolume(args.volume ?? 1)
-  if (feedbackVolume <= 0) return
-  playLayeredSound(SOUND_LAYERS.touch('tick'), 'action', feedbackVolume, (p) => {
-    p.fx.paper(0, args.direction === 'backward' ? 'back' : 'fwd', 0.6)
-    p.n(args.direction === 'backward' ? 2 : 4, 70, 0.2, 0.05)
-  })
-}
-
 export function playWebAudioLandingChime(args: { combo: number; volume?: number }) {
   const feedbackVolume = clampFeedbackVolume(args.volume ?? 1)
   if (feedbackVolume <= 0) return
@@ -260,21 +174,7 @@ export function playWebAudioLayeredPops(args: LayeredPopOptions & { volume?: num
   const feedbackVolume = clampFeedbackVolume(volume)
   if (feedbackVolume <= 0) return
 
-  if (role === 'deny') {
-    playLayeredSound(SOUND_LAYERS.act('marimba'), 'action', feedbackVolume, (p) => {
-      p.n(-2, 0, 0.6, 0.22)
-      p.n(-4, 90, 0.5, 0.3)
-    })
-    return
-  }
-
-  if (role === 'close') {
-    playLayeredSound(SOUND_LAYERS.act('marimba'), 'action', feedbackVolume, (p) => {
-      p.n(3, 0, 0.45, 0.08)
-      p.n(-2, 45, 0.4, 0.14)
-    })
-    return
-  }
+  if (role === 'deny') return synthUiSound('thud', feedbackVolume)
 
   if (role === 'grade') {
     const idx = Math.max(0, Math.min(3, grade - 1))

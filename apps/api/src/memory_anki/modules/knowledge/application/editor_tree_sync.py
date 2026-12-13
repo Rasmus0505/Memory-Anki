@@ -13,7 +13,7 @@ from memory_anki.modules.mindmap_document.api import (
     NODE_TYPE_KEY,
     NODE_UID_KEY,
     coerce_editor_int,
-    deserialize_editor_payload,
+    collect_existing_id_map,
     ensure_editor_dict,
     normalize_editor_lookup_text,
     plain_editor_text,
@@ -31,7 +31,7 @@ def sync_subject_tree_from_doc(session: Session, subject: Subject, doc: dict[str
     nodes = doc["root"]["children"]
     existing = session.query(Chapter).filter_by(subject_id=subject.id).all()
     by_id = {chapter.id: chapter for chapter in existing}
-    uid_map = _collect_existing_id_map(deserialize_editor_payload(subject.editor_doc, None))
+    uid_map = collect_existing_id_map(subject.editor_doc)
     seen_ids: set[int] = set()
 
     def visit(items: list[dict[str, Any]], parent_id: int | None) -> None:
@@ -39,7 +39,6 @@ def sync_subject_tree_from_doc(session: Session, subject: Subject, doc: dict[str
             data = ensure_editor_dict(item.get("data"))
             item["data"] = data
             original_text = stringify_editor_value(data.get("text"))
-            original_note = stringify_editor_value(data.get("note"))
             chapter_name = plain_editor_text(data.get("text"), fallback="新章节")
             chapter_notes = stringify_editor_value(data.get("note"))
             chapter_id = coerce_editor_int(data.get(NODE_ID_KEY))
@@ -72,7 +71,7 @@ def sync_subject_tree_from_doc(session: Session, subject: Subject, doc: dict[str
             chapter.notes = chapter_notes
 
             data["text"] = original_text or chapter_name
-            data["note"] = original_note or chapter_notes
+            data["note"] = chapter_notes
             data[NODE_ID_KEY] = chapter.id
             data[NODE_TYPE_KEY] = "chapter"
             seen_ids.add(chapter.id)
@@ -109,29 +108,6 @@ def _delete_chapter_tree(session: Session, chapter: Chapter) -> None:
     for child in list(chapter.children or []):
         _delete_chapter_tree(session, child)
     session.delete(chapter)
-
-
-def _collect_existing_id_map(doc: Any) -> dict[str, int]:
-    if not isinstance(doc, dict):
-        return {}
-    result: dict[str, int] = {}
-
-    def walk(node: Any) -> None:
-        if not isinstance(node, dict):
-            return
-        data = node.get("data")
-        if isinstance(data, dict):
-            uid = stringify_editor_value(data.get(NODE_UID_KEY))
-            business_id = coerce_editor_int(data.get(NODE_ID_KEY))
-            if uid and business_id:
-                result[uid] = business_id
-        children = node.get("children")
-        if isinstance(children, list):
-            for child in children:
-                walk(child)
-
-    walk(doc.get("root"))
-    return result
 
 
 def _match_existing_chapter_id(

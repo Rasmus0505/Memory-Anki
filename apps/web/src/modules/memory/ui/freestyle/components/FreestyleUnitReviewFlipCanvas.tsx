@@ -95,8 +95,6 @@ export function FreestyleUnitReviewFlipDialogs({
   lastUndoToken: string | null
   recentUnitChanges: PalaceReviewUnitChangeHighlight[]
   onUnitsReconciled?: () => void
-  /** The 随心 round, so 关联题目 can badge each question with its this-round rating. */
-  roundId?: string | null
 }) {
   return (
     <>

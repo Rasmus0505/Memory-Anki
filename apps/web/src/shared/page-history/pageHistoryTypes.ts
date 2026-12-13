@@ -28,10 +28,3 @@ export interface PageHistorySnapshot {
   entityRevisions: Record<string, string | number | null>
   completionState: Record<string, unknown> | null
 }
-
-export interface PageHistoryCapture {
-  scrollPositions?: Record<string, number>
-  uiState?: Record<string, unknown>
-  entityRevisions?: Record<string, string | number | null>
-  completionState?: Record<string, unknown> | null
-}

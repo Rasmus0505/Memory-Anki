@@ -153,7 +153,6 @@ function MindMapNodeCard({ data, id }: NodeProps) {
   const previewGhost = Boolean(nodeData.previewGhost)
   const previewAdopt = Boolean(nodeData.previewAdopt)
   const dropMode = nodeData.dropMode ?? null
-  const previewShifted = Boolean(nodeData.previewShifted)
 
   useNodeCardMeasure({ id, shellRef, onMeasure: nodeData.onMeasure })
 
@@ -492,7 +491,6 @@ function MindMapNodeCard({ data, id }: NodeProps) {
       className={[
         'mindmap-node-shell group relative',
         canStructureDrag ? 'mindmap-node-drag-surface cursor-grab active:cursor-grabbing' : '',
-        previewShifted ? 'translate-y-2' : '',
         previewGhost ? 'opacity-35 scale-[0.97]' : '',
         // Bound card in 查看宫殿 / keyword hit: unmistakable even on a busy map.
         visual.highlighted

@@ -464,7 +464,6 @@ export const MindMapEditorSurface = forwardRef<MindMapEditorSurfaceHandle, MindM
     moveUpOutsideScope,
     moveDownOutsideScope,
     relocateOutsideScope,
-    reorderSiblingOutsideScope,
   } = useMindMapScopeEscapeActions({
     branchScope,
     onRequestFullScope,
@@ -585,7 +584,6 @@ export const MindMapEditorSurface = forwardRef<MindMapEditorSurfaceHandle, MindM
         onUndo={canEdit ? undoEditorDoc : undefined}
         onRedo={canEdit ? redoEditorDoc : undefined}
         onRelocate={relocateOutsideScope} onExtractSelection={handleExtractSelection}
-        onReorderSibling={reorderSiblingOutsideScope}
         onMoveUp={moveUpOutsideScope} onMoveDown={moveDownOutsideScope}
         canMoveUp={canMoveNodeUp} canMoveDown={canMoveNodeDown}
         onToggleSystemFullscreen={handleSystemFullscreenToggle}

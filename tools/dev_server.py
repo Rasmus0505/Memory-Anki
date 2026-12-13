@@ -447,86 +447,6 @@ def kill_process_tree(pid: int) -> None:
 _WINDOWS_PROCESS_QUERY_LIMITED_INFORMATION = 0x1000
 
 
-def process_command_lines() -> dict[int, str]:
-    """Return {pid: executable_path} for running processes without touching WMI.
-
-    Best-effort: processes that exit mid-scan are skipped, and images that are
-    unreadable (permissions, protected/system processes) come back empty.
-    """
-    if os.name != "nt":
-        return {}
-
-    import ctypes
-    from ctypes import wintypes
-
-    class PROCESSENTRY32W(ctypes.Structure):
-        _fields_ = [
-            ("dwSize", wintypes.DWORD),
-            ("cntUsage", wintypes.DWORD),
-            ("th32ProcessID", wintypes.DWORD),
-            ("th32DefaultHeapID", ctypes.POINTER(ctypes.c_ulong)),
-            ("th32ModuleID", wintypes.DWORD),
-            ("cntThreads", wintypes.DWORD),
-            ("th32ParentProcessID", wintypes.DWORD),
-            ("pcPriClassBase", ctypes.c_long),
-            ("dwFlags", wintypes.DWORD),
-            ("szExeFile", wintypes.WCHAR * 260),
-        ]
-
-    kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
-
-    kernel32.CreateToolhelp32Snapshot.argtypes = [wintypes.DWORD, wintypes.DWORD]
-    kernel32.CreateToolhelp32Snapshot.restype = wintypes.HANDLE
-    kernel32.Process32FirstW.argtypes = [wintypes.HANDLE, ctypes.POINTER(PROCESSENTRY32W)]
-    kernel32.Process32FirstW.restype = wintypes.BOOL
-    kernel32.Process32NextW.argtypes = [wintypes.HANDLE, ctypes.POINTER(PROCESSENTRY32W)]
-    kernel32.Process32NextW.restype = wintypes.BOOL
-    kernel32.OpenProcess.argtypes = [wintypes.DWORD, wintypes.BOOL, wintypes.DWORD]
-    kernel32.OpenProcess.restype = wintypes.HANDLE
-    kernel32.CloseHandle.argtypes = [wintypes.HANDLE]
-    kernel32.CloseHandle.restype = wintypes.BOOL
-    kernel32.QueryFullProcessImageNameW.argtypes = [
-        wintypes.HANDLE,
-        wintypes.DWORD,
-        wintypes.LPWSTR,
-        ctypes.POINTER(wintypes.DWORD),
-    ]
-    kernel32.QueryFullProcessImageNameW.restype = wintypes.BOOL
-
-    def _image_path(handle, fallback: str) -> str:
-        size = wintypes.DWORD(32768)
-        buffer = ctypes.create_unicode_buffer(size.value)
-        if kernel32.QueryFullProcessImageNameW(handle, 0, buffer, ctypes.byref(size)):
-            return buffer.value
-        return fallback
-
-    result: dict[int, str] = {}
-    snapshot = kernel32.CreateToolhelp32Snapshot(_TH32CS_SNAPPROCESS, 0)
-    if snapshot == wintypes.HANDLE(-1).value or not snapshot:
-        return result
-    try:
-        entry = PROCESSENTRY32W()
-        entry.dwSize = ctypes.sizeof(PROCESSENTRY32W)
-        if not kernel32.Process32FirstW(snapshot, ctypes.byref(entry)):
-            return result
-        while True:
-            pid = int(entry.th32ProcessID)
-            if pid > 0:
-                # LIMITED_INFORMATION is enough for the image path and is granted
-                # even for processes whose full handle would be denied.
-                handle = kernel32.OpenProcess(_WINDOWS_PROCESS_QUERY_LIMITED_INFORMATION, False, pid)
-                if handle:
-                    try:
-                        result[pid] = _image_path(handle, entry.szExeFile)
-                    finally:
-                        kernel32.CloseHandle(handle)
-            if not kernel32.Process32NextW(snapshot, ctypes.byref(entry)):
-                break
-    finally:
-        kernel32.CloseHandle(snapshot)
-    return result
-
-
 def process_command_line(pid: int) -> str:
     """Return the command line of ``pid`` without touching WMI.
 
@@ -822,13 +742,6 @@ def _backend_env() -> dict:
 # ---------------------------------------------------------------------------
 # 启动器
 # ---------------------------------------------------------------------------
-
-
-def _resolve_node() -> str:
-    node = shutil.which("node")
-    if node:
-        return node
-    raise RuntimeError("未找到 Node.js，请确认 node 已加入 PATH。")
 
 
 def _resolve_npm() -> str:

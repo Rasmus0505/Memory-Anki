@@ -73,27 +73,15 @@ export type FeedbackOrigin = 'keyboard' | 'pointer' | 'node' | 'edge' | 'toolbar
 export interface MindMapReviewFxPayload {
   type: MindMapReviewFxType
   nodeUid: string | null
-  relatedNodeUids: string[]
-  intensity: 'full' | 'soft' | 'none'
-  milestoneStep?: number | null
-  anchor?: { x: number; y: number } | null
-  lineMode?: 'spawn' | 'trace' | 'confirm' | 'clear'
-  depthHint?: 0 | 1 | 2
-  targetRole?: 'parent' | 'placeholder' | 'revealed'
-  isBranchCompletion?: boolean
-  nonce: number
 }
 
-export interface FeedbackFxPayload extends Omit<MindMapReviewFxPayload, 'type'> {
+export interface MindMapFeedbackFxPayload {
   type: FeedbackEvent
-  level?: FeedbackLevel
+  nodeUid: string | null
   origin?: FeedbackOrigin
-  x?: number
-  y?: number
   source?: string
 }
 
 export type MindMapFeedbackEvent = FeedbackEvent
 export type MindMapFeedbackLevel = FeedbackLevel
 export type MindMapFeedbackOrigin = FeedbackOrigin
-export type MindMapFeedbackFxPayload = FeedbackFxPayload

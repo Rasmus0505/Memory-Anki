@@ -193,7 +193,11 @@ export function resolveHistoryKey(pathname: string): string {
   return `route:${pathname}`
 }
 
-function normalizePathname(pathname: string) {
+export function pathnameOf(fullPath: string) {
+  return fullPath.split(/[?#]/, 1)[0] || '/'
+}
+
+export function normalizePathname(pathname: string) {
   if (!pathname || pathname === '/') return '/'
   return pathname.replace(/\/+$/, '') || '/'
 }

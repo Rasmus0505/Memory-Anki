@@ -7,12 +7,8 @@ from typing import Any
 
 from sqlalchemy.orm import Session
 
-from memory_anki.core.time import local_day, study_day_of, utc_now_naive
-from memory_anki.infrastructure.db._tables.misc import StudySession
-from memory_anki.infrastructure.db._tables.unit_reviews import (
-    ReviewUnitEncounter,
-    ReviewUnitState,
-)
+from memory_anki.core.time import local_day, study_day_of
+from memory_anki.infrastructure.db._tables.unit_reviews import ReviewUnitState
 
 from .unit_inheritance import (
     find_resurrectable,
@@ -24,51 +20,13 @@ from .unit_inheritance import (
     region_is_live,
     sources_for_members,
 )
+from .unit_review_projection import (
+    _active_states,
+    _active_unit_key,
+    _invalidate_active_sessions,
+    resolve_unit_definitions,
+)
 from .unit_schedule_projection import _change_entry, _schedule_snapshot_from_row
-
-
-def _active_unit_key(anchor_uid: str, unit_kind: str) -> tuple[str, str]:
-    return (str(anchor_uid), str(unit_kind))
-
-
-def _active_states(session: Session, palace_id: int) -> list[ReviewUnitState]:
-    return (
-        session.query(ReviewUnitState)
-        .filter(ReviewUnitState.palace_id == palace_id, ReviewUnitState.active.is_(True))
-        .all()
-    )
-
-
-def _invalidate_active_sessions(session: Session, palace_id: int) -> int:
-    rows = (
-        session.query(StudySession)
-        .filter(
-            StudySession.palace_id == palace_id,
-            StudySession.scene.in_(("formal_unit_review", "freestyle_unit_review")),
-            StudySession.status == "active",
-        )
-        .all()
-    )
-    now = utc_now_naive()
-    for row in rows:
-        row.status = "invalidated"
-        row.ended_at = now
-        row.completion_method = "unit_topology_changed"
-        (
-            session.query(ReviewUnitEncounter)
-            .filter(
-                ReviewUnitEncounter.study_session_id == row.id,
-                ReviewUnitEncounter.status == "open",
-            )
-            .update(
-                {
-                    ReviewUnitEncounter.status: "closed",
-                    ReviewUnitEncounter.closed_at: now,
-                },
-                synchronize_session=False,
-            )
-        )
-    return len(rows)
 
 
 def _apply_memory_state(
@@ -101,8 +59,6 @@ def _apply_memory_state(
 
 
 def reconcile_palace_units(session: Session, palace_id: int) -> dict[str, Any]:
-    from .unit_review_projection import resolve_unit_definitions
-
     tree, definitions = resolve_unit_definitions(session, palace_id)
     today = local_day()
     old_states = _active_states(session, palace_id)
@@ -111,35 +67,6 @@ def reconcile_palace_units(session: Session, palace_id: int) -> dict[str, Any]:
     candidates = inheritance_candidates(session, palace_id)
     old_by_key = {_active_unit_key(row.anchor_uid, row.unit_kind): row for row in old_states}
     changes: list[dict[str, Any]] = []
-
-    if not definitions:
-        for row in old_states:
-            before = _schedule_snapshot_from_row(row)
-            row.active = False
-            row.revision += 1
-            changes.append(
-                _change_entry(
-                    unit_id=row.id,
-                    anchor_uid=row.anchor_uid,
-                    title="",
-                    action="deactivated",
-                    before=before,
-                    after=_schedule_snapshot_from_row(row),
-                )
-            )
-        invalidated = _invalidate_active_sessions(session, palace_id) if old_states else 0
-        session.flush()
-        _, marked_definitions = resolve_unit_definitions(session, palace_id, include_permanently_removed=True)
-        return {
-            "palace_id": palace_id,
-            "mark_required": not marked_definitions,
-            "unit_count": 0,
-            "changed": bool(old_states),
-            "invalidated_session_count": invalidated,
-            "changes": changes,
-            "undo_token": None,
-            "schedule_batch_id": None,
-        }
 
     used_ids: set[str] = set()
     changed = False
@@ -323,13 +250,16 @@ def reconcile_palace_units(session: Session, palace_id: int) -> dict[str, Any]:
 
     invalidated = _invalidate_active_sessions(session, palace_id) if changed else 0
     session.flush()
+    marked_definitions = definitions
+    if not definitions:
+        _, marked_definitions = resolve_unit_definitions(session, palace_id, include_permanently_removed=True)
     return {
         "palace_id": palace_id,
-        "mark_required": False,
+        "mark_required": not marked_definitions,
         "unit_count": len(definitions),
         "changed": changed,
         "invalidated_session_count": invalidated,
-        "title": tree.get("title") or "",
+        **({"title": tree.get("title") or ""} if definitions else {}),
         "changes": changes,
         "undo_token": None,
         "schedule_batch_id": None,

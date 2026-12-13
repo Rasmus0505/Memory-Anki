@@ -74,11 +74,3 @@ export interface MindMapEdge {
 }
 
 export interface GraphData { nodes: MindMapNode[]; edges: MindMapEdge[] }
-
-export interface TreeNodeLike {
-  id: number
-  name: string
-  parent_id?: number | null
-  children?: TreeNodeLike[]
-  [key: string]: unknown
-}

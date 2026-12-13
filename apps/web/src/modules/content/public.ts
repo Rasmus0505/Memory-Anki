@@ -9,6 +9,7 @@ export * from './ui/mindmap-experience'
 // whole palace-catalog and practice graph (editor, freestyle, katex/prosemirror) into the entry chunk.
 export const PalaceListPage = lazy(() => import('./ui/palace-catalog/PalaceListPage'))
 export const PalaceShelfPage = lazy(() => import('./ui/palace-catalog/PalaceShelfPage'))
+export { createEmptyPalaceGroupedListResponse, flattenGroupedPalaces } from './ui/palace-catalog/model/palaceCatalog'
 export { buildPalaceParentQuestionTotals, usePalaceParentQuestionTotal } from './ui/palace-catalog/usePalaceParentQuestionTotal'
 export * from './ui/palace-favorite'
 export * from './ui/palace-menu/palaceMenu'

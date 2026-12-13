@@ -1,11 +1,17 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react'
 import { BookOpen, ChevronDown, Expand, LoaderCircle, Pin, PinOff, Search, Shrink, X } from 'lucide-react'
-import { getPalaceEditorApi, getPalacesGroupedApi } from '@/modules/content/public'
-import { PalaceDirectoryTreeView, usePalaceDirectoryTree, usePalaceMenuActions } from '@/modules/content/public'
+import {
+  createEmptyPalaceGroupedListResponse,
+  flattenGroupedPalaces,
+  getPalaceEditorApi,
+  getPalacesGroupedApi,
+  MindMapEditorSurface,
+  PalaceDirectoryTreeView,
+  usePalaceDirectoryTree,
+  usePalaceMenuActions,
+} from '@/modules/content/public'
 import { usePalaceQuizNodeBindings } from '@/modules/quiz/public'
 import type { MindMapEditorState, PalaceGroupedListResponse } from '@/shared/api/contracts'
-
-function ignoreLookupEditorChange(_nextState: MindMapEditorState) {}
 import {
   calculateResizedMemoryLookupLayout,
   MEMORY_LOOKUP_DRAG_CLICK_THRESHOLD_PX,
@@ -17,7 +23,6 @@ import {
   type MemoryLookupResizeDirection,
   type MemoryLookupResizeState,
 } from '@/widgets/palace-memory-lookup/model/memoryLookupLayout'
-import { MindMapEditorSurface } from '@/modules/content/public'
 import { Button } from '@/shared/components/ui/button'
 import { MobileSheetHeader } from '@/shared/components/ui/mobile-sheet'
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/shared/components/ui/dialog'
@@ -29,10 +34,8 @@ import { cn } from '@/shared/lib/utils'
 import { MindMapSplitLayout, SplitPanelToggle } from '@/shared/components/layout/MindMapSplitLayout'
 import {
   buildEditorState,
-  createEmptyGroupedData,
   describeMemoryLookupPreview,
-  findMemoryLookupKeywordHits,
-  flattenPalaces,
+  findMemoryLookupKeywordFocus,
   getPalaceContext,
   getPalaceTitle,
   getRootNodeUid,
@@ -43,22 +46,6 @@ import {
   useMemoryLookupNarrowViewport,
 } from '@/widgets/palace-memory-lookup/model/memoryLookupDialogSupport'
 import { useMemoryLookupEditDocument } from '@/widgets/palace-memory-lookup/model/memoryLookupEditSession'
-import {
-  buildPermanentMarkRatingRows,
-  buildRatingEditorState,
-  descendantPermanentMarkUids,
-  ratingMasteryByNode,
-  unitIdByNodeFromPassStates,
-  type PermanentMarkRatingRow,
-} from '@/widgets/palace-memory-lookup/model/memoryLookupRatingView'
-import { PermanentMarkRatingPalette } from '@/widgets/palace-memory-lookup/PermanentMarkRatingPalette'
-import { listPalaceUnitPassStatesApi } from '@/modules/quiz/domain/quiz-entity/api'
-import {
-  listPalaceUnitRatingsApi,
-  rerateReviewUnitsApi,
-  type PalaceUnitRatingDto,
-} from '@/modules/memory/ui/review/api/unitReviewApi'
-import { cue } from '@/shared/fx'
 
 export function PalaceMemoryLookupDialog({
   open,
@@ -68,8 +55,6 @@ export function PalaceMemoryLookupDialog({
   focusNodeUid = null,
   focusNodeUids = null,
   focusPending = false,
-  focusAncestorNodeUid = null,
-  ratingMode = false,
 }: {
   open: boolean
   onOpenChange: (open: boolean) => void
@@ -80,13 +65,10 @@ export function PalaceMemoryLookupDialog({
   /** All bound node UIDs; the deepest one in the loaded tree becomes the camera center. */
   focusNodeUids?: readonly string[] | null
   focusPending?: boolean
-  /** When opening from a card, prefer the deepest bound node under this ancestor. */
-  focusAncestorNodeUid?: string | null
-  ratingMode?: boolean
 }) {
   const [search, setSearch] = useState('')
   const [submittedSearch, setSubmittedSearch] = useState('')
-  const [groupedData, setGroupedData] = useState<PalaceGroupedListResponse>(createEmptyGroupedData)
+  const [groupedData, setGroupedData] = useState<PalaceGroupedListResponse>(createEmptyPalaceGroupedListResponse)
   const [listLoading, setListLoading] = useState(false)
   const [listError, setListError] = useState('')
   const [selectedPalaceId, setSelectedPalaceId] = useState<number | null>(currentPalaceId ?? null)
@@ -131,7 +113,7 @@ export function PalaceMemoryLookupDialog({
     onOpenChange(nextOpen)
   }, [onOpenChange])
 
-  const palaces = useMemo(() => flattenPalaces(groupedData), [groupedData])
+  const palaces = useMemo(() => flattenGroupedPalaces(groupedData), [groupedData])
   // Browsing with no query shows the same 学科 › 章节 › 宫殿 tree as the editor;
   // typing switches the left column to the node-text search results.
   const directory = usePalaceDirectoryTree({ enabled: open })
@@ -139,17 +121,16 @@ export function PalaceMemoryLookupDialog({
   const selectedPalace = palaces.find((palace) => palace.id === selectedPalaceId) ?? null
   const previewState = loadedPalaceId != null && loadedPalaceId === selectedPalaceId ? loadedPreviewState : null
   const requestedFocusNodeUids = useMemo(
-    () => normalizeMemoryLookupFocusNodeUids([...(focusNodeUids ?? []), focusNodeUid, focusAncestorNodeUid]),
-    [focusAncestorNodeUid, focusNodeUid, focusNodeUids],
+    () => normalizeMemoryLookupFocusNodeUids([...(focusNodeUids ?? []), focusNodeUid]),
+    [focusNodeUid, focusNodeUids],
   )
-  const keywordHits = useMemo(
-    () => findMemoryLookupKeywordHits(previewState, submittedSearch),
+  const searchFocusNodeUid = useMemo(
+    () => findMemoryLookupKeywordFocus(previewState, submittedSearch),
     [previewState, submittedSearch],
   )
-  const searchFocusNodeUid = keywordHits.focusNodeUid
   const bindingFocusNodeUid = useMemo(
-    () => resolveMemoryLookupFocusNodeUid(previewState, requestedFocusNodeUids, focusAncestorNodeUid),
-    [focusAncestorNodeUid, previewState, requestedFocusNodeUids],
+    () => resolveMemoryLookupFocusNodeUid(previewState, requestedFocusNodeUids),
+    [previewState, requestedFocusNodeUids],
   )
   const focusTargetUid = searchFocusNodeUid ?? bindingFocusNodeUid
   const palaceRootUid = getRootNodeUid(previewState)
@@ -163,8 +144,7 @@ export function PalaceMemoryLookupDialog({
     () => (centeredOnBinding || centeredOnSearch) && focusTargetUid ? [focusTargetUid] : [],
     [centeredOnBinding, centeredOnSearch, focusTargetUid],
   )
-  const editSource = previewState
-  const editDocument = useMemoryLookupEditDocument(selectedPalaceId, editSource)
+  const editDocument = useMemoryLookupEditDocument(selectedPalaceId, previewState)
   const browsingEditorState = editDocument.editorState ?? previewState
   // The lookup is the normal editor, so it carries the same per-node question
   // count badges as the palace editor.
@@ -173,125 +153,6 @@ export function PalaceMemoryLookupDialog({
     editorDoc: browsingEditorState?.editor_doc ?? null,
     enabled: open && selectedPalaceId != null,
   })
-  const ratingEditorState = useMemo(
-    () => (ratingMode && browsingEditorState ? buildRatingEditorState(browsingEditorState) : browsingEditorState),
-    [browsingEditorState, ratingMode],
-  )
-  const [ratingUnitByNode, setRatingUnitByNode] = useState<Record<string, string>>({})
-  const [passStatesForRating, setPassStatesForRating] = useState<Array<{
-    unit_id: string
-    anchor_uid: string
-    unit_kind: string
-    node_uids: string[]
-    passed: boolean
-  }>>([])
-  const [ratingsByUnit, setRatingsByUnit] = useState<Record<string, PalaceUnitRatingDto>>({})
-  const [ratingError, setRatingError] = useState('')
-  const [ratingBusy, setRatingBusy] = useState(false)
-  const [ratingSelectedUid, setRatingSelectedUid] = useState<string | null>(null)
-  const ratingRequestRef = useRef(0)
-  const ratingPanelRef = useRef<HTMLDivElement>(null)
-  const ratingRows = useMemo<PermanentMarkRatingRow[]>(
-    () => {
-      if (!ratingMode) return []
-      const doc = browsingEditorState?.editor_doc ?? null
-      const rootData = (doc as { root?: { data?: Record<string, unknown> } } | null)?.root?.data
-      const rootUid = String(rootData?.uid || rootData?.memoryAnkiId || '')
-      const palaceUnit = rootUid
-        ? passStatesForRating.find((item) => item.unit_kind === 'palace' && item.anchor_uid === rootUid)
-        : undefined
-      return buildPermanentMarkRatingRows(doc, ratingUnitByNode, ratingsByUnit, palaceUnit
-        ? { unitId: palaceUnit.unit_id, anchorUid: palaceUnit.anchor_uid }
-        : undefined)
-    },
-    [browsingEditorState, passStatesForRating, ratingMode, ratingUnitByNode, ratingsByUnit],
-  )
-  const ratingSelectedRow = useMemo(
-    () => ratingRows.find((row) => row.nodeUid === ratingSelectedUid) ?? null,
-    [ratingRows, ratingSelectedUid],
-  )
-  const ratingCascadeUids = useMemo(
-    () => (ratingSelectedUid && ratingMode
-      ? descendantPermanentMarkUids(browsingEditorState?.editor_doc ?? null, ratingSelectedUid)
-      : []),
-    [browsingEditorState, ratingMode, ratingSelectedUid],
-  )
-  // Rated descendant marks that a change to the selected node would also set.
-  const ratingCascadeCount = useMemo(
-    () => ratingCascadeUids.filter((uid) => {
-      const unitId = ratingUnitByNode[uid]
-      return unitId != null && ratingsByUnit[unitId] != null
-    }).length,
-    [ratingCascadeUids, ratingUnitByNode, ratingsByUnit],
-  )
-  const ratingMastery = useMemo(
-    () => (ratingMode ? ratingMasteryByNode(ratingRows) : undefined),
-    [ratingMode, ratingRows],
-  )
-  // Only the newest read may land: a slower response for a previous palace or
-  // an earlier change must not overwrite what the learner just saved.
-  const refreshRatings = useCallback(async (palaceId: number) => {
-    const requestId = ++ratingRequestRef.current
-    try {
-      const [passStates, ratings] = await Promise.all([
-        listPalaceUnitPassStatesApi(palaceId),
-        listPalaceUnitRatingsApi(palaceId),
-      ])
-      if (requestId !== ratingRequestRef.current) return
-      setPassStatesForRating(passStates.items)
-      setRatingUnitByNode(unitIdByNodeFromPassStates(passStates.items))
-      setRatingsByUnit(ratings)
-      setRatingError('')
-    } catch (error) {
-      if (requestId !== ratingRequestRef.current) return
-      setRatingError(error instanceof Error ? error.message : '读取评分失败')
-    }
-  }, [])
-  useEffect(() => {
-    if (!ratingMode || !open || selectedPalaceId == null) return
-    setPassStatesForRating([])
-    setRatingUnitByNode({})
-    setRatingsByUnit({})
-    void refreshRatings(selectedPalaceId)
-  }, [open, ratingMode, refreshRatings, selectedPalaceId])
-  const handleChangeRating = useCallback(async (rating: number) => {
-    if (selectedPalaceId == null || ratingSelectedUid == null) return
-    const palaceId = selectedPalaceId
-    const grade = rating as Parameters<typeof rerateReviewUnitsApi>[1]
-    // The clicked mark and every mark it contains move together: one rating per
-    // unit, each unit set to the same grade. Units already at this grade are skipped.
-    const unitIds = [ratingSelectedUid, ...ratingCascadeUids].map((uid) => ratingUnitByNode[uid])
-      .filter((unitId): unitId is string => Boolean(unitId))
-    const items = [...new Set(unitIds)].map((unitId) => ({ unitId, rating: ratingsByUnit[unitId] }))
-      .filter((entry): entry is { unitId: string; rating: PalaceUnitRatingDto } => (
-        entry.rating != null && entry.rating.rating !== rating
-      ))
-      .map((entry) => ({
-        unitId: entry.unitId,
-        expectedRevision: entry.rating.revision,
-        operationId: crypto.randomUUID(),
-      }))
-    if (items.length === 0) return
-    setRatingBusy(true)
-    setRatingError('')
-    try {
-      await rerateReviewUnitsApi(palaceId, grade, items)
-      const scope = ratingPanelRef.current
-      if (scope) cue('grade.commit', { scope, grade, combo: 0, milestone: false })
-      await refreshRatings(palaceId)
-    } catch (error) {
-      setRatingError(error instanceof Error ? error.message : '改评分失败')
-    } finally {
-      setRatingBusy(false)
-    }
-  }, [ratingCascadeUids, ratingPanelRef, ratingSelectedUid, ratingUnitByNode, ratingsByUnit, refreshRatings, selectedPalaceId])
-  // Clicking a permanent mark on the map selects it for the rating palette.
-  // Clicks on unmarked nodes are ignored: they have no rating of their own.
-  const handleRatingNodeClick = useCallback((nodes: Array<{ uid: string | null }>) => {
-    const uid = nodes[0]?.uid ?? null
-    if (uid == null || !ratingRows.some((row) => row.nodeUid === uid)) return
-    setRatingSelectedUid(uid)
-  }, [ratingRows])
   const flushEditDocument = editDocument.flush
   useEffect(() => {
     // Editing is the default and only mode: flush only when the lookup closes.
@@ -387,7 +248,7 @@ export function PalaceMemoryLookupDialog({
       } catch (error) {
         if (cancelled) return
         setListError(error instanceof Error ? error.message : '加载记忆宫殿列表失败。')
-        setGroupedData(createEmptyGroupedData())
+        setGroupedData(createEmptyPalaceGroupedListResponse())
       } finally {
         if (!cancelled) setListLoading(false)
       }
@@ -645,7 +506,6 @@ export function PalaceMemoryLookupDialog({
     )
   }
   const renderMindMapContent = () => (
-    <>
     <div className="min-h-0 flex-1 overflow-hidden rounded-xl border border-border/70 bg-[var(--memory-anki-mindmap-canvas)]">
       {previewLoading || focusPending ? (
         <div className="flex h-full min-h-45 items-center justify-center gap-2 text-sm text-muted-foreground">
@@ -661,15 +521,14 @@ export function PalaceMemoryLookupDialog({
       ) : previewState ? (
         <MindMapEditorSurface
           key={`quiz-memory-lookup-${selectedPalaceId}-edit-${palaceRootUid || 'root'}`}
-          editorState={ratingMode ? ratingEditorState : browsingEditorState}
-          readonly={ratingMode}
+          editorState={browsingEditorState}
           // Normal edit-mode folds: the bound branch stays open, the rest can be
           // expanded on demand. Force-expanding a large palace mounted the whole
           // tree and blocked the main thread for seconds when the lookup opened.
-          forceExpanded={ratingMode}
-          presentationStrategy={'viewport-only'}
+          forceExpanded={false}
+          presentationStrategy="viewport-only"
           mobileViewPolicy="map"
-          sceneChrome={ratingMode ? 'default' : 'edit'}
+          sceneChrome="edit"
           sceneTransitionKey={`memory-lookup-browse:${selectedPalaceId ?? 'none'}`}
           onFullscreenChange={handleMindMapFullscreenChange}
           focusRequestNodeUid={focusTargetUid}
@@ -679,29 +538,15 @@ export function PalaceMemoryLookupDialog({
           initialViewPolicy="reset"
           preserveViewOnSync
           sceneTransitionFallbackNodeId={focusTargetUid}
-          countBadgeByNodeUid={ratingMode ? undefined : quizBindings.countBadgeByNodeUid}
-          nodeProgressByNodeUid={ratingMode ? undefined : quizBindings.nodeProgressByNodeUid}
-          onEditorStateChange={ ratingMode ? ignoreLookupEditorChange : editDocument.handleEditorStateChange }
-          masteryByNodeUid={ratingMastery}
-          onNodeClick={ratingMode ? handleRatingNodeClick : undefined}
+          countBadgeByNodeUid={quizBindings.countBadgeByNodeUid}
+          nodeProgressByNodeUid={quizBindings.nodeProgressByNodeUid}
+          onEditorStateChange={editDocument.handleEditorStateChange}
           className="h-full min-h-0 w-full border-0"
         />
       ) : (
         <div className="flex h-full min-h-45 items-center justify-center text-sm text-muted-foreground">请选择一个记忆宫殿。</div>
       )}
     </div>
-    {ratingMode ? (
-      <div ref={ratingPanelRef} className="mt-3 shrink-0 rounded-xl border border-border/70 p-3">
-        <PermanentMarkRatingPalette
-          row={ratingSelectedRow}
-          cascadeCount={ratingCascadeCount}
-          busy={ratingBusy}
-          error={ratingError}
-          onChangeRating={handleChangeRating}
-        />
-      </div>
-    ) : null}
-    </>
   )
 
   if (!open) return null

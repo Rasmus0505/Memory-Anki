@@ -14,9 +14,6 @@ export type {
   EnglishLookupPanelState,
   LookupAnchorState,
   HtmlDictResult,
-  MachineTranslateResult,
-  CambridgeResult,
-  GoogleTranslateResult,
   DictCardHeight,
   LookupDictId,
 } from './types'
@@ -25,6 +22,4 @@ export {
   OXFORD_HALF_PX,
   BING_HALF_PX,
   COLLINS_HALF_PX,
-  CAMBRIDGE_HALF_PX,
-  MAX_LOOKUP_WORDS,
 } from './types'

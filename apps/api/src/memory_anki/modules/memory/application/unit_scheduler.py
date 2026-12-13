@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import hashlib
 from dataclasses import dataclass
 from datetime import UTC, date, datetime, time, timedelta
 
@@ -13,6 +12,14 @@ from memory_anki.core.time import (
     study_day_of,
     utc_now_naive,
 )
+from memory_anki.modules.study_engine import RATING_LABELS, day_rules
+from memory_anki.modules.study_engine.day_rules import (
+    FUZZ_MIN_INTERVAL_DAYS,
+    FUZZ_RATIO,
+    RETRY_AFTER_CARDS,
+    fuzz_offset,
+)
+from memory_anki.modules.study_engine.fsrs_card import LEGACY_STAGE_INTERVALS
 
 from .unit_fsrs_adapter import (
     MIN_PASSED_STAGE_INDEX,
@@ -35,15 +42,10 @@ from .unit_intraday import (
 
 # Stage 0 is the initial-learning state. A successful first "remember" moves
 # to stage 1, whose one-day interval guarantees a review on the next day.
-INTERVAL_DAYS: tuple[int, ...] = (0, 1, 3, 7, 14, 30, 60, 120, 240, 365)
-RATING_LABELS: dict[int, str] = {1: "忘记", 2: "困难", 3: "记得", 4: "轻松"}
+INTERVAL_DAYS = LEGACY_STAGE_INTERVALS
 VALID_RATINGS = frozenset(RATING_LABELS)
-RETRY_AFTER_CARDS = 3
-
 MIN_PASSED_STAGE = MIN_PASSED_STAGE_INDEX
-
-FUZZ_MIN_INTERVAL_DAYS = 7
-FUZZ_RATIO = 0.05
+clamp_stage = day_rules.clamp_stage
 
 
 @dataclass(frozen=True)
@@ -86,20 +88,9 @@ def normalize_rating(value: int | str) -> int:
     return rating
 
 
-def clamp_stage(stage_index: int) -> int:
-    return max(0, min(int(stage_index), len(INTERVAL_DAYS) - 1))
-
-
 def interval_days(stage_index: int) -> int:
     """Nominal ladder interval for a stage, ignoring any per-unit spread."""
     return INTERVAL_DAYS[clamp_stage(stage_index)]
-
-
-def _fuzz_offset(interval: int, seed: str) -> int:
-    """Stable offset in [-span, +span] derived from a seed string."""
-    span = max(1, round(interval * FUZZ_RATIO))
-    digest = hashlib.blake2b(seed.encode("utf-8"), digest_size=8).digest()
-    return int.from_bytes(digest, "big") % (2 * span + 1) - span
 
 
 def latest_schedulable_due(today: date) -> date:
@@ -126,7 +117,7 @@ def scheduled_interval_days(stage_index: int, *, fuzz_key: str | None = None) ->
     nominal = INTERVAL_DAYS[stage]
     if fuzz_key is None or nominal < FUZZ_MIN_INTERVAL_DAYS:
         return nominal
-    return max(1, nominal + _fuzz_offset(nominal, f"{fuzz_key}:{stage}"))
+    return max(1, nominal + fuzz_offset(nominal, f"{fuzz_key}:{stage}"))
 
 
 def rate_unit(

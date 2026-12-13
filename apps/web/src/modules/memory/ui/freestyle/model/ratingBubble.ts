@@ -7,10 +7,6 @@ export interface RatingBubbleInput {
   effect?: UnitRatingEffectDto | null
   /** The unit's booked gap before this rating. */
   currentIntervalDays?: number | null
-  palaceMode?: boolean
-  palaceDueCount?: number
-  /** Yellow hint card: the button advances, it does not book a date. */
-  hintMode?: boolean
 }
 
 export interface RatingBubbleCopy {
@@ -115,17 +111,6 @@ export function ratingBubbleCopy(input: RatingBubbleInput): RatingBubbleCopy {
   const parts: MicroBubblePart[] = []
   const time = timePart(durationMs)
   if (time) parts.push(time)
-
-  if (input.hintMode) {
-    parts.push({ text: ' · 继续', muted: true })
-    return { tone, icon, parts }
-  }
-
-  if (input.palaceMode) {
-    const due = Math.max(1, Math.round(input.palaceDueCount ?? 1))
-    parts.push({ text: ` · 整座宫殿 · 今日 ${due} 张`, muted: true })
-    return { tone, icon, parts }
-  }
 
   if (!effect) {
     parts.push({ text: ' · 已记录', muted: true })

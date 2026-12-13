@@ -10,7 +10,6 @@ interface UseMindMapDragInteractionsInput {
   readonly: boolean
   graphData: GraphData
   collapsedNodeIds?: ReadonlySet<string>
-  nodeSizeVersion: number
   measuredNodeSizesRef: RefObject<Map<string, NodeSize>>
   isDraggingNodeRef: RefObject<boolean>
   setNodes: (nodes: Node[] | ((nodes: Node[]) => Node[])) => void
@@ -18,9 +17,7 @@ interface UseMindMapDragInteractionsInput {
   onNodeSelect: (nodeId: string | null, options?: { additive?: boolean }) => void
   selectedNodeIds?: readonly string[]
   onEdit?: (nodeId: string, text: string) => void
-  onRelocate?: (sourceIds: string[], targetId: string, mode: DropMode) => void
-  onReparent?: (sourceId: string, targetId: string) => void
-  onReorderSibling?: (sourceId: string, targetId: string, position: 'before' | 'after') => void
+  onRelocate: (sourceIds: string[], targetId: string, mode: DropMode) => void
   checkOverlap: (
     dragId: string,
     draggedNode?: Node,
@@ -83,7 +80,6 @@ export function useMindMapDragInteractions({
   readonly,
   graphData,
   collapsedNodeIds,
-  nodeSizeVersion,
   measuredNodeSizesRef,
   isDraggingNodeRef,
   setNodes,
@@ -92,8 +88,6 @@ export function useMindMapDragInteractions({
   selectedNodeIds,
   onEdit,
   onRelocate,
-  onReparent,
-  onReorderSibling,
   checkOverlap,
   flushPendingMeasuredNodeSizes,
   closeEdgeMenu,
@@ -114,7 +108,6 @@ export function useMindMapDragInteractions({
   const primaryOriginRef = useRef<{ x: number; y: number } | null>(null)
   const pendingDragRef = useRef<{ event: unknown; node: Node } | null>(null)
   const dragFrameRef = useRef<number | null>(null)
-  void nodeSizeVersion
 
   selectedNodeIdsRef.current = selectedNodeIds
 
@@ -144,29 +137,6 @@ export function useMindMapDragInteractions({
     pendingDragRef.current = null
     resetPreviewFeedback()
   }, [commitPreviewState, isDraggingNodeRef, resetPreviewFeedback])
-
-  const applyDrop = useCallback(
-    (sourceIds: string[], targetId: string, mode: DropMode) => {
-      if (onRelocate) {
-        onRelocate(sourceIds, targetId, mode)
-        return true
-      }
-      if ((mode === 'before' || mode === 'after') && onReorderSibling) {
-        for (const sourceId of sourceIds) {
-          onReorderSibling(sourceId, targetId, mode)
-        }
-        return true
-      }
-      if (mode === 'inside' && onReparent) {
-        for (const sourceId of sourceIds) {
-          onReparent(sourceId, targetId)
-        }
-        return true
-      }
-      return false
-    },
-    [onRelocate, onReorderSibling, onReparent],
-  )
 
   const writeLiveDragPositions = useCallback((primaryNode: Node) => {
     const primaryOrigin = primaryOriginRef.current
@@ -315,7 +285,8 @@ export function useMindMapDragInteractions({
       if (activePreview && activePreview.sourceId === node.id) {
         const blocked = collectBlockedDescendants(graphData, sourceIds)
         if (!blocked.has(activePreview.targetId)) {
-          appliedDrop = applyDrop(sourceIds, activePreview.targetId, activePreview.mode)
+          onRelocate(sourceIds, activePreview.targetId, activePreview.mode)
+          appliedDrop = true
         }
       }
       flushPendingMeasuredNodeSizes()
@@ -342,7 +313,6 @@ export function useMindMapDragInteractions({
       }
     },
     [
-      applyDrop,
       checkOverlap,
       collapsedNodeIds,
       commitPreviewState,
@@ -350,6 +320,7 @@ export function useMindMapDragInteractions({
       graphData,
       isDraggingNodeRef,
       measuredNodeSizesRef,
+      onRelocate,
       readonly,
       resetPreviewFeedback,
       setEdges,

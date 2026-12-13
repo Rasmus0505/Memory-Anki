@@ -32,18 +32,14 @@ function isKeyboardControlTarget(event: KeyboardEvent) {
 export interface FreestyleFlipFollowState { nodeIds: string[]; nonce: number }
 
 export function useFreestyleFlipCardShortcuts({
-  active,
   isEditMode,
   palaceTitle,
-  unitTitle,
   anchorUid,
   revealApiRef,
   followEnabled = true,
 }: {
-  active: boolean
   isEditMode: boolean
   palaceTitle: string
-  unitTitle: string
   anchorUid: string
   revealApiRef: { readonly current: FreestyleFlipRevealApi }
   followEnabled?: boolean
@@ -52,10 +48,7 @@ export function useFreestyleFlipCardShortcuts({
   const [revealFollow, setRevealFollow] = useState<FreestyleFlipFollowState>({ nodeIds: [], nonce: 0 })
   const followNonceRef = useRef(0)
 
-  useEffect(() => {
-    if (!active) return
-    releaseUnitSwitchFocus()
-  }, [active])
+  useEffect(releaseUnitSwitchFocus, [])
 
   const followReveal = useCallback((changedIds: readonly string[]) => {
     if (!followEnabled || changedIds.length === 0) return
@@ -66,7 +59,7 @@ export function useFreestyleFlipCardShortcuts({
   const handlers = useMemo<MemoryAnkiShortcutHandlers>(() => {
     const targetSelection = (): MindMapSelection => ({
       uid: trimmedAnchor,
-      text: unitTitle || palaceTitle || '复习目标',
+      text: palaceTitle || '复习目标',
       note: '',
       memoryAnkiId: null,
       memoryAnkiNodeType: null,
@@ -91,11 +84,11 @@ export function useFreestyleFlipCardShortcuts({
         return true
       },
     }
-  }, [followReveal, palaceTitle, revealApiRef, trimmedAnchor, unitTitle])
+  }, [followReveal, palaceTitle, revealApiRef, trimmedAnchor])
 
   // A resident page must not flip cards while the learner is on another route.
   const { isActive: routeActive } = useRouteResidency()
-  useMemoryAnkiShortcuts('flip', handlers, routeActive && active && !isEditMode && Boolean(trimmedAnchor))
+  useMemoryAnkiShortcuts('flip', handlers, routeActive && !isEditMode && Boolean(trimmedAnchor))
 
   return revealFollow
 }

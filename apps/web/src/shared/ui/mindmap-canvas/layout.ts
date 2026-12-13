@@ -65,10 +65,6 @@ export interface PreviewState {
   mode: DropMode
 }
 
-/** Vertical band ratios on the target card for drop mode (relativeY / height). */
-export const DROP_MODE_BEFORE_RATIO = 0.2
-export const DROP_MODE_AFTER_RATIO = 0.8
-
 type NodeSizeSource =
   | LayoutRole
   | MindMapNode

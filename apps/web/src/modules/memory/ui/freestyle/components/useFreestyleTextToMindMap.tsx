@@ -8,14 +8,13 @@ import { toast } from '@/shared/feedback/toast'
 import { buildMindMapOutlineText } from '@/shared/lib/mindMapOutlineText'
 import { readClipboardTextForMindMapImport, useMindMapImport } from '@/modules/produce/public'
 import type { RevealState } from '@/modules/memory/public'
-import type { FreestyleReviewUnitCard, MindMapEditorState } from '@/shared/api/contracts'
+import type { MindMapEditorState } from '@/shared/api/contracts'
 import { FreestyleMindMapImportDrawer } from './FreestyleMindMapImportDrawer'
 import { useFreestyleUnitReviewMoreActions } from './freestyleUnitReviewFlipToolbar'
 
 interface UseFreestyleTextToMindMapOptions {
   palaceId: number
-  card: FreestyleReviewUnitCard
-  sessionTitle: string
+  palaceTitle: string
   isEditMode: boolean
   editorState: MindMapEditorState
   editEditorState: MindMapEditorState
@@ -32,8 +31,7 @@ interface UseFreestyleTextToMindMapOptions {
 
 export function useFreestyleTextToMindMap({
   palaceId,
-  card,
-  sessionTitle,
+  palaceTitle,
   isEditMode,
   editorState,
   editEditorState,
@@ -55,17 +53,16 @@ export function useFreestyleTextToMindMap({
     if (copying) return
     setCopying(true)
     try {
-      const title = card.palace_title || sessionTitle || `宫殿 ${palaceId}`
       if (withQuestions) {
         const [palace, response] = await Promise.all([getPalaceEditorApi(palaceId), getPalaceQuizQuestionsApi(palaceId)])
-        const outline = buildMindMapOutlineText(palace.editor_doc, { title: palace.palace?.title ?? title })
+        const outline = buildMindMapOutlineText(palace.editor_doc, { title: palace.palace?.title ?? palaceTitle })
         if (!outline) throw new Error('当前脑图还没加载完成。')
         if (!navigator.clipboard?.writeText) throw new Error('当前环境不支持写入剪贴板。')
         const questions = buildQuizQuestionsCopyText(response.items ?? [])
         await navigator.clipboard.writeText(questions ? `${outline}\n\n全部题目\n\n${questions}` : `${outline}\n\n本宫殿暂无题目。`)
         toast.success(`已复制导图和 ${response.items?.length ?? 0} 道题。`)
       } else {
-        await copyMindMapToClipboard(editorState, title)
+        await copyMindMapToClipboard(editorState, palaceTitle)
         toast.success('脑图已复制到剪切板')
       }
       setCopyOpen(false)
@@ -108,8 +105,7 @@ export function useFreestyleTextToMindMap({
     void readClipboardTextForMindMapImport().then((text) => { mindMapImport.openManualJsonPreview(text) })
   }, [mindMapImport])
   const moreActions = useFreestyleUnitReviewMoreActions({
-    card,
-    sessionTitle,
+    palaceTitle,
     editorState,
     isEditMode,
     handleToggleMode,

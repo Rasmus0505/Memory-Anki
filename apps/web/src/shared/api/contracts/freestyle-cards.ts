@@ -41,5 +41,4 @@ export interface FreestyleReviewUnitCard {
   retry_after_cards?: number
 }
 
-export type FreestyleMindMapBranchCard = FreestyleReviewUnitCard
 export type FreestyleCard = FreestyleReviewUnitCard

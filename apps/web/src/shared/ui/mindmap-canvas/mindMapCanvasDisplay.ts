@@ -5,7 +5,6 @@ import type { SelectionToolbarAction, SelectionToolbarPreferPosition } from './s
 
 interface BuildDisplayNodesInput {
   nodes: Node[]
-  previewNodes: Node[]
   previewState: PreviewState | null
   previousDisplayNodes?: Node[]
   sourceId: string | null
@@ -54,7 +53,6 @@ interface BuildDisplayNodesInput {
 
 export function buildDisplayNodes({
   nodes,
-  previewNodes,
   previewState,
   previousDisplayNodes,
   sourceId,
@@ -91,7 +89,6 @@ export function buildDisplayNodes({
   onEnglishWordClick,
   textSelectionModeActive = false,
 }: BuildDisplayNodesInput): Node[] {
-  const previewNodesById = new Map(previewNodes.map((node) => [node.id, node]))
   const previousNodesById = new Map((previousDisplayNodes ?? []).map((node) => [node.id, node]))
   const dragSourceIds = new Set(
     sourceIds?.length
@@ -104,20 +101,13 @@ export function buildDisplayNodes({
     const preview = previewState && previewState.targetId === node.id ? previewState : null
     const extractPreview = extractDropTargetId === node.id && extractDropMode ? { mode: extractDropMode } : null
     const activeDrop = preview ?? extractPreview
-    const previewNode = previewNodesById.get(node.id)
     const isSource = isDraggingNode && dragSourceIds.has(node.id)
-    const shifted = Boolean(
-      previewNode &&
-        (Math.abs(previewNode.position.x - node.position.x) > 8 ||
-          Math.abs(previewNode.position.y - node.position.y) > 8),
-    )
 
     // Live drag positions must win: setPreviewState re-renders can race ahead of
     // useNodesState and would otherwise feed React Flow a stale origin (snap-back).
     const livePosition = liveDragPositions?.get(node.id)
-    const rawPosition = livePosition ?? (isSource || !previewNode ? node.position : previewNode.position)
     // Idle cards sit on whole pixels. Fractional translate() blurs the text.
-    const position = livePosition ? rawPosition : { x: Math.round(rawPosition.x), y: Math.round(rawPosition.y) }
+    const position = livePosition ?? { x: Math.round(node.position.x), y: Math.round(node.position.y) }
     const zIndex = isSource ? 100 : activeDrop ? 50 : 1
     const isSelected = !textSelectionModeActive && selectedIds.has(node.id)
     const isEditing = node.id === editingNodeId
@@ -134,7 +124,6 @@ export function buildDisplayNodes({
       selectEditText: isEditing && selectEditingText,
       dropHighlight: Boolean(activeDrop),
       dropMode: activeDrop?.mode ?? null,
-      previewShifted: shifted && !isSource,
       previewAdopt: activeDrop?.mode === 'inside',
       previewGhost: isSource,
       onAddChild,

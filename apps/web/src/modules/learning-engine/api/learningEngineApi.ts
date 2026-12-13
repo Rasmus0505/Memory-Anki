@@ -48,14 +48,6 @@ export function getPalaceGraphApi(palaceId: number) {
   return request<PalaceGraph>(`/learning-engine/palaces/${palaceId}/graph`)
 }
 
-export function flagQuestionApi(questionId: number, reason: string) {
-  return request<{ flagged: boolean }>(`/learning-engine/questions/${questionId}/flag`, { method: 'POST', body: JSON.stringify({ reason }) })
-}
-
-export function unflagQuestionApi(questionId: number) {
-  return request<{ flagged: boolean }>(`/learning-engine/questions/${questionId}/flag`, { method: 'DELETE' })
-}
-
 export function markHonestApi(roundId: string, questionId: number, honest: 'guess' | 'unknown' | null) {
   return request<{ honest: string | null }>('/learning-engine/honest', {
     method: 'POST',

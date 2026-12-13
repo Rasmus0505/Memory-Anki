@@ -41,9 +41,4 @@ const EmptyDescription = React.forwardRef<HTMLParagraphElement, React.HTMLAttrib
 )
 EmptyDescription.displayName = 'EmptyDescription'
 
-const EmptyContent = React.forwardRef<HTMLDivElement, React.HTMLAttributes<HTMLDivElement>>(
-  ({ className, ...props }, ref) => <div ref={ref} className={cn('flex items-center gap-2', className)} {...props} />,
-)
-EmptyContent.displayName = 'EmptyContent'
-
-export { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle }
+export { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle }

@@ -21,97 +21,37 @@ from memory_anki.modules.mindmap_document.api import (
     stringify_editor_value,
 )
 
+
+def _review_style(fill: str, border: str, text: str, *, root: bool = False) -> dict[str, Any]:
+    style: dict[str, Any] = {
+        "fillColor": fill,
+        "borderColor": border,
+        "borderWidth": 2,
+        "color": text,
+    }
+    if root:
+        style["fontWeight"] = "bold"
+    return style
+
+
 REVIEW_PLACEHOLDER_TEXT = "待回忆"
-REVIEW_PLACEHOLDER_NODE_STYLE = {
-    "fillColor": "#fffbeb",
-    "borderColor": "#f59e0b",
-    "borderWidth": 2,
-    "color": "#92400e",
-}
-REVIEW_REVEALED_NODE_STYLE = {
-    "fillColor": "#ecfdf5",
-    "borderColor": "#10b981",
-    "borderWidth": 2,
-    "color": "#065f46",
-}
-REVIEW_RED_NODE_STYLE = {
-    "fillColor": "#fff1f2",
-    "borderColor": "#e11d48",
-    "borderWidth": 2,
-    "color": "#881337",
-}
-REVIEW_ROOT_NODE_STYLE = {
-    "fillColor": "#18181b",
-    "borderColor": "#09090b",
-    "borderWidth": 2,
-    "color": "#fafafa",
-    "fontWeight": "bold",
-}
+REVIEW_PLACEHOLDER_NODE_STYLE = _review_style("#fffbeb", "#f59e0b", "#92400e")
+REVIEW_REVEALED_NODE_STYLE = _review_style("#ecfdf5", "#10b981", "#065f46")
+REVIEW_RED_NODE_STYLE = _review_style("#fff1f2", "#e11d48", "#881337")
+REVIEW_ROOT_NODE_STYLE = _review_style("#18181b", "#09090b", "#fafafa", root=True)
 LEGACY_REVIEW_NODE_STYLES = (
-    {
-        "fillColor": "#eef2f7",
-        "borderColor": "#94a3b8",
-        "borderWidth": 2,
-        "color": "#475569",
-    },
-    {
-        "fillColor": "#fff8e7",
-        "borderColor": "#d7a84d",
-        "borderWidth": 2,
-        "color": "#7a5423",
-    },
-    {
-        "fillColor": "#fff7ed",
-        "borderColor": "#f59e0b",
-        "borderWidth": 2,
-        "color": "#9a3412",
-    },
-    {
-        "fillColor": "#eef8ef",
-        "borderColor": "#86ad86",
-        "borderWidth": 2,
-        "color": "#2e5d49",
-    },
-    {
-        "fillColor": "#ecfdf5",
-        "borderColor": "#22c55e",
-        "borderWidth": 2,
-        "color": "#14532d",
-    },
-    {
-        "fillColor": "#ecfdf5",
-        "borderColor": "#10b981",
-        "borderWidth": 2,
-        "color": "#065f46",
-    },
-    {
-        "fillColor": "#fff3f3",
-        "borderColor": "#c77882",
-        "borderWidth": 2,
-        "color": "#7c3840",
-    },
-    {
-        "fillColor": "#fef2f2",
-        "borderColor": "#ef4444",
-        "borderWidth": 2,
-        "color": "#7f1d1d",
-    },
+    _review_style("#eef2f7", "#94a3b8", "#475569"),
+    _review_style("#fff8e7", "#d7a84d", "#7a5423"),
+    _review_style("#fff7ed", "#f59e0b", "#9a3412"),
+    _review_style("#eef8ef", "#86ad86", "#2e5d49"),
+    _review_style("#ecfdf5", "#22c55e", "#14532d"),
+    dict(REVIEW_REVEALED_NODE_STYLE),
+    _review_style("#fff3f3", "#c77882", "#7c3840"),
+    _review_style("#fef2f2", "#ef4444", "#7f1d1d"),
 )
 LEGACY_REVIEW_ROOT_NODE_STYLES = (
-    {
-        "fillColor": "#315b4f",
-        "borderColor": "#284c42",
-        "borderWidth": 2,
-        "color": "#f8fbf6",
-        "fontWeight": "bold",
-    },
-    {
-        "fillColor": "#111827",
-        "borderColor": "#0f172a",
-        "borderWidth": 2,
-        "color": "#f8fafc",
-        "fontWeight": "bold",
-    },
+    _review_style("#315b4f", "#284c42", "#f8fbf6", root=True),
+    _review_style("#111827", "#0f172a", "#f8fafc", root=True),
 )
 REVIEW_NODE_STYLE_VARIANTS = (
     REVIEW_PLACEHOLDER_NODE_STYLE,

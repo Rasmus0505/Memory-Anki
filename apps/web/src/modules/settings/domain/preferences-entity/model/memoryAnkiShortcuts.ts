@@ -201,26 +201,6 @@ export function useMemoryAnkiShortcutMap() {
   return shortcuts
 }
 
-/**
- * Page direction for the 随心 feed: the configured 上一张/下一张 binding first,
- * then the fixed ←/→ keys and bare Space. PageUp/PageDown stay with the feed
- * itself. Space only pages when no modifier is held and the focused target does
- * not own it; callers keep it away from text fields and open card editors.
- */
-export function resolveFlipCardPageDirection(
-  event: KeyboardEvent,
-  shortcuts: MemoryAnkiShortcutMap,
-): 'previous' | 'next' | null {
-  if (isShortcutPressed(event, shortcuts.page_previous_card)) return 'previous'
-  if (isShortcutPressed(event, shortcuts.page_next_card)) return 'next'
-  if (event.key === 'ArrowLeft') return 'previous'
-  if (event.key === 'ArrowRight') return 'next'
-  const bareSpace = !event.shiftKey && !event.ctrlKey && !event.altKey && !event.metaKey
-    && (event.code === 'Space' || event.key === ' ' || event.key === 'Spacebar')
-  if (bareSpace) return 'next'
-  return null
-}
-
 export interface MemoryAnkiShortcutHookOptions {
   /**
    * The hook owner itself lives inside a dialog/menu (the palace preview

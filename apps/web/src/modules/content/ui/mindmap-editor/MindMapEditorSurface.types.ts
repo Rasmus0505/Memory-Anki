@@ -6,7 +6,7 @@ import type {
 } from '@/shared/api/contracts'
 import type { MindMapSelection } from '@/modules/content/domain/mindmap-document-entity'
 import type { MindMapCountBadge, MindMapNodeProgress } from '@/shared/ui/mindmap-canvas/adapter'
-import type { MindMapFeedbackFxPayload, MindMapReviewFxPayload } from './hostBridgeUtils'
+import type { MindMapFeedbackFxPayload, MindMapReviewFxPayload } from '@/shared/feedback/feedbackEvents'
 import type {
   MindMapContentChangeViewportPolicy,
   MindMapMobileViewPolicy,

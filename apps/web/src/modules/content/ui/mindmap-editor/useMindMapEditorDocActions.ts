@@ -417,12 +417,6 @@ export function useMindMapEditorDocActions(deps: {
     [canEdit, commitEditorDoc, getCurrentEditorDoc, onNodeActive, replaceInteraction, undoEditorDoc],
   )
 
-  const handleReorderSibling = useCallback(
-    (sourceId: string, targetId: string, position: 'before' | 'after') =>
-      handleRelocateNodes([sourceId], targetId, position),
-    [handleRelocateNodes],
-  )
-
   const handleMoveUp = useCallback(
     (nodeId: string) => {
       if (!bypassesScope() && !canMutateMindMapBranchStructure(branchScope, nodeId)) return false
@@ -468,7 +462,6 @@ export function useMindMapEditorDocActions(deps: {
     handleEditNode,
     handleRelocateNodes,
     handleExtractSelection,
-    handleReorderSibling,
     handleMoveUp,
     handleMoveDown,
     canMoveNodeUp,

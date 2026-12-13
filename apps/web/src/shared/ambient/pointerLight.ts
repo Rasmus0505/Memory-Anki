@@ -3,14 +3,6 @@ import { prefersReducedMotion } from '@/shared/lib/prefersReducedMotion'
 const LIT_SELECTOR = '.ma-lit, .ma-tilt'
 const SKIP_SCOPE = '.freestyle-stage, [data-ui-sound="off"]'
 
-export interface LightPoint {
-  /** Pointer position inside the element, px. */
-  x: number
-  y: number
-  /** Normalised -1..1 from the element centre, for tilt. */
-  nx: number
-  ny: number
-}
 function litTarget(target: EventTarget | null) {
   if (!(target instanceof Element)) return null
   const element = target.closest<HTMLElement>(LIT_SELECTOR)

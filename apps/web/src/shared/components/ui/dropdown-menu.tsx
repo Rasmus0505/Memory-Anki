@@ -5,7 +5,6 @@ import { resolveOverlayPortalContainer } from '@/shared/lib/overlayPortal'
 
 const DropdownMenu = DropdownMenuPrimitive.Root
 const DropdownMenuTrigger = DropdownMenuPrimitive.Trigger
-const DropdownMenuGroup = DropdownMenuPrimitive.Group
 
 function useDropdownMenuActionCoordinator() {
   const [open, setOpen] = React.useState(false)
@@ -95,22 +94,11 @@ const DropdownMenuSeparator = React.forwardRef<
   )
 })
 
-const DropdownMenuLabel = React.forwardRef<
-  React.ElementRef<typeof DropdownMenuPrimitive.Label>,
-  React.ComponentPropsWithoutRef<typeof DropdownMenuPrimitive.Label>
->(function DropdownMenuLabel({ className, ...props }, ref) {
-  return (
-    <DropdownMenuPrimitive.Label ref={ref} className={cn('px-2 py-1.5 text-sm font-semibold', className)} {...props} />
-  )
-})
-
 export {
   DropdownMenu,
   DropdownMenuTrigger,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuSeparator,
-  DropdownMenuLabel,
-  DropdownMenuGroup,
   useDropdownMenuActionCoordinator,
 }

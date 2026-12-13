@@ -71,9 +71,7 @@ export interface MindMapCanvasProps {
   onMarkColorNodes?: (nodeIds: string[], color: string | null) => void
   /** Toggle question-card flag for review auto-reveal. */
   onToggleQuestionCards?: (nodeIds: string[], enabled: boolean) => void
-  /** Preferred drop commit for structure moves (supports multi-source). */
-  onRelocate?: (sourceIds: string[], targetId: string, mode: MindMapDropMode) => void
-  onReparent?: (sourceId: string, targetId: string) => void
+  onRelocate: (sourceIds: string[], targetId: string, mode: MindMapDropMode) => void
   onExtractSelection?: (payload: {
     sourceId: string
     liveText: string
@@ -91,11 +89,8 @@ export interface MindMapCanvasProps {
   showSystemFullscreenControl?: boolean
   onToggleSystemFullscreen?: () => void
   onToggleWebpageFullscreen?: () => void
-  /** @deprecated Prefer dual toggles; kept for single-control callers. */
-  onToggleFocusMode?: () => void
   onEdgeDelete?: (edgeId: string, sourceId: string, targetId: string) => void
   onEdgeInsert?: (edgeId: string, sourceId: string, targetId: string) => void
-  onReorderSibling?: (sourceId: string, targetId: string, position: 'before' | 'after') => void
   onMoveUp?: (nodeId: string) => void
   onMoveDown?: (nodeId: string) => void
   canMoveUp?: (nodeId: string) => boolean
@@ -243,7 +238,6 @@ function MindMapCanvasInner({
   showSystemFullscreenControl = false,
   onToggleSystemFullscreen,
   onToggleWebpageFullscreen,
-  onToggleFocusMode,
   showToolbar = true,
   flushChrome = false,
   className,
@@ -255,8 +249,6 @@ function MindMapCanvasInner({
   const state = useMindMapCanvasState({
     ...props,
     focusMode,
-    toolbarVisible: showToolbar,
-    onHostRefresh,
     hostRefreshEpoch,
   })
   // W/A/S/D pan the camera on a study card. The host opts in per surface (the 随心
@@ -302,12 +294,14 @@ function MindMapCanvasInner({
   }
 
   const handleToggleSystemFullscreen = () => {
-    dispatchFullscreenFeedback('SYSTEM_FOCUS', presentationMode === 'native');(onToggleSystemFullscreen ?? onToggleFocusMode)?.()
+    dispatchFullscreenFeedback('SYSTEM_FOCUS', presentationMode === 'native')
+    onToggleSystemFullscreen?.()
   }
 
   const handleToggleWebpageFullscreen = () => {
     const webpageActive = presentationMode === 'viewport' || (!showSystemFullscreenControl && focusMode)
-    dispatchFullscreenFeedback('VIEWPORT_FOCUS', webpageActive);(onToggleWebpageFullscreen ?? onToggleFocusMode)?.()
+    dispatchFullscreenFeedback('VIEWPORT_FOCUS', webpageActive)
+    onToggleWebpageFullscreen?.()
   }
 
   return (
@@ -388,13 +382,12 @@ function MindMapCanvasInner({
               readonly={Boolean(props.readonly)}
               mobileGuided={state.mobileGuidedActive}
               yieldOneFingerPan={state.yieldOneFingerPan}
-              preserveViewport={state.preserveViewport}
             />
             {canvasIssue ? (
               <MindMapCanvasRecoveryPanel
                 title={canvasIssue.title}
                 description={canvasIssue.description}
-                onRefresh={state.refreshCanvas}
+                onRefresh={onHostRefresh}
               />
             ) : null}
           </div>
@@ -403,7 +396,7 @@ function MindMapCanvasInner({
             <MindMapCanvasRecoveryPanel
               title={canvasIssue.title}
               description={canvasIssue.description}
-              onRefresh={state.refreshCanvas}
+              onRefresh={onHostRefresh}
             />
           </div>
         ) : (

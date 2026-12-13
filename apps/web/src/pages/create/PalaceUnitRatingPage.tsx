@@ -383,11 +383,7 @@ export default function PalaceUnitRatingPage() {
               selectedRating={selectedRating}
               currentIntervalDays={selectedUnit?.interval_days ?? null}
               pendingRating={pendingRating}
-              busy={false}
-              locked={false}
-              reviewReady={Boolean(encounter)}
               hasEncounter={Boolean(encounter)}
-              shortcutsActive={false}
               actionError={actionError}
               disabledReason={
                 !selectedUnit

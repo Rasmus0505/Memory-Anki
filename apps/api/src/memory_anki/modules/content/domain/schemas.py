@@ -1,8 +1,8 @@
 from __future__ import annotations
 
-from datetime import date, datetime
+from datetime import datetime
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, Field
 
 
 class PegIn(BaseModel):
@@ -26,51 +26,6 @@ class PalaceUpdate(BaseModel):
     description: str | None = None
     created_at: datetime | None = None
     pegs: list[PegIn] | None = None
-
-
-class PegOut(BaseModel):
-    model_config = ConfigDict(from_attributes=True)
-
-    id: int
-    name: str
-    content: str
-    sort_order: int
-    parent_id: int | None = None
-    children: list[PegOut] = Field(default_factory=list)
-
-
-class AttachmentOut(BaseModel):
-    model_config = ConfigDict(from_attributes=True)
-
-    id: int
-    filename: str
-    original_name: str
-    file_size: int
-
-
-class PalaceOut(BaseModel):
-    model_config = ConfigDict(from_attributes=True)
-
-    id: int
-    title: str
-    description: str
-    created_at: datetime
-    updated_at: datetime
-    pegs: list[PegOut] = Field(default_factory=list)
-    attachments: list[AttachmentOut] = Field(default_factory=list)
-
-
-class ReviewScheduleOut(BaseModel):
-    model_config = ConfigDict(from_attributes=True)
-
-    id: int
-    palace_id: int
-    scheduled_date: date
-    interval_days: int
-    algorithm_used: str
-    completed: bool
-    review_number: int
-    palace: PalaceOut | None = None
 
 
 class PalaceKnowledgeBindingUpdate(BaseModel):

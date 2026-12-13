@@ -1,11 +1,8 @@
-/* Motion: jelly feedback, English and progress-rail keyframes, reduced-motion overrides for motion classes. Loaded before feature files so their reduced-motion rules win on !important. */
-
 /* 果冻反馈：挤压、拉伸、回弹。由 shared/fx/core/jelly.ts 挂载，动画结束后自动移除类名。 */
 
 @media (prefers-reduced-motion: no-preference) {
   .fx-jelly-pop { animation: fx-jelly-pop 420ms cubic-bezier(0.34, 1.56, 0.64, 1) both; }
   .fx-jelly-press { animation: fx-jelly-press 260ms ease-out both; }
-  .fx-jelly-wobble { animation: fx-jelly-wobble 640ms ease-in-out both; }
 }
 
 @keyframes fx-jelly-pop {
@@ -21,26 +18,8 @@
   100% { transform: scale(1); }
 }
 
-@keyframes fx-jelly-wobble {
-  0%, 100% { transform: scale(1); }
-  20% { transform: scale(1.1, 0.9); }
-  40% { transform: scale(0.94, 1.06); }
-  60% { transform: scale(1.03, 0.98); }
-  80% { transform: scale(0.99, 1.01); }
-}
-
-@keyframes english-word-shake {
-  0%, 100% { transform: translateX(0); }
-  20% { transform: translateX(-3px); }
-  40% { transform: translateX(3px); }
-  60% { transform: translateX(-2px); }
-  80% { transform: translateX(2px); }
-}
-
-.english-word-shake { animation: english-word-shake 0.22s ease-in-out both; }
-
 @media (prefers-reduced-motion: reduce) {
-  .memory-anki-completion-card, .memory-anki-completion-icon, .english-word-shake, .fs-rise {
+  .fs-rise {
     animation-duration: 1ms !important; animation-delay: 0ms !important; filter: none !important;
   }
 }

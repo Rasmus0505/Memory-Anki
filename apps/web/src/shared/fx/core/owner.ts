@@ -1,4 +1,3 @@
-
 export interface FxPlayback {
   readonly owner: string
   /** False once the owner is retired or this playback was cancelled. */
@@ -15,23 +14,6 @@ export interface FxPlayback {
 interface OwnerRecord { generation: number; playbacks: Set<Playback> }
 
 const owners = new Map<string, OwnerRecord>()
-// Skip persists for this mounted ceremony, including data arriving after the gesture.
-const skippedOwners = new Set<string>()
-
-export const roundFxOwner = (roundKey: string) => `round:${roundKey}`
-
-export function skipOwner(owner: string) {
-  skippedOwners.add(owner)
-  retireOwner(owner)
-}
-
-export function resumeOwner(owner: string) {
-  skippedOwners.delete(owner)
-}
-
-export function isOwnerSkipped(owner: string) {
-  return skippedOwners.has(owner)
-}
 
 class Playback implements FxPlayback {
   readonly owner: string
@@ -118,7 +100,6 @@ export function openPlayback(owner: string = GLOBAL_OWNER): FxPlayback {
   const record = recordFor(owner)
   const playback = new Playback(owner, record, record.generation)
   record.playbacks.add(playback)
-  if (skippedOwners.has(owner)) playback.cancel()
   return playback
 }
 
@@ -129,11 +110,4 @@ export function retireOwner(owner: string) {
   record.generation += 1
   Array.from(record.playbacks).forEach((playback) => playback.cancel())
   owners.delete(owner)
-}
-
-export function pendingPlaybackCount(owner?: string) {
-  if (owner) return owners.get(owner)?.playbacks.size ?? 0
-  let total = 0
-  owners.forEach((record) => { total += record.playbacks.size })
-  return total
 }

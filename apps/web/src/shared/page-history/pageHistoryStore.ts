@@ -112,34 +112,27 @@ export function createPageHistorySnapshot(
   return { ...input, version: PAGE_HISTORY_VERSION, savedAt: now, expiresAt: now + PAGE_HISTORY_TTL_MS }
 }
 
+function mergeSnapshot(previous: PageHistorySnapshot | undefined, snapshot: PageHistorySnapshot) {
+  if (!previous || previous.pageKey !== snapshot.pageKey) return snapshot
+  return {
+    ...previous,
+    ...snapshot,
+    scrollPositions: { ...previous.scrollPositions, ...snapshot.scrollPositions },
+    uiState: { ...previous.uiState, ...snapshot.uiState },
+    entityRevisions: { ...previous.entityRevisions, ...snapshot.entityRevisions },
+    completionState: snapshot.completionState ?? previous.completionState,
+  }
+}
+
 export function savePageHistorySnapshot(snapshot: PageHistorySnapshot) {
   const session = readSessionState()
-  const existingSession = session.snapshots[snapshot.locationKey]
-  const mergedSnapshot = existingSession && existingSession.pageKey === snapshot.pageKey
-    ? {
-        ...existingSession,
-        ...snapshot,
-        scrollPositions: { ...existingSession.scrollPositions, ...snapshot.scrollPositions },
-        uiState: { ...existingSession.uiState, ...snapshot.uiState },
-        entityRevisions: { ...existingSession.entityRevisions, ...snapshot.entityRevisions },
-        completionState: snapshot.completionState ?? existingSession.completionState,
-      }
-    : snapshot
+  const mergedSnapshot = mergeSnapshot(session.snapshots[snapshot.locationKey], snapshot)
   session.snapshots[snapshot.locationKey] = mergedSnapshot
   writeSessionState(session)
 
   const device = readDeviceState()
   const existingDevice = device.snapshots.find((item) => item.pageKey === snapshot.pageKey)
-  const mergedDeviceSnapshot = existingDevice
-    ? {
-        ...existingDevice,
-        ...mergedSnapshot,
-        scrollPositions: { ...existingDevice.scrollPositions, ...mergedSnapshot.scrollPositions },
-        uiState: { ...existingDevice.uiState, ...mergedSnapshot.uiState },
-        entityRevisions: { ...existingDevice.entityRevisions, ...mergedSnapshot.entityRevisions },
-        completionState: mergedSnapshot.completionState ?? existingDevice.completionState,
-      }
-    : mergedSnapshot
+  const mergedDeviceSnapshot = mergeSnapshot(existingDevice, mergedSnapshot)
   device.snapshots = [mergedDeviceSnapshot, ...device.snapshots.filter((item) => item.pageKey !== snapshot.pageKey)]
     .filter((item) => item.expiresAt > Date.now())
     .slice(0, PAGE_HISTORY_MAX_DEVICE_SNAPSHOTS)

@@ -10,7 +10,6 @@ import { FlipCardMindMapPanel } from '@/widgets/mindmap-review-flow'
 import { appConfirm } from '@/shared/components/ui/native-dialog'
 
 export { FlipCardMindMapPanel }
-export const palaceEditorCache = new Map<number, Promise<MindMapEditorState>>()
 export type PersistPalaceEditorOptions = {
   /** Freestyle sets this only for same-document editor_leave reconciliation. */
   reconcileUnits?: boolean

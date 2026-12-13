@@ -1,40 +1,69 @@
-import { isOwnerSkipped, openPlayback, type FxPlayback } from './owner'
-import { resolveFxGate, type FxGate, type FxScene } from './policy'
+import { triggerHaptic } from '@/shared/feedback/haptics'
+import {
+  playWebAudioFeedbackEvent,
+  playWebAudioLandingChime,
+  playWebAudioLayeredPops,
+  type LayeredPopOptions,
+} from '@/shared/feedback/mindmap-audio/webAudioFeedback'
+import { chargeProgress, findAnchor, stampOn } from './domFlourish'
+import { jellyOn } from './jelly'
+import { openPlayback, type FxPlayback } from './owner'
+import { resolveFxGate, type FxGate } from './policy'
 
-// Declaration-merged by recipe modules: `declare module '…/director' { interface FxCueMap { … } }`.
-// eslint-disable-next-line @typescript-eslint/no-empty-object-type
-export interface FxCueMap {}
-
-export type FxCueName = keyof FxCueMap & string
-
-export interface FxStage {
-  gate: FxGate
-  playback: FxPlayback
-  /** Gate of another scene, for recipes that escalate (e.g. a combo milestone). */
-  gateOf: (scene: FxScene) => FxGate
+export interface FxCueMap {
+  'audio.pops': LayeredPopOptions
+  'answer.correct': { paper: HTMLElement }
+  'answer.wrong': { paper: HTMLElement }
+  'round.complete': { quiet?: boolean }
 }
 
-export interface FxRecipe<P> { scene: FxScene; play: (payload: P, stage: FxStage) => void }
+export type FxCueName = keyof FxCueMap
 
 export interface FxCueOptions {
   /** Owner identity; retiring it cancels every pending step of this cue. */
   owner?: string
 }
 
-type AnyRecipe = FxRecipe<never>
-const recipes = new Map<string, AnyRecipe>()
-
-export function defineCue<N extends FxCueName>(name: N, recipe: FxRecipe<FxCueMap[N]>) {
-  recipes.set(name, recipe as unknown as AnyRecipe)
+type Recipes = {
+  [Name in FxCueName]: (payload: FxCueMap[Name], gate: FxGate, playback: FxPlayback) => void
 }
 
-export function cue<N extends FxCueName>(name: N, payload: FxCueMap[N], options: FxCueOptions = {}): FxPlayback | null {
-  const recipe = recipes.get(name) as FxRecipe<FxCueMap[N]> | undefined
-  if (!recipe || typeof window === 'undefined' || (options.owner && isOwnerSkipped(options.owner))) return null
-  const gate = resolveFxGate(recipe.scene)
+const recipes: Recipes = {
+  'audio.pops'(options, gate) {
+    if (gate.sound) playWebAudioLayeredPops({ ...options, volume: gate.volume })
+  },
+  'answer.correct'({ paper }, gate, playback) {
+    if (gate.motion) {
+      jellyOn(paper, 'pop')
+      stampOn(paper, '✓ 答对', 'paper', playback)
+      chargeProgress()
+    }
+    if (gate.sound) playWebAudioLandingChime({ combo: 3, volume: gate.volume })
+  },
+  'answer.wrong'({ paper }, gate) {
+    if (gate.sound) playWebAudioLayeredPops({ role: 'deny', volume: gate.volume })
+    if (gate.motion) jellyOn(paper, 'press')
+  },
+  'round.complete'({ quiet = false }, gate, playback) {
+    const motion = gate.motion && !quiet
+    playback.at(motion ? 280 : 0, () => {
+      if (gate.haptic) triggerHaptic('celebrate')
+      if (motion) {
+        jellyOn(findAnchor('round-summary'), 'pop')
+        playback.at(2300, () => stampOn(document.body, '本轮完成', 'screen', playback))
+      }
+      if (gate.sound) playWebAudioFeedbackEvent({ event: 'session_complete', volume: gate.volume })
+    })
+  },
+}
+
+export function cue<Name extends FxCueName>(name: Name, payload: FxCueMap[Name], options: FxCueOptions = {}): FxPlayback | null {
+  const recipe = recipes[name]
+  if (!recipe || typeof window === 'undefined') return null
+  const gate = resolveFxGate(name === 'round.complete' ? 'completion' : 'review')
   if (!gate.motion && !gate.sound && !gate.haptic) return null
   const playback = openPlayback(options.owner)
-  recipe.play(payload, { gate, playback, gateOf: resolveFxGate })
+  recipe(payload, gate, playback)
   // Recipes that only perform synchronous work should not leave an idle owner entry.
   playback.finish()
   return playback

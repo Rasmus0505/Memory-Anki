@@ -21,7 +21,7 @@ export function shouldApplyLiveStudyView(input: {
   return 'apply'
 }
 
-export function countRevealedNodes(raw: unknown) {
+function countRevealedNodes(raw: unknown) {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return 0
   return Object.values(raw as Record<string, unknown>).filter((value) => value === 'revealed').length
 }
@@ -43,24 +43,6 @@ export function isPassiveLiveStudyFollower(input: {
   if (!input.remoteSurface || input.remoteSurface === 'idle') return false
   if (input.localSurface) return input.remoteSurface === input.localSurface
   return true
-}
-
-export type FreestyleLiveFollowAction =
-  | 'skip' | 'wait-queue' | 'seek' | 'apply' | 'consume-revision' | 'abandon'
-
-export function resolveFreestyleLiveFollowAction(input: {
-  applyDecision: 'skip' | 'consume-revision' | 'apply'
-  remoteCardId: string | null
-  localCardId: string | null
-  queueCardIds: string[]
-}): FreestyleLiveFollowAction {
-  if (input.applyDecision === 'skip') return 'skip'
-  if (input.applyDecision === 'consume-revision') return 'consume-revision'
-  if (!input.remoteCardId) return 'apply'
-  if (input.localCardId === input.remoteCardId) return 'apply'
-  if (input.queueCardIds.includes(input.remoteCardId)) return 'seek'
-  if (input.queueCardIds.length === 0) return 'wait-queue'
-  return 'abandon'
 }
 
 export function shouldPublishLiveStudyView(input: {

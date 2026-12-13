@@ -18,16 +18,6 @@ export function SkeletonPageHeader({ actions = 0, titleClassName = 'h-8 w-32', w
   )
 }
 
-/** Toolbar placeholder: one search field plus compact action buttons. */
-export function SkeletonToolbar({ buttons = 1, framed = false }: { buttons?: number; framed?: boolean }) {
-  return (
-    <div className={cn('flex items-center gap-3', framed && 'rounded-lg border p-4')}>
-      <Skeleton className="h-9 max-w-xs flex-1 rounded-md" />
-      {Array.from({ length: buttons }).map((_, i) => (<Skeleton key={i} className="size-9 rounded-md" />))}
-    </div>
-  )
-}
-
 /** Repeated list row placeholder: icon, two text lines, and optional trailing badge. */
 export function SkeletonListRows({
   rows = 3,

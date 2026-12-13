@@ -35,18 +35,6 @@ export interface LiveStudyCommandResponse {
   projection: LiveStudyProjection
 }
 
-const STUDY_FOLLOW_PREFIXES = ['/freestyle']
-const STUDY_FOLLOW_PATTERNS = [/^\/palaces\/\d+$/, /^\/palaces\/\d+\/quiz$/, /^\/english\/listening\/courses\/\d+$/]
-
-function pathnameOf(path: string) {
-  return path.split('?')[0] || '/'
-}
-
-function isPrimaryFreestylePath(pathname: string) {
-  const path = pathnameOf(pathname)
-  return path === '/freestyle' || path.startsWith('/freestyle/')
-}
-
 export function preferNewerLiveStudyProjection(
   current: LiveStudyProjection,
   incoming: LiveStudyProjection,
@@ -73,32 +61,6 @@ export function emptyLiveStudyProjection(): LiveStudyProjection {
 
 export function isLiveStudySurface(value: unknown): value is LiveStudySurface {
   return typeof value === 'string' && (LIVE_STUDY_SURFACES as readonly string[]).includes(value)
-}
-
-export function liveStudySurfaceFromPath(pathname: string): LiveStudySurface | null {
-  const path = pathnameOf(pathname)
-  if (isPrimaryFreestylePath(path)) return 'freestyle'
-  if (/^\/palaces\/\d+\/quiz$/.test(path)) return 'palace_quiz'
-  if (/^\/palaces\/\d+$/.test(path)) return 'mindmap_review'
-  if (/^\/english\/listening\/courses\/\d+$/.test(path)) return 'english_course'
-  return null
-}
-
-export function isFollowableStudyPath(pathname: string) {
-  if (pathname === '/' || pathname === '') return true
-  if (STUDY_FOLLOW_PREFIXES.some((prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`))) { return true }
-  return STUDY_FOLLOW_PATTERNS.some((pattern) => pattern.test(pathname))
-}
-
-export function shouldFollowLiveRoute(_input: {
-  localPath: string
-  isController: boolean
-  surface: LiveStudySurface
-  route: string
-}) {
-  // Route ownership is device-local. Live presence shares learning progress,
-  // not navigation: each client keeps its own workspace and current card.
-  return false
 }
 
 function readString(value: unknown) {

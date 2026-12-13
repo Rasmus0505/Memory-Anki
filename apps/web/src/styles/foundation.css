@@ -534,32 +534,11 @@ input:focus-visible, textarea:focus-visible, select:focus-visible, [contentedita
   pointer-events: none;
 }
 
-/* === QUIZ REMEDIATION & CAUSAL TELEMETRY === */
-.ma-ai-quiz-card {
-  position: relative; border-color: color-mix(in oklab, var(--color-ai-border) 55%, var(--color-border));
-  background: linear-gradient(180deg, var(--color-ai-surface) 0%, var(--color-card) 38%);
-}
-
-.ma-ai-quiz-card::before {
-  content: ''; position: absolute; inset: 0 0 auto 0; height: 3px;
-  border-radius: var(--radius-xl) var(--radius-xl) 0 0;
-  background: repeating-linear-gradient( 90deg, var(--color-ai-accent) 0 10px, transparent 10px 15px, var(--color-warning) 15px 25px, transparent 25px 30px );
-  opacity: 0.78; pointer-events: none;
-}
-
 @keyframes ma-jelly-pop {
   0% { transform: scale(0.94); }
   45% { transform: scaleX(1.03) scaleY(0.97); }
   75% { transform: scaleX(0.99) scaleY(1.02); }
   100% { transform: scale(1); }
-}
-
-@keyframes ma-jelly-shake {
-  0%, 100% { transform: translateX(0); }
-  20% { transform: translateX(-5px); }
-  45% { transform: translateX(5px); }
-  70% { transform: translateX(-3px); }
-  88% { transform: translateX(2px); }
 }
 
 .ma-jelly-chip {
@@ -568,7 +547,6 @@ input:focus-visible, textarea:focus-visible, select:focus-visible, [contentedita
 
 .ma-jelly-chip:active:not(:disabled) { transform: scaleX(1.025) scaleY(0.96); }
 .ma-jelly-pop { animation: ma-jelly-pop 240ms var(--ease-spring-soft) both; }
-.ma-jelly-shake { animation: ma-jelly-shake 280ms ease-out both; }
 
 .ma-pair-tone-0 {
   border-color: color-mix(in oklab, var(--color-subject-1) 55%, transparent);
@@ -596,6 +574,6 @@ input:focus-visible, textarea:focus-visible, select:focus-visible, [contentedita
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .ma-jelly-pop, .ma-jelly-shake { animation: none; }
+  .ma-jelly-pop { animation: none; }
   .ma-jelly-chip:active:not(:disabled) { transform: none; }
 }

@@ -56,7 +56,6 @@ export {
   readMemoryAnkiShortcuts,
   resetMemoryAnkiShortcuts,
   RESERVED_FLIP_SHORTCUT_CODES,
-  resolveFlipCardPageDirection,
   sanitizeMemoryAnkiShortcutMap,
   useMemoryAnkiShortcutMap,
   useMemoryAnkiShortcuts,

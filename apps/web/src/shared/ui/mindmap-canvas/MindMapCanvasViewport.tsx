@@ -61,7 +61,6 @@ interface MindMapCanvasViewportProps {
   mobileGuided?: boolean
   /** Explicit `guided` policy only: one-finger drag belongs to a parent scroller (freestyle feed). */
   yieldOneFingerPan?: boolean
-  preserveViewport?: boolean
 }
 
 export function MindMapCanvasViewport({

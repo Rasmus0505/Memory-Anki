@@ -1,11 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type PropsWithChildren } from 'react'
-import { useLocation, useNavigate } from 'react-router-dom'
 import { consumeLiveStudyStream, publishLiveStudyCommand } from '@/modules/session/domain/session-entity/api/liveStudyApi'
 import {
   emptyLiveStudyProjection,
   preferNewerLiveStudyProjection,
   readLiveStudyClientId,
-  shouldFollowLiveRoute,
   type LiveStudyProjection,
 } from '@/modules/session/domain/session-entity/model/live-study/liveStudyModel'
 import {
@@ -28,10 +26,6 @@ export function LiveStudyPresenceProvider({ children }: PropsWithChildren) {
   const [projection, setProjection] = useState<LiveStudyProjection>(emptyLiveStudyProjection)
   const [connected, setConnected] = useState(false)
   const applyingRemoteRef = useRef(false)
-  const projectionRef = useRef(projection)
-  const navigate = useNavigate()
-  const location = useLocation()
-  projectionRef.current = projection
   const isController = projection.controllerClientId === clientId
 
   const publish = useCallback((patch: LiveStudyPublishPatch) => {
@@ -162,14 +156,6 @@ export function LiveStudyPresenceProvider({ children }: PropsWithChildren) {
       controller?.abort()
     }
   }, [clientId])
-
-  useEffect(() => {
-    const localPath = `${location.pathname}${location.search}`
-    if (
-      !shouldFollowLiveRoute({ localPath, isController, surface: projection.surface, route: projection.route })
-    ) return
-    navigate(projection.route, { replace: true })
-  }, [isController, location.pathname, location.search, navigate, projection.route, projection.surface])
 
   const value = useMemo(
     () => ({ clientId, projection, isController, connected, publish }),

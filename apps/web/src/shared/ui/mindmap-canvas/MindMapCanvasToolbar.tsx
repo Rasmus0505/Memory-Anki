@@ -60,8 +60,6 @@ interface MindMapCanvasToolbarProps {
   onCollapseDeepBranches?: () => void
   onToggleSystemFullscreen?: () => void
   onToggleWebpageFullscreen?: () => void
-  /** @deprecated Prefer dual toggles; kept for single-control callers. */
-  onToggleFocusMode?: () => void
   onUndo?: () => void
   onRedo?: () => void
 }
@@ -105,14 +103,11 @@ export function MindMapCanvasToolbar({
   onCollapseDeepBranches,
   onToggleSystemFullscreen,
   onToggleWebpageFullscreen,
-  onToggleFocusMode,
   onUndo,
   onRedo,
 }: MindMapCanvasToolbarProps) {
   const systemActive = presentationMode === 'native'
   const webpageActive = presentationMode === 'viewport' || (!showSystemFullscreenControl && focusMode)
-  const handleSystemToggle = onToggleSystemFullscreen ?? onToggleFocusMode
-  const handleWebpageToggle = onToggleWebpageFullscreen ?? onToggleFocusMode
   const isArticleMode = viewMode === 'article'
 
   return (
@@ -280,7 +275,7 @@ export function MindMapCanvasToolbar({
       {showSystemFullscreenControl ? (
         <button
           type="button"
-          onClick={handleSystemToggle}
+          onClick={onToggleSystemFullscreen}
           className={toolbarButtonClass(systemActive)}
           title={systemActive ? '退出系统全屏' : '进入系统全屏'}
         >
@@ -289,7 +284,7 @@ export function MindMapCanvasToolbar({
       ) : null}
       <button
         type="button"
-        onClick={handleWebpageToggle}
+        onClick={onToggleWebpageFullscreen}
         className={toolbarButtonClass(webpageActive)}
         title={ showSystemFullscreenControl ? webpageActive ? '退出网页全屏' : '进入网页全屏' : webpageActive ? '退出全屏' : '进入全屏' }
       >

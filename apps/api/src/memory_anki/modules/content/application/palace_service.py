@@ -42,14 +42,7 @@ def list_deleted_palaces(session: Session) -> list[Palace]:
 
 
 def list_catalog_palaces_by_subject(session: Session, subject_id: int | None, search: str = ""):
-    palaces = list_catalog_palaces(session, search)
-    if subject_id is None:
-        return palaces
-    return [
-        palace
-        for palace in palaces
-        if any(subject.id == subject_id for subject in (getattr(palace, "subjects", []) or []))
-    ]
+    return _palaces_in_subject(list_catalog_palaces(session, search), subject_id)
 
 
 def list_catalog_palaces_for_lookup(

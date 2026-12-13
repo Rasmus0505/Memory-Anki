@@ -3,7 +3,7 @@ import { useNavigate, useParams } from 'react-router-dom'
 import { toast } from '@/shared/feedback/toast'
 import type { MindMapSelection } from '@/modules/content/domain/mindmap-document-entity'
 import type { ImportApplyContext } from '@/shared/api/contracts/imports'
-import type { MindMapFeedbackEvent, MindMapFeedbackFxPayload } from '@/shared/feedback/feedbackEvents'
+import type { MindMapFeedbackFxPayload } from '@/shared/feedback/feedbackEvents'
 import { useRouteResidency } from '@/shared/routing/RouteResidency'
 import { usePalaceEditorDocument } from '@/modules/content/ui/palace-edit/hooks/usePalaceEditorDocument'
 import { usePalacePracticeMode } from '@/modules/content/ui/palace-edit/hooks/usePalacePracticeMode'
@@ -19,11 +19,6 @@ import {
 } from '@/shared/events/palaceEditorLeaveGate'
 export type { PalaceMeta } from '@/modules/content/ui/palace-edit/model/palace-edit-types'
 
-function readSelectionNodeUid(nodes: MindMapSelection[]) {
-  const node = nodes[0] ?? null
-  return node?.uid ? String(node.uid) : null
-}
-
 export function usePalaceEditPage() {
   const { isActive, fullPath } = useRouteResidency()
   const { id } = useParams()
@@ -36,8 +31,6 @@ export function usePalaceEditPage() {
   const [mindMapFullscreen, setMindMapFullscreen] = useState(false)
   const [feedbackFxSignal, setFeedbackFxSignal] = useState<MindMapFeedbackFxPayload | null>(null)
   const hardUnloadRef = useRef(false)
-  const feedbackFxNonceRef = useRef(0)
-  const selectedNodeUidRef = useRef<string | null>(null)
   const documentStateRef = useRef<ReturnType<typeof usePalaceEditorDocument> | null>(null)
 
   const documentState = usePalaceEditorDocument({ palaceId, setReplaceSyncVersion })
@@ -48,7 +41,6 @@ export function usePalaceEditPage() {
   const selectedNodeUid = selectedNode?.uid ? String(selectedNode.uid) : null
 
   const handlePracticeCurrentNodeUid = useCallback((uid: string | null) => {
-    selectedNodeUidRef.current = uid
     if (!uid) {
       setSelectedNodes([])
       return
@@ -75,61 +67,17 @@ export function usePalaceEditPage() {
     onAfterRestore: () => setReplaceSyncVersion((value) => value + 1),
   })
 
-  useEffect(() => { selectedNodeUidRef.current = selectedNodeUid }, [selectedNodeUid])
-
   // Mode switches re-anchor via the canvas sceneTransitionKey (previous center card).
   // Do not force-focus the selected node — that jumps the camera away from what the user was viewing.
-  const enterInlinePractice = useCallback(() => { practice.enterInlinePractice() }, [practice])
-
-  const exitInlinePractice = useCallback(() => { practice.exitInlinePractice() }, [practice])
-
-  const toggleInlinePractice = useCallback(() => { practice.toggleInlinePractice() }, [practice])
-
-  const handleMindMapNodeActive = useCallback((nodes: MindMapSelection[]) => {
-    selectedNodeUidRef.current = readSelectionNodeUid(nodes)
-    setSelectedNodes(nodes)
-  }, [])
-
   const handleInlinePracticeNodeClick = useCallback((nodes: MindMapSelection[]) => {
-    if (practice.editorMode === 'recall') {
-      selectedNodeUidRef.current = readSelectionNodeUid(nodes)
-      setSelectedNodes(nodes)
-    }
+    if (practice.editorMode === 'recall') setSelectedNodes(nodes)
     practice.handleInlinePracticeNodeClick(nodes)
   }, [practice])
 
   const handleInlinePracticeNodeContextMenu = useCallback((nodes: MindMapSelection[]) => {
-    if (practice.editorMode === 'recall') {
-      selectedNodeUidRef.current = readSelectionNodeUid(nodes)
-      setSelectedNodes(nodes)
-    }
+    if (practice.editorMode === 'recall') setSelectedNodes(nodes)
     practice.handleInlinePracticeNodeContextMenu(nodes)
   }, [practice])
-
-  const emitFeedbackFx = useCallback(
-    (
-      type: MindMapFeedbackEvent,
-      options: {
-        nodeUid?: string | null
-        relatedNodeUids?: string[]
-        lineMode?: MindMapFeedbackFxPayload['lineMode']
-        intensity?: MindMapFeedbackFxPayload['intensity']
-        source?: string
-      } = {},
-    ) => {
-      feedbackFxNonceRef.current += 1
-      setFeedbackFxSignal({
-        type,
-        nodeUid: options.nodeUid ?? selectedNode?.uid ?? null,
-        relatedNodeUids: options.relatedNodeUids ?? (selectedNode?.uid ? [String(selectedNode.uid)] : []),
-        intensity: options.intensity ?? 'full',
-        lineMode: options.lineMode ?? 'confirm',
-        source: options.source,
-        nonce: feedbackFxNonceRef.current,
-      })
-    },
-    [selectedNode?.uid],
-  )
 
   const handleMindMapEditorStateChange = useCallback(
     (nextState: MindMapEditorState) => { documentState.handleMindMapEditorStateChange(nextState) },
@@ -230,7 +178,6 @@ export function usePalaceEditPage() {
 
   useEffect(() => {
     setSelectedNodes([])
-    selectedNodeUidRef.current = null
     setFeedbackFxSignal(null)
   }, [palaceId])
 
@@ -270,10 +217,10 @@ export function usePalaceEditPage() {
 
   const toggleMindMapFullscreen = useCallback(
     (active?: boolean) => {
-      emitFeedbackFx('mode_switch', { source: 'mind_map_immersive_toggle' })
+      setFeedbackFxSignal({ type: 'mode_switch', nodeUid: selectedNode?.uid ?? null, source: 'mind_map_immersive_toggle' })
       setMindMapFullscreen((current) => (typeof active === 'boolean' ? active : !current))
     },
-    [emitFeedbackFx],
+    [selectedNode?.uid],
   )
 
   const statusBadge: StatusBadgeState = versions.statusBadge
@@ -285,11 +232,9 @@ export function usePalaceEditPage() {
     title: palaceTitle,
     openPalace,
     editorMode: practice.editorMode,
-    enterPreview: practice.enterPreview,
     versionOpen: versions.versionOpen,
     setVersionOpen: versions.setVersionOpen,
     mindMapFullscreen,
-    setMindMapFullscreen,
     toggleMindMapFullscreen,
     versions: versions.versions,
     removedDuplicateCount: versions.removedDuplicateCount,
@@ -308,11 +253,9 @@ export function usePalaceEditPage() {
     modeFocusRequestNonce: 0,
     replaceSyncVersion,
     selectedNodes,
-    selectedNode,
     feedbackFxSignal,
-    reviewFxSignal: practice.feedback.reviewFxSignal,
-    setSelectedNodes,
-    handleMindMapNodeActive,
+    reviewFxSignal: practice.reviewFxSignal,
+    handleMindMapNodeActive: setSelectedNodes,
     setEditorState: documentState.setEditorState,
     hasUnsavedChanges: documentState.hasUnsavedChanges,
     saveStatus: documentState.saveStatus,
@@ -327,13 +270,11 @@ export function usePalaceEditPage() {
     isCreatingDraft: documentState.isCreatingDraft,
     handleCreateBlankPalace,
     handleMindMapEditorStateChange,
-    enterInlinePractice,
-    exitInlinePractice,
-    toggleInlinePractice,
+    enterInlinePractice: practice.enterInlinePractice,
+    exitInlinePractice: practice.exitInlinePractice,
     flipCardRevealSettings: practice.flipCardRevealSettings,
     handleInlinePracticeNodeClick,
     handleInlinePracticeNodeContextMenu,
-    restartInlinePractice: practice.restartInlinePractice,
     handleOpenVersions: versions.handleOpenVersions,
     handlePreviewVersion: versions.handlePreviewVersion,
     handleCloseVersions: versions.handleCloseVersions,

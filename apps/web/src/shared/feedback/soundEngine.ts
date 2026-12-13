@@ -169,7 +169,7 @@ if (typeof document !== 'undefined') {
   window.addEventListener('focus', revive)
 }
 
-export function getSharedAudioContext() {
+function getSharedAudioContext() {
   const AudioContextCtor = resolveAudioContextConstructor()
   if (!AudioContextCtor) return null
   discardDeadContext()
@@ -177,14 +177,14 @@ export function getSharedAudioContext() {
   return sharedAudioContext
 }
 
-export function sharedAudioStartTime(context: AudioContext, offsetMs = 0) {
+function sharedAudioStartTime(context: AudioContext) {
   const latency = typeof context.baseLatency === 'number' && Number.isFinite(context.baseLatency)
     ? Math.min(0.05, Math.max(0, context.baseLatency))
     : 0
-  return context.currentTime + Math.max(AUDIO_SCHEDULE_LEAD_S, latency) + Math.max(0, offsetMs) / 1000
+  return context.currentTime + Math.max(AUDIO_SCHEDULE_LEAD_S, latency)
 }
 
-export function runWithSharedAudioContext(play: (context: AudioContext) => void) {
+function runWithSharedAudioContext(play: (context: AudioContext) => void) {
   const context = getSharedAudioContext()
   if (!context) return
   if (isAudible(context)) {
@@ -251,10 +251,6 @@ function makeRoomIR(context: AudioContext): AudioBuffer | null {
     }
   }
   return ir
-}
-
-export function sharedAudioOutput(context: AudioContext): AudioNode {
-  return getAudioBus(context).dry
 }
 
 function getAudioBus(context: AudioContext): AudioBus {
@@ -593,10 +589,4 @@ export function playLayeredSound(spec: MixSpec, tier: SoundTier, volume: number,
     const t0 = sharedAudioStartTime(context)
     recipe(makeMixPlayer(context, gain, t0, spec))
   })
-}
-
-export function __resetSoundEngineForTests() {
-  sharedAudioContext = null
-  pendingSound = null
-  stateListenerContext = null
 }

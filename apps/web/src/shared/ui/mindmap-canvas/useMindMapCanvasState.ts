@@ -1,15 +1,11 @@
-import { useCallback, useEffect, useMemo, type RefObject, useRef, useState, type MouseEvent } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type MouseEvent } from 'react'
 import {
-  type OnEdgesChange,
-  type OnNodesChange,
   useEdgesState,
   useNodesState,
   type Edge,
-  type EdgeMouseHandler,
   type Node,
   type Viewport,
 } from '@xyflow/react'
-import type { ContextMenuAction } from './NodeContextMenu'
 import { applyMindMapLayout, type NodeSize } from './layout'
 import { buildEdgeActions, buildNodeActions } from './mindMapCanvasActions'
 import { buildDisplayEdges, buildDisplayNodes } from './mindMapCanvasDisplay'
@@ -35,8 +31,6 @@ export interface MarkColorFlyoutState {
 }
 
 type UseMindMapCanvasStateProps = MindMapCanvasProps & {
-  toolbarVisible?: boolean
-  onHostRefresh?: () => void
   hostRefreshEpoch?: number
   controlledViewport: Viewport
   onControlledViewportChange: (viewport: Viewport) => void
@@ -77,63 +71,7 @@ function isSameMindMapEdges(current: Edge[], next: Edge[]): boolean {
   return true
 }
 
-export interface UseMindMapCanvasStateResult {
-  frameRef: RefObject<HTMLDivElement | null>
-  canvasRef: RefObject<HTMLDivElement | null>
-  ctxMenu: { x: number; y: number; nodeId: string; targetNodeIds: string[] } | null
-  edgeMenu: { x: number; y: number; edgeId: string; sourceId: string; targetId: string } | null
-  canvasSize: { width: number; height: number }
-  isCanvasReady: boolean
-  displayNodes: Node[]
-  displayEdges: Edge[]
-  isDraggingNode: boolean
-  mobileGuidedActive: boolean
-  yieldOneFingerPan: boolean
-  nodeActions: ContextMenuAction[]
-  edgeActions: ContextMenuAction[]
-  markColorFlyout: MarkColorFlyoutState | null
-  canShowHistoryControls: boolean
-  canUndo: boolean
-  canRedo: boolean
-  runFitView: (duration?: number) => void
-  fitSelectionBranch: () => void
-  expandSelectionSubtree: () => void
-  expandSubtree: (nodeId: string) => void
-  expandAllBranches: () => void
-  collapseDeepBranches: () => void
-  zoomInCanvas: () => void
-  zoomOutCanvas: () => void
-  resetLayout: () => void
-  refreshCanvas: () => void
-  closeNodeMenu: () => void
-  closeEdgeMenu: () => void
-  closeMarkColorFlyout: () => void
-  pickMarkColor: (color: string) => void
-  clearMarkColor: () => void
-  onNodesChange: OnNodesChange<Node>
-  onEdgesChange: OnEdgesChange<Edge>
-  handleNodeClick: (event: MouseEvent, node: Node) => void
-  handleNodeDoubleClick: (event: MouseEvent, node: Node) => void
-  handleNodeContextMenu: (event: MouseEvent, node: Node) => void
-  handleNodeMouseEnter: (event: MouseEvent, node: Node) => void
-  handleNodeMouseLeave: (event: MouseEvent, node: Node) => void
-  handleNodeDragStart: (event: unknown, node: Node) => void
-  handleNodeDrag: (event: unknown, node: Node) => void
-  handleNodeDragStop: (event: unknown, node: Node) => void
-  handleEdgeClick: EdgeMouseHandler
-  handleEdgeDoubleClick: EdgeMouseHandler
-  handlePaneClick: () => void
-  handleMoveStart: ReturnType<typeof useMindMapViewport>['handleMoveStart']
-  handleMove: ReturnType<typeof useMindMapViewport>['handleMove']
-  handleMoveEnd: ReturnType<typeof useMindMapViewport>['handleMoveEnd']
-  handleViewportChange: ReturnType<typeof useMindMapViewport>['handleViewportChange']
-  panViewportBy: ReturnType<typeof useMindMapViewport>['panViewportBy']
-  endViewportPan: ReturnType<typeof useMindMapViewport>['endViewportPan']
-  preserveViewport: boolean
-  controlledViewport: Viewport
-}
-
-export function useMindMapCanvasState(props: UseMindMapCanvasStateProps): UseMindMapCanvasStateResult {
+export function useMindMapCanvasState(props: UseMindMapCanvasStateProps) {
   const {
     graphData,
     selectedNodeId,
@@ -155,7 +93,6 @@ export function useMindMapCanvasState(props: UseMindMapCanvasStateProps): UseMin
     onMarkColorNodes,
     onToggleQuestionCards,
     onRelocate,
-    onReparent,
     onExtractSelection,
     onEdit,
     canUndo = false,
@@ -165,7 +102,6 @@ export function useMindMapCanvasState(props: UseMindMapCanvasStateProps): UseMin
     focusMode = false,
     onEdgeDelete,
     onEdgeInsert,
-    onReorderSibling,
     onMoveUp,
     onMoveDown,
     canMoveUp,
@@ -192,7 +128,6 @@ export function useMindMapCanvasState(props: UseMindMapCanvasStateProps): UseMin
     onUserZoomChange,
     sceneTransitionKey = null,
     viewCommand = null,
-    onHostRefresh,
     hostRefreshEpoch = 0,
     controlledViewport,
     onControlledViewportChange,
@@ -433,7 +368,6 @@ export function useMindMapCanvasState(props: UseMindMapCanvasStateProps): UseMin
     readonly,
     graphData,
     collapsedNodeIds,
-    nodeSizeVersion,
     measuredNodeSizesRef,
     isDraggingNodeRef,
     setNodes,
@@ -442,8 +376,6 @@ export function useMindMapCanvasState(props: UseMindMapCanvasStateProps): UseMin
     selectedNodeIds,
     onEdit,
     onRelocate,
-    onReparent,
-    onReorderSibling,
     checkOverlap: viewport.checkOverlap,
     flushPendingMeasuredNodeSizes: viewport.flushPendingMeasuredNodeSizes,
     closeEdgeMenu: menus.closeEdgeMenu,
@@ -461,7 +393,6 @@ export function useMindMapCanvasState(props: UseMindMapCanvasStateProps): UseMin
     resetDragState,
   } = drag
   const { clearEdgeSelection } = menus
-  const { runFitView } = viewport
   // Practice: long-press = hide branch (via contextActionOnly). Edit: long-press = desktop right-click menu.
   const touchLongPressEnabled = (practiceModeActive || !readonly) && !textInteractionActive
   const handleTouchLongPress = useCallback(
@@ -538,8 +469,6 @@ export function useMindMapCanvasState(props: UseMindMapCanvasStateProps): UseMin
   const displayNodes = useMemo(() => {
     const nextDisplayNodes = buildDisplayNodes({
       nodes,
-      // Structure drag freezes layout: only drop chrome / source ghost, no position preview.
-      previewNodes: [],
       previewState,
       previousDisplayNodes: displayNodesRef.current,
       sourceId: draggingNodeIdRef.current,
@@ -749,28 +678,6 @@ export function useMindMapCanvasState(props: UseMindMapCanvasStateProps): UseMin
     [menus.edgeMenu, menus.handleEdgeDelete, menus.handleEdgeInsert],
   )
 
-  const resetLayout = useCallback(() => {
-    dispatchGlobalFeedback('toolbar_action', { origin: 'toolbar', label: 'LAYOUT' })
-    const { nodes: newNodes, edges: newEdges } = applyMindMapLayout(
-      graphData,
-      measuredNodeSizesRef.current,
-      collapsedNodeIds,
-    )
-    setNodes(newNodes)
-    setEdges(newEdges)
-    clearEdgeSelection()
-    resetDragState()
-    runFitView()
-  }, [clearEdgeSelection, collapsedNodeIds, graphData, resetDragState, runFitView, setEdges, setNodes])
-
-  const refreshCanvas = useCallback(() => {
-    if (onHostRefresh) {
-      onHostRefresh()
-      return
-    }
-    resetLayout()
-  }, [onHostRefresh, resetLayout])
-
   return {
     frameRef,
     canvasRef,
@@ -789,16 +696,11 @@ export function useMindMapCanvasState(props: UseMindMapCanvasStateProps): UseMin
     canShowHistoryControls: Boolean(onUndo || onRedo),
     canUndo,
     canRedo,
-    runFitView,
+    runFitView: viewport.runFitView,
     fitSelectionBranch,
     expandSelectionSubtree,
-    expandSubtree,
     expandAllBranches,
     collapseDeepBranches,
-    zoomInCanvas: viewport.zoomInCanvas,
-    zoomOutCanvas: viewport.zoomOutCanvas,
-    resetLayout,
-    refreshCanvas,
     closeNodeMenu: menus.closeNodeMenu,
     closeEdgeMenu: menus.closeEdgeMenu,
     closeMarkColorFlyout,
@@ -823,7 +725,6 @@ export function useMindMapCanvasState(props: UseMindMapCanvasStateProps): UseMin
     handleViewportChange: viewport.handleViewportChange,
     panViewportBy: viewport.panViewportBy,
     endViewportPan: viewport.endViewportPan,
-    preserveViewport: viewport.preserveViewport,
     controlledViewport: viewport.controlledViewport,
   }
 }

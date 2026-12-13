@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { getPalaceEditorApi } from '@/modules/content/public'
-import type { MindMapEditorState, PalaceGroupedItem, PalaceGroupedListResponse } from '@/shared/api/contracts'
+import type { MindMapEditorState, PalaceGroupedItem } from '@/shared/api/contracts'
 import { stripMindMapHtml } from '@/shared/lib/mindmapRichText'
 
 export function shouldBlockMemoryLookupClose(input: {
@@ -28,21 +28,6 @@ export function describeMemoryLookupPreview(input: {
   if (input.centeredOnSearch) return '搜索命中已置于中央 · 改动会自动保存'
   if (input.centeredOnBinding) return '绑定节点已置于中央 · 改动会自动保存'
   return input.compact ? '改动会自动保存' : '直接修改节点，改动会自动保存。'
-}
-
-export function createEmptyGroupedData(): PalaceGroupedListResponse {
-  return { groups: [], ungrouped: [], subjects: [] }
-}
-
-export function flattenPalaces(data: Pick<PalaceGroupedListResponse, 'subjects'>): PalaceGroupedItem[] {
-  const list: PalaceGroupedItem[] = []
-  for (const subject of data.subjects) {
-    for (const group of subject.chapter_groups) {
-      list.push(...group.palaces)
-    }
-    list.push(...subject.ungrouped_palaces)
-  }
-  return list
 }
 
 export function getPalaceTitle(palace: PalaceGroupedItem) {
@@ -118,22 +103,20 @@ function editorNodeStoredText(node: unknown): string {
 interface EditorNodeLocation {
   uid: string
   depth: number
-  ancestorUids: string[]
   storedText: string
 }
 
 function walkEditorNodeLocations(doc: unknown): EditorNodeLocation[] {
   const locations: EditorNodeLocation[] = []
-  const visit = (node: unknown, depth: number, ancestorUids: string[]) => {
+  const visit = (node: unknown, depth: number) => {
     if (!node || typeof node !== 'object') return
     const uid = editorNodeUid(node)
-    if (uid) locations.push({ uid, depth, ancestorUids, storedText: editorNodeStoredText(node) })
+    if (uid) locations.push({ uid, depth, storedText: editorNodeStoredText(node) })
     const children = (node as { children?: unknown }).children
     if (!Array.isArray(children)) return
-    const nextAncestors = uid ? [...ancestorUids, uid] : ancestorUids
-    for (const child of children) visit(child, depth + 1, nextAncestors)
+    for (const child of children) visit(child, depth + 1)
   }
-  visit(editorDocRoot(doc), 0, [])
+  visit(editorDocRoot(doc), 0)
   return locations
 }
 
@@ -152,62 +135,37 @@ export function normalizeMemoryLookupFocusNodeUids(
   return result
 }
 
-function pickDeepestEditorNodeUid(
-  locations: readonly EditorNodeLocation[],
-  requestedUids: readonly string[],
-  preferredAncestorUid?: string | null,
-): string | null {
-  if (requestedUids.length === 0 || locations.length === 0) return null
-  const requested = new Set(requestedUids)
-  const matches = locations.filter((location) => requested.has(location.uid))
-  if (matches.length === 0) return null
-  const ancestor = typeof preferredAncestorUid === 'string' ? preferredAncestorUid.trim() : ''
-  const scoped = ancestor
-    ? matches.filter((location) => location.uid === ancestor || location.ancestorUids.includes(ancestor))
-    : matches
-  const pool = scoped.length > 0 ? scoped : matches
-  const picked = [...pool].sort((left, right) => {
-    if (right.depth !== left.depth) return right.depth - left.depth
-    return left.uid.localeCompare(right.uid)
-  })[0]
-  return picked?.uid ?? null
-}
-
 /**
  * Prefer the deepest requested bound node that exists in the loaded tree.
  * Keeps the full palace; missing requests fall back to the palace root.
  */
 export function resolveMemoryLookupFocusNodeUid(
   editorState: MindMapEditorState | null,
-  requestedNodeUid?: string | null | readonly (string | null | undefined)[],
-  preferredAncestorUid?: string | null,
+  requested: readonly string[],
 ): string | null {
   const rootUid = getRootNodeUid(editorState)
-  const requested = normalizeMemoryLookupFocusNodeUids(requestedNodeUid)
   if (requested.length === 0) return rootUid
   if (!editorState?.editor_doc) return requested[requested.length - 1] ?? rootUid
-  const locations = walkEditorNodeLocations(editorState.editor_doc)
-  return pickDeepestEditorNodeUid(locations, requested, preferredAncestorUid) ?? rootUid
+  const uids = new Set(requested)
+  let best: EditorNodeLocation | null = null
+  for (const node of walkEditorNodeLocations(editorState.editor_doc)) {
+    if (!uids.has(node.uid)) continue
+    if (!best || node.depth > best.depth || (node.depth === best.depth && node.uid.localeCompare(best.uid) < 0)) {
+      best = node
+    }
+  }
+  return best?.uid ?? rootUid
 }
 
-export interface MemoryLookupKeywordHits {
-  /** Nodes whose visible text contains the keyword, in document order (root included). */
-  nodeUids: string[]
-  /** First hit that is not the palace root; null keeps the default camera. */
-  focusNodeUid: string | null
-}
-
-export function findMemoryLookupKeywordHits(
+export function findMemoryLookupKeywordFocus(
   editorState: MindMapEditorState | null,
   query: string,
-): MemoryLookupKeywordHits {
+): string | null {
   const needle = query.trim().toLocaleLowerCase()
-  if (!needle || !editorState?.editor_doc) return { nodeUids: [], focusNodeUid: null }
+  if (!needle || !editorState?.editor_doc) return null
   const rootUid = getRootNodeUid(editorState)
-  const nodeUids = walkEditorNodeLocations(editorState.editor_doc)
-    .filter((location) => stripMindMapHtml(location.storedText).toLocaleLowerCase().includes(needle))
-    .map((location) => location.uid)
-  return { nodeUids, focusNodeUid: nodeUids.find((uid) => uid !== rootUid) ?? null }
+  return walkEditorNodeLocations(editorState.editor_doc)
+    .find((node) => node.uid !== rootUid && stripMindMapHtml(node.storedText).toLocaleLowerCase().includes(needle))?.uid ?? null
 }
 
 export interface MemoryLookupBindingLike {

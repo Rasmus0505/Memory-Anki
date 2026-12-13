@@ -4,13 +4,7 @@ import type { ArticleFontScale } from './mindMapArticleModel'
 const FONT_SCALE_STORAGE_KEY = 'memory-anki:mindmap-article:font-scale:v1'
 const TOC_OPEN_STORAGE_KEY = 'memory-anki:mindmap-article:toc-open:v1'
 
-export const ARTICLE_FONT_SCALE_OPTIONS: ReadonlyArray<{ value: ArticleFontScale; label: string; shortLabel: string }> = [
-  { value: 'compact', label: '紧凑字号', shortLabel: '小' },
-  { value: 'comfortable', label: '舒适字号', shortLabel: '中' },
-  { value: 'large', label: '大号阅读', shortLabel: '大' },
-]
-
-export function isArticleFontScale(value: unknown): value is ArticleFontScale {
+function isArticleFontScale(value: unknown): value is ArticleFontScale {
   return value === 'compact' || value === 'comfortable' || value === 'large'
 }
 

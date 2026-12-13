@@ -11,7 +11,6 @@ import {
 } from '@/shared/study-text/studyTextLibrary'
 import type {
   PalaceQuizOcrSource,
-  PalaceQuizOcrSourceDraft,
   PalaceQuizQuestion,
   PalaceQuizQuestionDraft,
   QuizNodeBindingEdge,
@@ -49,44 +48,6 @@ export function createPalaceQuizQuestionApi(palaceId: number, data: PalaceQuizQu
   }).then((saved) => {
     if (saved.item) rememberPalaceQuestion(saved.item)
     return saved
-  })
-}
-
-export function batchCreatePalaceQuizQuestionsApi(
-  palaceId: number,
-  questions: PalaceQuizQuestionDraft[],
-  ocrSources?: PalaceQuizOcrSourceDraft[],
-) {
-  return request<{ items: PalaceQuizQuestion[] }>(`/palaces/${palaceId}/quiz-questions/batch`, {
-    method: 'POST',
-    body: JSON.stringify({ questions, ocr_sources: ocrSources || [] }),
-    persistence: {
-      resourceKey: `palace:${palaceId}:quiz-question:batch-create`,
-      description: '批量保存宫殿题目',
-      replayMode: 'manual',
-    },
-  })
-}
-
-export function batchCreateChapterQuizQuestionsApi(
-  chapterId: number,
-  questions: PalaceQuizQuestionDraft[],
-  saveMode: 'append' | 'overwrite' = 'append',
-  options?: { palaceId?: number | null; ocrSources?: PalaceQuizOcrSourceDraft[] },
-) {
-  return request<{ items: PalaceQuizQuestion[] }>(`/chapters/${chapterId}/quiz-questions/batch`, {
-    method: 'POST',
-    body: JSON.stringify({
-      questions,
-      save_mode: saveMode,
-      palace_id: options?.palaceId ?? null,
-      ocr_sources: options?.ocrSources || [],
-    }),
-    persistence: {
-      resourceKey: `chapter:${chapterId}:quiz-question:batch-create:${saveMode}`,
-      description: '批量保存章节题目',
-      replayMode: 'manual',
-    },
   })
 }
 

@@ -6,37 +6,27 @@ import {
   advanceBulkRevealState,
   advanceRevealStateForNodeClick,
   planTargetRevealAdvances,
-  checkpointNodesRevealed,
   buildInitialRevealState,
   buildSelectionNodeId,
   buildVisibleEditorState,
   buildReviewTree,
-  collectNodeIds,
-  countNodes,
   countRevealedInMap,
   flattenNodes,
   revealTopologyKey,
   hasPendingBulkReveal,
   hideRevealStateBranch,
   parseEditorDoc,
-  pourCheckpointRevealState,
   retractRevealStateBranch,
   DEFAULT_FLIP_CARD_REVEAL_CONFIG,
   type BulkRevealScope,
   type FlipCardRevealConfig,
-  type RevealFlowMode,
   type RevealFlowOptions,
   sanitizeRedNodeIds,
-  type ReviewFlowSnapshot,
 } from '@/modules/memory/domain/review-entity/model/review-flow-tree'
 
 interface UseRevealSessionOptions {
   title: string
   editorState: MindMapEditorState | null
-  initialSnapshot?: ReviewFlowSnapshot | null
-  resetCompletedOnDocChange?: boolean
-  mode?: RevealFlowMode
-  checkpointIds?: Iterable<string>
   focusNodeIds?: Iterable<string>
   /** Optional freestyle-only scope for cards that may be revealed. */
   allowedNodeIds?: Iterable<string>
@@ -46,7 +36,6 @@ interface UseRevealSessionOptions {
   syncedRevealMap?: Record<string, RevealState> | null
 }
 
-const EMPTY_CHECKPOINT_IDS: string[] = []
 const EMPTY_FOCUS_NODE_IDS: string[] = []
 
 type RevealAction =
@@ -57,10 +46,6 @@ type RevealAction =
 export function useRevealSession({
   title,
   editorState,
-  initialSnapshot = null,
-  resetCompletedOnDocChange = false,
-  mode = 'standard',
-  checkpointIds = EMPTY_CHECKPOINT_IDS,
   focusNodeIds = EMPTY_FOCUS_NODE_IDS,
   allowedNodeIds,
   revealConfig = DEFAULT_FLIP_CARD_REVEAL_CONFIG,
@@ -71,11 +56,6 @@ export function useRevealSession({
   const root = React.useMemo(() => buildReviewTree(parsedDoc, title), [parsedDoc, title])
   const nodeMap = React.useMemo(() => flattenNodes(root), [root])
   const docFingerprint = React.useMemo(() => JSON.stringify(parsedDoc ?? {}), [parsedDoc])
-  const checkpointIdsKey = React.useMemo(
-    () => JSON.stringify(Array.from(checkpointIds, (value) => String(value || '').trim())),
-    [checkpointIds],
-  )
-  const normalizedCheckpointIds = React.useMemo(() => JSON.parse(checkpointIdsKey) as string[], [checkpointIdsKey])
   const focusNodeIdsKey = React.useMemo(
     () => JSON.stringify(Array.from(focusNodeIds, (value) => String(value || '').trim())),
     [focusNodeIds],
@@ -95,22 +75,17 @@ export function useRevealSession({
   const revealStage = revealConfig.stage
   const revealOptions = React.useMemo<RevealFlowOptions>(
     () => ({
-      mode,
-      checkpointIds: normalizedCheckpointIds,
       focusNodeIds: normalizedFocusNodeIds,
       allowedNodeIds: normalizedAllowedNodeIds,
       revealGranularity,
       revealStage,
     }),
-    [mode, normalizedAllowedNodeIds, normalizedCheckpointIds, normalizedFocusNodeIds, revealGranularity, revealStage],
+    [normalizedAllowedNodeIds, normalizedFocusNodeIds, revealGranularity, revealStage],
   )
   const [revealMap, setRevealMap] = React.useState<Record<string, RevealState>>(
-    () => buildInitialRevealState(root, syncedRevealMap ?? initialSnapshot?.revealMap ?? null, revealOptions),
+    () => buildInitialRevealState(root, syncedRevealMap, revealOptions),
   )
-  const [redNodeIds, setRedNodeIds] = React.useState<Set<string>>(
-    () => new Set((initialSnapshot?.redNodeIds ?? []).filter(Boolean)),
-  )
-  const [completed, setCompleted] = React.useState(Boolean(initialSnapshot?.completed))
+  const [redNodeIds, setRedNodeIds] = React.useState(() => new Set<string>())
   const [docVersion, setDocVersion] = React.useState(0)
   const [hoveredNodeId, setHoveredNodeId] = React.useState<string | null>(null)
   const revealMapRef = React.useRef(revealMap)
@@ -158,8 +133,7 @@ export function useRevealSession({
     revealMapRef.current = nextRevealMap
     setRevealMap(nextRevealMap)
     setRedNodeIds((current) => sanitizeRedNodeIds(root, current))
-    if (resetCompletedOnDocChange) { setCompleted(false) }
-  }, [resetCompletedOnDocChange, revealOptions, root, topologyKey])
+  }, [revealOptions, root, topologyKey])
 
   React.useEffect(() => { setDocVersion((current) => current + 1) }, [docFingerprint])
 
@@ -332,59 +306,26 @@ export function useRevealSession({
     [handleBulkReveal],
   )
 
-  const handleSpacePour = React.useCallback(() => {
-    if (mode !== 'segment-checkpoint') return
-    const targetId = hoveredNodeIdRef.current
-    if (!targetId) return
-    setRevealMap((current) => pourCheckpointRevealState(targetId, root, nodeMap, normalizedCheckpointIds, current))
-  }, [mode, nodeMap, normalizedCheckpointIds, root])
-
   const reset = React.useCallback(() => {
     setRevealMap(buildInitialRevealState(root, null, revealOptions))
     setRedNodeIds(new Set<string>())
-    setCompleted(false)
     hoveredNodeIdRef.current = null
     stickyBulkTargetNodeIdRef.current = null
     lockedBulkTargetNodeIdRef.current = null
     setHoveredNodeId(null)
   }, [revealOptions, root])
 
-  const totalNodeCount = React.useMemo(() => countNodes(root), [root])
-  const visibleNonRootCount = React.useMemo(
-    () =>
-      collectNodeIds(root).filter((id) => id !== root.id && (revealMap[id] ?? 'hidden') !== 'hidden').length,
-    [revealMap, root],
-  )
-  const revealedNonRootCount = React.useMemo(
-    () =>
-      collectNodeIds(root).filter((id) => id !== root.id && (revealMap[id] ?? 'hidden') === 'revealed').length,
-    [revealMap, root],
-  )
-  const checkpointRevealComplete = React.useMemo(
-    () =>
-      mode === 'segment-checkpoint' ? checkpointNodesRevealed(root, normalizedCheckpointIds, revealMap) : false,
-    [mode, normalizedCheckpointIds, revealMap, root],
-  )
-
   return {
-    checkpointRevealComplete,
-    completed,
     docFingerprint,
     hoveredNodeId,
-    nodeMap,
-    parsedDoc,
     redNodeIds,
     reset,
     revealMap,
     root,
-    setCompleted,
     setRedNodeIds,
     setRevealMap,
-    totalNodeCount,
     visibleEditorState,
     visibleEditorSyncKey,
-    visibleNonRootCount,
-    revealedNonRootCount,
     handleNodeClick,
     handleTargetNodeClick,
     applyTargetRevealFrom,
@@ -394,6 +335,5 @@ export function useRevealSession({
     handleBulkReveal,
     handleBulkRevealSubtree,
     handleBulkRevealDirectChildren,
-    handleSpacePour,
   }
 }

@@ -55,14 +55,6 @@ export function nodeScale(count: number, max: number): number {
   return 0.48 + 0.52 * (count / max)
 }
 
-export function subjectKeyFromProgressId(id: string): SubjectMemoryLadderKey | null {
-  if (id === 'subject:unassigned') return 'unassigned'
-  const match = /^subject:(\d+)$/.exec(id)
-  if (!match) return null
-  const subjectId = Number(match[1])
-  return Number.isSafeInteger(subjectId) && subjectId > 0 ? subjectId : null
-}
-
 export function findSubjectLadder(
   response: SubjectMemoryLadderResponse | undefined,
   subjectKey: SubjectMemoryLadderKey,

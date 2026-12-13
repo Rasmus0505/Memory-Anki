@@ -8,21 +8,6 @@ import type {
 import { formatKnowledgeImportError } from '@/modules/produce/domain/knowledge-import-entity/model/importError'
 import { applyEmphasisMarksToHtml, sanitizeMindMapRichHtml } from '@/shared/lib/mindmapRichText'
 
-export interface ImportHistoryItem {
-  id: string
-  jobId?: string
-  jobStatus?: 'draft' | 'running' | 'paused' | 'completed' | 'failed' | 'interrupted'
-  jobStage?: 'prepared' | 'structure' | 'ocr' | 'merge' | 'text' | 'completed'
-  title: string
-  nodeCount: number
-  sourceTree: MindMapImportSourceTree
-  editorDoc: MindMapDoc | string | null
-  imagePreviewUrl: string
-  importMode?: 'single' | 'batch'
-  imageCount?: number
-  createdAt: string
-}
-
 export interface ImportUndoSnapshot {
   editorDoc: MindMapDoc | string | null
   sourceTitle: string
@@ -89,10 +74,6 @@ export function buildEditorDocFromSourceTree(sourceTree: MindMapImportSourceTree
   }
 }
 
-function buildAppendNodeFromImportedRoot(root: MindMapDocNode): MindMapDocNode {
-  return rebuildImportedSubtree(root)
-}
-
 function rebuildImportedSubtree(node: MindMapDocNode): MindMapDocNode {
   const appendNode = cloneDoc(node)
   const currentData = appendNode.data && typeof appendNode.data === 'object' ? appendNode.data : {}
@@ -119,7 +100,7 @@ export function applyImportedDoc(
   if (!baseDoc?.root || !incomingDoc?.root) {
     return { applied: false, nextDoc: baseDoc ?? incomingDoc, error: '当前脑图结构不可用，无法追加导入结果。' }
   }
-  const appendNodes = [buildAppendNodeFromImportedRoot(incomingDoc.root)]
+  const appendNodes = [rebuildImportedSubtree(incomingDoc.root)]
   const didAppend = appendToTarget(baseDoc.root, targetUid, appendNodes)
   return didAppend
     ? { applied: true, nextDoc: baseDoc, error: '' }
@@ -139,10 +120,6 @@ function appendToTarget(node: MindMapDocNode, targetUid: string, appendNodes: Mi
     if (appendToTarget(child, targetUid, appendNodes)) { return true }
   }
   return false
-}
-
-export function countSourceTreeNodes(nodes: MindMapImportSourceNode[]): number {
-  return nodes.reduce((total, node) => total + 1 + countSourceTreeNodes(node.children || []), 0)
 }
 
 export function applyImportedEditorState(options: {

@@ -176,9 +176,3 @@ export interface QuizMindmapNodeSearchHit {
   node_text: string
   depth: number
 }
-
-export type PalaceQuizOcrSourceDraft = Omit<
-  PalaceQuizOcrSource,
-  'id' | 'palace_id' | 'created_at' | 'updated_at'
->
-

@@ -102,12 +102,10 @@ def read_palace_due_signals(
             .all()
         )
     today = local_day()
-    has_due: dict[int, bool] = {}
     next_due: dict[int, date] = {}
     due_counts: dict[int, int] = {}
     for palace_id, due_date in rows:
         if due_date <= today:
-            has_due[palace_id] = True
             due_counts[palace_id] = due_counts.get(palace_id, 0) + 1
         current = next_due.get(palace_id)
         if current is None or due_date < current:
@@ -116,7 +114,7 @@ def read_palace_due_signals(
     for palace_id in ordered_ids:
         next_day = next_due.get(palace_id)
         result[palace_id] = {
-            "has_due_review": bool(has_due.get(palace_id)),
+            "has_due_review": palace_id in due_counts,
             "next_review_at": _due_datetime(next_day.isoformat()) if next_day else None,
             "due_unit_count": due_counts.get(palace_id, 0),
         }
@@ -149,7 +147,7 @@ def project_palace_review_summaries(
 
     definitions_by_palace: dict[int, list[UnitDefinition]] = {}
     marked_palace_ids: set[int] = set()
-    for pid, _palace in palace_map.items():
+    for pid in palace_map:
         try:
             _, defs = resolve_unit_definitions(session, pid)
             definitions_by_palace[pid] = defs
@@ -162,25 +160,6 @@ def project_palace_review_summaries(
     result: dict[int, dict[str, Any]] = {}
     for pid in ordered_ids:
         palace = palace_map.get(pid)
-        if palace is None:
-            result[pid] = {
-                "palace_id": pid,
-                "title": "",
-                "mark_required": True,
-                "permanent_mark_count": 0,
-                "unit_count": 0,
-                "active_unit_count": 0,
-                "favorite_unit_count": 0,
-                "all_active_units_favorite": False,
-                "due_unit_count": 0,
-                "next_review_date": None,
-                "review_status": "marking_required",
-                "units": [],
-                "has_due_review": False,
-                "next_review_at": None,
-            }
-            continue
-
         states_for_p = state_by_palace.get(pid, [])
         defs = definitions_by_palace.get(pid, [])
         result[pid] = _build_projection(states_for_p, defs, pid, palace, marked=pid in marked_palace_ids)
@@ -191,27 +170,13 @@ def _build_projection(
     states: list[ReviewUnitState],
     definitions: list[UnitDefinition],
     palace_id: int,
-    palace: Palace,
+    palace: Palace | None,
     *,
     marked: bool,
 ) -> dict[str, Any]:
     if not definitions:
-        return {
-            "palace_id": palace_id,
-            "title": palace.title or "",
-            "mark_required": not marked,
-            "permanent_mark_count": 0,
-            "unit_count": 0,
-            "active_unit_count": 0,
-            "favorite_unit_count": 0,
-            "all_active_units_favorite": False,
-            "due_unit_count": 0,
-            "next_review_date": None,
-            "review_status": "scheduled" if marked else "marking_required",
-            "units": [],
-            "has_due_review": False,
-            "next_review_at": None,
-        }
+        states = []
+    mark_required = not definitions and not marked
     definition_by_key = {_active_unit_key(item.anchor_uid, item.unit_kind): item for item in definitions}
     states = _states_in_topology_order(states, definitions)
     due = [row for row in states if row.due_date <= local_day()]
@@ -221,8 +186,8 @@ def _build_projection(
     favorite_count = sum(1 for row in favorite_states if row.is_favorite)
     return {
         "palace_id": palace_id,
-        "title": palace.title or "",
-        "mark_required": False,
+        "title": (palace.title or "") if palace is not None else "",
+        "mark_required": mark_required,
         "permanent_mark_count": 0,
         "unit_count": len(states),
         "active_unit_count": len(favorite_states),
@@ -230,7 +195,7 @@ def _build_projection(
         "all_active_units_favorite": bool(favorite_states) and favorite_count == len(favorite_states),
         "due_unit_count": len(due),
         "next_review_date": next_review_date,
-        "review_status": "due" if due else "scheduled",
+        "review_status": "marking_required" if mark_required else ("due" if due else "scheduled"),
         "units": [
             unit_payload(
                 row,

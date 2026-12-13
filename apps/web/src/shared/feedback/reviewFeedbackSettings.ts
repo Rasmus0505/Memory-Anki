@@ -343,38 +343,6 @@ export function getReviewFeedbackEffectiveVolume(settings: Pick<ReviewFeedbackSe
   return Math.max(0, Math.min(REVIEW_FEEDBACK_VOLUME_MAX, settings.volume))
 }
 
-export function applyFeedbackPreset(settings: ReviewFeedbackSettings, preset: FeedbackPreset): ReviewFeedbackSettings {
-  const focus = preset === 'focus'
-  const motivating = preset === 'motivating'
-  const soundEnabled = settings.soundEnabled
-  const animationEnabled = settings.animationEnabled
-  const scenes: ReviewFeedbackScenesSettings = {
-    ...settings.scenes,
-    review: {...settings.scenes.review, enabled: !focus, soundEnabled: soundEnabled && !focus, animationEnabled },
-    milestone: {
-      ...settings.scenes.milestone,
-      enabled: !focus,
-      soundEnabled: soundEnabled && !focus,
-      animationEnabled: animationEnabled && !focus,
-    },
-    completion: {...settings.scenes.completion, enabled: true, soundEnabled, animationEnabled },
-    timerInterval: {
-      ...settings.scenes.timerInterval,
-      enabled: true,
-      soundEnabled,
-      animationEnabled: animationEnabled && motivating,
-    },
-    timerRound: {
-      ...settings.scenes.timerRound,
-      enabled: true,
-      soundEnabled,
-      animationEnabled: animationEnabled && !focus,
-    },
-  }
-
-  return {...settings, schemaVersion: 5, preset, scenes, celebration: buildCelebrationFromScenes(scenes) }
-}
-
 export function getSceneEffectiveVolume(settings: ReviewFeedbackSettings, sceneKey: FeedbackSceneKey) {
   const global = getReviewFeedbackEffectiveVolume(settings)
   const scene = settings.scenes[sceneKey]

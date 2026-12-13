@@ -6,7 +6,6 @@ import {
   type MindMapNode,
 } from './document'
 
-export interface MindMapSubtreeDocument { root?: MindMapNode }
 /** Every uid that disappears when `nodeUid` is deleted together with its branch. */
 export function collectMindMapSubtreeUids(document: MindMapDocumentInput, nodeUid: string): string[] {
   const collected: string[] = []

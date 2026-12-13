@@ -1,6 +1,6 @@
 import type { PalaceQuizQuestion } from '@/shared/api/contracts'
 
-export const REVIEW_CONDENSED_SOURCE_KIND = 'review_condensed'/** Local bump before the attempt API returns authoritative counts. */
+/** Local bump before the attempt API returns authoritative counts. */
 export function withOptimisticQuizAttempt(question: PalaceQuizQuestion, correct: boolean): PalaceQuizQuestion {
   const prevSignal = question.probe_signal
   const nextConsecutiveCorrect = correct ? (prevSignal?.consecutive_correct ?? 0) + 1 : 0

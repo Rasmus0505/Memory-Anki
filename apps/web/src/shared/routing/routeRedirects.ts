@@ -1,6 +1,6 @@
 import { readLastPageHistoryWorkspacePath } from '@/shared/page-history/pageHistoryStore'
 import { readLastEnglishZoneTarget } from '@/shared/routing/englishZone'
-import { resolveRouteFallbackTarget } from '@/shared/routing/routeManifest'
+import { pathnameOf, resolveRouteFallbackTarget } from '@/shared/routing/routeManifest'
 
 /**
  * 别名路径：它们自己没有页面，只负责把人送到真正的页面。
@@ -33,10 +33,6 @@ const PATTERN_ALIASES: Array<{ pattern: RegExp; target: (match: RegExpMatchArray
   // 书架「复习这个宫殿」= 进随心刷卡，只看这个宫殿。
   { pattern: /^\/palaces\/(\d+)\/review$/, target: (match) => `/freestyle?palaceId=${match[1]}` },
 ]
-
-function pathnameOf(fullPath: string) {
-  return fullPath.split(/[?#]/, 1)[0] || '/'
-}
 
 export function resolveStartupRedirectTarget(lastWorkspacePath: string | null) {
   const pathname = lastWorkspacePath ? pathnameOf(lastWorkspacePath) : null

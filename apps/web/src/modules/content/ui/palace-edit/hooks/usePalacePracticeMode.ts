@@ -1,7 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import type { RevealState } from '@/modules/memory/public'
-import { useRevealSession } from '@/modules/memory/public'
-import { allNodesRevealed, buildInitialRevealState } from '@/modules/memory/public'
+import { allNodesRevealed, buildInitialRevealState, useRevealSession, useReviewFeedback, type RevealState } from '@/modules/memory/public'
 import {
   clearPracticeSessionProgressApi,
   getPracticeSessionProgressApi,
@@ -10,7 +8,6 @@ import {
 import type { MindMapSelection } from '@/modules/content/domain/mindmap-document-entity'
 import type { MindMapEditorState, SessionProgressSnapshot } from '@/shared/api/contracts'
 import type { EditorMode } from '@/modules/content/ui/palace-edit/model/mindmap-editor'
-import { useReviewFeedback } from '@/modules/memory/public'
 import { useFlipCardRevealSettings } from '@/modules/settings/public'
 import { useLiveStudySurfaceMirror } from '@/modules/session/public'
 import {
@@ -44,7 +41,6 @@ export function usePalacePracticeMode({
   const reveal = useRevealSession({
     title,
     editorState,
-    initialSnapshot: null,
     revealConfig: flipCardRevealSettings.settings,
   })
   const {
@@ -65,14 +61,7 @@ export function usePalacePracticeMode({
     () => (palaceId && editorState ? `${palaceId}:${docFingerprint}` : null),
     [docFingerprint, editorState, palaceId],
   )
-  const feedback = useReviewFeedback({
-    root,
-    revealMap,
-    revealedNonRootCount: Object.entries(revealMap).filter(
-      ([nodeId, state]) => nodeId !== root.id && state === 'revealed',
-    ).length,
-    totalNodeCount: Object.keys(revealMap).length,
-  })
+  const reviewFxSignal = useReviewFeedback({ root, revealMap })
 
   useEffect(() => {
     loadedPracticeSnapshotKeyRef.current = null
@@ -134,16 +123,6 @@ export function usePalacePracticeMode({
 
   const exitInlinePractice = useCallback(() => { setEditorMode('edit') }, [])
 
-  const enterPreview = useCallback(() => { setEditorMode('preview') }, [])
-
-  const toggleInlinePractice = useCallback(() => {
-    if (editorMode === 'recall') {
-      exitInlinePractice()
-      return
-    }
-    enterInlinePractice()
-  }, [editorMode, enterInlinePractice, exitInlinePractice])
-
   const handleInlinePracticeNodeClick = useCallback((nodes: MindMapSelection[]) => {
     if (editorMode !== 'recall') return
     handleNodeClick(nodes)
@@ -153,12 +132,6 @@ export function usePalacePracticeMode({
     if (editorMode !== 'recall') return
     handleNodeContextMenu(nodes)
   }, [editorMode, handleNodeContextMenu])
-
-  const restartInlinePractice = useCallback(async () => {
-    reset()
-    feedback.emitManualEvent('session_reset')
-    if (palaceId) { await clearPracticeSessionProgressApi(palaceId) }
-  }, [feedback, palaceId, reset])
 
   const activeMindMapEditorState = useMemo<MindMapEditorState | null>(
     () => (editorMode === 'recall' ? (visibleEditorState ?? editorState ?? null) : (editorState ?? null)),
@@ -201,20 +174,12 @@ export function usePalacePracticeMode({
   return {
     activeMindMapEditorState,
     editorMode,
-    enterPreview,
     enterInlinePractice,
     exitInlinePractice,
     handleInlinePracticeNodeClick,
     handleInlinePracticeNodeContextMenu,
-    practiceVisibleEditorState: visibleEditorState,
     practiceVisibleEditorSyncKey,
-    practiceRevealMap: revealMap,
-    practiceRedNodeIds: redNodeIds,
-    practiceRoot: root,
-    feedback,
-    restartInlinePractice,
-    setEditorMode,
-    toggleInlinePractice,
+    reviewFxSignal,
     flipCardRevealSettings,
   }
 }

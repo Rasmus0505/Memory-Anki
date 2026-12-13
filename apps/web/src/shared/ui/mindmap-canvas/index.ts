@@ -1,4 +1,4 @@
-export { MindMapCanvas, preloadMindMapCanvas } from './MindMapCanvasLazy'
+export { MindMapCanvas } from './MindMapCanvasLazy'
 export type {
   MindMapCanvasProps,
   MindMapCanvasViewCommand,
@@ -7,7 +7,7 @@ export type {
   MindMapNodeClickViewportPolicy,
 } from './MindMapCanvas'
 export type { ContextMenuAction } from './NodeContextMenu'
-export type { MindMapNode, MindMapEdge, GraphData, TreeNodeLike, MindMapNodeStatusChip, MindMapNodeVisual, MindMapBadgeTone } from './adapter'
+export type { MindMapNode, MindMapEdge, GraphData, MindMapNodeStatusChip, MindMapNodeVisual, MindMapBadgeTone } from './adapter'
 export type {
   SelectionToolbarAction,
   SelectionToolbarActionVariant,

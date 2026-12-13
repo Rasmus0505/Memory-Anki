@@ -47,7 +47,7 @@ export function withActiveResidentRoute(
 }
 
 function ResidentRouteHistory({ location }: { location: Location }) {
-  usePageHistoryAdapter({ location })
+  usePageHistoryAdapter(location)
   return <AppRoutes location={location} />
 }
 

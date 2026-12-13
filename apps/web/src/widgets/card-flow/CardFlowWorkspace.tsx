@@ -4,7 +4,7 @@ import { useNavigate } from 'react-router-dom'
 import { getPalaceEditorApi } from '@/modules/content/public'
 import { FreestyleUnitReviewFlipPanel } from '@/modules/memory/ui/freestyle/components/FreestyleUnitReviewFlipPanel'
 import { NumberStrip, type StripTone } from '@/modules/quiz-flow/public'
-import type { FreestyleReviewUnitCard, MindMapEditorState } from '@/shared/api/contracts'
+import type { MindMapEditorState } from '@/shared/api/contracts'
 import { openAppNav } from '@/shared/lib/appNav'
 import { isKeyboardShortcutSuspended } from '@/shared/keyboard/keyboardTargets'
 import { coerceEditorDoc } from '@/shared/lib/mindmap-split-marks/splitMarks'
@@ -12,7 +12,7 @@ import { useFreestyleDisplayPrefs } from '@/modules/memory/ui/freestyle/hooks/us
 import { isDayRecapPending, markDayRecapShown } from '@/modules/memory/ui/freestyle/model/freestyleDayRecap'
 import { CardFlowFinish, CardFlowGate } from './CardFlowPanels'
 import { CardRatingBar } from './CardRatingBar'
-import { getCardOverviewApi, type CardFocusRequest, type CardItem, type CardOverview, type CardUnit } from './cardFlowApi'
+import { getCardOverviewApi, type CardFocusRequest, type CardItem, type CardOverview } from './cardFlowApi'
 import { useCardFlow } from './useCardFlow'
 import { useRouteActiveRef } from '@/shared/routing/RouteResidency'
 
@@ -22,23 +22,6 @@ function clock(iso: string | null) {
   if (!iso) return ''
   const d = new Date(iso)
   return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`
-}
-
-function toCard(unit: CardUnit, item: CardItem): FreestyleReviewUnitCard {
-  return {
-    id: `review_unit:${unit.unit_id}:o${item.occurrence}`,
-    type: 'mindmap_branch',
-    content_type: 'mindmap_branch',
-    unit_id: unit.unit_id,
-    unit_revision: 0,
-    palace_id: unit.palace_id,
-    palace_title: unit.palace_title,
-    anchor_uid: unit.anchor_uid,
-    context_path: [{ uid: unit.anchor_uid, text: unit.title }],
-    node_uids: unit.node_uids,
-    node_count: unit.node_uids.length,
-    occurrence_kind: item.kind === 'source' ? 'source' : 'retry',
-  }
 }
 
 const editorCache = new Map<number, Promise<MindMapEditorState | null>>()
@@ -250,28 +233,13 @@ export function CardFlowWorkspace({ focus = {} }: { focus?: CardFocusRequest }) 
               <div className="min-h-0 flex-1">
                 <FreestyleUnitReviewFlipPanel
                   key={`${unit.unit_id}:${item.occurrence}:${session.round.round_id}`}
-                  card={toCard(unit, item)}
-                  session={{ palace_id: unit.palace_id, title: unit.palace_title } as never}
-                  unit={{
-                    anchor_uid: unit.anchor_uid,
-                    id: unit.unit_id,
-                    node_uids: unit.node_uids,
-                    stage_index: unit.stage_index ?? 0,
-                    interval_days: unit.interval_days ?? 0,
-                    due_date: unit.due_date ?? null,
-                    due: unit.due ?? false,
-                  } as never}
-                  roundId={session.round.round_id}
-                  onScheduleAdjusted={() => void flow.load({ keepIndex: true })}
+                  unit={unit}
                   onUnitsReconciled={() => flow.load({ keepIndex: true })}
                   editorState={editorState}
                   freestyleFlipMode={prefs.flipMode}
                   onFreestyleFlipModeChange={prefs.updateFlipMode}
                   preferredZoom={prefs.mindmapZoom}
                   onUserZoomChange={prefs.updateMindmapZoom}
-                  active
-                  fullscreen={false}
-                  onToggleFullscreen={() => undefined}
                 />
               </div>
             ) : (

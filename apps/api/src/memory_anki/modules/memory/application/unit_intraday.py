@@ -4,31 +4,19 @@ from dataclasses import dataclass
 from datetime import date, datetime, timedelta
 from typing import Literal
 
-STEP_DELAY = timedelta(minutes=20)
+from memory_anki.modules.study_engine import intraday
+from memory_anki.modules.study_engine.calendar import DAY_END_MARGIN as DAY_END_MARGIN
 
-# Failed grades (``忘记`` only). The third delay is the "today's last" pass; it is
-# clamped so it cannot cross the 03:00 study-day boundary.
-RETRY_DELAYS: tuple[timedelta, ...] = (
-    timedelta(minutes=10),
-    timedelta(minutes=60),
-    timedelta(minutes=180),
-)
-MAX_RETRIES_PER_DAY = len(RETRY_DELAYS)
-
-# Keep the last intra-day retry comfortably inside the study day.
-DAY_END_MARGIN = timedelta(minutes=15)
-
+STEP_DELAY = intraday.STEP_DELAY
+RETRY_DELAYS = intraday.RETRY_DELAYS
+MAX_RETRIES_PER_DAY = intraday.MAX_RETRIES_PER_DAY
+minutes_until = intraday.minutes_until
 FAIL_RATING = 1
 
 
 @dataclass(frozen=True)
-class IntradayState:
+class IntradayState(intraday.Intraday):
     """The intra-day fields persisted on a review unit."""
-
-    day: date | None = None
-    due_at: datetime | None = None
-    retries: int = 0
-    step_pending: bool = False
 
     @classmethod
     def empty(cls) -> IntradayState:
@@ -73,101 +61,29 @@ def plan_intraday(
     fsrs_due_date: date,
     day_deadline: datetime,
 ) -> IntradayPlan:
-    current = state.for_day(today)
-    passed = int(rating) >= 2
-
-    if passed and schedule_locked:
-        # Filler reviews prove nothing; keep today's ladder exactly as it was.
-        return IntradayPlan(
-            due_date=fsrs_due_date,
-            due_at=current.due_at,
-            retries=current.retries,
-            step_pending=current.step_pending,
-            kind=None,
-            retry_delay=None,
-            exhausted=False,
-        )
-
-    if passed:
-        if current.step_pending:
-            return IntradayPlan(
-                due_date=max(fsrs_due_date, today + timedelta(days=1)),
-                due_at=None,
-                retries=0,
-                step_pending=False,
-                kind=None,
-                retry_delay=None,
-                exhausted=False,
-            )
-        first_pass = not was_passed and current.retries == 0
-        if first_pass and int(rating) < 4:
-            # A brand-new card gets one short re-check before the day-level
-            # interval is booked. 轻松 skips it and books three days out.
-            return IntradayPlan(
-                due_date=today,
-                due_at=_clamp(now + STEP_DELAY, day_deadline),
-                retries=current.retries,
-                step_pending=True,
-                kind="step",
-                retry_delay=STEP_DELAY,
-                exhausted=False,
-            )
-        if current.retries > 0:
-            return IntradayPlan(
-                due_date=today + timedelta(days=1),
-                due_at=None,
-                retries=0,
-                step_pending=False,
-                kind=None,
-                retry_delay=None,
-                exhausted=False,
-            )
-        # A normal pass on a card that already had its re-check: FSRS owns it.
-        return IntradayPlan(
-            due_date=max(fsrs_due_date, today + timedelta(days=1)),
-            due_at=None,
-            retries=0,
-            step_pending=False,
-            kind=None,
-            retry_delay=None,
-            exhausted=False,
-        )
-
-    retries = current.retries + 1
-    if retries > MAX_RETRIES_PER_DAY:
-        # Three failed retries is enough for one day. Book tomorrow so the unit
-        # stops dominating today's queue; FSRS already holds the lapse evidence.
-        return IntradayPlan(
-            due_date=today + timedelta(days=1),
-            due_at=None,
-            retries=0,
-            step_pending=False,
-            kind=None,
-            retry_delay=None,
-            exhausted=True,
-        )
-
-    delay = RETRY_DELAYS[retries - 1]
-    due_at = _clamp(now + delay, day_deadline)
-    if due_at <= now:
-        # The study day is nearly over; there is no room left for another pass.
-        return IntradayPlan(
-            due_date=today + timedelta(days=1),
-            due_at=None,
-            retries=retries,
-            step_pending=False,
-            kind=None,
-            retry_delay=None,
-            exhausted=True,
-        )
+    plan = intraday.plan_intraday(
+        state=state,
+        today=today,
+        now=now,
+        rating=int(rating),
+        was_passed=was_passed,
+        schedule_locked=schedule_locked,
+        day_due_date=fsrs_due_date,
+        day_deadline=day_deadline,
+    )
+    delay = None
+    if plan.kind == "retry":
+        delay = RETRY_DELAYS[plan.retries - 1]
+    elif plan.kind == "step":
+        delay = STEP_DELAY
     return IntradayPlan(
-        due_date=today,
-        due_at=due_at,
-        retries=retries,
-        step_pending=False,
-        kind="retry",
+        due_date=plan.due_date,
+        due_at=plan.due_at,
+        retries=plan.retries,
+        step_pending=plan.step_pending,
+        kind=plan.kind,
         retry_delay=delay,
-        exhausted=False,
+        exhausted=plan.exhausted,
     )
 
 
@@ -179,14 +95,3 @@ def apply_plan(state: IntradayState, plan: IntradayPlan, *, today: date) -> Intr
         retries=plan.retries,
         step_pending=plan.step_pending,
     )
-
-
-def minutes_until(due_at: datetime | None, now: datetime) -> int | None:
-    """Whole minutes until the next same-day appearance, for the UI label."""
-    if due_at is None:
-        return None
-    return max(1, round((due_at - now).total_seconds() / 60))
-
-
-def _clamp(value: datetime, deadline: datetime) -> datetime:
-    return min(value, deadline)

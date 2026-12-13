@@ -10,10 +10,12 @@ from memory_anki.modules.content.application.segment_projection import (
     list_palace_segments,
 )
 from memory_anki.modules.content.application.title_sync_service import (
+    chapter_summary,
     get_palace_explicit_chapter_ids,
     resolve_palace_binding_status,
     resolve_palace_subject,
     resolve_palace_title,
+    subject_summary,
 )
 from memory_anki.modules.memory.api import (
     get_palace_review_summary,
@@ -79,6 +81,81 @@ def _review_fields(review_projection: dict[str, Any]) -> dict[str, Any]:
     }
 
 
+def _review_context(
+    palace,
+    session: Session | None,
+    precomputed_explicit_chapter_ids: set[int] | None,
+    precomputed_memory_projection: dict[str, Any] | None,
+) -> tuple[set[int], dict[str, Any]]:
+    explicit_chapter_ids: set[int] = set()
+    if session is not None:
+        explicit_chapter_ids = (
+            precomputed_explicit_chapter_ids
+            if precomputed_explicit_chapter_ids is not None
+            else get_palace_explicit_chapter_ids(session, palace)
+        )
+    if precomputed_memory_projection is not None:
+        memory_projection = precomputed_memory_projection
+    elif session is not None:
+        memory_projection = get_palace_review_summary(session, palace.id)
+    else:
+        memory_projection = dict(_EMPTY_REVIEW)
+    return explicit_chapter_ids, memory_projection
+
+
+def _binding_fields(palace) -> dict:
+    primary = getattr(palace, "primary_chapter", None)
+    subject = resolve_palace_subject(palace)
+    parent = getattr(primary, "parent", None) if primary else None
+    return {
+        "binding_revision": int(getattr(palace, "binding_revision", 0) or 0),
+        "title_mode": getattr(palace, "title_mode", "sync") or "sync",
+        "manual_title": getattr(palace, "manual_title", "") or "",
+        "resolved_title": resolve_palace_title(palace),
+        "grouping_mode": getattr(palace, "grouping_mode", "auto") or "auto",
+        "manual_group_chapter_id": getattr(palace, "manual_group_chapter_id", None),
+        "binding_status": resolve_palace_binding_status(palace),
+        "primary_chapter_id": getattr(palace, "primary_chapter_id", None),
+        "primary_chapter": chapter_summary(primary) if primary else None,
+        "resolved_subject": subject_summary(subject) if subject else None,
+        "resolved_parent_chapter": chapter_summary(parent) if parent else None,
+        "group_id": getattr(palace, "group_id", None),
+        "group_sort_order": getattr(palace, "group_sort_order", 0),
+    }
+
+
+def _attachment_json(attachment) -> dict:
+    return {
+        "id": attachment.id,
+        "filename": attachment.filename,
+        "original_name": attachment.original_name,
+        "file_size": attachment.file_size,
+    }
+
+
+def _chapter_json(chapter, explicit_ids: set[int], *, with_subject: bool = True) -> dict:
+    payload = {
+        "id": chapter.id,
+        "name": chapter.name,
+        "subject_id": chapter.subject_id,
+        "parent_id": chapter.parent_id,
+        "is_explicit": chapter.id in explicit_ids,
+    }
+    if with_subject:
+        subject = chapter.subject
+        payload["subject"] = {"id": subject.id, "name": subject.name} if subject else None
+    return payload
+
+
+def _subject_json(subject) -> dict:
+    return {
+        "id": subject.id,
+        "name": subject.name,
+        "color": subject.color,
+        "sort_order": subject.sort_order,
+    }
+
+
 def palace_json(
     p,
     session: Session | None = None,
@@ -87,26 +164,13 @@ def palace_json(
     precomputed_memory_projection: dict[str, Any] | None = None,
     include_heavy_collections: bool = True,
 ) -> dict:
-    explicit_chapter_ids: set[int] = set()
-    if session is not None:
-        explicit_chapter_ids = (
-            precomputed_explicit_chapter_ids
-            if precomputed_explicit_chapter_ids is not None
-            else get_palace_explicit_chapter_ids(session, p)
-        )
-    if precomputed_memory_projection is not None:
-        memory_projection = precomputed_memory_projection
-    elif session is not None:
-        memory_projection = get_palace_review_summary(session, p.id)
-    else:
-        memory_projection = dict(_EMPTY_REVIEW)
+    explicit_chapter_ids, memory_projection = _review_context(
+        p, session, precomputed_explicit_chapter_ids, precomputed_memory_projection
+    )
     unassigned_segment = (
         build_unassigned_segment_summary(p) if session is not None and include_heavy_collections else None
     )
 
-    primary_chapter = getattr(p, "primary_chapter", None)
-    resolved_subject = resolve_palace_subject(p)
-    parent_chapter = primary_chapter.parent if primary_chapter and getattr(primary_chapter, "parent", None) else None
     pegs = p.pegs if include_heavy_collections else _loaded_collection(p, "pegs")
     attachments = p.attachments if include_heavy_collections else _loaded_collection(p, "attachments")
     chapters = list(getattr(p, "chapters", None) or [])
@@ -122,92 +186,18 @@ def palace_json(
         "updated_at": p.updated_at.isoformat() if p.updated_at else None,
         **_review_fields(memory_projection),
         "pegs": [peg_json(peg) for peg in pegs],
-        "attachments": [
-            {
-                "id": a.id,
-                "filename": a.filename,
-                "original_name": a.original_name,
-                "file_size": a.file_size,
-            }
-            for a in attachments
-        ],
-        "chapters": [
-            {
-                "id": c.id,
-                "name": c.name,
-                "subject_id": c.subject_id,
-                "parent_id": c.parent_id,
-                "is_explicit": c.id in explicit_chapter_ids,
-                "subject": {"id": c.subject.id, "name": c.subject.name} if c.subject else None,
-            }
-            for c in chapters
-        ],
+        "attachments": [_attachment_json(item) for item in attachments],
+        "chapters": [_chapter_json(chapter, explicit_chapter_ids) for chapter in chapters],
         "segments": (
             list_palace_segments(session, p, unassigned_segment=unassigned_segment)
             if session is not None and include_heavy_collections
             else []
         ),
-        "subjects": [
-            {
-                "id": subject.id,
-                "name": subject.name,
-                "color": subject.color,
-                "sort_order": subject.sort_order,
-            }
-            for subject in (getattr(p, "subjects", []) or [])
-        ],
+        "subjects": [_subject_json(subject) for subject in (getattr(p, "subjects", []) or [])],
         "explicit_chapter_ids": sorted(explicit_chapter_ids),
         "inherited_chapter_ids": sorted(c.id for c in chapters if c.id not in explicit_chapter_ids),
-        "binding_revision": int(getattr(p, "binding_revision", 0) or 0),
-        "title_mode": getattr(p, "title_mode", "sync") or "sync",
-        "manual_title": getattr(p, "manual_title", "") or "",
-        "resolved_title": resolve_palace_title(p),
-        "grouping_mode": getattr(p, "grouping_mode", "auto") or "auto",
-        "manual_group_chapter_id": getattr(p, "manual_group_chapter_id", None),
-        "binding_status": resolve_palace_binding_status(p),
-        "primary_chapter_id": getattr(p, "primary_chapter_id", None),
-        "primary_chapter": {
-            "id": primary_chapter.id,
-            "name": primary_chapter.name,
-            "subject_id": primary_chapter.subject_id,
-            "parent_id": primary_chapter.parent_id,
-        }
-        if primary_chapter
-        else None,
-        "resolved_subject": {
-            "id": resolved_subject.id,
-            "name": resolved_subject.name,
-            "color": getattr(resolved_subject, "color", "#6366f1"),
-        }
-        if resolved_subject
-        else None,
-        "resolved_parent_chapter": {
-            "id": parent_chapter.id,
-            "name": parent_chapter.name,
-            "subject_id": parent_chapter.subject_id,
-            "parent_id": parent_chapter.parent_id,
-        }
-        if parent_chapter
-        else None,
-        "group_id": getattr(p, "group_id", None),
-        "group_sort_order": getattr(p, "group_sort_order", 0),
+        **_binding_fields(p),
     }
-
-
-def palace_card_json(
-    p,
-    session: Session | None = None,
-    *,
-    precomputed_explicit_chapter_ids: set[int] | None = None,
-    precomputed_memory_projection: dict[str, Any] | None = None,
-) -> dict:
-    """Catalog card payload without editor document bulk."""
-    return palace_summary_json(
-        p,
-        session,
-        precomputed_explicit_chapter_ids=precomputed_explicit_chapter_ids,
-        precomputed_memory_projection=precomputed_memory_projection,
-    )
 
 
 def palace_summary_json(
@@ -217,22 +207,9 @@ def palace_summary_json(
     precomputed_explicit_chapter_ids: set[int] | None = None,
     precomputed_memory_projection: dict[str, Any] | None = None,
 ) -> dict:
-    explicit_chapter_ids: set[int] = set()
-    if session is not None:
-        explicit_chapter_ids = (
-            precomputed_explicit_chapter_ids
-            if precomputed_explicit_chapter_ids is not None
-            else get_palace_explicit_chapter_ids(session, p)
-        )
-    if precomputed_memory_projection is not None:
-        memory_projection = precomputed_memory_projection
-    elif session is not None:
-        memory_projection = get_palace_review_summary(session, p.id)
-    else:
-        memory_projection = dict(_EMPTY_REVIEW)
-    primary_chapter = getattr(p, "primary_chapter", None)
-    resolved_subject = resolve_palace_subject(p)
-    parent_chapter = primary_chapter.parent if primary_chapter and getattr(primary_chapter, "parent", None) else None
+    explicit_chapter_ids, memory_projection = _review_context(
+        p, session, precomputed_explicit_chapter_ids, precomputed_memory_projection
+    )
     chapters = list(getattr(p, "chapters", []) or [])
     segments = list(getattr(p, "segments", []) or [])
     return {
@@ -246,51 +223,13 @@ def palace_summary_json(
         **_review_fields(memory_projection),
         "chapter_count": len(chapters),
         "segment_count": len(segments),
-        "chapters": [
-            {
-                "id": c.id,
-                "name": c.name,
-                "subject_id": c.subject_id,
-                "parent_id": c.parent_id,
-                "is_explicit": c.id in explicit_chapter_ids,
-            }
-            for c in chapters
-        ],
+        "chapters": [_chapter_json(chapter, explicit_chapter_ids, with_subject=False) for chapter in chapters],
         "explicit_chapter_ids": sorted(explicit_chapter_ids),
-        "binding_revision": int(getattr(p, "binding_revision", 0) or 0),
-        "title_mode": getattr(p, "title_mode", "sync") or "sync",
-        "manual_title": getattr(p, "manual_title", "") or "",
-        "resolved_title": resolve_palace_title(p),
-        "grouping_mode": getattr(p, "grouping_mode", "auto") or "auto",
-        "manual_group_chapter_id": getattr(p, "manual_group_chapter_id", None),
-        "binding_status": resolve_palace_binding_status(p),
-        "primary_chapter_id": getattr(p, "primary_chapter_id", None),
-        "primary_chapter": {
-            "id": primary_chapter.id,
-            "name": primary_chapter.name,
-            "subject_id": primary_chapter.subject_id,
-            "parent_id": primary_chapter.parent_id,
-        }
-        if primary_chapter
-        else None,
-        "resolved_subject": {
-            "id": resolved_subject.id,
-            "name": resolved_subject.name,
-            "color": getattr(resolved_subject, "color", "#6366f1"),
-        }
-        if resolved_subject
-        else None,
-        "resolved_parent_chapter": {
-            "id": parent_chapter.id,
-            "name": parent_chapter.name,
-            "subject_id": parent_chapter.subject_id,
-            "parent_id": parent_chapter.parent_id,
-        }
-        if parent_chapter
-        else None,
-        "group_id": getattr(p, "group_id", None),
-        "group_sort_order": getattr(p, "group_sort_order", 0),
+        **_binding_fields(p),
     }
+
+
+palace_card_json = palace_summary_json
 
 
 def palace_editor_meta_json(
@@ -316,33 +255,12 @@ def palace_editor_meta_json(
     payload.update(
         {
             "editor_doc": p.editor_doc,
-            "attachments": [
-                {
-                    "id": a.id,
-                    "filename": a.filename,
-                    "original_name": a.original_name,
-                    "file_size": a.file_size,
-                }
-                for a in (getattr(p, "attachments", []) or [])
-            ],
+            "attachments": [_attachment_json(item) for item in (getattr(p, "attachments", []) or [])],
             "chapters": [
-                {
-                    "id": c.id,
-                    "name": c.name,
-                    "subject_id": c.subject_id,
-                    "parent_id": c.parent_id,
-                    "is_explicit": c.id in explicit_chapter_ids,
-                    "subject": {"id": c.subject.id, "name": c.subject.name} if c.subject else None,
-                }
-                for c in (getattr(p, "chapters", []) or [])
+                _chapter_json(chapter, explicit_chapter_ids) for chapter in (getattr(p, "chapters", []) or [])
             ],
             "subjects": [
-                {
-                    "id": subject.id,
-                    "name": subject.name,
-                    "color": subject.color,
-                    "sort_order": subject.sort_order,
-                }
+                _subject_json(subject)
                 for subject in sorted(
                     subjects,
                     key=lambda item: (item.sort_order or 0, item.name or "", item.id),

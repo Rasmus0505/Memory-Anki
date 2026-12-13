@@ -1,7 +1,4 @@
 export * from './domain/review-entity'
-export * from './domain/review-entity/model/review-flow-tree'
-export * from './domain/review-entity/model/useRevealSession'
-export * from './domain/review-entity/model/useReviewFeedback'
 export {
   FREESTYLE_DISPLAY_SETTINGS_UPDATED_EVENT,
   readFreestyleDisplaySettings,
@@ -20,7 +17,6 @@ export * from './ui/review/components/PalaceUnitRatingEntry'
 export {
   SubjectMemoryLadder,
   stageLabel,
-  subjectKeyFromProgressId,
   useSubjectMemoryLadder,
   type SubjectMemoryLadderKey,
 } from './ui/review/components/subject-memory-ladder'

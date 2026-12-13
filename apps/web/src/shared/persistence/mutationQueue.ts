@@ -55,16 +55,6 @@ export interface EnqueueMutationInput {
   lastResponseStatus?: number
 }
 
-export interface MutationQueueSummary {
-  total: number
-  pending: number
-  syncing: number
-  failed: number
-  conflict: number
-  manual: number
-  autoRunnable: number
-}
-
 const DB_NAME = 'memory-anki-mutation-queue'
 const STORE_NAME = 'mutations'
 const DB_VERSION = 1
@@ -76,10 +66,6 @@ let replayInFlight: Promise<void> | null = null
 
 function nowIso() {
   return new Date().toISOString()
-}
-
-function generateId() {
-  return generateLocalId()
 }
 
 const idb = createIdbHandle({
@@ -95,23 +81,19 @@ const idb = createIdbHandle({
   },
 })
 
-function withStore<T>(mode: IDBTransactionMode, action: (store: IDBObjectStore) => IDBRequest<T>) {
-  return idb.run(mode, action)
-}
-
 async function putMutation(item: PersistedMutation) {
-  const result = await withStore('readwrite', (store) => store.put(item))
+  const result = await idb.run('readwrite', (store) => store.put(item))
   // null means IndexedDB is unavailable, not that the write failed.
   if (result === null) { memoryStore.set(item.id, item) }
 }
 
 async function deleteMutationFromStore(id: string) {
-  const result = await withStore('readwrite', (store) => store.delete(id))
+  const result = await idb.run('readwrite', (store) => store.delete(id))
   if (result === null) { memoryStore.delete(id) }
 }
 
 export async function readQueuedMutations() {
-  const result = await withStore<PersistedMutation[]>('readonly', (store) => store.getAll()).catch(() => null)
+  const result = await idb.run<PersistedMutation[]>('readonly', (store) => store.getAll()).catch(() => null)
   const items = result ?? Array.from(memoryStore.values())
   return items.sort((left, right) => Date.parse(left.createdAt) - Date.parse(right.createdAt))
 }
@@ -138,26 +120,6 @@ export async function readQueuedMutation(id: string) {
   return result ?? memoryStore.get(id) ?? null
 }
 
-export function buildMutationSummary(items: PersistedMutation[]): MutationQueueSummary {
-  const summary: MutationQueueSummary = {
-    total: items.length,
-    pending: 0,
-    syncing: 0,
-    failed: 0,
-    conflict: 0,
-    manual: 0,
-    autoRunnable: 0,
-  }
-  const now = Date.now()
-  for (const item of items) {
-    summary[item.status] += 1
-    if (
-      item.replayMode === 'auto' && (item.status === 'pending' || item.status === 'failed') &&
-      item.nextAttemptAt <= now
-    ) { summary.autoRunnable += 1 }
-  }
-  return summary
-}
 function normalizeHeaders(headers: Record<string, string> | undefined) {
   const result: Record<string, string> = {}
   for (const [key, value] of Object.entries(headers ?? {})) {
@@ -180,8 +142,8 @@ export function isQueuedReplayRequest(headers?: HeadersInit) {
 
 export async function enqueueMutation(input: EnqueueMutationInput) {
   const queuedAt = nowIso()
-  const id = input.id ?? generateId()
-  const mutationId = input.mutationId ?? generateId()
+  const id = input.id ?? generateLocalId()
+  const mutationId = input.mutationId ?? generateLocalId()
   const nextItem: PersistedMutation = {
     id,
     mutationId,

@@ -77,14 +77,7 @@ class PalaceRepository:
         )
 
     def list_catalog_palaces(self, *, search: str = "") -> list[Palace]:
-        query = (
-            self._session.query(Palace)
-            .options(*_list_loader_options())
-            .filter(Palace.deleted_at.is_(None), Palace.archived.is_(False))
-        )
-        if search:
-            query = query.filter(Palace.title.ilike(f"%{search}%"))
-        return query.order_by(Palace.updated_at.desc()).all()
+        return self.list_palaces(search=search)
 
     def list_lookup_text_rows(self, *, pattern: str) -> list[tuple[int, str, str]]:
         """Active palaces whose title or stored document might contain the words."""

@@ -54,21 +54,6 @@ def _editor_doc_matches_stored(palace: Palace, doc_input: Any) -> bool:
     return isinstance(stored_doc, dict) and stored_doc == doc_input
 
 
-def _should_reconcile_units(
-    *,
-    payload: dict[str, Any],
-    editor_source: str,
-    sync_reason: str | None,
-) -> bool:
-    if bool(payload.get("reconcile_units")):
-        return True
-    if editor_source != "palace_edit_autosave":
-        return True
-    if sync_reason in RECONCILE_SYNC_REASONS:
-        return True
-    return False
-
-
 def get_palace_editor_state(palace: Palace) -> dict[str, Any]:
     return build_editor_state(
         stored_doc=palace.editor_doc,
@@ -137,8 +122,6 @@ def save_palace_editor_state(
     incoming_lang = extract_editor_lang(local_config)
     saved_editor_doc = current_state["editor_doc"]
     saved_editor_config = current_state["editor_config"]
-    saved_editor_local_config = local_config
-    saved_lang = incoming_lang
 
     identical_editor_doc = (
         doc_input is not None
@@ -162,39 +145,12 @@ def save_palace_editor_state(
 
     # Identical input needs no tree sync, version snapshot, or commit. Schedule
     # reconcile still runs when the caller explicitly asks for it.
-    if identical_editor_doc:
-        if _should_reconcile_units(
-            payload=payload,
-            editor_source=editor_source,
-            sync_reason=sync_reason,
-        ):
-            from memory_anki.modules.memory.public.commands import reconcile_palace_units
-
-            session.flush()
-            unit_reconcile = reconcile_palace_units(session, palace.id)
-            transaction.commit()
-            transaction.refresh(palace)
-            if response_mode == "ack":
-                return _build_editor_save_ack(
-                    editor_doc=saved_editor_doc,
-                    editor_config=saved_editor_config,
-                    editor_local_config=saved_editor_local_config,
-                    lang=saved_lang,
-                    unit_reconcile=unit_reconcile,
-                )
-            result = get_palace_editor_state(palace)
-            result["unit_reconcile"] = unit_reconcile
-            return result
-        if response_mode == "ack":
-            return _build_editor_save_ack(
-                editor_doc=saved_editor_doc,
-                editor_config=saved_editor_config,
-                editor_local_config=saved_editor_local_config,
-                lang=saved_lang,
-            )
-        return get_palace_editor_state(palace)
-
-    if doc_input is not None:
+    should_reconcile = doc_input is not None and (
+        bool(payload.get("reconcile_units"))
+        or editor_source != "palace_edit_autosave"
+        or sync_reason in RECONCILE_SYNC_REASONS
+    )
+    if not identical_editor_doc and doc_input is not None:
         previous_doc = palace.editor_doc
         existing_node_count = count_editor_doc_nodes(previous_doc)
         doc = normalize_editor_doc(doc_input, root_text=palace.title, root_kind="palace")
@@ -229,11 +185,6 @@ def save_palace_editor_state(
             and not (allow_stale_overwrite and editor_source in SAFE_EXPLICIT_OVERWRITE_SOURCES)
         ):
             raise ValueError("检测到危险结构变更：新导图节点数骤减，已拒绝保存。请在正式编辑中确认后再执行。")
-        should_reconcile = _should_reconcile_units(
-            payload=payload,
-            editor_source=editor_source,
-            sync_reason=sync_reason,
-        )
         sync_palace_tree_from_doc(session, palace, doc)
         palace.editor_doc = serialize_editor_payload(doc)
         saved_editor_doc = doc
@@ -249,30 +200,29 @@ def save_palace_editor_state(
             editor_doc=doc,
             previous_editor_doc=previous_doc,
         )
-    else:
-        should_reconcile = False
-    if config_input is not None:
-        saved_editor_config = ensure_editor_dict(config_input)
-        palace.editor_config = serialize_editor_payload(saved_editor_config)
-    if local_config is not None:
-        palace.editor_local_config = serialize_editor_payload(local_config)
+    if not identical_editor_doc:
+        if config_input is not None:
+            saved_editor_config = incoming_config
+            palace.editor_config = serialize_editor_payload(saved_editor_config)
+        if local_config is not None:
+            palace.editor_local_config = serialize_editor_payload(local_config)
+        create_effective_palace_version(session, palace, "editor_save")
 
-    create_effective_palace_version(session, palace, "editor_save")
-
-    if doc_input is not None and should_reconcile:
+    if should_reconcile:
         from memory_anki.modules.memory.public.commands import reconcile_palace_units
 
         session.flush()
         unit_reconcile = reconcile_palace_units(session, palace.id)
 
-    transaction.commit()
-    transaction.refresh(palace)
+    if not identical_editor_doc or should_reconcile:
+        transaction.commit()
+        transaction.refresh(palace)
     if response_mode == "ack":
         return _build_editor_save_ack(
             editor_doc=saved_editor_doc,
             editor_config=saved_editor_config,
-            editor_local_config=saved_editor_local_config,
-            lang=saved_lang,
+            editor_local_config=local_config,
+            lang=incoming_lang,
             unit_reconcile=unit_reconcile,
         )
     result = get_palace_editor_state(palace)

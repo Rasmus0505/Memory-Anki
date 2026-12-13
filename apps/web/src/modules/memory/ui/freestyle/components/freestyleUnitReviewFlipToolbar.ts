@@ -1,14 +1,9 @@
 import { useCallback, useMemo, useState } from 'react'
 import { exportMindMapToFile } from '@/modules/content/public'
 import { usePalaceQuizNodeBindings } from '@/modules/quiz/public'
-import type { FreestyleReviewUnitCard, MindMapEditorState } from '@/shared/api/contracts'
+import type { MindMapEditorState } from '@/shared/api/contracts'
 import { toast } from '@/shared/feedback/toast'
 import { permanentMarkToggleLabel } from '@/shared/lib/mindmap-split-marks/splitMarks'
-
-/** Edit-mode 永久标记 switch for the mind-map toolbar (not the ⋯ menu). */
-export function buildPermanentMarkToolbarAction({ active, markedCount, disabled, onToggle }: { active: boolean; markedCount: number; disabled?: boolean; onToggle: () => void }) {
-  return { label: permanentMarkToggleLabel(active, markedCount), active, disabled, onClick: onToggle }
-}
 
 type ReviewMoreAction = {
   label: string
@@ -26,7 +21,6 @@ export function buildReviewToolbarExtensions({
   markedCount,
   savingEdit,
   onTogglePermanentMarkMode,
-  onOpenScopeQuiz,
 }: {
   moreActions: ReviewMoreAction[]
   isEditMode: boolean
@@ -34,29 +28,26 @@ export function buildReviewToolbarExtensions({
   markedCount: number
   savingEdit: boolean
   onTogglePermanentMarkMode: () => void
-  onOpenScopeQuiz?: () => void
 }) {
   return {
     moreActions,
     permanentMarkAction: isEditMode
-      ? buildPermanentMarkToolbarAction({
+      ? {
+          label: permanentMarkToggleLabel(permanentMarkMode, markedCount),
           active: permanentMarkMode,
-          markedCount,
           disabled: !permanentMarkMode && savingEdit,
-          onToggle: onTogglePermanentMarkMode,
-        })
+          onClick: onTogglePermanentMarkMode,
+        }
       : null,
-    quizAction: onOpenScopeQuiz ? { label: '做题', onClick: onOpenScopeQuiz, opensOverlay: true as const } : null,
+    quizAction: null,
   }
 }
 
-export function useFreestyleUnitReviewNodeQuiz({ palaceId, editorDoc, enabled = true }: {
+export function useFreestyleUnitReviewNodeQuiz({ palaceId, editorDoc }: {
   palaceId: number
   editorDoc: MindMapEditorState['editor_doc']
-  /** Neighbor cards are preview-only; do not load their quiz bindings. */
-  enabled?: boolean
 }) {
-  const quizNodeBindings = usePalaceQuizNodeBindings({ palaceId, editorDoc, enabled: Boolean(palaceId) && enabled })
+  const quizNodeBindings = usePalaceQuizNodeBindings({ palaceId, editorDoc, enabled: Boolean(palaceId) })
   const [nodeQuizOpen, setNodeQuizOpen] = useState(false)
   const [nodeQuizNodeUid, setNodeQuizNodeUid] = useState<string | null>(null)
   const [nodeQuizQuestionIds, setNodeQuizQuestionIds] = useState<number[]>([])
@@ -93,8 +84,7 @@ export function useFreestyleUnitReviewNodeQuiz({ palaceId, editorDoc, enabled = 
 }
 
 export function useFreestyleUnitReviewMoreActions({
-  card,
-  sessionTitle,
+  palaceTitle,
   editorState,
   isEditMode,
   handleToggleMode,
@@ -102,8 +92,7 @@ export function useFreestyleUnitReviewMoreActions({
   onTextToMindMap,
   onCopyMindMap,
 }: {
-  card: FreestyleReviewUnitCard
-  sessionTitle: string
+  palaceTitle: string
   editorState: MindMapEditorState
   isEditMode: boolean
   handleToggleMode: () => void
@@ -112,17 +101,10 @@ export function useFreestyleUnitReviewMoreActions({
   onCopyMindMap: () => void
 }) {
   return useMemo(() => {
-    const actions: Array<{
-      label: string
-      onClick: () => void
-      disabled?: boolean
-      separatorBefore?: boolean
-      opensOverlay?: boolean
-    }> = [
+    const actions: ReviewMoreAction[] = [
       { label: isEditMode ? '返回学习' : '进入编辑', onClick: handleToggleMode },
       { label: '复习进度', onClick: () => setReviewUnitsPanelOpen(true), separatorBefore: true },
     ]
-    const palaceTitle = card.palace_title || sessionTitle || `宫殿 ${card.palace_id}`
     actions.push({ label: '复制导图', onClick: onCopyMindMap, opensOverlay: true, separatorBefore: true })
     actions.push({
       label: '文字转脑图',
@@ -143,14 +125,12 @@ export function useFreestyleUnitReviewMoreActions({
     })
     return actions
   }, [
-    card.palace_id,
-    card.palace_title,
+    palaceTitle,
     editorState,
     handleToggleMode,
     isEditMode,
     onTextToMindMap,
     onCopyMindMap,
-    sessionTitle,
     setReviewUnitsPanelOpen,
   ])
 }

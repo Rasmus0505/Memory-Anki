@@ -88,8 +88,12 @@ def _mirror_to_legacy(session: Session, schedule: UnitSchedule, now: datetime) -
     )
 
 
-def _append(session: Session, **values: Any) -> ReviewLog:
-    row = ReviewLog(**values)
+def _append(session: Session, schedule: UnitSchedule, now: datetime, **values: Any) -> ReviewLog:
+    row = ReviewLog(
+        **values,
+        occurred_at=_naive(now),
+        schedule_json=json.dumps(encode(schedule), ensure_ascii=False, sort_keys=True),
+    )
     session.add(row)
     session.flush()
     return row
@@ -107,94 +111,7 @@ def previous_effective(session: Session, unit_id: str, before_seq: int) -> UnitS
     return decode(json.loads(effective[-1].schedule_json)) if effective else None
 
 
-def apply_quiz_unit_rating(
-    session: Session,
-    *,
-    unit_id: str,
-    rating: int,
-    round_id: str,
-    now: datetime,
-) -> dict[str, Any] | None:
-    current = _legacy_schedule(session, unit_id)
-    if current is None:
-        return None
-    previous = (
-        session.query(ReviewLog)
-        .filter(
-            ReviewLog.unit_id == unit_id,
-            ReviewLog.round_id == round_id,
-            ReviewLog.source == "quiz_auto",
-            ReviewLog.kind == "rating",
-        )
-        .order_by(ReviewLog.seq.desc())
-        .first()
-    )
-    undone_ids = {
-        r[0]
-        for r in session.query(ReviewLog.target_event_id).filter(
-            ReviewLog.unit_id == unit_id, ReviewLog.kind == "undo"
-        )
-    }
-    base = current
-    if previous is not None and previous.event_id not in undone_ids:
-        if previous.rating == rating:
-            return {"unit_id": unit_id, "rating": rating, "changed": False}
-        if decode(json.loads(previous.schedule_json)) == current:
-            # 没有别的地方改过这张卡：撤销本轮上一次自动评分，从它之前的排期重排。
-            base = previous_effective(session, unit_id, previous.seq) or current
-        _append(
-            session,
-            event_id=f"undo:{uuid.uuid4().hex}",
-            unit_id=unit_id,
-            kind="undo",
-            source="quiz_auto",
-            round_id=round_id,
-            target_event_id=previous.event_id,
-            occurred_at=_naive(now),
-            schedule_json=json.dumps(encode(base), ensure_ascii=False, sort_keys=True),
-        )
-    elif session.query(ReviewLog.seq).filter(ReviewLog.unit_id == unit_id).first() is None:
-        _append(
-            session,
-            event_id=f"baseline:{unit_id}:{uuid.uuid4().hex[:8]}",
-            unit_id=unit_id,
-            kind="baseline",
-            source="migration",
-            occurred_at=_naive(now),
-            schedule_json=json.dumps(encode(current), ensure_ascii=False, sort_keys=True),
-        )
-    outcome = rate(base, rating, now=now, horizon=exam_horizon(session, now))
-    log = _append(
-        session,
-        event_id=f"rating:{uuid.uuid4().hex}",
-        unit_id=unit_id,
-        kind="rating",
-        rating=rating,
-        source="quiz_auto",
-        round_id=round_id,
-        occurred_at=_naive(now),
-        schedule_json=json.dumps(encode(outcome.schedule), ensure_ascii=False, sort_keys=True),
-    )
-    write_schedule_row(session, outcome.schedule, log_seq=log.seq)
-    _mirror_to_legacy(session, outcome.schedule, now)
-    return {
-        "unit_id": unit_id,
-        "rating": rating,
-        "changed": True,
-        "due_date": outcome.due_date.isoformat(),
-    }
-
-
-def retract_quiz_unit_rating(
-    session: Session,
-    *,
-    unit_id: str,
-    round_id: str,
-    now: datetime,
-) -> dict[str, Any] | None:
-    current = _legacy_schedule(session, unit_id)
-    if current is None:
-        return None
+def _active_quiz_rating(session: Session, unit_id: str, round_id: str) -> ReviewLog | None:
     previous = (
         session.query(ReviewLog)
         .filter(
@@ -208,30 +125,126 @@ def retract_quiz_unit_rating(
     )
     if previous is None:
         return None
-    undone_ids = {
-        r[0]
-        for r in session.query(ReviewLog.target_event_id).filter(
-            ReviewLog.unit_id == unit_id, ReviewLog.kind == "undo"
+    undone = (
+        session.query(ReviewLog.seq)
+        .filter(
+            ReviewLog.unit_id == unit_id,
+            ReviewLog.kind == "undo",
+            ReviewLog.target_event_id == previous.event_id,
         )
-    }
-    if previous.event_id in undone_ids:
-        return None
-    base = (
-        previous_effective(session, unit_id, previous.seq) or current
-        if decode(json.loads(previous.schedule_json)) == current
-        else current
+        .first()
     )
+    return previous if undone is None else None
+
+
+def _undo_rating(
+    session: Session, current: UnitSchedule, previous: ReviewLog, now: datetime
+) -> tuple[UnitSchedule, ReviewLog]:
+    base = current
+    if decode(json.loads(previous.schedule_json)) == current:
+        base = previous_effective(session, previous.unit_id, previous.seq) or current
     log = _append(
         session,
+        base,
+        now,
         event_id=f"undo:{uuid.uuid4().hex}",
-        unit_id=unit_id,
+        unit_id=previous.unit_id,
         kind="undo",
-        source="quiz_auto",
-        round_id=round_id,
+        source=previous.source,
+        round_id=previous.round_id,
         target_event_id=previous.event_id,
-        occurred_at=_naive(now),
-        schedule_json=json.dumps(encode(base), ensure_ascii=False, sort_keys=True),
     )
+    return base, log
+
+
+def _apply_rating(
+    session: Session,
+    current: UnitSchedule,
+    previous: ReviewLog | None,
+    *,
+    source: str,
+    event_prefix: str,
+    rating: int,
+    round_id: str,
+    now: datetime,
+) -> UnitSchedule:
+    unit_id = current.unit_id
+    base = current
+    if previous is not None:
+        base, _ = _undo_rating(session, current, previous, now)
+    elif session.query(ReviewLog.seq).filter(ReviewLog.unit_id == unit_id).first() is None:
+        _append(
+            session,
+            current,
+            now,
+            event_id=f"baseline:{unit_id}:{uuid.uuid4().hex[:8]}",
+            unit_id=unit_id,
+            kind="baseline",
+            source="migration",
+        )
+    schedule = rate(base, rating, now=now, horizon=exam_horizon(session, now)).schedule
+    log = _append(
+        session,
+        schedule,
+        now,
+        event_id=f"{event_prefix}{uuid.uuid4().hex}",
+        unit_id=unit_id,
+        kind="rating",
+        rating=rating,
+        source=source,
+        round_id=round_id,
+    )
+    write_schedule_row(session, schedule, log_seq=log.seq)
+    _mirror_to_legacy(session, schedule, now)
+    return schedule
+
+
+def apply_quiz_unit_rating(
+    session: Session,
+    *,
+    unit_id: str,
+    rating: int,
+    round_id: str,
+    now: datetime,
+) -> dict[str, Any] | None:
+    current = _legacy_schedule(session, unit_id)
+    if current is None:
+        return None
+    previous = _active_quiz_rating(session, unit_id, round_id)
+    if previous is not None and previous.rating == rating:
+        return {"unit_id": unit_id, "rating": rating, "changed": False}
+    schedule = _apply_rating(
+        session,
+        current,
+        previous,
+        source="quiz_auto",
+        event_prefix="rating:",
+        rating=rating,
+        round_id=round_id,
+        now=now,
+    )
+    return {
+        "unit_id": unit_id,
+        "rating": rating,
+        "changed": True,
+        "due_date": schedule.due_date.isoformat(),
+    }
+
+
+def retract_quiz_unit_rating(
+    session: Session,
+    *,
+    unit_id: str,
+    round_id: str,
+    now: datetime,
+) -> dict[str, Any] | None:
+    current = _legacy_schedule(session, unit_id)
+    if current is None:
+        return None
+    previous = _active_quiz_rating(session, unit_id, round_id)
+    if previous is None:
+        return None
+    base, log = _undo_rating(session, current, previous, now)
     write_schedule_row(session, base, log_seq=log.seq)
     _mirror_to_legacy(session, base, now)
     return {"unit_id": unit_id, "rating": None, "changed": True, "due_date": base.due_date.isoformat()}
@@ -267,50 +280,21 @@ def apply_card_rating(
     if any(r.event_id.startswith(later) for r in live):
         raise ValueError("这张卡的重练已经做过了，之前那次的评分不能再改")
     previous = next((r for r in reversed(live) if r.event_id.startswith(prefix)), None)
-    base = current
-    if previous is not None:
-        if previous.rating == rating:
-            return _card_outcome_payload(
-                unit_id, rating, decode(json.loads(previous.schedule_json)), now, changed=False
-            )
-        if decode(json.loads(previous.schedule_json)) == current:
-            base = previous_effective(session, unit_id, previous.seq) or current
-        _append(
-            session,
-            event_id=f"undo:{uuid.uuid4().hex}",
-            unit_id=unit_id,
-            kind="undo",
-            source="card",
-            round_id=round_id,
-            target_event_id=previous.event_id,
-            occurred_at=_naive(now),
-            schedule_json=json.dumps(encode(base), ensure_ascii=False, sort_keys=True),
+    if previous is not None and previous.rating == rating:
+        return _card_outcome_payload(
+            unit_id, rating, decode(json.loads(previous.schedule_json)), now, changed=False
         )
-    elif session.query(ReviewLog.seq).filter(ReviewLog.unit_id == unit_id).first() is None:
-        _append(
-            session,
-            event_id=f"baseline:{unit_id}:{uuid.uuid4().hex[:8]}",
-            unit_id=unit_id,
-            kind="baseline",
-            source="migration",
-            occurred_at=_naive(now),
-            schedule_json=json.dumps(encode(current), ensure_ascii=False, sort_keys=True),
-        )
-    outcome = rate(base, rating, now=now, horizon=exam_horizon(session, now))
-    log = _append(
+    schedule = _apply_rating(
         session,
-        event_id=f"{prefix}{uuid.uuid4().hex}",
-        unit_id=unit_id,
-        kind="rating",
-        rating=rating,
+        current,
+        previous,
         source="card",
+        event_prefix=prefix,
+        rating=rating,
         round_id=round_id,
-        occurred_at=_naive(now),
-        schedule_json=json.dumps(encode(outcome.schedule), ensure_ascii=False, sort_keys=True),
+        now=now,
     )
-    write_schedule_row(session, outcome.schedule, log_seq=log.seq)
-    _mirror_to_legacy(session, outcome.schedule, now)
-    return _card_outcome_payload(unit_id, rating, outcome.schedule, now, changed=True)
+    return _card_outcome_payload(unit_id, rating, schedule, now, changed=True)
 
 
 def _card_outcome_payload(

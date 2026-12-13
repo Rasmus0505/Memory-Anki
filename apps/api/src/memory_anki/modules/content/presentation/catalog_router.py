@@ -4,7 +4,6 @@ from sqlalchemy.orm import Session
 from memory_anki.infrastructure.db.deps import session_dep
 from memory_anki.modules.content.application.palace_serializer import (
     batch_palace_due_rollups,
-    palace_card_json,
     palace_json,
     palace_summary_json,
 )
@@ -62,23 +61,6 @@ def api_list(
     offset: int = Query(default=0, ge=0),
     s: Session = Depends(session_dep),
 ):
-    if limit is None:
-        palaces = list_palaces(s, search)
-        explicit_map = _precomputed_palace_serialization_context(
-            s,
-            palaces,
-        )
-        memory_map = batch_palace_due_rollups(s, palaces)
-        return [
-            palace_json(
-                p,
-                s,
-                precomputed_explicit_chapter_ids=explicit_map.get(p.id, set()),
-                precomputed_memory_projection=memory_map.get(p.id),
-                include_heavy_collections=False,
-            )
-            for p in palaces
-        ]
     palaces = list_palaces(s, search, limit=limit, offset=offset)
     explicit_map = _precomputed_palace_serialization_context(
         s,
@@ -95,6 +77,8 @@ def api_list(
         )
         for p in palaces
     ]
+    if limit is None:
+        return items
     return {
         "items": items,
         "total": count_palaces(s, search),
@@ -103,7 +87,7 @@ def api_list(
     }
 
 
-def _cached_palace_serializer(serialize_fn, palaces, explicit_map, memory_map):
+def _cached_palace_serializer(explicit_map, memory_map):
     """Serialize each palace once; chapter + model grouping share the same payload."""
     cache: dict[int, dict] = {}
 
@@ -111,7 +95,7 @@ def _cached_palace_serializer(serialize_fn, palaces, explicit_map, memory_map):
         cached = cache.get(palace.id)
         if cached is not None:
             return dict(cached)
-        payload = serialize_fn(
+        payload = palace_summary_json(
             palace,
             session,
             precomputed_explicit_chapter_ids=explicit_map.get(palace.id, set()),
@@ -205,34 +189,22 @@ def api_list_grouped(
         palaces, hints = list_catalog_palaces_for_lookup(s, subject_id, search)
     else:
         palaces = list_catalog_palaces_by_subject(s, subject_id, search)
-    explicit_map = _precomputed_palace_serialization_context(s, palaces)
-    memory_map = batch_palace_due_rollups(s, palaces)
-    serialize = _cached_palace_serializer(palace_card_json, palaces, explicit_map, memory_map)
-    chapter_grouped = build_chapter_grouped_palace_list(s, palaces, serialize)
-    model_grouped = build_grouped_palace_list(s, palaces, serialize)
-    return _attach_search_hints(
-        _attach_quiz_count_badges(
-            s,
-            {
-                "groups": model_grouped.get("groups", []),
-                "ungrouped": model_grouped.get("ungrouped", []),
-                "subjects": chapter_grouped.get("subjects", []),
-            },
-        ),
-        hints,
-    )
+    return _attach_search_hints(_grouped_palaces(s, palaces), hints)
 
 
 @router.get("/palaces/grouped-summary")
 def api_list_grouped_summary(search: str = "", subject_id: int | None = None, s: Session = Depends(session_dep)):
-    palaces = list_catalog_palaces_by_subject(s, subject_id, search)
-    explicit_map = _precomputed_palace_serialization_context(s, palaces)
-    memory_map = batch_palace_due_rollups(s, palaces)
-    serialize = _cached_palace_serializer(palace_summary_json, palaces, explicit_map, memory_map)
-    chapter_grouped = build_chapter_grouped_palace_list(s, palaces, serialize)
-    model_grouped = build_grouped_palace_list(s, palaces, serialize)
+    return _grouped_palaces(s, list_catalog_palaces_by_subject(s, subject_id, search))
+
+
+def _grouped_palaces(session: Session, palaces: list) -> dict:
+    explicit_map = _precomputed_palace_serialization_context(session, palaces)
+    memory_map = batch_palace_due_rollups(session, palaces)
+    serialize = _cached_palace_serializer(explicit_map, memory_map)
+    chapter_grouped = build_chapter_grouped_palace_list(session, palaces, serialize)
+    model_grouped = build_grouped_palace_list(session, palaces, serialize)
     return _attach_quiz_count_badges(
-        s,
+        session,
         {
             "groups": model_grouped.get("groups", []),
             "ungrouped": model_grouped.get("ungrouped", []),

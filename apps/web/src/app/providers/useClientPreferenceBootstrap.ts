@@ -7,12 +7,14 @@ import {
   isPalaceShelfViewSettings,
   PALACE_LIST_VIEW_SETTINGS_KEY,
   PALACE_SHELF_VIEW_SETTINGS_KEY,
-} from '@/modules/settings/public'
-import {
   DEFAULT_ENGLISH_PRACTICE_SETTINGS,
   ENGLISH_PRACTICE_SETTINGS_STORAGE_KEY,
   ENGLISH_PRACTICE_SETTINGS_UPDATED_EVENT,
   sanitizeEnglishPracticeSettings,
+  DEFAULT_MEMORY_ANKI_SHORTCUTS,
+  MEMORY_ANKI_SHORTCUTS_STORAGE_KEY,
+  MEMORY_ANKI_SHORTCUTS_UPDATED_EVENT,
+  sanitizeMemoryAnkiShortcutMap,
 } from '@/modules/settings/public'
 import {
   DEFAULT_REVIEW_FEEDBACK_SETTINGS,
@@ -20,12 +22,6 @@ import {
   REVIEW_FEEDBACK_SETTINGS_UPDATED_EVENT,
   sanitizeReviewFeedbackSettings,
 } from '@/shared/feedback/reviewFeedbackSettings'
-import {
-  DEFAULT_MEMORY_ANKI_SHORTCUTS,
-  MEMORY_ANKI_SHORTCUTS_STORAGE_KEY,
-  MEMORY_ANKI_SHORTCUTS_UPDATED_EVENT,
-  sanitizeMemoryAnkiShortcutMap,
-} from '@/modules/settings/public'
 import {
   getClientPreferenceCacheStatus,
   initializeClientPreferences,
@@ -110,22 +106,17 @@ export async function bootstrapClientPreferences() {
     syncLegacyBatchScopesBootstrap(),
   ]
 
-  const hadLegacyLocalState =
-    Boolean(window.localStorage.getItem(MEMORY_ANKI_SHORTCUTS_STORAGE_KEY)) ||
-    Boolean(window.localStorage.getItem(REVIEW_FEEDBACK_SETTINGS_STORAGE_KEY)) ||
-    Boolean(window.localStorage.getItem(ENGLISH_PRACTICE_SETTINGS_STORAGE_KEY)) ||
-    Boolean(window.localStorage.getItem(PALACE_LIST_VIEW_SETTINGS_KEY)) ||
-    Boolean(window.localStorage.getItem(PALACE_SHELF_VIEW_SETTINGS_KEY))
+  const hasLegacyLocalState = () => [
+    MEMORY_ANKI_SHORTCUTS_STORAGE_KEY,
+    REVIEW_FEEDBACK_SETTINGS_STORAGE_KEY,
+    ENGLISH_PRACTICE_SETTINGS_STORAGE_KEY,
+    PALACE_LIST_VIEW_SETTINGS_KEY,
+    PALACE_SHELF_VIEW_SETTINGS_KEY,
+  ].some((key) => window.localStorage.getItem(key))
 
+  const hadLegacyLocalState = hasLegacyLocalState()
   await Promise.all(migrations)
-
-  const hasRemainingLegacyLocalState =
-    Boolean(window.localStorage.getItem(MEMORY_ANKI_SHORTCUTS_STORAGE_KEY)) ||
-    Boolean(window.localStorage.getItem(REVIEW_FEEDBACK_SETTINGS_STORAGE_KEY)) ||
-    Boolean(window.localStorage.getItem(ENGLISH_PRACTICE_SETTINGS_STORAGE_KEY)) ||
-    Boolean(window.localStorage.getItem(PALACE_LIST_VIEW_SETTINGS_KEY)) ||
-    Boolean(window.localStorage.getItem(PALACE_SHELF_VIEW_SETTINGS_KEY))
-
+  const hasRemainingLegacyLocalState = hasLegacyLocalState()
   if (hadLegacyLocalState && !hasRemainingLegacyLocalState) { toast.success('关键个人设置已迁移到后端保存，改代码和切版本时会更稳。') }
 }
 

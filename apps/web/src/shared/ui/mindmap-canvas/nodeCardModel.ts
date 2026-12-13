@@ -9,7 +9,6 @@ export type NodeCardData = MindMapNode & {
   selected?: boolean
   dropHighlight?: boolean
   dropMode?: 'before' | 'inside' | 'after' | null
-  previewShifted?: boolean
   previewAdopt?: boolean
   previewGhost?: boolean
   editing?: boolean

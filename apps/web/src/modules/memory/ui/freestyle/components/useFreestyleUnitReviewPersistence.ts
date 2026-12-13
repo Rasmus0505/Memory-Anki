@@ -9,24 +9,16 @@ export function useFreestyleUnitReviewPersistence({
   editorState,
   editEditorStateRef,
   displayModeRef,
-  onEditorStateSaved,
-  onSaveFailed,
   onReconcile,
-  onBeforeReturnReconcile,
-  onReturnReconcilePending,
 }: {
   palaceId: number
   editorState: MindMapEditorState
   editEditorStateRef: React.MutableRefObject<MindMapEditorState>
   displayModeRef: React.MutableRefObject<'review' | 'edit'>
-  onEditorStateSaved?: (state: MindMapEditorState) => void
-  onSaveFailed?: (message: string) => void
-  onReconcile?: (
+  onReconcile: (
     result: PersistPalaceEditorResult,
     refreshQueue?: boolean,
   ) => void | Promise<void>
-  onBeforeReturnReconcile?: () => Promise<void>
-  onReturnReconcilePending?: (pending: boolean) => void
 }) {
   const [savingEdit, setSavingEdit] = useState(false)
   const [saveState, setSaveState] = useState<FreestyleEditorSaveState>('idle')
@@ -93,11 +85,8 @@ export function useFreestyleUnitReviewPersistence({
             if (fingerprint) lastSavedFingerprintRef.current = fingerprint
             const adopted = {...job.state, editor_fingerprint: fingerprint || job.state.editor_fingerprint }
             const isLatest = persistGenerationRef.current === job.generation
-            if (isLatest) {
-              editEditorStateRef.current = adopted
-              onEditorStateSaved?.(adopted)
-            }
-            if (job.persistOptions?.reconcileUnits || job.persistOptions?.syncReason) { void onReconcile?.(result) }
+            if (isLatest) editEditorStateRef.current = adopted
+            if (job.persistOptions?.reconcileUnits || job.persistOptions?.syncReason) { void onReconcile(result) }
             lastResult = {
               state: isLatest
                 ? adopted
@@ -108,10 +97,8 @@ export function useFreestyleUnitReviewPersistence({
               unitReconcile: result.unitReconcile,
             }
             lastPersistResultRef.current = lastResult
-          } catch (error) {
-            const message = error instanceof Error ? error.message : '保存宫殿失败'
+          } catch {
             lastFailedPersistRef.current = { state: job.state, persistOptions: job.persistOptions }
-            onSaveFailed?.(message)
             lastResult = null
             lastPersistResultRef.current = null
           }
@@ -133,11 +120,10 @@ export function useFreestyleUnitReviewPersistence({
       }
     })
     return queued
-  }, [clearSaveStatusTimer, editEditorStateRef, onEditorStateSaved, onReconcile, onSaveFailed, palaceId, showSavedStatus])
+  }, [clearSaveStatusTimer, editEditorStateRef, onReconcile, palaceId, showSavedStatus])
 
   const reconcileReturn = useCallback(() => {
     if (!editedSinceReconcileRef.current || returnReconcileRef.current) return
-    onReturnReconcilePending?.(true)
     clearSaveStatusTimer()
     setSaveState('saving')
     const generation = persistGenerationRef.current
@@ -146,7 +132,7 @@ export function useFreestyleUnitReviewPersistence({
       try {
         const previousResult = await previous
         if (!previousResult && !activePersistRef.current) throw new Error('保存宫殿失败，请重试')
-        await onBeforeReturnReconcile?.()
+        await Promise.resolve()
         if (displayModeRef.current === 'edit' || generation !== persistGenerationRef.current) return
         const current = editEditorStateRef.current
         const result = await persistPalaceEditor(palaceId, {
@@ -163,20 +149,14 @@ export function useFreestyleUnitReviewPersistence({
         }
         leaveReconcileSentRef.current = true
         showSavedStatus()
-        await onReconcile?.(result, true)
-      } catch (error) {
-        const message = error instanceof Error ? error.message : '更新复习单元失败'
+        await onReconcile(result, true)
+      } catch {
         lastFailedPersistRef.current = {
           state: editEditorStateRef.current,
           persistOptions: { reconcileUnits: true, syncReason: 'return_to_review' },
         }
         editedSinceReconcileRef.current = true
         setSaveState('error')
-        onSaveFailed?.(message)
-      } finally {
-        if (generation === persistGenerationRef.current && displayModeRef.current === 'review') {
-          onReturnReconcilePending?.(false)
-        }
       }
     })()
     returnReconcileRef.current = task
@@ -186,7 +166,7 @@ export function useFreestyleUnitReviewPersistence({
       returnReconcileRef.current = null
       setSavingEdit(false)
     })
-  }, [clearSaveStatusTimer, displayModeRef, editEditorStateRef, onBeforeReturnReconcile, onReconcile, onReturnReconcilePending, onSaveFailed, palaceId, showSavedStatus])
+  }, [clearSaveStatusTimer, displayModeRef, editEditorStateRef, onReconcile, palaceId, showSavedStatus])
 
   const retrySave = useCallback(() => {
     const failed = lastFailedPersistRef.current
@@ -197,22 +177,25 @@ export function useFreestyleUnitReviewPersistence({
     void retry
   }, [editEditorStateRef, persistEdit, reconcileReturn])
 
-  const flushEditorLeave = useCallback(() => persistEdit(editEditorStateRef.current, {
-    reconcileUnits: true,
-    syncReason: 'editor_leave',
-  }), [editEditorStateRef, persistEdit])
+  const flushEditorLeaveRef = useRef<() => void>(null)
+  flushEditorLeaveRef.current = () => {
+    if (!editedSinceReconcileRef.current || returnReconcileRef.current || leaveReconcileSentRef.current) return
+    leaveReconcileSentRef.current = true
+    void persistEdit(editEditorStateRef.current, { reconcileUnits: true, syncReason: 'editor_leave' })
+  }
+  useEffect(() => {
+    leaveReconcileSentRef.current = false
+    return () => flushEditorLeaveRef.current?.()
+  }, [])
 
   return {
     savingEdit,
     saveState,
     persistGenerationRef,
     editedSinceReconcileRef,
-    returnReconcileRef,
-    leaveReconcileSentRef,
     lastSavedFingerprintRef,
     persistEdit,
     reconcileReturn,
     retrySave,
-    flushEditorLeave,
   }
 }

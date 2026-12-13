@@ -19,12 +19,6 @@ export interface ReviewMindMapNode {
   children: ReviewMindMapNode[]
 }
 
-export interface ReviewFlowSnapshot {
-  revealMap: Record<string, RevealState>
-  redNodeIds: string[]
-  completed: boolean
-}
-
 export type RevealFlowMode = 'standard' | 'segment-checkpoint'
 
 export interface RevealFlowOptions {
@@ -232,10 +226,6 @@ export function sanitizeRedNodeIds(root: ReviewMindMapNode, previous: Iterable<s
   const validIds = new Set(collectNodeIds(root))
   validIds.delete(root.id)
   return new Set([...previous].filter((id) => validIds.has(id)))
-}
-
-export function countNodes(node: ReviewMindMapNode): number {
-  return 1 + node.children.reduce((sum, child) => sum + countNodes(child), 0)
 }
 
 /**
@@ -583,46 +573,6 @@ export function hideRevealStateBranch(
   return hideNodeAndDescendants(nodeId, nodeMap, revealMap)
 }
 
-export function pourCheckpointRevealState(
-  startNodeId: string,
-  root: ReviewMindMapNode,
-  nodeMap: Map<string, ReviewMindMapNode>,
-  checkpointIds: Iterable<string>,
-  revealMap: Record<string, RevealState>,
-): Record<string, RevealState> {
-  const startNode = nodeMap.get(startNodeId)
-  if (!startNode) return revealMap
-
-  const checkpoints = new Set(sanitizeCheckpointNodeIds(root, checkpointIds))
-  const next = { ...revealMap }
-  let frontier = [...startNode.children]
-
-  while (frontier.length > 0) {
-    const nextFrontier: ReviewMindMapNode[] = []
-
-    for (const node of frontier) {
-      const state = next[node.id] ?? 'hidden'
-
-      if (state === 'revealed') {
-        nextFrontier.push(...node.children)
-        continue
-      }
-
-      if (checkpoints.has(node.id)) {
-        next[node.id] = 'placeholder'
-        continue
-      }
-
-      next[node.id] = 'revealed'
-      nextFrontier.push(...node.children)
-    }
-
-    frontier = nextFrontier
-  }
-
-  return next
-}
-
 export function buildSelectionNodeId(node: MindMapSelection | null): string | null {
   if (!node) return null
   if (node.uid) return String(node.uid)
@@ -836,15 +786,6 @@ function buildVisibleEditorDoc(
 export function allNodesRevealed(root: ReviewMindMapNode, revealMap: Record<string, RevealState>) {
   const ids = collectNodeIds(root).filter((id) => id !== root.id)
   return (ids.length > 0 && ids.every((id) => (revealMap[id] ?? 'hidden') === 'revealed'))
-}
-
-export function checkpointNodesRevealed(
-  root: ReviewMindMapNode,
-  checkpointIds: Iterable<string>,
-  revealMap: Record<string, RevealState>,
-) {
-  const checkpoints = sanitizeCheckpointNodeIds(root, checkpointIds)
-  return (checkpoints.length > 0 && checkpoints.every((id) => (revealMap[id] ?? 'hidden') === 'revealed'))
 }
 
 export function buildVisibleEditorState(

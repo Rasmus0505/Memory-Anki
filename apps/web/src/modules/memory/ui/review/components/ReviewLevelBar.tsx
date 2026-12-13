@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { LoaderCircle } from 'lucide-react'
 import { adjustUnitScheduleApi, type AdjustUnitScheduleResultDto } from '@/modules/memory/ui/review/api/unitReviewApi'
 import { INTERVAL_BAND_BOUNDS, intervalBandLabel } from '@/modules/memory/ui/review/model/intervalBands'
@@ -45,9 +45,6 @@ function levelDays(level: number) {
   return INTERVAL_BAND_BOUNDS[level]
 }
 
-/** The level the thumb is aiming at, while the learner is still dragging. */
-export type ReviewLevelTargetPreview = { level: number; intervalDays: number; dueDate: string }
-
 export type ReviewLevelBarProps = {
   unitId: string
   /** Display projection of the unit's earned interval band. */
@@ -55,16 +52,10 @@ export type ReviewLevelBarProps = {
   intervalDays: number
   dueDate: string | null
   due: boolean
-  wrongThisRound?: boolean
   /** False renders the level read-only (the review-units panel edits dates itself). */
   adjustable?: boolean
   compact?: boolean
   className?: string
-  /**
-   * Live target while the thumb moves or a precise date is typed; `null` when
-   * no draft is open. The rating bar uses this to preview the real gap.
-   */
-  onTargetChange?: (target: ReviewLevelTargetPreview | null) => void
   onScheduleAdjusted?: (result: AdjustUnitScheduleResultDto) => void
 }
 
@@ -82,11 +73,9 @@ export function ReviewLevelBar({
   intervalDays,
   dueDate,
   due,
-  wrongThisRound = false,
   adjustable = false,
   compact = false,
   className,
-  onTargetChange,
   onScheduleAdjusted,
 }: ReviewLevelBarProps) {
   const [draft, setDraft] = useState<number | null>(null)
@@ -117,20 +106,6 @@ export function ReviewLevelBar({
   const target = draft == null ? current : clampLevel(draft)
   const targetDate = useCustomDate ? customDate : levelTargetDate(target)
   const targetDays = useCustomDate ? (intervalDaysUntil(customDate) ?? 0) : levelDays(target)
-
-  // Live preview for the rating bar: the draft is the learner's real target,
-  // not a guess. Emitting from an effect keeps every draft writer (drag,
-  // keyboard, quick chip, precise date) on one path.
-  const targetChangeRef = useRef(onTargetChange)
-  targetChangeRef.current = onTargetChange
-  useEffect(() => {
-    if (draft == null) {
-      targetChangeRef.current?.(null)
-      return
-    }
-    targetChangeRef.current?.({ level: target, intervalDays: Math.max(0, Math.round(targetDays)), dueDate: targetDate })
-  }, [draft, target, targetDate, targetDays])
-  useEffect(() => () => targetChangeRef.current?.(null), [])
 
   const openConfirm = useCallback(
     (level: number) => {
@@ -206,7 +181,6 @@ export function ReviewLevelBar({
               earned ? 'border-primary bg-primary' : 'border-border bg-background',
               isCurrent && 'size-2 border-primary bg-background ring-2 ring-primary/30',
               isTarget && 'border-primary bg-primary/40',
-              wrongThisRound && isCurrent && 'border-red-500 bg-red-500 ring-red-500/25',
             )}
           />
         )
@@ -253,8 +227,6 @@ export function ReviewLevelBar({
         <div
           data-testid="review-level-bar"
           data-adjustable={adjustable ? 'true' : undefined}
-          data-wrong-this-round={wrongThisRound ? 'true' : undefined}
-          title={wrongThisRound ? '本轮关联题目答错' : undefined}
           className={cn('flex min-w-0 flex-1 flex-col gap-1', compact ? 'max-w-52' : 'max-w-[26rem]', className)}
         >
           <div className="flex min-w-0 items-center justify-between gap-2 text-[11px] leading-4">
@@ -283,7 +255,7 @@ export function ReviewLevelBar({
             onValueChange={(value) => setDraft(clampLevel(value[0]))}
             onValueCommit={(value) => openConfirm(value[0])}
             stops={stops}
-            className={cn(!adjustable && 'opacity-80', wrongThisRound && '[&_[data-slot=slider-range]]:bg-red-500 [&_[data-slot=slider-track]]:bg-red-500/20 [&_[role=slider]]:border-red-500')}
+            className={cn(!adjustable && 'opacity-80')}
           />
           {compact ? null : (
             <div className="flex items-center justify-between text-[11px] leading-3 text-muted-foreground">

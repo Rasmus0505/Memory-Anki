@@ -1,6 +1,5 @@
 /** Lightweight console-only logger shim (replaces the removed localStorage log drawer). */
 
-export type AppLogKind = 'ai_call' | 'app_error'
 export interface LogInput {
   feature?: string
   route?: string

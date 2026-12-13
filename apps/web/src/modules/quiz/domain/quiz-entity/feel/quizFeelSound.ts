@@ -134,15 +134,6 @@ export function soundMark(flavor: QuizFeelFlavor, on: boolean) {
   })
 }
 
-/** 删除本题：一声闷响。 */
-export function soundDiscard(flavor: QuizFeelFlavor) {
-  triggerHaptic('soft-fail')
-  play(SOUND_LAYERS.act('marimba'), 'action', flavor, (p, v) => {
-    p.fx.whoosh(0, 160, 'down', 0.3 * v)
-    p.fx.thump(60, 110, 0.4 * v)
-  })
-}
-
 let lastTypeAt = 0
 /** 打字：极轻的按键声，节流 40ms，音高随机微抖避免机械感。 */
 export function soundType(flavor: QuizFeelFlavor) {

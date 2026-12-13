@@ -51,25 +51,6 @@ export function findNearestNodeIdToViewportCenter(
   return bestId
 }
 
-export function nodeIntersectsViewport(
-  node: Node,
-  viewport: Viewport,
-  canvasSize: { width: number; height: number },
-  measuredSizes?: NodeSizeMap,
-  marginPx = 0,
-): boolean {
-  if (canvasSize.width <= 0 || canvasSize.height <= 0 || viewport.zoom === 0) { return false }
-  const size = getResolvedNodeSize(node, undefined, measuredSizes)
-  const left = node.position.x * viewport.zoom + viewport.x
-  const top = node.position.y * viewport.zoom + viewport.y
-  const right = left + size.width * viewport.zoom
-  const bottom = top + size.height * viewport.zoom
-  return !(
-    right < -marginPx || bottom < -marginPx || left > canvasSize.width + marginPx
-    || top > canvasSize.height + marginPx
-  )
-}
-
 export const SCENE_FIT_SENTINEL = '__scene_fit__'
 
 export function resolveSceneRecenterAnchorId(options: {
